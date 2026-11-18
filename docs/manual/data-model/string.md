@@ -163,13 +163,13 @@ Each of these is a syntax error:
 
 ```
 $ fvi <<<$'"""\n-"""'
-fvi: stdin:2:1: A multi-line string with no lines closes with `-`.
+fvi: stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
 
 $ fvi <<<$'"""\none line\\\n-"""'
-fvi: stdin:3:1: A multi-line string closes with `-` after a line which ends with `\`.
+fvi: stdin:3:1: Cannot use `-` to end a multi-line string whose last line ends with `\`.
 
 $ fvi <<<$'"""\none line\n-""""'
-fvi: stdin:3:1: A line of a multi-line string begins with `-` and 4 quotes; the string opens with 3.
+fvi: stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
 ```
 
 ## Canonical output syntax

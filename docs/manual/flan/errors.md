@@ -243,23 +243,24 @@ Each of these is located at the start of the offending token.
   character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
   one of a line break, appearing raw inside a string literal. `<hex>` is
   the code point in minimal lower case hex. Located at the character.
-* `A line of a multi-line string begins with <count> quotes; the string opens
-  with <opening>.` -- A line of a [multi-line
+* `Cannot begin a line of a multi-line string with <count> quotes; the
+  string opens with <opening>.` -- A line of a [multi-line
   string](../data-model/string.md#multi-line-strings) begins, after any
   spaces and tabs, with a longer run of quotes than the string opens with.
   Located at the run. Where a `-` is directly before the run, the message
-  reads ``begins with `-` and <count> quotes``, and is located at the `-`.
-* `A multi-line string with no lines closes with `-`.` -- The closing run of
-  a multi-line string has a `-` before it, which takes off the last content
-  line's newline, and the string has no content lines. Located at the `-`.
-* ``A multi-line string closes with `-` after a line which ends with `\`.``
+  reads ``with `-` and <count> quotes``, and is located at the `-`.
+* ``Cannot use `-` to end a multi-line string with no lines.`` -- The
+  closing run of a multi-line string has a `-` before it, which takes off the
+  last content line's newline, and the string has no content lines. Located
+  at the `-`.
+* ``Cannot use `-` to end a multi-line string whose last line ends with `\`.``
   -- The closing run of a multi-line string has a `-` before it, and the
   last content line ends with a `\`, which has suppressed its newline
   already. Located at the `-`.
-* `A line of a multi-line string is not indented as its closing quotes are.`
-  -- A line of a multi-line string which holds more than spaces and tabs does
-  not begin with the indentation of the closing run. Located at the start of
-  the line.
+* `Cannot begin a line of a multi-line string without the indentation of its
+  closing quotes.` -- A line of a multi-line string which holds more than
+  spaces and tabs does not begin with the indentation of the closing run.
+  Located at the start of the line.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a

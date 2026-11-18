@@ -1,0 +1,16 @@
+#
+# Expected differences for stating four syntax errors of multi-line strings
+# as what cannot be done ("Cannot ..."). Run against the build before the
+# change, on the suite of either tree:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --expect=src/tester/diff/examples/cannotMessages.txt
+#
+# Nothing else differs: every run is identical once these rules have
+# rewritten the baseline's messages.
+#
+
+dash-no-lines: s/A multi-line string with no lines closes with `-`\./Cannot use `-` to end a multi-line string with no lines./g
+dash-no-newline: s/A multi-line string closes with `-` after a line which ends with `\\`\./Cannot use `-` to end a multi-line string whose last line ends with `\`./g
+line-indentation: s/A line of a multi-line string is not indented as its closing quotes are\./Cannot begin a line of a multi-line string without the indentation of its closing quotes./g
+line-quotes: s/A line of a multi-line string begins with /Cannot begin a line of a multi-line string with /g

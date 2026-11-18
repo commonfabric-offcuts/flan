@@ -197,7 +197,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.
+fvi: stdin:3:1: Cannot begin a line of a multi-line string with 4 quotes; the string opens with 3.
 --
 exit 1
 
@@ -210,7 +210,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:3:3: A line of a multi-line string begins with 6 quotes; the string opens with 4.
+fvi: stdin:3:3: Cannot begin a line of a multi-line string with 6 quotes; the string opens with 4.
 --
 exit 1
 
@@ -225,7 +225,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quotes are.
+fvi: stdin:3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
 --
 exit 1
 
@@ -239,7 +239,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:2:1: A line of a multi-line string is not indented as its closing quotes are.
+fvi: stdin:2:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
 --
 exit 1
 
@@ -252,7 +252,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:2:1: A line of a multi-line string is not indented as its closing quotes are.
+fvi: stdin:2:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
 --
 exit 1
 
@@ -266,7 +266,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quotes are.
+fvi: stdin:3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
 --
 exit 1
 
@@ -280,7 +280,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:2:1: A multi-line string with no lines closes with `-`.
+fvi: stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
 --
 exit 1
 
@@ -293,7 +293,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-fvi: stdin:3:3: A multi-line string closes with `-` after a line which ends with `\`.
+fvi: stdin:3:3: Cannot use `-` to end a multi-line string whose last line ends with `\`.
 --
 exit 1
 
@@ -307,7 +307,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string begins with `-` and 4 quotes; the string opens with 3.
+fvi: stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
 --
 exit 1
 
@@ -338,7 +338,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quotes are.
+fvi: stdin:3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
 --
 exit 1
 

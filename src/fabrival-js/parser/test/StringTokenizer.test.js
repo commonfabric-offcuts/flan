@@ -201,27 +201,27 @@ describe('StringTokenizer', () => {
       ${'"""\nabc\n  '}             | ${'3:3: Unterminated string.'}
       ${'"""\nabc\\'}               | ${'2:4: Unterminated string.'}
       ${'""""\nabc\n"""'}           | ${'3:4: Unterminated string.'}
-      ${'"""\na\n""""'}             | ${'3:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.'}
-      ${'""""\na\n  """""" x'}      | ${'3:3: A line of a multi-line string begins with 6 quotes; the string opens with 4.'}
-      ${'"""\n  a\n b\n  """'}      | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
-      ${'"""\na\n  b\n  """'}       | ${'2:1: A line of a multi-line string is not indented as its closing quotes are.'}
-      ${'"""\n\ta\n  """'}          | ${'2:1: A line of a multi-line string is not indented as its closing quotes are.'}
-      ${'"""\n  a\n \\\n  """'}     | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\na\n""""'}             | ${'3:1: Cannot begin a line of a multi-line string with 4 quotes; the string opens with 3.'}
+      ${'""""\na\n  """""" x'}      | ${'3:3: Cannot begin a line of a multi-line string with 6 quotes; the string opens with 4.'}
+      ${'"""\n  a\n b\n  """'}      | ${'3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.'}
+      ${'"""\na\n  b\n  """'}       | ${'2:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.'}
+      ${'"""\n\ta\n  """'}          | ${'2:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.'}
+      ${'"""\n  a\n \\\n  """'}     | ${'3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.'}
       ${'"""\n a\\q\n """'}         | ${'2:3: Invalid escape: `\\q`.'}
       ${'"""\na\\q\n""""'}          | ${'2:2: Invalid escape: `\\q`.'}
       ${'"""\na\\q\n b'}            | ${'2:2: Invalid escape: `\\q`.'}
       ${'"""\n  a\n b\n'}           | ${'4:1: Unterminated string.'}
-      ${'"""\n  a\n b\n""""'}       | ${'4:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.'}
+      ${'"""\n  a\n b\n""""'}       | ${'4:1: Cannot begin a line of a multi-line string with 4 quotes; the string opens with 3.'}
       ${'"""\na\u{1}b\n"""'}        | ${'2:2: Unescaped control character `\\u{1}` in string.'}
-      ${'"""\n-"""'}                 | ${'2:1: A multi-line string with no lines closes with `-`.'}
-      ${'"""\n  -"""'}               | ${'2:3: A multi-line string with no lines closes with `-`.'}
-      ${'"""\na\\\n-"""'}           | ${'3:1: A multi-line string closes with `-` after a line which ends with `\\`.'}
-      ${'"""\n\\\n-"""'}            | ${'3:1: A multi-line string closes with `-` after a line which ends with `\\`.'}
-      ${'"""\n a\n b\\\n -"""'}     | ${'4:2: A multi-line string closes with `-` after a line which ends with `\\`.'}
-      ${'"""\na\n-""""'}            | ${'3:1: A line of a multi-line string begins with `-` and 4 quotes; the string opens with 3.'}
-      ${'""""\na\n  -"""""" x'}     | ${'3:3: A line of a multi-line string begins with `-` and 6 quotes; the string opens with 4.'}
-      ${'"""\n  a\n b\n  -"""'}     | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
-      ${'"""\n  a\n -""\n  -"""'}   | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\n-"""'}                 | ${'2:1: Cannot use `-` to end a multi-line string with no lines.'}
+      ${'"""\n  -"""'}               | ${'2:3: Cannot use `-` to end a multi-line string with no lines.'}
+      ${'"""\na\\\n-"""'}           | ${'3:1: Cannot use `-` to end a multi-line string whose last line ends with `\\`.'}
+      ${'"""\n\\\n-"""'}            | ${'3:1: Cannot use `-` to end a multi-line string whose last line ends with `\\`.'}
+      ${'"""\n a\n b\\\n -"""'}     | ${'4:2: Cannot use `-` to end a multi-line string whose last line ends with `\\`.'}
+      ${'"""\na\n-""""'}            | ${'3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.'}
+      ${'""""\na\n  -"""""" x'}     | ${'3:3: Cannot begin a line of a multi-line string with `-` and 6 quotes; the string opens with 4.'}
+      ${'"""\n  a\n b\n  -"""'}     | ${'3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.'}
+      ${'"""\n  a\n -""\n  -"""'}   | ${'3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.'}
       ${'""""\nabc\n-"""'}          | ${'3:5: Unterminated string.'}
     `('locates the problem with $literal', ({ literal, message }) => {
       expect(() => literalOf(literal).readString()).toThrow(message);

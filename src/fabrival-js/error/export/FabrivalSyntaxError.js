@@ -458,7 +458,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static multiLineStringDashNoLines(location) {
     return new FabrivalSyntaxError(
-      'A multi-line string with no lines closes with `-`.', location);
+      'Cannot use `-` to end a multi-line string with no lines.', location);
   }
 
   /**
@@ -471,7 +471,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static multiLineStringDashNoNewline(location) {
     return new FabrivalSyntaxError(
-      'A multi-line string closes with `-` after a line which ends with `\\`.',
+      'Cannot use `-` to end a multi-line string whose last line ends with `\\`.',
       location);
   }
 
@@ -484,7 +484,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static multiLineStringIndentation(location) {
     return new FabrivalSyntaxError(
-      'A line of a multi-line string is not indented as its closing quotes are.',
+      'Cannot begin a line of a multi-line string without the indentation of its closing quotes.',
       location);
   }
 
@@ -502,7 +502,7 @@ export class FabrivalSyntaxError extends FabrivalError {
     const begins = hasDash ? `\`-\` and ${count} quotes` : `${count} quotes`;
 
     return new FabrivalSyntaxError(
-      `A line of a multi-line string begins with ${begins}; the string opens with ${opening}.`,
+      `Cannot begin a line of a multi-line string with ${begins}; the string opens with ${opening}.`,
       location);
   }
 
