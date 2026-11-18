@@ -1151,27 +1151,12 @@ anyway, which shows a scope that is wider than it needs to be. An entry that
 explained nothing is marked `unused`, and the unused entries are listed
 together: a file that has gone stale, or whose scopes reach none of the
 inputs it was written for, shows there. The directory
-`src/tester/diff/examples/` holds whole files of expectations:
-`standardInstanceTags.txt`, for a change to two standard instance tags, with
-the `--map` file it was run with beside it; `quant.txt`, for the addition of
-the `quant` type, which made the FVJ1 temporal values `quant`s;
-`underscore.txt`, for making `_` an identifier character;
-`argumentExpressions.txt`, for making arguments and keys expressions, with the
-`--programs` file it was run with beside it; `hashMethod.txt`, for making
-hashing the one method `.hash()`, likewise with its `--programs` file;
-`call.txt`, for adding calls, the built-in function `iota`, and the
-`flan` hash algorithm, likewise with its `--programs` file;
-`formContexts.txt`, for naming what a runtime error's context is (a
-getter call, a method call, a bracket form, or a call), likewise with its
-`--programs` file; `methodNames.txt`, for making a getter call, the bracket
-form, and a call each a call of a method of its own name (`get <name>`,
-`op []`, `op ()`), likewise with its `--programs` file;
-`getterCalls.txt`, for naming the form `.name` a getter call in a runtime
-error's context, likewise with its `--programs` file;
-`multiLineStrings.txt`, for adding multi-line strings;
-`singleLineStrings.txt`, for making a single-line string end on its line; and
-`itVariable.txt`, for naming the variable `fvi` binds to each value read
-`it`, likewise with its `--programs` file.
+`src/tester/diff/examples/` holds the expectation files of recent changes,
+each with the `--programs` or `--map` file it was run with beside it, and a
+comment at its top saying what change it is for and how it was run. A file
+there is of use when its change is checked, and for a short while after as a
+pattern for the next one: it is removed about a week after its change landed.
+Nothing reads the directory.
 
 ### Inputs for builds that read different texts
 
