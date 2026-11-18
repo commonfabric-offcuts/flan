@@ -334,41 +334,40 @@ export class Fval1Writer {
    *   the closing run.
    */
   #multiLineString(string, indentation) {
-    const out      = this.#out;
-    const lines    = string.split('\n');
-    const endsLine = (lines[lines.length - 1] === '');
-    let   count    = Fval1Writer.#MIN_MULTI_LINE_QUOTES;
-
-    if (endsLine) {
-      lines.pop();
-    }
-
-    for (let i = 0; i < lines.length; i++) {
-      const text    = StringUtil.escapeLine(lines[i]);
-      const leading = Fval1Writer.#LEADING_QUOTES_REGEX.exec(text);
-
-      if ((leading !== null) && (leading[1].length >= count)) {
-        count = leading[1].length + 1;
-      }
-
-      lines[i] = text;
-    }
-
-    if (!endsLine) {
-      lines[lines.length - 1] += '\\';
-    }
-
-    const quotes = '"'.repeat(count);
+    const out    = this.#out;
+    const quotes = '"'.repeat(Fval1Writer.#multiLineQuoteCount(string));
 
     out.emit(SpanKind.STRING, quotes);
 
-    for (const text of lines) {
+    // We take the lines one at a time, and do not split the string into an
+    // array of them: the engine fails fatally, in a way nothing can catch,
+    // on making an array of more than about 2^27 elements.
+    for (let start = 0; ;) {
+      const end  = string.indexOf('\n', start);
+      const last = (end === -1);
+
+      if (last && (start === string.length)) {
+        // The string ends with a newline, so no line follows it.
+        break;
+      }
+
+      const line = string.slice(start, last ? string.length : end);
+      const text = last
+        ? `${StringUtil.escapeLine(line)}\\`
+        : StringUtil.escapeLine(line);
+
       if (text === '') {
         out.newline('');
       } else {
         out.newline(indentation);
         out.emit(SpanKind.STRING, text);
       }
+
+      if (last) {
+        break;
+      }
+
+      start = end + 1;
     }
 
     out.newline(indentation);
@@ -662,10 +661,10 @@ export class Fval1Writer {
 
   /**
    * @type {RegExp} Matcher for the quotes that a line of a multi-line
-   * string's escaped content begins with, after any spaces. (A tab in the
-   * content is written as an escape.)
+   * string's content begins with, after any spaces, for matching at a
+   * line's start (as a sticky copy does).
    */
-  static #LEADING_QUOTES_REGEX = /^ *("+)/;
+  static #LEADING_QUOTES_REGEX = / *("+)/;
 
   /**
    * @type {number} The fewest quotes in the opening and closing runs of a
@@ -811,6 +810,46 @@ export class Fval1Writer {
     const typeName = payload.typeName;
 
     return (typeName === 'array') || (typeName === 'record');
+  }
+
+  /**
+   * Gets how many quotes the opening and closing runs of a multi-line string
+   * take: {@link #MIN_MULTI_LINE_QUOTES}, or as many as it takes to be one
+   * more than the most quotes any content line begins with, after any
+   * spaces. A line's escaped text begins with spaces and quotes exactly where
+   * the line itself does (an escape begins with a backslash, and a tab is
+   * written as one), so we look at the lines as they are, in place.
+   *
+   * @param {string} string The string's content.
+   * @returns {number} The count.
+   */
+  static #multiLineQuoteCount(string) {
+    let count = Fval1Writer.#MIN_MULTI_LINE_QUOTES;
+
+    if (!string.includes('"'.repeat(count))) {
+      // No line begins with a run that long, since none has one at all.
+      return count;
+    }
+
+    const leading = new RegExp(Fval1Writer.#LEADING_QUOTES_REGEX.source, 'y');
+
+    for (let start = 0; ;) {
+      leading.lastIndex = start;
+
+      const match = leading.exec(string);
+
+      if ((match !== null) && (match[1].length >= count)) {
+        count = match[1].length + 1;
+      }
+
+      const end = string.indexOf('\n', start);
+
+      if (end === -1) {
+        return count;
+      }
+
+      start = end + 1;
+    }
   }
 
   /**
