@@ -159,9 +159,23 @@ describe('stringify()', () => {
       ${'a carriage return before the end'} | ${'a\r\nb\r\n'}          | ${'"""\na\\r\nb\\r\n"""'}
       ${'escapes'}                          | ${'a\\b\tc\x1b\u{0}\n'}  | ${'"""\na\\\\b\\tc\\e\\u{0}\n"""'}
       ${'a backslash ending the string'}    | ${'a\nb\\'}              | ${'"""\na\nb\\\\\\\n"""'}
+      ${'quotes beginning the first line'}  | ${'"""a\nb\n'}           | ${'""""\n"""a\nb\n""""'}
+      ${'quotes beginning the last line'}   | ${'a\n""""'}             | ${'"""""\na\n""""\\\n"""""'}
     `('is a multi-line string when indented: $label', ({ string, expected }) => {
       expect(indented(string)).toBe(expected);
       expect(Fval1Parser.parseOne(expected).equals(new FabricString(string)))
+        .toBe(true);
+    });
+
+    test('writes a string of many lines, each on a line of its own', () => {
+      const count  = 200_000;
+      const string = 'ab\n\n'.repeat(count);
+      const text   = indented(string);
+
+      expect(text.length).toBe(4 + (4 * count) + 3);
+      expect(text.startsWith('"""\nab\n\nab\n')).toBe(true);
+      expect(text.endsWith('ab\n\n"""')).toBe(true);
+      expect(Fval1Parser.parseOne(text).equals(new FabricString(string)))
         .toBe(true);
     });
 

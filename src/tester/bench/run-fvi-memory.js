@@ -1,14 +1,19 @@
 /**
  * Shows where one run of `fvi` uses memory: runs `Fvi.run()` in-process over
- * an input file, reading the file in chunks and writing the output nowhere,
- * as the CLI does, and samples the heap and the process's memory at the
- * boundaries of the run's phases: at the start, at the first read of the
+ * an input file, reading the file in chunks, as the CLI does, and encoding
+ * the output as UTF-8 a part at a time into one buffer, as the CLI does,
+ * but writing it nowhere; and samples the heap and the process's memory at
+ * the boundaries of the run's phases: at the start, at the first read of the
  * input, at the last read that delivered input, at the read that found its
- * end, before the first write of output, and at the end. For one large value,
- * the read that finds the end of the input also parses the value, and the
- * first write makes its text. Each sample gives the resident set size, the
- * heap in use, the heap the engine has reserved, and the memory outside the
- * heap that Node counts (`external`, and of that, `arrayBuffers`); the
+ * end, before the first write of output, after that write's text is encoded,
+ * and at the end. For one large value, the read that finds the end of the
+ * input also parses the value, and the first write makes its text. Encoding
+ * is where the engine makes a text that was put together from pieces into
+ * one string, a second copy of it for as long as that takes, so the sample
+ * after it shows what a write costs beyond the text. Each sample gives the
+ * resident set size, the heap in use, the heap the engine has reserved, and
+ * the memory outside the heap that Node counts (`external`, and of that,
+ * `arrayBuffers`); the
  * report ends with the process's peak resident set size. With `--gc`, we
  * force a garbage collection before each sample, so that the heap in use is
  * what is live, at the cost of changing what the run does; comparing a run
@@ -122,6 +127,9 @@ async function main() {
   let   writes   = 0;
   let   written  = 0;
 
+  const encoder     = new TextEncoder();
+  const writeBuffer = new Uint8Array(Fvi.OUTPUT_BUFFER_SIZE * 3);
+
   const status = Fvi.run(fviArgs, {
     version:         'memory',
     argv:            ['fvi', ...fviArgs],
@@ -135,12 +143,25 @@ async function main() {
         return;
       }
 
-      if (writes === 0) {
+      const first = (writes === 0);
+
+      if (first) {
         if (lastRead !== null) {
           samples.push(lastRead);
           lastRead = null;
         }
         samples.push(sample('first write'));
+      }
+
+      // As the CLI's `write()` does: `encodeInto()` takes as much as fits.
+      for (let rest = text; rest !== '';) {
+        const { read } = encoder.encodeInto(rest, writeBuffer);
+
+        rest = rest.slice(read);
+      }
+
+      if (first) {
+        samples.push(sample('first write, encoded'));
       }
 
       writes++;
@@ -182,12 +203,12 @@ async function main() {
 
   console.log(`fvi exit status ${status}; ${reads} reads; ${writes} writes `
     + `of ${written} UTF-16 code units; MiB${gcNote}:`);
-  console.log(`${'point'.padEnd(20)}${'rss'.padStart(9)}`
+  console.log(`${'point'.padEnd(22)}${'rss'.padStart(9)}`
     + `${'heap used'.padStart(10)}${'heap total'.padStart(11)}`
     + `${'external'.padStart(9)}${'buffers'.padStart(9)}`);
 
   for (const s of samples) {
-    console.log(`${s.name.padEnd(20)}${mib(s.rss)} ${mib(s.used)}  `
+    console.log(`${s.name.padEnd(22)}${mib(s.rss)} ${mib(s.used)}  `
       + `${mib(s.total)}${mib(s.external)}${mib(s.arrayBuffers)}`);
   }
 

@@ -4,10 +4,11 @@
  * text, and reported in megabytes of that text per second, so that hashing a
  * document sits beside writing and reading it; a stream document's values
  * are hashed one by one, as `fvi` hashes each value it reads. Then, by time
- * per call, hashing large `blob` and `int` values (1 MiB and 16 MiB),
- * where the cost is per byte of the payload; and, as a memory case, the
- * heap's peak growth while hashing the 16 MiB ones, reported per byte of the
- * payload (the runner's `B/char`). Then, by time per value hashed, strings
+ * per call, hashing large `blob` and `int` values (1 MiB and 16 MiB) and a
+ * large `string` (16 MiB of ASCII characters), where the cost is per byte of
+ * the payload; and, as a memory case, the heap's peak growth while hashing
+ * the 16 MiB ones, reported per byte of the payload (the runner's
+ * `B/char`). Then, by time per value hashed, strings
  * (`hash-fid1-strings`: short and long, of ASCII, of other characters, and
  * with unpaired surrogates) and values of a few shapes
  * (`hash-fid1-values`: the shapes of `labs`' own hashing bench, a float, a
@@ -134,6 +135,28 @@ function blobOf(bytes) {
 function intOf(bytes) {
   bytes[0] = (bytes[0] & 0x7f) | 0x40;
   return new FabricInt(TwosComplement.toBigint(bytes));
+}
+
+/**
+ * Makes a `string` value of as many ASCII letters as there are bytes, so
+ * that its UTF-8 form is that many bytes.
+ *
+ * @param {Uint8Array} bytes The pseudo-random bytes the letters are made
+ *   from.
+ * @returns {BaseFabricValue} The value.
+ */
+function stringOf(bytes) {
+  const pieces = [];
+
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = 0x61 + (bytes[i] % 26);
+  }
+
+  for (let start = 0; start < bytes.length; start += 8192) {
+    pieces.push(String.fromCharCode(...bytes.subarray(start, start + 8192)));
+  }
+
+  return new FabricString(pieces.join(''));
 }
 
 /** @type {number} One mebibyte. */
@@ -395,6 +418,14 @@ const VALUES = Object.freeze([
 ]);
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: Input }>} The large `string`
+ *   input.
+ */
+const LARGE_STRINGS = Object.freeze([
+  Object.freeze({ name: '16MiB', input: new Input(16 * MIB, stringOf) })
+]);
+
+/**
  * Makes a call case over inputs of values, each call hashing the next value
  * of the input.
  *
@@ -437,6 +468,7 @@ export const CASES = Object.freeze([
   }),
   largeCase('hash-fid1-blobs', BLOBS),
   largeCase('hash-fid1-ints', INTS),
+  largeCase('hash-fid1-large-strings', LARGE_STRINGS),
   valuesCase('hash-fid1-strings', STRINGS),
   valuesCase('hash-fid1-values', VALUES),
   Object.freeze({
@@ -444,7 +476,8 @@ export const CASES = Object.freeze([
     kind:    'memory',
     inputs:  Object.freeze([
       Object.freeze({ name: 'blob-16MiB', input: BLOBS[1].input }),
-      Object.freeze({ name: 'int-16MiB', input: INTS[1].input })
+      Object.freeze({ name: 'int-16MiB', input: INTS[1].input }),
+      Object.freeze({ name: 'string-16MiB', input: LARGE_STRINGS[0].input })
     ]),
     // We make the value here, before the measuring starts.
     prepare: (input) =>

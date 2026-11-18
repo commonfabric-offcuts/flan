@@ -713,7 +713,8 @@ and `fvi-incremental-indented`, named apart so that a `--warm` or `--only` of
 the system calls.
 Hashing with `.hash(@fid1)` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
 over the values read back from compact FVAL1 (whose megabytes it reports),
-each value of a stream hashed on its own, as `fvi` hashes them.
+each value of a stream hashed on its own, as `fvi` hashes them; and hashing
+with `.hash(@flan)` (`@this/hash-flan`, as `hash-flan`) likewise, beside it.
 Each case
 is timed over six generated documents: a record-heavy array; an array of
 numbers; an array of long strings; a stream of small values, written one
@@ -776,7 +777,9 @@ with the reason where it is not available), in one update, in 8-byte
 updates, and in 64 KiB updates, on 32 bytes, 1 KiB, and 1 MiB; the `sha256`
 algorithm on `blob` values (`hash-sha256`); and `fid1` on `blob` and
 `int` values of 1 MiB and 16 MiB (`hash-fid1-blobs`,
-`hash-fid1-ints`), whose cost is per byte of the payload; on strings,
+`hash-fid1-ints`) and on a `string` of 16 MiB of ASCII characters
+(`hash-fid1-large-strings`), whose cost is per byte of the payload, and
+`flan` on a `blob` value of 16 MiB (`hash-flan-blobs`); `fid1` on strings,
 short and long, of ASCII, of other characters, and with unpaired surrogates
 (`hash-fid1-strings`); and on values hashed one at a time
 (`hash-fid1-values`): the small record, medium record, and tree of the
@@ -794,8 +797,10 @@ through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 where holding text across chunks costs memory, which no throughput case
 shows. Arrays with holes read from FVAL1 are another
 (`array-holes-read-memory`): a short text can stand for a long array.
-Hashing 16 MiB `blob` and `int` values with `fid1` is another
-(`hash-fid1-memory`), reported per byte of the payload.
+Hashing 16 MiB `blob`, `int`, and `string` values with `fid1` is another
+(`hash-fid1-memory`), reported per byte of the payload: it shows the heap
+only, not memory outside it, where a string's UTF-8 form and an integer's
+bytes are made.
 A memory case may also read some of the documents, report per value rather
 than per character, and report what the read retains (on a line of its own,
 `<case>/<input>/retained`), the heap in use after a collection forced once
@@ -885,9 +890,10 @@ made.
 To see where one run of `fvi` uses memory,
 `src/tester/bench/run-fvi-memory.js` runs `fvi` in-process over an input
 file and reports the heap and the process's memory at the boundaries of the
-run (the input's first read, its last, its end, and the first write of
-output), with `--gc` after a forced collection at each, so that live data
-can be told apart from garbage; its header states what each figure is:
+run (the input's first read, its last, its end, the first write of output,
+and that write's text once encoded as the CLI encodes it), with `--gc` after
+a forced collection at each, so that live data can be told apart from
+garbage; its header states what each figure is:
 
 ```
 node out/tester/bench/run-fvi-memory.js out/fabrival-js [--gc] \

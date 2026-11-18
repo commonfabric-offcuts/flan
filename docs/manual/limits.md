@@ -103,7 +103,7 @@ This implementation states exactly the FVJ1 floors as its guarantees: see
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
-in under a second and about 210 MiB; an array of 2^24 holes, in a fraction of a
+in under a second and about 190 MiB; an array of 2^24 holes, in a fraction of a
 second and no more memory than `fvi` starts with (about 65 MiB); an
 integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
 reads back from FVJ1, each in under a second; and a value nested 512 levels
@@ -166,9 +166,9 @@ alike (see [nesting depth](#nesting-depth)).
 
 | Nesting | Deepest that works |
 |---------|--------------------|
-| A value of nested arrays, written in the `debug` form | about 4,900 levels |
-| A Flan program: nested parentheses | about 1,600 levels |
-| A Flan program: nested constructions, as in `[([(...)])]` | about 650 levels |
+| A value of nested arrays, written in the `debug` form | about 3,600 levels |
+| A Flan program: nested parentheses | about 1,400 levels |
+| A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
 | A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 650 levels |
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 650 levels |
 
@@ -213,7 +213,11 @@ value built through the library, on the same engine as the binary.
   held, until it is written, at about a byte per character (two in a stretch
   of text with a character outside Latin-1): about a twentieth of what the run
   takes beyond the start when written compact, and about a fourteenth when
-  written indented. The value and the input text it keeps take about half, and most
+  written indented. The text is put together from pieces, and writing it makes
+  it one string first, so while it is written it is held twice: for a value
+  whose text is one long token, such as a `blob` value of 64 MiB written as
+  compact FVAL1 (128 MiB of text), that second copy is about a quarter of the
+  540 MiB the run takes. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
   With `--atomic-writes=off`, the text is written as it is made, in batches
   of about 64 Ki characters, and is never held whole: reading and writing
@@ -221,9 +225,9 @@ value built through the library, on the same engine as the binary.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
   `blob` or `hash` value or an FVJ1 state, or an `int` literal is read in
   time and memory in proportion to its length: the heap grows by at most a few
-  bytes per character of the text while it is read: about 1.5 for a string of
+  bytes per character of the text while it is read: about 1.3 for a string of
   ASCII characters and for the digits of a `blob` or `hash` value broken up by
-  whitespace, 2.5 for an unbroken run of them or an FVJ1 `Bytes@1` state, and up
+  whitespace, 2.3 for an unbroken run of them or an FVJ1 `Bytes@1` state, and up
   to 6 otherwise (for a string dense with escapes, or for an FVJ1 `BigInt@1`
   state, which is converted through hex digits). A 64 MB token of any of these
   kinds reads in at most a few seconds and under 1 GiB. Every token is bounded
@@ -256,24 +260,26 @@ value built through the library, on the same engine as the binary.
     writing](./fvi/README.md#atomic-and-incremental-writing)). A string's
     quoted text is one such piece. Its escapes are made a slice at a time, so
     a string dense with them is written in time and memory in proportion to
-    its length: 150 million newlines write as FVAL1 or JSON in about 10
-    seconds and 1.8 GiB. A `blob` value is written as two hex digits per byte
+    its length: 150 million newlines write as compact FVAL1 or as JSON in
+    about 7 seconds and 1.8 GiB, and as indented FVAL1, where the string is a
+    [multi-line string](./data-model/string.md#multi-line-strings) of that
+    many lines, in about 6.5 seconds and 750 MiB. A `blob` value is written as two hex digits per byte
     in FVAL1 and as four base64 digits per three bytes in FVJ1, so it is that
     error past about 268 million bytes as FVAL1 and about 402 million as FVJ1:
-    one of 150 million bytes writes as compact FVAL1 in about a second and 1.3
-    GiB, and as indented FVAL1 in about 3 seconds and 1.4 GiB, and one of 300
-    million is that error as FVAL1 and writes as FVJ1 in about 2 seconds and
-    2.1 GiB. With `off`, a `blob` value's digits are still one piece in
+    one of 150 million bytes writes as compact FVAL1 in under a second and 1.2
+    GiB, and as indented FVAL1 in about 1.3 seconds and 1.3 GiB, and one of
+    300 million is that error as FVAL1 and writes as FVJ1 in about a second
+    and 1.9 GiB. With `off`, a `blob` value's digits are still one piece in
     compact FVAL1 and in FVJ1, so those bounds hold there; in indented FVAL1
     they are made a slice of lines at a time, so that the one of 300 million
-    bytes writes as indented FVAL1 in about 2.5 seconds and 1.5 GiB. Likewise
+    bytes writes as indented FVAL1 in about 2.2 seconds and 1.2 GiB. Likewise
     with `off`, an array of 270 strings of 2 million characters each writes
-    as compact FVAL1 (540 million characters) in about 1.5 seconds and 1.3
+    as compact FVAL1 (540 million characters) in about 1.5 seconds and 1.2
     GiB, where with `on` it is that error.
 
   A string literal of 536,870,886 ASCII characters reads in about a second and
   1.2 GiB, and one of 2^27 code points outside the Basic Multilingual Plane, in
-  about 5 seconds and 1.2 GiB; a longer one is a syntax error after about 700
+  about 4 seconds and 1.2 GiB; a longer one is a syntax error after about 700
   MiB.
 * **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements, holes
   included, the most a JavaScript array holds. A longer array is a syntax error,
@@ -282,11 +288,11 @@ value built through the library, on the same engine as the binary.
   `Array too long: more than 4294967295 elements.` A run of holes costs the same
   however long it is, so an array of 2^32 - 1 holes reads, writes, and hashes in
   a fraction of a second; what an array costs is in proportion to its elements
-  and its runs of holes. A million integers, read and written compact, take
-  about 1.3 seconds and 290 MiB; the same after one run of 2^30 holes, about 2.2
-  seconds and 370 MiB (the engine stores an array with a run that long as a
-  dictionary, which takes more time and memory per element); and each after a
-  run of three holes, about 2.7 seconds and 490 MiB.
+  and its runs of holes. A million integers (`0` through `999999`), read and
+  written compact, take about half a second and 245 MiB; the same after one run
+  of 2^30 holes, about 1.1 seconds and 330 MiB (the engine stores an array with a
+  run that long as a dictionary, which takes more time and memory per element);
+  and each after a run of three holes, about 1.2 seconds and 335 MiB.
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323 million
   decimal digits, and every integer's magnitude here is held to that bound. A
   larger integer is a syntax error, located at its literal or FVJ1 state:
@@ -299,18 +305,31 @@ value built through the library, on the same engine as the binary.
   318,767,104 digits, a little short of the bound, so a longer one short of that
   error ends with the engine's own error. A hex literal of 2^28 digits (2^30
   bits) reads in about a second and 1 GiB; a decimal literal is slower to
-  convert, and one of 10 million digits reads in about 4 seconds and 150 MiB.
-* **Hashing.** `.hash(@fid1)` feeds a value's byte stream to SHA-256 as it
-  walks the value, so beyond the value it takes memory of a fixed size, and time
-  in proportion to the stream: the bytes of a `blob` value hash at about
-  2.4 GB per second, the speed of SHA-256 itself on the host above (one of
-  64 MiB adds about 30 milliseconds to reading it), and
-  a value of many small parts at about 150 MB per second of its compact FVAL1
-  text.
+  convert, and one of 10 million digits reads in about 1.3 seconds and 150 MiB,
+  and reads and writes back in about 4 seconds and 190 MiB.
+* **Hashing.** `.hash(@fid1)` and `.hash(@flan)` each feed a value's byte
+  stream to SHA-256 as they walk the value, and take the same time: for a
+  value that is data, the two streams differ only by `flan`'s five-byte
+  prefix. The time is in proportion to the stream. The bytes of a `blob`
+  value hash at about 2.4 GB per second, the speed of SHA-256 itself on the
+  host above (one of 64 MiB adds about 35 milliseconds to reading it), and
+  `.hash(@sha256)` of a `blob` value takes the same; a long `string` hashes
+  at about 1.5 GB per second of its UTF-8 form; a large `int`, at about
+  0.5 GB per second of its bytes; and a value of many small parts, at about
+  170 MB per second of its compact FVAL1 text. Beyond the value, hashing a
+  `blob` value or a value of many small parts takes memory of a fixed size.
+  A long `string` is converted to its UTF-8 form whole, and a large `int` to
+  its bytes through hex digits, so hashing one takes, while it is hashed,
+  about 2 bytes more per character of the string, and about 2.5 more per
+  byte of the integer.
 * **Heap and engine bounds reached first.** A few paths reach other bounds
   before these. Writing a string with color (`--tty-color=on`) takes about 100
-  bytes of heap per character, so that one of 64 million characters exhausts the
-  heap. And an error message that quotes a token in full cannot be made for a
+  bytes of heap per character at an [output
+  width](./fvi/fvi-tty.md#the-output-width) which is a number of columns, and
+  about 75 at an unlimited width: at a width of 80, a string of 64 million
+  characters exhausts the heap, and at an unlimited width (the default when
+  the output is not a terminal), it writes in about 11 seconds and 3.5 GiB.
+  And an error message that quotes a token in full cannot be made for a
   token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.
 
