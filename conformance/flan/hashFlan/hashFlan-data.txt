@@ -9,7 +9,7 @@ null true 1 1. "hello" @sym #0x[0102] [1, void * 2, 3] { b: 2, a: 1 }
 #T@1(1) #quant[epochDay: 42] #base64[fid1: AAEC]
 --
 
-$ fvi --write-format=compact 'value.hash(@flan)' < values.fval
+$ fvi --write-format=compact 'it.hash(@flan)' < values.fval
 #base64[flan:_0lzX4ZApckNmUs1YJRVFYLLwKJlRujeWyXer-Go_xQ]
 #base64[flan:aECZsvdjwL3u0QWkSRt4BULQTtwjmK3T18OifKrwe94]
 #base64[flan:MJqsg5yLqCVil1A8r8w85C8obGG2ZMeAflJkt_LAD2k]
@@ -24,7 +24,7 @@ $ fvi --write-format=compact 'value.hash(@flan)' < values.fval
 #base64[flan:1_tokj3Wb-Hx76irtiEegYoan_2LLVs8PDh-56y_23c]
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < values.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < values.fval
 #base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
 #base64[fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c]
 #base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
@@ -76,7 +76,7 @@ long.fval:
 "0123456789012345678901234567890123456789012345678901234567890123456789"
 --
 
-$ fvi --write-format=compact 'value.hash(@flan); [value, value.length].hash(@flan)' \
+$ fvi --write-format=compact 'it.hash(@flan); [it, it.length].hash(@flan)' \
   < long.fval
 #base64[flan:HBjaWNkT4XxSQUvdJPbaQAakTXTDyWt7autlauzJ69M]
 #base64[flan:K6Yhcube55lQVcwAemOR3hMcXmrwiOL7rpaMMYgfxT0]

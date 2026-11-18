@@ -8,31 +8,31 @@ value.fvj1:
 fvj1:[{"/hole":1},{"/hole":2},1]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.length' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
+  value.fvj1
 "array"
 4
 --
 
-$ fvi --read-format=fvj1 'value[0]' < value.fvj1
+$ fvi --read-format=fvj1 'it[0]' < value.fvj1
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Index 0 is a hole.
 --
 exit 1
 
-$ fvi --read-format=fvj1 'value[2]' < value.fvj1
+$ fvi --read-format=fvj1 'it[2]' < value.fvj1
 --
 stderr:
 fvi: stdin: In bracket form `[2]`: Index 2 is a hole.
 --
 exit 1
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[3]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it[3]' < value.fvj1
 fvj1:1
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.size < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact it.size < value.fvj1
 1
 --
 

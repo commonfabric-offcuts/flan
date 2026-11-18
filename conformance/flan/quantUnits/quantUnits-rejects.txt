@@ -49,13 +49,13 @@ Try `fvi --help`.
 exit 2
 
 reject-4.flan:
-#quant [x: value]
+#quant [x: it]
 -- no-newline
 
 $ fvi --no-read --load-from=reject-4.flan
 --
 stderr:
-fvi: Invalid expression: reject-4.flan:1:12: Unexpected token `value`; expected a number.
+fvi: Invalid expression: reject-4.flan:1:12: Unexpected token `it`; expected a number.
 Try `fvi --help`.
 --
 exit 2

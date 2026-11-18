@@ -11,61 +11,61 @@ value-1.fval:
 [1, 2]
 --
 
-$ fvi --write-format=compact 'value.type; value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.type; it.hash(@fid1)' < value-1.fval
 @array
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
 --
 
-$ fvi 'value.hash(@md5)' < value-1.fval
+$ fvi 'it.hash(@md5)' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(@md5)`: Unknown hash algorithm: `md5`.
 --
 exit 1
 
-$ fvi 'value.hash()' < value-1.fval
+$ fvi 'it.hash()' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.hash()`: Method `.hash()` takes 1 argument; got 0.
 --
 exit 1
 
-$ fvi 'value.hash(@a, @b)' < value-1.fval
+$ fvi 'it.hash(@a, @b)' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(@a, @b)`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi 'value.hash(1)' < value-1.fval
+$ fvi 'it.hash(1)' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(1)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 
-$ fvi 'value.hash({ a: 1 })' < value-1.fval
+$ fvi 'it.hash({ a: 1 })' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.hash({ a: 1 })`: Argument 1 of `.hash()` must be a value of type `symbol`; got `record`.
 --
 exit 1
 
-$ fvi value.hash < value-1.fval
+$ fvi it.hash < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.hash`: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value.length()' < value-1.fval
+$ fvi 'it.length()' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.length()`: Cannot call `.length()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value.type()' < value-1.fval
+$ fvi 'it.type()' < value-1.fval
 --
 stderr:
 fvi: stdin: In method call `.type()`: Cannot call `.type()` on a value of type `array`.
@@ -73,7 +73,7 @@ fvi: stdin: In method call `.type()`: Cannot call `.type()` on a value of type `
 exit 1
 
 $ fvi --write-format=compact \
-  'value[0].hash(@fid1); value . hash ( @fid1 ); value.hash(@fid1).tag; value.hash(@fid1).blob.length; value.hash(@fid1).type' \
+  'it[0].hash(@fid1); it . hash ( @fid1 ); it.hash(@fid1).tag; it.hash(@fid1).blob.length; it.hash(@fid1).type' \
   < value-1.fval
 #base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
@@ -91,42 +91,42 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value.hash(@fid1); value["b"].hash(@fid1)' < \
+  'it.size; it.hash(@fid1); it["b"].hash(@fid1)' < \
   value-2.fval
 2
 #base64[fid1:x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 #base64[fid1:O7SMvq28uS4NsxflB-zZIA8613vrDTlE9pTr-X1Tkz0]
 --
 
-$ fvi 'value.hash("fid1")' < value-2.fval
+$ fvi 'it.hash("fid1")' < value-2.fval
 --
 stderr:
 fvi: stdin: In method call `.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
 --
 exit 1
 
-$ fvi 'value.hash([1])' < value-2.fval
+$ fvi 'it.hash([1])' < value-2.fval
 --
 stderr:
 fvi: stdin: In method call `.hash([1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `array`.
 --
 exit 1
 
-$ fvi 'value.hash(null)' < value-2.fval
+$ fvi 'it.hash(null)' < value-2.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(null)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `null`.
 --
 exit 1
 
-$ fvi 'value.hash(@"")' < value-2.fval
+$ fvi 'it.hash(@"")' < value-2.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(@"")`: Unknown hash algorithm: ``.
 --
 exit 1
 
-$ fvi 'value.hash(@FID1)' < value-2.fval
+$ fvi 'it.hash(@FID1)' < value-2.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(@FID1)`: Unknown hash algorithm: `FID1`.
@@ -141,18 +141,18 @@ value-3.fval:
 "stringy"
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-3.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-3.fval
 #base64[fid1:FNDNHpsOECxMGlbqCcWXPb7T4LimvFdFCOA04qPh9DI]
 --
 
-$ fvi 'value.hash(@fid1, 1)' < value-3.fval
+$ fvi 'it.hash(@fid1, 1)' < value-3.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(@fid1, 1)`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi 'value.hash(#0x [ff])' < value-3.fval
+$ fvi 'it.hash(#0x [ff])' < value-3.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(#0x [ff])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `blob`.
@@ -168,12 +168,12 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.hash(@fid1); value.payload.hash(@fid1)' < value-4.fval
+  'it.hash(@fid1); it.payload.hash(@fid1)' < value-4.fval
 #base64[fid1:KhSbcRcOYwsIl6hJxAodCR0G4YJuwNDKEB6Cq9segyo]
 #base64[fid1:Jtw2Ld9R16e72A1UXYFEdn8jyX1oV4921qDPPDUy5PE]
 --
 
-$ fvi 'value.hash(#T@1(1))' < value-4.fval
+$ fvi 'it.hash(#T@1(1))' < value-4.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(#T@1(1))`: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
@@ -188,18 +188,18 @@ value-5.fval:
 null
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-5.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-5.fval
 #base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
 --
 
-$ fvi 'value.hash(1.5)' < value-5.fval
+$ fvi 'it.hash(1.5)' < value-5.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(1.5)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `float`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(/* a comment */ @fid1)' < \
+$ fvi --write-format=compact 'it.hash(/* a comment */ @fid1)' < \
   value-5.fval
 #base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
 --
@@ -213,7 +213,7 @@ value-6.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.hash(@fid1); value.value.hash(@fid1); value.hash(@fid1).tag' \
+  'it.hash(@fid1); it.value.hash(@fid1); it.hash(@fid1).tag' \
   < value-6.fval
 #base64[fid1:eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak]
 #base64[fid1:t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo]
@@ -229,7 +229,7 @@ value-7.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.hash(@fid1); value[0].hash(@fid1); value.hash(@fid1).hash(@fid1)' \
+  'it.hash(@fid1); it[0].hash(@fid1); it.hash(@fid1).hash(@fid1)' \
   < value-7.fval
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
 #base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
@@ -246,28 +246,28 @@ value-9.fval:
 [1]
 --
 
-$ fvi value.constructor < value-9.fval
+$ fvi it.constructor < value-9.fval
 --
 stderr:
 fvi: stdin: In getter call `.constructor`: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value.get(0)' < value-9.fval
+$ fvi 'it.get(0)' < value-9.fval
 --
 stderr:
 fvi: stdin: In method call `.get(0)`: Cannot call `.get()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value.toString()' < value-9.fval
+$ fvi 'it.toString()' < value-9.fval
 --
 stderr:
 fvi: stdin: In method call `.toString()`: Cannot call `.toString()` on a value of type `array`.
 --
 exit 1
 
-$ fvi value.bogus < value-9.fval
+$ fvi it.bogus < value-9.fval
 --
 stderr:
 fvi: stdin: In getter call `.bogus`: Cannot get `.bogus` of a value of type `array`.
@@ -291,28 +291,28 @@ value-10.fval:
 [1, 2]
 --
 
-$ fvi --write-format=compact 'value."op []"(0); value[0]; value."length"; value.length' < value-10.fval
+$ fvi --write-format=compact 'it."op []"(0); it[0]; it."length"; it.length' < value-10.fval
 1
 1
 2
 2
 --
 
-$ fvi 'value."constructor"' < value-10.fval
+$ fvi 'it."constructor"' < value-10.fval
 --
 stderr:
 fvi: stdin: In getter call `."constructor"`: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."op []"' < value-10.fval
+$ fvi 'it."op []"' < value-10.fval
 --
 stderr:
 fvi: stdin: In getter call `."op []"`: Cannot get `."op []"` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."no such"' < value-10.fval
+$ fvi 'it."no such"' < value-10.fval
 --
 stderr:
 fvi: stdin: In getter call `."no such"`: Cannot get `."no such"` of a value of type `array`.
@@ -326,10 +326,10 @@ fvi: In method call `."op []"(0)`: Cannot call `."op []"()` on a value of type `
 --
 exit 1
 
-$ fvi 'value.(' < value-10.fval
+$ fvi 'it.(' < value-10.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Unexpected token `(`; expected an identifier or a string.
+fvi: Invalid expression: 1:4: Unexpected token `(`; expected an identifier or a string.
 Try `fvi --help`.
 --
 exit 2

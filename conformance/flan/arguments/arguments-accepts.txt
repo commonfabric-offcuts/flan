@@ -17,7 +17,7 @@ value.fval:
 #
 
 $ fvi --write-format=compact \
-  'value[value["k"]]; value["items"][value["n"]]; value[value["k"]][0]' \
+  'it[it["k"]]; it["items"][it["n"]]; it[it["k"]][0]' \
   < value.fval
 [7,8,9]
 8
@@ -25,29 +25,29 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '[0, 1, 2, 3][value["items"][0] .type.string.length]' < value.fval
+  '[0, 1, 2, 3][it["items"][0] .type.string.length]' < value.fval
 3
 --
 
 $ fvi --write-format=compact \
-  '[1, 2, 3][[0][0]]; value["items"][[0, 2][value["n"]]]' < value.fval
+  '[1, 2, 3][[0][0]]; it["items"][[0, 2][it["n"]]]' < value.fval
 1
 9
 --
 
 $ fvi --write-format=compact \
-  'value[(value["k"])]; value["items"][((value["n"]))]' < value.fval
+  'it[(it["k"])]; it["items"][((it["n"]))]' < value.fval
 [7,8,9]
 8
 --
 
 #
-# A word in brackets is a variable, not a literal key: `value[k]` looks up the
+# A word in brackets is a variable, not a literal key: `it[k]` looks up the
 # key `k` is bound to, here an argument from the command line, and the key
 # `"k"` is written as the string it is.
 #
 
-$ fvi --write-format=compact 'value[globals.args[0]]; value["k"]' items \
+$ fvi --write-format=compact 'it[globals.args[0]]; it["k"]' items \
   < value.fval
 [7,8,9]
 "items"
@@ -57,7 +57,7 @@ $ fvi --write-format=compact 'value[globals.args[0]]; value["k"]' items \
 # A literal key, a string or an `int`, is a key like any other.
 #
 
-$ fvi --write-format=compact 'value["items"][0]; value["items"][2]' \
+$ fvi --write-format=compact 'it["items"][0]; it["items"][2]' \
   < value.fval
 7
 9
@@ -69,35 +69,35 @@ $ fvi --write-format=compact 'value["items"][0]; value["items"][2]' \
 #
 
 $ fvi --write-format=compact \
-  'value["data"].hash(@fid1); value["data"].hash(value["algorithm"])' \
+  'it["data"].hash(@fid1); it["data"].hash(it["algorithm"])' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
 $ fvi --write-format=compact \
-  'value["data"].hash((value["algorithm"])); value["data"].hash([value["algorithm"]][0])' \
+  'it["data"].hash((it["algorithm"])); it["data"].hash([it["algorithm"]][0])' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
 $ fvi --write-format=compact \
-  'value["data"].hash({ a: value["algorithm"] }["a"]); value["data"].hash(value["data"].hash(@fid1).tag)' \
+  'it["data"].hash({ a: it["algorithm"] }["a"]); it["data"].hash(it["data"].hash(@fid1).tag)' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
 $ fvi --write-format=compact \
-  'value["items"]."op []"(value["n"]); [0, 1, 2, 3]."op []"(value["items"]."op []"(0) .type.string.length)' \
+  'it["items"]."op []"(it["n"]); [0, 1, 2, 3]."op []"(it["items"]."op []"(0) .type.string.length)' \
   < value.fval
 8
 3
 --
 
 $ fvi --write-format=compact \
-  'value["items"]."op []"([0, 2, 1]."op []"(value["n"]))' < value.fval
+  'it["items"]."op []"([0, 2, 1]."op []"(it["n"]))' < value.fval
 9
 --
 
@@ -107,13 +107,13 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  'value["items"][value["n"]]; value["items"]."op []"(value["n"])' < value.fval
+  'it["items"][it["n"]]; it["items"]."op []"(it["n"])' < value.fval
 8
 8
 --
 
 $ fvi --write-format=compact \
-  'value[value["k"]]; value."op []"(value."op []"("k"))' < value.fval
+  'it[it["k"]]; it."op []"(it."op []"("k"))' < value.fval
 [7,8,9]
 [7,8,9]
 --
@@ -143,21 +143,21 @@ $ fvi --no-read --write-format=compact '[0][[0]."op []"([0][[0]."op []"(0)])]'
 #
 
 $ fvi --write-format=compact \
-  'value["items"]."op []"(...[value["n"]]); value["items"]."op []"(...[], 2, ...[])' \
+  'it["items"]."op []"(...[it["n"]]); it["items"]."op []"(...[], 2, ...[])' \
   < value.fval
 8
 9
 --
 
 $ fvi --write-format=compact \
-  'value["data"].hash(...[value["algorithm"]]); value["data"].hash(@fid1)' \
+  'it["data"].hash(...[it["algorithm"]]); it["data"].hash(@fid1)' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
 $ fvi --write-format=compact \
-  'value[value["k"]]."op []"(... /* c */ [[2], [0]][value["n"]])' < value.fval
+  'it[it["k"]]."op []"(... /* c */ [[2], [0]][it["n"]])' < value.fval
 7
 --
 
@@ -167,7 +167,7 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  'value["items"][value["n"]]; value["items"]."op []"(...[value["n"]])' \
+  'it["items"][it["n"]]; it["items"]."op []"(...[it["n"]])' \
   < value.fval
 8
 8

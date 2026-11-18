@@ -10,40 +10,40 @@ value-1.fval:
 @florp
 --
 
-$ fvi --write-format=compact 'value.type; value.string' < value-1.fval
+$ fvi --write-format=compact 'it.type; it.string' < value-1.fval
 @symbol
 "florp"
 --
 
-$ fvi value.length < value-1.fval
+$ fvi it.length < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `symbol`.
 --
 exit 1
 
-$ fvi value.size < value-1.fval
+$ fvi it.size < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `symbol`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-1.fval
+$ fvi 'it[0]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `symbol`.
 --
 exit 1
 
-$ fvi value.payload < value-1.fval
+$ fvi it.payload < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `symbol`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ]
 --
 
@@ -56,7 +56,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[1].string; value[1].type; value[2].string; value[3].string; value[4].string; value[4]' \
+  'it.size; it[0]; it[1]; it[1].string; it[1].type; it[2].string; it[3].string; it[4].string; it[4]' \
   < value-2.fval
 5
 @abc

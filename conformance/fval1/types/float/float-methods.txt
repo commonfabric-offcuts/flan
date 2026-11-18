@@ -10,25 +10,25 @@ value-1.fval:
 1.235
 --
 
-$ fvi --write-format=compact value.type < value-1.fval
+$ fvi --write-format=compact it.type < value-1.fval
 @float
 --
 
-$ fvi value.size < value-1.fval
+$ fvi it.size < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `float`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-1.fval
+$ fvi 'it[0]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `float`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:NoCoKdxJDq1fRDjYYe1bSQ-x615EbIeCQZz_GtwrvhY]
 --
 
@@ -41,7 +41,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[1].type; value[2]; value[3]; value[4]; value[5]; value[6]; value[7]; value[8]; value[8].type; value[9]; value[10]' \
+  'it.size; it[0]; it[1]; it[1].type; it[2]; it[3]; it[4]; it[5]; it[6]; it[7]; it[8]; it[8].type; it[9]; it[10]' \
   < value-2.fval
 11
 1.5
@@ -68,7 +68,7 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[1].type; value[2]; value[3]; value[4]; value[5]; value[6]' \
+  'it.size; it[0]; it[1]; it[1].type; it[2]; it[3]; it[4]; it[5]; it[6]' \
   < value-3.fval
 7
 0.5

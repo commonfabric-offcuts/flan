@@ -14,7 +14,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.payload; value.payload["flavor"]' < value-1.fval
+  'it.type; it.tag; it.payload; it.payload["flavor"]' < value-1.fval
 @instance
 @Biscuit@1
 {flaky:true,flavor:"butter"}
@@ -22,48 +22,48 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  'value.tag.type; value.tag.string; value.tag.string.length' < value-1.fval
+  'it.tag.type; it.tag.string; it.tag.string.length' < value-1.fval
 @symbol
 "Biscuit@1"
 9
 --
 
-$ fvi value.size < value-1.fval
+$ fvi it.size < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `instance`.
 --
 exit 1
 
-$ fvi value.length < value-1.fval
+$ fvi it.length < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `instance`.
 --
 exit 1
 
-$ fvi value.string < value-1.fval
+$ fvi it.string < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.string`: Cannot get `.string` of a value of type `instance`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-1.fval
+$ fvi 'it[0]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `instance`.
 --
 exit 1
 
-$ fvi 'value["flavor"]' < value-1.fval
+$ fvi 'it["flavor"]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `["flavor"]`: Cannot index a value of type `instance`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc]
 --
 
@@ -75,7 +75,7 @@ value-2.fval:
 #Bloop@1(null)
 --
 
-$ fvi --write-format=compact 'value.tag; value.payload' < value-2.fval
+$ fvi --write-format=compact 'it.tag; it.payload' < value-2.fval
 @Bloop@1
 null
 --
@@ -89,7 +89,7 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.payload.type; value.payload.length; value.payload[1]' \
+  'it.type; it.tag; it.payload.type; it.payload.length; it.payload[1]' \
   < value-3.fval
 @instance
 @Abc@1
@@ -107,7 +107,7 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.tag; value.payload.type; value.payload.size; value.payload[1]; value.payload' \
+  'it.tag; it.payload.type; it.payload.size; it.payload[1]; it.payload' \
   < value-4.fval
 @Ver@10
 @blob
@@ -125,7 +125,7 @@ value-5.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.hash(@fid1)' < value-5.fval
+  'it.type; it.tag; it.hash(@fid1)' < value-5.fval
 @instance
 @Bytes@1
 #base64[fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg]

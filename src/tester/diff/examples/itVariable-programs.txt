@@ -1,0 +1,17 @@
+#
+# Programs for checking the change that names the variable `fvi` binds to
+# each value read `it`. The expected differences are in `itVariable.txt`
+# beside this file. The first is a control, which mentions no variable; the
+# next two use the variable under its name; the last two use `value`, the
+# name in the build before the change.
+#
+
+[1, 2].length
+
+it
+
+it.type; [it]
+
+value
+
+value.type; [value]

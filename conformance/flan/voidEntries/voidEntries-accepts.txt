@@ -49,7 +49,7 @@ keys.fval:
 --
 
 $ fvi --write-format=compact \
-  '{ keep: (value["keep"]), drop: (value["drop"]), (value["name"]): void }' \
+  '{ keep: (it["keep"]), drop: (it["drop"]), (it["name"]): void }' \
   < keys.fval
 {keep:1}
 --

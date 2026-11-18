@@ -8,13 +8,13 @@ value.fvj1:
 fvj1: [ 1 , 2 ] 
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.length' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
+  value.fvj1
 "array"
 2
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[0]; value[1]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it[0]; it[1]' < value.fvj1
 fvj1:1
 fvj1:2
 --

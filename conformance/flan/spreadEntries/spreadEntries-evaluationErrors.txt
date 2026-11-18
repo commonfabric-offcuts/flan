@@ -13,101 +13,101 @@ values.fval:
 }
 --
 
-$ fvi '[...value["s"]]' < values.fval
+$ fvi '[...it["s"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["s"]`: Array spread must be a value of type `array`; got `string`.
+fvi: stdin: In array spread `...it["s"]`: Array spread must be a value of type `array`; got `string`.
 --
 exit 1
 
-$ fvi '[...value["r"]]' < values.fval
+$ fvi '[...it["r"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["r"]`: Array spread must be a value of type `array`; got `record`.
+fvi: stdin: In array spread `...it["r"]`: Array spread must be a value of type `array`; got `record`.
 --
 exit 1
 
-$ fvi '[...value["b"]]' < values.fval
+$ fvi '[...it["b"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["b"]`: Array spread must be a value of type `array`; got `blob`.
+fvi: stdin: In array spread `...it["b"]`: Array spread must be a value of type `array`; got `blob`.
 --
 exit 1
 
-$ fvi '[...value["i"]]' < values.fval
+$ fvi '[...it["i"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["i"]`: Array spread must be a value of type `array`; got `instance`.
+fvi: stdin: In array spread `...it["i"]`: Array spread must be a value of type `array`; got `instance`.
 --
 exit 1
 
-$ fvi '[...value["n"]]' < values.fval
+$ fvi '[...it["n"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["n"]`: Array spread must be a value of type `array`; got `null`.
+fvi: stdin: In array spread `...it["n"]`: Array spread must be a value of type `array`; got `null`.
 --
 exit 1
 
-$ fvi '[...value["u"]]' < values.fval
+$ fvi '[...it["u"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["u"]`: Array spread must be a value of type `array`; got `undefined`.
+fvi: stdin: In array spread `...it["u"]`: Array spread must be a value of type `array`; got `undefined`.
 --
 exit 1
 
-$ fvi '[...value["x"]]' < values.fval
+$ fvi '[...it["x"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["x"]`: Array spread must be a value of type `array`; got `int`.
+fvi: stdin: In array spread `...it["x"]`: Array spread must be a value of type `array`; got `int`.
 --
 exit 1
 
-$ fvi '[...value["y"]]' < values.fval
+$ fvi '[...it["y"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["y"]`: Array spread must be a value of type `array`; got `symbol`.
+fvi: stdin: In array spread `...it["y"]`: Array spread must be a value of type `array`; got `symbol`.
 --
 exit 1
 
-$ fvi '{ ...value["a"] }' < values.fval
+$ fvi '{ ...it["a"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["a"]`: Record spread must be a value of type `record`; got `array`.
+fvi: stdin: In record spread `...it["a"]`: Record spread must be a value of type `record`; got `array`.
 --
 exit 1
 
-$ fvi '{ ...value["j"] }' < values.fval
+$ fvi '{ ...it["j"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["j"]`: Record spread must be a value of type `record`; got `instance`.
+fvi: stdin: In record spread `...it["j"]`: Record spread must be a value of type `record`; got `instance`.
 --
 exit 1
 
-$ fvi '{ ...value["s"] }' < values.fval
+$ fvi '{ ...it["s"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["s"]`: Record spread must be a value of type `record`; got `string`.
+fvi: stdin: In record spread `...it["s"]`: Record spread must be a value of type `record`; got `string`.
 --
 exit 1
 
-$ fvi '{ ...value["n"] }' < values.fval
+$ fvi '{ ...it["n"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["n"]`: Record spread must be a value of type `record`; got `null`.
+fvi: stdin: In record spread `...it["n"]`: Record spread must be a value of type `record`; got `null`.
 --
 exit 1
 
-$ fvi '{ ...value["u"] }' < values.fval
+$ fvi '{ ...it["u"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["u"]`: Record spread must be a value of type `record`; got `undefined`.
+fvi: stdin: In record spread `...it["u"]`: Record spread must be a value of type `record`; got `undefined`.
 --
 exit 1
 
-$ fvi '{ ...value["f"] }' < values.fval
+$ fvi '{ ...it["f"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["f"]`: Record spread must be a value of type `record`; got `float`.
+fvi: stdin: In record spread `...it["f"]`: Record spread must be a value of type `record`; got `float`.
 --
 exit 1
 
@@ -143,52 +143,52 @@ exit 1
 # the first error stops the construction.
 #
 
-$ fvi '[...value["q"]]' < values.fval
+$ fvi '[...it["q"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["q"]`: In bracket form `["q"]`: No such key: `q`.
+fvi: stdin: In array spread `...it["q"]`: In bracket form `["q"]`: No such key: `q`.
 --
 exit 1
 
-$ fvi '[...value["a"][1]]' < values.fval
+$ fvi '[...it["a"][1]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["a"][1]`: In bracket form `[1]`: Index 1 out of range (length 1).
+fvi: stdin: In array spread `...it["a"][1]`: In bracket form `[1]`: Index 1 out of range (length 1).
 --
 exit 1
 
-$ fvi '{ ...value["r"].x }' < values.fval
+$ fvi '{ ...it["r"].x }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["r"].x`: In getter call `.x`: Cannot get `.x` of a value of type `record`.
+fvi: stdin: In record spread `...it["r"].x`: In getter call `.x`: Cannot get `.x` of a value of type `record`.
 --
 exit 1
 
-$ fvi '[...[(value["q"])]]' < values.fval
+$ fvi '[...[(it["q"])]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...[(value["q"])]`: In array element `(value["q"])`: In bracket form `["q"]`: No such key: `q`.
+fvi: stdin: In array spread `...[(it["q"])]`: In array element `(it["q"])`: In bracket form `["q"]`: No such key: `q`.
 --
 exit 1
 
-$ fvi '{ a: (value["q"]), ...value["a"] }' < values.fval
+$ fvi '{ a: (it["q"]), ...it["a"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record value `(value["q"])`: In bracket form `["q"]`: No such key: `q`.
+fvi: stdin: In record value `(it["q"])`: In bracket form `["q"]`: No such key: `q`.
 --
 exit 1
 
-$ fvi '{ ...value["a"], a: (value["q"]) }' < values.fval
+$ fvi '{ ...it["a"], a: (it["q"]) }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["a"]`: Record spread must be a value of type `record`; got `array`.
+fvi: stdin: In record spread `...it["a"]`: Record spread must be a value of type `record`; got `array`.
 --
 exit 1
 
-$ fvi '[[...value["r"]]]' < values.fval
+$ fvi '[[...it["r"]]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["r"]`: Array spread must be a value of type `array`; got `record`.
+fvi: stdin: In array spread `...it["r"]`: Array spread must be a value of type `array`; got `record`.
 --
 exit 1
 
@@ -205,28 +205,28 @@ most.fval:
 [void * 4294967295]
 --
 
-$ fvi '[...value, ...value]' < half.fval
+$ fvi '[...it, ...it]' < half.fval
 --
 stderr:
 fvi: stdin: Array too long: more than 4294967295 elements.
 --
 exit 1
 
-$ fvi '[...value, 1]' < most.fval
+$ fvi '[...it, 1]' < most.fval
 --
 stderr:
 fvi: stdin: Array too long: more than 4294967295 elements.
 --
 exit 1
 
-$ fvi '[1, ...value]' < most.fval
+$ fvi '[1, ...it]' < most.fval
 --
 stderr:
 fvi: stdin: Array too long: more than 4294967295 elements.
 --
 exit 1
 
-$ fvi '[...value, void * (1)]' < most.fval
+$ fvi '[...it, void * (1)]' < most.fval
 --
 stderr:
 fvi: stdin: Array too long: more than 4294967295 elements.
@@ -237,6 +237,6 @@ oneShort.fval:
 [void * 4294967294]
 --
 
-$ fvi --write-format=compact '[...value, 1]' < oneShort.fval
+$ fvi --write-format=compact '[...it, 1]' < oneShort.fval
 [void*4294967294,1]
 --

@@ -9,7 +9,7 @@ fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size; value.payload["/quote"].type.string; value.payload["/quote"].size; value.payload["/quote"]["/Link@1"].type.string; value.payload["/quote"]["/Link@1"].size' \
+  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size; it.payload["/quote"].type.string; it.payload["/quote"].size; it.payload["/quote"]["/Link@1"].type.string; it.payload["/quote"]["/Link@1"].size' \
   < value.fvj1
 "instance"
 "Link@1"
@@ -22,7 +22,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["/quote"]["/Link@1"]["id"]' < value.fvj1
+  'it.payload["/quote"]["/Link@1"]["id"]' < value.fvj1
 fvj1:"x"
 --
 

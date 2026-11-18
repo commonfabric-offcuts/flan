@@ -47,7 +47,8 @@ Input:
   `--no-read`, or any `--read-format` variant (the variants describe input, and
   this reads none).
 * `--no-read`: Read no input at all; the expression list is evaluated once,
-  with no `value`. `--read-format` is still accepted alongside it.
+  with `it` not bound. `--read-format` is still accepted alongside
+  `--no-read`.
 * `--arg-format=<format>`: How each argument after the expression becomes a
   value of [`globals.args`](../runtime/globals.md): `string` (the
   default; each argument is one string, as given), or `fval1`, `fvj1`, `json`,
@@ -97,7 +98,7 @@ Terminal output (see [terminal output](./fvi-tty.md) for all of these):
 
 The first non-option argument is an expression list (one or more expressions,
 one per line or separated by `;`) to evaluate against each value, unless
-`--load-from` names a file holding it. Passing no expression is the same as passing `value`.
+`--load-from` names a file holding it. Passing no expression is the same as passing `it`.
 
 ## Input
 
@@ -206,7 +207,7 @@ variant the option may not be repeated.
 
 <!-- examples: skip: reads files the page does not provide -->
 ```
-$ fvi --read-format=fval1:whole-file --read-from=config.txt 'value["port"]'
+$ fvi --read-format=fval1:whole-file --read-from=config.txt 'it["port"]'
 8080
 ```
 
@@ -325,7 +326,7 @@ Try `fvi --help`.
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
 ["one",[2]]
 
-$ fvi 'value[globals.args[0]]' port <<<'{ host: "localhost", port: 8080 }'
+$ fvi 'it[globals.args[0]]' port <<<'{ host: "localhost", port: 8080 }'
 8080
 ```
 
@@ -338,11 +339,11 @@ like options.
 
 `--no-read` reads no input at all: stdin is not opened, and the expression list
 is evaluated exactly once, with its results written as usual. Since nothing is
-read, the environment does not bind `value`: every expression must stand on a
+read, the environment does not bind `it`: every expression must stand on a
 literal or on [`globals`](../runtime/globals.md) (see the
 [Flan](../flan/README.md) page), and an expression argument (or `--load-from`)
-is required. An expression that mentions `value` (the usage error states the
-reason: ``Unbound variable: `value` (there is no input with `--no-read`).``) or
+is required. An expression that mentions `it` (the usage error states the
+reason: ``Unbound variable: `it` (there is no input with `--no-read`).``) or
 any other variable, a missing expression, `--read-from`, and `--read-value` are
 each a usage error. `--read-format` is accepted alongside `--no-read`, though it
 has nothing to describe yet: it names the default format for whatever reading
@@ -422,7 +423,7 @@ binds the built-in functions, and over it the two variables `fvi` binds. One
 run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
 `fvi` binds:
 
-* `value`, to the value that was read (with `--no-read`, it is not bound; see
+* `it`, to the value that was read (not bound with `--no-read`; see
   [Reading nothing](#reading-nothing)).
 * `globals`, to the [runtime library](../runtime)'s
   [`globals`](../runtime/globals.md) value, always: `globals.env` is a record of
@@ -436,7 +437,7 @@ run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
 Any other variable in the expression list is a usage error, ``Unbound variable:
 `<name>`.``, naming the first such variable in the order written and found
 before any input is read. Passing no expression argument is the same as just
-passing `value`, which is why the examples above simply echo their input back in
+passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
 bracket forms, and calls, and what each yields) is specified in the
 [Flan](../flan/README.md) page, and each type's page in the
@@ -445,12 +446,12 @@ has.
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value. That holds for an
-expression whose base is a literal rather than `value` (see the expressions
+expression which starts from a literal and not from `it` (see the expressions
 page): `[1, 2].length` yields `2` once per value read, and nothing at all when
 the input holds no values.
 
 ```
-$ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
+$ fvi 'it.type; it.length' <<<'[1, 2] "abc"'
 @array
 2
 @string
@@ -469,7 +470,7 @@ are written, and nothing after. An expression list that does not parse, in any
 of its expressions, is a usage error, found before any input is read.
 
 ```
-$ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
+$ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
 fvi: stdin: In bracket form `[0]`: Index 0 out of range (length 0).
@@ -491,7 +492,7 @@ suffix `.flan` by convention; `fvi` does not check it.
 ```
 $ cat prog.flan
 // The type of each value, then the arguments.
-value.type
+it.type
 globals.args
 
 $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
@@ -841,8 +842,7 @@ A usage error (status `2`) is any of:
 * An argument after the expression does not parse in the `--arg-format`
   format.
 * The expression mentions a variable `fvi` does not bind: anything but
-  `value` and `globals`, or `value` itself with `--no-read`, where there is
-  none.
+  `it` and `globals`, or `it` with `--no-read`, where no value is read.
 * The expression cannot be parsed. The expression is part of the command
   line (or named by it, with `--load-from`), so a malformed one is a usage
   error even though the message is a language-level syntax error.
@@ -896,7 +896,7 @@ Pull one field out of a value:
 
 <!-- examples: skip: reads files the page does not provide -->
 ```
-$ fvi 'value["config"]["port"]' < service.txt
+$ fvi 'it["config"]["port"]' < service.txt
 8080
 ```
 
@@ -913,7 +913,7 @@ $ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
 Check a value written inline, without a here-string:
 
 ```
-$ fvi --read-value='{ a: 1, b: [2, 3] }' 'value["b"].length'
+$ fvi --read-value='{ a: 1, b: [2, 3] }' 'it["b"].length'
 2
 ```
 

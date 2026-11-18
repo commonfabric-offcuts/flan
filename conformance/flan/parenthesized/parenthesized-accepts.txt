@@ -1,6 +1,6 @@
 #
 # Parenthesized expressions: a single expression in parentheses, with getter
-# calls and bracket forms applied to its result; nesting; `value` inside
+# calls and bracket forms applied to its result; nesting; `it` inside
 # parentheses is a reference; whitespace and comments inside.
 #
 
@@ -26,7 +26,7 @@ $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < r
 2
 --
 
-$ fvi --write-format=compact '(value["a"]).length; ((value)["a"])[1]; (value["a"][0]).type; (value).type' < record.fval
+$ fvi --write-format=compact '(it["a"]).length; ((it)["a"])[1]; (it["a"][0]).type; (it).type' < record.fval
 2
 2
 @int
@@ -43,14 +43,14 @@ $ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); (#T@1(2)
 # A runtime error in a bracket form inside the parentheses is reported once,
 # for that bracket form; one after the `)` names its own.
 #
-$ fvi '(value[5])[0]' < array.fval
+$ fvi '(it[5])[0]' < array.fval
 --
 stderr:
 fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
-$ fvi '(value)[5]' < array.fval
+$ fvi '(it)[5]' < array.fval
 --
 stderr:
 fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
@@ -65,16 +65,16 @@ fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
 exit 1
 
 #
-# Under `--no-read`, `value` inside parentheses is still a reference.
+# Under `--no-read`, `it` inside parentheses is still a reference.
 #
 $ fvi --no-read '((1)).type'
 @int
 --
 
-$ fvi --no-read '(value).type'
+$ fvi --no-read '(it).type'
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--no-read`).
+fvi: Unbound variable: `it` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2

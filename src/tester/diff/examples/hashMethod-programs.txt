@@ -8,12 +8,12 @@
 # argument, an error in both builds whose message changes.
 #
 
-value.type
+it.type
 
-value.hash(@fid1)
+it.hash(@fid1)
 
-value.hash(@sha256)
+it.hash(@sha256)
 
-value.hash
+it.hash
 
-value.hash()
+it.hash()

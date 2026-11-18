@@ -8,13 +8,13 @@ value.fvj1:
 fvj1:{"/quote":{"/a":1}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
+  value.fvj1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/a"]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/a"]' < value.fvj1
 fvj1:1
 --
 

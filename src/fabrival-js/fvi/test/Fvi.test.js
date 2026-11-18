@@ -64,9 +64,9 @@ beforeAll(async () => {
 });
 
 describe('variables', () => {
-  test('binds `value` to each value read', () => {
+  test('binds `it` to each value read', () => {
     const result = run(
-      ['--read-from=in.fval', '--write-format=compact', 'value.type; value'],
+      ['--read-from=in.fval', '--write-format=compact', 'it.type; it'],
       { 'in.fval': '[1] "a"' });
 
     expect(result).toStrictEqual(
@@ -78,9 +78,9 @@ describe('variables', () => {
       ['foo', 'foo'],
       ['foo.length', 'foo'],
       ['(foo)', 'foo'],
-      ['value; foo', 'foo'],
-      ['bar; foo; value', 'bar'],
-      ['(value["a"]).length; (x)[0]; y', 'x']
+      ['it; foo', 'foo'],
+      ['bar; foo; it', 'bar'],
+      ['(it["a"]).length; (x)[0]; y', 'x']
     ]) {
       const result = run(['--read-from=in.fval', expression], { 'in.fval': '[1]' });
 
@@ -97,13 +97,13 @@ describe('variables', () => {
         status: 0, stdout: '#function(iota)\n#iota(0)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
-      '[value, iota().sequence]'], { 'in.fval': '7' }))
+      '[it, iota().sequence]'], { 'in.fval': '7' }))
       .toStrictEqual({ status: 0, stdout: '[7,0]\n', stderr: '' });
   });
 
   test('is one vat for the whole run: the count goes on across input values', () => {
     const result = run(['--read-from=in.fval', '--write-format=compact',
-      '[value, iota().sequence]; iota().sequence'], { 'in.fval': '"a" "b" "c"' });
+      '[it, iota().sequence]; iota().sequence'], { 'in.fval': '"a" "b" "c"' });
 
     expect(result).toStrictEqual({
       status: 0,
@@ -138,14 +138,14 @@ describe('--no-read', () => {
     expect(result).toStrictEqual({ status: 0, stdout: '3\n"a"\n', stderr: '' });
   });
 
-  test('is a usage error for an expression which mentions `value`', () => {
-    for (const expression of ['value', '[1].length; value.type', '(value)']) {
+  test('is a usage error for an expression which mentions `it`', () => {
+    for (const expression of ['it', '[1].length; it.type', '(it)']) {
       const result = run(['--no-read', expression]);
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'fvi: Unbound variable: `value` (there is no input with `--no-read`).\n'
+        'fvi: Unbound variable: `it` (there is no input with `--no-read`).\n'
         + 'Try `fvi --help`.\n');
     }
   });
@@ -779,7 +779,7 @@ describe('the output width', () => {
 describe('--write-format', () => {
   test('writes the `jsonc` mode line once, before the first value', () => {
     const result = run(
-      ['--write-format=jsonc:prefixed', '--read-from=in.fval', 'value; value'],
+      ['--write-format=jsonc:prefixed', '--read-from=in.fval', 'it; it'],
       { 'in.fval': '[1., 2.] {}' });
 
     expect(result).toStrictEqual({
@@ -875,7 +875,7 @@ describe('globals', () => {
       .stdout).toBe('["a","--b","-","1"]\n');
     expect(run(['--no-read', '--write-format=compact', '--', 'globals.args', '--no-read'])
       .stdout).toBe('["--no-read"]\n');
-    expect(run(['--write-format=compact', '--read-value=1', 'globals.args; value', 'a']).stdout)
+    expect(run(['--write-format=compact', '--read-value=1', 'globals.args; it', 'a']).stdout)
       .toBe('["a"]\n1\n');
   });
 
@@ -983,7 +983,7 @@ describe('--load-from', () => {
 
   test('loads the program from a file, every non-option argument an arg', () => {
     const files = {
-      'prog.flan': 'value.type;\nglobals.args\n',
+      'prog.flan': 'it.type;\nglobals.args\n',
       'in.fval':  '[1]'
     };
 
@@ -1007,7 +1007,7 @@ describe('--load-from', () => {
   });
 
   test('satisfies `--no-read`, and combines with `--read-value` and `--arg-format`', () => {
-    const prog = { 'prog.flan': 'value; globals.args' };
+    const prog = { 'prog.flan': 'it; globals.args' };
 
     expect(run(['--no-read', '--load-from=lit.flan',
       '--write-format=debug:compact'], { 'lit.flan': '#"Odd Tag"(1)' }))
@@ -1016,7 +1016,7 @@ describe('--load-from', () => {
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });
     expect(run(['--no-read', '--load-from=prog.flan'], prog))
-      .toStrictEqual(usage('Unbound variable: `value` '
+      .toStrictEqual(usage('Unbound variable: `it` '
         + '(there is no input with `--no-read`).'));
   });
 
@@ -1034,7 +1034,7 @@ describe('--load-from', () => {
     expect(run(['--no-read', '--load-from']))
       .toStrictEqual(usage('`--load-from` needs a path.'));
     expect(run(['--load-from=a.flan', '--load-from=b.flan'],
-      { 'a.flan': 'value', 'b.flan': 'value' }))
+      { 'a.flan': 'it', 'b.flan': 'it' }))
       .toStrictEqual(usage('`--load-from` cannot be repeated.'));
   });
 });
@@ -1047,7 +1047,7 @@ describe('text longer than a string can be', () => {
   test('exits with status 1 for a whole input read as one string', () => {
     withMaxLength(() => {
       const args = [
-        '--read-format=string:whole-file', '--read-from=in.txt', 'value.length'
+        '--read-format=string:whole-file', '--read-from=in.txt', 'it.length'
       ];
 
       expect(run(args, { 'in.txt': 'aaaaaaaaaa' }).stdout).toBe('10\n');
@@ -1122,12 +1122,12 @@ describe('a value nested too deep to write', () => {
   test('exits with status 1 as the format writes it, after the values before it', () => {
     const tooDeep = 'Cannot write the value: nesting too deep: more than 512 levels.';
 
-    // `[(value)]` nests the value read one level deeper: past the limit for
+    // `[(it)]` nests the value read one level deeper: past the limit for
     // the second value.
     for (const format of ['fval1:compact', 'json:compact', 'fvj1']) {
       const prefix = (format === 'fvj1') ? 'fvj1:' : '';
 
-      expect(run([`--write-format=${format}`, '--read-from=in.fval', '[(value)]'],
+      expect(run([`--write-format=${format}`, '--read-from=in.fval', '[(it)]'],
         { 'in.fval': `1.5\n${deep}\n2.5` })).toStrictEqual({
         status: 1,
         stdout: `${prefix}[1.5]\n`,
@@ -1138,7 +1138,7 @@ describe('a value nested too deep to write', () => {
 
   test('is written in the `debug` form, which has no limit', () => {
     const result = run(
-      ['--write-format=debug:compact', '--read-from=in.fval', '[(value)]'],
+      ['--write-format=debug:compact', '--read-from=in.fval', '[(it)]'],
       { 'in.fval': `1.5\n${deep}\n2.5` });
 
     expect(result.status).toBe(0);
@@ -1231,7 +1231,7 @@ describe('--atomic-writes', () => {
 
   test('with `off`, writes the text of a value that fails before the error, ending its line first on a terminal', () => {
     const args  = ['--atomic-writes=off', '--tty-color=off',
-      '--write-format=compact', '--read-from=in', '[(value)]'];
+      '--write-format=compact', '--read-from=in', '[(it)]'];
     const files = { in: `1.5\n${deep}\n2.5` };
     const pipe  = runLogged(args, files, false);
     const tty   = runLogged(args, files, true);
@@ -1249,7 +1249,7 @@ describe('--atomic-writes', () => {
   });
 
   test('with `on`, writes none of a value that fails', () => {
-    expect(run(['--atomic-writes=on', '--write-format=compact', '--read-from=in', '[(value)]'],
+    expect(run(['--atomic-writes=on', '--write-format=compact', '--read-from=in', '[(it)]'],
       { in: `1.5\n${deep}\n2.5` })).toStrictEqual({
       status: 1, stdout: '[1.5]\n', stderr: `fvi: in: ${tooDeep}\n`
     });
@@ -1287,7 +1287,7 @@ describe('--atomic-writes', () => {
   });
 
   test('is `off` by default when stdout, the output, is a terminal, and `on` otherwise', () => {
-    const args  = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(value)]'];
+    const args  = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(it)]'];
     const files = { in: deep };
 
     expect(joined(runLogged(args, files, true).events, 1))
@@ -1478,7 +1478,7 @@ describe('--write-to and --append-to', () => {
   });
 
   test('decides `--atomic-writes=auto` by the output, not by stdout', () => {
-    const args = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(value)]'];
+    const args = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(it)]'];
 
     // Stdout a terminal, the output a file: whole.
     const toFile = runWith(['--write-to=out', ...args],

@@ -21,7 +21,7 @@ $ fvi --read-format=json < value-1.json
 --
 
 $ fvi --read-format=json --write-format=compact \
-  'value.type; value["a"][0].type; value["a"][1]; value["a"][2]; value["b"]; value["c"].type; value.size' \
+  'it.type; it["a"][0].type; it["a"][1]; it["a"][2]; it["b"]; it["c"].type; it.size' \
   < value-1.json
 @record
 @float
@@ -45,7 +45,7 @@ $ fvi --read-format=json --write-format=compact < numbers.json
 [0.,-0.,1.,-1.,12345678901234567000.,0.5,1000.,1e-7,0.]
 --
 
-$ fvi --read-format=json --write-format=compact 'value[0].type; value[4].type' \
+$ fvi --read-format=json --write-format=compact 'it[0].type; it[4].type' \
   < numbers.json
 @float
 @float

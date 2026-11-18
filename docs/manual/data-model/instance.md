@@ -173,12 +173,12 @@ tag         ::= (component ".")+ component ("@" version)?
   itself. It takes a [`symbol`](symbol.md), whose string is the tag, and
   any symbol will do: whether the tag is a type tag matters only when the
   value is written in a format that requires one.
-* The parentheses of the payload hold an expression, so `#Tag@1(value.length)`
+* The parentheses of the payload hold an expression, so `#Tag@1(it.length)`
   is a construction, built each time it is evaluated, except that an
   expression which is a literal by itself is just that value:
   `#Tag@1(1)` is a value, as in FVAL1. An array or record payload written
   directly is a literal with value positions of its own, each holding an
-  expression: `#Tag@1 [value]`, `#Tag@1 { size: value.length }`.
+  expression: `#Tag@1 [it]`, `#Tag@1 { size: it.length }`.
 * A getter call or a bracket form written after an instance applies to the
   instance, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket form.
@@ -190,11 +190,11 @@ Examples, which only a program can write:
 #core.Globals { args: [], argv: [], env: {} }
 #"not an identifier" [1, 2, 3]
 #""(null)
-#(value.tag)(value.payload)
+#(it.tag)(it.payload)
 ```
 
 ```
-$ fvi '#Pair@1 { first: value[0], size: value.size }' <<<'[7, 8]'
+$ fvi '#Pair@1 { first: it[0], size: it.size }' <<<'[7, 8]'
 #Pair@1 {
   first: 7,
   size: 2
@@ -219,16 +219,16 @@ has:
 * `.payload` -- Gets the payload.
 
 ```
-$ fvi 'value.tag' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.tag' <<<'#Donut@2 { filled: false, coated: true }'
 @Donut@2
 
 $ fvi --no-read '#"widget"(1).tag'
 @widget
 
-$ fvi 'value.tag.string' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.tag.string' <<<'#Donut@2 { filled: false, coated: true }'
 "Donut@2"
 
-$ fvi 'value.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 ```
 

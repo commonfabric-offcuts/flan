@@ -123,10 +123,10 @@ its `.type` is `@blob`, a `blob` has:
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 
 ```
-$ fvi 'value[1]' <<<'#0x[00ff10]'
+$ fvi 'it[1]' <<<'#0x[00ff10]'
 255
 
-$ fvi 'value.length' <<<'#0x[00ff10]'
+$ fvi 'it.length' <<<'#0x[00ff10]'
 3
 ```
 

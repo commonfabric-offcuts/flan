@@ -8,7 +8,7 @@ value.fvj1:
 fvj1:5e-324
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
 fvj1:5e-324
 --
 

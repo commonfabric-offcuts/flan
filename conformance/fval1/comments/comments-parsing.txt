@@ -18,7 +18,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[2].length; value[3].length; value[4]["a"]; value[5]' \
+  'it.size; it[0]; it[1]; it[2].length; it[3].length; it[4]["a"]; it[5]' \
   < value-1.fval
 6
 1
@@ -37,6 +37,6 @@ value-2.fval:
 /* block */ 7 // no newline after this comment
 --
 
-$ fvi --write-format=compact value.type < value-2.fval
+$ fvi --write-format=compact it.type < value-2.fval
 @int
 --

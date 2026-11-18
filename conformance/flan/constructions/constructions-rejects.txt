@@ -49,7 +49,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#0x [fid1: 01 (value)]' < null.fval
+$ fvi '#0x [fid1: 01 (it)]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:15: Unexpected token `(`; expected hex digits or `]`.
@@ -57,7 +57,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#base64 [fid1: (value)]' < null.fval
+$ fvi '#base64 [fid1: (it)]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:16: Unexpected token `(`; expected base64 digits or `]`.
@@ -73,7 +73,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#0x[(value):]' < null.fval
+$ fvi '#0x[(it):]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
@@ -97,10 +97,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[(value), { a: 1, a: 2 }]' < null.fval
+$ fvi '[(it), { a: 1, a: 2 }]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:19: Duplicate key: `a`.
+fvi: Invalid expression: 1:16: Duplicate key: `a`.
 Try `fvi --help`.
 --
 exit 2
@@ -110,26 +110,26 @@ exit 2
 # ways: a prefixed name with no version, whitespace inside a tag, a symbol.
 #
 
-$ fvi '{ (value): 1, a.b: 2 }' < null.fval
+$ fvi '{ (it): 1, a.b: 2 }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:15: Invalid record key: `a.b`.
+fvi: Invalid expression: 1:12: Invalid record key: `a.b`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '{ (value): 1, a .b@1: 2 }' < null.fval
+$ fvi '{ (it): 1, a .b@1: 2 }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:17: Unexpected token `.`; expected `:`.
+fvi: Invalid expression: 1:14: Unexpected token `.`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '{ (value): 1, @sym: 2 }' < null.fval
+$ fvi '{ (it): 1, @sym: 2 }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:15: Unexpected token `@sym`; expected a record key.
+fvi: Invalid expression: 1:12: Unexpected token `@sym`; expected a record key.
 Try `fvi --help`.
 --
 exit 2

@@ -38,7 +38,7 @@ series.fval:
 #
 # With `off`, the 512 levels of openers before the level past the limit.
 #
-$ fvi --atomic-writes=off --write-format=compact '[(value)]' < deep.fval \
+$ fvi --atomic-writes=off --write-format=compact '[(it)]' < deep.fval \
   | quote
 """
 [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
@@ -58,14 +58,14 @@ exit 1
 #
 # With `on`, and with `auto` away from a terminal, none of it.
 #
-$ fvi --atomic-writes=on --write-format=compact '[(value)]' < deep.fval
+$ fvi --atomic-writes=on --write-format=compact '[(it)]' < deep.fval
 --
 stderr:
 fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
 --
 exit 1
 
-$ fvi --write-format=compact '[(value)]' < deep.fval
+$ fvi --write-format=compact '[(it)]' < deep.fval
 --
 stderr:
 fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
@@ -77,8 +77,8 @@ exit 1
 # indentation (262,656 characters), then the indentation of the next line
 # (1,024 spaces).
 #
-$ fvi --atomic-writes=off '[(value)]' < deep.fval \
-  | fvi --read-format=string:whole-file 'value.length'
+$ fvi --atomic-writes=off '[(it)]' < deep.fval \
+  | fvi --read-format=string:whole-file 'it.length'
 263680
 --
 stderr:

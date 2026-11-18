@@ -109,7 +109,7 @@ a symbol's `.type` is `@symbol`, a symbol has:
 * `.string` -- Gets the symbol's string (its "key string").
 
 ```
-$ fvi 'value.string' <<<'@florp'
+$ fvi 'it.string' <<<'@florp'
 "florp"
 ```
 

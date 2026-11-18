@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]; value[4]' \
+  'it.type; it.length; it.size; it[0]; it[1]; it[2]; it[3]; it[4]' \
   < value-1.fval
 @string
 5
@@ -23,28 +23,28 @@ $ fvi --write-format=compact \
 "p"
 --
 
-$ fvi 'value[5]' < value-1.fval
+$ fvi 'it[5]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 5).
 --
 exit 1
 
-$ fvi 'value[-1]' < value-1.fval
+$ fvi 'it[-1]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[-1]`: Index -1 out of range (length 5).
 --
 exit 1
 
-$ fvi value.payload < value-1.fval
+$ fvi it.payload < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE]
 --
 
@@ -57,7 +57,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.length; value.size; value[1]; value[3]; value[5]; value[7]; value[9]; value[10]; value[10].length; value[11]; value[11].length' \
+  'it.type; it.length; it.size; it[1]; it[3]; it[5]; it[7]; it[9]; it[10]; it[10].length; it[11]; it[11].length' \
   < value-2.fval
 @string
 12
@@ -84,7 +84,7 @@ def\
 """
 --
 
-$ fvi --write-format=compact 'value.length; value[2]; value[3]' < value-3.fval
+$ fvi --write-format=compact 'it.length; it[2]; it[3]' < value-3.fval
 6
 "c"
 "d"
@@ -98,7 +98,7 @@ value-4.fval:
 "ab"
 --
 
-$ fvi --write-format=compact 'value.length; value.displayWidth' < value-4.fval
+$ fvi --write-format=compact 'it.length; it.displayWidth' < value-4.fval
 2
 2
 --
@@ -107,37 +107,37 @@ value-5.fval:
 ["漢字", "é", "e\u{301}", "👨\u{200d}👩\u{200d}👧", "\u{200d}", "a\nb"]
 --
 
-$ fvi --write-format=compact 'value[0].length; value[0].displayWidth' \
+$ fvi --write-format=compact 'it[0].length; it[0].displayWidth' \
   < value-5.fval
 2
 4
 --
 
-$ fvi --write-format=compact 'value[1].length; value[1].displayWidth' \
+$ fvi --write-format=compact 'it[1].length; it[1].displayWidth' \
   < value-5.fval
 1
 1
 --
 
-$ fvi --write-format=compact 'value[2].length; value[2].displayWidth' \
+$ fvi --write-format=compact 'it[2].length; it[2].displayWidth' \
   < value-5.fval
 2
 1
 --
 
-$ fvi --write-format=compact 'value[3].length; value[3].displayWidth' \
+$ fvi --write-format=compact 'it[3].length; it[3].displayWidth' \
   < value-5.fval
 5
 2
 --
 
-$ fvi --write-format=compact 'value[4].length; value[4].displayWidth' \
+$ fvi --write-format=compact 'it[4].length; it[4].displayWidth' \
   < value-5.fval
 1
 0
 --
 
-$ fvi --write-format=compact 'value[5].length; value[5].displayWidth' \
+$ fvi --write-format=compact 'it[5].length; it[5].displayWidth' \
   < value-5.fval
 3
 2
@@ -151,7 +151,7 @@ value-6.fval:
 "\e[31mab\e[0m"
 --
 
-$ fvi --write-format=compact 'value.length; value.displayWidth' < value-6.fval
+$ fvi --write-format=compact 'it.length; it.displayWidth' < value-6.fval
 11
 2
 --
@@ -173,31 +173,31 @@ value-7.fval:
 ]
 --
 
-$ fvi --write-format=compact 'value[0].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[0].displayWidth' < value-7.fval
 4
 --
 
-$ fvi --write-format=compact 'value[1].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[1].displayWidth' < value-7.fval
 0
 --
 
-$ fvi --write-format=compact 'value[2].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[2].displayWidth' < value-7.fval
 0
 --
 
-$ fvi --write-format=compact 'value[3].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[3].displayWidth' < value-7.fval
 0
 --
 
-$ fvi --write-format=compact 'value[4].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[4].displayWidth' < value-7.fval
 1
 --
 
-$ fvi --write-format=compact 'value[5].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[5].displayWidth' < value-7.fval
 1
 --
 
-$ fvi --write-format=compact 'value[6].displayWidth' < value-7.fval
+$ fvi --write-format=compact 'it[6].displayWidth' < value-7.fval
 3
 --
 
@@ -210,11 +210,11 @@ value-8.fval:
 ["a\u{1a}b", "a\u{18}b"]
 --
 
-$ fvi --write-format=compact 'value[0].displayWidth' < value-8.fval
+$ fvi --write-format=compact 'it[0].displayWidth' < value-8.fval
 3
 --
 
-$ fvi --write-format=compact 'value[1].displayWidth' < value-8.fval
+$ fvi --write-format=compact 'it[1].displayWidth' < value-8.fval
 2
 --
 
@@ -238,30 +238,30 @@ value-9.fval:
 ]
 --
 
-$ fvi --write-format=compact 'value[0].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[0].displayWidth' < value-9.fval
 4
 --
 
-$ fvi --write-format=compact 'value[1].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[1].displayWidth' < value-9.fval
 4
 --
 
-$ fvi --write-format=compact 'value[2].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[2].displayWidth' < value-9.fval
 4
 --
 
-$ fvi --write-format=compact 'value[3].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[3].displayWidth' < value-9.fval
 4
 --
 
-$ fvi --write-format=compact 'value[4].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[4].displayWidth' < value-9.fval
 5
 --
 
-$ fvi --write-format=compact 'value[5].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[5].displayWidth' < value-9.fval
 1
 --
 
-$ fvi --write-format=compact 'value[6].displayWidth' < value-9.fval
+$ fvi --write-format=compact 'it[6].displayWidth' < value-9.fval
 2
 --

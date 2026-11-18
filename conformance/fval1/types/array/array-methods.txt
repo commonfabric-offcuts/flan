@@ -10,7 +10,7 @@ value-1.fval:
 [1]
 --
 
-$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]' \
+$ fvi --write-format=compact 'it.type; it.length; it.size; it[0]' \
   < value-1.fval
 @array
 1
@@ -18,42 +18,42 @@ $ fvi --write-format=compact 'value.type; value.length; value.size; value[0]' \
 1
 --
 
-$ fvi 'value[1]' < value-1.fval
+$ fvi 'it[1]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[1]`: Index 1 out of range (length 1).
 --
 exit 1
 
-$ fvi 'value[-1]' < value-1.fval
+$ fvi 'it[-1]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[-1]`: Index -1 out of range (length 1).
 --
 exit 1
 
-$ fvi value.tag < value-1.fval
+$ fvi it.tag < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `array`.
 --
 exit 1
 
-$ fvi value.string < value-1.fval
+$ fvi it.string < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.string`: Cannot get `.string` of a value of type `array`.
 --
 exit 1
 
-$ fvi value.payload < value-1.fval
+$ fvi it.payload < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `array`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
@@ -66,7 +66,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.length; value.size; value[0].type; value[1][1][0]; value[1][1].length; value[1][1]' \
+  'it.length; it.size; it[0].type; it[1][1][0]; it[1][1].length; it[1][1]' \
   < value-2.fval
 2
 2
@@ -85,7 +85,7 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.length; value.size; value[0]; value[4]' < value-3.fval
+  'it.type; it.length; it.size; it[0]; it[4]' < value-3.fval
 @array
 6
 2
@@ -93,35 +93,35 @@ $ fvi --write-format=compact \
 3
 --
 
-$ fvi 'value[1]' < value-3.fval
+$ fvi 'it[1]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[1]`: Index 1 is a hole.
 --
 exit 1
 
-$ fvi 'value[2]' < value-3.fval
+$ fvi 'it[2]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[2]`: Index 2 is a hole.
 --
 exit 1
 
-$ fvi 'value[3]' < value-3.fval
+$ fvi 'it[3]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[3]`: Index 3 is a hole.
 --
 exit 1
 
-$ fvi 'value[5]' < value-3.fval
+$ fvi 'it[5]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[5]`: Index 5 is a hole.
 --
 exit 1
 
-$ fvi 'value[6]' < value-3.fval
+$ fvi 'it[6]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[6]`: Index 6 out of range (length 6).
@@ -137,28 +137,28 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.length; value.size; value[0]; value[0].type' < value-4.fval
+  'it.length; it.size; it[0]; it[0].type' < value-4.fval
 4
 3
 undefined
 @undefined
 --
 
-$ fvi 'value[1]' < value-4.fval
+$ fvi 'it[1]' < value-4.fval
 --
 stderr:
 fvi: stdin: In bracket form `[1]`: Index 1 is a hole.
 --
 exit 1
 
-$ fvi --write-format=compact 'value[2]; value[3].length; value[3].size' < \
+$ fvi --write-format=compact 'it[2]; it[3].length; it[3].size' < \
   value-4.fval
 null
 1
 0
 --
 
-$ fvi 'value[3][0]' < value-4.fval
+$ fvi 'it[3][0]' < value-4.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Index 0 is a hole.
@@ -173,27 +173,27 @@ value-5.fval:
 [void * 1, 5, void, void, void * 2]
 --
 
-$ fvi --write-format=compact 'value.length; value.size; value[1]' < value-5.fval
+$ fvi --write-format=compact 'it.length; it.size; it[1]' < value-5.fval
 6
 1
 5
 --
 
-$ fvi 'value[0]' < value-5.fval
+$ fvi 'it[0]' < value-5.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Index 0 is a hole.
 --
 exit 1
 
-$ fvi 'value[5]' < value-5.fval
+$ fvi 'it[5]' < value-5.fval
 --
 stderr:
 fvi: stdin: In bracket form `[5]`: Index 5 is a hole.
 --
 exit 1
 
-$ fvi --write-format=compact value < value-5.fval
+$ fvi --write-format=compact it < value-5.fval
 [void,5,void*4]
 --
 
@@ -205,7 +205,7 @@ value-6.fval:
 [void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
 --
 
-$ fvi --write-format=compact 'value.length; value.size; value[3]; value[6]' < \
+$ fvi --write-format=compact 'it.length; it.size; it[3]; it[6]' < \
   value-6.fval
 19
 2
@@ -213,28 +213,28 @@ $ fvi --write-format=compact 'value.length; value.size; value[3]; value[6]' < \
 2
 --
 
-$ fvi 'value[0]' < value-6.fval
+$ fvi 'it[0]' < value-6.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Index 0 is a hole.
 --
 exit 1
 
-$ fvi 'value[19]' < value-6.fval
+$ fvi 'it[19]' < value-6.fval
 --
 stderr:
 fvi: stdin: In bracket form `[19]`: Index 19 out of range (length 19).
 --
 exit 1
 
-$ fvi 'value[20]' < value-6.fval
+$ fvi 'it[20]' < value-6.fval
 --
 stderr:
 fvi: stdin: In bracket form `[20]`: Index 20 out of range (length 19).
 --
 exit 1
 
-$ fvi --write-format=compact value < value-6.fval
+$ fvi --write-format=compact it < value-6.fval
 [void*3,1,void*2,2,void*12]
 --
 
@@ -247,7 +247,7 @@ value-7.fval:
 --
 
 $ fvi --write-format=compact \
-  'value [1]; value[ 1 ]; value [ 0 ]; value .length; value . size' < \
+  'it [1]; it[ 1 ]; it [ 0 ]; it .length; it . size' < \
   value-7.fval
 20
 20
@@ -256,14 +256,14 @@ $ fvi --write-format=compact \
 2
 --
 
-$ fvi 'value["1"]' < value-7.fval
+$ fvi 'it["1"]' < value-7.fval
 --
 stderr:
 fvi: stdin: In bracket form `["1"]`: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
-$ fvi 'value["0"]' < value-7.fval
+$ fvi 'it["0"]' < value-7.fval
 --
 stderr:
 fvi: stdin: In bracket form `["0"]`: Index must be an `int`; got a value of type `string`.

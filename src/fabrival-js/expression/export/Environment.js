@@ -6,8 +6,8 @@ import { IdentifierUtil } from '@this/util';
  * An environment: the bindings of variable names to values that an
  * expression is evaluated in. Instances are immutable; {@link #with} makes a
  * new one from an existing one. The context that evaluates expressions
- * decides what is bound (`fvi` binds `value` to the value it read, or nothing
- * at all with `--no-read`), and an expression that refers to an unbound
+ * decides what is bound (`fvi` binds `it` to the value read, or does not bind
+ * `it` at all with `--no-read`), and an expression that refers to an unbound
  * name fails with a runtime error when it is evaluated.
  */
 export class Environment {

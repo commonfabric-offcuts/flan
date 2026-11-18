@@ -1,6 +1,6 @@
 #
 # Variables as expression bases: any identifier is a variable, naming a
-# binding in the environment; `fvi` binds only `value` (and nothing with
+# binding in the environment; `fvi` binds only `it` (and nothing with
 # `--no-read`), so any other variable is a usage error naming the first
 # unbound one in the order written. The reserved words stay literals.
 #
@@ -10,9 +10,9 @@ array.fval:
 --
 
 #
-# `value` is the one bound variable.
+# `it` is the one bound variable.
 #
-$ fvi --write-format=compact 'value; value.type; (value)[1]' < array.fval
+$ fvi --write-format=compact 'it; it.type; (it)[1]' < array.fval
 [1,2]
 @array
 2
@@ -57,7 +57,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi 'value; foo' < array.fval
+$ fvi 'it; foo' < array.fval
 --
 stderr:
 fvi: Unbound variable: `foo`.
@@ -68,7 +68,7 @@ exit 2
 #
 # The first unbound variable in the order written is the one named.
 #
-$ fvi 'bar; foo; value' < array.fval
+$ fvi 'bar; foo; it' < array.fval
 --
 stderr:
 fvi: Unbound variable: `bar`.
@@ -76,7 +76,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '(value[0]).type; ((x))[0]; y' < array.fval
+$ fvi '(it[0]).type; ((x))[0]; y' < array.fval
 --
 stderr:
 fvi: Unbound variable: `x`.
@@ -85,31 +85,31 @@ Try `fvi --help`.
 exit 2
 
 #
-# A variable which looks like, but is not, `value`.
+# A variable which looks like, but is not, `it`.
 #
-$ fvi value1 < array.fval
+$ fvi it1 < array.fval
 --
 stderr:
-fvi: Unbound variable: `value1`.
+fvi: Unbound variable: `it1`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi Value < array.fval
+$ fvi It < array.fval
 --
 stderr:
-fvi: Unbound variable: `Value`.
+fvi: Unbound variable: `It`.
 Try `fvi --help`.
 --
 exit 2
 
 #
-# With `--no-read`, `value` is unbound too, and the message states why.
+# With `--no-read`, `it` is unbound too, and the message states why.
 #
-$ fvi --no-read value
+$ fvi --no-read it
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--no-read`).
+fvi: Unbound variable: `it` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2

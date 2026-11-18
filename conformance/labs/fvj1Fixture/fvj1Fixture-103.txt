@@ -8,8 +8,8 @@ value.fvj1:
 fvj1:{"/object":{}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
+  value.fvj1
 "record"
 0
 --

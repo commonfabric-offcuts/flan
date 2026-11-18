@@ -254,7 +254,7 @@ Each of these is located at the start of the offending token.
   the line.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
-  FVAL1 text, and in a program for `void` (`value.f(void)`), which is a
+  FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
   reserved word and not a variable. Includes a keyword run together with
   more word characters, such as `truefalse`.
 * `Invalid number: `<token>`.` -- A number token which is not a valid `int`
@@ -323,7 +323,7 @@ Each of these is located at the start of the offending token.
   included. Located at the identifier.
 * ``A bracket form holds one expression, not a spread; write a spread
   argument in a method call, `."op []"(...)`.`` -- A `...` at the start of a
-  bracket form's key (`value[...k]`), where an
+  bracket form's key (`it[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
 * `Format prefix `<prefix>` is not allowed in an expression.` -- An
@@ -470,22 +470,22 @@ In <part> `<text>`: <message>
 part, from its `(`, and for a spread entry, from its `...`. `<message>` is
 the error in the expression, with its own `In <form>` or `In <part>` context
 if it has one, or one of the part entries in the catalog below. So
-`[value[5]]` against `[1]` reports `` In array element `value[5]`: In bracket
+`[it[5]]` against `[1]` reports `` In array element `it[5]`: In bracket
 form `[5]`: Index 5 out of range (length 1). ``
 
 An argument is part of the method call, bracket form, or call it is in, so
-its error has that one's context as well: `value.hash(value[5])` against
-`[1]` reports ``In method call `.hash(value[5])`: In method argument
-`value[5]`: In bracket form `[5]`: Index 5 out of range (length 1).``, and
-`value[value[5]]`, ``In bracket form `[value[5]]`: In bracket key `value[5]`:
+its error has that one's context as well: `it.hash(it[5])` against
+`[1]` reports ``In method call `.hash(it[5])`: In method argument
+`it[5]`: In bracket form `[5]`: Index 5 out of range (length 1).``, and
+`it[it[5]]`, ``In bracket form `[it[5]]`: In bracket key `it[5]`:
 In bracket form `[5]`: Index 5 out of range (length 1).`` An argument spread
-is treated the same way: `value.f(...value[5])` reports ``In method call
-`.f(...value[5])`: In argument spread `...value[5]`: In bracket form `[5]`:
+is treated the same way: `it.f(...it[5])` reports ``In method call
+`.f(...it[5])`: In argument spread `...it[5]`: In bracket form `[5]`:
 Index 5 out of range (length 1).`` An argument which is a literal by itself
 has no context of its own: one which is a construction reports an error
 inside it as the construction does, within the method call's context, so
-`value.hash([value[5]])` reports ``In method call `.hash([value[5]])`: In
-array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
+`it.hash([it[5]])` reports ``In method call `.hash([it[5]])`: In
+array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
 1).``
 
 ### Runtime error catalog
@@ -561,7 +561,7 @@ array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
 * `Argument spread must not have holes; index <index> is a hole.` -- An
   argument spread whose array has a hole, which no argument can be.
   `<index>` is that of the array's first hole, in plain decimal: so
-  `value.f(...[1, void * 3])` reports ``In method call `.f(...[1, void * 3])`: In
+  `it.f(...[1, void * 3])` reports ``In method call `.f(...[1, void * 3])`: In
   argument spread `...[1, void * 3]`: Argument spread must not have holes;
   index 1 is a hole.``
 

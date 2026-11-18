@@ -1,7 +1,7 @@
 #
 # Identifiers with `_` in programs. A variable may have `_` anywhere in its
-# name, and is unbound unless the context binds it (`fvi` binds `value` and
-# `globals`); `true_` and `_true` are variables, not the literal. The name in
+# name, and is unbound unless the context binds that name (`fvi` binds `it`
+# and `globals`); `true_` and `_true` are variables, not the literal. The name in
 # a getter call or a method call may have `_` in it, and is a name the value's
 # type does not have.
 # An identifier of 101 characters is not a variable. In a literal, a key,
@@ -115,7 +115,7 @@ fvi: In getter call `._x`: Cannot get `._x` of a value of type `instance`.
 --
 exit 1
 
-$ fvi --read-value='{ a_b: 1 }' --write-format=compact 'value["a_b"]; value._'
+$ fvi --read-value='{ a_b: 1 }' --write-format=compact 'it["a_b"]; it._'
 1
 --
 stderr:

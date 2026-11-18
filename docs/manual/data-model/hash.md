@@ -141,16 +141,16 @@ a hash's `.type` is `@hash`, a hash has:
 * `.blob` -- Gets the payload, as a [`blob`](blob.md).
 
 ```
-$ fvi 'value.tag' <<<'#base64[goodHash7: AAECAwQFBgcI]'
+$ fvi 'it.tag' <<<'#base64[goodHash7: AAECAwQFBgcI]'
 @goodHash7
 
-$ fvi 'value.tag.string' <<<'#base64[fid1: AAECAwQFBgcI]'
+$ fvi 'it.tag.string' <<<'#base64[fid1: AAECAwQFBgcI]'
 "fid1"
 
-$ fvi 'value.blob' <<<'#base64[goodHash7: AAECAwQFBgcI]'
+$ fvi 'it.blob' <<<'#base64[goodHash7: AAECAwQFBgcI]'
 #0x[00010203 04050607 08]
 
-$ fvi 'value.blob.length' <<<'#base64[goodHash7: AAECAwQFBgcI]'
+$ fvi 'it.blob.length' <<<'#base64[goodHash7: AAECAwQFBgcI]'
 9
 ```
 

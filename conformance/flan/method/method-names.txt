@@ -14,7 +14,7 @@ array.fval:
 #
 
 $ fvi --write-format=compact \
-  'value.length; value."get length"(); value.type; value."get type"()' \
+  'it.length; it."get length"(); it.type; it."get type"()' \
   < array.fval
 3
 3
@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  'value[1]; value."op []"(1); value."op []"(...[2])' < array.fval
+  'it[1]; it."op []"(1); it."op []"(...[2])' < array.fval
 20
 20
 30
@@ -57,14 +57,14 @@ $ fvi --no-read --write-format=compact \
 # A `get` method takes no arguments.
 #
 
-$ fvi 'value."get length"(1)' < array.fval
+$ fvi 'it."get length"(1)' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi 'value."get type"(...[1, 2])' < array.fval
+$ fvi 'it."get type"(...[1, 2])' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get type"(...[1, 2])`: Method `."get type"()` takes 0 arguments; got 2.
@@ -77,21 +77,21 @@ exit 1
 # name of an operator method is not a getter's.
 #
 
-$ fvi 'value."get length"' < array.fval
+$ fvi 'it."get length"' < array.fval
 --
 stderr:
 fvi: stdin: In getter call `."get length"`: Cannot get `."get length"` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."op []"' < array.fval
+$ fvi 'it."op []"' < array.fval
 --
 stderr:
 fvi: stdin: In getter call `."op []"`: Cannot get `."op []"` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value.""' < array.fval
+$ fvi 'it.""' < array.fval
 --
 stderr:
 fvi: stdin: In getter call `.""`: Cannot get `.""` of a value of type `array`.
@@ -104,35 +104,35 @@ exit 1
 # names that differ from a method's by a space or by case.
 #
 
-$ fvi 'value."get bogus"()' < array.fval
+$ fvi 'it."get bogus"()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get bogus"()`: Cannot call `."get bogus"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."get tag"()' < array.fval
+$ fvi 'it."get tag"()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get tag"()`: Cannot call `."get tag"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."get  length"()' < array.fval
+$ fvi 'it."get  length"()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get  length"()`: Cannot call `."get  length"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."Get length"()' < array.fval
+$ fvi 'it."Get length"()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."Get length"()`: Cannot call `."Get length"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."get"()' < array.fval
+$ fvi 'it."get"()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get"()`: Cannot call `.get()` on a value of type `array`.
@@ -145,21 +145,21 @@ exit 1
 # not a method `length`.
 #
 
-$ fvi 'value.hash' < array.fval
+$ fvi 'it.hash' < array.fval
 --
 stderr:
 fvi: stdin: In getter call `.hash`: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'value."get hash"()' < array.fval
+$ fvi 'it."get hash"()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `."get hash"()`: Cannot call `."get hash"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'value.length()' < array.fval
+$ fvi 'it.length()' < array.fval
 --
 stderr:
 fvi: stdin: In method call `.length()`: Cannot call `.length()` on a value of type `array`.
@@ -190,7 +190,7 @@ exit 1
 #
 
 multi-line-name.flan:
-value."""
+it."""
   get length\
   """()
 --

@@ -157,7 +157,7 @@ export class FviRunner {
         const values = FviRunner.#valuesOf(text, source, readFormat);
 
         for (const value of values) {
-          const env = baseEnv.with('value', value);
+          const env = baseEnv.with(FviRunner.#ITEM_VARIABLE, value);
           this.#writeResults(env, source.name);
         }
       } catch (e) {
@@ -179,7 +179,7 @@ export class FviRunner {
    * with status 1.
    *
    * @param {Environment} env The environment: the standard global
-   *   environment, with `globals` bound, and `value` bound to the value read
+   *   environment, with `globals` bound, and `it` bound to the value read
    *   (not with `--no-read`).
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
@@ -348,7 +348,7 @@ Usage: fvi [<option> ...] [--] [<expressions> [<arg> ...]]
        fvi --help
        fvi --version
 
-Reads FabricValue text, evaluates an expression list (default: \`value\`, the
+Reads FabricValue text, evaluates an expression list (default: \`it\`, the
 value itself) against each value, and writes each result. The arguments after
 the expressions (with \`--load-from\`, all the non-option arguments) are
 \`globals.args\`.
@@ -405,6 +405,12 @@ evaluated; 2 for a usage error.`;
   static #READ_CHUNK_SIZE = 65536;
 
   /**
+   * @type {string} The name of the variable bound to each value read, which
+   * is also the expression list when none is given.
+   */
+  static #ITEM_VARIABLE = 'it';
+
+  /**
    * Makes the run a command line asks for, settling everything that comes
    * before reading any input: writes the usage for `--help` or the version
    * for `--version`, to stdout; and otherwise parses the options (reading the
@@ -449,19 +455,20 @@ evaluated; 2 for a usage error.`;
     }
 
     // The whole run is one vat. The environment is its standard global
-    // environment, in which we always bind `globals`, and bind `value` to
+    // environment, in which we always bind `globals`, and bind `it` to
     // each value read, or not at all with `--no-read`. Every variable the
     // expressions mention must be one of those, which we check before
     // reading any input.
     const noRead    = options.noRead;
     const globalEnv = new Vat().globalEnvironment;
     const bound     = [
-      ...globalEnv.names, 'globals', ...(noRead ? [] : ['value'])
+      ...globalEnv.names, 'globals',
+      ...(noRead ? [] : [FviRunner.#ITEM_VARIABLE])
     ];
 
     for (const name of FviRunner.#freeVariablesOf(expressions)) {
       if (!bound.includes(name)) {
-        const hint = (noRead && (name === 'value'))
+        const hint = (noRead && (name === FviRunner.#ITEM_VARIABLE))
           ? ' (there is no input with `--no-read`)'
           : '';
         FviRunner.#usageError(io, `Unbound variable: \`${name}\`${hint}.`);
@@ -799,7 +806,7 @@ evaluated; 2 for a usage error.`;
 
     // Every option has now been checked; read the program file.
     const program = (loadFrom === null)
-      ? (expression ?? 'value')
+      ? (expression ?? FviRunner.#ITEM_VARIABLE)
       : FviRunner.#loadProgram(loadFrom, io);
 
     return new Options({

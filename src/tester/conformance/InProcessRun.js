@@ -118,7 +118,7 @@ export class InProcessRun {
       }
 
       const second = runFvi(file,
-        ['--read-format=string:whole-file', 'value'],
+        ['--read-format=string:whole-file', 'it'],
         Utf8.encode(first.stdout), command.env);
 
       return {

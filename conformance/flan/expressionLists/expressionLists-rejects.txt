@@ -12,7 +12,7 @@ value.fval:
 #
 
 leadingDot.flan:
-value
+it
   .size
 --
 
@@ -43,27 +43,27 @@ exit 2
 #
 
 trailingDot.flan:
-value.
+it.
   size
 --
 
 $ fvi --load-from=trailingDot.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: trailingDot.flan:1:7: Expected an identifier or a string.
+fvi: Invalid expression: trailingDot.flan:1:4: Expected an identifier or a string.
 Try `fvi --help`.
 --
 exit 2
 
 trailingDotComment.flan:
-value. // The name is on the next line.
+it. // The name is on the next line.
   size
 --
 
 $ fvi --load-from=trailingDotComment.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: trailingDotComment.flan:1:40: Expected an identifier or a string.
+fvi: Invalid expression: trailingDotComment.flan:1:37: Expected an identifier or a string.
 Try `fvi --help`.
 --
 exit 2
@@ -113,7 +113,7 @@ exit 2
 #
 
 closeParen.flan:
-value
+it
 )
 --
 
@@ -131,25 +131,25 @@ exit 2
 #
 
 sameLine.flan:
-value.size value.type
+it.size it.type
 --
 
 $ fvi --load-from=sameLine.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: sameLine.flan:1:12: Unexpected token `value`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+fvi: Invalid expression: sameLine.flan:1:9: Unexpected token `it`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
 
 blockComment.flan:
-value.size /* c */ value.type
+it.size /* c */ it.type
 --
 
 $ fvi --load-from=blockComment.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: blockComment.flan:1:20: Unexpected token `value`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+fvi: Invalid expression: blockComment.flan:1:17: Unexpected token `it`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -161,8 +161,8 @@ exit 2
 #
 
 leadingSemicolon.flan:
-value.size
-; value.type
+it.size
+; it.type
 --
 
 $ fvi --load-from=leadingSemicolon.flan < value.fval
@@ -174,9 +174,9 @@ Try `fvi --help`.
 exit 2
 
 emptyElement.flan:
-value.size;
+it.size;
 ;
-value.type
+it.type
 --
 
 $ fvi --load-from=emptyElement.flan < value.fval
@@ -189,7 +189,7 @@ exit 2
 
 leading.flan:
 ;
-value
+it
 --
 
 $ fvi --load-from=leading.flan < value.fval
@@ -201,13 +201,13 @@ Try `fvi --help`.
 exit 2
 
 doubled.flan:
-value.size;;
+it.size;;
 --
 
 $ fvi --load-from=doubled.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: doubled.flan:1:12: Unexpected token `;`; expected a variable or a literal.
+fvi: Invalid expression: doubled.flan:1:9: Unexpected token `;`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2
@@ -235,14 +235,14 @@ exit 2
 #
 
 parenList.flan:
-(value.size
-value.type)
+(it.size
+it.type)
 --
 
 $ fvi --load-from=parenList.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: parenList.flan:2:1: Unexpected token `value`; expected `[`, `.`, `(`, or `)`.
+fvi: Invalid expression: parenList.flan:2:1: Unexpected token `it`; expected `[`, `.`, `(`, or `)`.
 Try `fvi --help`.
 --
 exit 2

@@ -16,7 +16,7 @@ value-1.fval:
 ]
 --
 
-$ fvi --write-format=compact 'value.size; value[1]["b"][0]; value[2]' < \
+$ fvi --write-format=compact 'it.size; it[1]["b"][0]; it[2]' < \
   value-1.fval
 4
 3
@@ -34,7 +34,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[1]["a"]; value[1]["b"]; value[2]' < value-2.fval
+  'it.size; it[1]["a"]; it[1]["b"]; it[2]' < value-2.fval
 3
 2
 3

@@ -72,7 +72,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi ';value' < null.fval
+$ fvi ';it' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:1: Unexpected token `;`; expected a variable or a literal.

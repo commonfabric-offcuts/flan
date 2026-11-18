@@ -82,7 +82,7 @@ series.fval:
 1 2
 --
 
-$ fvi --write-format=compact '[value, iota()].hash(@flan)' < series.fval
+$ fvi --write-format=compact '[it, iota()].hash(@flan)' < series.fval
 #base64[flan:fYzHZ4RzH83oXjSmAzkQURQ3M66QgE3vnQzfYzVYbzc]
 #base64[flan:X4z4NgRk5-wQmhqldvFFnOLLVPHfkVk6zOc1Z3s1uaU]
 --

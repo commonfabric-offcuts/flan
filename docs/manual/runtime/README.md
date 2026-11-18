@@ -68,7 +68,7 @@ one durably, is the business of whatever runs them.
 
 Every vat has a **standard global environment**: the bindings of the built-in
 functions, each under its name. An evaluating context binds its own names
-over it, as `fvi` binds `value` and `globals`. Flan has no way to bind a
+over that environment, as `fvi` binds `it` and `globals`. Flan has no way to bind a
 name, so a program cannot replace a binding.
 
 The built-in functions, with the sequence numbers of their `iota`s:

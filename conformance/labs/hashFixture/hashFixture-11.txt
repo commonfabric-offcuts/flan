@@ -8,6 +8,6 @@ value.fvj1:
 fvj1:{"/SpecialNumber@1":"+Infinity"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.hash(@fid1)' < value.fvj1
 #base64[fid1:MyumcDuMw3oK9wQPrqvr8iMUYH5tE_tFXB7lDU_hEaQ]
 --

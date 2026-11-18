@@ -30,6 +30,6 @@ exit 1
 # all it read.
 #
 $ printf '[%s]\n' {1..30000} | fvi --write-format=compact \
-    | (sleep 0.5; fvi --read-format=string:whole-file value.length)
+    | (sleep 0.5; fvi --read-format=string:whole-file it.length)
 228894
 --

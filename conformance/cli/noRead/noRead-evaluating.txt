@@ -31,20 +31,20 @@ $ fvi --no-read --read-format=string:null-terminated --write-format=compact '"x"
 --
 
 #
-# `value` is unbound, even as the default expression.
+# `it` is unbound, even as the default expression.
 #
-$ fvi --no-read value
+$ fvi --no-read it
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--no-read`).
+fvi: Unbound variable: `it` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read '[1].length; value.type'
+$ fvi --no-read '[1].length; it.type'
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--no-read`).
+fvi: Unbound variable: `it` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2

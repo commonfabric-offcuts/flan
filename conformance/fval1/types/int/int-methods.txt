@@ -10,39 +10,39 @@ value-1.fval:
 -12345
 --
 
-$ fvi --write-format=compact value.type < value-1.fval
+$ fvi --write-format=compact it.type < value-1.fval
 @int
 --
 
-$ fvi value.length < value-1.fval
+$ fvi it.length < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `int`.
 --
 exit 1
 
-$ fvi value.size < value-1.fval
+$ fvi it.size < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `int`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-1.fval
+$ fvi 'it[0]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 
-$ fvi value.tag < value-1.fval
+$ fvi it.tag < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `int`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs]
 --
 
@@ -55,7 +55,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[2]; value[3]; value[4]; value[5]; value[6]; value[7]; value[8]; value[9]; value[10]; value[10].type; value[11]; value[12]' \
+  'it.size; it[0]; it[1]; it[2]; it[3]; it[4]; it[5]; it[6]; it[7]; it[8]; it[9]; it[10]; it[10].type; it[11]; it[12]' \
   < value-2.fval
 13
 31
@@ -83,7 +83,7 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[2]; value[3]' < value-3.fval
+  'it.size; it[0]; it[1]; it[2]; it[3]' < value-3.fval
 4
 31
 3
@@ -100,7 +100,7 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value[0]; value[1]; value[2]; value[3]' < value-4.fval
+  'it.size; it[0]; it[1]; it[2]; it[3]' < value-4.fval
 4
 255
 1
@@ -108,7 +108,7 @@ $ fvi --write-format=compact \
 10
 --
 
-$ fvi value.displayWidth < value-1.fval
+$ fvi it.displayWidth < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.displayWidth`: Cannot get `.displayWidth` of a value of type `int`.

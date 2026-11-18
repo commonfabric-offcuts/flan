@@ -9,12 +9,12 @@ describe('wrapCommand()', () => {
 
   test('breaks between words, never inside a quoted one', () => {
     const text  = 'fvi --read-format=fvj1 --write-format=compact '
-      + '\'value.hash("fid1"); value.hash\' < value.txt';
+      + '\'it.hash("fid1"); it.hash; it.type\' < value.txt';
     const lines = CaseWriter.wrapCommand(text);
 
     expect(lines).toStrictEqual([
       '$ fvi --read-format=fvj1 --write-format=compact \\',
-      '  \'value.hash("fid1"); value.hash\' < value.txt'
+      '  \'it.hash("fid1"); it.hash; it.type\' < value.txt'
     ]);
     for (const line of lines) {
       expect(line.length).toBeLessThanOrEqual(80);

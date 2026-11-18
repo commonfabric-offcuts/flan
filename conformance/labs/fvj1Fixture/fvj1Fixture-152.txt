@@ -9,13 +9,13 @@ fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "instance"
 "KeyPair@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["algorithm"]; value.payload["publicKey"]; value.payload["privateKey"]' \
+  'it.payload["algorithm"]; it.payload["publicKey"]; it.payload["privateKey"]' \
   < value.fvj1
 fvj1:"ExampleAlgorithm"
 fvj1:{"/Bytes@1":"BQY"}

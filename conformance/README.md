@@ -159,7 +159,7 @@ here keep command lines within 80 columns this way:
 <!-- examples: skip: case-file syntax, not a terminal session -->
 ```
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hash(@fid1); value.hash(@fid1).tag' < value.txt
+  'it.hash(@fid1); it.hash(@fid1).tag' < value.txt
 ```
 
 This joining is the harness's and the shell's, not Flan's: it leaves no line
@@ -217,7 +217,7 @@ $ fvi --write-format=compact < value.fval
 {a:[1,"x"]}
 --
 
-$ fvi 'value["a"][1]' < value.fval
+$ fvi 'it["a"][1]' < value.fval
 "x"
 --
 
@@ -231,7 +231,7 @@ fvi: stdin:1:3: Expected `,` or `]`.
 --
 exit 1
 
-$ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.fval | quote
+$ fvi --tty-color=on:ansi16 --write-format=compact 'it["a"]' < value.fval | quote
 """
 [\e[31m1\e[0m,\e[32m"x"\e[0m]
 """
@@ -255,8 +255,8 @@ language must implement alike:
 * `fvi` and `quote` are found through `PATH`, which begins with a directory
   the harness makes, holding `fvi`, a wrapper which runs the implementation
   under test, and `quote`, a wrapper for exactly
-  `fvi --read-format=string:whole-file value`: it writes its whole stdin as one
-  string value, which is how a case pins colored or otherwise unprintable
+  `fvi --read-format=string:whole-file it`: `quote` writes its whole stdin as
+  one string value, which is how a case pins colored or otherwise unprintable
   output in FVAL1's own string form (`\e` for an escape
   character).
 * The environment holds only `PATH` (the harness's directory, then the
@@ -415,7 +415,7 @@ per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
 the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
 written, with the text as a `value.fvj1` section and a command reading it
-as FVJ1 and evaluating `value.hash(@fid1)`, expecting the entry's hash in
+as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
 compact form, `#base64[fid1:...]`. The reference implementation's unit tests
 (`src/fabrival-js/fabrival/test/`) check the byte streams themselves, reading
 the same fixture copy.

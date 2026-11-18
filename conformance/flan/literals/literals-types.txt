@@ -1,6 +1,6 @@
 #
 # A literal of every type as an expression, by itself and with getter calls and
-# bracket forms applied, and a list mixing literals and `value`. A literal is
+# bracket forms applied, and a list mixing literals and `it`. A literal is
 # evaluated once per value read, like any expression.
 #
 
@@ -122,9 +122,9 @@ $ fvi --write-format=compact ' /* c */ [ 1 /* d */ , 2 ] .length ' < null.fval
 --
 
 #
-# A list mixing literals and `value`, evaluated once per value read.
+# A list mixing literals and `it`, evaluated once per value read.
 #
-$ fvi --write-format=compact '{ a: 1 }["a"]; value; "a;b".length' < two-values.fval
+$ fvi --write-format=compact '{ a: 1 }["a"]; it; "a;b".length' < two-values.fval
 1
 "a"
 3

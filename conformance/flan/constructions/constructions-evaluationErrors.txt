@@ -64,72 +64,72 @@ fvi: In hole count `(-3)`: Hole count must be a positive integer.
 --
 exit 1
 
-$ fvi '[(value[5])]' < value.fval
+$ fvi '[(it[5])]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In array element `(it[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
-$ fvi '{ a: (value.x) }' < value.fval
+$ fvi '{ a: (it.x) }' < value.fval
 --
 stderr:
-fvi: stdin: In record value `(value.x)`: In getter call `.x`: Cannot get `.x` of a value of type `array`.
+fvi: stdin: In record value `(it.x)`: In getter call `.x`: Cannot get `.x` of a value of type `array`.
 --
 exit 1
 
-$ fvi '#T@1(value["a"])' < value.fval
+$ fvi '#T@1(it["a"])' < value.fval
 --
 stderr:
-fvi: stdin: In instance payload `(value["a"])`: In bracket form `["a"]`: Index must be an `int`; got a value of type `string`.
+fvi: stdin: In instance payload `(it["a"])`: In bracket form `["a"]`: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
-$ fvi '[[(value[5])]]' < value.fval
+$ fvi '[[(it[5])]]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In array element `(it[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
-$ fvi '[([(value[5])][0])]' < value.fval
+$ fvi '[([(it[5])][0])]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `([(value[5])][0])`: In array element `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In array element `([(it[5])][0])`: In array element `(it[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
-$ fvi '[(value[5])].length' < value.fval
+$ fvi '[(it[5])].length' < value.fval
 --
 stderr:
-fvi: stdin: In array element `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In array element `(it[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
-$ fvi '[1].hash([(value[5])])' < value.fval
+$ fvi '[1].hash([(it[5])])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `.hash([(value[5])])`: In array element `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In method call `.hash([(it[5])])`: In array element `(it[5])`: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
 #
 # Parts are evaluated left to right, so the first failing one is reported.
 #
-$ fvi '[(value[7]), (value[5])]' < value.fval
+$ fvi '[(it[7]), (it[5])]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `(value[7])`: In bracket form `[7]`: Index 7 out of range (length 1).
+fvi: stdin: In array element `(it[7])`: In bracket form `[7]`: Index 7 out of range (length 1).
 --
 exit 1
 
 #
 # A variable inside a part must be bound like any other.
 #
-$ fvi --no-read '[(value)]'
+$ fvi --no-read '[(it)]'
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--no-read`).
+fvi: Unbound variable: `it` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2

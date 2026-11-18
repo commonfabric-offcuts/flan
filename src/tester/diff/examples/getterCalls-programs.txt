@@ -8,22 +8,22 @@
 # form, and a call which fail, whose contexts do not change.
 #
 
-value.type
+it.type
 
-value.florp
+it.florp
 
-value.hash(value.florp)
+it.hash(it.florp)
 
-value[value.florp]
+it[it.florp]
 
-[value.florp, { a: value.florp }]
+[it.florp, { a: it.florp }]
 
-value . florp
+it . florp
 
-value."no such"
+it."no such"
 
-value.florp(1)
+it.florp(1)
 
-value[0]
+it[0]
 
-value(1)
+it(1)

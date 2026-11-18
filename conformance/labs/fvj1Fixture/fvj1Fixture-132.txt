@@ -9,15 +9,15 @@ fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
-  < value.fvj1
+  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
+  value.fvj1
 "instance"
 "Link@1"
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["/Bytes@1"]' < \
+$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["/Bytes@1"]' < \
   value.fvj1
 fvj1:{"/BigInt@1":"AQ"}
 --

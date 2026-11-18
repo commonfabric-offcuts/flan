@@ -9,19 +9,19 @@ fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "instance"
 "Error@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.fvj1
+  'it.payload["type"]; it.payload["message"]' < value.fvj1
 fvj1:"Error"
 fvj1:"boom"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type.string; value.payload.size' < value.fvj1
+  'it.payload.type.string; it.payload.size' < value.fvj1
 "record"
 3
 --

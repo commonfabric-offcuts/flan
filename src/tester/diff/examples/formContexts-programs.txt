@@ -9,24 +9,24 @@
 # message changes.
 #
 
-value.type
+it.type
 
-value.florp
+it.florp
 
-value.florp(1)
+it.florp(1)
 
-value[0]
+it[0]
 
-value(1)
+it(1)
 
-value.hash(value[0])
+it.hash(it[0])
 
-value[value.florp]
+it[it.florp]
 
-[value.florp, value[0]]
+[it.florp, it[0]]
 
-value . hash ( 1 )
+it . hash ( 1 )
 
-value."op []"(0, 1)
+it."op []"(0, 1)
 
-value[...value]
+it[...it]

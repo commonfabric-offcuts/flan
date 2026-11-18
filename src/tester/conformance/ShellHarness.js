@@ -90,7 +90,7 @@ export class ShellHarness {
     const words = command.map(
       (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
     const fvi   = `#!/bin/bash\nexec ${words.map(ShellHarness.#shellQuote).join(' ')} "$@"\n`;
-    const quote = '#!/bin/bash\nexec fvi --read-format=string:whole-file value "$@"\n';
+    const quote = '#!/bin/bash\nexec fvi --read-format=string:whole-file it "$@"\n';
 
     for (const [name, text] of [['fvi', fvi], ['quote', quote]]) {
       const path = join(binDir, name);

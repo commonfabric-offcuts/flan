@@ -11,7 +11,7 @@ the runtime library as well; and `sha256`, which hashes a
 [`blob`](./blob.md) value's content alone.
 
 ```
-$ fvi 'value.hash(@fid1)' <<<'{ a: 1, b: "two" }'
+$ fvi 'it.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 #base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
 
@@ -162,7 +162,7 @@ the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
 31 26 01 2a` and `42` is `26 01 2a`.
 
 ```
-$ fvi 'value.hash(@fid1)' <<<'#quant[epochDay: 42]'
+$ fvi 'it.hash(@fid1)' <<<'#quant[epochDay: 42]'
 #base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
 
@@ -192,10 +192,10 @@ The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
 for `42.` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```
-$ fvi 'value.hash(@fid1)' <<<'"hello"'
+$ fvi 'it.hash(@fid1)' <<<'"hello"'
 #base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
-$ fvi 'value.hash(@fid1)' <<<'42.'
+$ fvi 'it.hash(@fid1)' <<<'42.'
 #base64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
 ```
 
@@ -277,10 +277,10 @@ the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, `#base64[sha256: <base64url>]` included.
 
 ```
-$ fvi 'value.hash(@sha256)' <<<'#0x[616263]'
+$ fvi 'it.hash(@sha256)' <<<'#0x[616263]'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
-$ fvi 'value.hash(@sha256)' <<<'"abc"'
+$ fvi 'it.hash(@sha256)' <<<'"abc"'
 fvi: stdin: In method call `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
 ```
 

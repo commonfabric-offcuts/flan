@@ -704,7 +704,7 @@ expression per value, parsed and evaluated, with each value written as its
 literal (`lang-literal-read`) or as a construction, every array element and
 record value parenthesized (`lang-construction-read`); and `fvi`'s
 per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
-stdin, with every identifier string written as a symbol, evaluating `value`
+stdin, with every identifier string written as a symbol, evaluating `it`
 against each value and writing each result compact (`fvi-fval1-compact`) or
 indented (`fvi-fval1-indented`), each made whole and then written, and the
 same written as it is made (`--atomic-writes=off`; `fvi-incremental-compact`
@@ -1044,8 +1044,8 @@ one before it counts once:
 Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 `fval1-prefixed`, `fvj1`, `json`, `json-compact`, `jsonc`, `jsonc-compact`,
 `debug`, and `debug-compact` (each write format and layout); `hash`
-(`value.hash(@fid1)`), `hash-sha256` (`value.hash(@sha256)`), `hash-flan`
-(`value.hash(@flan)`), and `type` (`value.type`), written compact; and one
+(`it.hash(@fid1)`), `hash-sha256` (`it.hash(@sha256)`), `hash-flan`
+(`it.hash(@flan)`), and `type` (`it.type`), written compact; and one
 mode per program given, `program-<n>`, written compact: `--program=<text>`,
 which may be repeated, and
 `--programs=<file>`, a file of programs separated by blank lines, with `#`
@@ -1168,8 +1168,10 @@ form, and a call each a call of a method of its own name (`get <name>`,
 `op []`, `op ()`), likewise with its `--programs` file;
 `getterCalls.txt`, for naming the form `.name` a getter call in a runtime
 error's context, likewise with its `--programs` file;
-`multiLineStrings.txt`, for adding multi-line strings; and
-`singleLineStrings.txt`, for making a single-line string end on its line.
+`multiLineStrings.txt`, for adding multi-line strings;
+`singleLineStrings.txt`, for making a single-line string end on its line; and
+`itVariable.txt`, for naming the variable `fvi` binds to each value read
+`it`, likewise with its `--programs` file.
 
 ### Inputs for builds that read different texts
 

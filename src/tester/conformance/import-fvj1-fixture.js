@@ -240,7 +240,7 @@ function wireAt(json, wirePath) {
  *   (or `null`).
  */
 function translatePath(path, instanceTags) {
-  let expr       = 'value';
+  let expr       = 'it';
   const wirePath = [];
   let   tag      = null; // The tag of the instance the path is inside, if any.
   let   fieldAt  = -1;   // Index of the step naming the instance's field.

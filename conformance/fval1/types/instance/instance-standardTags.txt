@@ -119,14 +119,14 @@ $ fvi --write-format=compact < conversion-1.fval
 # The parts of such an instance are an instance's: its tag, and its payload.
 #
 
-$ fvi --write-format=compact 'value.type; value.tag; value.payload; value.payload.type' < compact-1.fval
+$ fvi --write-format=compact 'it.type; it.tag; it.payload; it.payload.type' < compact-1.fval
 @instance
 @EpochNsec@1
 1000
 @int
 --
 
-$ fvi --write-format=compact 'value.type; value.payload' < compact-5.fval
+$ fvi --write-format=compact 'it.type; it.payload' < compact-5.fval
 @instance
 "x"
 --
@@ -147,7 +147,7 @@ hashes.fval:
 { a: [#T@1(#EpochNsec@1(1.5))] }
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < hashes.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 #base64[fid1:xgq15cl_cgDGfxO69ZSDo62jUhAi-LvJlEFq-2ClWdQ]
 #base64[fid1:lUtgDrCuZP8hYcCCc9yDCSTMH_7O6edyOGtd0pfrkwQ]
 #base64[fid1:wW_vm9-DUBna2GIx8McEXUlg3VLjuPzVpbFPjENOkmM]
@@ -172,7 +172,7 @@ labs-instances.fval:
 #Unavailable@1 { reason: "error", errorKind: "network", message: "boom" }
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < labs-instances.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < labs-instances.fval
 #base64[fid1:eOuk6vo14CljIp6cQYAnvy_nE8WLvf3RP6-JDmwmsCM]
 #base64[fid1:Er5E5D24fasoTTbU4M9C3U8B9iVL4WLnu5QqP5tnLIk]
 #base64[fid1:vBhF-aVL8hbZAV146bGaKlLKGP8h7PbcjYUZv8GlSXU]
@@ -193,7 +193,7 @@ $ fvi --write-format=compact < other-instances.fval
 #Unavailable@1("pending")
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < other-instances.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < other-instances.fval
 #base64[fid1:Lp2hRiOyooP8C1-vhT5Q6t2Ny0k997a56XqL_CB3V-w]
 #base64[fid1:mdmi6hRS70ASlVpL2JHAjRZevhIY0ll_XTA17Fs1IyM]
 #base64[fid1:Huv5hYI3N_PVSLkfg5lM8MiJzZQdwEFfZyYGEz8bjVg]

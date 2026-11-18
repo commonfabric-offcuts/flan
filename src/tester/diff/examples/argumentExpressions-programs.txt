@@ -10,60 +10,60 @@
 # both builds whose message changes.
 #
 
-value[0]
+it[0]
 
-value["a"]
+it["a"]
 
-value.hash(@fid1)
+it.hash(@fid1)
 
-value."op []"(0)
+it."op []"(0)
 
-value."op []"("a")
+it."op []"("a")
 
-value.hash([value])
+it.hash([it])
 
 [1, 2, 3][1]
 
 # New forms: a key or an argument that is an expression other than a literal.
-[1, 2, 3][value.size]
+[1, 2, 3][it.size]
 
-value[value.size]
+it[it.size]
 
-value[(0)]
+it[(0)]
 
-value[[0][0]]
+it[[0][0]]
 
-value[("a")]
+it[("a")]
 
-value[{ k: "a" }["k"]]
+it[{ k: "a" }["k"]]
 
-value."op []"((0))
+it."op []"((0))
 
-value.hash((@fid1))
+it.hash((@fid1))
 
-value.hash([@fid1][0])
+it.hash([@fid1][0])
 
-value.hash(value.type)
+it.hash(it.type)
 
-value[1.5]
+it[1.5]
 
-value[value]
+it[it]
 
-{ a: 1, b: 2 }[value.type.string]
+{ a: 1, b: 2 }[it.type.string]
 
 # Syntax errors in both, with messages that change.
-value[]
+it[]
 
-value.f(1 2)
+it.f(1 2)
 
-value.f(,)
+it.f(,)
 
 # Argument spreads.
-value."op []"(...[0])
+it."op []"(...[0])
 
-value.hash(...[@fid1])
+it.hash(...[@fid1])
 
-value."op []"(...value)
+it."op []"(...it)
 
 # A spread in a bracket form.
-value[...[0]]
+it[...[0]]

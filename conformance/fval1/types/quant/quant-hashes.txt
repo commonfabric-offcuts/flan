@@ -18,7 +18,7 @@ hashes.fval:
 [#quant[x: 1], #quant[x: 1.]]
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < hashes.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 #base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
 #base64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
 #base64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
@@ -43,7 +43,7 @@ units.fval:
 #quant[u0123456789012345678901234567890123456789012345678901234567890123456789: 1]
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < units.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < units.fval
 #base64[fid1:RCb8APMX-YzKqVydKVIdbN19RwQefCFSfIQc7vKJMrw]
 #base64[fid1:akP0LPVM2aVwhu_nsTjEf7OBUYugBsBLbI0hEiVEyag]
 #base64[fid1:Of9Or6mDtCdFu-_CClQZxerMrqK8qnA-vgBwAtdnLXw]
@@ -64,7 +64,7 @@ equality.fval:
 #EpochDay@1(7)
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < equality.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < equality.fval
 #base64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
 #base64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
 #base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
@@ -81,7 +81,7 @@ sha256.fval:
 #quant[epochDay: 7]
 --
 
-$ fvi 'value.hash(@sha256)' < sha256.fval
+$ fvi 'it.hash(@sha256)' < sha256.fval
 --
 stderr:
 fvi: stdin: In method call `.hash(@sha256)`: Cannot hash a value of type `quant` with `sha256`.

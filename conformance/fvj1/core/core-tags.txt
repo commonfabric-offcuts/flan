@@ -17,7 +17,7 @@ lowercaseVersioned.fvj1:
 fvj1:{"/abc@1":1}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value; value.tag.string' \
+$ fvi --read-format=fvj1 --write-format=compact 'it; it.tag.string' \
   < lowercaseVersioned.fvj1
 #abc@1(1.)
 "abc@1"

@@ -15,7 +15,7 @@ $ fvi --write-format=compact < value-1.fval
 --
 
 $ fvi --write-format=compact \
-  'value[0].string; value[1].string; value[3].string; value[0]; value[5]' \
+  'it[0].string; it[1].string; it[3].string; it[0]; it[5]' \
   < value-1.fval
 "Tag@1"
 "core.Globals"

@@ -9,18 +9,18 @@
 # a spread in a bracket form, a syntax error whose message names the method.
 #
 
-value.type; value.length
+it.type; it.length
 
-value[0]
+it[0]
 
 iota().sequence
 
-value."get type"(); value."get length"()
+it."get type"(); it."get length"()
 
-value."op []"(0)
+it."op []"(0)
 
 iota."op ()"().sequence
 
-value."get type"(1)
+it."get type"(1)
 
-value[...value]
+it[...it]

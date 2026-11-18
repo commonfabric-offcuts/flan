@@ -180,12 +180,12 @@ its `.type` is `@quant`, a `quant` has:
 * `.value` -- Gets the value, an `int` or a `float`.
 
 ```
-$ fvi --write-format=compact 'value.type; value.unit; value.value' <<<'#quant[durationNsec: 123123456]'
+$ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'
 @quant
 @durationNsec
 123123456
 
-$ fvi 'value.value.type' <<<'#quant[epochDay: 7.]'
+$ fvi 'it.value.type' <<<'#quant[epochDay: 7.]'
 @float
 ```
 

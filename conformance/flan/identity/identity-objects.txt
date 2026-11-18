@@ -49,7 +49,7 @@ $ fvi --no-read --write-format=compact \
 # The run is one vat: the count goes on from one input value to the next.
 #
 
-$ fvi --write-format=compact '[value, iota().sequence]; iota().sequence' \
+$ fvi --write-format=compact '[it, iota().sequence]; iota().sequence' \
   < series.fval
 ["a",0]
 1
@@ -121,11 +121,11 @@ fvi: In method call `.name()`: Cannot call `.name()` on a value of type `functio
 exit 1
 
 #
-# `iota` is bound with and without input, and `value` and `globals` beside
+# `iota` is bound with and without input, and `it` and `globals` beside
 # it.
 #
 
-$ fvi --write-format=compact '[value, iota.name, globals.type]' < series.fval
+$ fvi --write-format=compact '[it, iota.name, globals.type]' < series.fval
 ["a","iota",@instance]
 ["b","iota",@instance]
 ["c","iota",@instance]

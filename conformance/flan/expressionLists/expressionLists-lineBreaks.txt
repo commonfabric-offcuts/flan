@@ -15,9 +15,9 @@ value.fval:
 #
 
 lines.flan:
-value["a"]
-value["b"]
-value.size
+it["a"]
+it["b"]
+it.size
 --
 
 $ fvi --write-format=compact --load-from=lines.flan < value.fval
@@ -33,11 +33,11 @@ $ fvi --write-format=compact --load-from=lines.flan < value.fval
 #
 
 newExpressions.flan:
-value["b"]
+it["b"]
 ["b"]
-value.size
+it.size
 (1).type
-value.size
+it.size
 .5
 --
 
@@ -51,7 +51,7 @@ $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
 --
 
 noCall.flan:
-value.hash
+it.hash
 (@fid1)
 --
 
@@ -68,9 +68,9 @@ exit 1
 #
 
 chain.flan:
-(value["b"]
+(it["b"]
   .length)
-(value
+(it
   .hash(@fid1)
   .blob
   .length)
@@ -88,33 +88,33 @@ $ fvi --write-format=compact --load-from=chain.flan < value.fval
 #
 
 delimiters.flan:
-value[
+it[
   "a"
 ][
   1
 ]
 (
-  value
+  it
     ["b"]
 )
 [
   1,
-  (value
+  (it
     .size)
 ]
 {
-  n: (value
+  n: (it
     ["b"]),
   m: void
 }
 #T@1(
-  value
+  it
   .size
 )
 #T@1 [
   1
 ]
-value.hash(
+it.hash(
   @fid1
 ).blob.length
 --
@@ -138,13 +138,13 @@ $ fvi --write-format=compact --load-from=delimiters.flan < value.fval
 comments.flan:
 // Leading comment.
 
-value.size // The size.
+it.size // The size.
 
 /* A block
    comment. */
-value /* spans
+it /* spans
 lines */ .type
-value["a"] /* one line */ .length
+it["a"] /* one line */ .length
 
 // Trailing comment.
 --
@@ -161,9 +161,9 @@ $ fvi --write-format=compact --load-from=comments.flan < value.fval
 #
 
 mixed.flan:
-value.size; value.type
-value["b"];
-value["a"]; value["b"].length;
+it.size; it.type
+it["b"];
+it["a"]; it["b"].length;
 --
 
 $ fvi --write-format=compact --load-from=mixed.flan < value.fval
@@ -179,7 +179,7 @@ $ fvi --write-format=compact --load-from=mixed.flan < value.fval
 #
 
 crlf.txt: values
-"value.size\r\nvalue.type\rvalue[\"b\"]\r\n"
+"it.size\r\nit.type\rit[\"b\"]\r\n"
 --
 
 $ fvi --write-format=compact --load-from=crlf.txt < value.fval
@@ -194,7 +194,7 @@ $ fvi --write-format=compact --load-from=crlf.txt < value.fval
 # run only through the shell.)
 #
 
-$ fvi --write-format=compact $'value.size\n(value["b"]\n  .length)' < value.fval
+$ fvi --write-format=compact $'it.size\n(it["b"]\n  .length)' < value.fval
 2
 2
 --

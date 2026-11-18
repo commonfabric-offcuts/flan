@@ -28,10 +28,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi 'value; void' < null.fval
+$ fvi 'it; void' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Unexpected word: `void`.
+fvi: Invalid expression: 1:5: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2

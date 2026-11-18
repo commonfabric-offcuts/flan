@@ -52,7 +52,7 @@ aaaaaaaaaaaaaaaaaaaaaaaa"
 """
 --
 
-$ fvi 'value.string.length' < value-3.txt
+$ fvi 'it.string.length' < value-3.txt
 101
 --
 

@@ -9,8 +9,8 @@
 # Stdout: a string of 200,000 digits, written as its literal of 200,002
 # bytes.
 #
-$ printf '%0200000d' 0 | fvi --read-format=string:whole-file value \
-    | fvi value.length
+$ printf '%0200000d' 0 | fvi --read-format=string:whole-file it \
+    | fvi it.length
 200000
 --
 
@@ -20,15 +20,15 @@ $ printf '%0200000d' 0 | fvi --read-format=string:whole-file value \
 # sequences), and measured.
 #
 $ printf '[%s0]' "$(printf '%s,' {1..30000})" \
-    | fvi --write-format=compact --tty-color=on:ansi16 value \
-    | quote | fvi value.length
+    | fvi --write-format=compact --tty-color=on:ansi16 it \
+    | quote | fvi it.length
 438907
 --
 
 #
 # Stderr: an error message which quotes a word of 200,001 characters.
 #
-$ printf '[x%0200000d]' 0 | fvi 2>&1 >/dev/null | quote | fvi value.length
+$ printf '[x%0200000d]' 0 | fvi 2>&1 >/dev/null | quote | fvi it.length
 200038
 --
 exit 1

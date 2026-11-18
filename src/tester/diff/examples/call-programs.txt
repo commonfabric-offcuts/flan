@@ -7,20 +7,20 @@
 # expression.
 #
 
-value.type
+it.type
 
-[value, value.type]
+[it, it.type]
 
-value(1)
+it(1)
 
-[value, iota().sequence]
+[it, iota().sequence]
 
 iota.name
 
-value.hash(@flan)
+it.hash(@flan)
 
-value value
+it it
 
-value.f(1 2)
+it.f(1 2)
 
-[value value]
+[it it]

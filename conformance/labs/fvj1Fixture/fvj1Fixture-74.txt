@@ -9,12 +9,12 @@ fvj1:{"/Sys.Boop@1":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "instance"
 "Sys.Boop@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value.payload < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 it.payload < value.fvj1
 fvj1:1
 --
 

@@ -25,16 +25,16 @@ fvi: stdin:1:11: Unexpected token `[`; expected end of input after the value.
 exit 1
 
 lines.flan:
-value[
-  value["k"]
+it[
+  it["k"]
 ][
-  value
+  it
     ["n"]
 ]
-value["items"]."op []"(
-  value["n"]
+it["items"]."op []"(
+  it["n"]
 )
-value.type
+it.type
 -- no-newline
 
 $ fvi --write-format=compact --load-from=lines.flan < input.fval
@@ -44,14 +44,14 @@ $ fvi --write-format=compact --load-from=lines.flan < input.fval
 --
 
 broken.flan:
-value["items"]."op []"(value["n"]
-  value["n"])
+it["items"]."op []"(it["n"]
+  it["n"])
 -- no-newline
 
 $ fvi --load-from=broken.flan < input.fval
 --
 stderr:
-fvi: Invalid expression: broken.flan:2:3: Unexpected token `value`; expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: broken.flan:2:3: Unexpected token `it`; expected `[`, `.`, `(`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2

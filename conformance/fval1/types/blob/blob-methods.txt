@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.length; value.size; value[0]; value[0]; value[0]; value[1]; value[2]' \
+  'it.type; it.length; it.size; it[0]; it[0]; it[0]; it[1]; it[2]' \
   < value-1.fval
 @blob
 9
@@ -23,28 +23,28 @@ $ fvi --write-format=compact \
 18
 --
 
-$ fvi 'value[9]' < value-1.fval
+$ fvi 'it[9]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[9]`: Index 9 out of range (length 9).
 --
 exit 1
 
-$ fvi 'value[-1]' < value-1.fval
+$ fvi 'it[-1]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[-1]`: Index -1 out of range (length 9).
 --
 exit 1
 
-$ fvi value.tag < value-1.fval
+$ fvi it.tag < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `blob`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA]
 --
 
@@ -57,7 +57,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]' \
+  'it.type; it.length; it.size; it[0]; it[1]; it[2]; it[3]' \
   < value-2.fval
 @blob
 4
@@ -77,7 +77,7 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'value[0].size; value[0]; value[1].length; value[1][1]; value[1]' < \
+  'it[0].size; it[0]; it[1].length; it[1][1]; it[1]' < \
   value-3.fval
 0
 #0x[]
@@ -94,7 +94,7 @@ value-4.fval:
 [#base64 [AQID], #0x [0 1 0 2 03], #base64 []]
 --
 
-$ fvi --write-format=compact 'value[0]; value[0].length; value[1]; value[2]' < value-4.fval
+$ fvi --write-format=compact 'it[0]; it[0].length; it[1]; it[2]' < value-4.fval
 #0x[010203]
 3
 #0x[010203]

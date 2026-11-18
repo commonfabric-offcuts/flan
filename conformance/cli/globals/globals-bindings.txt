@@ -111,7 +111,7 @@ $ fvi --no-read --write-format=compact 'globals.args' a '--no-read' '' '[1]'
 ["a","--no-read","","[1]"]
 --
 
-$ fvi --write-format=compact 'globals.args; value' a b < value.fval
+$ fvi --write-format=compact 'globals.args; it' a b < value.fval
 ["a","b"]
 {a:1}
 --

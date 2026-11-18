@@ -214,7 +214,7 @@ inside the quotes is just a character.
 
 Flan uses the string syntax in places of its own, each time with the
 string's content as what is meant: a quoted member name after a `.`
-(`value."length"` is `value.length`), and a quoted tag of an
+(`it."length"` is `it.length`), and a quoted tag of an
 [instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax).
 
 ## Methods
@@ -249,16 +249,16 @@ a string's `.type` is `@string`, a string has:
   sequence thus counts none, payload and all.
 
 ```
-$ fvi 'value[1]' <<<'"aé🎉"'
+$ fvi 'it[1]' <<<'"aé🎉"'
 "é"
 
-$ fvi 'value.length' <<<'"aé🎉"'
+$ fvi 'it.length' <<<'"aé🎉"'
 3
 
-$ fvi 'value.displayWidth' <<<'"aé🎉"'
+$ fvi 'it.displayWidth' <<<'"aé🎉"'
 4
 
-$ fvi 'value.displayWidth' <<<'"ab\e]0;title"'
+$ fvi 'it.displayWidth' <<<'"ab\e]0;title"'
 2
 ```
 

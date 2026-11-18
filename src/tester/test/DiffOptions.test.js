@@ -26,7 +26,7 @@ describe('DiffOptions', () => {
     const options = parse('--baseline=b', '--tree=t', '--corpus-from=c',
       '--corpus=d', '--read-format=json', '--generate=ints,floats',
       '--generate=ints', '--seed=5', '--count=0', '--only=fvj1,hash',
-      '--program=value.size', '--program=value', '--programs=p.flan',
+      '--program=it.size', '--program=it', '--programs=p.flan',
       '--expect=e.txt', '--show=all', '--out=o', '--jobs=3',
       '--map=baseline:mb.txt', '--map=tree:mt.txt');
 
@@ -38,7 +38,7 @@ describe('DiffOptions', () => {
     expect(options.seed).toBe(5);
     expect(options.count).toBe(0);
     expect(options.only).toStrictEqual(['fvj1', 'hash']);
-    expect(options.programs).toStrictEqual(['value.size', 'value']);
+    expect(options.programs).toStrictEqual(['it.size', 'it']);
     expect(options.programsFile).toBe('p.flan');
     expect(options.expect).toBe('e.txt');
     expect(options.show).toBe(Infinity);
@@ -90,7 +90,7 @@ describe('modesFrom()', () => {
   });
 
   test('gets the modes `--only` names, in its order', () => {
-    const modes = [...Mode.ALL, Mode.program(1, 'value')];
+    const modes = [...Mode.ALL, Mode.program(1, 'it')];
 
     expect(parse('--baseline=b', '--only=program-1,fvj1').modesFrom(modes)
       .map((m) => m.name)).toStrictEqual(['program-1', 'fvj1']);
@@ -105,9 +105,9 @@ describe('modesFrom()', () => {
 describe('programsOf()', () => {
   test('gets blocks separated by blank lines, leaving out comments', () => {
     expect(DiffOptions.programsOf(
-      '# Sizes.\nvalue.size\n\n\n# Two expressions.\nvalue.type\n'
-      + '  # Inside.\nvalue.hash\n')).toStrictEqual([
-      'value.size', 'value.type\nvalue.hash'
+      '# Sizes.\nit.size\n\n\n# Two expressions.\nit.type\n'
+      + '  # Inside.\nit.hash\n')).toStrictEqual([
+      'it.size', 'it.type\nit.hash'
     ]);
   });
 

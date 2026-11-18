@@ -1,6 +1,6 @@
 /**
  * One of the ways the diff tool runs each corpus item through `fvi`: the
- * options and, for a mode that evaluates something other than `value`, the
+ * options and, for a mode that evaluates something other than `it`, the
  * program, as `fvi`'s expression argument. The standard modes are
  * {@link Mode.ALL}; a program given to the tool makes a mode of its own
  * ({@link Mode.program}).
@@ -12,7 +12,7 @@ export class Mode {
   /** @type {ReadonlyArray<string>} The options. */
   #options;
 
-  /** @type {?string} The program, or `null` for the default (`value`). */
+  /** @type {?string} The program, or `null` for the default (`it`). */
   #program;
 
   /** @type {string} What it does, for `--help`. */
@@ -102,14 +102,14 @@ export class Mode {
       'the `debug` form, simple indented'),
     new Mode('debug-compact', ['--write-format=debug:compact'], null,
       'the `debug` form, compact'),
-    new Mode('hash', ['--write-format=compact'], 'value.hash(@fid1)',
-      '`value.hash(@fid1)`, compact'),
+    new Mode('hash', ['--write-format=compact'], 'it.hash(@fid1)',
+      '`it.hash(@fid1)`, compact'),
     new Mode('hash-sha256', ['--write-format=compact'],
-      'value.hash(@sha256)', '`value.hash(@sha256)`, compact'),
-    new Mode('hash-flan', ['--write-format=compact'], 'value.hash(@flan)',
-      '`value.hash(@flan)`, compact'),
-    new Mode('type', ['--write-format=compact'], 'value.type',
-      '`value.type`, compact')
+      'it.hash(@sha256)', '`it.hash(@sha256)`, compact'),
+    new Mode('hash-flan', ['--write-format=compact'], 'it.hash(@flan)',
+      '`it.hash(@flan)`, compact'),
+    new Mode('type', ['--write-format=compact'], 'it.type',
+      '`it.type`, compact')
   ]);
 
   /**

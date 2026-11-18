@@ -104,7 +104,7 @@ spread   ::= "..." expression
   the key. Nothing is converted to a key: `{ (1): 1 }` is a runtime error
   (``In record key `(1)`: Record key must be a value of type `string`; got
   `int`.``), not `{ 1: 1 }`.
-* A value may be any expression, `{ n: value.length, first: value[0] }`,
+* A value may be any expression, `{ n: it.length, first: it[0] }`,
   which takes a value of any type.
 * A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
   the record has no property with that key. Its key may be of any form, a
@@ -114,7 +114,7 @@ spread   ::= "..." expression
   anywhere a value is expected, and so is `{ a: void * 2 }`. The `void`
   entry is Flan's alone: in FVAL1, a record either has a property or does
   not, and `void` where a property's value is expected is a syntax error.
-* An entry may be a spread entry, `{ ...value, a: 1 }`, which takes a
+* An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. Any other result, an instance with a record payload
   included, is a runtime error: ``In record spread `...[]`: Record spread
@@ -137,7 +137,7 @@ spread   ::= "..." expression
   entry.
 
 ```
-$ fvi '{ n: value.length, first: value[0] }' <<<'[10, 20]'
+$ fvi '{ n: it.length, first: it[0] }' <<<'[10, 20]'
 {
   first: 10,
   n: 2
@@ -152,10 +152,10 @@ $ fvi --no-read --write-format=compact '{ a: 1, b: 2, a: void }'
 $ fvi --no-read --write-format=compact '{ a: void, a: 1 }'
 {a:1}
 
-$ fvi --write-format=compact '{ a: 1, b: 2, (value): void }' <<<'"b"'
+$ fvi --write-format=compact '{ a: 1, b: 2, (it): void }' <<<'"b"'
 {a:1}
 
-$ fvi --write-format=compact '{ ...value, a: void }; { a: 3, ...value }' <<<'{ a: 1, b: 2 }'
+$ fvi --write-format=compact '{ ...it, a: void }; { a: 3, ...it }' <<<'{ a: 1, b: 2 }'
 {b:2}
 {a:1,b:2}
 ```
@@ -167,24 +167,24 @@ a record's `.type` is `@record`, a record has:
 
 * `["key"]` -- Gets the value of the property with the given key, which must
   be a string. A key that isn't present is an error. Because keys are always
-  strings, an `int` in the brackets is also an error: `value[10]` on a record
-  is not the same as `value["10"]`, it is an error.
+  strings, an `int` in the brackets is also an error: `it[10]` on a record
+  is not the same as `it["10"]`, but an error.
 * `.size` -- Gets the count of properties.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
 (not `.key`). The dot syntax is reserved for the methods of the type, so
-`value.size` is the count of properties even if the record happens to have a
-property named `size`; that property is `value["size"]`. A record has no
+`it.size` is the count of properties even if the record happens to have a
+property named `size`; that property is `it["size"]`. A record has no
 `.length`, since its properties are unordered.
 
 ```
-$ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'it["x"]' <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
-$ fvi 'value.size' <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'it.size' <<<'{ x: 10.2, y: 56.7 }'
 2
 
-$ fvi 'value["10"]' <<<'{ 10: "ten" }'
+$ fvi 'it["10"]' <<<'{ 10: "ten" }'
 "ten"
 ```
 

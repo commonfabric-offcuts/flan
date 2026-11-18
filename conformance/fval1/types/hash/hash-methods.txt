@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.tag.type; value.blob; value.blob.type; value.blob.length; value.blob[8]' \
+  'it.type; it.tag; it.tag.type; it.blob; it.blob.type; it.blob.length; it.blob[8]' \
   < value-1.fval
 @hash
 @goodHash7
@@ -22,62 +22,62 @@ $ fvi --write-format=compact \
 8
 --
 
-$ fvi --write-format=compact 'value.tag.string; value.tag.string.type' \
+$ fvi --write-format=compact 'it.tag.string; it.tag.string.type' \
   < value-1.fval
 "goodHash7"
 @string
 --
 
-$ fvi value.length < value-1.fval
+$ fvi it.length < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `hash`.
 --
 exit 1
 
-$ fvi value.size < value-1.fval
+$ fvi it.size < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `hash`.
 --
 exit 1
 
-$ fvi value.payload < value-1.fval
+$ fvi it.payload < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `hash`.
 --
 exit 1
 
-$ fvi value.string < value-1.fval
+$ fvi it.string < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.string`: Cannot get `.string` of a value of type `hash`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-1.fval
+$ fvi 'it[0]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `hash`.
 --
 exit 1
 
-$ fvi 'value["tag"]' < value-1.fval
+$ fvi 'it["tag"]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `["tag"]`: Cannot index a value of type `hash`.
 --
 exit 1
 
-$ fvi value.blob.tag < value-1.fval
+$ fvi it.blob.tag < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `blob`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w]
 --
 
@@ -90,7 +90,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.tag; value.blob.length; value.blob[0]; value.blob[31]; value' < \
+  'it.tag; it.blob.length; it.blob[0]; it.blob[31]; it' < \
   value-2.fval
 @sha256
 32
@@ -107,7 +107,7 @@ value-3.fval:
 [#0x [fid1: 010203], #base64 [fid1: AQ ID], #base64 [base64: AQID]]
 --
 
-$ fvi --write-format=compact 'value[0].blob; value[1].blob; value[2].tag; value[2].blob' < value-3.fval
+$ fvi --write-format=compact 'it[0].blob; it[1].blob; it[2].tag; it[2].blob' < value-3.fval
 #0x[010203]
 #0x[010203]
 @base64
@@ -125,7 +125,7 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.tag; value.blob; value.blob.length; value.hash(@fid1)' \
+  'it.tag; it.blob; it.blob.length; it.hash(@fid1)' \
   < value-4.fval
 @fid1
 #0x[]

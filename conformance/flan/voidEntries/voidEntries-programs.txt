@@ -50,8 +50,8 @@ exit 1
 #
 
 program.flan:
-{ name: (value["name"]), (value["drop"]): void };
-{ a: 1, (value["drop"]): void, (value["drop"]): 3 };
+{ name: (it["name"]), (it["drop"]): void };
+{ a: 1, (it["drop"]): void, (it["drop"]): 3 };
 { x: void }.size
 --
 

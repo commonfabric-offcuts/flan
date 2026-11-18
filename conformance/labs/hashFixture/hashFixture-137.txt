@@ -8,6 +8,6 @@ value.fvj1:
 fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.hash(@fid1)' < value.fvj1
 #base64[fid1:55Z-v9jJpTLUEnQBK3ZV6Bxc1I87wxLSopArTwAz4EI]
 --

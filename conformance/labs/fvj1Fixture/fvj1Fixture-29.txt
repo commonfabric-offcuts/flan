@@ -8,14 +8,14 @@ value.fvj1:
 fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
+  value.fvj1
 "record"
 10
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value[""]; value["B"]; value["a"]; value["b"]; value["é"]; value["é"]; value["\u{d800}"]; value["\u{dc00}"]; value["￿"]; value["😀"]' \
+  'it[""]; it["B"]; it["a"]; it["b"]; it["é"]; it["é"]; it["\u{d800}"]; it["\u{dc00}"]; it["￿"]; it["😀"]' \
   < value.fvj1
 fvj1:4
 fvj1:3

@@ -9,14 +9,13 @@ fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "instance"
 "Problematic@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["tag"]; value.payload["state"]; value.payload["error"]' < \
-  value.fvj1
+  'it.payload["tag"]; it.payload["state"]; it.payload["error"]' < value.fvj1
 fvj1:"Example@1"
 fvj1:"state-data"
 fvj1:"boom"

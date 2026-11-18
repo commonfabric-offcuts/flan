@@ -54,7 +54,7 @@ pair.fval:
 --
 
 $ fvi --write-format=compact \
-  '#T@1(value.length); #T@1(value[1]); #T@1(value); #T@1((value[0]))' \
+  '#T@1(it.length); #T@1(it[1]); #T@1(it); #T@1((it[0]))' \
   < pair.fval
 #T@1(2)
 #T@1(8)
@@ -91,7 +91,7 @@ day.fval:
 --
 
 $ fvi --write-format=compact \
-  '#EpochDay@1(value["day"]); #DurationDay@1((value["day"])); #EpochDay@1(value["reason"])' \
+  '#EpochDay@1(it["day"]); #DurationDay@1((it["day"])); #EpochDay@1(it["reason"])' \
   < day.fval
 #EpochDay@1(7)
 #DurationDay@1(7)
@@ -99,14 +99,14 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '#Unavailable@1 { reason: (value["reason"]) }; [#EpochDay@1(value["day"])]' \
+  '#Unavailable@1 { reason: (it["reason"]) }; [#EpochDay@1(it["day"])]' \
   < day.fval
 #Unavailable@1{reason:"pending"}
 [#EpochDay@1(7)]
 --
 
 $ fvi --write-format=compact \
-  '#Unavailable@1 { reason: "error", errorKind: (value["kind"]), message: ("m") }' \
+  '#Unavailable@1 { reason: "error", errorKind: (it["kind"]), message: ("m") }' \
   < day.fval
 #Unavailable@1{errorKind:"network",message:"m",reason:"error"}
 --
@@ -116,7 +116,7 @@ triple.fval:
 --
 
 $ fvi --write-format=compact \
-  '#EpochDay@1(value.length); #Unavailable@1 { reason: "error", errorKind: "network", message: (value[0]) }' \
+  '#EpochDay@1(it.length); #Unavailable@1 { reason: "error", errorKind: "network", message: (it[0]) }' \
   < triple.fval
 #EpochDay@1(3)
 #Unavailable@1{errorKind:"network",message:"a+",reason:"error"}

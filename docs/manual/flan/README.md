@@ -39,23 +39,23 @@ chapter specifies them. The additions:
   (`.name(arguments)`), or by one of the forms that stand for one, an
   getter call (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
   each of which picks out something about the value before it, and may
-  itself be followed by another: `[1, 2, 3].length`, `value["x"][2]`. A
+  itself be followed by another: `[1, 2, 3].length`, `it["x"][2]`. A
   method call's or a call's arguments and a bracket form's key are
-  expressions: `value["items"][value["n"]]`. FVAL1 has none of these; the
+  expressions: `it["items"][it["n"]]`. FVAL1 has none of these; the
   methods are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves, is a variable: a reference to a binding, such as
-  `value` or `globals`. In FVAL1, such a word is a syntax error.
+  `it` or `globals`. In FVAL1, such a word is a syntax error.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The context running the evaluation decides what it binds,
   over the [standard global
   environment](../runtime/README.md#the-standard-global-environment), which
-  binds the built-in functions: `fvi` binds `value` to the value read and
+  binds the built-in functions: `fvi` binds `it` to the value read and
   `globals` to what the host provides.
 * **Parentheses.** `(` expression `)` is an expression, which a getter call
-  or any of the other forms may follow: `(1).type`, `(value["a"]).length`.
+  or any of the other forms may follow: `(1).type`, `(it["a"]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
-  record key may: `value."length"` is `value.length`, and a name which is not an
+  record key may: `it."length"` is `it.length`, and a name which is not an
   identifier is written this way.
 * **Everything applied to a value is a method call.** A getter call, a bracket
   form, and a call are not operations of their own: `a.name` is another way
@@ -75,11 +75,11 @@ chapter specifies them. The additions:
   [`debug` form](../formats/debug.md) can.
 * **Constructions.** Inside a compound literal, an array element, a record
   value, and the count of a hole run each hold an expression, written as it
-  stands: `[value, 1]`, `{ n: value.length }`, `[void * n]`. A record key and
+  stands: `[it, 1]`, `{ n: it.length }`, `[void * n]`. A record key and
   an instance's tag hold an expression only in parentheses, `{ (k): 1 }`,
   `#(t)(1)`, since a word there is the key or the tag itself; and the
   parentheses of the payload of an instance hold an expression
-  (`#Tag@1(value.length)`, `#EpochDay@1(value["day"])`). A literal with any
+  (`#Tag@1(it.length)`, `#EpochDay@1(it["day"])`). A literal with any
   expression in it other than a literal value is a **construction**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
   reserved ones is a syntax error inside a literal, nothing follows a value
@@ -94,18 +94,18 @@ chapter specifies them. The additions:
   literal with one is a construction too. In FVAL1, `void` there is a syntax
   error.
 * **Spread entries.** In an array or record literal, `...` and an expression
-  may stand among the elements or the entries: `[...value, 1]`,
-  `{ ...value, a: 1 }`. A spread entry places the elements of an array, or
+  may stand among the elements or the entries: `[...it, 1]`,
+  `{ ...it, a: 1 }`. A spread entry places the elements of an array, or
   the properties of a record, where it stands, as the
   [`array`](../data-model/array.md#flan-syntax) and
   [`record`](../data-model/record.md#flan-syntax) pages describe, and a
   literal with one is a construction too. Among a method call's or a call's
   arguments, the elements of an array may be spread the same way:
-  `value.f(...args)`. In
+  `it.f(...args)`. In
   FVAL1, `...` is a syntax error.
 * **Expression lists.** Several expressions, one per line or separated by
   `;`, are evaluated in order, in one environment, each yielding its own
-  result: `value.type; value.length`. In a list, a line break outside every
+  result: `it.type; it.length`. In a list, a line break outside every
   delimiter and comment ends an expression, as the
   [expression lists](#expression-lists) section describes; everywhere else,
   it is whitespace, as in FVAL1.
@@ -122,10 +122,10 @@ call, which applies to the value of the expression before it, its
 [grammar](#grammar) at the end of this page.
 
 * A `variable` is an [identifier](../data-model/README.md#identifiers) (a
-  letter or `_` followed by letters, digits, and `_`, such as `value`, `x_1`,
+  letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,
   or `_`), which names a binding in the environment the expression is
   evaluated in. Which names are bound is the evaluating context's business:
-  `fvi` binds `value` to the value that was read (not with `--no-read`) and
+  `fvi` binds `it` to the value that was read (not with `--no-read`) and
   [`globals`](../runtime/globals.md) to what the host provides, as its
   [manual](../fvi/README.md#expressions) describes. The words the value syntax
   reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
@@ -146,7 +146,7 @@ call, which applies to the value of the expression before it, its
 * The **value positions** of a compound literal are an array element, the
   count of a hole run, and a record value, and each holds an expression,
   written as it stands, which ends at the `,` or the closing bracket after it:
-  `[value, value.length]`, `[void * n]`, `{ a: value["x"], n: "abc".length }`.
+  `[it, it.length]`, `[void * n]`, `{ a: it["x"], n: "abc".length }`.
   A word there is a variable, as anywhere else in an expression, and a literal
   there may be followed by a getter call or any of the other forms, which
   applies to it: `[[1, 2][0]]` is `[1]`. A literal count by itself, as in
@@ -160,42 +160,42 @@ call, which applies to the value of the expression before it, its
 * The **arguments** of a method call or a call, and the key of a bracket
   form, each hold an expression (or, among arguments, a spread entry, below),
   written as it stands, which ends at the `,` or the `)` after it among
-  arguments, and at the `]` in brackets: `value.hash(value["algorithm"])`,
-  `value[value["k"]]`,
-  `value["items"][value["n"]]`, `value[[0, 1][1]]`. A word there is a
-  variable, as anywhere else in an expression, so `value[a]` looks up the
-  key or index that `a` is bound to, and the key `"a"` is written as the
-  string it is, `value["a"]`. That is the opposite of a record literal's key
+  arguments, and at the `]` in brackets: `it.hash(it["algorithm"])`,
+  `it[it["k"]]`,
+  `it["items"][it["n"]]`, `it[[0, 1][1]]`. A word there is a
+  variable, as anywhere else in an expression, so `it[a]` looks up the
+  key or index that `a` is bound to, and the key `"a"` is written as a
+  string, `it["a"]`. That is the opposite of a record literal's key
   position, and for a reason: a record entry's key position holds a key,
   which a word can write, while a bracket form holds an argument of the
   method `op []`, which may be any value, as any method's argument may. A
   literal there may be followed by a getter call or any of the other forms,
   which applies to it, and parentheses there are allowed, not needed:
-  `value[(k)]` is `value[k]`.
+  `it[(k)]` is `it[k]`.
 * The payload of an instance, `formPayload` in the [grammar](#grammar), in
-  parentheses holds an expression: `#Tag@1(value.length)`, `#Tag@1(x)`. An
+  parentheses holds an expression: `#Tag@1(it.length)`, `#Tag@1(x)`. An
   array or record payload written directly is a compound literal with value
-  positions of its own, `#Tag@1 [value]` or `#Unavailable@1 { reason: r }`.
+  positions of its own, `#Tag@1 [it]` or `#Unavailable@1 { reason: r }`.
   A construction takes its payload as it comes, whatever the tag, under a
   [standard instance tag](../data-model/standard-instance-tags.md) as under
   any other.
 * A **spread entry** is `...` and an expression, as an element of an array
   literal or an entry of a record literal, anywhere among them and any number
-  of times: `[...value, 1, ...value]`, `{ a: 1, ...value["b"], c: 2 }`. The
+  of times: `[...it, 1, ...it]`, `{ a: 1, ...it["b"], c: 2 }`. The
   `...` is one token, three dots with nothing between them, and whitespace and
   comments may follow it. Its expression ends as an element's does. A spread
   entry stands only among an array's elements or a record's entries, an
   instance's array or record payload written directly included
-  (`#Tag@1 [...value]`), and among a method call's or a call's arguments: not
-  as a record's key or value (`{ a: ...value }` is a syntax error), not in a
+  (`#Tag@1 [...it]`), and among a method call's or a call's arguments: not
+  as a record's key or value (`{ a: ...it }` is a syntax error), not in a
   hole count, not between the parentheses of an instance's payload, not in a
   `blob`,
   `hash`, or `quant` value, not as an expression of its own, and not in a
-  bracket form, whose brackets hold one expression (`value[...k]` is a
-  syntax error; the method call takes a spread, `value."op []"(...k)`).
+  bracket form, whose brackets hold one expression (`it[...k]` is a
+  syntax error; the method call takes a spread, `it."op []"(...k)`).
 * Among a method call's or a call's arguments, a spread entry is an
   **argument spread**, anywhere among them and any number of times:
-  `value.f(...args)`, `value.f(1, ...a, 2, ...b)`. It spreads an array only:
+  `it.f(...args)`, `it.f(1, ...a, 2, ...b)`. It spreads an array only:
   its expression's result must be an `array`, whose elements are arguments
   in its place, in order. An argument is a value, and a hole is never made
   one, so an array with a hole is a runtime error there, as is one of
@@ -214,8 +214,8 @@ call, which applies to the value of the expression before it, its
   literal with something applied to it, or a parenthesized expression at a
   value position, a part at a key
   position, a `void` entry, or a spread entry, directly or within a nested
-  compound literal (which is then a construction itself): `[value]`,
-  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...value]`. An
+  compound literal (which is then a construction itself): `[it]`,
+  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. An
   instance's payload in parentheses is the payload's own syntax, not a value
   position: an expression there which is a literal by itself is just that
   value, so `#Tag@1(1)` is a value as it is in FVAL1, and any other makes the
@@ -224,7 +224,7 @@ call, which applies to the value of the expression before it, its
 * A **parenthesized expression** is `(` then a single expression (not a
   list, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows
-  the `)` applies to that: `(value["a"]).length`, `((1)).type`. Inside the
+  the `)` applies to that: `(it["a"]).length`, `((1)).type`. Inside the
   parentheses, a variable is the reference it is anywhere else. Where an
   expression may begin, a `(` always opens a parenthesized expression; an
   instance and a `blob`, `hash`, or `quant` value begin with a `#`, so a lone
@@ -233,8 +233,8 @@ call, which applies to the value of the expression before it, its
   instance with an array or record payload, a getter call applies to the
   instance, not the payload (see
   [`instance`](../data-model/instance.md#flan-syntax)).
-* Whitespace is allowed between any two tokens of an expression, so `value [1]`
-  and `value[ 1 ]` mean the same as `value[1]`. As with values, a string
+* Whitespace is allowed between any two tokens of an expression, so `it [1]`
+  and `it[ 1 ]` mean the same as `it[1]`. As with values, a string
   or a number is a single token, in which whitespace is no separator. So is an
   unquoted symbol, and a `.` can belong to the token of a number or a symbol:
   `1.type` and `@sym.string` are each a single token, not a getter call on a
@@ -272,7 +272,7 @@ methods are named and not a rule that derives a name from a form: the name of
 each operator form's method is the one stated here.
 
 A form means what its core form means, and the core form may always be
-written out instead: `value.length` and `value."get length"()` are the same
+written out instead: `it.length` and `it."get length"()` are the same
 method call. So everything a value responds to is a method of its type, and a
 method is identified by its whole name. A type may have a getter and another
 method whose names differ only by the `get `, and they are two methods: the
@@ -294,8 +294,8 @@ receiver.
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument
   spread (see [expressions](#expressions)), whose result may be any value
-  (the method decides what it accepts): `value.hash(@fid1)`,
-  `value.hash(value["algorithm"])`, `value.hash(...value["args"])`. Which
+  (the method decides what it accepts): `it.hash(@fid1)`,
+  `it.hash(it["algorithm"])`, `it.hash(...it["args"])`. Which
   methods a value has is a matter of its type: each type's page in the
   [data model](../data-model/README.md) chapter lists the methods the type
   has, and a method the receiver's type does not have is a runtime error. A
@@ -311,15 +311,15 @@ receiver.
   with the bracket form.
 * `[key]` is the **bracket form**, which stands for `."op []"(key)`: it
   looks up an element or property by key or index, as the method `op []`
-  does, so `value[1]` and `value."op []"(1)` are the same method call. The
+  does, so `it[1]` and `it."op []"(1)` are the same method call. The
   key is one expression, as a method's argument is (see
-  [expressions](#expressions)): `value["x"]`, `value[2]`, `value[k]`, and
-  `value[value["n"]]` are all well-formed. The brackets hold exactly one, so
-  a spread argument is written in the method call: `value."op []"(...k)`.
+  [expressions](#expressions)): `it["x"]`, `it[2]`, `it[k]`, and
+  `it[it["n"]]` are all well-formed. The brackets hold exactly one, so
+  a spread argument is written in the method call: `it."op []"(...k)`.
   Which keys a value takes is a matter of its type, checked when the bracket
   form is applied: a key of the wrong type, such as the `float` in
-  `value[1.5]` or a string on an array, is a runtime error, whether it is a
-  literal or the result of an expression.
+  `it[1.5]` or a string on an array, is a runtime error, whether the key is
+  a literal or the result of an expression.
 * `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
   calls the receiver, as the method `op ()` does, so `iota()` and
   `iota."op ()"()` are the same method call. The arguments are a method's:
@@ -327,17 +327,17 @@ receiver.
   comma. A [function](../runtime/function.md) is what has the method
   `op ()`, and calling a value of any other type is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
-  `(f)(1)`, `value["f"](1)`, `f(1)(2)`, `f(1).length`. In an
+  `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In an
   [expression list](#expression-lists), a `(` at the start of a line begins a
   new expression, as anything at the start of a line does, so a call's `(`
   is on the line of what it calls.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
-  `value."length"` is `value.length`, and the quoted form is how a name which
+  `it."length"` is `it.length`, and the quoted form is how a name which
   is not an identifier, such as `op []` or `get length`, is written. It
   reaches only Flan's methods, never anything of the implementation's:
-  `value."constructor"` is as much an error as `value.constructor`.
+  `it."constructor"` is as much an error as `it.constructor`.
 
 ### Expression lists
 
@@ -355,13 +355,13 @@ parentheses. So:
 
 * A line that begins with `.` does not continue the expression before it,
   which has ended: the `.` is a syntax error, as it is at the start of any
-  expression. `(value` and then `.length)` on the next line is one
+  expression. `(it` and then `.length)` on the next line is one
   expression.
 * A line that begins with `[` or `(` begins a new expression (an array
   literal, or a parenthesized expression), not a bracket form, a call, or the
   arguments of a method named on the line before.
 * An expression that is incomplete at the line break is a syntax error there,
-  as it would be at the end of the text: `value.` at the end of a line has no
+  as it would be at the end of the text: `it.` at the end of a line has no
   name after its `.`, and `#Tag@1` no payload.
 * Inside a delimiter, which takes in a parenthesized expression, a part, a
   bracket form's key, a method call's or a call's arguments, a form's payload,
@@ -388,9 +388,9 @@ share a line.
 
 ```
 $ fvi '[1, 2, 3].length
-value["a"]; value["b"]
+it["a"]; it["b"]
 ["c"]
-(value["a"]
+(it["a"]
   .type)' <<<'{ a: 1, b: 2 }'
 3
 1
@@ -403,22 +403,22 @@ value["a"]; value["b"]
 
 ### Examples
 
-From `fvi`, which binds the variable `value` to each value read:
+From `fvi`, which binds the variable `it` to each value read:
 
 ```
-$ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
+$ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
 "c"
 
-$ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'it["x"]' <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
-$ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
+$ fvi 'it[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
 20
 
-$ fvi 'value.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 
-$ fvi 'value.type; value.length' <<<'["a", "b"]'
+$ fvi 'it.type; it.length' <<<'["a", "b"]'
 @array
 2
 ```
@@ -427,10 +427,10 @@ A key or a method's argument is an expression, evaluated in the same
 environment:
 
 ```
-$ fvi 'value["items"][value["n"]]
-value[value["k"]].length
-value["data"].hash(value["algorithm"]).tag
-value["data"].hash(...[value["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
+$ fvi 'it["items"][it["n"]]
+it[it["k"]].length
+it["data"].hash(it["algorithm"]).tag
+it["data"].hash(...[it["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
 8
 3
 @fid1
@@ -441,8 +441,8 @@ A getter call, a bracket form, and a call are each the method call they stand
 for:
 
 ```
-$ fvi --write-format=compact 'value.length; value."get length"()
-value[1]; value."op []"(1)
+$ fvi --write-format=compact 'it.length; it."get length"()
+it[1]; it."op []"(1)
 iota().sequence; iota."op ()"().sequence' <<<'["a", "b"]'
 2
 2
@@ -453,7 +453,7 @@ iota().sequence; iota."op ()"().sequence' <<<'["a", "b"]'
 ```
 
 A getter call or a bracket form applies to a literal as to any expression, and
-`value` need not appear at all:
+the variable `it` need not appear at all:
 
 ```
 $ fvi '[1, 2, 3].length' <<<'null'
@@ -461,7 +461,7 @@ $ fvi '[1, 2, 3].length' <<<'null'
 
 $ fvi '{ a: 1 }["a"]
 "漢字".displayWidth
-value' <<<'"x"'
+it' <<<'"x"'
 1
 4
 "x"
@@ -477,8 +477,8 @@ $ fvi '(1).type; (-42).type' <<<'null'
 @int
 @int
 
-$ fvi '(value["a"]).length
-((value)["a"])[1]' <<<'{ a: [1, 2] }'
+$ fvi '(it["a"]).length
+((it)["a"])[1]' <<<'{ a: [1, 2] }'
 2
 2
 
@@ -490,7 +490,7 @@ $ fvi --no-read '(@sym).string; @sym.string'
 Expressions in a literal make it a construction, built from each value read:
 
 ```
-$ fvi '{ n: value.length, first: value[0] }' <<<'[10, 20]'
+$ fvi '{ n: it.length, first: it[0] }' <<<'[10, 20]'
 {
   first: 10,
   n: 2
@@ -507,13 +507,13 @@ Spread entries place an array's elements, or a record's properties, among the
 literal's own:
 
 ```
-$ fvi --write-format=compact '[...value["a"], 3, ...value["a"]]' <<<'{ a: [1, void] }'
+$ fvi --write-format=compact '[...it["a"], 3, ...it["a"]]' <<<'{ a: [1, void] }'
 [1,void,3,1,void]
 
-$ fvi --write-format=compact '{ ...value, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
+$ fvi --write-format=compact '{ ...it, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
 {a:1,b:3}
 
-$ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
+$ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
 #Pair@1[1,2]
 ```
 
@@ -540,12 +540,12 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   [hash](../data-model/hash.md#flan-syntax)'s tag.
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
-  the receiver. So a chain is applied left to right: `value[1]["x"][2]` gets
-  element 1 of `value`, then property `"x"` of that, then element 2 of that.
+  the receiver. So a chain is applied left to right: `it[1]["x"][2]` gets
+  element 1 of `it`, then property `"x"` of that, then element 2 of that.
 * The result of each of the four forms is itself an ordinary value: `.length`
   yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
   `int`, and so on. So any result can be the receiver of another:
-  `value.tag.type` on an instance yields `@symbol`, and `value.blob.length`
+  `it.tag.type` on an instance yields `@symbol`, and `it.blob.length`
   on a hash yields the payload length in bytes.
 * Which methods a value has depends only on its type. For example,
   `.length` applies to every array, string, and `blob`, and to nothing else,
@@ -554,8 +554,8 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   among them) and a bracket form's key are evaluated after the receiver,
   left to right as written, each once, in the environment the whole
   expression is evaluated in. Nothing binds the receiver for the arguments:
-  `value["items"][value["n"]]` takes `"n"` from `value`, not from
-  `value["items"]`. Then the method is applied to the receiver with the
+  `it["items"][it["n"]]` takes `"n"` from `it`, not from
+  `it["items"]`. Then the method is applied to the receiver with the
   arguments' results, each argument spread's elements in its place, and the
   number of those is the argument count the method checks. So an error in an
   argument is reported before what is wrong with the method call itself,
@@ -580,8 +580,8 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * An attempt to access a key or index that doesn't exist on a value (including
   if the value has no keys or indices). Negative indices and array holes count
   as nonexistent, and so does a key of the wrong type: record keys are always
-  strings, so `value[1]` on a record is an error, and indices are always
-  `int`s, so `value["1"]` on an array is an error.
+  strings, so `it[1]` on a record is an error, and indices are always
+  `int`s, so `it["1"]` on an array is an error.
 * A method call whose method the value's type does not have, whose argument
   count is wrong, or whose arguments are not what the method accepts.
 * A getter call whose getter the value's type does not have.

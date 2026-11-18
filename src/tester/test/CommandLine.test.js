@@ -28,12 +28,12 @@ describe('recognize()', () => {
 
   test('handles quoting, assignments, and the quote pipe', () => {
     const c = recognized(
-      'TERM=xterm A=1 fvi \'value["a b"]\' "x\\"y" '
+      'TERM=xterm A=1 fvi \'it["a b"]\' "x\\"y" '
       + '--p=\'{ s: { color: "red" } }\' < f | quote');
 
     expect([...c.env]).toStrictEqual([['TERM', 'xterm'], ['A', '1']]);
     expect(c.args).toStrictEqual(
-      ['value["a b"]', 'x"y', '--p={ s: { color: "red" } }']);
+      ['it["a b"]', 'x"y', '--p={ s: { color: "red" } }']);
     expect(c.stdinFile).toBe('f');
     expect(c.quoted).toBe(true);
   });
@@ -44,11 +44,11 @@ describe('recognize()', () => {
 
   test('joins a continued command as the shell does', () => {
     const c = recognized(
-      'fvi --write-format=compact \\\n  \'value.type; value.size\' \\\n'
+      'fvi --write-format=compact \\\n  \'it.type; it.size\' \\\n'
       + '  "x\\\ny" < va\\\nlue.txt \\\n  | quote');
 
     expect(c.args).toStrictEqual(
-      ['--write-format=compact', 'value.type; value.size', 'xy']);
+      ['--write-format=compact', 'it.type; it.size', 'xy']);
     expect(c.stdinFile).toBe('value.txt');
     expect(c.quoted).toBe(true);
   });

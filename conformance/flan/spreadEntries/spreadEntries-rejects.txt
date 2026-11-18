@@ -41,50 +41,50 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[...value' < null.fval
+$ fvi '[...it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:10: Expected `[`, `.`, `(`, `,`, or `]`.
+fvi: Invalid expression: 1:7: Expected `[`, `.`, `(`, `,`, or `]`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '{ ...value' < null.fval
+$ fvi '{ ...it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:11: Expected `[`, `.`, `(`, `,`, or `}`.
+fvi: Invalid expression: 1:8: Expected `[`, `.`, `(`, `,`, or `}`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[...value value]' < null.fval
+$ fvi '[...it it]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:11: Unexpected token `value`; expected `[`, `.`, `(`, `,`, or `]`.
+fvi: Invalid expression: 1:8: Unexpected token `it`; expected `[`, `.`, `(`, `,`, or `]`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '{ ...value ]' < null.fval
+$ fvi '{ ...it ]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:12: Unexpected token `]`; expected `[`, `.`, `(`, `,`, or `}`.
+fvi: Invalid expression: 1:9: Unexpected token `]`; expected `[`, `.`, `(`, `,`, or `}`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[...value,]' < null.fval
+$ fvi '[...it,]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:11: Unexpected token `]`; expected a value.
+fvi: Invalid expression: 1:8: Unexpected token `]`; expected a value.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '{ ...value, }' < null.fval
+$ fvi '{ ...it, }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:13: Unexpected token `}`; expected a record key.
+fvi: Invalid expression: 1:10: Unexpected token `}`; expected a record key.
 Try `fvi --help`.
 --
 exit 2
@@ -105,7 +105,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[....value]' < null.fval
+$ fvi '[....it]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:5: Unexpected token `.`; expected a variable or a literal.
@@ -113,7 +113,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[... ...value]' < null.fval
+$ fvi '[... ...it]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:6: Unexpected token `...`; expected a variable or a literal.
@@ -121,7 +121,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[1 ...value]' < null.fval
+$ fvi '[1 ...it]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:4: Unexpected token `...`; expected `[`, `.`, `(`, `,`, or `]`.
@@ -136,7 +136,7 @@ exit 2
 # after an expression, and an expression of its own.
 #
 
-$ fvi '{ a: ...value }' < null.fval
+$ fvi '{ a: ...it }' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:6: Unexpected token `...`; expected a value.
@@ -144,7 +144,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '{ (...value): 1 }' < null.fval
+$ fvi '{ (...it): 1 }' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:4: Unexpected token `...`; expected a variable or a literal.
@@ -152,7 +152,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[void * ...value]' < null.fval
+$ fvi '[void * ...it]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:9: Unexpected token `...`; expected a number.
@@ -160,7 +160,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#...value [1]' < null.fval
+$ fvi '#...it [1]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:2: Unexpected token `...`; expected a tag.
@@ -168,7 +168,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#Tag@1(...value)' < null.fval
+$ fvi '#Tag@1(...it)' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:8: Unexpected token `...`; expected a variable or a literal.
@@ -200,7 +200,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[(...value)]' < null.fval
+$ fvi '[(...it)]' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:3: Unexpected token `...`; expected a variable or a literal.
@@ -208,23 +208,23 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi 'value[...value]' < null.fval
+$ fvi 'it[...it]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.
+fvi: Invalid expression: 1:4: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi 'value...value' < null.fval
+$ fvi 'it...it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:6: Unexpected token `...`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+fvi: Invalid expression: 1:3: Unexpected token `...`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '...value' < null.fval
+$ fvi '...it' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:1: Unexpected token `...`; expected a variable or a literal.
@@ -232,10 +232,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi 'value; ...value' < null.fval
+$ fvi 'it; ...it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Unexpected token `...`; expected a variable or a literal.
+fvi: Invalid expression: 1:5: Unexpected token `...`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

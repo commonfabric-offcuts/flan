@@ -18,7 +18,7 @@ hashes.fval:
 #quant[epochDay: -1]
 --
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < hashes.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 #base64[fid1:L5Jj9Sv8gqGM3i46EfTcn-EXxcRGzr61nr805Jtb2C4]
 #base64[fid1:up8HgtQTFL5jSeruaxD2kSGbA6wHlxgjFpJ2TO3QbKc]
 #base64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]

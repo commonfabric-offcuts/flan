@@ -14,7 +14,7 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
-      expression:  'value'
+      expression:  'it'
     };
     const choice  = new ColorChoice('on', 'rgb');
     const palette = new PaletteOverride(new Palette([]), null);
@@ -48,7 +48,7 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
-      expression:  'value'
+      expression:  'it'
     };
 
     expect(new Options(base).args).toStrictEqual([]);
@@ -71,7 +71,7 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    ['a.txt'],
       values:      null,
-      expression:  'value'
+      expression:  'it'
     });
 
     expect(options.readFormat).toBe(ReadFormat.DEFAULT);
@@ -91,14 +91,14 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
-      expression:  'value.type'
+      expression:  'it.type'
     };
     const inline = new Options(parts);
     const loaded = new Options({ ...parts, loadFrom: 'prog.flan' });
 
-    expect(inline.expression).toBe('value.type');
+    expect(inline.expression).toBe('it.type');
     expect(inline.loadFrom).toBeNull();
-    expect(loaded.expression).toBe('value.type');
+    expect(loaded.expression).toBe('it.type');
     expect(loaded.loadFrom).toBe('prog.flan');
   });
 
@@ -108,7 +108,7 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
-      expression:  'value'
+      expression:  'it'
     };
 
     expect(new Options({ ...parts, noRead: true }).noRead).toBe(true);
@@ -123,7 +123,7 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
-      expression:  'value'
+      expression:  'it'
     };
     const off   = AtomicWrites.parse('off');
 
@@ -136,7 +136,7 @@ describe('Options', () => {
   test('throws an argument error for a bad part', () => {
     const good = {
       readFormat: ReadFormat.parse('fvj1'), writeFormat: WriteFormat.parse('fvj1'),
-      readFrom: [], values: ['1'], expression: 'value'
+      readFrom: [], values: ['1'], expression: 'it'
     };
 
     expect(() => new Options({ ...good, readFormat: 'fvj1' }))

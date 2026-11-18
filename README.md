@@ -42,7 +42,7 @@ $ fvi --write-format=compact <<<'[ 1, "x", null, void * 2, #0x[01ab] ]'
 An expression argument picks out part of each value:
 
 ```
-$ fvi 'value.payload["coated"]' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.payload["coated"]' <<<'#Donut@2 { filled: false, coated: true }'
 true
 ```
 

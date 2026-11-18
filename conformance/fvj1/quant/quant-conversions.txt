@@ -304,7 +304,7 @@ $ fvi --read-format=fvj1 < state-17.fvj1
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value[0].type; value[0].unit; value[0].value; value[0].value.type' < state-17.fvj1
+  'it[0].type; it[0].unit; it[0].value; it[0].value.type' < state-17.fvj1
 @quant
 @epochDay
 7

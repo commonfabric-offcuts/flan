@@ -10,7 +10,7 @@ value-1.fval:
 { a: 10, b: true }
 --
 
-$ fvi --write-format=compact 'value.type; value.size; value["a"]; value["b"]' \
+$ fvi --write-format=compact 'it.type; it.size; it["a"]; it["b"]' \
   < value-1.fval
 @record
 2
@@ -18,28 +18,28 @@ $ fvi --write-format=compact 'value.type; value.size; value["a"]; value["b"]' \
 true
 --
 
-$ fvi 'value["c"]' < value-1.fval
+$ fvi 'it["c"]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `["c"]`: No such key: `c`.
 --
 exit 1
 
-$ fvi value.length < value-1.fval
+$ fvi it.length < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `record`.
 --
 exit 1
 
-$ fvi value.tag < value-1.fval
+$ fvi it.tag < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `record`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac]
 --
 
@@ -52,7 +52,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.size; value["a"]["b"][1]["c"]; value["a"].size; value["a"]["b"].length; value["10"]; value["x y"]; value["a"]' \
+  'it.type; it.size; it["a"]["b"][1]["c"]; it["a"].size; it["a"]["b"].length; it["10"]; it["x y"]; it["a"]' \
   < value-2.fval
 @record
 3
@@ -72,7 +72,7 @@ value-3.fval:
 { 1: "one", a: 2 }
 --
 
-$ fvi --write-format=compact 'value.type; value.size; value["1"]; value["a"]' \
+$ fvi --write-format=compact 'it.type; it.size; it["1"]; it["a"]' \
   < value-3.fval
 @record
 2
@@ -80,21 +80,21 @@ $ fvi --write-format=compact 'value.type; value.size; value["1"]; value["a"]' \
 2
 --
 
-$ fvi 'value[1]' < value-3.fval
+$ fvi 'it[1]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[1]`: Record keys are strings; got a key of type `int`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-3.fval
+$ fvi 'it[0]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Record keys are strings; got a key of type `int`.
 --
 exit 1
 
-$ fvi 'value[-1]' < value-3.fval
+$ fvi 'it[-1]' < value-3.fval
 --
 stderr:
 fvi: stdin: In bracket form `[-1]`: Record keys are strings; got a key of type `int`.
@@ -112,7 +112,7 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value["Tag@1"]; value["com.example.Thing@2"]; value["a.b"]' \
+  'it.size; it["Tag@1"]; it["com.example.Thing@2"]; it["a.b"]' \
   < value-4.fval
 3
 1
@@ -120,7 +120,7 @@ $ fvi --write-format=compact \
 3
 --
 
-$ fvi 'value["Tag"]' < value-4.fval
+$ fvi 'it["Tag"]' < value-4.fval
 --
 stderr:
 fvi: stdin: In bracket form `["Tag"]`: No such key: `Tag`.

@@ -9,15 +9,14 @@ fvj1:[{"/object@1":1}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.length; value[0].type.string; value[0].tag.string' \
-  < value.fvj1
+  'it.type.string; it.length; it[0].type.string; it[0].tag.string' < value.fvj1
 "array"
 1
 "instance"
 "object@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[0].payload' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it[0].payload' < value.fvj1
 fvj1:1
 --
 

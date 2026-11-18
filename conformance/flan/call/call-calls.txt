@@ -120,10 +120,10 @@ fvi: In method call `."op ()"(1)`: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi 'iota(...value, 4)' < value.fval
+$ fvi 'iota(...it, 4)' < value.fval
 --
 stderr:
-fvi: stdin: In call `(...value, 4)`: Function `iota` takes 0 arguments; got 4.
+fvi: stdin: In call `(...it, 4)`: Function `iota` takes 0 arguments; got 4.
 --
 exit 1
 
@@ -131,14 +131,14 @@ exit 1
 # A value which is not a function cannot be called.
 #
 
-$ fvi 'value()' < value.fval
+$ fvi 'it()' < value.fval
 --
 stderr:
 fvi: stdin: In call `()`: Cannot call a value of type `array`.
 --
 exit 1
 
-$ fvi 'value[0](1)' < value.fval
+$ fvi 'it[0](1)' < value.fval
 --
 stderr:
 fvi: stdin: In call `(1)`: Cannot call a value of type `int`.
@@ -173,7 +173,7 @@ fvi: In call `()`: Cannot call a value of type `int`.
 --
 exit 1
 
-$ fvi 'value."op ()"()' < value.fval
+$ fvi 'it."op ()"()' < value.fval
 --
 stderr:
 fvi: stdin: In method call `."op ()"()`: Cannot call `."op ()"()` on a value of type `array`.
@@ -185,31 +185,31 @@ exit 1
 # is reported first, within the call's context.
 #
 
-$ fvi 'value(value[5])' < value.fval
+$ fvi 'it(it[5])' < value.fval
 --
 stderr:
-fvi: stdin: In call `(value[5])`: In call argument `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `(it[5])`: In call argument `it[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'iota((value[5]), 1)' < value.fval
+$ fvi 'iota((it[5]), 1)' < value.fval
 --
 stderr:
-fvi: stdin: In call `((value[5]), 1)`: In call argument `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `((it[5]), 1)`: In call argument `(it[5])`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'iota([value[5]])' < value.fval
+$ fvi 'iota([it[5]])' < value.fval
 --
 stderr:
-fvi: stdin: In call `([value[5]])`: In array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `([it[5]])`: In array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'iota(...value[5])' < value.fval
+$ fvi 'iota(...it[5])' < value.fval
 --
 stderr:
-fvi: stdin: In call `(...value[5])`: In argument spread `...value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `(...it[5])`: In argument spread `...it[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 

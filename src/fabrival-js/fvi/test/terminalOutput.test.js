@@ -24,7 +24,7 @@ const FVI = decodeURIComponent(
   new globalThis.URL('../bin/fvi.js', import.meta.url).pathname);
 
 /**
- * @type {string} A value nested as deep as FVAL1 writes; `[(value)]` makes it
+ * @type {string} A value nested as deep as FVAL1 writes; `[(it)]` makes it
  * one level too deep.
  */
 const DEEP = `${'['.repeat(512)}${']'.repeat(512)}`;
@@ -136,7 +136,7 @@ describe('stdout a terminal or a pipe', () => {
 
   test('with `--atomic-writes=auto`, writes a value as it is made to a terminal', () => {
     const result = runOnTerminal([node, FVI, '--tty-color=off',
-      '--write-format=compact', `--read-value=${DEEP}`, '[(value)]']);
+      '--write-format=compact', `--read-value=${DEEP}`, '[(it)]']);
 
     expect(result.status).toBe(1);
     expect(result.output).toBe(`${'['.repeat(512)}\n${TOO_DEEP}`);
@@ -144,7 +144,7 @@ describe('stdout a terminal or a pipe', () => {
 
   test('with `--atomic-writes=auto`, writes a value whole to a pipe', () => {
     expect(runOnPipe(['--tty-color=off', '--write-format=compact',
-      `--read-value=${DEEP}`, '[(value)]'])).toStrictEqual({
+      `--read-value=${DEEP}`, '[(it)]'])).toStrictEqual({
       status: 1, stdout: '', stderr: TOO_DEEP
     });
   });
@@ -152,7 +152,7 @@ describe('stdout a terminal or a pipe', () => {
   test('with `--atomic-writes=on`, writes a value whole to a terminal', () => {
     const result = runOnTerminal([node, FVI, '--atomic-writes=on',
       '--tty-color=off', '--write-format=compact', `--read-value=${DEEP}`,
-      '[(value)]']);
+      '[(it)]']);
 
     expect(result.status).toBe(1);
     expect(result.output).toBe(TOO_DEEP);
@@ -169,7 +169,7 @@ describe('stdout a terminal or a pipe', () => {
 
   test('with `--write-to=/dev/tty` and stdout redirected, writes as it is made to the terminal', () => {
     const fvi    = [node, FVI, '--tty-color=off', '--write-to=/dev/tty',
-      '--write-format=compact', `--read-value=${DEEP}`, '[(value)]'];
+      '--write-format=compact', `--read-value=${DEEP}`, '[(it)]'];
     const result = runOnTerminal(['/bin/sh', '-c',
       `${fvi.map(shellQuoted).join(' ')} > /dev/null`]);
 
@@ -183,7 +183,7 @@ describe('stdout a terminal or a pipe', () => {
 
     try {
       const deep = runOnTerminal([node, FVI, `--write-to=${file}`,
-        '--write-format=compact', `--read-value=${DEEP}`, '[(value)]']);
+        '--write-format=compact', `--read-value=${DEEP}`, '[(it)]']);
 
       expect(deep.status).toBe(1);
       expect(deep.output).toBe(TOO_DEEP);

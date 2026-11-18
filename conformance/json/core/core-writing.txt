@@ -140,7 +140,7 @@ $ fvi --write-format=json < floats.fval
 # A result of an expression, from any input format.
 #
 
-$ fvi --write-format=json --read-value='{ a: [1., 2.] }' 'value["a"]; value["a"].length.type.string'
+$ fvi --write-format=json --read-value='{ a: [1., 2.] }' 'it["a"]; it["a"].length.type.string'
 [
   1,
   2

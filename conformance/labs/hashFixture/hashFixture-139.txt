@@ -8,6 +8,6 @@ value.fvj1:
 fvj1:{"/Link@1":{"id":"of:fid1:aaa"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.hash(@fid1)' < value.fvj1
 #base64[fid1:FqjOODWu5atU1M_QdINnRf2r5j0s7GjDZoAimxV852c]
 --

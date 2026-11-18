@@ -8,6 +8,6 @@ value.fvj1:
 fvj1:0.1
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it.hash(@fid1)' < value.fvj1
 #base64[fid1:fweFo3prB6tz5RgYDhx4RURpTs7DmTvQyhYlXkZGNgo]
 --

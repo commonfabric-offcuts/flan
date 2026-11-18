@@ -49,7 +49,7 @@ const SOURCE = [
   '[1,2]',
   '--',
   '',
-  '$ fvi value < raw.txt',
+  '$ fvi it < raw.txt',
   '-- < raw.txt',
   '',
   '$ fvi < bad.txt',
@@ -59,7 +59,7 @@ const SOURCE = [
   '--',
   'exit 1',
   '',
-  '$ fvi value < in.txt | quote',
+  '$ fvi it < in.txt | quote',
   '"""',
   '[1, 2]',
   '"""',
@@ -99,7 +99,7 @@ describe('update()', () => {
       '--',
       '',
       '$ fvi --write-format=compact \\',
-      '  \'value.type; value.size\' \\',
+      '  \'it.type; it.size\' \\',
       '  < in.txt',
       '"array"',
       '2',
@@ -201,7 +201,7 @@ describe('update()', () => {
 
     const result = CaseUpdater.update(parse(), observed, quoted);
     const lines  = result.text.split('\n');
-    const at     = lines.indexOf('$ fvi value < in.txt | quote') + 1;
+    const at     = lines.indexOf('$ fvi it < in.txt | quote') + 1;
     const block  = [];
 
     for (let i = at; lines[i] !== '--'; i++) {

@@ -1,6 +1,6 @@
 #
 # Expression syntax is not value syntax: each text here runs as a program, and
-# fed as FVAL1 input (rather than as the program), `value`, getter calls,
+# fed as FVAL1 input (rather than as the program), `it`, getter calls,
 # bracket forms, parentheses, and `;` lists are the parser's syntax errors.
 # Not exhaustive.
 #
@@ -10,7 +10,7 @@ value.fval:
 --
 
 text-1.flan:
-value
+it
 -- no-newline
 
 $ fvi --write-format=compact --load-from=text-1.flan < value.fval
@@ -20,12 +20,12 @@ $ fvi --write-format=compact --load-from=text-1.flan < value.fval
 $ fvi --read-format=fval1:whole-file < text-1.flan
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `value`.
+fvi: stdin:1:1: Unexpected word: `it`.
 --
 exit 1
 
 text-2.flan:
-value["a"]
+it["a"]
 -- no-newline
 
 $ fvi --load-from=text-2.flan < value.fval
@@ -35,7 +35,7 @@ $ fvi --load-from=text-2.flan < value.fval
 $ fvi --read-format=fval1:whole-file < text-2.flan
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `value`.
+fvi: stdin:1:1: Unexpected word: `it`.
 --
 exit 1
 

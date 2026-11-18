@@ -9,25 +9,25 @@ fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "instance"
 "Error@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.fvj1
+  'it.payload["type"]; it.payload["message"]' < value.fvj1
 fvj1:"Error"
 fvj1:"m"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type.string; value.payload.size' < value.fvj1
+  'it.payload.type.string; it.payload.size' < value.fvj1
 "record"
 10
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["bigint"]; value.payload["boolean"]; value.payload["null"]; value.payload["number"]; value.payload["string"]; value.payload["symbol"]; value.payload["undefined"]' \
+  'it.payload["bigint"]; it.payload["boolean"]; it.payload["null"]; it.payload["number"]; it.payload["string"]; it.payload["symbol"]; it.payload["undefined"]' \
   < value.fvj1
 fvj1:{"/BigInt@1":"Ag"}
 fvj1:true

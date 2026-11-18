@@ -52,7 +52,7 @@ never-read.txt:
 --
 
 program.flan:
-value + 1
+it + 1
 --
 
 as-string.txt:
@@ -63,7 +63,7 @@ $ fvi < value.fval
 1
 --
 
-$ fvi --read-format=fvj1 'value' < read-as-fvj1.txt
+$ fvi --read-format=fvj1 'it' < read-as-fvj1.txt
 --
 
 $ fvi --read-format=json --read-from=read-twice.txt
@@ -128,7 +128,7 @@ describe('itemsOf()', () => {
       `${f}: read-as-fvj1.txt (read as fvj1) fvj1 {"a": 1}\n`,
       `${f}: read-twice.txt (read as json) json <"bytes">`,
       `${f}: read-twice.txt (read as fvj1) fvj1 <"bytes">`,
-      `${f}: program.flan (read as fval1) fval1 value + 1\n`,
+      `${f}: program.flan (read as fval1) fval1 it + 1\n`,
       'conformance json/core/core-conversions.txt: same.fval fval1 1\n'
     ]);
   });

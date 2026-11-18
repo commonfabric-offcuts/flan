@@ -9,15 +9,14 @@ fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size; value["/a"].type.string; value["/a"].size' < \
-  value.fvj1
+  'it.type.string; it.size; it["/a"].type.string; it["/a"].size' < value.fvj1
 "record"
 1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/a"]["/b"]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/a"]["/b"]' < value.fvj1
 fvj1:1
 --
 

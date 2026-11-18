@@ -30,7 +30,7 @@ describe('Mode', () => {
     expect(Mode.named('hash').argsFor('fval1', ['--read-from=a.fval']))
       .toStrictEqual([
         '--read-format=fval1', '--write-format=compact', '--read-from=a.fval',
-        '--', 'value.hash(@fid1)'
+        '--', 'it.hash(@fid1)'
       ]);
   });
 

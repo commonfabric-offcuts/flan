@@ -2,7 +2,7 @@
  * Benchmark cases for `fvi`'s per-value loop, run in-process: `Fvi.run()`
  * reading a document's text as stdin (FVAL1, in the chunks of bytes it reads
  * in, a stream document one value per line), evaluating the default expression
- * list (`value`) against each value, and writing each result, through an I/O
+ * list (`it`) against each value, and writing each result, through an I/O
  * environment which encodes what is written to UTF-8 as the CLI does but makes
  * no system calls. So the cases time everything `fvi` does per value except the
  * reads and writes themselves; a stream document is the series case, many small

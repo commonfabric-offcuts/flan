@@ -9,10 +9,10 @@ value.fval:
 #
 # An expression that does not parse is a usage error.
 #
-$ fvi 'value[' < value.fval
+$ fvi 'it[' < value.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Expected a variable or a literal.
+fvi: Invalid expression: 1:4: Expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2
@@ -20,7 +20,7 @@ exit 2
 #
 # An expression that cannot be evaluated is a value error.
 #
-$ fvi 'value[0]' < value.fval
+$ fvi 'it[0]' < value.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
@@ -47,7 +47,7 @@ exit 2
 # Only the first non-option argument is the expression; the rest, options
 # included, are `globals.args` (see `cli/globals/`).
 #
-$ fvi --write-format=compact 'value; globals.args' value --no-read < value.fval
+$ fvi --write-format=compact 'it; globals.args' value --no-read < value.fval
 1
 ["value","--no-read"]
 --
@@ -61,7 +61,7 @@ two.fval:
 "abc"
 --
 
-$ fvi 'value.type; value.length' < two.fval
+$ fvi 'it.type; it.length' < two.fval
 @array
 2
 @string
@@ -71,7 +71,7 @@ $ fvi 'value.type; value.length' < two.fval
 #
 # A single trailing `;` is allowed.
 #
-$ fvi 'value.type;' < two.fval
+$ fvi 'it.type;' < two.fval
 @array
 @string
 --
@@ -79,7 +79,7 @@ $ fvi 'value.type;' < two.fval
 #
 # A `;` inside a string literal is not a separator.
 #
-$ fvi --read-value='{ "a;b": 5 }' 'value["a;b"]; value.size'
+$ fvi --read-value='{ "a;b": 5 }' 'it["a;b"]; it.size'
 5
 1
 --
@@ -88,7 +88,7 @@ $ fvi --read-value='{ "a;b": 5 }' 'value["a;b"]; value.size'
 # An evaluation error in the second expression: the first result is written,
 # then the error.
 #
-$ fvi 'value.type; value[0]' < value.fval
+$ fvi 'it.type; it[0]' < value.fval
 @int
 --
 stderr:
@@ -99,10 +99,10 @@ exit 1
 #
 # A parse error in the second expression is a usage error.
 #
-$ fvi 'value.type; value[' < value.fval
+$ fvi 'it.type; it[' < value.fval
 --
 stderr:
-fvi: Invalid expression: 1:19: Expected a variable or a literal.
+fvi: Invalid expression: 1:13: Expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

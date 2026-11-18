@@ -10,24 +10,24 @@ value-1.fval:
 true
 --
 
-$ fvi --write-format=compact value.type < value-1.fval
+$ fvi --write-format=compact it.type < value-1.fval
 @boolean
 --
 
-$ fvi value.length < value-1.fval
+$ fvi it.length < value-1.fval
 --
 stderr:
 fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `boolean`.
 --
 exit 1
 
-$ fvi 'value[0]' < value-1.fval
+$ fvi 'it[0]' < value-1.fval
 --
 stderr:
 fvi: stdin: In bracket form `[0]`: Cannot index a value of type `boolean`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #base64[fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c]
 --
