@@ -314,8 +314,9 @@ this format (output that is not UTF-8 text, or a line that would read as a
 terminator) is kept and reported. A `| quote` command's expectation is
 written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
-string with its closing run unindented, one line of the string per line. A
-line of the string too long for 80 columns is split, each piece but the
+string with its closing run unindented, one line of the string per line,
+and a `-` before the closing run if the string does not end with a newline.
+A line of the string too long for 80 columns is split, each piece but the
 last ending with the `\` that suppresses the line break, and a line that
 would read as a terminator has its first `-` written as `\u{2d}`.
 The review of an update is `git diff`: this is for a code change that

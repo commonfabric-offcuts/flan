@@ -233,8 +233,8 @@ another program, is turned into a string in FVAL:
 $ printf 'hello\nworld' | fvi --read-format=string:whole-file
 """
 hello
-world\
-"""
+world
+-"""
 
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read-format=string:whole-file
 """

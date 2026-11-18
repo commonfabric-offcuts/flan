@@ -47,8 +47,8 @@ indented.fval:
 }
 """
 two
-lines\
-"""
+lines
+-"""
 --
 
 $ fvi --atomic-writes=on < pair.fval

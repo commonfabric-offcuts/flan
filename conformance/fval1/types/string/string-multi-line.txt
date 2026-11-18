@@ -77,6 +77,130 @@ $ fvi --write-format=compact < only-suppressed.fval
 --
 
 #
+# A `-` directly before the closing run takes off the last content line's
+# newline, so that the string ends without one. A backslash at the end of a
+# line before the last still joins that line to the next.
+#
+
+dash.fval:
+"""
+first
+last, with no newline
+-"""
+--
+
+$ fvi --write-format=compact < dash.fval
+"first\nlast, with no newline"
+--
+
+$ fvi < dash.fval
+-- < dash.fval
+
+$ fvi --write-format=debug < dash.fval
+-- < dash.fval
+
+dash-one-line.fval:
+"""
+abc
+-"""
+--
+
+$ fvi --write-format=compact < dash-one-line.fval
+"abc"
+--
+
+dash-empty-line.fval:
+"""
+
+-"""
+--
+
+$ fvi --write-format=compact < dash-empty-line.fval
+""
+--
+
+dash-after-empty-line.fval:
+"""
+a
+
+-"""
+--
+
+$ fvi --write-format=compact < dash-after-empty-line.fval
+"a\n"
+--
+
+dash-joined.fval:
+"""
+joined \
+to this, and no newline
+-"""
+--
+
+$ fvi --write-format=compact < dash-joined.fval
+"joined to this, and no newline"
+--
+
+#
+# The `-` is at the closing line's indentation: the spaces and tabs before
+# it are what is taken off of every content line.
+#
+
+dash-indented.fval:
+  """
+    two spaces begin this line
+  none begin this one
+  -"""
+--
+
+$ fvi --write-format=compact < dash-indented.fval
+"  two spaces begin this line\nnone begin this one"
+--
+
+dash-tabs.fval:
+"""
+	one tab is taken off
+		and one is left
+	-"""
+--
+
+$ fvi --write-format=compact < dash-tabs.fval
+"one tab is taken off\n\tand one is left"
+--
+
+#
+# A `-` and a run shorter than the opening run, at the start of a line, are
+# content, as is a `-` with anything but a quote after it. A `-` and a run of
+# the opening run's length close the string, so a string with such a line is
+# written with longer runs.
+#
+
+dash-content.fval:
+"""
+-""
+  -"x
+- """
+-\"""
+-
+"""
+--
+
+$ fvi --write-format=compact < dash-content.fval
+"-\"\"\n  -\"x\n- \"\"\"\n-\"\"\"\n-\n"
+--
+
+dash-four-quotes.fval:
+""""
+"""
+-""" a dash and three begin this line
+-""""
+--
+
+$ fvi --write-format=compact < dash-four-quotes.fval
+"\"\"\"\n-\"\"\" a dash and three begin this line"
+--
+
+#
 # The indentation of the closing run is taken off of every content line, and
 # what a line has beyond it is content. A line of nothing but whitespace
 # need not have it.
@@ -189,6 +313,20 @@ $ fvi --write-format=compact < followed.fval
 ["in an array\n",1,{a:"in a record\n",b:#T@1("x\n")}]
 --
 
+dash-followed.fval:
+["""
+  in an array
+  -""", 1, { a: """
+  in a record
+  -""", b: #T@1("""
+x
+-""") }]
+--
+
+$ fvi --write-format=compact < dash-followed.fval
+["in an array",1,{a:"in a record",b:#T@1("x")}]
+--
+
 #
 # A multi-line string is a string wherever one is written: as a record key,
 # and as a symbol's name.
@@ -220,11 +358,21 @@ $ printf '"""\r\na\r\nb\\\r\n"""' | fvi --write-format=compact
 "a\nb"
 --
 
+$ printf '"""\ra\rb\r-"""' | fvi --write-format=compact
+"a\nb"
+--
+
+$ printf '"""\r\na\r\nb\r\n-"""' | fvi --write-format=compact
+"a\nb"
+--
+
 #
 # The simple indented form writes a string with a newline in it as a
 # multi-line string, its lines and closing run one level in from the line it
-# starts on, and unindented when the string is the whole value. A record
-# key and a symbol's name are written as single-line strings.
+# starts on, and unindented when the string is the whole value. One that
+# does not end with a newline has a `-` before its closing run, and no
+# backslash is written at the end of a line. A record key and a symbol's
+# name are written as single-line strings.
 #
 
 top.fval:
@@ -232,8 +380,8 @@ top.fval:
 first
   second, with two spaces
 
-fourth, and no newline\
-"""
+fourth, and no newline
+-"""
 --
 
 $ fvi < top.fval
@@ -259,8 +407,8 @@ nested.fval:
     #T@1 [
       """
         deeper
-        and no newline\
-        """
+        and no newline
+        -"""
     ]
   ],
   "k\n": @"s\n"
@@ -279,13 +427,14 @@ fval1: """
 first
   second, with two spaces
 
-fourth, and no newline\
-"""
+fourth, and no newline
+-"""
 --
 
 #
 # The runs it writes have three quotes, or one more than the most quotes that
-# begin a line of the string, after any spaces.
+# begin a line of the string, after any spaces and then a `-` if there is
+# one.
 #
 
 runs.fval:
@@ -300,7 +449,18 @@ runs.fval:
   """""
     x
       """"four, after spaces
-    """""
+    """"",
+  """"
+    -"""a dash and three begin this one
+    """",
+  """""
+    x
+      -""""a dash and four, after spaces, and no newline
+    -""""",
+  """
+    -""a dash and two
+    - """a dash, a space, and three
+    -"""
 ]
 --
 
@@ -308,7 +468,7 @@ $ fvi < runs.fval
 -- < runs.fval
 
 $ fvi --write-format=compact < runs.fval
-["\"one\" and \"\"two\"\" within a line, \"\"\"three\"\"\" too\n\"\"two begin this one\n","\"\"\"three begin this one\n","x\n  \"\"\"\"four, after spaces\n"]
+["\"one\" and \"\"two\"\" within a line, \"\"\"three\"\"\" too\n\"\"two begin this one\n","\"\"\"three begin this one\n","x\n  \"\"\"\"four, after spaces\n","-\"\"\"a dash and three begin this one\n","x\n  -\"\"\"\"a dash and four, after spaces, and no newline","-\"\"a dash and two\n- \"\"\"a dash, a space, and three"]
 --
 
 #

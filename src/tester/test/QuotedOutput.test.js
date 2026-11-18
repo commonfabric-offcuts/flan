@@ -14,7 +14,7 @@ describe('expectationLines()', () => {
     expect(QuotedOutput.expectationLines('a\nb\n'))
       .toStrictEqual(['"""', 'a', 'b', '"""']);
     expect(QuotedOutput.expectationLines('a\n\n  b'))
-      .toStrictEqual(['"""', 'a', '', '  b\\', '"""']);
+      .toStrictEqual(['"""', 'a', '', '  b', '-"""']);
     expect(QuotedOutput.expectationLines('\n'))
       .toStrictEqual(['"""', '', '"""']);
     expect(QuotedOutput.expectationLines('a "b"\\\r\n'))
@@ -26,6 +26,15 @@ describe('expectationLines()', () => {
       .toStrictEqual(['""""', '"""', '""""']);
     expect(QuotedOutput.expectationLines('x\n  """"y\n""\n'))
       .toStrictEqual(['"""""', 'x', '  """"y', '""', '"""""']);
+  });
+
+  test('counts the quotes a line begins with after a `-` too', () => {
+    expect(QuotedOutput.expectationLines('-"""\n'))
+      .toStrictEqual(['""""', '-"""', '""""']);
+    expect(QuotedOutput.expectationLines('x\n  -""""y'))
+      .toStrictEqual(['"""""', 'x', '  -""""y', '-"""""']);
+    expect(QuotedOutput.expectationLines('-""\n- """\n'))
+      .toStrictEqual(['"""', '-""', '- """', '"""']);
   });
 
   test('writes a line that reads as a block terminator with an escape', () => {
@@ -55,17 +64,19 @@ describe('expectationLines()', () => {
       .toBe(line);
   });
 
-  test('writes a long string with no newline as a multi-line string, every piece ending with a backslash', () => {
+  test('writes a long string with no newline as a multi-line string closed with a `-`, every piece but the last ending with a backslash', () => {
     const lines = QuotedOutput.expectationLines('ab '.repeat(40));
     const inner = lines.slice(1, -1);
 
     expect(lines[0]).toBe('"""');
-    expect(lines[lines.length - 1]).toBe('"""');
+    expect(lines[lines.length - 1]).toBe('-"""');
     expect(inner.length).toBeGreaterThan(1);
-    for (const piece of inner) {
+    for (const piece of inner.slice(0, -1)) {
       expect(piece.endsWith('\\')).toBe(true);
     }
-    expect(inner.map((piece) => piece.slice(0, -1)).join(''))
+    expect(inner[inner.length - 1].endsWith('\\')).toBe(false);
+    expect(inner.map((piece, i) =>
+      (i === (inner.length - 1)) ? piece : piece.slice(0, -1)).join(''))
       .toBe('ab '.repeat(40));
   });
 
@@ -96,7 +107,9 @@ describe('expectationLines()', () => {
     for (const piece of lines) {
       expect(piece.length).toBeLessThanOrEqual(12);
     }
-    expect(lines.slice(1, -1).map((piece) => piece.slice(0, -1)).join(''))
+    expect(lines[lines.length - 1]).toBe('-"""');
+    expect(lines.slice(1, -1).map((piece, i, all) =>
+      (i === (all.length - 1)) ? piece : piece.slice(0, -1)).join(''))
       .toBe('ab '.repeat(20));
   });
 

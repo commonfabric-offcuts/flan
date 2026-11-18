@@ -111,18 +111,21 @@ export class StringTokenizer extends BaseTokenizer {
 
   /**
    * Reads a multi-line string, with the stream just past the first quote of
-   * its opening run, through its closing run. The indentation to take off of
-   * each content line is the closing run's, so we first scan ahead to the
-   * closing run for it, and then go back and read the content lines, so
-   * that what is held of a long string is its text and its value, and
-   * nothing per line.
+   * its opening run, through its closing run. The closing run is the first
+   * run of as many quotes as the opening run which begins a line, after the
+   * line's indentation and, optionally, a `-`, which says that the string
+   * does not end with a newline. The indentation to take off of each content
+   * line is the closing line's, so we first scan ahead to the closing line
+   * for it, and then go back and read the content lines, so that what is
+   * held of a long string is its text and its value, and nothing per line.
    *
    * @returns {string} The string's value.
    * @throws {FabrivalSyntaxError} Thrown if the opening run is not the last
    *   thing on its line, a line begins with more quotes than the opening run
-   *   has, a line with text does not begin with the closing run's
-   *   indentation, the text ends before the closing run, or an escape is
-   *   invalid.
+   *   has (after a `-` or not), a line with text does not begin with the
+   *   closing line's indentation, a `-` closes a string which has no newline
+   *   for it to take off, the text ends before the closing run, or an escape
+   *   is invalid.
    */
   #readMultiLine() {
     const stream = this._prot_stream;
@@ -141,25 +144,50 @@ export class StringTokenizer extends BaseTokenizer {
     const indentation = this.#scanToClosingRun(count);
     const builder     = new TextBuilder();
 
+    // Whether there is a content line before the line in hand, and whether
+    // the newline of that line is still owed: a content line's newline is
+    // added when the next line turns out to be a content line or a closing
+    // run with no `-`, and a `-` takes it off by leaving it out.
+    let hasLines    = false;
+    let owesNewline = false;
+
     mark.reset();
 
     for (;;) {
       const position = stream.position;
       const leading  =
         this._prot_scanRun(StringTokenizer.#INDENTATION_RUN_REGEX);
-      let   quotes   = '';
+      const leadAt   = stream.position;
+      const hasDash  = (stream.peek() === '-') && (stream.peek(1) === '"');
+      let   lead     = '';
 
-      if (stream.peek() === '"') {
-        const quotesAt = stream.position;
+      if (hasDash || (stream.peek() === '"')) {
+        if (hasDash) {
+          stream.advance();
+        }
 
-        quotes = this._prot_scanRun(StringTokenizer.#QUOTES_RUN_REGEX);
+        const quotes = this._prot_scanRun(StringTokenizer.#QUOTES_RUN_REGEX);
 
         if (quotes.length === count) {
+          if (!hasDash) {
+            if (owesNewline) {
+              builder.add('\n');
+            }
+          } else if (!hasLines) {
+            throw FabrivalSyntaxError.multiLineStringDashNoLines(
+              stream.locationAt(leadAt));
+          } else if (!owesNewline) {
+            throw FabrivalSyntaxError.multiLineStringDashNoNewline(
+              stream.locationAt(leadAt));
+          }
+
           return builder.text;
         } else if (quotes.length > count) {
           throw FabrivalSyntaxError.multiLineStringQuotes(
-            quotes.length, count, stream.locationAt(quotesAt));
+            quotes.length, count, hasDash, stream.locationAt(leadAt));
         }
+
+        lead = hasDash ? `-${quotes}` : quotes;
       }
 
       // With no closing run ahead, a problem ends the read at this line or a
@@ -167,12 +195,12 @@ export class StringTokenizer extends BaseTokenizer {
       if (indentation !== null) {
         if (leading.startsWith(indentation)) {
           if (leading.length !== indentation.length) {
-            builder.add(leading.slice(indentation.length));
+            lead = `${leading.slice(indentation.length)}${lead}`;
           }
         } else {
           // A line of nothing but whitespace need not begin with the
           // indentation, and one that does not is an empty line.
-          const next = (quotes === '') ? stream.peek() : '"';
+          const next = (lead === '') ? stream.peek() : '"';
 
           if ((next !== '\n') && (next !== '\r')) {
             throw FabrivalSyntaxError.multiLineStringIndentation(
@@ -181,24 +209,30 @@ export class StringTokenizer extends BaseTokenizer {
         }
       }
 
-      if (quotes !== '') {
-        builder.add(quotes);
+      if (owesNewline) {
+        lead = `\n${lead}`;
       }
 
-      builder.add(this.#scanLineRest());
+      if (lead !== '') {
+        builder.add(lead);
+      }
+
+      hasLines    = true;
+      owesNewline = this.#scanLineRest(builder);
     }
   }
 
   /**
    * Scans ahead from the start of the first content line of a multi-line
-   * string to its closing run, for the closing run's indentation. This looks
-   * only at how each line begins: the problems within lines are left for
-   * the read of the content lines to report, in order.
+   * string to its closing run, for the closing line's indentation: the
+   * spaces and tabs before the closing run, or before the `-` in front of
+   * it. This looks only at how each line begins: the problems within lines
+   * are left for the read of the content lines to report, in order.
    *
    * @param {number} count How many quotes the opening run has.
-   * @returns {?string} The indentation of the closing run, or `null` if
-   *   there is none ahead: a line begins with a longer run of quotes first,
-   *   or the text ends.
+   * @returns {?string} The indentation of the closing line, or `null` if
+   *   there is none ahead: a line begins with a longer run of quotes first
+   *   (after a `-` or not), or the text ends.
    */
   #scanToClosingRun(count) {
     const stream = this._prot_stream;
@@ -207,7 +241,13 @@ export class StringTokenizer extends BaseTokenizer {
       const indentation =
         this._prot_scanRun(StringTokenizer.#INDENTATION_RUN_REGEX);
 
-      if (stream.peek() === '"') {
+      const hasDash = (stream.peek() === '-') && (stream.peek(1) === '"');
+
+      if (hasDash || (stream.peek() === '"')) {
+        if (hasDash) {
+          stream.advance();
+        }
+
         const quotes = this._prot_scanRun(StringTokenizer.#QUOTES_RUN_REGEX);
 
         if (quotes.length >= count) {
@@ -227,15 +267,17 @@ export class StringTokenizer extends BaseTokenizer {
    * Scans the rest of a content line of a multi-line string, through its line
    * break: runs of characters that stand for themselves (a quote among
    * them) and escapes, up to the line break, which a backslash just before it
-   * suppresses.
+   * suppresses. The text they stand for goes into the given builder, with no
+   * newline for the line break.
    *
-   * @returns {string} The text it stands for, ending with a newline unless a
+   * @param {TextBuilder} builder Where the text goes.
+   * @returns {boolean} Whether the line's newline is owed: `true` unless a
    *   backslash ends the line.
    * @throws {FabrivalSyntaxError} Thrown at the end of the text, at a control
    *   character which may not appear raw in a string, or for an invalid
    *   escape.
    */
-  #scanLineRest() {
+  #scanLineRest(builder) {
     const stream = this._prot_stream;
     let   result = '';
 
@@ -251,12 +293,14 @@ export class StringTokenizer extends BaseTokenizer {
           // The backslash that suppresses the line's newline.
           stream.advance();
           this.#scanLineBreak();
-          return result;
+          builder.add(result);
+          return false;
         }
 
         result += this.#scanEscape();
       } else if (this.#scanLineBreak()) {
-        return `${result}\n`;
+        builder.add(result);
+        return true;
       } else if (c === '') {
         throw FabrivalSyntaxError.unterminatedString(stream.location);
       } else {
