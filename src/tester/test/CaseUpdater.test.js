@@ -1,5 +1,6 @@
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
 import { CaseUpdater } from 'fabrival-tester/conformance/CaseUpdater.js';
+import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
 
 const encoder = new TextEncoder();
 const bytes   = (text) => encoder.encode(text);
@@ -7,19 +8,19 @@ const values  = (t) => bytes(t.trim());
 
 /**
  * A stand-in for `QuotedOutput.forLibrary()`'s `contentOf`, enough for a
- * one-line literal with no escapes.
+ * single-line string whose escapes are ones JSON has too.
  *
  * @param {Uint8Array} b The bytes.
  * @returns {string} The content.
  */
 function contentOf(b) {
-  const match = /^"((?:[^"\\]|\\.)*)"\n?$/.exec(new TextDecoder().decode(b));
+  const text = new TextDecoder().decode(b).replace(/\n$/, '');
 
-  if (!match) {
+  if (!/^"(?:[^"\\\n]|\\.)*"$/.test(text)) {
     throw new Error('Not a single value');
   }
 
-  return match[1];
+  return JSON.parse(text);
 }
 
 const quoted = { contentOf };
@@ -59,7 +60,9 @@ const SOURCE = [
   'exit 1',
   '',
   '$ fvi value < in.txt | quote',
-  '"[1, 2]\\n"',
+  '"""',
+  '[1, 2]',
+  '"""',
   '--',
   ''
 ].join('\n');
@@ -191,10 +194,10 @@ describe('update()', () => {
     ]);
   });
 
-  test('wraps a long `| quote` output, and keeps a short one on one line', () => {
+  test('writes a `| quote` output as `QuotedOutput.expectationLines()` does', () => {
     const observed = [...MATCHING];
-    const long     = `"${'word '.repeat(30)}"`;
-    observed[4] = ok(`${long}\n`);
+    const long     = 'word '.repeat(30);
+    observed[4] = ok(`${JSON.stringify(`${long}\nend`)}\n`);
 
     const result = CaseUpdater.update(parse(), observed, quoted);
     const lines  = result.text.split('\n');
@@ -205,17 +208,25 @@ describe('update()', () => {
       block.push(lines[i]);
     }
 
-    expect(block.length).toBeGreaterThan(1);
-    for (const line of block) {
-      expect(line.length).toBeLessThanOrEqual(80);
-    }
-    expect(block.map((l, i) =>
-      (i === block.length - 1) ? l : l.replace(/\\$/, '')).join(''))
-      .toBe(long);
+    expect(block).toStrictEqual(
+      QuotedOutput.expectationLines(`${long}\nend`));
+    expect(block.length).toBeGreaterThan(4);
 
-    observed[4] = ok('"[1]\\n"\n');
+    observed[4] = ok('"[1]"\n');
     expect(CaseUpdater.update(parse(), observed, quoted).text)
-      .toBe(SOURCE.replace('"[1, 2]\\n"', '"[1]\\n"'));
+      .toBe(SOURCE.replace('"""\n[1, 2]\n"""', '"[1]"'));
+  });
+
+  test('keeps a `| quote` expectation whose output is not one string value', () => {
+    const observed = [...MATCHING];
+    observed[4] = ok('oops\n');
+
+    const result = CaseUpdater.update(parse(), observed, quoted);
+
+    expect(result.text).toBe(SOURCE);
+    expect(result.kept.map((k) => k.note)).toStrictEqual([
+      'kept: stdout cannot be written: not one string value: Not a single value'
+    ]);
   });
 
   test('requires one observation per command', () => {

@@ -131,9 +131,119 @@ describe('stringify()', () => {
 
   test('escapes exactly what the manual specifies', () => {
     const string = new FabricString('a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}');
-    expect(Fval1Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
+    expect(Fval1Stringifier.stringify(string, Fval1Stringifier.COMPACT))
+      .toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
     expect(Fval1Stringifier.stringify(new FabricString('\x1b[0m\x1c')))
       .toBe('"\\e[0m\\u{1c}"');
+  });
+
+  describe('a string with a newline', () => {
+    const indented = (string) =>
+      Fval1Stringifier.stringify(new FabricString(string));
+
+    test.each`
+      label                                 | string                   | expected
+      ${'one line'}                         | ${'abc\n'}               | ${'"""\nabc\n"""'}
+      ${'several lines'}                    | ${'a\nb\n'}              | ${'"""\na\nb\n"""'}
+      ${'no final newline'}                 | ${'a\nb'}                | ${'"""\na\nb\\\n"""'}
+      ${'only a newline'}                   | ${'\n'}                  | ${'"""\n\n"""'}
+      ${'empty lines'}                      | ${'a\n\n\nb\n'}          | ${'"""\na\n\n\nb\n"""'}
+      ${'a leading newline'}                | ${'\na'}                 | ${'"""\n\na\\\n"""'}
+      ${'leading and trailing whitespace'}  | ${'  a  \n b \n'}        | ${'"""\n  a  \n b \n"""'}
+      ${'a line of spaces'}                 | ${'a\n   \nb\n'}         | ${'"""\na\n   \nb\n"""'}
+      ${'quotes within lines'}              | ${'a "b" """c"""\n'}     | ${'"""\na "b" """c"""\n"""'}
+      ${'two quotes beginning a line'}      | ${'""a\n'}               | ${'"""\n""a\n"""'}
+      ${'three quotes beginning a line'}    | ${'x\n"""\n'}            | ${'""""\nx\n"""\n""""'}
+      ${'quotes after a line\'s spaces'}    | ${'x\n  """"y\n'}        | ${'"""""\nx\n  """"y\n"""""'}
+      ${'quotes after a tab'}               | ${'\t"""\n'}             | ${'"""\n\\t"""\n"""'}
+      ${'a carriage return before the end'} | ${'a\r\nb\r\n'}          | ${'"""\na\\r\nb\\r\n"""'}
+      ${'escapes'}                          | ${'a\\b\tc\x1b\u{0}\n'}  | ${'"""\na\\\\b\\tc\\e\\u{0}\n"""'}
+      ${'a backslash ending the string'}    | ${'a\nb\\'}              | ${'"""\na\nb\\\\\\\n"""'}
+    `('is a multi-line string when indented: $label', ({ string, expected }) => {
+      expect(indented(string)).toBe(expected);
+      expect(Fval1Parser.parseOne(expected).equals(new FabricString(string)))
+        .toBe(true);
+    });
+
+    test('is a single-line string when compact, and so is a string with no newline', () => {
+      const compact = (string) => Fval1Stringifier.stringify(
+        new FabricString(string), Fval1Stringifier.COMPACT);
+
+      expect(compact('a\nb\n')).toBe('"a\\nb\\n"');
+      expect(indented('a\rb')).toBe('"a\\rb"');
+      expect(indented('a"""b')).toBe('"a\\"\\"\\"b"');
+    });
+
+    test('has its lines and closing run one level in from the line it starts on', () => {
+      const value = Fval1Parser.parseOne(
+        '{ a: "x\\n  y\\n", b: ["p\\n\\nq", #T@1("r\\n"), #T@1 ["s\\n"]], "k\\n": @"t\\n" }');
+
+      expect(Fval1Stringifier.stringify(value)).toBe([
+        '{',
+        '  a: """',
+        '    x',
+        '      y',
+        '    """,',
+        '  b: [',
+        '    """',
+        '      p',
+        '',
+        '      q\\',
+        '      """,',
+        '    #T@1("""',
+        '      r',
+        '      """),',
+        '    #T@1 [',
+        '      """',
+        '        s',
+        '        """',
+        '    ]',
+        '  ],',
+        '  "k\\n": @"t\\n"',
+        '}'
+      ].join('\n'));
+    });
+
+    test('reads back as written, at each depth and in each format', () => {
+      const strings = [
+        'a\n', '\n', '\n\n', 'a\nb', ' a\n  b\n', 'a \n\t\n', '"""\n',
+        '""""\n"""x', '\\\n', 'a\\', 'x\n\\', 'a\r\n', '\r\n\r', 'x\n   ',
+        '   \n', '\u{e9}\n\u{1f600}\n', '\ud800\n', '#\n--\n'
+      ];
+
+      for (const string of strings) {
+        const value = new FabricString(string);
+
+        for (const wrapped of [
+          value, new FabricArray([value]),
+          new FabricArray([new FabricArray([value, value])]),
+          new FabricRecord([['k', value]]),
+          new FabricInstance(new FabricSymbol('T@1'), value)
+        ]) {
+          for (const format of Fval1Stringifier.FORMATS) {
+            const text = Fval1Stringifier.stringify(wrapped, format);
+
+            expect(Fval1Parser.parseOne(text).equals(wrapped)).toBe(true);
+          }
+        }
+      }
+    });
+
+    test('is `string` spans, a line each, with the indentation as `indent` spans', () => {
+      const spans = Fval1Stringifier
+        .spans(Fval1Parser.parseOne('["a\\n\\n b"]'))
+        .map((s) => `${s.kind.name}:${JSON.stringify(s.text)}`);
+
+      expect(spans).toStrictEqual([
+        'delimiter:"["', 'whitespace:"\\n"', 'indent:"  "',
+        'string:"\\"\\"\\""',
+        'whitespace:"\\n"', 'indent:"    "', 'string:"a"',
+        'whitespace:"\\n"',
+        'whitespace:"\\n"', 'indent:"    "', 'string:" b\\\\"',
+        'whitespace:"\\n"', 'indent:"    "', 'string:"\\"\\"\\""',
+        'whitespace:"\\n"', 'delimiter:"]"'
+      ]);
+    });
   });
 
   test('escapes unpaired surrogates, but not pairs or C1 controls', () => {

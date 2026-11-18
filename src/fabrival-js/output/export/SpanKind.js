@@ -54,7 +54,10 @@ export class SpanKind {
   /** @type {SpanKind} A record key, or an FVJ1 object key. */
   static KEY = new SpanKind('key');
 
-  /** @type {SpanKind} A string, quotes included. */
+  /**
+   * @type {SpanKind} A string, quotes included; for a multi-line string,
+   * each of its lines, after the line's indentation.
+   */
   static STRING = new SpanKind('string');
 
   /**

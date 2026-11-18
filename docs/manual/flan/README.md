@@ -234,8 +234,8 @@ call, which applies to the value of the expression before it, its
   instance, not the payload (see
   [`instance`](../data-model/instance.md#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
-  and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
-  or a number is a single token and cannot contain whitespace. So is an
+  and `value[ 1 ]` mean the same as `value[1]`. As with values, a string
+  or a number is a single token, in which whitespace is no separator. So is an
   unquoted symbol, and a `.` can belong to the token of a number or a symbol:
   `1.type` and `@sym.string` are each a single token, not a getter call on a
   literal. Parentheses, `(1).type` and `(@sym).string`, set the literal apart
@@ -347,10 +347,10 @@ environment (such as `fvi`'s command line) accepts, and its expressions are
 evaluated in order.
 
 Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
-inside a comment ends the expression, and stands for a `;`. Nothing else is
+inside a comment or a string ends the expression, and stands for a `;`. Nothing else is
 considered: not what comes before the line break, and not what comes after it.
 Inside a delimiter, and inside a comment, a line break is whitespace, as it is
-everywhere else in Flan. To continue an expression across lines, put it in
+everywhere else in Flan, and inside a string it is part of the string's token. To continue an expression across lines, put it in
 parentheses. So:
 
 * A line that begins with `.` does not continue the expression before it,

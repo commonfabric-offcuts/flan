@@ -50,8 +50,11 @@ ordinary syntax are:
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
   and `1.0_` are number tokens which are not valid numbers.
-* A string: from `"` through the matching `"`. Its contents are tokenized as
-  runs of ordinary characters, escape sequences, and line continuations, so an
+* A string, in either
+  [form](../data-model/string.md#fval1-syntax): a single-line string, from
+  `"` through the matching `"`, or a multi-line string, from its opening run
+  of quotes through its closing run. Its contents are tokenized as runs of
+  ordinary characters, escape sequences, and line continuations, so an
   invalid escape is located at its backslash.
 * A word: the longest run of letters, digits, and `_` starting with a letter
   or `_`, optionally continued by one `@` and more word characters (an
@@ -207,12 +210,16 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
     Always the `Expected` form, located at the backslash.
+  * `a line break after the opening quotes of a multi-line string` -- when
+    anything else follows the opening run on its line. Always the `Expected`
+    form, located just past the run.
   * `end of input after the value` -- when exactly one value is required and a
     token follows it. Always the `Unexpected token` form.
 * `Expected a value; found none.` -- When exactly one value is required and the
   text holds only whitespace and comments. Located at the end of the text.
-* `Unterminated string.` -- A string literal with no closing `"`. Located at
-  the end of the text, or at the backslash if the text ends just after one.
+* `Unterminated string.` -- A string literal with no closing `"`, or a
+  multi-line string with no closing run. Located at the end of the text, or
+  at the backslash if the text ends just after one.
 * `Unterminated block comment.` -- A `/*` with no `*/`. Located at the `/*`.
 
 #### Something present but wrong
@@ -235,6 +242,15 @@ Each of these is located at the start of the offending token.
   character (`U+0000` through `U+001F`, or `U+007F`) other than newline,
   carriage return, or tab, appearing raw inside a string literal. `<hex>` is
   the code point in minimal lower case hex. Located at the character.
+* `A line of a multi-line string begins with <count> quotes; the string opens
+  with <opening>.` -- A line of a [multi-line
+  string](../data-model/string.md#multi-line-strings) begins, after any
+  spaces and tabs, with a longer run of quotes than the string opens with.
+  Located at the run.
+* `A line of a multi-line string is not indented as its closing quotes are.`
+  -- A line of a multi-line string which holds more than spaces and tabs does
+  not begin with the indentation of the closing run. Located at the start of
+  the line.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`value.f(void)`), which is a

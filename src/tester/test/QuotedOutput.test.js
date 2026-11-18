@@ -1,75 +1,106 @@
 import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
 
-/**
- * Joins wrapped lines back into the one-line literal, undoing the
- * continuations.
- *
- * @param {Array<string>} lines The lines.
- * @returns {string} The literal.
- */
-function unwrap(lines) {
-  return lines.map((line, i) =>
-    (i === lines.length - 1) ? line : line.replace(/\\$/, '')).join('');
-}
-
-describe('wrap()', () => {
-  test('returns a literal that fits as its one line', () => {
-    expect(QuotedOutput.wrap('"abc"')).toStrictEqual(['"abc"']);
-    expect(QuotedOutput.wrap('""')).toStrictEqual(['""']);
-    expect(QuotedOutput.wrap(`"${'x'.repeat(78)}"`).length).toBe(1);
+describe('expectationLines()', () => {
+  test('writes a string with no newline that fits as a single-line string', () => {
+    expect(QuotedOutput.expectationLines('abc')).toStrictEqual(['"abc"']);
+    expect(QuotedOutput.expectationLines('')).toStrictEqual(['""']);
+    expect(QuotedOutput.expectationLines('a"b\\c\t\x1b[0m\u{1}'))
+      .toStrictEqual(['"a\\"b\\\\c\\t\\e[0m\\u{1}"']);
+    expect(QuotedOutput.expectationLines('x'.repeat(78)))
+      .toStrictEqual([`"${'x'.repeat(78)}"`]);
   });
 
-  test('splits a long literal into lines of at most the maximum', () => {
-    const literal = `"${'word '.repeat(50)}end"`;
-    const lines   = QuotedOutput.wrap(literal);
+  test('writes a string with a newline as a multi-line string, a line each', () => {
+    expect(QuotedOutput.expectationLines('a\nb\n'))
+      .toStrictEqual(['"""', 'a', 'b', '"""']);
+    expect(QuotedOutput.expectationLines('a\n\n  b'))
+      .toStrictEqual(['"""', 'a', '', '  b\\', '"""']);
+    expect(QuotedOutput.expectationLines('\n'))
+      .toStrictEqual(['"""', '', '"""']);
+    expect(QuotedOutput.expectationLines('a "b"\\\r\n'))
+      .toStrictEqual(['"""', 'a "b"\\\\\\r', '"""']);
+  });
 
-    expect(lines.length).toBeGreaterThan(1);
-    expect(lines[0].startsWith('"')).toBe(true);
-    expect(lines[lines.length - 1].endsWith('"')).toBe(true);
-    for (const line of lines.slice(0, -1)) {
-      expect(line.endsWith('\\')).toBe(true);
+  test('opens with one more quote than any line begins with', () => {
+    expect(QuotedOutput.expectationLines('"""\n'))
+      .toStrictEqual(['""""', '"""', '""""']);
+    expect(QuotedOutput.expectationLines('x\n  """"y\n""\n'))
+      .toStrictEqual(['"""""', 'x', '  """"y', '""', '"""""']);
+  });
+
+  test('writes a line that reads as a block terminator with an escape', () => {
+    expect(QuotedOutput.expectationLines('--\n-- no-newline\n-- < a.txt\n--x\n'))
+      .toStrictEqual([
+        '"""', '\\u{2d}-', '\\u{2d}- no-newline', '\\u{2d}- < a.txt', '--x',
+        '"""'
+      ]);
+  });
+
+  test('splits a long line into pieces of at most the maximum, each but the last ending with a backslash', () => {
+    const line  = `${'word '.repeat(50)}end`;
+    const lines = QuotedOutput.expectationLines(`${line}\nnext\n`);
+    const first = lines.slice(1, lines.indexOf('next'));
+
+    expect(lines[0]).toBe('"""');
+    expect(lines.slice(-2)).toStrictEqual(['next', '"""']);
+    expect(first.length).toBeGreaterThan(1);
+    for (const piece of first.slice(0, -1)) {
+      expect(piece.endsWith(' \\')).toBe(true);
     }
-    for (const line of lines) {
-      expect(line.length).toBeLessThanOrEqual(80);
+    for (const piece of first) {
+      expect(piece.length).toBeLessThanOrEqual(80);
     }
-    expect(unwrap(lines)).toBe(literal);
+    expect(first.map((piece, i) =>
+      (i === (first.length - 1)) ? piece : piece.slice(0, -1)).join(''))
+      .toBe(line);
+  });
+
+  test('writes a long string with no newline as a multi-line string, every piece ending with a backslash', () => {
+    const lines = QuotedOutput.expectationLines('ab '.repeat(40));
+    const inner = lines.slice(1, -1);
+
+    expect(lines[0]).toBe('"""');
+    expect(lines[lines.length - 1]).toBe('"""');
+    expect(inner.length).toBeGreaterThan(1);
+    for (const piece of inner) {
+      expect(piece.endsWith('\\')).toBe(true);
+    }
+    expect(inner.map((piece) => piece.slice(0, -1)).join(''))
+      .toBe('ab '.repeat(40));
   });
 
   test('never splits inside an escape, and prefers SGR ends and spaces', () => {
-    const sgr     = '\\e[1;38;2;0;0;238m';
-    const literal =
-      `"${(`${sgr}key\\e[0m:\\u{1f600}\\"x\\\\ `).repeat(12)}done"`;
-    const lines   = QuotedOutput.wrap(literal);
+    const unit  = '\x1b[1;38;2;0;0;238mkey\x1b[0m:\u{1}"x\\ ';
+    const lines = QuotedOutput.expectationLines(`${unit.repeat(12)}done\n`);
+    const inner = lines.slice(1, -1);
 
-    expect(unwrap(lines)).toBe(literal);
-    for (const line of lines) {
-      expect(line.length).toBeLessThanOrEqual(80);
+    for (const piece of inner) {
+      expect(piece.length).toBeLessThanOrEqual(80);
       // A `\u{` opened on a line closes on it.
-      expect((line.match(/\\u\{/g) ?? []).length)
-        .toBe((line.match(/\}/g) ?? []).length);
+      expect((piece.match(/\\u\{/g) ?? []).length)
+        .toBe((piece.match(/\}/g) ?? []).length);
       // An SGR sequence opened on a line ends on it.
-      expect((line.match(/\\e\[/g) ?? []).length)
-        .toBe((line.match(/\\e\[[0-9;]*m/g) ?? []).length);
+      expect((piece.match(/\\e\[/g) ?? []).length)
+        .toBe((piece.match(/\\e\[[0-9;]*m/g) ?? []).length);
     }
-    // Every continuation falls right after an SGR end or a space, the
-    // preferred split points, which the wrapper takes when one fits.
-    for (const line of lines.slice(0, -1)) {
-      expect(/(m|\s)\\$/.test(line)).toBe(true);
+    // Every split falls right after an SGR end or a space, the preferred
+    // split points, which are taken when one fits.
+    for (const piece of inner.slice(0, -1)) {
+      expect(/(m|\s)\\$/.test(piece)).toBe(true);
     }
   });
 
   test('honors a smaller maximum', () => {
-    const lines = QuotedOutput.wrap(`"${'ab '.repeat(20)}"`, 10);
+    const lines = QuotedOutput.expectationLines('ab '.repeat(20), 12);
 
-    for (const line of lines) {
-      expect(line.length).toBeLessThanOrEqual(10);
+    for (const piece of lines) {
+      expect(piece.length).toBeLessThanOrEqual(12);
     }
-    expect(unwrap(lines)).toBe(`"${'ab '.repeat(20)}"`);
+    expect(lines.slice(1, -1).map((piece) => piece.slice(0, -1)).join(''))
+      .toBe('ab '.repeat(20));
   });
 
-  test('throws for what is not a one-line literal', () => {
-    expect(() => QuotedOutput.wrap('abc')).toThrow('Not a string literal.');
-    expect(() => QuotedOutput.wrap('"')).toThrow('Not a string literal.');
-    expect(() => QuotedOutput.wrap('"x"', 3)).toThrow('at least 4');
+  test('throws for a maximum too small', () => {
+    expect(() => QuotedOutput.expectationLines('x', 3)).toThrow('at least 12');
   });
 });

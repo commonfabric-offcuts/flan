@@ -230,10 +230,15 @@ another program, is turned into a string in FVAL:
 
 ```
 $ printf 'hello\nworld' | fvi --read-format=string:whole-file
-"hello\nworld"
+"""
+hello
+world\
+"""
 
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read-format=string:whole-file
-"[\e[34m1\e[0m]\n"
+"""
+[\e[34m1\e[0m]
+"""
 ```
 
 With `multi` (the default), the text splits into a series of strings, at
@@ -536,8 +541,9 @@ writes it.
 
 Also selectable with `--write-format=simple-indented` (that is,
 `fval1:simple-indented`). Unstructured values
-take one line; structured values are spread across lines with two-space
-indentation.
+take one line, except that a string with a newline in it is written as a
+[multi-line string](../data-model/string.md#canonical-output-syntax);
+structured values are spread across lines with two-space indentation.
 
 ```
 $ fvi <<<'undefined'

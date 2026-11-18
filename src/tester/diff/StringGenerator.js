@@ -3,7 +3,9 @@ import { BaseGenerator } from './BaseGenerator.js';
 /**
  * Generator of `string`s: every escape class, the control characters, lone
  * and paired surrogates, characters of every width, raw line breaks and
- * continuations, and the malformed escapes beside them.
+ * continuations, and the malformed escapes beside them; and multi-line
+ * strings, with their lines, indentation, and runs of quotes, and the
+ * malformed ones beside them.
  */
 export class StringGenerator extends BaseGenerator {
   /** Constructs an instance. */
@@ -42,6 +44,49 @@ export class StringGenerator extends BaseGenerator {
     }
 
     result.push(this._prot_item('error', '\'single\''));
+
+    for (const lines of [
+      ['"""', '"""'],
+      ['"""', 'one line', '"""'],
+      ['"""', '', '"""'],
+      ['"""', 'first', '', '  third', 'no newline\\', '"""'],
+      ['"""', 'joined \\', 'lines', '"""'],
+      ['  """', '  indented', '    further', ' ', '      ', '  """'],
+      ['"""', '\tone tab', '\t\ttwo', '\t"""'],
+      ['"""', 'a "b" ""c"" """d"""', '""', '  "x', '\\""""', '"""'],
+      ['""""', '"""', '  """ after spaces', '""""'],
+      ['"""""', '""""', '"""""'],
+      ['"""', '\\t\\r\\e\\u{e9}\\\\ and \\n', 'é 🎉 漢字', '"""'],
+      ['"""', 'trailing whitespace \t', '"""']
+    ]) {
+      result.push(this._prot_item('string', lines.join('\n')));
+      result.push(this._prot_item('string', lines.join('\r\n')));
+    }
+
+    result.push(this._prot_item('array', [
+      '["""', '  in an array', '  """, 1, { a: """', '  in a record',
+      '  """ }]'
+    ].join('\n')));
+    result.push(this._prot_item('record', [
+      '{ """', 'key\\', '""": @"""', 'name\\', '""" }'
+    ].join('\n')));
+
+    for (const lines of [
+      ['"""after the run', '"""'],
+      ['""" ', '"""'],
+      ['"""one line"""'],
+      ['"""'],
+      ['"""', 'unterminated'],
+      ['""""', 'closed with three', '"""'],
+      ['"""', 'too many', '""""'],
+      ['"""', '  indented', ' less', '  """'],
+      ['"""', '\tindented otherwise', '  """'],
+      ['"""', 'bad \\q escape', '"""'],
+      ['"""', 'raw\u0001control', '"""']
+    ]) {
+      result.push(this._prot_item('error', lines.join('\n')));
+    }
+
     return result;
   }
 

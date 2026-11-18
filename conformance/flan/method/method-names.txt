@@ -184,3 +184,17 @@ stderr:
 fvi: In method call `."op ()"()`: Cannot call `."op ()"()` on a value of type `int`.
 --
 exit 1
+
+#
+# A method's name may be written as a multi-line string, as any string may.
+#
+
+multi-line-name.flan:
+value."""
+  get length\
+  """()
+--
+
+$ fvi --load-from=multi-line-name.flan < array.fval
+3
+--

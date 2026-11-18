@@ -1028,7 +1028,7 @@ one before it counts once:
   literal form), `floats` (`-0.`, subnormals, the ends of the range, powers of
   ten around the switch to exponent notation, `nan`, the infinities),
   `strings` (every escape class, control characters, lone surrogates,
-  characters of every width), `blobs` (0, 1, 32, 33, and many bytes, base64
+  characters of every width, multi-line strings), `blobs` (0, 1, 32, 33, and many bytes, base64
   digits that begin `0x`, `0X`, or `base64`), `hashes` (several tags, empty and
   of 32 bytes, the same base64 digits), `quants` (the standard quant units
   with `int` and `float` values, other units, every number form, and
@@ -1165,9 +1165,10 @@ hashing the one method `.hash()`, likewise with its `--programs` file;
 getter call, a method call, a bracket form, or a call), likewise with its
 `--programs` file; `methodNames.txt`, for making a getter call, the bracket
 form, and a call each a call of a method of its own name (`get <name>`,
-`op []`, `op ()`), likewise with its `--programs` file; and
+`op []`, `op ()`), likewise with its `--programs` file;
 `getterCalls.txt`, for naming the form `.name` a getter call in a runtime
-error's context, likewise with its `--programs` file.
+error's context, likewise with its `--programs` file; and
+`multiLineStrings.txt`, for adding multi-line strings.
 
 ### Inputs for builds that read different texts
 

@@ -1,0 +1,28 @@
+#
+# Expected differences for adding multi-line strings: a string opened with a
+# run of three or more quotes is read as one, and the simple indented form
+# writes a string with a newline in it as one. Run against the build before
+# the change, on the suite of the tree after it:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --expect=src/tester/diff/examples/multiLineStrings.txt
+#
+# Every other run is identical.
+#
+
+# A text with three quotes in a row. The build before the change read the
+# first two as an empty string and the third as the start of another, so it
+# read a series of strings or stopped at a syntax error, where the build
+# after it reads one multi-line string or reports what is wrong with one.
+expect three-quotes-open-a-multi-line-string
+  input: /"""/
+  status: any
+
+# A string with a newline in it, as a value, in the forms that use the simple
+# indented layout: a single-line string with `\n` escapes in the build before
+# the change, and a multi-line string after it.
+expect newline-string-written-multi-line
+  modes: fval1, fval1-prefixed, debug
+  baseline stdout: /"(?:[^"\\\n]|\\.)*\\n(?:[^"\\\n]|\\.)*"/
+  tree stdout: /"""\n/
+  stderr: /^$/

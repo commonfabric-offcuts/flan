@@ -64,7 +64,10 @@ $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
 
 indented-4.fval:
-"x\ny"
+"""
+x
+y\
+"""
 --
 
 compact-4.fval:
@@ -402,3 +405,160 @@ $ fvi < indented-20.fval
 
 $ fvi --write-format=compact < compact-20.fval
 -- < compact-20.fval
+
+indented-21.fval:
+"""
+x
+"""
+--
+
+compact-21.fval:
+"x\n"
+--
+
+$ fvi --write-format=compact < indented-21.fval
+-- < compact-21.fval
+
+$ fvi < compact-21.fval
+-- < indented-21.fval
+
+$ fvi < indented-21.fval
+-- < indented-21.fval
+
+$ fvi --write-format=compact < compact-21.fval
+-- < compact-21.fval
+
+indented-22.fval:
+"""
+
+"""
+--
+
+compact-22.fval:
+"\n"
+--
+
+$ fvi --write-format=compact < indented-22.fval
+-- < compact-22.fval
+
+$ fvi < compact-22.fval
+-- < indented-22.fval
+
+$ fvi < indented-22.fval
+-- < indented-22.fval
+
+$ fvi --write-format=compact < compact-22.fval
+-- < compact-22.fval
+
+indented-23.fval:
+"""
+first
+
+  third
+"""
+--
+
+compact-23.fval:
+"first\n\n  third\n"
+--
+
+$ fvi --write-format=compact < indented-23.fval
+-- < compact-23.fval
+
+$ fvi < compact-23.fval
+-- < indented-23.fval
+
+$ fvi < indented-23.fval
+-- < indented-23.fval
+
+$ fvi --write-format=compact < compact-23.fval
+-- < compact-23.fval
+
+indented-24.fval:
+"""
+quote "inside" and back\\slash
+"""
+--
+
+compact-24.fval:
+"quote \"inside\" and back\\slash\n"
+--
+
+$ fvi --write-format=compact < indented-24.fval
+-- < compact-24.fval
+
+$ fvi < compact-24.fval
+-- < indented-24.fval
+
+$ fvi < indented-24.fval
+-- < indented-24.fval
+
+$ fvi --write-format=compact < compact-24.fval
+-- < compact-24.fval
+
+indented-25.fval:
+""""
+"""
+""""
+--
+
+compact-25.fval:
+"\"\"\"\n"
+--
+
+$ fvi --write-format=compact < indented-25.fval
+-- < compact-25.fval
+
+$ fvi < compact-25.fval
+-- < indented-25.fval
+
+$ fvi < indented-25.fval
+-- < indented-25.fval
+
+$ fvi --write-format=compact < compact-25.fval
+-- < compact-25.fval
+
+indented-26.fval:
+"""
+cr\r
+lf
+"""
+--
+
+compact-26.fval:
+"cr\r\nlf\n"
+--
+
+$ fvi --write-format=compact < indented-26.fval
+-- < compact-26.fval
+
+$ fvi < compact-26.fval
+-- < indented-26.fval
+
+$ fvi < indented-26.fval
+-- < indented-26.fval
+
+$ fvi --write-format=compact < compact-26.fval
+-- < compact-26.fval
+
+indented-27.fval:
+"""
+\t\e\u{0}é😀
+"""
+--
+
+compact-27.fval:
+"\t\e\u{0}é😀\n"
+--
+
+$ fvi --write-format=compact < indented-27.fval
+-- < compact-27.fval
+
+$ fvi < compact-27.fval
+-- < indented-27.fval
+
+$ fvi < indented-27.fval
+-- < indented-27.fval
+
+$ fvi --write-format=compact < compact-27.fval
+-- < compact-27.fval

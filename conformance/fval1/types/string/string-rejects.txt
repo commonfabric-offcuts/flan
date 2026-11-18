@@ -100,3 +100,199 @@ stderr:
 fvi: stdin:1:3: Unescaped control character `\u{1}` in string.
 --
 exit 1
+
+# A multi-line string's opening run ends its line.
+reject-10.fval:
+"""abc
+"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-10.fval
+--
+stderr:
+fvi: stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
+--
+exit 1
+
+reject-11.fval:
+""" 
+"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-11.fval
+--
+stderr:
+fvi: stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
+--
+exit 1
+
+reject-12.fval:
+"""abc"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-12.fval
+--
+stderr:
+fvi: stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
+--
+exit 1
+
+# The text ends before the closing run.
+reject-13.fval:
+"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-13.fval
+--
+stderr:
+fvi: stdin:1:4: Unterminated string.
+--
+exit 1
+
+reject-14.fval:
+"""
+abc
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-14.fval
+--
+stderr:
+fvi: stdin:2:4: Unterminated string.
+--
+exit 1
+
+reject-15.fval:
+"""
+abc
+  
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-15.fval
+--
+stderr:
+fvi: stdin:3:3: Unterminated string.
+--
+exit 1
+
+reject-16.fval:
+""""
+abc
+"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-16.fval
+--
+stderr:
+fvi: stdin:3:4: Unterminated string.
+--
+exit 1
+
+# A line begins with more quotes than the opening run has.
+reject-17.fval:
+"""
+a
+""""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-17.fval
+--
+stderr:
+fvi: stdin:3:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.
+--
+exit 1
+
+reject-18.fval:
+""""
+a
+  """""" x
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+fvi: stdin:3:3: A line of a multi-line string begins with 6 quotes; the string opens with 4.
+--
+exit 1
+
+# A line with text does not begin with the indentation of the closing run.
+reject-19.fval:
+"""
+  a
+ b
+  """
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-19.fval
+--
+stderr:
+fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quotes are.
+--
+exit 1
+
+reject-20.fval:
+"""
+a
+  b
+  """
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-20.fval
+--
+stderr:
+fvi: stdin:2:1: A line of a multi-line string is not indented as its closing quotes are.
+--
+exit 1
+
+reject-21.fval:
+"""
+	a
+  """
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-21.fval
+--
+stderr:
+fvi: stdin:2:1: A line of a multi-line string is not indented as its closing quotes are.
+--
+exit 1
+
+reject-22.fval:
+"""
+  a
+ \
+  """
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-22.fval
+--
+stderr:
+fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quotes are.
+--
+exit 1
+
+# The problems of a single-line string's content, in a multi-line string.
+reject-23.fval:
+"""
+ a\q
+ """
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-23.fval
+--
+stderr:
+fvi: stdin:2:3: Invalid escape: `\q`.
+--
+exit 1
+
+reject-24.fval:
+"""
+ab
+"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-24.fval
+--
+stderr:
+fvi: stdin:2:2: Unescaped control character `\u{1}` in string.
+--
+exit 1

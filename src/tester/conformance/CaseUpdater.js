@@ -68,31 +68,26 @@ export class CaseUpdater {
 
   /**
    * Renders a `| quote` command's observed stdout as the lines of its
-   * expectation block: the one string literal it printed, split to fit.
+   * expectation block: the string it printed, as
+   * `QuotedOutput.expectationLines()` writes it.
    *
    * @param {Uint8Array} bytes The observed stdout.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer,
-   *   which validates the output as one string value.
+   *   which reads the output as one string value.
    * @returns {Array<string>} The lines.
-   * @throws {Inexpressible} Thrown if the output is not one string literal
-   *   on one line.
+   * @throws {Inexpressible} Thrown if the output is not one string value.
    */
   static quotedBlockLines(bytes, quoted) {
-    let literal;
+    let content;
 
     try {
-      quoted.contentOf(bytes);
-      literal = DECODER.decode(bytes).replace(/\n$/, '');
+      content = quoted.contentOf(bytes);
     } catch (e) {
       const message = (e instanceof Error) ? e.message : String(e);
       throw new Inexpressible(`not one string value: ${message}`);
     }
 
-    if (literal.includes('\n')) {
-      throw new Inexpressible('the string literal spans lines');
-    }
-
-    return [...QuotedOutput.wrap(literal), '--'];
+    return [...QuotedOutput.expectationLines(content), '--'];
   }
 
   /**

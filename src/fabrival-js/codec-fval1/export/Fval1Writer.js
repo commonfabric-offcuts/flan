@@ -8,6 +8,7 @@ import {
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
+/** @typedef {import('@this/data-model').FabricString} FabricString */
 /**
  * @typedef {(tag: string, kind: string) => string} TypeTagText Function that
  *   makes the output text of a tag of the given kind: `instance` for an
@@ -107,7 +108,16 @@ export class Fval1Writer {
    */
   writeIndented(value) {
     BaseFabricValue.mustBeValue(value);
-    this.#indented(value, '', this.#maxDepth);
+
+    const multiLine = Fval1Writer.#multiLineTextOf(value);
+
+    if (multiLine === null) {
+      this.#indented(value, '', this.#maxDepth);
+    } else {
+      // The lines of a string that is the whole of what is written are not
+      // indented.
+      this.#multiLineString(multiLine, '');
+    }
   }
 
   /**
@@ -291,11 +301,78 @@ export class Fval1Writer {
         break;
       }
 
+      case 'string': {
+        const multiLine = Fval1Writer.#multiLineTextOf(value);
+
+        if (multiLine === null) {
+          this.#atom(value);
+        } else {
+          this.#multiLineString(multiLine, indent + Fval1Writer.#INDENT);
+        }
+        break;
+      }
+
       default: {
         this.#atom(value);
         break;
       }
     }
+  }
+
+  /**
+   * Writes a string as a multi-line string: the opening run of quotes where
+   * the value starts, then each line of the string's content on a line of
+   * its own, and then the closing run on a line of its own, the content
+   * lines and the closing run at the given indentation. An empty content
+   * line is written with no indentation. A backslash ends the last content
+   * line if the string does not end with a newline. The runs are of three
+   * quotes, or of as many as it takes to be one more than the most quotes
+   * any content line begins with.
+   *
+   * @param {string} string The string, which has a newline in it.
+   * @param {string} indentation The indentation of the content lines and of
+   *   the closing run.
+   */
+  #multiLineString(string, indentation) {
+    const out      = this.#out;
+    const lines    = string.split('\n');
+    const endsLine = (lines[lines.length - 1] === '');
+    let   count    = Fval1Writer.#MIN_MULTI_LINE_QUOTES;
+
+    if (endsLine) {
+      lines.pop();
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const text    = StringUtil.escapeLine(lines[i]);
+      const leading = Fval1Writer.#LEADING_QUOTES_REGEX.exec(text);
+
+      if ((leading !== null) && (leading[1].length >= count)) {
+        count = leading[1].length + 1;
+      }
+
+      lines[i] = text;
+    }
+
+    if (!endsLine) {
+      lines[lines.length - 1] += '\\';
+    }
+
+    const quotes = '"'.repeat(count);
+
+    out.emit(SpanKind.STRING, quotes);
+
+    for (const text of lines) {
+      if (text === '') {
+        out.newline('');
+      } else {
+        out.newline(indentation);
+        out.emit(SpanKind.STRING, text);
+      }
+    }
+
+    out.newline(indentation);
+    out.emit(SpanKind.STRING, quotes);
   }
 
   /**
@@ -583,6 +660,19 @@ export class Fval1Writer {
   // Static members
   //
 
+  /**
+   * @type {RegExp} Matcher for the quotes that a line of a multi-line
+   * string's escaped content begins with, after any spaces. (A tab in the
+   * content is written as an escape.)
+   */
+  static #LEADING_QUOTES_REGEX = /^ *("+)/;
+
+  /**
+   * @type {number} The fewest quotes in the opening and closing runs of a
+   * multi-line string.
+   */
+  static #MIN_MULTI_LINE_QUOTES = 3;
+
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
 
@@ -721,6 +811,24 @@ export class Fval1Writer {
     const typeName = payload.typeName;
 
     return (typeName === 'array') || (typeName === 'record');
+  }
+
+  /**
+   * Gets the content of a value which the simple indented form writes as a
+   * multi-line string: a `string` with a newline in it.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {?string} The string's content, or `null` if the value is not
+   *   one.
+   */
+  static #multiLineTextOf(value) {
+    if (value.typeName !== 'string') {
+      return null;
+    }
+
+    const string = /** @type {FabricString} */ (value).value;
+
+    return string.includes('\n') ? string : null;
   }
 
   /**

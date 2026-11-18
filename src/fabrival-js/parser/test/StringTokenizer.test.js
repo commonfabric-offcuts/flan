@@ -129,6 +129,87 @@ describe('StringTokenizer', () => {
     }
   });
 
+  describe('`readString()` on a multi-line string', () => {
+    test.each`
+      label                                    | literal                                  | expected
+      ${'one line'}                            | ${'"""\nabc\n"""'}                       | ${'abc\n'}
+      ${'no lines'}                            | ${'"""\n"""'}                            | ${''}
+      ${'an empty line'}                       | ${'"""\n\n"""'}                          | ${'\n'}
+      ${'several lines'}                       | ${'"""\na\nb\n\nc\n"""'}                 | ${'a\nb\n\nc\n'}
+      ${'a suppressed last newline'}           | ${'"""\na\nb\\\n"""'}                    | ${'a\nb'}
+      ${'a suppressed inner newline'}          | ${'"""\na\\\nb\n"""'}                    | ${'ab\n'}
+      ${'only a suppressed newline'}           | ${'"""\n\\\n"""'}                        | ${''}
+      ${'the closing indentation taken off'}   | ${'"""\n  a\n    b\n  """'}              | ${'a\n  b\n'}
+      ${'tabs as indentation'}                 | ${'"""\n\ta\n\t\tb\n\t"""'}              | ${'a\n\tb\n'}
+      ${'no indentation, so all is content'}   | ${'"""\n  a\n"""'}                       | ${'  a\n'}
+      ${'trailing whitespace kept'}            | ${'"""\n  a \t\n  """'}                  | ${'a \t\n'}
+      ${'a short blank line'}                  | ${'"""\n    a\n\n  \n    """'}           | ${'a\n\n\n'}
+      ${'a long blank line'}                   | ${'"""\n  a\n     \n  """'}              | ${'a\n   \n'}
+      ${'a blank line of other whitespace'}    | ${'"""\n  a\n\t\t\t\n  """'}             | ${'a\n\n'}
+      ${'quotes within a line'}                | ${'"""\na "b" ""c"" """d""" """"\n"""'}  | ${'a "b" ""c"" """d""" """"\n'}
+      ${'fewer quotes beginning a line'}       | ${'"""\n""\n  "x\n"""'}                  | ${'""\n  "x\n'}
+      ${'an escaped quote beginning a line'}   | ${'"""\n\\""""\n"""'}                    | ${'""""\n'}
+      ${'four quotes'}                         | ${'""""\n"""\n  """x\n""""'}             | ${'"""\n  """x\n'}
+      ${'five quotes'}                         | ${'"""""\n""""\n"""""'}                  | ${'""""\n'}
+      ${'escapes'}                             | ${'"""\na\\tb\\u{e9}\\\\\\e\\n\\r\n"""'} | ${'a\tb\u{e9}\\\x1b\n\r\n'}
+      ${'a backslash escape before the break'} | ${'"""\na\\\\\n"""'}                     | ${'a\\\n'}
+      ${'carriage returns as line breaks'}     | ${'"""\ra\rb\\\r"""'}                    | ${'a\nb'}
+      ${'pairs as line breaks'}                | ${'"""\r\na\r\nb\\\r\n"""'}              | ${'a\nb'}
+      ${'text after the closing run'}          | ${'"""\na\n""", 1]'}                     | ${'a\n'}
+    `('reads $label', ({ literal, expected }) => {
+      expect(literalOf(literal).readString()).toBe(expected);
+    });
+
+    test('ends at the closing run, leaving what follows', () => {
+      const stream = new CharStream('"""\n  a\n  """, 1]');
+
+      expect(new StringTokenizer(stream).readString()).toBe('a\n');
+      expect(stream.peek()).toBe(',');
+    });
+
+    test('reads one through `ValueTokenizer`, as a string and as a symbol', () => {
+      const [string, comma, symbol] = tokensOf('"""\n  a\n  """, @"""\nb\\\n"""');
+
+      expect(string.kind).toBe('string');
+      expect(string.value).toBe('a\n');
+      expect(comma.text).toBe(',');
+      expect(symbol.kind).toBe('symbol');
+      expect(symbol.value).toBe('b');
+    });
+
+    test('reads one whose line breaks fall between chunks', () => {
+      const text   = '"""\r\n  a\r\n  b\\\r\n  """';
+      const chunks = [...text].map((ch) => ch);
+      const stream = new CharStream(chunks[Symbol.iterator]());
+
+      expect(new StringTokenizer(stream).readString()).toBe('a\nb');
+    });
+
+    test.each`
+      literal                       | message
+      ${'"""abc\n"""'}              | ${'1:4: Expected a line break after the opening quotes of a multi-line string.'}
+      ${'""" \n"""'}                | ${'1:4: Expected a line break after the opening quotes of a multi-line string.'}
+      ${'"""abc"""'}                | ${'1:4: Expected a line break after the opening quotes of a multi-line string.'}
+      ${'"""'}                      | ${'1:4: Unterminated string.'}
+      ${'"""\nabc'}                 | ${'2:4: Unterminated string.'}
+      ${'"""\nabc\n'}               | ${'3:1: Unterminated string.'}
+      ${'"""\nabc\n  '}             | ${'3:3: Unterminated string.'}
+      ${'"""\nabc\\'}               | ${'2:4: Unterminated string.'}
+      ${'""""\nabc\n"""'}           | ${'3:4: Unterminated string.'}
+      ${'"""\na\n""""'}             | ${'3:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.'}
+      ${'""""\na\n  """""" x'}      | ${'3:3: A line of a multi-line string begins with 6 quotes; the string opens with 4.'}
+      ${'"""\n  a\n b\n  """'}      | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\na\n  b\n  """'}       | ${'2:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\n\ta\n  """'}          | ${'2:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\n  a\n \\\n  """'}     | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\n a\\q\n """'}         | ${'2:3: Invalid escape: `\\q`.'}
+      ${'"""\na\u{1}b\n"""'}        | ${'2:2: Unescaped control character `\\u{1}` in string.'}
+    `('locates the problem with $literal', ({ literal, message }) => {
+      expect(() => literalOf(literal).readString()).toThrow(message);
+      expect(() => tokensOf(literal)).toThrow(message);
+    });
+  });
+
   test('`readString()` requires the stream to be at an opening quote', () => {
     expect(() => literalOf('x"y"').readString()).toThrow(FabrivalArgumentError);
     expect(() => contentsOf('"abc"').readString()).toThrow(FabrivalArgumentError);

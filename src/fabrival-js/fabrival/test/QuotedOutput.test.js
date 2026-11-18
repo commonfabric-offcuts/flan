@@ -19,6 +19,29 @@ describe('QuotedOutput', () => {
     expect(quoted.contentOf(bytes('"ab\\\r\ncd"'))).toBe('abcd');
   });
 
+  test('reads a multi-line string', () => {
+    expect(quoted.contentOf(bytes('"""\na\\e[0m\n b\\\n"""\n')))
+      .toBe('a\x1b[0m\n b');
+  });
+
+  test('reads back what `expectationLines()` writes', () => {
+    const strings = [
+      '', 'abc', 'a"b\\c', 'x'.repeat(200), 'a\n', '\n', '\n\n', 'a\nb',
+      ' a\n  b \n', '"""\n', '""""\n  """x', '\\\n', 'a\\', 'a\r\n', '--\n',
+      '-- no-newline\nx', '#\n$ fvi\nstderr:\n', '\ud800\n\u{1f600}',
+      `${'\x1b[1;31mkey\x1b[0m: "\x1b[32mvalue\x1b[0m" '.repeat(20)}\n`,
+      `${'"'.repeat(170)}\n`, `${' '.repeat(170)}\n   \n`, '\t\n\x7f\u{0}'
+    ];
+
+    for (const string of strings) {
+      for (const max of [80, 12]) {
+        const lines = QuotedOutput.expectationLines(string, max);
+
+        expect(quoted.contentOf(bytes(`${lines.join('\n')}\n`))).toBe(string);
+      }
+    }
+  });
+
   test('compares by content', () => {
     const same = quoted.compare(
       bytes('"x\\e[31m1\\e[0m\\\n]\\n"'), bytes('"x\\u{1b}[31m1\\u{1b}[0m]\\n"\n'));

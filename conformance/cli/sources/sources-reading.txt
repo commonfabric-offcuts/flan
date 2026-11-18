@@ -61,7 +61,9 @@ $ fvi --read-value='"blorp"' --read-value='"bloop"'
 # `--read-format=string:whole-file` reads its one source as text.
 #
 $ fvi --read-format=string:whole-file --read-from=one.fval
-"1\n"
+"""
+1
+"""
 --
 
 #

@@ -51,7 +51,8 @@ The output is a sequence of spans, each of one kind:
 |               | value among them), or the parentheses around the payload of  |
 |               | an instance; in FVJ1, a bracket or brace.                    |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
-| `string`      | A string, quotes included.                                   |
+| `string`      | A string, quotes included. Each line of a multi-line string  |
+|               | is a span of its own, after its indentation.                 |
 | `int`         | An `int`, including the count of a `void * <N>` hole run and |
 |               | the value of a quant.                                        |
 | `float`       | A float, including the value of a quant; in FVJ1, a JSON     |

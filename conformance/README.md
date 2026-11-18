@@ -171,8 +171,8 @@ program written one expression per line is a `.flan` file section, given with
 
 When the command line ends in `| quote`, the expected output and the command's
 stdout are each read as one string value in FVAL1 and compared by content, so an
-expectation may be split across lines with the string syntax's `\`-continuation,
-and may write an escape either way. (An expectation taken from a file section
+expectation may be written as a single-line or a multi-line string, and may
+write an escape either way. (An expectation taken from a file section
 with `-- < <name>` is compared bytewise even then.) Stderr and the exit status
 are checked as for any other command.
 
@@ -232,7 +232,9 @@ fvi: stdin:1:3: Expected `,` or `]`.
 exit 1
 
 $ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.fval | quote
-"[\e[31m1\e[0m,\e[32m\"x\"\e[0m]\n"
+"""
+[\e[31m1\e[0m,\e[32m"x"\e[0m]
+"""
 --
 ```
 
@@ -256,7 +258,7 @@ language must implement alike:
   `fvi --read-format=string:whole-file value`: it writes its whole stdin as one
   string value, which is how a case pins colored or otherwise unprintable
   output in FVAL1's own string form (`\e` for an escape
-  character), with `\` at the end of a line continuing the string.
+  character).
 * The environment holds only `PATH` (the harness's directory, then the
   runner's own) and `HOME` (the working directory). So the developer's
   terminal never leaks into the suite: a case that needs `TERM` or
@@ -310,8 +312,12 @@ output still matches that file, and is kept as written and reported when it
 does not, since a reference states intent; and one that cannot be written in
 this format (output that is not UTF-8 text, or a line that would read as a
 terminator) is kept and reported. A `| quote` command's expectation is
-written as the string literal the command printed, split across lines with
-the string syntax's `\`-continuation so that no line exceeds 80 columns.
+written from the string the command printed: as a single-line string if the
+string has no newline and fits in 80 columns, and otherwise as a multi-line
+string with its closing run unindented, one line of the string per line. A
+line of the string too long for 80 columns is split, each piece but the
+last ending with the `\` that suppresses the line break, and a line that
+would read as a terminator has its first `-` written as `\u{2d}`.
 The review of an update is `git diff`: this is for a code change that
 warrants new expectations, not for making a failing case pass without
 thought.

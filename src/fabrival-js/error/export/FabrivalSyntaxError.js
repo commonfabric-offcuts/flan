@@ -450,6 +450,34 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A line of a multi-line string which has text and does not begin with the
+   * indentation of the string's closing quotes.
+   *
+   * @param {object} location Where (the line).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineStringIndentation(location) {
+    return new FabrivalSyntaxError(
+      'A line of a multi-line string is not indented as its closing quotes are.',
+      location);
+  }
+
+  /**
+   * A line of a multi-line string which begins with more quotes than the
+   * string opens with.
+   *
+   * @param {number} count How many quotes the line begins with.
+   * @param {number} opening How many quotes the string opens with.
+   * @param {object} location Where (the quotes).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineStringQuotes(count, opening, location) {
+    return new FabrivalSyntaxError(
+      `A line of a multi-line string begins with ${count} quotes; the string opens with ${opening}.`,
+      location);
+  }
+
+  /**
    * A word where an identifier was required, which is not one.
    *
    * @param {string} word The word as written.

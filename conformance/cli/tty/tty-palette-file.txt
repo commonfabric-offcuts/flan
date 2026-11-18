@@ -61,27 +61,37 @@ two-values.fval:
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@int-bold-red.fval < one.fval | quote
-"\e[1;31m1\e[0m\n"
+"""
+\e[1;31m1\e[0m
+"""
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@prefixed.fval < one.fval | quote
-"\e[1;31m1\e[0m\n"
+"""
+\e[1;31m1\e[0m
+"""
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@per-mode.fval < one.fval | quote
-"\e[32m1\e[0m\n"
+"""
+\e[32m1\e[0m
+"""
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark \
   --tty-color-palette=@per-mode.fval < one.fval | quote
-"\e[1;31m1\e[0m\n"
+"""
+\e[1;31m1\e[0m
+"""
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@commented.fval < one.fval | quote
-"\e[1;31m1\e[0m\n"
+"""
+\e[1;31m1\e[0m
+"""
 --
 
 #

@@ -103,8 +103,8 @@ and comments.
   a syntax error. (This avoids any confusion with octal notation.) Leading
   zeros after a `0x` or `0b` prefix are fine (e.g. `0x00ff`).
 
-Tokens such as numbers, quoted strings, and identifiers are indivisible: no
-whitespace or comments may appear inside them. (Whitespace inside a quoted
+Tokens such as numbers, strings, and identifiers are indivisible: no
+whitespace or comments may appear inside them. (Whitespace inside a
 string is, of course, part of the string, not a separator.)
 
 ## Output forms
@@ -151,6 +151,9 @@ simple indented form:
 * A `quant`, which has internal structure too (a unit and a value), is always
   written on a single line, in both forms; see
   [`quant`](../../data-model/quant.md#canonical-output-syntax).
+* A `string` with a newline in it, though unstructured, is written across
+  lines, as a multi-line string; see
+  [`string`](../../data-model/string.md#canonical-output-syntax).
 
 Neither form writes the [format prefix](#format-prefix) by default. Either may
 be asked to (`fvi --write-format=compact,prefixed` or `--write-format=prefixed`
@@ -177,8 +180,9 @@ use a lightweight BNF:
 * `a?` is zero or one `a`; `a*` is zero or more; `a+` is one or more.
 * Parentheses group.
 * `"a" | ... | "z"` is any one character in that range.
-* A parenthesized remark at the end of a line, such as `(in any order)`, is a
-  rule stated in words.
+* A parenthesized remark in words is a rule stated in words when it ends a
+  line, such as `(in any order)`, and otherwise an item stated in words, such
+  as `(a line break)`.
 
 Unless a page states otherwise, whitespace and comments may appear between any
 two adjacent items in a definition, but never inside an item that the page
@@ -228,13 +232,21 @@ finite        ::= digits "." digits? exponent?
 exponent      ::= ("e" | "E") sign? digits
 digits        ::= digit+
 
-string        ::= '"' stringChar* '"'
+string        ::= singleLine | multiLine
+singleLine    ::= '"' stringChar* '"'
 stringChar    ::= plainChar | escape | continuation
 plainChar     ::= (any character but '"', "\", and an ASCII control
                   character; a tab or a line break is allowed)
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
                 | "\u{" hexDigit+ "}"           (a code point through 10ffff)
 continuation  ::= "\" (a line break)
+multiLine     ::= quotes (a line break) contentLine* indentation quotes
+                                                (both runs the same length)
+quotes        ::= '"' '"' '"' '"'*
+contentLine   ::= indentation lineChar* "\"? (a line break)
+indentation   ::= (" " | (a tab))*
+lineChar      ::= '"' | escape
+                | (a plainChar other than a line break)
 
 symbol        ::= "@" symbolName | "@" string
 symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
@@ -278,7 +290,8 @@ Where each group's productions and rules are defined:
 * [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
   spacing, and the non-finite values.
 * [`string`](../../data-model/string.md#fval1-syntax): the characters that
-  stand for themselves, what each escape means, and continuations.
+  stand for themselves, what each escape means, continuations, and the
+  lines, indentation, and quotes of a multi-line string.
 * [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
   name ends.
 * [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and

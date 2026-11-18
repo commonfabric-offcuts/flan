@@ -67,6 +67,39 @@ describe('StringUtil', () => {
     });
   });
 
+  describe('.escapeLine()', () => {
+    test.each`
+    line            | expected
+    ${'abc'}        | ${'abc'}
+    ${'a"b""c"""'}  | ${'a"b""c"""'}
+    ${'a\\b'}       | ${'a\\\\b'}
+    ${'\r\t\x1b'}   | ${'\\r\\t\\e'}
+    ${'\0\x7f'}     | ${'\\u{0}\\u{7f}'}
+    ${'\x85'}       | ${'\x85'}
+    ${'"\ud800"'}   | ${'"\\u{d800}"'}
+    ${'\u{1f600}'}  | ${'\u{1f600}'}
+    `('escapes `$line` as `$expected`', ({ line, expected }) => {
+      expect(StringUtil.escapeLine(line)).toBe(expected);
+    });
+
+    test('escapes a line longer than a slice as it escapes a short one', () => {
+      const unit = 'a"\t\u{1f600}\ud800';
+      const line = 'x' + unit.repeat(500000);
+      const want = 'x' + 'a"\\t\u{1f600}\\u{d800}'.repeat(500000);
+
+      expect(line.length).toBeGreaterThan(2 ** 21);
+      expect(StringUtil.escapeLine(line)).toBe(want);
+    });
+
+    test('throws a runtime error for an escaped text longer than the limit', () => {
+      StringUtil._testing_withMaxLength(10, () => {
+        expect(StringUtil.escapeLine('\t\t\t\t\t')).toBe('\\t\\t\\t\\t\\t');
+        expect(() => StringUtil.escapeLine('\t\t\t\t\t\t')).toThrow(
+          FabrivalRuntimeError.cannotWriteTooLong(10));
+      });
+    });
+  });
+
   describe('.quoted()', () => {
     test('puts quotes around content', () => {
       expect(StringUtil.quoted('a\\n')).toBe('"a\\n"');

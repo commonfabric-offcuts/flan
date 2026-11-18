@@ -1,0 +1,334 @@
+#
+# Multi-line strings: what each text reads as, and where the simple indented
+# form writes one.
+#
+
+#
+# Each content line is a line of the string, newline included. No content
+# lines at all is the empty string.
+#
+
+one-line.fval:
+"""
+abc
+"""
+--
+
+$ fvi --write-format=compact < one-line.fval
+"abc\n"
+--
+
+no-lines.fval:
+"""
+"""
+--
+
+$ fvi --write-format=compact < no-lines.fval
+""
+--
+
+empty-line.fval:
+"""
+
+"""
+--
+
+$ fvi --write-format=compact < empty-line.fval
+"\n"
+--
+
+lines.fval:
+"""
+first
+second
+
+fourth
+"""
+--
+
+$ fvi --write-format=compact < lines.fval
+"first\nsecond\n\nfourth\n"
+--
+
+#
+# A backslash at the end of a content line suppresses its newline, on the
+# last line and on any other.
+#
+
+suppressed.fval:
+"""
+no newline \
+before this, nor one after\
+"""
+--
+
+$ fvi --write-format=compact < suppressed.fval
+"no newline before this, nor one after"
+--
+
+only-suppressed.fval:
+"""
+\
+"""
+--
+
+$ fvi --write-format=compact < only-suppressed.fval
+""
+--
+
+#
+# The indentation of the closing run is taken off of every content line, and
+# what a line has beyond it is content. A line of nothing but whitespace
+# need not have it.
+#
+
+indented.fval:
+  """
+  flush
+    deeper
+
+  flush again
+  """
+--
+
+$ fvi --write-format=compact < indented.fval
+"flush\n  deeper\n\nflush again\n"
+--
+
+unindented-close.fval:
+    """
+    all four spaces are content
+"""
+--
+
+$ fvi --write-format=compact < unindented-close.fval
+"    all four spaces are content\n"
+--
+
+tabs.fval:
+"""
+	one tab
+		two tabs
+	"""
+--
+
+$ fvi --write-format=compact < tabs.fval
+"one tab\n\ttwo tabs\n"
+--
+
+#
+# Quotes within a line are content, in runs of any length, and so is a run
+# beginning a line which is shorter than the opening run. An escaped quote
+# begins no run.
+#
+
+quotes.fval:
+"""
+a "b" ""c"" """d""" """"
+""
+  "indented
+\"""
+"""
+--
+
+$ fvi --write-format=compact < quotes.fval
+"a \"b\" \"\"c\"\" \"\"\"d\"\"\" \"\"\"\"\n\"\"\n  \"indented\n\"\"\"\n"
+--
+
+four-quotes.fval:
+""""
+"""
+  """ after spaces
+""""
+--
+
+$ fvi --write-format=compact < four-quotes.fval
+"\"\"\"\n  \"\"\" after spaces\n"
+--
+
+five-quotes.fval:
+"""""
+""""
+"""""
+--
+
+$ fvi --write-format=compact < five-quotes.fval
+"\"\"\"\"\n"
+--
+
+#
+# The escapes are the single-line string's, and a raw tab is itself.
+#
+
+escapes.fval:
+"""
+tab\there, cr\rhere, esc\ehere, \u{e9}, \\ and \" and \n
+raw	tab
+"""
+--
+
+$ fvi --write-format=compact < escapes.fval
+"tab\there, cr\rhere, esc\ehere, é, \\ and \" and \n\nraw\ttab\n"
+--
+
+#
+# What follows the closing run on its line is read as it is anywhere.
+#
+
+followed.fval:
+["""
+  in an array
+  """, 1, { a: """
+  in a record
+  """, b: #T@1("""
+x
+""") }]
+--
+
+$ fvi --write-format=compact < followed.fval
+["in an array\n",1,{a:"in a record\n",b:#T@1("x\n")}]
+--
+
+#
+# A multi-line string is a string wherever one is written: as a record key,
+# and as a symbol's name.
+#
+
+key.fval:
+{ """
+  k\
+  """: @"""
+  s\
+  """ }
+--
+
+$ fvi --write-format=compact < key.fval
+{k:@s}
+--
+
+#
+# A line break is one newline however it is written, and a backslash
+# suppresses it however it is written. (These run in the shell only, which
+# is where a raw `\r` can be fed.)
+#
+
+$ printf '"""\ra\rb\\\r"""' | fvi --write-format=compact
+"a\nb"
+--
+
+$ printf '"""\r\na\r\nb\\\r\n"""' | fvi --write-format=compact
+"a\nb"
+--
+
+#
+# The simple indented form writes a string with a newline in it as a
+# multi-line string, its lines and closing run one level in from the line it
+# starts on, and unindented when the string is the whole value. A record
+# key and a symbol's name are written as single-line strings.
+#
+
+top.fval:
+"""
+first
+  second, with two spaces
+
+fourth, and no newline\
+"""
+--
+
+$ fvi < top.fval
+-- < top.fval
+
+$ fvi --write-format=compact < top.fval
+"first\n  second, with two spaces\n\nfourth, and no newline"
+--
+
+nested.fval:
+{
+  a: """
+    x
+    y
+    """,
+  b: [
+    """
+      in an array
+      """,
+    #T@1("""
+      in parentheses
+      """),
+    #T@1 [
+      """
+        deeper
+        and no newline\
+        """
+    ]
+  ],
+  "k\n": @"s\n"
+}
+--
+
+$ fvi < nested.fval
+-- < nested.fval
+
+$ fvi --write-format=compact < nested.fval
+{a:"x\ny\n",b:["in an array\n",#T@1("in parentheses\n"),#T@1["deeper\nand no newline"]],"k\n":@"s\n"}
+--
+
+$ fvi --write-format=prefixed < top.fval
+fval1: """
+first
+  second, with two spaces
+
+fourth, and no newline\
+"""
+--
+
+#
+# The runs it writes have three quotes, or one more than the most quotes that
+# begin a line of the string, after any spaces.
+#
+
+runs.fval:
+[
+  """
+    "one" and ""two"" within a line, """three""" too
+    ""two begin this one
+    """,
+  """"
+    """three begin this one
+    """",
+  """""
+    x
+      """"four, after spaces
+    """""
+]
+--
+
+$ fvi < runs.fval
+-- < runs.fval
+
+$ fvi --write-format=compact < runs.fval
+["\"one\" and \"\"two\"\" within a line, \"\"\"three\"\"\" too\n\"\"two begin this one\n","\"\"\"three begin this one\n","x\n  \"\"\"\"four, after spaces\n"]
+--
+
+#
+# A carriage return is written as its escape, also before a newline, and a
+# string with no newline is a single-line string whatever else it holds.
+#
+
+returns.fval:
+[
+  """
+    a\r
+    b\r
+    """,
+  "no newline: \r and \"\"\""
+]
+--
+
+$ fvi < returns.fval
+-- < returns.fval
+
+$ fvi --write-format=compact < returns.fval
+["a\r\nb\r\n","no newline: \r and \"\"\""]
+--

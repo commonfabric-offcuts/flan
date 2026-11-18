@@ -31,6 +31,19 @@ export class StringUtil {
   static #NEEDS_ESCAPE_ALL = new RegExp(StringUtil.#NEEDS_ESCAPE, 'gu');
 
   /**
+   * @type {RegExp} Matcher for each character that {@link #escapeLine} might
+   * escape: those of {@link #NEEDS_ESCAPE}, less the quote.
+   */
+  static #LINE_NEEDS_ESCAPE = /[\\\p{Cc}\p{Cs}]/u;
+
+  /**
+   * @type {RegExp} {@link #LINE_NEEDS_ESCAPE}, global, for replacing every
+   * match.
+   */
+  static #LINE_NEEDS_ESCAPE_ALL =
+    new RegExp(StringUtil.#LINE_NEEDS_ESCAPE, 'gu');
+
+  /**
    * @type {number} The value of {@link #MAX_LENGTH}, which a unit test may
    * lower (see {@link #_testing_withMaxLength}).
    */
@@ -102,6 +115,22 @@ export class StringUtil {
     }
 
     return StringUtil.escapeSlices(string, StringUtil.#escapeSlice);
+  }
+
+  /**
+   * Escapes the content of one line of a multi-line string, the way Flan's
+   * string syntax writes it: as {@link #escapeContent} does, except that a
+   * quote is literal.
+   *
+   * @param {string} line The line's content, with no newline in it.
+   * @returns {string} The escaped content.
+   */
+  static escapeLine(line) {
+    if (!StringUtil.#LINE_NEEDS_ESCAPE.test(line)) {
+      return line;
+    }
+
+    return StringUtil.escapeSlices(line, StringUtil.#escapeLineSlice);
   }
 
   /**
@@ -200,6 +229,18 @@ export class StringUtil {
    */
   static #escapeSlice(slice) {
     return slice.replace(StringUtil.#NEEDS_ESCAPE_ALL, StringUtil.#escapeOf);
+  }
+
+  /**
+   * Escapes a line, or a slice of one, for {@link #escapeLine} (by way of
+   * {@link #escapeSlices}).
+   *
+   * @param {string} slice The line or slice.
+   * @returns {string} The escaped text.
+   */
+  static #escapeLineSlice(slice) {
+    return slice.replace(
+      StringUtil.#LINE_NEEDS_ESCAPE_ALL, StringUtil.#escapeOf);
   }
 
   /**

@@ -21,6 +21,23 @@ export class QuotedOutput {
   //
 
   /**
+   * @type {Map<string, string>} The escapes with forms of their own, by the
+   * character they stand for, other than the quote's.
+   */
+  static #ESCAPES = new Map([
+    ['\\', '\\\\'], ['\r', '\\r'], ['\t', '\\t'], ['\x1b', '\\e']
+  ]);
+
+  /**
+   * @type {RegExp} Matcher for the quotes that a line begins with, after any
+   * spaces.
+   */
+  static #LEADING_QUOTES_REGEX = /^ *("+)/;
+
+  /** @type {RegExp} Matcher for a block terminator, as the parser's. */
+  static #TERMINATOR_REGEX = /^--(?: (no-newline)| < (\S+))?$/;
+
+  /**
    * Makes a comparer over the given library pieces.
    *
    * @param {{ Fval1Parser: object, Utf8: object }} library The library's
@@ -77,44 +94,105 @@ export class QuotedOutput {
   }
 
   /**
-   * Splits a one-line string literal into lines of at most `max` columns,
-   * using the string syntax's backslash-newline continuation, so that a
-   * `| quote` expectation stays readable. A literal that already fits is
-   * returned as its one line. Splits never fall inside an escape sequence
-   * (`\\e`, `\\"`, `\\u{...}`, and the rest); the preferred split points
-   * are, in order, right after the `m` ending an SGR sequence (`\\e[...m`),
-   * after a space, and anywhere else. The lines are the expectation's: the
-   * first begins with the opening quote, each but the last ends with the
-   * continuation backslash, and the last ends with the closing quote.
+   * Renders a string as the lines of a `| quote` expectation, as
+   * `conformance/README.md` ("Updating expectations") describes: a
+   * single-line string if the string has no newline and the literal fits in
+   * `max` columns, and otherwise a multi-line string with its closing run of
+   * quotes unindented, a line of the string per line, in which a line too
+   * long to fit is split with a backslash at the end of each piece but the
+   * last. Splits never fall inside an escape sequence (`\\e`, `\\u{...}`,
+   * and the rest); the preferred split points are, in order, right after
+   * the `m` ending an SGR sequence (`\\e[...m`), after a space, and anywhere
+   * else. A line which would read as a case file's block terminator has its
+   * first `-` written as an escape.
    *
-   * @param {string} literal The literal, quotes included, on one line.
-   * @param {number} [max] The maximum line length, in columns (code points),
-   *   counting a line's continuation backslash.
+   * @param {string} content The string.
+   * @param {number} [max] The maximum line length, in columns (UTF-16 code
+   *   units), counting a piece's backslash.
    * @returns {Array<string>} The lines.
    */
-  static wrap(literal, max = 80) {
-    if (!(/^"[^]*"$/.test(literal) && (literal.length >= 2))) {
-      throw new Error('Not a string literal.');
-    } else if (!Number.isInteger(max) || (max < 4)) {
-      throw new Error('`max` must be an integer of at least 4.');
+  static expectationLines(content, max = 80) {
+    if (!Number.isInteger(max) || (max < 12)) {
+      throw new Error('`max` must be an integer of at least 12.');
     }
 
-    if (literal.length <= max) {
-      return [literal];
+    if (!content.includes('\n')) {
+      const escaped = QuotedOutput.#unitsOf(content)
+        .map(({ text }) => ((text === '"') ? '\\"' : text))
+        .join('');
+
+      if ((escaped.length + 2) <= max) {
+        return [`"${escaped}"`];
+      }
     }
 
-    const units = QuotedOutput.#unitsOf(literal.slice(1, -1));
-    const lines = [];
-    let   text  = '"';
-    let   start = 0;
+    const logical  = content.split('\n');
+    const endsLine = (logical[logical.length - 1] === '');
+    const lines    = [];
+    let   count    = 3;
 
-    while (start < units.length) {
+    if (endsLine) {
+      logical.pop();
+    }
+
+    for (let i = 0; i < logical.length; i++) {
+      const isCut = !endsLine && (i === (logical.length - 1));
+
+      for (const piece of QuotedOutput.#piecesOf(logical[i], isCut, max)) {
+        const leading = QuotedOutput.#LEADING_QUOTES_REGEX.exec(piece);
+
+        if ((leading !== null) && (leading[1].length >= count)) {
+          count = leading[1].length + 1;
+        }
+
+        lines.push(QuotedOutput.#TERMINATOR_REGEX.test(piece)
+          ? `\\u{2d}${piece.slice(1)}`
+          : piece);
+      }
+    }
+
+    const quotes = '"'.repeat(count);
+
+    return [quotes, ...lines, quotes];
+  }
+
+  /**
+   * Splits one line of a string into the pieces that
+   * {@link QuotedOutput.expectationLines} writes it as, each a line of the
+   * expectation.
+   *
+   * @param {string} line The line, with no newline in it.
+   * @param {boolean} isCut Whether the string ends with this line and no
+   *   newline, so that a backslash ends its last piece too.
+   * @param {number} max The maximum length of a piece, counting its
+   *   backslash.
+   * @returns {Array<string>} The pieces.
+   */
+  static #piecesOf(line, isCut, max) {
+    const units  = QuotedOutput.#unitsOf(line);
+    const pieces = [];
+    let   start  = 0;
+    let   left   = 0;
+
+    for (const { text } of units) {
+      left += text.length;
+    }
+
+    for (;;) {
+      // Everything left is the last piece, if it fits.
+      if ((left + (isCut ? 1 : 0)) <= max) {
+        const rest = units.slice(start).map(({ text }) => text).join('');
+
+        pieces.push(isCut ? `${rest}\\` : rest);
+        return pieces;
+      }
+
+      // Grow a candidate piece, remembering the best split point that fits
+      // along with the backslash.
       let best = null;
-      let j    = start;
+      let text = '';
 
-      // Grow a candidate line, remembering the best split point that fits
-      // along with the continuation backslash.
-      while (j < units.length) {
+      for (let j = start; j < units.length; j++) {
         const { text: unit, sgrEnd } = units[j];
 
         if ((text.length + unit.length + 1) > max) {
@@ -122,7 +200,6 @@ export class QuotedOutput {
         }
 
         text += unit;
-        j++;
 
         let priority = 0;
 
@@ -133,69 +210,59 @@ export class QuotedOutput {
         }
 
         if ((best === null) || (priority >= best.priority)) {
-          best = { priority, next: j, text };
+          best = { priority, next: j + 1, text };
         }
       }
 
-      if ((j === units.length) && ((text.length + 1) <= max)) {
-        lines.push(`${text}"`);
-        return lines;
-      } else if (best === null) {
+      if (best === null) {
         throw new Error('An escape sequence does not fit on a line.');
       }
 
-      lines.push(`${best.text}\\`);
-      start = best.next;
-      text  = '';
+      pieces.push(`${best.text}\\`);
+      left  -= best.text.length;
+      start  = best.next;
     }
-
-    // Only reachable when the final unit ends exactly at the limit.
-    lines.push('"');
-    return lines;
   }
 
   /**
-   * Splits a literal's body into indivisible units: an escape sequence, or
-   * one code point, each noting whether it is the `m` that ends an SGR
-   * sequence.
+   * Splits a line of a string into indivisible units of its text as a
+   * multi-line string writes it: a code point as itself, or the escape for
+   * one that needs it (a backslash, a control character, an unpaired
+   * surrogate), each noting whether it is the `m` that ends an SGR sequence.
+   * A quote is itself.
    *
-   * @param {string} body The body, between the quotes.
+   * @param {string} line The line, with no newline in it.
    * @returns {Array<{ text: string, sgrEnd: boolean }>} The units.
    */
-  static #unitsOf(body) {
-    const chars  = [...body];
+  static #unitsOf(line) {
     const result = [];
     let   inSgr  = false;
+    let   wasEsc = false;
 
-    for (let i = 0; i < chars.length; i++) {
-      const ch = chars[i];
+    for (const ch of line) {
+      const code  = /** @type {number} */ (ch.codePointAt(0));
+      const isEsc = (code === 0x1b);
+      let   text  = ch;
+      let   isEnd = false;
 
-      if (ch === '\\') {
-        let end = i + 2;
+      if (QuotedOutput.#ESCAPES.has(ch)) {
+        text = /** @type {string} */ (QuotedOutput.#ESCAPES.get(ch));
+      } else if ((code < 0x20) || (code === 0x7f)
+          || ((code >= 0xd800) && (code <= 0xdfff))) {
+        text = `\\u{${code.toString(16)}}`;
+      }
 
-        if ((chars[i + 1] === 'u') && (chars[i + 2] === '{')) {
-          end = chars.indexOf('}', i) + 1;
-        }
-
-        const unit = chars.slice(i, end).join('');
-
-        result.push({ text: unit, sgrEnd: false });
-        i = end - 1;
-
-        if ((unit === '\\e') && (chars[end] === '[')) {
-          inSgr = true;
-        }
-      } else if (inSgr && (ch === '[')) {
-        result.push({ text: ch, sgrEnd: false });
+      if (wasEsc && (ch === '[')) {
+        inSgr = true;
       } else if (inSgr && /^[A-Za-z]$/.test(ch)) {
         inSgr = false;
-        result.push({ text: ch, sgrEnd: ch === 'm' });
-      } else {
-        if (inSgr && !/^[0-9;]$/.test(ch)) {
-          inSgr = false;
-        }
-        result.push({ text: ch, sgrEnd: false });
+        isEnd = (ch === 'm');
+      } else if (inSgr && !/^[0-9;]$/.test(ch)) {
+        inSgr = false;
       }
+
+      wasEsc = isEsc;
+      result.push({ text, sgrEnd: isEnd });
     }
 
     return result;

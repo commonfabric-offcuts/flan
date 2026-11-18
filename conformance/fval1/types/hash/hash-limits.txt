@@ -32,8 +32,10 @@ value-2.txt: values
 --
 
 $ fvi --write-format=compact < value-2.txt | quote
-"#base64[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:AA]\n"
+"""
+#base64[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaa:AA]
+"""
 --
 
 $ fvi 'value.tag.string.length' < value-2.txt
