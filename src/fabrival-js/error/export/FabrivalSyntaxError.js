@@ -314,8 +314,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static spreadInBracketForm(location) {
     return new FabrivalSyntaxError(
-      'A bracket form holds one expression, not a spread; write a spread'
-      + ' argument in a method call, `."op []"(...)`.', location);
+      'Cannot use a spread in a bracket form; write it in a method call,'
+      + ' `."op []"(...)`.', location);
   }
 
   /**
@@ -328,7 +328,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static formatPrefixInExpression(prefix, location) {
     return new FabrivalSyntaxError(
-      `Format prefix \`${prefix}\` is not allowed in an expression.`, location);
+      `Cannot use the format prefix \`${prefix}\` in an expression.`, location);
   }
 
   /**
@@ -390,7 +390,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static fval1HashTagOutsideSyntax(text, location) {
     return new FabrivalSyntaxError(
-      `Hash tag \`${text}\` is outside the FVAL1 tag syntax.`, location);
+      `Cannot use the hash tag \`${text}\` in FVAL1: it is not a valid tag.`,
+      location);
   }
 
   /**
@@ -404,7 +405,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static fval1QuantUnitOutsideSyntax(text, location) {
     return new FabrivalSyntaxError(
-      `Quant unit \`${text}\` is outside the FVAL1 tag syntax.`, location);
+      `Cannot use the quant unit \`${text}\` in FVAL1: it is not a valid tag.`,
+      location);
   }
 
   /**
@@ -419,7 +421,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static fval1InstanceTagOutsideSyntax(text, location) {
     return new FabrivalSyntaxError(
-      `Instance tag \`${text}\` is outside the FVAL1 type tag syntax.`,
+      `Cannot use the instance tag \`${text}\` in FVAL1: it is not a valid type tag.`,
       location);
   }
 
@@ -435,7 +437,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static identifierInstanceTag(text, location) {
     return new FabrivalSyntaxError(
-      `\`#${text}\` is not a form Flan has: for the instance tag \`${text}\`, write \`#"${text}"\`.`,
+      `The instance tag \`${text}\` must be quoted: write \`#"${text}"\`.`,
       location);
   }
 
@@ -484,7 +486,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static multiLineStringIndentation(location) {
     return new FabrivalSyntaxError(
-      'Cannot begin a line of a multi-line string without the indentation of its closing quotes.',
+      'A line of a multi-line string must match the indentation of its closing quotes.',
       location);
   }
 
@@ -562,7 +564,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static stringControlCharacter(codePoint, location) {
     return new FabrivalSyntaxError(
-      `Unescaped control character \`\\u{${codePoint.toString(16)}}\` in string.`,
+      `Control character \`\\u{${codePoint.toString(16)}}\` in a string must be escaped.`,
       location);
   }
 
@@ -636,7 +638,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @returns {FabrivalSyntaxError} The error.
    */
   static fvj1EmptyTag(location) {
-    return new FabrivalSyntaxError('Reserved key `/` names no tag.', location);
+    return new FabrivalSyntaxError('Reserved key `/` must name a tag.', location);
   }
 
   /**
@@ -666,7 +668,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @returns {FabrivalSyntaxError} The error.
    */
   static fvj1HoleOutsideArray(location) {
-    return new FabrivalSyntaxError('`/hole` is allowed only as an array element.', location);
+    return new FabrivalSyntaxError('`/hole` must be an array element.', location);
   }
 
   /**
@@ -679,7 +681,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static fvj1NotATypeTag(key, location) {
     return new FabrivalSyntaxError(
-      `Reserved key \`${key}\` is not a type tag.`, location);
+      `Reserved key \`${key}\` must be a type tag.`, location);
   }
 
   /**
@@ -914,7 +916,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static jsonNegativeZero(location) {
     return new FabrivalSyntaxError(
-      'Negative zero is written only as `SpecialNumber@1`.', location);
+      'Negative zero must be written as `SpecialNumber@1`.', location);
   }
 
   /**

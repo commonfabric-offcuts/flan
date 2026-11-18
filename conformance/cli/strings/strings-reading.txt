@@ -168,7 +168,7 @@ $ fvi --read-format=string --write-format=compact --read-value='a b' --read-valu
 $ fvi --read-format=string:whole-file --read-value=a
 --
 stderr:
-fvi: `--read-value` cannot be combined with `--read-format` variants.
+fvi: Cannot combine `--read-value` with `--read-format` variants.
 Try `fvi --help`.
 --
 exit 2

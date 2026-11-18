@@ -176,7 +176,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:10: Hash tag `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Cannot use the hash tag `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -187,7 +187,7 @@ reject-16.fval:
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:1:6: Hash tag `"fid1"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:6: Cannot use the hash tag `"fid1"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -198,7 +198,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:10: Hash tag `a.b` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Cannot use the hash tag `a.b` in FVAL1: it is not a valid tag.
 --
 exit 1
 

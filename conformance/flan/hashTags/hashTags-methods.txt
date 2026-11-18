@@ -34,7 +34,7 @@ exit 1
 $ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
-fvi: stdin:1:6: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:6: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -61,6 +61,6 @@ $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 $ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
-fvi: stdin:1:10: Hash tag `""` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Cannot use the hash tag `""` in FVAL1: it is not a valid tag.
 --
 exit 1

@@ -83,7 +83,7 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   (`epochDay`, `si.meter@1`, `com.example.Furlong@2`), as a hash's algorithm tag
   is. FVAL1 reads a `quant` only if its unit is in the tag syntax: any other
   unit, quoted or not, is a syntax error
-  (``Quant unit `<unit>` is outside the FVAL1 tag syntax.``).
+  (``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.``).
 * The value is exactly one number literal, an [`int`](int.md#fval1-syntax) or
   a [`float`](float.md#fval1-syntax), in any of the forms those types have:
   `0x2a`, `-1_000`, `.5`, `-0.0`, `nan`, and `-infinity` are all values. A
@@ -116,7 +116,7 @@ $ fvi <<<'#quant(1)'
 fvi: stdin:1:7: Unexpected token `(`; expected `[`.
 
 $ fvi <<<'#quant["a b": 1]'
-fvi: stdin:1:8: Quant unit `"a b"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 ```
 
 ## Canonical output syntax

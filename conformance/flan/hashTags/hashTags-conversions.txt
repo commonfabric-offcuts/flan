@@ -16,7 +16,7 @@ $ fvi --no-read --write-format=compact --load-from=source-1.flan
 $ fvi < source-1.flan
 --
 stderr:
-fvi: stdin:1:6: Hash tag `"sha256"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:6: Cannot use the hash tag `"sha256"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -31,6 +31,6 @@ $ fvi --no-read --write-format=simple-indented --load-from=source-2.flan
 $ fvi < source-2.flan
 --
 stderr:
-fvi: stdin:1:6: Hash tag `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:6: Cannot use the hash tag `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1

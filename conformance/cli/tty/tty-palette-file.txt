@@ -103,7 +103,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@- < one.fval
 --
 stderr:
-fvi: `--tty-color-palette` cannot be read from stdin.
+fvi: Cannot read `--tty-color-palette` from stdin.
 Try `fvi --help`.
 --
 exit 2

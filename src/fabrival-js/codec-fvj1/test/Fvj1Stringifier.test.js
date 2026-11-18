@@ -115,7 +115,7 @@ describe('Fvj1Stringifier.stringify()', () => {
   test('throws a runtime error writing an instance whose tag is a standard type', () => {
     const error = thrownBy(() => Fvj1Stringifier.stringify(Fval1Parser.parseOne('#Bytes@1("AQ")')));
     expect(error).toBeInstanceOf(FabrivalRuntimeError);
-    expect(error.message).toBe('Instance tag `Bytes@1` is an FVJ1 standard type.');
+    expect(error.message).toBe('Cannot write an instance tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.');
   });
 
   test.each`

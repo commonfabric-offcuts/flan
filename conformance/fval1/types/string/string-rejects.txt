@@ -97,7 +97,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:3: Unescaped control character `\u{1}` in string.
+fvi: stdin:1:3: Control character `\u{1}` in a string must be escaped.
 --
 exit 1
 
@@ -225,7 +225,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
+fvi: stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -239,7 +239,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:2:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
+fvi: stdin:2:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -252,7 +252,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:2:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
+fvi: stdin:2:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -266,7 +266,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
+fvi: stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -338,7 +338,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-fvi: stdin:3:1: Cannot begin a line of a multi-line string without the indentation of its closing quotes.
+fvi: stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -365,7 +365,7 @@ ab
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-fvi: stdin:2:2: Unescaped control character `\u{1}` in string.
+fvi: stdin:2:2: Control character `\u{1}` in a string must be escaped.
 --
 exit 1
 

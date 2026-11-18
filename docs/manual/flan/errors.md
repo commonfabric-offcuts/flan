@@ -239,8 +239,8 @@ Each of these is located at the start of the offending token.
   not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
-* `Unescaped control character `\u{<hex>}` in string.` -- An ASCII control
-  character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
+* `Control character `\u{<hex>}` in a string must be escaped.` -- An ASCII
+  control character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
   one of a line break, appearing raw inside a string literal. `<hex>` is
   the code point in minimal lower case hex. Located at the character.
 * `Cannot begin a line of a multi-line string with <count> quotes; the
@@ -304,15 +304,15 @@ Each of these is located at the start of the offending token.
   unit, whose
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
-* `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
-  an instance tag outside the
+* `Cannot use the instance tag `<tag>` in FVAL1: it is not a valid type tag.`
+  -- In FVAL1, an instance tag outside the
   [type tag syntax](../data-model/README.md#tags): any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
   with no version, such as `core.Globals`, which Flan reads too, or `widget`,
   which Flan reports as the next entry states. `<tag>` is as written, quotes included. A tag malformed
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
-* `` `#<word>` is not a form Flan has: for the instance tag `<word>`, write
-  `#"<word>"`. `` -- In Flan, a `#` followed by an identifier other than
+* ``The instance tag `<word>` must be quoted: write `#"<word>"`.`` -- In
+  Flan, a `#` followed by an identifier other than
   `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
   [`hash`](../data-model/hash.md) value in base64 and a
   [`quant`](../data-model/quant.md)), an unquoted tag of a single component
@@ -320,22 +320,23 @@ Each of these is located at the start of the offending token.
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such an instance tag is written
   quoted (see [`instance`](../data-model/instance.md#flan-syntax)). `<word>`
   is as written.
-* `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
-  hash's algorithm tag outside the
+* `Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.` -- The
+  same, for a hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
-* `Quant unit `<unit>` is outside the FVAL1 tag syntax.` -- The same, for a
+* `Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.` -- The
+  same, for a
   [`quant`](../data-model/quant.md#fval1-syntax)'s unit outside the tag
   syntax, such as `"x-y"` or `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
-* ``A bracket form holds one expression, not a spread; write a spread
-  argument in a method call, `."op []"(...)`.`` -- A `...` at the start of a
+* ``Cannot use a spread in a bracket form; write it in a method call,
+  `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
-* `Format prefix `<prefix>` is not allowed in an expression.` -- An
+* `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). `<prefix>` is as
   written, colon included. Located at the identifier.
@@ -399,15 +400,15 @@ The messages particular to FVJ1, on top of JSON's:
 
 * `` Expected the `fvj1:` prefix. `` -- The text does not begin with the prefix
   where an encoded value is required. Located where the value was required.
-* `` Negative zero is written only as `SpecialNumber@1`. `` -- A number literal
+* `` Negative zero must be written as `SpecialNumber@1`. `` -- A number literal
   whose value is negative zero. (Plain JSON reads `-0` as the float negative
   zero.)
-* `` Reserved key `/` names no tag. ``
-* `` Reserved key `<key>` is not a type tag. `` -- A key beginning with `/`
+* `` Reserved key `/` must name a tag. ``
+* `` Reserved key `<key>` must be a type tag. `` -- A key beginning with `/`
   whose remainder is not a type tag, such as `/widget` (with no version) or
   `/sys.Boop`, and which is not `/object`, `/quote`, or `/hole`.
 * `` Reserved key `<key>` must be the only key of its object. ``
-* `` `/hole` is allowed only as an array element. ``
+* `` `/hole` must be an array element. ``
 * `` `/hole` must be a positive integer. `` -- Located at the count.
 * `` `/object` must hold an object. `` -- Located at the state.
 * `` Bad state for `<tag>`: <reason> `` -- A standard type's state which the
@@ -517,10 +518,10 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
 * `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal.
-* `Index <index> is a hole.` -- An in-range array index at which the array has
-  a hole.
-* `Record keys are strings; got a key of type `<keyType>`.` -- A bracket form
-  on a record whose key is not a string.
+* `Cannot get index <index>: it is a hole.` -- An in-range array index at
+  which the array has a hole.
+* `Record key must be a `string`; got a value of type `<keyType>`.` -- A
+  bracket form on a record whose key is not a string.
 * `No such key: `<key>`.` -- A string key not present in the record.
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
   whose `<name>` is not a method the value's type has. (A method exists only
@@ -607,7 +608,8 @@ message has no `In <form>` context:
 * `` Cannot write a value of type `<type>` as FVJ1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
   as for FVAL1 above.
-* `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
+* ``Cannot write an instance tagged `<tag>` as FVJ1: the tag conflicts with
+  an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
   `Bytes@1`, `Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`),
   which read back as a value of that type rather than as an instance.

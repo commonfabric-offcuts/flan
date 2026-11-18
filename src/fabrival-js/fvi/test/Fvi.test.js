@@ -180,7 +180,7 @@ describe('--no-read', () => {
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--read-from` cannot be combined with `--no-read`.\n'
+      'fvi: Cannot combine `--read-from` with `--no-read`.\n'
       + 'Try `fvi --help`.\n');
   });
 
@@ -189,7 +189,7 @@ describe('--no-read', () => {
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--read-value` cannot be combined with `--no-read`.\n'
+      'fvi: Cannot combine `--read-value` with `--no-read`.\n'
       + 'Try `fvi --help`.\n');
   });
 
@@ -245,7 +245,7 @@ describe('--read-format', () => {
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--read-from` can only be repeated with the `multi` variant.\n'
+      'fvi: Cannot repeat `--read-from` without the `multi` variant.\n'
       + 'Try `fvi --help`.\n');
   });
 
@@ -255,7 +255,7 @@ describe('--read-format', () => {
 
       expect(result.status).toBe(2);
       expect(result.stderr).toBe(
-        'fvi: `--read-value` cannot be combined with `--read-format` variants.\n'
+        'fvi: Cannot combine `--read-value` with `--read-format` variants.\n'
         + 'Try `fvi --help`.\n');
     }
   });
@@ -544,7 +544,7 @@ describe('--tty-color-palette=@<path>', () => {
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      'fvi: `--tty-color-palette` cannot be read from stdin.\n'
+      'fvi: Cannot read `--tty-color-palette` from stdin.\n'
       + 'Try `fvi --help`.\n');
   });
 
@@ -701,7 +701,7 @@ describe('the output width', () => {
     expect(result).toStrictEqual({
       status: 2,
       stdout: '',
-      stderr: 'fvi: A `border` palette entry needs `--tty-width=<columns>` '
+      stderr: 'fvi: Cannot use a `border` palette entry without `--tty-width=<columns>` '
         + 'when the output is not a terminal.\n'
         + 'Try `fvi --help`.\n'
     });
@@ -751,7 +751,7 @@ describe('the output width', () => {
       const want = {
         status: 2,
         stdout: '',
-        stderr: 'fvi: `--tty-width=none` cannot be combined with a `border` '
+        stderr: 'fvi: Cannot combine `--tty-width=none` with a `border` '
           + 'palette entry.\nTry `fvi --help`.\n'
       };
 
@@ -1030,12 +1030,12 @@ describe('--load-from', () => {
     expect(run(['--no-read', '--load-from=missing.flan']))
       .toStrictEqual(usage('--load-from: missing.flan: Cannot open file.'));
     expect(run(['--no-read', '--load-from=-']))
-      .toStrictEqual(usage('`--load-from` cannot be read from stdin.'));
+      .toStrictEqual(usage('Cannot read `--load-from` from stdin.'));
     expect(run(['--no-read', '--load-from']))
       .toStrictEqual(usage('`--load-from` needs a path.'));
     expect(run(['--load-from=a.flan', '--load-from=b.flan'],
       { 'a.flan': 'it', 'b.flan': 'it' }))
-      .toStrictEqual(usage('`--load-from` cannot be repeated.'));
+      .toStrictEqual(usage('Cannot repeat `--load-from`.'));
   });
 });
 
@@ -1452,11 +1452,11 @@ describe('--write-to and --append-to', () => {
     expect(runWith(['--write-to']).events).toStrictEqual(usage('`--write-to` needs a path.'));
     expect(runWith(['--append-to']).events).toStrictEqual(usage('`--append-to` needs a path.'));
     expect(runWith(['--write-to=a', '--write-to=a']).events)
-      .toStrictEqual(usage('`--write-to` cannot be repeated.'));
+      .toStrictEqual(usage('Cannot repeat `--write-to`.'));
     expect(runWith(['--append-to=a', '--append-to=b']).events)
-      .toStrictEqual(usage('`--append-to` cannot be repeated.'));
+      .toStrictEqual(usage('Cannot repeat `--append-to`.'));
     expect(runWith(['--append-to=a', '--write-to=b']).events)
-      .toStrictEqual(usage('`--write-to` cannot be combined with `--append-to`.'));
+      .toStrictEqual(usage('Cannot combine `--write-to` with `--append-to`.'));
   });
 
   test('writes `--help` and `--version` to stdout, opening no file', () => {

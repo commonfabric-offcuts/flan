@@ -256,9 +256,9 @@ describe('getters', () => {
 
     expect(array['_model_op []'](int(2))).toBe(array.getOrNull(2));
     expect(() => array['_model_op []'](int(0)))
-      .toThrow(new FabrivalRuntimeError('Index 0 is a hole.'));
+      .toThrow(new FabrivalRuntimeError('Cannot get index 0: it is a hole.'));
     expect(() => array['_model_op []'](int(3)))
-      .toThrow(new FabrivalRuntimeError('Index 3 is a hole.'));
+      .toThrow(new FabrivalRuntimeError('Cannot get index 3: it is a hole.'));
     expect(() => array['_model_op []'](int(4))).toThrow(FabrivalRuntimeError);
     expect(array['_model_get length']().value).toBe(4n);
     expect(array['_model_get size']().value).toBe(1n);

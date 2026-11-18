@@ -47,21 +47,21 @@ exit 1
 $ fvi 'it[1]' < value.fval
 --
 stderr:
-fvi: stdin: In bracket form `[1]`: Record keys are strings; got a key of type `int`.
+fvi: stdin: In bracket form `[1]`: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[it["n"]]' < value.fval
 --
 stderr:
-fvi: stdin: In bracket form `[it["n"]]`: Record keys are strings; got a key of type `int`.
+fvi: stdin: In bracket form `[it["n"]]`: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[it["k"].type]' < value.fval
 --
 stderr:
-fvi: stdin: In bracket form `[it["k"].type]`: Record keys are strings; got a key of type `symbol`.
+fvi: stdin: In bracket form `[it["k"].type]`: Record key must be a `string`; got a value of type `symbol`.
 --
 exit 1
 

@@ -155,7 +155,7 @@ exit 2
 $ fvi --write-to=a.txt --write-to=b.txt < values.fval
 --
 stderr:
-fvi: `--write-to` cannot be repeated.
+fvi: Cannot repeat `--write-to`.
 Try `fvi --help`.
 --
 exit 2
@@ -163,7 +163,7 @@ exit 2
 $ fvi --append-to=a.txt --append-to=a.txt < values.fval
 --
 stderr:
-fvi: `--append-to` cannot be repeated.
+fvi: Cannot repeat `--append-to`.
 Try `fvi --help`.
 --
 exit 2
@@ -171,7 +171,7 @@ exit 2
 $ fvi --append-to=a.txt --write-to=b.txt < values.fval
 --
 stderr:
-fvi: `--write-to` cannot be combined with `--append-to`.
+fvi: Cannot combine `--write-to` with `--append-to`.
 Try `fvi --help`.
 --
 exit 2

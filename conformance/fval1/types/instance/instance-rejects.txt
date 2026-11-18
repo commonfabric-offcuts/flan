@@ -116,7 +116,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `a` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -127,7 +127,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `a` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -149,7 +149,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `a` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -171,7 +171,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `a` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 

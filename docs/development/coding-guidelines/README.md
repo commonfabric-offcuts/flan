@@ -227,13 +227,18 @@ defaulting to the JSON or JavaScript answer.
 A message states the problem in the manual's terms, and its form follows the
 kind of problem it reports:
 
-* **Something that is not allowed.** When the text or the program does
-  something it may not, the message says what cannot be done, beginning
-  with "Cannot": ``Cannot use `-` to end a multi-line string with no
-  lines.``, ``Cannot write a value of type `function` as FVAL1.``,
+* **Something done which may not be done.** The message says what cannot be
+  done, beginning with "Cannot": ``Cannot use `-` to end a multi-line string
+  with no lines.``, ``Cannot write a value of type `function` as FVAL1.``,
   ``Cannot call a value of type `int`.`` It names the act, and does not
   describe the offending text and leave the reader to work out what is wrong
   with it (not ``A multi-line string with no lines closes with `-`.``).
+* **Something not done which had to be done.** The message says what must be
+  so, with "must": `A line of a multi-line string must match the indentation
+  of its closing quotes.`, ``The instance tag `widget` must be quoted: write
+  `#"widget"`.`` Where the requirement is on a value's type or on a count,
+  it also says what it got: "<what> must be ...; got ...", or "... takes <n>
+  arguments; got <m>."
 * **Something other than what the reader was looking for,** at a point in
   the text: "Expected ...", "Unexpected ...", or "Unterminated ...", naming
   what was required or what was met.
@@ -243,12 +248,12 @@ kind of problem it reports:
   and the token.
 * **A size or a number past a limit or outside a range:** "<thing> too long"
   or "too large" with the limit, or "out of range".
-* **A value of the wrong type or count where one is required:** "<what> must
-  be ...; got ...", or "... takes <n> arguments; got <m>."
 
-A new message takes the form of its kind. Where a problem is a disallowed act
-and none of the other kinds states it more exactly, it is a "Cannot" message.
-The manual's [errors page](../../manual/flan/errors.md) holds the texts
+A new message takes the form of its kind. Many a problem can be said as
+either of the first two (a thing done wrongly is also the right thing not
+done): either serves, and the one which reads more naturally is the one to
+write. Where a problem is none of the last four kinds, it is one of the first
+two. The manual's [errors page](../../manual/flan/errors.md) holds the texts
 themselves and the conventions of their writing.
 
 ## Checks that exist for the sake of an error message

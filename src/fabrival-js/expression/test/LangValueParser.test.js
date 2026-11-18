@@ -163,7 +163,7 @@ describe('LangValueParser', () => {
     ${`#_${'_'.repeat(99)}`}  | ${'_'.repeat(100)}
   `('throws a syntax error for an unquoted instance tag that is an identifier: $text', ({ text, tag }) => {
     const message =
-      `1:2: \`#${tag}\` is not a form Flan has: for the instance tag \`${tag}\`, write \`#"${tag}"\`.`;
+      `1:2: The instance tag \`${tag}\` must be quoted: write \`#"${tag}"\`.`;
 
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);

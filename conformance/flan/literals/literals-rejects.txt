@@ -11,7 +11,7 @@ null
 $ fvi 'fval1: 1' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Format prefix `fval1:` is not allowed in an expression.
+fvi: Invalid expression: 1:1: Cannot use the format prefix `fval1:` in an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -19,7 +19,7 @@ exit 2
 $ fvi 'fval1:[1]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Format prefix `fval1:` is not allowed in an expression.
+fvi: Invalid expression: 1:1: Cannot use the format prefix `fval1:` in an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -27,7 +27,7 @@ exit 2
 $ fvi 'fval2: 1' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Format prefix `fval2:` is not allowed in an expression.
+fvi: Invalid expression: 1:1: Cannot use the format prefix `fval2:` in an expression.
 Try `fvi --help`.
 --
 exit 2

@@ -629,7 +629,7 @@ evaluated; 2 for a usage error.`;
           if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--write-to` needs a path.');
           } else if (writeTo !== null) {
-            FviRunner.#usageError(io, '`--write-to` cannot be repeated.');
+            FviRunner.#usageError(io, 'Cannot repeat `--write-to`.');
           }
           writeTo = value;
           break;
@@ -639,7 +639,7 @@ evaluated; 2 for a usage error.`;
           if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--append-to` needs a path.');
           } else if (appendTo !== null) {
-            FviRunner.#usageError(io, '`--append-to` cannot be repeated.');
+            FviRunner.#usageError(io, 'Cannot repeat `--append-to`.');
           }
           appendTo = value;
           break;
@@ -692,9 +692,9 @@ evaluated; 2 for a usage error.`;
           if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--load-from` needs a path.');
           } else if (loadFrom !== null) {
-            FviRunner.#usageError(io, '`--load-from` cannot be repeated.');
+            FviRunner.#usageError(io, 'Cannot repeat `--load-from`.');
           } else if (value === '-') {
-            FviRunner.#usageError(io, '`--load-from` cannot be read from stdin.');
+            FviRunner.#usageError(io, 'Cannot read `--load-from` from stdin.');
           }
           loadFrom = value;
           break;
@@ -766,9 +766,9 @@ evaluated; 2 for a usage error.`;
       // done from an expression.
       if (readFrom.length !== 0) {
         FviRunner.#usageError(io,
-          '`--read-from` cannot be combined with `--no-read`.');
+          'Cannot combine `--read-from` with `--no-read`.');
       } else if (values !== null) {
-        FviRunner.#usageError(io, '`--read-value` cannot be combined with `--no-read`.');
+        FviRunner.#usageError(io, 'Cannot combine `--read-value` with `--no-read`.');
       } else if ((expression === null) && (loadFrom === null)) {
         FviRunner.#usageError(io, '`--no-read` needs an expression.');
       }
@@ -776,22 +776,22 @@ evaluated; 2 for a usage error.`;
 
     if (values !== null) {
       if (readFrom.length !== 0) {
-        FviRunner.#usageError(io, '`--read-value` cannot be combined with `--read-from`.');
+        FviRunner.#usageError(io, 'Cannot combine `--read-value` with `--read-from`.');
       } else if (readFormat.hasVariants) {
         // The variants describe input, and `--read-value` reads none.
         FviRunner.#usageError(io,
-          '`--read-value` cannot be combined with `--read-format` variants.');
+          'Cannot combine `--read-value` with `--read-format` variants.');
       }
     }
 
     if ((writeTo !== null) && (appendTo !== null)) {
       FviRunner.#usageError(io,
-        '`--write-to` cannot be combined with `--append-to`.');
+        'Cannot combine `--write-to` with `--append-to`.');
     }
 
     if (readFormat.wholeFile && (readFrom.length > 1)) {
       FviRunner.#usageError(io,
-        '`--read-from` can only be repeated with the `multi` variant.');
+        'Cannot repeat `--read-from` without the `multi` variant.');
     }
 
     // The check is on what the options give, whichever mode's palette ends up
@@ -801,7 +801,7 @@ evaluated; 2 for a usage error.`;
           return colorPalette.forMode(mode)?.has(SpanKind.BORDER.name) ?? false;
         })) {
       FviRunner.#usageError(io,
-        '`--tty-width=none` cannot be combined with a `border` palette entry.');
+        'Cannot combine `--tty-width=none` with a `border` palette entry.');
     }
 
     // Every option has now been checked; read the program file.
@@ -870,7 +870,7 @@ evaluated; 2 for a usage error.`;
     // checked with the options.
     if ((width === AnsiRenderer.UNLIMITED_WIDTH)
         && palette.has(SpanKind.BORDER.name)) {
-      FviRunner.#usageError(io, 'A `border` palette entry needs '
+      FviRunner.#usageError(io, 'Cannot use a `border` palette entry without '
         + '`--tty-width=<columns>` when the output is not a terminal.');
     }
 
@@ -918,7 +918,7 @@ evaluated; 2 for a usage error.`;
 
     if (path === '-') {
       return FviRunner.#usageError(io,
-        '`--tty-color-palette` cannot be read from stdin.');
+        'Cannot read `--tty-color-palette` from stdin.');
     }
 
     try {

@@ -32,7 +32,7 @@ $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 $ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
-fvi: stdin:1:2: Instance tag `"Abc"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `"Abc"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -59,7 +59,7 @@ $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 $ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
-fvi: stdin:1:2: Instance tag `""` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -88,6 +88,6 @@ null
 $ fvi --read-format=fval1:whole-file < value-3.flan
 --
 stderr:
-fvi: stdin:1:2: Instance tag `"widget"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `"widget"` in FVAL1: it is not a valid type tag.
 --
 exit 1

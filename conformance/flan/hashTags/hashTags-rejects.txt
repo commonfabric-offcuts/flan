@@ -19,7 +19,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
-fvi: stdin:1:10: Hash tag `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Cannot use the hash tag `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -38,7 +38,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-2.flan
 --
 stderr:
-fvi: stdin:1:6: Hash tag `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:6: Cannot use the hash tag `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -59,7 +59,7 @@ exit 2
 $ fvi --no-read '#Base64[AQID]'
 --
 stderr:
-fvi: Invalid expression: 1:2: `#Base64` is not a form Flan has: for the instance tag `Base64`, write `#"Base64"`.
+fvi: Invalid expression: 1:2: The instance tag `Base64` must be quoted: write `#"Base64"`.
 Try `fvi --help`.
 --
 exit 2
@@ -67,7 +67,7 @@ exit 2
 $ fvi --no-read '#base64s(1)'
 --
 stderr:
-fvi: Invalid expression: 1:2: `#base64s` is not a form Flan has: for the instance tag `base64s`, write `#"base64s"`.
+fvi: Invalid expression: 1:2: The instance tag `base64s` must be quoted: write `#"base64s"`.
 Try `fvi --help`.
 --
 exit 2

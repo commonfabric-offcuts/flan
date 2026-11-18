@@ -34,8 +34,8 @@ and `#0x[fid1:010203]` in hex. The base and the digits follow the rules of a
 * The algorithm tag is in the [tag syntax](README.md#tags), written unquoted
   (`fid1`, `sha256`, `com.example.digest@2`). FVAL1 reads a hash only if its
   tag is in the tag syntax: any other tag, quoted or not, is a syntax error
-  (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``), as for an
-  [`instance`](instance.md).
+  (``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.``), as
+  for an [`instance`](instance.md).
 * Whitespace and comments may come between the `[` and the tag, and between
   the tag and the `:`, as between a [`record`](record.md)'s key and its `:`:
   `#base64[fid1:AQID]` and `#base64 [ fid1 : AQID ]` are the same.
@@ -63,7 +63,7 @@ Examples:
 
 ```
 $ fvi <<<'#base64["abc def": AA]'
-fvi: stdin:1:9: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 ```
 
 ## Canonical output syntax

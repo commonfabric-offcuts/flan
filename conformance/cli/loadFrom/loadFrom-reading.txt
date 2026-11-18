@@ -99,7 +99,7 @@ exit 2
 $ fvi --load-from=- < value.fval
 --
 stderr:
-fvi: `--load-from` cannot be read from stdin.
+fvi: Cannot read `--load-from` from stdin.
 Try `fvi --help`.
 --
 exit 2
@@ -123,7 +123,7 @@ exit 2
 $ fvi --load-from=prog.flan --load-from=literal.flan < value.fval
 --
 stderr:
-fvi: `--load-from` cannot be repeated.
+fvi: Cannot repeat `--load-from`.
 Try `fvi --help`.
 --
 exit 2

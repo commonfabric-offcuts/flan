@@ -692,8 +692,8 @@ as stdout is, and is written out before each read of input and before
 anything is written to stderr, whatever it is.
 
 Each option may be given once, and the two cannot be combined: either is a
-usage error, ``fvi: `--write-to` cannot be repeated.`` or ``fvi: `--write-to`
-cannot be combined with `--append-to`.``
+usage error, ``fvi: Cannot repeat `--write-to`.`` or ``fvi: Cannot combine
+`--write-to` with `--append-to`.``
 
 ```
 $ fvi --write-format=compact --write-to=out.txt --read-value='[1, 2]'

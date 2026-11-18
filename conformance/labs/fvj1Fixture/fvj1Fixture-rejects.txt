@@ -15,7 +15,7 @@ fvj1:-0
 $ fvi --read-format=fvj1:whole-file < reject-1.fvj1
 --
 stderr:
-fvi: stdin:1:6: Negative zero is written only as `SpecialNumber@1`.
+fvi: stdin:1:6: Negative zero must be written as `SpecialNumber@1`.
 --
 exit 1
 
@@ -406,7 +406,7 @@ fvj1:{"/By-tes@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-26.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/By-tes@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/By-tes@1` must be a type tag.
 --
 exit 1
 
@@ -421,7 +421,7 @@ fvj1:{"/Bytes@0":1}
 $ fvi --read-format=fvj1:whole-file < reject-27.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@0` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Bytes@0` must be a type tag.
 --
 exit 1
 
@@ -436,7 +436,7 @@ fvj1:{"/Bytes@01":1}
 $ fvi --read-format=fvj1:whole-file < reject-28.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@01` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Bytes@01` must be a type tag.
 --
 exit 1
 
@@ -451,7 +451,7 @@ fvj1:{"/Bytes@1.0":1}
 $ fvi --read-format=fvj1:whole-file < reject-29.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@1.0` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Bytes@1.0` must be a type tag.
 --
 exit 1
 
@@ -466,7 +466,7 @@ fvj1:{"/Bytes@":1}
 $ fvi --read-format=fvj1:whole-file < reject-30.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Bytes@` must be a type tag.
 --
 exit 1
 
@@ -481,7 +481,7 @@ fvj1:{"/ Bytes@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-31.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/ Bytes@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/ Bytes@1` must be a type tag.
 --
 exit 1
 
@@ -496,7 +496,7 @@ fvj1:{"/Bytes@1\n":1}
 $ fvi --read-format=fvj1:whole-file < reject-32.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@1\n` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Bytes@1\n` must be a type tag.
 --
 exit 1
 
@@ -511,7 +511,7 @@ fvj1:{"/1Bytes@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-33.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/1Bytes@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/1Bytes@1` must be a type tag.
 --
 exit 1
 
@@ -526,7 +526,7 @@ fvj1:{"/sys..Boop@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-34.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys..Boop@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/sys..Boop@1` must be a type tag.
 --
 exit 1
 
@@ -541,7 +541,7 @@ fvj1:{"/.Boop@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-35.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/.Boop@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/.Boop@1` must be a type tag.
 --
 exit 1
 
@@ -556,7 +556,7 @@ fvj1:{"/sys.Boop.@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-36.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys.Boop.@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/sys.Boop.@1` must be a type tag.
 --
 exit 1
 
@@ -571,7 +571,7 @@ fvj1:{"/sys$x.Boop@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-37.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys$x.Boop@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/sys$x.Boop@1` must be a type tag.
 --
 exit 1
 
@@ -586,7 +586,7 @@ fvj1:{"/sys.Boop":1}
 $ fvi --read-format=fvj1:whole-file < reject-38.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys.Boop` is not a type tag.
+fvi: stdin:1:7: Reserved key `/sys.Boop` must be a type tag.
 --
 exit 1
 
@@ -601,7 +601,7 @@ fvj1:{"/core.Globals":1}
 $ fvi --read-format=fvj1:whole-file < reject-39.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/core.Globals` is not a type tag.
+fvi: stdin:1:7: Reserved key `/core.Globals` must be a type tag.
 --
 exit 1
 
@@ -616,7 +616,7 @@ fvj1:{"/sys.Boop@01":1}
 $ fvi --read-format=fvj1:whole-file < reject-40.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys.Boop@01` is not a type tag.
+fvi: stdin:1:7: Reserved key `/sys.Boop@01` must be a type tag.
 --
 exit 1
 
@@ -632,7 +632,7 @@ fvj1:{"/a.b.c.d.e.f.g.h.i.j.k@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-41.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/a.b.c.d.e.f.g.h.i.j.k@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/a.b.c.d.e.f.g.h.i.j.k@1` must be a type tag.
 --
 exit 1
 
@@ -648,7 +648,7 @@ fvj1:{"/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
 $ fvi --read-format=fvj1:whole-file < reject-42.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1` must be a type tag.
 --
 exit 1
 
@@ -664,7 +664,7 @@ fvj1:{"/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
 $ fvi --read-format=fvj1:whole-file < reject-43.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1` must be a type tag.
 --
 exit 1
 
@@ -680,7 +680,7 @@ fvj1:{"/Abc@12345678901":1}
 $ fvi --read-format=fvj1:whole-file < reject-44.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Abc@12345678901` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Abc@12345678901` must be a type tag.
 --
 exit 1
 
@@ -696,7 +696,7 @@ fvj1:{"/Bytes":1}
 $ fvi --read-format=fvj1:whole-file < reject-45.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes` is not a type tag.
+fvi: stdin:1:7: Reserved key `/Bytes` must be a type tag.
 --
 exit 1
 
@@ -712,7 +712,7 @@ fvj1:{"/widget":1}
 $ fvi --read-format=fvj1:whole-file < reject-46.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/widget` is not a type tag.
+fvi: stdin:1:7: Reserved key `/widget` must be a type tag.
 --
 exit 1
 
@@ -728,7 +728,7 @@ fvj1:{"/fid1":1}
 $ fvi --read-format=fvj1:whole-file < reject-47.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/fid1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/fid1` must be a type tag.
 --
 exit 1
 
@@ -744,7 +744,7 @@ fvj1:{"/my_hash":1}
 $ fvi --read-format=fvj1:whole-file < reject-48.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/my_hash` is not a type tag.
+fvi: stdin:1:7: Reserved key `/my_hash` must be a type tag.
 --
 exit 1
 
@@ -759,7 +759,7 @@ fvj1:{"/":1}
 $ fvi --read-format=fvj1:whole-file < reject-49.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/` names no tag.
+fvi: stdin:1:7: Reserved key `/` must name a tag.
 --
 exit 1
 
@@ -805,7 +805,7 @@ fvj1:{"/hole":1}
 $ fvi --read-format=fvj1:whole-file < reject-52.fvj1
 --
 stderr:
-fvi: stdin:1:7: `/hole` is allowed only as an array element.
+fvi: stdin:1:7: `/hole` must be an array element.
 --
 exit 1
 
@@ -1165,7 +1165,7 @@ fvj1:{"/Link@1":{"/x":1}}
 $ fvi --read-format=fvj1:whole-file < reject-75.fvj1
 --
 stderr:
-fvi: stdin:1:18: Reserved key `/x` is not a type tag.
+fvi: stdin:1:18: Reserved key `/x` must be a type tag.
 --
 exit 1
 
@@ -1356,7 +1356,7 @@ fvj1:{"/EpochNsec":"AA"}
 $ fvi --read-format=fvj1:whole-file < reject-87.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/EpochNsec` is not a type tag.
+fvi: stdin:1:7: Reserved key `/EpochNsec` must be a type tag.
 --
 exit 1
 

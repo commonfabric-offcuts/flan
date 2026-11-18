@@ -27,7 +27,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @returns {FabrivalRuntimeError} The error.
    */
   static indexIsHole(index) {
-    return new FabrivalRuntimeError(`Index ${index} is a hole.`);
+    return new FabrivalRuntimeError(`Cannot get index ${index}: it is a hole.`);
   }
 
   /**
@@ -195,7 +195,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static fvj1TagIsStandardType(tag) {
     return new FabrivalRuntimeError(
-      `Instance tag \`${tag}\` is an FVJ1 standard type.`);
+      `Cannot write an instance tagged \`${tag}\` as FVJ1: the tag conflicts`
+        + ' with an FVJ1 standard type.');
   }
 
   /**
@@ -459,7 +460,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @returns {FabrivalRuntimeError} The error.
    */
   static recordKeyNotString(keyTypeName) {
-    return new FabrivalRuntimeError(`Record keys are strings; got a key of type \`${keyTypeName}\`.`);
+    return new FabrivalRuntimeError(`Record key must be a \`string\`; got a value of type \`${keyTypeName}\`.`);
   }
 
   /**

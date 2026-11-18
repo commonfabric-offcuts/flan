@@ -163,7 +163,7 @@ fvj1:-0.0
 $ fvi --read-format=fvj1:whole-file < reject-15.fvj1
 --
 stderr:
-fvi: stdin:1:6: Negative zero is written only as `SpecialNumber@1`.
+fvi: stdin:1:6: Negative zero must be written as `SpecialNumber@1`.
 --
 exit 1
 

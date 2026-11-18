@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact '#"a.b@1"(8).tag'
 $ fvi < source-1.flan
 --
 stderr:
-fvi: stdin:1:28: Instance tag `"a.b@1"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:28: Cannot use the instance tag `"a.b@1"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=source-2.flan
 $ fvi < source-2.flan
 --
 stderr:
-fvi: stdin:1:4: Instance tag `"Foo"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:4: Cannot use the instance tag `"Foo"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -91,6 +91,6 @@ $ fvi --no-read --write-format=compact '#a.b(1).tag; #a.b.c [1].payload'
 $ fvi < source-4.flan
 --
 stderr:
-fvi: stdin:1:4: Instance tag `a.b` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:4: Cannot use the instance tag `a.b` in FVAL1: it is not a valid type tag.
 --
 exit 1

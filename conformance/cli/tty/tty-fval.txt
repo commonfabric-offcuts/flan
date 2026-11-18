@@ -1014,7 +1014,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=none \
   --tty-color-palette=@border-white.fval < a-list.fval
 --
 stderr:
-fvi: `--tty-width=none` cannot be combined with a `border` palette entry.
+fvi: Cannot combine `--tty-width=none` with a `border` palette entry.
 Try `fvi --help`.
 --
 exit 2
@@ -1023,7 +1023,7 @@ $ fvi --write-format=compact --tty-color=off --tty-width=none \
   '--tty-color-palette={ dark: { border: {} } }' < a-list.fval
 --
 stderr:
-fvi: `--tty-width=none` cannot be combined with a `border` palette entry.
+fvi: Cannot combine `--tty-width=none` with a `border` palette entry.
 Try `fvi --help`.
 --
 exit 2
@@ -1096,7 +1096,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@border-white.fval < a-list.fval
 --
 stderr:
-fvi: A `border` palette entry needs `--tty-width=<columns>` when the output is not a terminal.
+fvi: Cannot use a `border` palette entry without `--tty-width=<columns>` when the output is not a terminal.
 Try `fvi --help`.
 --
 exit 2

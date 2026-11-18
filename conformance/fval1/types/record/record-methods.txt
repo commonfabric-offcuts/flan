@@ -83,21 +83,21 @@ $ fvi --write-format=compact 'it.type; it.size; it["1"]; it["a"]' \
 $ fvi 'it[1]' < value-3.fval
 --
 stderr:
-fvi: stdin: In bracket form `[1]`: Record keys are strings; got a key of type `int`.
+fvi: stdin: In bracket form `[1]`: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-3.fval
 --
 stderr:
-fvi: stdin: In bracket form `[0]`: Record keys are strings; got a key of type `int`.
+fvi: stdin: In bracket form `[0]`: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[-1]' < value-3.fval
 --
 stderr:
-fvi: stdin: In bracket form `[-1]`: Record keys are strings; got a key of type `int`.
+fvi: stdin: In bracket form `[-1]`: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 

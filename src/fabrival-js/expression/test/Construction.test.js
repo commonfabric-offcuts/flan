@@ -407,7 +407,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[void * x y]'}       | ${'1:11: Unexpected token `y`; expected `[`, `.`, `(`, `,`, or `]`.'}
     ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
     ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
-    ${'#x [1]'}             | ${'1:2: `#x` is not a form Flan has: for the instance tag `x`, write `#"x"`.'}
+    ${'#x [1]'}             | ${'1:2: The instance tag `x` must be quoted: write `#"x"`.'}
     ${'[x.f(y)]'}           | ${null}
     ${'[x.f(y z)]'}         | ${'1:8: Unexpected token `z`; expected `[`, `.`, `(`, `,`, or `)`.'}
     ${'[x[y,]]'}            | ${'1:5: Unexpected token `,`; expected `[`, `.`, `(`, or `]`.'}
@@ -554,7 +554,7 @@ describe('spread entries', () => {
     ${'[1 ...a]'}           | ${'1:4: Unexpected token `...`; expected `[`, `.`, `(`, `,`, or `]`.'}
     ${'{ a: ...r }'}        | ${'1:6: Unexpected token `...`; expected a value.'}
     ${'{ ...r : 1 }'}       | ${'1:8: Unexpected token `:`; expected `[`, `.`, `(`, `,`, or `}`.'}
-    ${'{ ...r: 1 }'}        | ${'1:6: Format prefix `r:` is not allowed in an expression.'}
+    ${'{ ...r: 1 }'}        | ${'1:6: Cannot use the format prefix `r:` in an expression.'}
     ${'{ (...r): 1 }'}      | ${'1:4: Unexpected token `...`; expected a variable or a literal.'}
     ${'[void * ...a]'}      | ${'1:9: Unexpected token `...`; expected a number.'}
     ${'#Abc@1(...a)'}       | ${'1:8: Unexpected token `...`; expected a variable or a literal.'}
@@ -567,7 +567,7 @@ describe('spread entries', () => {
     ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected a variable or a literal.'}
     ${'a.f(...b)'}          | ${null}
     ${'a.f(1, ...b)'}       | ${null}
-    ${'a[...b]'}            | ${'1:3: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.'}
+    ${'a[...b]'}            | ${'1:3: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...`; expected `[`, `.`, `(`, or end of expression.'}
     ${'[...value]'}         | ${null}
     ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
@@ -665,7 +665,7 @@ describe('spread entries', () => {
 
     test('a hole stays a hole: reading it is the error a hole is', () => {
       expect(() => run('[0, ...a][2]', bindings))
-        .toThrow('In bracket form `[2]`: Index 2 is a hole.');
+        .toThrow('In bracket form `[2]`: Cannot get index 2: it is a hole.');
     });
 
     test('`[...x]` equals `x`', () => {
@@ -702,10 +702,10 @@ describe('spread entries', () => {
     ${'{ ...undefined }'}                    | ${'In record spread `...undefined`: Record spread must be a value of type `record`; got `undefined`.'}
     ${'{ ..."x" }'}                          | ${'In record spread `..."x"`: Record spread must be a value of type `record`; got `string`.'}
     ${'[...q]'}                              | ${'In array spread `...q`: Unbound variable: `q`.'}
-    ${'[...a[1]]'}                           | ${'In array spread `...a[1]`: In bracket form `[1]`: Index 1 is a hole.'}
+    ${'[...a[1]]'}                           | ${'In array spread `...a[1]`: In bracket form `[1]`: Cannot get index 1: it is a hole.'}
     ${'{ ...r["x"] }'}                       | ${'In record spread `...r["x"]`: In bracket form `["x"]`: No such key: `x`.'}
     ${'{ ...v["items"][0].type }'}           | ${'In record spread `...v["items"][0].type`: Record spread must be a value of type `record`; got `symbol`.'}
-    ${'[...[(a[1])]]'}                       | ${'In array spread `...[(a[1])]`: In array element `(a[1])`: In bracket form `[1]`: Index 1 is a hole.'}
+    ${'[...[(a[1])]]'}                       | ${'In array spread `...[(a[1])]`: In array element `(a[1])`: In bracket form `[1]`: Cannot get index 1: it is a hole.'}
     ${'[[...r]]'}                            | ${'In array spread `...r`: Array spread must be a value of type `array`; got `record`.'}
     ${'{ x: (1 .x), ...a }'}                 | ${'In record value `(1 .x)`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
     ${'{ ...a, x: (1 .x) }'}                 | ${'In record spread `...a`: Record spread must be a value of type `record`; got `array`.'}

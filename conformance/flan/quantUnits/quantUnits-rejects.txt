@@ -20,7 +20,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
-fvi: stdin:1:9: Quant unit `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:9: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -145,7 +145,7 @@ $ fvi --no-read --load-from=accept-1.flan
 $ fvi --no-read '#Quant[x: 1]'
 --
 stderr:
-fvi: Invalid expression: 1:2: `#Quant` is not a form Flan has: for the instance tag `Quant`, write `#"Quant"`.
+fvi: Invalid expression: 1:2: The instance tag `Quant` must be quoted: write `#"Quant"`.
 Try `fvi --help`.
 --
 exit 2
@@ -153,7 +153,7 @@ exit 2
 $ fvi --no-read '#quants(1)'
 --
 stderr:
-fvi: Invalid expression: 1:2: `#quants` is not a form Flan has: for the instance tag `quants`, write `#"quants"`.
+fvi: Invalid expression: 1:2: The instance tag `quants` must be quoted: write `#"quants"`.
 Try `fvi --help`.
 --
 exit 2

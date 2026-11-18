@@ -10,7 +10,7 @@ fvj1:{"/1_@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-1.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/1_@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/1_@1` must be a type tag.
 --
 exit 1
 
@@ -21,7 +21,7 @@ fvj1:{"/sys$x.Boop@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-2.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys$x.Boop@1` is not a type tag.
+fvi: stdin:1:7: Reserved key `/sys$x.Boop@1` must be a type tag.
 --
 exit 1
 
@@ -32,7 +32,7 @@ fvj1:{"/_.x":1}
 $ fvi --read-format=fvj1:whole-file < reject-3.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/_.x` is not a type tag.
+fvi: stdin:1:7: Reserved key `/_.x` must be a type tag.
 --
 exit 1
 

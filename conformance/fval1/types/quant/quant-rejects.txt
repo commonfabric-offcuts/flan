@@ -210,7 +210,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:1:8: Quant unit `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:8: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -221,7 +221,7 @@ reject-20.fval:
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:8: Quant unit `"a b"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -232,7 +232,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:8: Quant unit `a.b` is outside the FVAL1 tag syntax.
+fvi: stdin:1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -342,7 +342,7 @@ reject-31.fval:
 $ fvi --read-format=fval1:whole-file < reject-31.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `Quant` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `Quant` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -353,7 +353,7 @@ reject-32.fval:
 $ fvi --read-format=fval1:whole-file < reject-32.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `QUANT` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `QUANT` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -364,6 +364,6 @@ reject-33.fval:
 $ fvi --read-format=fval1:whole-file < reject-33.fval
 --
 stderr:
-fvi: stdin:1:2: Instance tag `quant.x` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `quant.x` in FVAL1: it is not a valid type tag.
 --
 exit 1

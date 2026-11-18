@@ -50,9 +50,9 @@ describe('parse()', () => {
     text          | message
     ${''}         | ${'1:1: Expected a variable or a literal.'}
     ${';'}        | ${'1:1: Unexpected token `;`; expected a variable or a literal.'}
-    ${'fval1: 1'} | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
-    ${'fval1:1'}  | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
-    ${'fval2: 1'} | ${'1:1: Format prefix `fval2:` is not allowed in an expression.'}
+    ${'fval1: 1'} | ${'1:1: Cannot use the format prefix `fval1:` in an expression.'}
+    ${'fval1:1'}  | ${'1:1: Cannot use the format prefix `fval1:` in an expression.'}
+    ${'fval2: 1'} | ${'1:1: Cannot use the format prefix `fval2:` in an expression.'}
     ${'[a@b]'}    | ${'1:2: Not an identifier: `a@b`.'}
     ${'[Tag@1]'}  | ${'1:2: Not an identifier: `Tag@1`.'}
     ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
@@ -555,8 +555,8 @@ describe('method calls', () => {
     ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected a variable or a literal.'}
     ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `[`, `.`, `(`, `,`, or `)`.'}
     ${'value.f(...a'}     | ${'1:13: Expected `[`, `.`, `(`, `,`, or `)`.'}
-    ${'value[...a]'}      | ${'1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.'}
-    ${'value[ ... a]'}    | ${'1:8: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.'}
+    ${'value[...a]'}      | ${'1:7: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
+    ${'value[ ... a]'}    | ${'1:8: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
     ${'value.f(a.)'}      | ${'1:11: Unexpected token `)`; expected an identifier or a string.'}
     ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
     ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, `(`, or end of expression.'}
@@ -989,10 +989,10 @@ describe('arguments and keys', () => {
     ${'arr[1.5]'}   | ${'In bracket form `[1.5]`: Index must be an `int`; got a value of type `float`.'}
     ${'arr[null]'}  | ${'In bracket form `[null]`: Index must be an `int`; got a value of type `null`.'}
     ${'arr[s]'}     | ${'In bracket form `[s]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'r[1]'}       | ${'In bracket form `[1]`: Record keys are strings; got a key of type `int`.'}
-    ${'r[i]'}       | ${'In bracket form `[i]`: Record keys are strings; got a key of type `int`.'}
-    ${'r[[k]]'}     | ${'In bracket form `[[k]]`: Record keys are strings; got a key of type `array`.'}
-    ${'r[k.type]'}  | ${'In bracket form `[k.type]`: Record keys are strings; got a key of type `symbol`.'}
+    ${'r[1]'}       | ${'In bracket form `[1]`: Record key must be a `string`; got a value of type `int`.'}
+    ${'r[i]'}       | ${'In bracket form `[i]`: Record key must be a `string`; got a value of type `int`.'}
+    ${'r[[k]]'}     | ${'In bracket form `[[k]]`: Record key must be a `string`; got a value of type `array`.'}
+    ${'r[k.type]'}  | ${'In bracket form `[k.type]`: Record key must be a `string`; got a value of type `symbol`.'}
     ${'arr[i.type]'} | ${'In bracket form `[i.type]`: Index must be an `int`; got a value of type `symbol`.'}
   `('a key of the wrong type is a runtime error, literal or computed: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FabrivalRuntimeError);

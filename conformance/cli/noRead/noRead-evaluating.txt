@@ -74,7 +74,7 @@ exit 2
 $ fvi --no-read --read-from=x 1
 --
 stderr:
-fvi: `--read-from` cannot be combined with `--no-read`.
+fvi: Cannot combine `--read-from` with `--no-read`.
 Try `fvi --help`.
 --
 exit 2
@@ -82,7 +82,7 @@ exit 2
 $ fvi --no-read --read-value=1 1
 --
 stderr:
-fvi: `--read-value` cannot be combined with `--no-read`.
+fvi: Cannot combine `--read-value` with `--no-read`.
 Try `fvi --help`.
 --
 exit 2

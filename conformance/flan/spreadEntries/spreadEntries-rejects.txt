@@ -211,7 +211,7 @@ exit 2
 $ fvi 'it[...it]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:4: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.
+fvi: Invalid expression: 1:4: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.
 Try `fvi --help`.
 --
 exit 2

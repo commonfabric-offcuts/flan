@@ -116,12 +116,12 @@ describe('Fvj1Parser.parseOne()', () => {
   test.each`
     text                                       | message
     ${'42'}                                    | ${'1:1: Expected the `fvj1:` prefix.'}
-    ${'fvj1:-0'}                               | ${'1:6: Negative zero is written only as `SpecialNumber@1`.'}
+    ${'fvj1:-0'}                               | ${'1:6: Negative zero must be written as `SpecialNumber@1`.'}
     ${'fvj1:1e400'}                            | ${'1:6: Number out of range: `1e400`.'}
     ${'fvj1:{"a":1,"a":2}'}                    | ${'1:13: Duplicate key: `a`.'}
-    ${'fvj1:{"/":1}'}                          | ${'1:7: Reserved key `/` names no tag.'}
-    ${'fvj1:{"/Bytes@1\\n":1}'}                | ${'1:7: Reserved key `/Bytes@1\\n` is not a type tag.'}
-    ${'fvj1:{"/hole":1}'}                      | ${'1:7: `/hole` is allowed only as an array element.'}
+    ${'fvj1:{"/":1}'}                          | ${'1:7: Reserved key `/` must name a tag.'}
+    ${'fvj1:{"/Bytes@1\\n":1}'}                | ${'1:7: Reserved key `/Bytes@1\\n` must be a type tag.'}
+    ${'fvj1:{"/hole":1}'}                      | ${'1:7: `/hole` must be an array element.'}
     ${'fvj1:[{"/hole":0}]'}                    | ${'1:16: `/hole` must be a positive integer.'}
     ${'fvj1:[{"/hole":4294967296}]'}           | ${'1:16: Array too long: more than 4294967295 elements.'}
     ${'fvj1:[1,{"/hole":4294967295}]'}         | ${'1:18: Array too long: more than 4294967295 elements.'}
@@ -140,14 +140,14 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Bytes@1":"AQ I"}'}              | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.'}
     ${'fvj1:{"/Bytes@1":"AR"}'}                | ${'1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.'}
     ${'fvj1:[{"/hole":-1}]'}                   | ${'1:16: `/hole` must be a positive integer.'}
-    ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` is not a type tag.'}
-    ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` is not a type tag.'}
-    ${'fvj1:{"/widget":1}'}                    | ${'1:7: Reserved key `/widget` is not a type tag.'}
-    ${'fvj1:{"/fid1":1}'}                      | ${'1:7: Reserved key `/fid1` is not a type tag.'}
-    ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` is not a type tag.'}
-    ${'fvj1:{"/sys$x.Boop@1":1}'}              | ${'1:7: Reserved key `/sys$x.Boop@1` is not a type tag.'}
-    ${'fvj1:{"/1_@1":1}'}                      | ${'1:7: Reserved key `/1_@1` is not a type tag.'}
-    ${'fvj1:{"/_.x":1}'}                       | ${'1:7: Reserved key `/_.x` is not a type tag.'}
+    ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` must be a type tag.'}
+    ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` must be a type tag.'}
+    ${'fvj1:{"/widget":1}'}                    | ${'1:7: Reserved key `/widget` must be a type tag.'}
+    ${'fvj1:{"/fid1":1}'}                      | ${'1:7: Reserved key `/fid1` must be a type tag.'}
+    ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` must be a type tag.'}
+    ${'fvj1:{"/sys$x.Boop@1":1}'}              | ${'1:7: Reserved key `/sys$x.Boop@1` must be a type tag.'}
+    ${'fvj1:{"/1_@1":1}'}                      | ${'1:7: Reserved key `/1_@1` must be a type tag.'}
+    ${'fvj1:{"/_.x":1}'}                       | ${'1:7: Reserved key `/_.x` must be a type tag.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"_.x"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":""}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
@@ -159,11 +159,11 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Unavailable@1":{"errorKind":"network","message":null,"reason":"error"}}'} | ${'1:57: Bad state for `Unavailable@1`: `message` must be a string.'}
     ${'fvj1:{"/Unavailable@1":{"message":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take a message.'}
     ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}
-    ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a type tag.'}
-    ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` is not a type tag.'}
-    ${'fvj1:{"/Abc@0":1}'}                     | ${'1:7: Reserved key `/Abc@0` is not a type tag.'}
-    ${'fvj1:{"/Abc@12345678901":1}'}           | ${'1:7: Reserved key `/Abc@12345678901` is not a type tag.'}
-    ${'fvj1:{"/a.a.a.a.a.a.a.a.a.a.a@1":1}'}   | ${'1:7: Reserved key `/a.a.a.a.a.a.a.a.a.a.a@1` is not a type tag.'}
+    ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` must be a type tag.'}
+    ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` must be a type tag.'}
+    ${'fvj1:{"/Abc@0":1}'}                     | ${'1:7: Reserved key `/Abc@0` must be a type tag.'}
+    ${'fvj1:{"/Abc@12345678901":1}'}           | ${'1:7: Reserved key `/Abc@12345678901` must be a type tag.'}
+    ${'fvj1:{"/a.a.a.a.a.a.a.a.a.a.a@1":1}'}   | ${'1:7: Reserved key `/a.a.a.a.a.a.a.a.a.a.a@1` must be a type tag.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a@12345678901"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}

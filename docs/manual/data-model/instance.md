@@ -62,8 +62,8 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
 * The tag is a [type tag](README.md#tags), `(<prefix>.)*<name>@<version>`,
   written unquoted: `Donut@2`, `widget@1`, and `com.example.Widget@2`. FVAL1
   reads an instance only if its tag is a type tag: any other tag, quoted or
-  not, is a syntax error (``Instance tag `<tag>` is outside the FVAL1 type tag
-  syntax.``).
+  not, is a syntax error (``Cannot use the instance tag `<tag>` in FVAL1: it
+  is not a valid type tag.``).
 * The tag immediately follows the `#`, with no whitespace or comment
   between, as a symbol's name follows its `@`: `# Abc@1(1)` is a syntax
   error.
@@ -93,10 +93,10 @@ Examples:
 
 ```
 $ fvi <<<'#"Odd Tag"(1)'
-fvi: stdin:1:2: Instance tag `"Odd Tag"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
 
 $ fvi <<<'#widget(1)'
-fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.
 ```
 
 ## Canonical output syntax
@@ -165,8 +165,8 @@ tag         ::= (component ".")+ component ("@" version)?
   followed by an identifier other than `base64` and `quant` (which begin
   forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget` alone, is
   a syntax error, whatever follows it
-  (`` `#widget` is not a form Flan has: for the instance tag `widget`, write
-  `#"widget"`. ``). Such a tag is written quoted: `#"widget"(1)`.
+  (``The instance tag `widget` must be quoted: write `#"widget"`.``). Such a
+  tag is written quoted: `#"widget"(1)`.
 * The tag may be a [part](../flan/README.md#expressions), a parenthesized
   expression, followed by the payload in either form: `#(t)(1)` or
   `#(t) [1]`. The parentheses are required, since a word there is the tag
@@ -204,7 +204,7 @@ $ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@
 [#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
 
 $ fvi --no-read '#widget(1)'
-fvi: Invalid expression: 1:2: `#widget` is not a form Flan has: for the instance tag `widget`, write `#"widget"`.
+fvi: Invalid expression: 1:2: The instance tag `widget` must be quoted: write `#"widget"`.
 Try `fvi --help`.
 ```
 

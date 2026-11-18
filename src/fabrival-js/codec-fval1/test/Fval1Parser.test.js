@@ -158,23 +158,23 @@ describe('parseOne()', () => {
 
   test.each`
     text                         | message
-    ${'#"0x"(1)'}                | ${'1:2: Instance tag `"0x"` is outside the FVAL1 type tag syntax.'}
-    ${'#"Abc"(1)'}               | ${'1:2: Instance tag `"Abc"` is outside the FVAL1 type tag syntax.'}
-    ${'#"Odd Tag"(1)'}           | ${'1:2: Instance tag `"Odd Tag"` is outside the FVAL1 type tag syntax.'}
-    ${'#""(1)'}                  | ${'1:2: Instance tag `""` is outside the FVAL1 type tag syntax.'}
-    ${'#core.Globals(1)'}        | ${'1:2: Instance tag `core.Globals` is outside the FVAL1 type tag syntax.'}
-    ${'#Abc(1)'}                 | ${'1:2: Instance tag `Abc` is outside the FVAL1 type tag syntax.'}
-    ${'#widget(1)'}              | ${'1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.'}
-    ${'#fid1(1)'}                | ${'1:2: Instance tag `fid1` is outside the FVAL1 type tag syntax.'}
-    ${'#base64 ["x-y": AA]'}     | ${'1:10: Hash tag `"x-y"` is outside the FVAL1 tag syntax.'}
-    ${'#base64 ["fid1": AA]'}    | ${'1:10: Hash tag `"fid1"` is outside the FVAL1 tag syntax.'}
-    ${'#0x ["fid1": 01]'}        | ${'1:6: Hash tag `"fid1"` is outside the FVAL1 tag syntax.'}
-    ${'#base64 [a.b: AA]'}       | ${'1:10: Hash tag `a.b` is outside the FVAL1 tag syntax.'}
-    ${'[#x.y(1)]'}               | ${'1:3: Instance tag `x.y` is outside the FVAL1 type tag syntax.'}
-    ${'#_x(1)'}                  | ${'1:2: Instance tag `_x` is outside the FVAL1 type tag syntax.'}
-    ${'#base64_x[AA]'}           | ${'1:2: Instance tag `base64_x` is outside the FVAL1 type tag syntax.'}
-    ${'#quant_[x: 1]'}           | ${'1:2: Instance tag `quant_` is outside the FVAL1 type tag syntax.'}
-    ${'#base64 [_x.y: AA]'}      | ${'1:10: Hash tag `_x.y` is outside the FVAL1 tag syntax.'}
+    ${'#"0x"(1)'}                | ${'1:2: Cannot use the instance tag `"0x"` in FVAL1: it is not a valid type tag.'}
+    ${'#"Abc"(1)'}               | ${'1:2: Cannot use the instance tag `"Abc"` in FVAL1: it is not a valid type tag.'}
+    ${'#"Odd Tag"(1)'}           | ${'1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.'}
+    ${'#""(1)'}                  | ${'1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.'}
+    ${'#core.Globals(1)'}        | ${'1:2: Cannot use the instance tag `core.Globals` in FVAL1: it is not a valid type tag.'}
+    ${'#Abc(1)'}                 | ${'1:2: Cannot use the instance tag `Abc` in FVAL1: it is not a valid type tag.'}
+    ${'#widget(1)'}              | ${'1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.'}
+    ${'#fid1(1)'}                | ${'1:2: Cannot use the instance tag `fid1` in FVAL1: it is not a valid type tag.'}
+    ${'#base64 ["x-y": AA]'}     | ${'1:10: Cannot use the hash tag `"x-y"` in FVAL1: it is not a valid tag.'}
+    ${'#base64 ["fid1": AA]'}    | ${'1:10: Cannot use the hash tag `"fid1"` in FVAL1: it is not a valid tag.'}
+    ${'#0x ["fid1": 01]'}        | ${'1:6: Cannot use the hash tag `"fid1"` in FVAL1: it is not a valid tag.'}
+    ${'#base64 [a.b: AA]'}       | ${'1:10: Cannot use the hash tag `a.b` in FVAL1: it is not a valid tag.'}
+    ${'[#x.y(1)]'}               | ${'1:3: Cannot use the instance tag `x.y` in FVAL1: it is not a valid type tag.'}
+    ${'#_x(1)'}                  | ${'1:2: Cannot use the instance tag `_x` in FVAL1: it is not a valid type tag.'}
+    ${'#base64_x[AA]'}           | ${'1:2: Cannot use the instance tag `base64_x` in FVAL1: it is not a valid type tag.'}
+    ${'#quant_[x: 1]'}           | ${'1:2: Cannot use the instance tag `quant_` in FVAL1: it is not a valid type tag.'}
+    ${'#base64 [_x.y: AA]'}      | ${'1:10: Cannot use the hash tag `_x.y` in FVAL1: it is not a valid tag.'}
   `('throws a syntax error for $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
@@ -409,8 +409,8 @@ describe('`blob` and `hash` values', () => {
     ${'#0[00]'}                 | ${'1:2: Invalid tag: `0`.'}
     ${'#0b[00]'}                | ${'1:2: Invalid tag: `0b`.'}
     ${'#0x1[]'}                 | ${'1:2: Invalid tag: `0x1`.'}
-    ${'#base64x[]'}             | ${'1:2: Instance tag `base64x` is outside the FVAL1 type tag syntax.'}
-    ${'#Base64[AA]'}            | ${'1:2: Instance tag `Base64` is outside the FVAL1 type tag syntax.'}
+    ${'#base64x[]'}             | ${'1:2: Cannot use the instance tag `base64x` in FVAL1: it is not a valid type tag.'}
+    ${'#Base64[AA]'}            | ${'1:2: Cannot use the instance tag `Base64` in FVAL1: it is not a valid type tag.'}
     ${'#base64(AA)'}            | ${'1:8: Unexpected token `(`; expected `[`.'}
     ${'#base64'}                | ${'1:8: Expected `[`.'}
     ${'# base64[AA]'}           | ${'1:2: Expected a tag.'}
@@ -514,13 +514,13 @@ describe('`quant` values', () => {
     ${'#quant[x: true]'}         | ${'1:11: Unexpected token `true`; expected a number.'}
     ${'#quant[x: (1)]'}          | ${'1:11: Unexpected token `(`; expected a number.'}
     ${'#quant[(x): 1]'}          | ${'1:8: Unexpected token `(`; expected a unit.'}
-    ${'#quant["x": 1]'}          | ${'1:8: Quant unit `"x"` is outside the FVAL1 tag syntax.'}
-    ${'#quant[a.b: 1]'}          | ${'1:8: Quant unit `a.b` is outside the FVAL1 tag syntax.'}
+    ${'#quant["x": 1]'}          | ${'1:8: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.'}
+    ${'#quant[a.b: 1]'}          | ${'1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.'}
     ${'#quant[x@0: 1]'}          | ${'1:8: Invalid tag version: `x@0`.'}
     ${'#quant[x: 007]'}          | ${'1:11: Invalid number: `007`.'}
     ${'#quant[x: 1e400]'}        | ${'1:11: Number out of range: `1e400`.'}
     ${'# quant[x: 1]'}           | ${'1:2: Expected a tag.'}
-    ${'#Quant[x: 1]'}            | ${'1:2: Instance tag `Quant` is outside the FVAL1 type tag syntax.'}
+    ${'#Quant[x: 1]'}            | ${'1:2: Cannot use the instance tag `Quant` in FVAL1: it is not a valid type tag.'}
   `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -618,10 +618,10 @@ describe('parseStream()', () => {
 describe('control characters in strings', () => {
   test.each`
     text                 | message
-    ${'"a\x01b"'}        | ${'1:3: Unescaped control character `\\u{1}` in string.'}
-    ${'"\x7f"'}          | ${'1:2: Unescaped control character `\\u{7f}` in string.'}
-    ${'"ab\x00"'}        | ${'1:4: Unescaped control character `\\u{0}` in string.'}
-    ${'[1,\n "x\x1fy"]'} | ${'2:4: Unescaped control character `\\u{1f}` in string.'}
+    ${'"a\x01b"'}        | ${'1:3: Control character `\\u{1}` in a string must be escaped.'}
+    ${'"\x7f"'}          | ${'1:2: Control character `\\u{7f}` in a string must be escaped.'}
+    ${'"ab\x00"'}        | ${'1:4: Control character `\\u{0}` in a string must be escaped.'}
+    ${'[1,\n "x\x1fy"]'} | ${'2:4: Control character `\\u{1f}` in a string must be escaped.'}
   `('throws a syntax error for a raw control character: $message', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -833,7 +833,7 @@ describe('the tag size limits', () => {
 
   test('throws a syntax error for an instance tag of ten components with no version, as not a type tag', () => {
     expect(() => Fval1Parser.parseOne(`#${parts(10)}(1)`)).toThrow(
-      `1:2: Instance tag \`${parts(10)}\` is outside the FVAL1 type tag syntax.`);
+      `1:2: Cannot use the instance tag \`${parts(10)}\` in FVAL1: it is not a valid type tag.`);
   });
 
   test.each`
