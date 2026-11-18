@@ -2,10 +2,10 @@ import { BaseGenerator } from './BaseGenerator.js';
 
 /**
  * Generator of `string`s: every escape class, the control characters, lone
- * and paired surrogates, characters of every width, raw line breaks and
- * continuations, and the malformed escapes beside them; and multi-line
- * strings, with their lines, indentation, and runs of quotes, and the
- * malformed ones beside them.
+ * and paired surrogates, and characters of every width, and the malformed
+ * escapes and the line breaks beside them; and multi-line strings, with
+ * their lines, indentation, and runs of quotes, and the malformed ones
+ * beside them.
  */
 export class StringGenerator extends BaseGenerator {
   /** Constructs an instance. */
@@ -28,8 +28,7 @@ export class StringGenerator extends BaseGenerator {
       '\\u{dbff}\\u{dfff}', 'x\\u{d800}y\\u{dc00}', '\\u{dc00}\\u{d800}',
       'é and 🎉 written directly', 'é combined', '漢字 wide',
       'שלום right to left', '\u{1f468}‍\u{1f469}‍\u{1f467}',
-      'tab\there', 'raw\nline break', 'raw\r\nline break', 'raw\rline break',
-      'one long line, \\\ncontinued', 'x'.repeat(10_000),
+      'tab\there', 'x'.repeat(10_000),
       '\\u{1b}[31mred\\u{1b}[0m', '\\u{1b}]0;title\\u{7}'
     ]) {
       result.push(this._prot_item('string', `"${content}"`));
@@ -37,7 +36,9 @@ export class StringGenerator extends BaseGenerator {
 
     for (const content of [
       '\\q', '\\u0041', '\\x41', '\\u{}', '\\u{110000}', '\\u{g}',
-      'raw\u0001control', 'raw\u007fdel', 'unterminated', '\\'
+      'raw\u0001control', 'raw\u007fdel', 'unterminated', '\\',
+      'raw\nline break', 'raw\r\nline break', 'raw\rline break',
+      'a backslash, \\\nthen a line break'
     ]) {
       result.push(this._prot_item('error', `"${content}`
         + (((content === 'unterminated') || (content === '\\')) ? '' : '"')));

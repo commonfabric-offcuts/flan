@@ -19,8 +19,10 @@ $ fvi --write-format=compact < source-2.fval
 --
 
 source-3.fval:
-"a\
-b"
+"""
+a\
+b\
+"""
 --
 
 $ fvi --write-format=compact < source-3.fval
@@ -28,12 +30,14 @@ $ fvi --write-format=compact < source-3.fval
 --
 
 source-4.fval:
-"c\
-d"
+  """
+  c\
+  d
+  """
 --
 
 $ fvi --write-format=compact < source-4.fval
-"cd"
+"cd\n"
 --
 
 source-5.fval:
@@ -53,8 +57,10 @@ $ fvi --write-format=compact < source-6.fval
 --
 
 source-7.fval:
-"line one
-line two"
+"""
+line one
+line two\
+"""
 --
 
 $ fvi --write-format=compact < source-7.fval
@@ -68,15 +74,3 @@ source-8.fval:
 $ fvi --write-format=compact < source-8.fval
 "\e[0m \e \u{1c}"
 --
-
-# A raw line break inside a string is one newline, however it is written:
-# `\n`, `\r`, or `\r\n`. (These run in the shell only, which is where a raw
-# `\r` can be fed.)
-$ printf '"a\r\nb"' | fvi --write-format=compact
-"a\nb"
---
-
-$ printf '"a\rb\nc"' | fvi --write-format=compact
-"a\nb\nc"
---
-

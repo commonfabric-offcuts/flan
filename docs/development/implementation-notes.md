@@ -115,7 +115,7 @@ FVJ1 encoding's JSON reader) sets the pattern:
   strings, words, symbols), one for the digits of a `blob` or `hash` value in
   hex (`HexTokenizer`), one for them in base64 (`Base64UrlTokenizer`), and one
   for the contents of a string literal (`StringTokenizer`: runs, escapes,
-  continuations, and the closing quote, so that a bad escape is reported at its
+  and the closing quote, so that a bad escape is reported at its
   backslash, and so that an interpolated expression can become one more kind of
   token within a string's context). The parser picks the tokenizer for its
   context, and a new lexical context gets a tokenizer of its own over the same

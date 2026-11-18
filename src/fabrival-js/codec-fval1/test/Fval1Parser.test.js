@@ -630,14 +630,22 @@ describe('control characters in strings', () => {
   test.each`
     text            | expected
     ${'"a\tb"'}     | ${'"a\\tb"'}
-    ${'"a\nb"'}     | ${'"a\\nb"'}
-    ${'"a\rb"'}     | ${'"a\\nb"'}
-    ${'"a\r\nb"'}   | ${'"a\\nb"'}
-    ${'"a\n\rb"'}   | ${'"a\\n\\nb"'}
-    ${'"a\r"'}       | ${'"a\\n"'}
     ${'"a\\u{1}b"'} | ${'"a\\u{1}b"'}
-  `('accepts raw tab and line breaks (each one newline), and escapes: $expected', ({ text, expected }) => {
+  `('accepts a raw tab, and escapes: $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
+  });
+
+  test.each`
+    text              | message
+    ${'"a\nb"'}       | ${'1:3: Unterminated string.'}
+    ${'"a\rb"'}       | ${'1:3: Unterminated string.'}
+    ${'"a\r\nb"'}     | ${'1:3: Unterminated string.'}
+    ${'"a\\\nb"'}     | ${'1:3: Unterminated string.'}
+    ${'"a\\\r\nb"'}   | ${'1:3: Unterminated string.'}
+    ${'["a", "b\n"]'} | ${'1:9: Unterminated string.'}
+  `('throws a syntax error where a single-line string\'s line ends: $message', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
 });
 

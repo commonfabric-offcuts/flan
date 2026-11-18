@@ -49,8 +49,8 @@ describe('StringTokenizer', () => {
 
   const describeToken = (token) => `${token.kind}:${quote(token.text)}=${quote(token.value)}@${token.location.line}:${token.location.column}`;
 
-  test('tokenizes contents as runs, escapes, continuations, and the close quote, located by code point', () => {
-    const tokenizer = contentsOf('"a\u{1f600}b\\u{1f389}\\n\\\n x"');
+  test('tokenizes contents as runs, escapes, and the close quote, located by code point', () => {
+    const tokenizer = contentsOf('"a\u{1f600}b\\u{1f389}\\n\t x"');
     const tokens    = [];
 
     for (let token = tokenizer.next(); token.kind !== 'end'; token = tokenizer.next()) {
@@ -61,53 +61,29 @@ describe('StringTokenizer', () => {
       'chars:"a\u{1f600}b"="a\u{1f600}b"@1:2',
       'escape:"\\\\u{1f389}"="\u{1f389}"@1:5',
       'escape:"\\\\n"="\\n"@1:14',
-      'continuation:"\\\\\\n"=""@1:16',
-      'chars:" x"=" x"@2:1',
-      'closeQuote:"\\""=null@2:3'
+      'chars:"\\t x"="\\t x"@1:16',
+      'closeQuote:"\\""=null@1:19'
     ]);
   });
 
-  test('a continuation also accepts a carriage return and newline', () => {
-    const tokenizer = contentsOf('"a\\\r\nb"');
-    const tokens    = [];
+  test.each`
+    literal        | message
+    ${'"a\nb"'}    | ${'1:3: Unterminated string.'}
+    ${'"a\rb"'}    | ${'1:3: Unterminated string.'}
+    ${'"a\r\nb"'}  | ${'1:3: Unterminated string.'}
+    ${'"\n"'}      | ${'1:2: Unterminated string.'}
+    ${'"a\\\nb"'}  | ${'1:3: Unterminated string.'}
+    ${'"a\\\rb"'}  | ${'1:3: Unterminated string.'}
+  `('throws a syntax error where the line of a single-line string ends: $message', ({ literal, message }) => {
+    const tokenizer = contentsOf(literal);
 
-    for (let token = tokenizer.next(); token.kind !== 'end'; token = tokenizer.next()) {
-      tokens.push(describeToken(token));
-    }
-
-    expect(tokens).toStrictEqual([
-      'chars:"a"="a"@1:2',
-      'continuation:"\\\\\\r\\n"=""@1:3',
-      'chars:"b"="b"@2:1',
-      'closeQuote:"\\""=null@2:2'
-    ]);
-
-    const lone = contentsOf('"a\\\rb"');
-    lone.next();
-    expect(describeToken(lone.next())).toBe('continuation:"\\\\\\r"=""@1:3');
-    expect(describeToken(lone.next())).toBe('chars:"b"="b"@2:1');
-  });
-
-  test('reads a raw line break in a run as one newline, however written', () => {
-    const run = (literal) => contentsOf(literal).next();
-
-    expect(run('"a\nb"').value).toBe('a\nb');
-    expect(run('"a\rb"').value).toBe('a\nb');
-    expect(run('"a\r\nb"').value).toBe('a\nb');
-    expect(run('"a\n\rb"').value).toBe('a\n\nb');
-    expect(run('"\r"').value).toBe('\n');
-
-    // The text of the token keeps what was written, and what follows is
-    // located on the next line, as with any line break.
-    const tokenizer = contentsOf('"a\r\nb"');
-    const token     = tokenizer.next();
-    expect(token.text).toBe('a\r\nb');
-    expect(describeToken(tokenizer.next())).toBe('closeQuote:"\\""=null@2:2');
-
-    // A pair split between chunks is one newline too.
-    const stream = new CharStream(['"a\r', '\nb"'][Symbol.iterator]());
-    stream.advance();
-    expect(new StringTokenizer(stream).next().value).toBe('a\nb');
+    expect(() => {
+      for (let token = tokenizer.next(); token.kind !== 'closeQuote';) {
+        token = tokenizer.next();
+      }
+    }).toThrow(message);
+    expect(() => literalOf(literal).readString()).toThrow(message);
+    expect(() => tokensOf(literal)).toThrow(message);
   });
 
   test('`readString()` decodes a whole literal', () => {
@@ -120,7 +96,6 @@ describe('StringTokenizer', () => {
       ['"\u{e9} and \u{1f389} written directly"', '\u{e9} and \u{1f389} written directly'],
       ['"\\u{e9} and \\u{1f389} written as escapes"', '\u{e9} and \u{1f389} written as escapes'],
       ['"a\\u{0}b\\u{dfff}c"', 'a\u{0}b\udfffc'],
-      ['"one long line, \\\ncontinued"', 'one long line, continued'],
       ['"x" trailing', 'x']
     ];
 
@@ -203,6 +178,10 @@ describe('StringTokenizer', () => {
       ${'"""\n\ta\n  """'}          | ${'2:1: A line of a multi-line string is not indented as its closing quotes are.'}
       ${'"""\n  a\n \\\n  """'}     | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
       ${'"""\n a\\q\n """'}         | ${'2:3: Invalid escape: `\\q`.'}
+      ${'"""\na\\q\n""""'}          | ${'2:2: Invalid escape: `\\q`.'}
+      ${'"""\na\\q\n b'}            | ${'2:2: Invalid escape: `\\q`.'}
+      ${'"""\n  a\n b\n'}           | ${'4:1: Unterminated string.'}
+      ${'"""\n  a\n b\n""""'}       | ${'4:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.'}
       ${'"""\na\u{1}b\n"""'}        | ${'2:2: Unescaped control character `\\u{1}` in string.'}
     `('locates the problem with $literal', ({ literal, message }) => {
       expect(() => literalOf(literal).readString()).toThrow(message);

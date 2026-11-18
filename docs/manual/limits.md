@@ -51,7 +51,7 @@ The quoted forms have no length limit of their own.
 | Text carried as bytes is well-formed UTF-8, with no byte order mark. | [Text encoding](./formats/fval1/README.md#text-encoding) |
 | A `string` holds any code points from `0` through `10ffff`, unpaired surrogates included. | [`string`](./data-model/string.md#overview-and-semantics) |
 | A `\u{...}` escape has one or more hex digits, for a code point of at most `10ffff`. | [`string`](./data-model/string.md#fval1-syntax) |
-| In a string literal, no ASCII control character appears raw except tab and line breaks. | [`string`](./data-model/string.md#fval1-syntax) |
+| In a string literal, no ASCII control character appears raw except tab, and the line breaks that end the lines of a multi-line string. | [`string`](./data-model/string.md#fval1-syntax) |
 | An unpaired surrogate appears in text only as a `\u{...}` escape. | [`string`](./data-model/string.md#fval1-syntax) |
 | A JSON `\u` escape has exactly four hex digits, and no character below U+0020 appears raw in a JSON string. | [JSON grammars](./formats/json.md#the-grammars) |
 | A `symbol`'s string is any string at all, the empty one included. | [`symbol`](./data-model/symbol.md#fval1-syntax) |
@@ -228,10 +228,10 @@ value built through the library, on the same engine as the binary.
   state, which is converted through hex digits). A 64 MB token of any of these
   kinds reads in at most a few seconds and under 1 GiB. Every token is bounded
   by the engine's strings, and an `int` literal also by its `bigint`s (below).
-  An unterminated string that runs on through a large input is reported as
-  `Unterminated string.` at the end of the input if the input ends before the
-  literal passes the bound on strings, and otherwise is a syntax error for its
-  length (below), as soon as it passes it.
+  An unterminated multi-line string that runs on through a large input is
+  reported as `Unterminated string.` at the end of the input if the input
+  ends before the literal passes the bound on strings, and otherwise is a
+  syntax error for its length (below), as soon as it passes it.
 * **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code
   units, about 537 million, and every string here is held to that bound:
   * A token whose text would be longer is a syntax error, located at the token's

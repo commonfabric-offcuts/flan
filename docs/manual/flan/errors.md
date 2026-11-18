@@ -54,8 +54,8 @@ ordinary syntax are:
   [form](../data-model/string.md#fval1-syntax): a single-line string, from
   `"` through the matching `"`, or a multi-line string, from its opening run
   of quotes through its closing run. Its contents are tokenized as runs of
-  ordinary characters, escape sequences, and line continuations, so an
-  invalid escape is located at its backslash.
+  ordinary characters and escape sequences, so an invalid escape is located
+  at its backslash.
 * A word: the longest run of letters, digits, and `_` starting with a letter
   or `_`, optionally continued by one `@` and more word characters (an
   instance tag with a version is one word). So `_1` is a word, not a number.
@@ -217,9 +217,10 @@ between the backticks instead, so a string shows with its double quotes, as in
     token follows it. Always the `Unexpected token` form.
 * `Expected a value; found none.` -- When exactly one value is required and the
   text holds only whitespace and comments. Located at the end of the text.
-* `Unterminated string.` -- A string literal with no closing `"`, or a
-  multi-line string with no closing run. Located at the end of the text, or
-  at the backslash if the text ends just after one.
+* `Unterminated string.` -- A single-line string with no closing `"` on its
+  line, or a multi-line string with no closing run. Located at the end of
+  the line or of the text, where the string would have had to close, or at
+  the backslash if the line or the text ends just after one.
 * `Unterminated block comment.` -- A `/*` with no `*/`. Located at the `/*`.
 
 #### Something present but wrong
@@ -239,8 +240,8 @@ Each of these is located at the start of the offending token.
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
 * `Unescaped control character `\u{<hex>}` in string.` -- An ASCII control
-  character (`U+0000` through `U+001F`, or `U+007F`) other than newline,
-  carriage return, or tab, appearing raw inside a string literal. `<hex>` is
+  character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
+  one of a line break, appearing raw inside a string literal. `<hex>` is
   the code point in minimal lower case hex. Located at the character.
 * `A line of a multi-line string begins with <count> quotes; the string opens
   with <opening>.` -- A line of a [multi-line

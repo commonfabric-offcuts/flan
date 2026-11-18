@@ -163,9 +163,9 @@ describe('compact form', () => {
   });
 
   test('reads back as the same value', () => {
-    const value = Fval1Parser.parseOne('{ a: [1., "s\n", true, null], b: {} }');
+    const value = Fval1Parser.parseOne('{ a: [1., "s\\n", true, null], b: {} }');
 
-    expect(JsonParser.parseOne(compact('{ a: [1., "s\n", true, null], b: {} }'))
+    expect(JsonParser.parseOne(compact('{ a: [1., "s\\n", true, null], b: {} }'))
       .equals(value)).toBe(true);
   });
 

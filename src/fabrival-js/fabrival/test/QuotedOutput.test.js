@@ -14,9 +14,9 @@ const bytes   = (text) => Utf8.encode(text);
 describe('QuotedOutput', () => {
   test('reads one string value, however it is written or split', () => {
     expect(quoted.contentOf(bytes('"a\\e[0m"'))).toBe('a\x1b[0m');
-    expect(quoted.contentOf(bytes('"a\\u{1b}[0m"'))).toBe('a\x1b[0m');
-    expect(quoted.contentOf(bytes('"ab\\\ncd"\n'))).toBe('abcd');
-    expect(quoted.contentOf(bytes('"ab\\\r\ncd"'))).toBe('abcd');
+    expect(quoted.contentOf(bytes('"a\\u{1b}[0m"\n'))).toBe('a\x1b[0m');
+    expect(quoted.contentOf(bytes('"""\nab\\\ncd\\\n"""\n'))).toBe('abcd');
+    expect(quoted.contentOf(bytes('"""\r\nab\\\r\ncd\r\n"""'))).toBe('abcd\n');
   });
 
   test('reads a multi-line string', () => {
@@ -44,7 +44,7 @@ describe('QuotedOutput', () => {
 
   test('compares by content', () => {
     const same = quoted.compare(
-      bytes('"x\\e[31m1\\e[0m\\\n]\\n"'), bytes('"x\\u{1b}[31m1\\u{1b}[0m]\\n"\n'));
+      bytes('"""\nx\\e[31m1\\e[0m\\\n]\n"""'), bytes('"x\\u{1b}[31m1\\u{1b}[0m]\\n"\n'));
 
     expect(same.equal).toBe(true);
     expect(same.problem).toBeNull();

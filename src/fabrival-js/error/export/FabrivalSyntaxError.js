@@ -524,7 +524,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An ASCII control character, other than newline, carriage return, or tab,
+   * An ASCII control character, other than a tab or one of a line break,
    * appearing raw inside a string literal.
    *
    * @param {number} codePoint The character's code point.
@@ -590,7 +590,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A string literal with no closing quote.
+   * A string literal which does not close: a single-line string with no
+   * closing quote on its line, or a multi-line string with no closing run.
    *
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.

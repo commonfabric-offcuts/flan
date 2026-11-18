@@ -4,9 +4,8 @@ import { BaseTokenizer, TextBuilder } from '@this/lexer';
 /**
  * Tokenizer for string literals. {@link #next} tokenizes the contents of a
  * single-line string, with the stream positioned just past the opening `"`:
- * `chars` runs, `escape` sequences, and line `continuation`s, up to the
- * `closeQuote`. Whitespace inside a string is content, so nothing is skipped
- * before a token.
+ * `chars` runs and `escape` sequences, up to the `closeQuote`. Whitespace
+ * inside a string is content, so nothing is skipped before a token.
  *
  * {@link #readString} is the parser for a whole literal of either form, its
  * quotes included: with the stream at the opening `"`, it reads through the
@@ -94,38 +93,29 @@ export class StringTokenizer extends BaseTokenizer {
       stream.advance();
       return this._prot_token('closeQuote', null);
     } else if (c === '\\') {
-      const next = stream.peek(1);
-      const kind = ((next === '\n') || (next === '\r'))
-        ? 'continuation'
-        : 'escape';
-
-      return this._prot_token(kind, this.#scanEscape());
+      return this._prot_token('escape', this.#scanEscape());
     }
 
-    // Runs of characters that stand for themselves, and the raw line breaks
-    // between them, up to a quote, a backslash, or the end.
-    const chars = new TextBuilder();
+    // A run of characters that stand for themselves, up to a quote, a
+    // backslash, or the end.
+    const chars = this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
+    const next  = stream.peek();
 
-    for (;;) {
-      chars.add(this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
-
-      const next = stream.peek();
-
-      if ((next === '"') || (next === '\\') || (next === '')) {
-        return this._prot_token('chars', chars.text);
-      }
-
-      // A raw line break, or a control character, which this throws for.
-      chars.add(/** @type {string} */ (this.#scanStop()));
+    if ((next !== '"') && (next !== '\\') && (next !== '')) {
+      // A line break or a control character, which this throws for.
+      this.#scanStop();
     }
+
+    return this._prot_token('chars', chars);
   }
 
   /**
    * Reads a multi-line string, with the stream just past the first quote of
-   * its opening run, through its closing run. We read each content line as
-   * its leading whitespace and the text after that, and when we reach the
-   * closing run, whose leading whitespace is the indentation of the string,
-   * we take that indentation off of each line.
+   * its opening run, through its closing run. The indentation to take off of
+   * each content line is the closing run's, so we first scan ahead to the
+   * closing run for it, and then go back and read the content lines, so
+   * that what is held of a long string is its text and its value, and
+   * nothing per line.
    *
    * @returns {string} The string's value.
    * @throws {FabrivalSyntaxError} Thrown if the opening run is not the last
@@ -147,19 +137,17 @@ export class StringTokenizer extends BaseTokenizer {
           stream.location);
     }
 
-    /**
-     * @type {Array<{ position: number, indentation: string, text: string,
-     * isBlank: boolean }>} The content lines: where each starts, its leading
-     * whitespace, the text after that (ending with a newline unless a
-     * backslash ends the line), and whether it has nothing but whitespace.
-     */
-    const lines = [];
+    const mark        = stream.mark();
+    const indentation = this.#scanToClosingRun(count);
+    const builder     = new TextBuilder();
+
+    mark.reset();
 
     for (;;) {
-      const position    = stream.position;
-      const indentation =
+      const position = stream.position;
+      const leading  =
         this._prot_scanRun(StringTokenizer.#INDENTATION_RUN_REGEX);
-      let   quotes      = '';
+      let   quotes   = '';
 
       if (stream.peek() === '"') {
         const quotesAt = stream.position;
@@ -167,19 +155,71 @@ export class StringTokenizer extends BaseTokenizer {
         quotes = this._prot_scanRun(StringTokenizer.#QUOTES_RUN_REGEX);
 
         if (quotes.length === count) {
-          return StringTokenizer.#multiLineValue(
-            lines, indentation, (at) => stream.locationAt(at));
+          return builder.text;
         } else if (quotes.length > count) {
           throw FabrivalSyntaxError.multiLineStringQuotes(
             quotes.length, count, stream.locationAt(quotesAt));
         }
       }
 
-      const next    = stream.peek();
-      const isBlank = (quotes === '') && ((next === '\n') || (next === '\r'));
-      const text    = quotes + this.#scanLineRest();
+      // With no closing run ahead, a problem ends the read at this line or a
+      // later one, and no line is checked against an indentation.
+      if (indentation !== null) {
+        if (leading.startsWith(indentation)) {
+          if (leading.length !== indentation.length) {
+            builder.add(leading.slice(indentation.length));
+          }
+        } else {
+          // A line of nothing but whitespace need not begin with the
+          // indentation, and one that does not is an empty line.
+          const next = (quotes === '') ? stream.peek() : '"';
 
-      lines.push({ position, indentation, text, isBlank });
+          if ((next !== '\n') && (next !== '\r')) {
+            throw FabrivalSyntaxError.multiLineStringIndentation(
+              stream.locationAt(position));
+          }
+        }
+      }
+
+      if (quotes !== '') {
+        builder.add(quotes);
+      }
+
+      builder.add(this.#scanLineRest());
+    }
+  }
+
+  /**
+   * Scans ahead from the start of the first content line of a multi-line
+   * string to its closing run, for the closing run's indentation. This looks
+   * only at how each line begins: the problems within lines are left for
+   * the read of the content lines to report, in order.
+   *
+   * @param {number} count How many quotes the opening run has.
+   * @returns {?string} The indentation of the closing run, or `null` if
+   *   there is none ahead: a line begins with a longer run of quotes first,
+   *   or the text ends.
+   */
+  #scanToClosingRun(count) {
+    const stream = this._prot_stream;
+
+    for (;;) {
+      const indentation =
+        this._prot_scanRun(StringTokenizer.#INDENTATION_RUN_REGEX);
+
+      if (stream.peek() === '"') {
+        const quotes = this._prot_scanRun(StringTokenizer.#QUOTES_RUN_REGEX);
+
+        if (quotes.length >= count) {
+          return (quotes.length === count) ? indentation : null;
+        }
+      }
+
+      stream.skipRun(StringTokenizer.#LINE_RUN_REGEX);
+
+      if (!this.#scanLineBreak()) {
+        return null;
+      }
     }
   }
 
@@ -205,15 +245,16 @@ export class StringTokenizer extends BaseTokenizer {
       const c = stream.peek();
 
       if (c === '\\') {
-        // An escape, or the backslash that suppresses the line's newline,
-        // which `#scanEscape()` reads as a continuation.
         const next = stream.peek(1);
 
-        result += this.#scanEscape();
-
         if ((next === '\n') || (next === '\r')) {
+          // The backslash that suppresses the line's newline.
+          stream.advance();
+          this.#scanLineBreak();
           return result;
         }
+
+        result += this.#scanEscape();
       } else if (this.#scanLineBreak()) {
         return `${result}\n`;
       } else if (c === '') {
@@ -247,14 +288,13 @@ export class StringTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans what stops a run of characters that stand for themselves: the
-   * closing quote, an escape or a line continuation, or a raw line break
-   * (`\n` passes through a run as itself; `\r` or `\r\n` is one newline).
+   * Scans what stops a run of characters that stand for themselves in a
+   * single-line string: the closing quote, or an escape.
    *
-   * @returns {?string} The text it stands for (empty for a continuation),
-   *   or `null` for the closing quote, which is consumed.
-   * @throws {FabrivalSyntaxError} Thrown at the end of the text, or at a
-   *   control character which may not appear raw in a string.
+   * @returns {?string} The text an escape stands for, or `null` for the
+   *   closing quote, which is consumed.
+   * @throws {FabrivalSyntaxError} Thrown at the end of the text or of the
+   *   line, or at a control character which may not appear raw in a string.
    */
   #scanStop() {
     const stream = this._prot_stream;
@@ -270,15 +310,10 @@ export class StringTokenizer extends BaseTokenizer {
         return this.#scanEscape();
       }
 
+      case '':
+      case '\n':
       case '\r': {
-        stream.advance();
-        if (stream.peek() === '\n') {
-          stream.advance();
-        }
-        return '\n';
-      }
-
-      case '': {
+        // A single-line string ends on the line it begins on.
         throw FabrivalSyntaxError.unterminatedString(stream.location);
       }
 
@@ -291,10 +326,12 @@ export class StringTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans an escape sequence or a line continuation, with the stream at the
-   * backslash. Every problem with an escape is located at the backslash.
+   * Scans an escape sequence, with the stream at the backslash. Every problem
+   * with an escape is located at the backslash.
    *
-   * @returns {string} The text it stands for (empty for a continuation).
+   * @returns {string} The text it stands for.
+   * @throws {FabrivalSyntaxError} Thrown if the escape is invalid, or the
+   *   text or the line ends just after the backslash.
    */
   #scanEscape() {
     const stream   = this._prot_stream;
@@ -310,16 +347,6 @@ export class StringTokenizer extends BaseTokenizer {
       case 'e': {
         stream.advance(2);
         return /** @type {string} */ (StringTokenizer.#SIMPLE_ESCAPES.get(c));
-      }
-
-      case '\n': {
-        stream.advance(2);
-        return '';
-      }
-
-      case '\r': {
-        stream.advance((stream.peek(2) === '\n') ? 3 : 2);
-        return '';
       }
 
       case 'u': {
@@ -343,7 +370,9 @@ export class StringTokenizer extends BaseTokenizer {
         return String.fromCodePoint(codePoint);
       }
 
-      case '': {
+      case '':
+      case '\n':
+      case '\r': {
         throw FabrivalSyntaxError.unterminatedString(
           stream.locationAt(position));
       }
@@ -359,14 +388,13 @@ export class StringTokenizer extends BaseTokenizer {
   //
 
   /**
-   * @type {RegExp} Run regex for characters that stand for themselves: all
-   * but a quote, a backslash, and the ASCII control characters that may not
-   * appear raw in a string (`U+0000` through `U+001F` and `U+007F`, other
-   * than newline, carriage return, and tab). Written as the characters it
-   * takes: tab, newline, carriage return, space through `~` less `"` and
+   * @type {RegExp} Run regex for characters that stand for themselves in a
+   * single-line string: all but a quote, a backslash, and the ASCII control
+   * characters (`U+0000` through `U+001F` and `U+007F`) other than tab.
+   * Written as the characters it takes: tab, space through `~` less `"` and
    * `\\`, and every code unit from `U+0080` on.
    */
-  static #CHARS_RUN_REGEX = /[\t\n -!#-[\]-~\u0080-\uffff]*/y;
+  static #CHARS_RUN_REGEX = /[\t -!#-[\]-~\u0080-\uffff]*/y;
 
   /** @type {RegExp} Run regex for hex digits. */
   static #HEX_RUN_REGEX = /[0-9a-fA-F]*/y;
@@ -379,10 +407,16 @@ export class StringTokenizer extends BaseTokenizer {
 
   /**
    * @type {RegExp} Run regex for the characters that stand for themselves
-   * within a line of a multi-line string: those of {@link #CHARS_RUN_REGEX}
-   * less the line breaks, and a quote.
+   * within a line of a multi-line string: those of {@link #CHARS_RUN_REGEX},
+   * and a quote.
    */
-  static #LINE_CHARS_RUN_REGEX = /[\t -[\]-~\u0080-￿]*/y;
+  static #LINE_CHARS_RUN_REGEX = /[\t -[\]-~\u0080-\uffff]*/y;
+
+  /**
+   * @type {RegExp} Run regex for the characters of a line: all but those of
+   * a line break.
+   */
+  static #LINE_RUN_REGEX = /[^\n\r]*/y;
 
   /** @type {RegExp} Run regex for quotes. */
   static #QUOTES_RUN_REGEX = /"*/y;
@@ -395,40 +429,6 @@ export class StringTokenizer extends BaseTokenizer {
     ['\\', '\\'], ['"', '"'], ['n', '\n'], ['t', '\t'], ['r', '\r'],
     ['e', '\x1b']
   ]);
-
-  /**
-   * Makes the value of a multi-line string from its content lines, given
-   * the indentation of its closing run: each line less that indentation, in
-   * order. A line of nothing but whitespace need not begin with the
-   * indentation, and one that does not is an empty line.
-   *
-   * @param {Array<{ position: number, indentation: string, text: string,
-   *   isBlank: boolean }>} lines The content lines, as
-   *   {@link #readMultiLine} gathers them.
-   * @param {string} indentation The indentation of the closing run.
-   * @param {(position: number) => object} locationAt Function that gets the
-   *   location of a position, for an error.
-   * @returns {string} The value.
-   * @throws {FabrivalSyntaxError} Thrown if a line with text does not begin
-   *   with the indentation.
-   */
-  static #multiLineValue(lines, indentation, locationAt) {
-    const builder = new TextBuilder();
-
-    for (const line of lines) {
-      if (line.indentation.startsWith(indentation)) {
-        builder.add(line.indentation.slice(indentation.length));
-        builder.add(line.text);
-      } else if (line.isBlank) {
-        builder.add(line.text);
-      } else {
-        throw FabrivalSyntaxError.multiLineStringIndentation(
-          locationAt(line.position));
-      }
-    }
-
-    return builder.text;
-  }
 
   static {
     Object.freeze(this);

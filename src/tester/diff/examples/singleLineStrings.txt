@@ -1,0 +1,20 @@
+#
+# Expected differences for making a single-line string end on the line it
+# begins on: a line break in one, raw or after a backslash, is where the
+# string is unterminated. Run against the build before the change, on the
+# suite of the tree after it:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --expect=src/tester/diff/examples/singleLineStrings.txt
+#
+# Every other run is identical.
+#
+
+# A text the build before the change read, a line break in a string being a
+# newline of its content and a backslash before one joining two lines, and
+# which is a syntax error in the build after it. (In the `hash-sha256` mode
+# the build before the change fails too, at hashing a string.)
+expect line-break-ends-a-single-line-string
+  input: /"[^"\n\r]*[\n\r]/
+  status: any
+  tree stderr: /^fvi: stdin(:\d+)?:\d+:\d+: Unterminated string\.\n$/

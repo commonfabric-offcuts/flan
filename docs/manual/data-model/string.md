@@ -17,57 +17,51 @@ code unit.
 string        ::= singleLine | multiLine
 
 singleLine    ::= '"' stringChar* '"'
-stringChar    ::= plainChar | escape | continuation
+stringChar    ::= plainChar | escape
 plainChar     ::= (any character but '"', "\", and an ASCII control
-                  character; a tab or a line break is allowed)
+                  character; a tab is allowed)
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
                 | "\u{" hexDigit+ "}"           (a code point through 10ffff)
-continuation  ::= "\" (a line break)
 
 multiLine     ::= quotes (a line break) contentLine* indentation quotes
                                                 (both runs the same length)
 quotes        ::= '"' '"' '"' '"'*
 contentLine   ::= indentation lineChar* "\"? (a line break)
 indentation   ::= (" " | (a tab))*
-lineChar      ::= '"' | escape
-                | (a plainChar other than a line break)
+lineChar      ::= '"' | plainChar | escape
 ```
 
 A string is a token, in one of two forms. A **single-line string** begins and
-ends with one `"`. A **multi-line string** begins and ends with a run of three
-or more. Single-quote delimiters are not accepted. `hexDigit` is a hex digit
-of either case.
+ends with one `"`, on one line. A **multi-line string** begins and ends with a
+run of three or more, and has a line of the text for each line of the string.
+Single-quote delimiters are not accepted. `hexDigit` is a hex digit of either
+case.
 
 ### Single-line strings
 
-Everything between the quotes is content (whitespace included). Each
+Everything between the quotes is content (whitespace included), and the
+closing quote is on the line of the opening one: a [line
+break](../formats/fval1/README.md#tokens-whitespace-and-comments) before it is
+a syntax error, with a `\` before the line break or without. Each
 `stringChar` is one of:
 
 * Any character other than `"`, `\`, and an ASCII control character, which
   stands for itself. This allows arbitrary Unicode content to be written
   directly. The ASCII control characters are `U+0000` through `U+001F` and
-  `U+007F` (DEL); of these, only tab and the line-break characters may
-  appear raw, and every other one must be written as an escape (below). A
-  raw one is a syntax error. A raw [line
-  break](../formats/fval1/README.md#tokens-whitespace-and-comments) (`\n`,
-  `\r`, or the pair `\r\n`) stands for one newline (`U+000A`), whichever way
-  it is written, so a string's content does not depend on the line-ending
-  convention of the text it came from.
+  `U+007F` (DEL); of these, only tab may appear raw, and every other one
+  must be written as an escape (below). A raw one is a syntax error.
 * One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
   (newline), `\t` (tab), `\r` (carriage return), and `\e` (escape,
   `U+001B`).
 * The arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is one or more
   hex digits (either case) for any Unicode code point from `0` through
   `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
-  required; the JavaScript forms `A` and `\x41` are syntax errors, as is
+  required; the JavaScript forms `\u0041` and `\x41` are syntax errors, as is
   an empty `\u{}`.
 * An unpaired surrogate can be written _only_ as a `\u{...}` escape: text is
   carried as UTF-8 (see [text
   encoding](../formats/fval1/README.md#text-encoding)), which cannot hold
   one. On output, an unpaired surrogate is always written as that escape.
-* `\` followed by a line break, which is ignored entirely (neither the
-  backslash nor the line break is part of the string). This allows a long
-  string to be continued across lines.
 
 Any other character after a backslash (e.g. `\q`) is a syntax error.
 
@@ -81,8 +75,6 @@ Examples:
 "é and 🎉 written directly"
 "\u{e9} and \u{1f389} written as escapes"
 "a\u{0}b\u{dfff}c"
-"one long line, \
-continued"
 ```
 
 ### Multi-line strings
@@ -104,12 +96,12 @@ The second, with "quotes" in it.
 That is the string `"The first line.\nThe second, with \"quotes\" in it.\n"`.
 
 * **Lines.** Each content line stands for its text and one newline
-  (`U+000A`), however its [line
-  break](../formats/fval1/README.md#tokens-whitespace-and-comments) is
-  written. So the string ends with a newline, and a string with no content
-  lines is empty. A `\` at the end of a content line suppresses that line's
-  newline: on the last content line, the string then ends without one, and
-  on any other, the next line continues it.
+  (`U+000A`), however its line break is written (`\n`, `\r`, or the pair
+  `\r\n`), so a string's content does not depend on the line-ending
+  convention of the text it came from. So the string ends with a newline,
+  and a string with no content lines is empty. A `\` at the end of a content
+  line suppresses that line's newline: on the last content line, the string
+  then ends without one, and on any other, the next line continues it.
 * **Indentation.** The spaces and tabs before the closing run are the
   string's indentation, and are not content: every content line begins with
   them, character for character, and stands for what follows them. A

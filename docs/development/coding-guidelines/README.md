@@ -213,9 +213,9 @@ defaulting to the JSON or JavaScript answer.
   (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project
   reads a raw line break, and a line break that is content, in any string
   form, is a single newline (`U+000A`), as it is in a
-  [`string`](../../manual/data-model/string.md#fval1-syntax) literal. This is
-  one rule, not a choice made per feature: a new feature that reads line
-  breaks follows it. Only the escape `\r` stands for a carriage return.
+  [multi-line string](../../manual/data-model/string.md#multi-line-strings).
+  This is one rule, not a choice made per feature: a new feature that reads
+  line breaks follows it. Only the escape `\r` stands for a carriage return.
 * **Options.** A check on a combination of options looks at what was said,
   not at what it would mean: an option given at its default value is still a
   statement of intent. So `--read-value` with `--read-format=fval1:multi` is a

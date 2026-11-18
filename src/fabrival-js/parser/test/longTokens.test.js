@@ -208,7 +208,7 @@ describe('long tokens across chunk boundaries', () => {
   test('reads a token of many 64 KiB chunks, and reports one cut short where it ends', () => {
     const piece  = 'ab\\n\u{1f600}\r\n';
     const body   = piece.repeat(70000);
-    const text   = `"${body}"`;
+    const text   = `"""\n${body}"""`;
     const chunks = (t) => randomChunksOf(t, seededRandom(3), 65536);
 
     const fval1 = Fval1Parser.parseOne(chunks(text));
@@ -219,7 +219,7 @@ describe('long tokens across chunk boundaries', () => {
       .toBe(true);
     expect(json.equals(new FabricString('ab\n\u{1f600}'.repeat(70000))))
       .toBe(true);
-    expect(() => Fval1Parser.parseOne(chunks(`"${body}`)))
-      .toThrow('70001:1: Unterminated string.');
+    expect(() => Fval1Parser.parseOne(chunks(`"""\n${body}`)))
+      .toThrow('70002:1: Unterminated string.');
   });
 });

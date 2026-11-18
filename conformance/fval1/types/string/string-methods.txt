@@ -78,8 +78,10 @@ $ fvi --write-format=compact \
 #
 
 value-3.fval:
-"abc\
-def"
+"""
+abc\
+def\
+"""
 --
 
 $ fvi --write-format=compact 'value.length; value[2]; value[3]' < value-3.fval

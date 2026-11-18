@@ -90,9 +90,9 @@ and comments.
   characters are space, newline (`\n`), carriage return (`\r`), and tab
   (`\t`).
 * A line break, wherever this manual refers to one (the end of a `//`
-  comment, a string continuation, the lines of an error location), is a
-  newline (`\n`), a carriage return (`\r`), or the pair `\r\n`, which
-  counts as one.
+  comment, the lines of a multi-line string, the lines of an error
+  location), is a newline (`\n`), a carriage return (`\r`), or the pair
+  `\r\n`, which counts as one.
 * Comments are allowed wherever whitespace is, and are treated as whitespace.
   Two forms are recognized: `// ...` through the end of the line, and
   `/* ... */`, which ends at the first `*/` (that is, block comments do not
@@ -234,19 +234,17 @@ digits        ::= digit+
 
 string        ::= singleLine | multiLine
 singleLine    ::= '"' stringChar* '"'
-stringChar    ::= plainChar | escape | continuation
+stringChar    ::= plainChar | escape
 plainChar     ::= (any character but '"', "\", and an ASCII control
-                  character; a tab or a line break is allowed)
+                  character; a tab is allowed)
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
                 | "\u{" hexDigit+ "}"           (a code point through 10ffff)
-continuation  ::= "\" (a line break)
 multiLine     ::= quotes (a line break) contentLine* indentation quotes
                                                 (both runs the same length)
 quotes        ::= '"' '"' '"' '"'*
 contentLine   ::= indentation lineChar* "\"? (a line break)
 indentation   ::= (" " | (a tab))*
-lineChar      ::= '"' | escape
-                | (a plainChar other than a line break)
+lineChar      ::= '"' | plainChar | escape
 
 symbol        ::= "@" symbolName | "@" string
 symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
@@ -290,8 +288,8 @@ Where each group's productions and rules are defined:
 * [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
   spacing, and the non-finite values.
 * [`string`](../../data-model/string.md#fval1-syntax): the characters that
-  stand for themselves, what each escape means, continuations, and the
-  lines, indentation, and quotes of a multi-line string.
+  stand for themselves, what each escape means, and the lines, indentation,
+  and quotes of a multi-line string.
 * [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
   name ends.
 * [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and

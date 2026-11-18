@@ -1167,8 +1167,9 @@ getter call, a method call, a bracket form, or a call), likewise with its
 form, and a call each a call of a method of its own name (`get <name>`,
 `op []`, `op ()`), likewise with its `--programs` file;
 `getterCalls.txt`, for naming the form `.name` a getter call in a runtime
-error's context, likewise with its `--programs` file; and
-`multiLineStrings.txt`, for adding multi-line strings.
+error's context, likewise with its `--programs` file;
+`multiLineStrings.txt`, for adding multi-line strings; and
+`singleLineStrings.txt`, for making a single-line string end on its line.
 
 ### Inputs for builds that read different texts
 
