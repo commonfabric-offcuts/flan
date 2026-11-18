@@ -270,27 +270,99 @@ fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quo
 --
 exit 1
 
-# The problems of a single-line string's content, in a multi-line string.
+# A `-` before the closing run with no newline for it to take off: the string
+# has no content lines, or its last one ends with a backslash.
 reject-23.fval:
+"""
+-"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-23.fval
+--
+stderr:
+fvi: stdin:2:1: A multi-line string with no lines closes with `-`.
+--
+exit 1
+
+reject-24.fval:
+"""
+  a\
+  -"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-24.fval
+--
+stderr:
+fvi: stdin:3:3: A multi-line string closes with `-` after a line which ends with `\`.
+--
+exit 1
+
+# A line begins with a `-` and more quotes than the opening run has.
+reject-25.fval:
+"""
+a
+-""""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-25.fval
+--
+stderr:
+fvi: stdin:3:1: A line of a multi-line string begins with `-` and 4 quotes; the string opens with 3.
+--
+exit 1
+
+# A `-` and fewer quotes than the opening run has are content, so the text
+# ends before the closing run.
+reject-26.fval:
+""""
+a
+-"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-26.fval
+--
+stderr:
+fvi: stdin:3:5: Unterminated string.
+--
+exit 1
+
+# A line with text does not begin with the indentation of a closing line
+# which has a `-`.
+reject-27.fval:
+"""
+  a
+ b
+  -"""
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-27.fval
+--
+stderr:
+fvi: stdin:3:1: A line of a multi-line string is not indented as its closing quotes are.
+--
+exit 1
+
+# The problems of a single-line string's content, in a multi-line string.
+reject-28.fval:
 """
  a\q
  """
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-23.fval
+$ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
 fvi: stdin:2:3: Invalid escape: `\q`.
 --
 exit 1
 
-reject-24.fval:
+reject-29.fval:
 """
 ab
 """
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-24.fval
+$ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
 fvi: stdin:2:2: Unescaped control character `\u{1}` in string.
@@ -299,36 +371,36 @@ exit 1
 
 # A single-line string ends on the line it begins on: a line break in it, raw
 # or after a backslash, is where it is unterminated.
-reject-25.fval:
+reject-30.fval:
 "line one
 line two"
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-25.fval
+$ fvi --read-format=fval1:whole-file < reject-30.fval
 --
 stderr:
 fvi: stdin:1:10: Unterminated string.
 --
 exit 1
 
-reject-26.fval:
+reject-31.fval:
 "a\
 b"
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-26.fval
+$ fvi --read-format=fval1:whole-file < reject-31.fval
 --
 stderr:
 fvi: stdin:1:3: Unterminated string.
 --
 exit 1
 
-reject-27.fval:
+reject-32.fval:
 ["x", "y
 "]
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-27.fval
+$ fvi --read-format=fval1:whole-file < reject-32.fval
 --
 stderr:
 fvi: stdin:1:9: Unterminated string.

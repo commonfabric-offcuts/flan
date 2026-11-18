@@ -145,10 +145,10 @@ describe('stringify()', () => {
       label                                 | string                   | expected
       ${'one line'}                         | ${'abc\n'}               | ${'"""\nabc\n"""'}
       ${'several lines'}                    | ${'a\nb\n'}              | ${'"""\na\nb\n"""'}
-      ${'no final newline'}                 | ${'a\nb'}                | ${'"""\na\nb\\\n"""'}
+      ${'no final newline'}                 | ${'a\nb'}                | ${'"""\na\nb\n-"""'}
       ${'only a newline'}                   | ${'\n'}                  | ${'"""\n\n"""'}
       ${'empty lines'}                      | ${'a\n\n\nb\n'}          | ${'"""\na\n\n\nb\n"""'}
-      ${'a leading newline'}                | ${'\na'}                 | ${'"""\n\na\\\n"""'}
+      ${'a leading newline'}                | ${'\na'}                 | ${'"""\n\na\n-"""'}
       ${'leading and trailing whitespace'}  | ${'  a  \n b \n'}        | ${'"""\n  a  \n b \n"""'}
       ${'a line of spaces'}                 | ${'a\n   \nb\n'}         | ${'"""\na\n   \nb\n"""'}
       ${'quotes within lines'}              | ${'a "b" """c"""\n'}     | ${'"""\na "b" """c"""\n"""'}
@@ -158,9 +158,14 @@ describe('stringify()', () => {
       ${'quotes after a tab'}               | ${'\t"""\n'}             | ${'"""\n\\t"""\n"""'}
       ${'a carriage return before the end'} | ${'a\r\nb\r\n'}          | ${'"""\na\\r\nb\\r\n"""'}
       ${'escapes'}                          | ${'a\\b\tc\x1b\u{0}\n'}  | ${'"""\na\\\\b\\tc\\e\\u{0}\n"""'}
-      ${'a backslash ending the string'}    | ${'a\nb\\'}              | ${'"""\na\nb\\\\\\\n"""'}
+      ${'a backslash ending the string'}    | ${'a\nb\\'}              | ${'"""\na\nb\\\\\n-"""'}
       ${'quotes beginning the first line'}  | ${'"""a\nb\n'}           | ${'""""\n"""a\nb\n""""'}
-      ${'quotes beginning the last line'}   | ${'a\n""""'}             | ${'"""""\na\n""""\\\n"""""'}
+      ${'quotes beginning the last line'}   | ${'a\n""""'}             | ${'"""""\na\n""""\n-"""""'}
+      ${'a dash and quotes beginning a line'} | ${'-"""\nb\n'}         | ${'""""\n-"""\nb\n""""'}
+      ${'a dash and quotes after spaces'}   | ${'a\n  -""""x'}         | ${'"""""\na\n  -""""x\n-"""""'}
+      ${'a dash and two quotes'}            | ${'-""a\n'}              | ${'"""\n-""a\n"""'}
+      ${'a dash, a space, and quotes'}      | ${'- """\n'}            | ${'"""\n- """\n"""'}
+      ${'spaces ending the string'}         | ${'a\n  '}               | ${'"""\na\n  \n-"""'}
     `('is a multi-line string when indented: $label', ({ string, expected }) => {
       expect(indented(string)).toBe(expected);
       expect(Fval1Parser.parseOne(expected).equals(new FabricString(string)))
@@ -202,8 +207,8 @@ describe('stringify()', () => {
         '    """',
         '      p',
         '',
-        '      q\\',
-        '      """,',
+        '      q',
+        '      -""",',
         '    #T@1("""',
         '      r',
         '      """),',
@@ -222,6 +227,7 @@ describe('stringify()', () => {
       const strings = [
         'a\n', '\n', '\n\n', 'a\nb', ' a\n  b\n', 'a \n\t\n', '"""\n',
         '""""\n"""x', '\\\n', 'a\\', 'x\n\\', 'a\r\n', '\r\n\r', 'x\n   ',
+        '-"""\n', 'a\n-"""', '-""""\n -"""', '-\n-', 'a\n-"""\n\n',
         '   \n', '\u{e9}\n\u{1f600}\n', '\ud800\n', '#\n--\n'
       ];
 
@@ -253,8 +259,8 @@ describe('stringify()', () => {
         'string:"\\"\\"\\""',
         'whitespace:"\\n"', 'indent:"    "', 'string:"a"',
         'whitespace:"\\n"',
-        'whitespace:"\\n"', 'indent:"    "', 'string:" b\\\\"',
-        'whitespace:"\\n"', 'indent:"    "', 'string:"\\"\\"\\""',
+        'whitespace:"\\n"', 'indent:"    "', 'string:" b"',
+        'whitespace:"\\n"', 'indent:"    "', 'string:"-\\"\\"\\""',
         'whitespace:"\\n"', 'delimiter:"]"'
       ]);
     });

@@ -239,7 +239,7 @@ plainChar     ::= (any character but '"', "\", and an ASCII control
                   character; a tab is allowed)
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
                 | "\u{" hexDigit+ "}"           (a code point through 10ffff)
-multiLine     ::= quotes (a line break) contentLine* indentation quotes
+multiLine     ::= quotes (a line break) contentLine* indentation "-"? quotes
                                                 (both runs the same length)
 quotes        ::= '"' '"' '"' '"'*
 contentLine   ::= indentation lineChar* "\"? (a line break)

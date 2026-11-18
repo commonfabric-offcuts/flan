@@ -131,6 +131,21 @@ describe('StringTokenizer', () => {
       ${'carriage returns as line breaks'}     | ${'"""\ra\rb\\\r"""'}                    | ${'a\nb'}
       ${'pairs as line breaks'}                | ${'"""\r\na\r\nb\\\r\n"""'}              | ${'a\nb'}
       ${'text after the closing run'}          | ${'"""\na\n""", 1]'}                     | ${'a\n'}
+      ${'a dash before the closing run'}       | ${'"""\na\nb\n-"""'}                    | ${'a\nb'}
+      ${'a dash after one line'}               | ${'"""\nabc\n-"""'}                     | ${'abc'}
+      ${'a dash after an empty line'}          | ${'"""\n\n-"""'}                        | ${''}
+      ${'a dash after a line and an empty one'} | ${'"""\na\n\n-"""'}                    | ${'a\n'}
+      ${'a dash at the closing indentation'}   | ${'"""\n  a\n    b\n  -"""'}             | ${'a\n  b'}
+      ${'a dash after tabs'}                   | ${'"""\n\ta\n\t\tb\n\t-"""'}             | ${'a\n\tb'}
+      ${'a dash after a joined line'}          | ${'"""\na\\\nb\n-"""'}                  | ${'ab'}
+      ${'a dash after a line of spaces'}       | ${'"""\n  a\n     \n  -"""'}             | ${'a\n   '}
+      ${'a dash and four quotes'}              | ${'""""\n"""\n-"""\n-""""'}             | ${'"""\n-"""'}
+      ${'a dash and fewer quotes in a line'}   | ${'"""\n-""\n  -"x\n-\n"""'}             | ${'-""\n  -"x\n-\n'}
+      ${'a dash, a space, and quotes'}         | ${'"""\n- """\n"""'}                    | ${'- """\n'}
+      ${'an escaped quote after a dash'}       | ${'"""\n-\\"""\n"""'}                  | ${'-"""\n'}
+      ${'a dash with carriage returns'}        | ${'"""\ra\rb\r-"""'}                    | ${'a\nb'}
+      ${'a dash with pairs'}                   | ${'"""\r\na\r\nb\r\n-"""'}              | ${'a\nb'}
+      ${'text after a dash and the run'}       | ${'"""\na\n-""", 1]'}                    | ${'a'}
     `('reads $label', ({ literal, expected }) => {
       expect(literalOf(literal).readString()).toBe(expected);
     });
@@ -140,6 +155,21 @@ describe('StringTokenizer', () => {
 
       expect(new StringTokenizer(stream).readString()).toBe('a\n');
       expect(stream.peek()).toBe(',');
+    });
+
+    test('ends at a closing run with a dash, leaving what follows', () => {
+      const stream = new CharStream('"""\n  a\n  -""", 1]');
+
+      expect(new StringTokenizer(stream).readString()).toBe('a');
+      expect(stream.peek()).toBe(',');
+    });
+
+    test('reads one with a dash whose line breaks fall between chunks', () => {
+      const text   = '"""\r\n  a\r\n  b\r\n  -"""';
+      const chunks = [...text].map((ch) => ch);
+      const stream = new CharStream(chunks[Symbol.iterator]());
+
+      expect(new StringTokenizer(stream).readString()).toBe('a\nb');
     });
 
     test('reads one through `ValueTokenizer`, as a string and as a symbol', () => {
@@ -183,6 +213,16 @@ describe('StringTokenizer', () => {
       ${'"""\n  a\n b\n'}           | ${'4:1: Unterminated string.'}
       ${'"""\n  a\n b\n""""'}       | ${'4:1: A line of a multi-line string begins with 4 quotes; the string opens with 3.'}
       ${'"""\na\u{1}b\n"""'}        | ${'2:2: Unescaped control character `\\u{1}` in string.'}
+      ${'"""\n-"""'}                 | ${'2:1: A multi-line string with no lines closes with `-`.'}
+      ${'"""\n  -"""'}               | ${'2:3: A multi-line string with no lines closes with `-`.'}
+      ${'"""\na\\\n-"""'}           | ${'3:1: A multi-line string closes with `-` after a line which ends with `\\`.'}
+      ${'"""\n\\\n-"""'}            | ${'3:1: A multi-line string closes with `-` after a line which ends with `\\`.'}
+      ${'"""\n a\n b\\\n -"""'}     | ${'4:2: A multi-line string closes with `-` after a line which ends with `\\`.'}
+      ${'"""\na\n-""""'}            | ${'3:1: A line of a multi-line string begins with `-` and 4 quotes; the string opens with 3.'}
+      ${'""""\na\n  -"""""" x'}     | ${'3:3: A line of a multi-line string begins with `-` and 6 quotes; the string opens with 4.'}
+      ${'"""\n  a\n b\n  -"""'}     | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'"""\n  a\n -""\n  -"""'}   | ${'3:1: A line of a multi-line string is not indented as its closing quotes are.'}
+      ${'""""\nabc\n-"""'}          | ${'3:5: Unterminated string.'}
     `('locates the problem with $literal', ({ literal, message }) => {
       expect(() => literalOf(literal).readString()).toThrow(message);
       expect(() => tokensOf(literal)).toThrow(message);

@@ -58,7 +58,15 @@ export class StringGenerator extends BaseGenerator {
       ['""""', '"""', '  """ after spaces', '""""'],
       ['"""""', '""""', '"""""'],
       ['"""', '\\t\\r\\e\\u{e9}\\\\ and \\n', 'é 🎉 漢字', '"""'],
-      ['"""', 'trailing whitespace \t', '"""']
+      ['"""', 'trailing whitespace \t', '"""'],
+      ['"""', 'one line, no newline', '-"""'],
+      ['"""', 'first', '', 'last, no newline', '-"""'],
+      ['"""', '', '-"""'],
+      ['  """', '  indented', '    further', '  -"""'],
+      ['"""', '\tone tab', '\t-"""'],
+      ['"""', 'joined \\', 'lines', '-"""'],
+      ['"""', '-""', '  -"x', '- """', '-\\"""', '"""'],
+      ['""""', '-"""', '  -""" after spaces', '-""""']
     ]) {
       result.push(this._prot_item('string', lines.join('\n')));
       result.push(this._prot_item('string', lines.join('\r\n')));
@@ -67,6 +75,10 @@ export class StringGenerator extends BaseGenerator {
     result.push(this._prot_item('array', [
       '["""', '  in an array', '  """, 1, { a: """', '  in a record',
       '  """ }]'
+    ].join('\n')));
+    result.push(this._prot_item('array', [
+      '["""', '  in an array', '  -""", 1, { a: """', '  in a record',
+      '  -""" }]'
     ].join('\n')));
     result.push(this._prot_item('record', [
       '{ """', 'key\\', '""": @"""', 'name\\', '""" }'
@@ -83,7 +95,12 @@ export class StringGenerator extends BaseGenerator {
       ['"""', '  indented', ' less', '  """'],
       ['"""', '\tindented otherwise', '  """'],
       ['"""', 'bad \\q escape', '"""'],
-      ['"""', 'raw\u0001control', '"""']
+      ['"""', 'raw\u0001control', '"""'],
+      ['"""', '-"""'],
+      ['"""', 'no newline to take\\', '-"""'],
+      ['"""', 'too many', '-""""'],
+      ['""""', 'closed with a dash and three', '-"""'],
+      ['"""', '  indented', ' less', '  -"""']
     ]) {
       result.push(this._prot_item('error', lines.join('\n')));
     }

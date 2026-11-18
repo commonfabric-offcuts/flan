@@ -66,8 +66,8 @@ $ fvi --write-format=compact < compact-3.fval
 indented-4.fval:
 """
 x
-y\
-"""
+y
+-"""
 --
 
 compact-4.fval:

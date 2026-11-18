@@ -23,7 +23,7 @@ plainChar     ::= (any character but '"', "\", and an ASCII control
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
                 | "\u{" hexDigit+ "}"           (a code point through 10ffff)
 
-multiLine     ::= quotes (a line break) contentLine* indentation quotes
+multiLine     ::= quotes (a line break) contentLine* indentation "-"? quotes
                                                 (both runs the same length)
 quotes        ::= '"' '"' '"' '"'*
 contentLine   ::= indentation lineChar* "\"? (a line break)
@@ -83,8 +83,9 @@ A multi-line string opens with a run of three or more quotes, which ends its
 line: anything between the run and the line break, whitespace included, is a
 syntax error. The lines after that are its **content lines**, up to the first
 line whose first characters, after any spaces and tabs, are a run of quotes
-of the same length as the opening run. That run closes the string, and what
-follows it on its line is read as it is after any other token.
+of the same length as the opening run, or a `-` and such a run directly
+after it. That run closes the string, and what follows it on its line is read
+as it is after any other token.
 
 ```
 """
@@ -102,19 +103,24 @@ That is the string `"The first line.\nThe second, with \"quotes\" in it.\n"`.
   and a string with no content lines is empty. A `\` at the end of a content
   line suppresses that line's newline: on the last content line, the string
   then ends without one, and on any other, the next line continues it.
-* **Indentation.** The spaces and tabs before the closing run are the
-  string's indentation, and are not content: every content line begins with
-  them, character for character, and stands for what follows them. A
-  content line which does not begin with them is a syntax error, unless it
-  holds nothing but spaces and tabs, in which case it stands for an empty
-  line. Whitespace beyond the indentation is content, at the end of a line
-  too.
+* **No final newline.** A `-` directly before the closing run takes off the
+  last content line's newline, so that the string ends without one. A `-`
+  with no newline to take off is a syntax error: after a last content line
+  which ends with `\`, and where there are no content lines at all.
+* **Indentation.** The spaces and tabs before the closing run, or before the
+  `-` in front of it, are the string's indentation, and are not content:
+  every content line begins with them, character for character, and stands
+  for what follows them. A content line which does not begin with them is a
+  syntax error, unless it holds nothing but spaces and tabs, in which case
+  it stands for an empty line. Whitespace beyond the indentation is content,
+  at the end of a line too.
 * **Quotes.** A quote in a content line stands for itself, and so does a run
   of them, of any length. Only a run which begins a line, after any spaces
-  and tabs, is compared with the opening run: one of the same length closes
-  the string, a shorter one is content, and a longer one is a syntax error.
-  So a string whose content has a line beginning with three quotes is
-  written with runs of four. `\"` is a quote which begins no run.
+  and tabs and then a `-` if there is one, is compared with the opening run:
+  one of the same length closes the string, a shorter one is content (and so
+  is a `-` before it), and a longer one is a syntax error. So a string whose
+  content has a line beginning with three quotes, or with `-` and three
+  quotes, is written with runs of four. `\"` is a quote which begins no run.
 * **Escapes.** The escapes are the single-line string's, with the same
   meanings, and the same control characters must be written as escapes. A raw
   tab stands for itself.
@@ -124,8 +130,8 @@ Examples:
 ```
 """
   two spaces begin this line, and none the next \
-which a backslash joined to it, and no newline ends the string\
-"""
+which a backslash joined to it, and no newline ends the string
+-"""
 
 [
   """
@@ -138,6 +144,32 @@ which a backslash joined to it, and no newline ends the string\
 A line may begin with three quotes:
 """ like this
 """"
+
+""""
+A line may begin with a dash and three quotes:
+-""" like this
+and the string ends here, with no newline
+-""""
+
+{
+  a: """
+    The dash is at the indentation,
+    under the first character of each line.
+    -""", b: 1
+}
+```
+
+Each of these is a syntax error:
+
+```
+$ fvi <<<$'"""\n-"""'
+fvi: stdin:2:1: A multi-line string with no lines closes with `-`.
+
+$ fvi <<<$'"""\none line\\\n-"""'
+fvi: stdin:3:1: A multi-line string closes with `-` after a line which ends with `\`.
+
+$ fvi <<<$'"""\none line\n-""""'
+fvi: stdin:3:1: A line of a multi-line string begins with `-` and 4 quotes; the string opens with 3.
 ```
 
 ## Canonical output syntax
@@ -173,12 +205,13 @@ in the compact form.)
   the line the string starts on, and not at all when the string is the whole
   of what is written. An empty line of the string is written as an empty
   line, with no indentation.
-* A string which does not end with a newline has a `\` at the end of its last
-  content line.
+* A string which does not end with a newline has a `-` directly before its
+  closing run. A `\` is never written at the end of a content line.
 * The escapes are as above, except that a quote is written as itself. A
   carriage return is written as `\r`, also just before a newline.
 * The runs have three quotes, or more where a line of the string begins with
-  a run of quotes after any spaces: then one more than the longest such run.
+  a run of quotes, after any spaces and then a `-` if there is one: then one
+  more than the longest such run.
 
 ```
 $ fvi <<<'{ text: "first\n  second\nlast, with no newline", words: ["x\n", "y"] }'
@@ -186,8 +219,8 @@ $ fvi <<<'{ text: "first\n  second\nlast, with no newline", words: ["x\n", "y"] 
   text: """
     first
       second
-    last, with no newline\
-    """,
+    last, with no newline
+    -""",
   words: [
     """
       x

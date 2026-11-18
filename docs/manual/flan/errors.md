@@ -247,7 +247,15 @@ Each of these is located at the start of the offending token.
   with <opening>.` -- A line of a [multi-line
   string](../data-model/string.md#multi-line-strings) begins, after any
   spaces and tabs, with a longer run of quotes than the string opens with.
-  Located at the run.
+  Located at the run. Where a `-` is directly before the run, the message
+  reads ``begins with `-` and <count> quotes``, and is located at the `-`.
+* `A multi-line string with no lines closes with `-`.` -- The closing run of
+  a multi-line string has a `-` before it, which takes off the last content
+  line's newline, and the string has no content lines. Located at the `-`.
+* ``A multi-line string closes with `-` after a line which ends with `\`.``
+  -- The closing run of a multi-line string has a `-` before it, and the
+  last content line ends with a `\`, which has suppressed its newline
+  already. Located at the `-`.
 * `A line of a multi-line string is not indented as its closing quotes are.`
   -- A line of a multi-line string which holds more than spaces and tabs does
   not begin with the indentation of the closing run. Located at the start of

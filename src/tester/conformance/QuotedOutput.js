@@ -30,9 +30,9 @@ export class QuotedOutput {
 
   /**
    * @type {RegExp} Matcher for the quotes that a line begins with, after any
-   * spaces.
+   * spaces and then a `-` if there is one.
    */
-  static #LEADING_QUOTES_REGEX = /^ *("+)/;
+  static #LEADING_QUOTES_REGEX = /^ *-?("+)/;
 
   /** @type {RegExp} Matcher for a block terminator, as the parser's. */
   static #TERMINATOR_REGEX = /^--(?: (no-newline)| < (\S+))?$/;
@@ -98,9 +98,10 @@ export class QuotedOutput {
    * `conformance/README.md` ("Updating expectations") describes: a
    * single-line string if the string has no newline and the literal fits in
    * `max` columns, and otherwise a multi-line string with its closing run of
-   * quotes unindented, a line of the string per line, in which a line too
-   * long to fit is split with a backslash at the end of each piece but the
-   * last. Splits never fall inside an escape sequence (`\\e`, `\\u{...}`,
+   * quotes unindented (after a `-` if the string does not end with a
+   * newline), a line of the string per line, in which a line too long to
+   * fit is split with a backslash at the end of each piece but the last.
+   * Splits never fall inside an escape sequence (`\\e`, `\\u{...}`,
    * and the rest); the preferred split points are, in order, right after
    * the `m` ending an SGR sequence (`\\e[...m`), after a space, and anywhere
    * else. A line which would read as a case file's block terminator has its
@@ -136,9 +137,7 @@ export class QuotedOutput {
     }
 
     for (let i = 0; i < logical.length; i++) {
-      const isCut = !endsLine && (i === (logical.length - 1));
-
-      for (const piece of QuotedOutput.#piecesOf(logical[i], isCut, max)) {
+      for (const piece of QuotedOutput.#piecesOf(logical[i], max)) {
         const leading = QuotedOutput.#LEADING_QUOTES_REGEX.exec(piece);
 
         if ((leading !== null) && (leading[1].length >= count)) {
@@ -153,7 +152,7 @@ export class QuotedOutput {
 
     const quotes = '"'.repeat(count);
 
-    return [quotes, ...lines, quotes];
+    return [quotes, ...lines, endsLine ? quotes : `-${quotes}`];
   }
 
   /**
@@ -162,13 +161,11 @@ export class QuotedOutput {
    * expectation.
    *
    * @param {string} line The line, with no newline in it.
-   * @param {boolean} isCut Whether the string ends with this line and no
-   *   newline, so that a backslash ends its last piece too.
    * @param {number} max The maximum length of a piece, counting its
    *   backslash.
    * @returns {Array<string>} The pieces.
    */
-  static #piecesOf(line, isCut, max) {
+  static #piecesOf(line, max) {
     const units  = QuotedOutput.#unitsOf(line);
     const pieces = [];
     let   start  = 0;
@@ -180,10 +177,8 @@ export class QuotedOutput {
 
     for (;;) {
       // Everything left is the last piece, if it fits.
-      if ((left + (isCut ? 1 : 0)) <= max) {
-        const rest = units.slice(start).map(({ text }) => text).join('');
-
-        pieces.push(isCut ? `${rest}\\` : rest);
+      if (left <= max) {
+        pieces.push(units.slice(start).map(({ text }) => text).join(''));
         return pieces;
       }
 

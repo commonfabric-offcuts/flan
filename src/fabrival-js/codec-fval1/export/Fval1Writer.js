@@ -324,10 +324,10 @@ export class Fval1Writer {
    * the value starts, then each line of the string's content on a line of
    * its own, and then the closing run on a line of its own, the content
    * lines and the closing run at the given indentation. An empty content
-   * line is written with no indentation. A backslash ends the last content
-   * line if the string does not end with a newline. The runs are of three
-   * quotes, or of as many as it takes to be one more than the most quotes
-   * any content line begins with.
+   * line is written with no indentation. If the string does not end with a
+   * newline, a `-` is written just before the closing run. The runs are of
+   * three quotes, or of as many as it takes to be one more than the most
+   * quotes any content line begins with, after a `-` or not.
    *
    * @param {string} string The string, which has a newline in it.
    * @param {string} indentation The indentation of the content lines and of
@@ -342,19 +342,13 @@ export class Fval1Writer {
     // We take the lines one at a time, and do not split the string into an
     // array of them: the engine fails fatally, in a way nothing can catch,
     // on making an array of more than about 2^27 elements.
-    for (let start = 0; ;) {
+    const endsLine = string.endsWith('\n');
+
+    for (let start = 0; start < string.length;) {
       const end  = string.indexOf('\n', start);
       const last = (end === -1);
-
-      if (last && (start === string.length)) {
-        // The string ends with a newline, so no line follows it.
-        break;
-      }
-
-      const line = string.slice(start, last ? string.length : end);
-      const text = last
-        ? `${StringUtil.escapeLine(line)}\\`
-        : StringUtil.escapeLine(line);
+      const text =
+        StringUtil.escapeLine(string.slice(start, last ? string.length : end));
 
       if (text === '') {
         out.newline('');
@@ -370,8 +364,10 @@ export class Fval1Writer {
       start = end + 1;
     }
 
+    // The string has a newline in it, so one which does not end with a
+    // newline has a last line, of some text, for the `-` to follow.
     out.newline(indentation);
-    out.emit(SpanKind.STRING, quotes);
+    out.emit(SpanKind.STRING, endsLine ? quotes : `-${quotes}`);
   }
 
   /**
@@ -661,10 +657,10 @@ export class Fval1Writer {
 
   /**
    * @type {RegExp} Matcher for the quotes that a line of a multi-line
-   * string's content begins with, after any spaces, for matching at a
-   * line's start (as a sticky copy does).
+   * string's content begins with, after any spaces and then a `-` if there
+   * is one, for matching at a line's start (as a sticky copy does).
    */
-  static #LEADING_QUOTES_REGEX = / *("+)/;
+  static #LEADING_QUOTES_REGEX = / *-?("+)/;
 
   /**
    * @type {number} The fewest quotes in the opening and closing runs of a
@@ -816,9 +812,11 @@ export class Fval1Writer {
    * Gets how many quotes the opening and closing runs of a multi-line string
    * take: {@link #MIN_MULTI_LINE_QUOTES}, or as many as it takes to be one
    * more than the most quotes any content line begins with, after any
-   * spaces. A line's escaped text begins with spaces and quotes exactly where
-   * the line itself does (an escape begins with a backslash, and a tab is
-   * written as one), so we look at the lines as they are, in place.
+   * spaces and then a `-` if there is one (a `-` and the closing run's count
+   * of quotes close the string too). A line's escaped text begins with
+   * spaces, a `-`, and quotes exactly where the line itself does (an escape
+   * begins with a backslash, and a tab is written as one), so we look at the
+   * lines as they are, in place.
    *
    * @param {string} string The string's content.
    * @returns {number} The count.

@@ -450,6 +450,32 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A multi-line string whose closing quotes have a `-` before them, and
+   * which has no lines.
+   *
+   * @param {object} location Where (the `-`).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineStringDashNoLines(location) {
+    return new FabrivalSyntaxError(
+      'A multi-line string with no lines closes with `-`.', location);
+  }
+
+  /**
+   * A multi-line string whose closing quotes have a `-` before them, and
+   * whose last line ends with a backslash, so that it has no newline for the
+   * `-` to take off.
+   *
+   * @param {object} location Where (the `-`).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineStringDashNoNewline(location) {
+    return new FabrivalSyntaxError(
+      'A multi-line string closes with `-` after a line which ends with `\\`.',
+      location);
+  }
+
+  /**
    * A line of a multi-line string which has text and does not begin with the
    * indentation of the string's closing quotes.
    *
@@ -464,16 +490,19 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * A line of a multi-line string which begins with more quotes than the
-   * string opens with.
+   * string opens with, after a `-` or not.
    *
    * @param {number} count How many quotes the line begins with.
    * @param {number} opening How many quotes the string opens with.
-   * @param {object} location Where (the quotes).
+   * @param {boolean} hasDash Whether a `-` is before the quotes.
+   * @param {object} location Where (the quotes, or the `-` before them).
    * @returns {FabrivalSyntaxError} The error.
    */
-  static multiLineStringQuotes(count, opening, location) {
+  static multiLineStringQuotes(count, opening, hasDash, location) {
+    const begins = hasDash ? `\`-\` and ${count} quotes` : `${count} quotes`;
+
     return new FabrivalSyntaxError(
-      `A line of a multi-line string begins with ${count} quotes; the string opens with ${opening}.`,
+      `A line of a multi-line string begins with ${begins}; the string opens with ${opening}.`,
       location);
   }
 

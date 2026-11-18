@@ -1,0 +1,41 @@
+#
+# Expected differences for the `-` close of a multi-line string: a `-`
+# directly before the closing run says that the string does not end with a
+# newline, and the simple indented form writes that, where it wrote a
+# backslash at the end of the last content line. Run against the build before
+# the change, on the suite of the tree after it:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --expect=src/tester/diff/examples/dashClose.txt
+#
+# Every other run is identical.
+#
+
+# A multi-line string in the text with a line which begins with a `-` and
+# quotes. The build before the change read that line as content, so it read
+# on to a later closing run or to the end of the text, where the build after
+# it closes the string there, or reports a `-` with no newline to take off or
+# with too many quotes after it.
+expect dash-and-quotes-begin-a-line
+  input: /"""[^]*(?:\n|\r)[ \t]*-"""/
+  status: any
+
+# A string with a newline in it and none at its end, as a value, in the forms
+# that use the simple indented layout: a backslash ends the last content line
+# in the build before the change, and a `-` is before the closing run after
+# it.
+expect no-final-newline-written-with-a-dash
+  modes: fval1, fval1-prefixed, debug
+  baseline stdout: /\\\n[ \t]*"""/
+  tree stdout: /\n[ \t]*-"""/
+  stderr: /^$/
+
+# A string with a line which begins with a `-` and three or more quotes, as a
+# value, in the same forms: the build before the change wrote it with runs
+# that such a line would now close, and the build after it writes longer
+# runs.
+expect dash-led-line-written-with-longer-runs
+  modes: fval1, fval1-prefixed, debug
+  baseline stdout: /\n[ \t]*-"""/
+  tree stdout: /""""\n/
+  stderr: /^$/
