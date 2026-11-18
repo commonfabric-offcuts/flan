@@ -1156,7 +1156,8 @@ each with the `--programs` or `--map` file it was run with beside it, and a
 comment at its top saying what change it is for and how it was run. A file
 there is of use when its change is checked, and for a short while after as a
 pattern for the next one: it is removed about a week after its change landed.
-Nothing reads the directory.
+Nothing reads the directory, and a file in it is left as it was written: a
+later change of syntax or wording does not update it.
 
 ### Inputs for builds that read different texts
 
