@@ -187,7 +187,7 @@ describe('against a dense reference', () => {
             : index + item.holes - 1;
           for (const i of [index, Math.floor((index + last) / 2), last]) {
             const wantAt = (reference[i] === HOLE) ? null : reference[i];
-            if (array.getOrNull(i) !== wantAt) {
+            if (array.getElseNull(i) !== wantAt) {
               wrong.push(i);
             }
           }
@@ -254,7 +254,7 @@ describe('getters', () => {
   test('`[i]` gets an element, and throws a runtime error for a hole or an index out of range', () => {
     const array = build({ holes: 2 }, str('x'), { holes: 1 });
 
-    expect(array['_model_op []'](int(2))).toBe(array.getOrNull(2));
+    expect(array['_model_op []'](int(2))).toBe(array.getElseNull(2));
     expect(() => array['_model_op []'](int(0)))
       .toThrow(new FabrivalRuntimeError('Cannot get index 0: it is a hole.'));
     expect(() => array['_model_op []'](int(3)))
@@ -264,12 +264,12 @@ describe('getters', () => {
     expect(array['_model_get size']().value).toBe(1n);
   });
 
-  test('`getOrNull()` throws an argument error for an index out of range', () => {
+  test('`getElseNull()` throws an argument error for an index out of range', () => {
     const array = build(int(1), { holes: 1 });
 
-    expect(() => array.getOrNull(2)).toThrow(FabrivalArgumentError);
-    expect(() => array.getOrNull(-1)).toThrow(FabrivalArgumentError);
-    expect(() => array.getOrNull(0.5)).toThrow(FabrivalArgumentError);
+    expect(() => array.getElseNull(2)).toThrow(FabrivalArgumentError);
+    expect(() => array.getElseNull(-1)).toThrow(FabrivalArgumentError);
+    expect(() => array.getElseNull(0.5)).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -422,9 +422,9 @@ describe('the length bound', () => {
 
     const array = builder.build();
     expect(array.length).toBe(MAX);
-    expect(textOf(array.getOrNull(MAX - 1))).toBe('1');
-    expect(array.getOrNull(MAX - 2)).toBeNull();
-    expect(() => array.getOrNull(MAX)).toThrow(FabrivalArgumentError);
+    expect(textOf(array.getElseNull(MAX - 1))).toBe('1');
+    expect(array.getElseNull(MAX - 2)).toBeNull();
+    expect(() => array.getElseNull(MAX)).toThrow(FabrivalArgumentError);
   });
 
   test('runs whose sum passes the bound are an argument error', () => {

@@ -19,7 +19,7 @@ and nothing there applies a JS builtin that walks every index (`forEach`,
 `slice`, spread, `for...of`, `Array.from`, and the like); the linter checks
 `FabricArray.js` for them. Everything else visits an array through
 `items()`, a cursor over its elements and maximal runs of holes in order,
-or reads one index with `getOrNull()`, and builds one with
+or reads one index with `getElseNull()`, and builds one with
 `FabricArray.Builder`, which takes a run of holes as a count. The
 constructor also takes a JS array with holes, which it copies by its present
 indices.

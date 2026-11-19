@@ -127,7 +127,7 @@ export class JsonWriter {
           first = false;
           out.emit(SpanKind.KEY, JsonText.stringText(key));
           out.emit(SpanKind.PUNCTUATION, ':');
-          this.#compact(value.getOrNull(key), levels - 1);
+          this.#compact(value.getElseNull(key), levels - 1);
         }
         out.emit(SpanKind.DELIMITER, '}');
         return;
@@ -191,7 +191,7 @@ export class JsonWriter {
           out.emit(SpanKind.KEY, JsonText.stringText(key));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
-          this.#indented(value.getOrNull(key), inner, levels - 1);
+          this.#indented(value.getElseNull(key), inner, levels - 1);
         }
         if (!first) {
           out.newline(indent);

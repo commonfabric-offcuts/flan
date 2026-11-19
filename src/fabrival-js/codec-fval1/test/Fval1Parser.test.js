@@ -107,8 +107,8 @@ describe('parseOne()', () => {
     const array = Fval1Parser.parseOne('[void, 1]');
     expect(array).toBeInstanceOf(FabricArray);
     expect(array.length).toBe(2);
-    expect(array.getOrNull(0)).toBeNull();
-    expect(array.getOrNull(1).value).toBe(1n);
+    expect(array.getElseNull(0)).toBeNull();
+    expect(array.getElseNull(1).value).toBe(1n);
 
     const record = Fval1Parser.parseOne('{ a: 1 }');
     expect(record).toBeInstanceOf(FabricRecord);

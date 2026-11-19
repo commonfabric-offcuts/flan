@@ -1129,7 +1129,7 @@ export class BaseValueParser extends BaseParser {
     } else if ((token.kind === 'word')
         && ((token.text === 'infinity') || (token.text === 'nan'))) {
       value = /** @type {FabricFloat} */
-        (BaseValueParser.#valueOrNullFromKeyword(token));
+        (BaseValueParser.#valueFromKeywordElseNull(token));
     } else {
       throw this._prot_mismatch(token, 'a number');
     }
@@ -1820,7 +1820,7 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Gets the value a token is by itself, if it is one: a string, a symbol, a
-   * number, or a keyword (see {@link #valueOrNullFromKeyword}).
+   * number, or a keyword (see {@link #valueFromKeywordElseNull}).
    *
    * @param {Token} token The token.
    * @returns {?BaseFabricValue} The value, or `null` if the token is not of
@@ -1841,7 +1841,7 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'word': {
-        return BaseValueParser.#valueOrNullFromKeyword(token);
+        return BaseValueParser.#valueFromKeywordElseNull(token);
       }
 
       default: {
@@ -1858,7 +1858,7 @@ export class BaseValueParser extends BaseParser {
    * @returns {?BaseFabricValue} The value, or `null` if the word is not a
    *   keyword.
    */
-  static #valueOrNullFromKeyword(token) {
+  static #valueFromKeywordElseNull(token) {
     switch (token.text) {
       case 'true':      return FabricBoolean.TRUE;
       case 'false':     return FabricBoolean.FALSE;

@@ -116,8 +116,8 @@ describe('Hex', () => {
     ${[0xab, 0xcd, 0xef]} | ${'abcdef'}
   `('converts $bytes and `$text` both ways', ({ bytes, text }) => {
     expect(Hex.encode(new Uint8Array(bytes))).toBe(text);
-    expect([...Hex.decodeOrNull(text)]).toStrictEqual(bytes);
-    expect([...Hex.decodeOrNull(text.toUpperCase())]).toStrictEqual(bytes);
+    expect([...Hex.decodeElseNull(text)]).toStrictEqual(bytes);
+    expect([...Hex.decodeElseNull(text.toUpperCase())]).toStrictEqual(bytes);
   });
 
   test.each`
@@ -128,7 +128,7 @@ describe('Hex', () => {
     ${'00 00'}
     ${'\u{1f600}'}
   `('returns `null` for `$text`', ({ text }) => {
-    expect(Hex.decodeOrNull(text)).toBeNull();
+    expect(Hex.decodeElseNull(text)).toBeNull();
   });
 
   test('encodes a range of the bytes, at every size', () => {
@@ -197,7 +197,7 @@ describe('Hex', () => {
       for (const variant of [text, ...variantsOf(text)]) {
         const expected = PortableByteCodec.decodeHex(variant);
 
-        expect(Hex.decodeOrNull(variant)).toStrictEqual(expected);
+        expect(Hex.decodeElseNull(variant)).toStrictEqual(expected);
         if (HostByteCodec.isAvailable) {
           expect(HostByteCodec.decodeHex(variant)).toStrictEqual(expected);
           expect(HostByteCodec.encodeHex(bytes)).toBe(text);

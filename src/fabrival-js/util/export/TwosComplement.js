@@ -72,7 +72,7 @@ export class TwosComplement {
     // byte, which only the digits give cheaply. Should the language gain
     // such a conversion (or a bit-length query), this is the place for it.
     const negative = n < 0n;
-    const bytes    = /** @type {Uint8Array} */ (Hex.decodeOrNull(
+    const bytes    = /** @type {Uint8Array} */ (Hex.decodeElseNull(
       TwosComplement.#hexOfMagnitude(negative ? ~n : n)));
 
     if (negative) {

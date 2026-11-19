@@ -340,7 +340,7 @@ export class Fvj1Writer {
       first = false;
       out.emit(SpanKind.KEY, JsonText.stringText(key));
       out.emit(SpanKind.PUNCTUATION, ':');
-      const value = record.getOrNull(key);
+      const value = record.getElseNull(key);
 
       if (literal) {
         this.#literal(value, levels - 1);

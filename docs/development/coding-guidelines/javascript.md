@@ -443,9 +443,7 @@ outside could tell, and the code does neither.
   without the suffix, which treats the case as an error.
 * `*OrNull*`: in a parameter's position, the method accepts a nullable value
   without treating `null` as an error: `fooFromStringOrNull()` accepts `null`
-  and always returns a `foo`. Some methods are named `*OrNull()` or
-  `*OrThrow()` for an alternative outcome (`Hex.decodeOrNull()`,
-  `getOrNull()`); a new method takes the `Else` form.
+  and always returns a `foo`.
 * `mustBe<thing>()`: a `static` method that checks its argument's type and
   returns it, or an instance method that checks `this`. Both throw on mismatch.
 

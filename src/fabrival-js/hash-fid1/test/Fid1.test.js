@@ -401,16 +401,16 @@ function referenceStream(value) {
       case 'array': {
         out.push(0x10);
         for (let i = 0; i < v.length;) {
-          if (v.getOrNull(i) === null) {
+          if (v.getElseNull(i) === null) {
             let run = 0;
-            while ((i < v.length) && (v.getOrNull(i) === null)) {
+            while ((i < v.length) && (v.getElseNull(i) === null)) {
               run++;
               i++;
             }
             out.push(0x01);
             leb(run);
           } else {
-            walk(v.getOrNull(i));
+            walk(v.getElseNull(i));
             i++;
           }
         }
@@ -485,7 +485,7 @@ function referenceStream(value) {
         out.push(0x11);
         for (const key of keys) {
           text(key);
-          walk(v.getOrNull(key));
+          walk(v.getElseNull(key));
         }
         out.push(0x00);
         break;

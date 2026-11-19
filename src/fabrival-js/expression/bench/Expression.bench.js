@@ -139,7 +139,7 @@ const IDENTIFIER_PROGRAMS = Object.freeze([
   {
     name:  'typical',
     input: identifierProgramOf(['value', 'firstName', 'elements', 'length',
-      'toString', 'propertyName', 'items', 'type', 'getOrNull'])
+      'toString', 'propertyName', 'items', 'type', 'getElseNull'])
   },
   {
     name:  'long100',

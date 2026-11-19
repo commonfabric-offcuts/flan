@@ -16,7 +16,7 @@ import { FabricInt } from '#x/FabricInt';
  *
  * * Only this class touches the storage. Everything else visits an array
  *   through {@link #items}, which yields each element and each maximal run of
- *   holes in order, or reads one index with {@link #getOrNull}.
+ *   holes in order, or reads one index with {@link #getElseNull}.
  * * Nothing here applies a JS builtin that walks every index (`forEach`,
  *   `slice`, spread, `for...of`, `Array.from`, and the like) to the storage,
  *   since those cost per slot or turn holes into `undefined`; the linter
@@ -89,7 +89,7 @@ export class FabricArray extends BaseFabricValue {
    * @param {number} index The index, an integer from `0` through `length - 1`.
    * @returns {?BaseFabricValue} The element, or `null`.
    */
-  getOrNull(index) {
+  getElseNull(index) {
     if (!Number.isSafeInteger(index) || (index < 0)) {
       throw FabrivalArgumentError.mustBeNonNegativeInteger('index', index);
     } else if (index >= this.#elements.length) {

@@ -95,7 +95,7 @@ export class FabricRecord extends BaseFabricValue {
    * @param {string} key The key.
    * @returns {?BaseFabricValue} The property's value, or `null`.
    */
-  getOrNull(key) {
+  getElseNull(key) {
     return this.#properties.get(key) ?? null;
   }
 
@@ -167,7 +167,7 @@ export class FabricRecord extends BaseFabricValue {
       throw FabrivalRuntimeError.recordKeyNotString(key.typeName);
     }
 
-    const result = this.getOrNull(key.value);
+    const result = this.getElseNull(key.value);
 
     if (result === null) {
       throw FabrivalRuntimeError.noSuchKey(key.value);

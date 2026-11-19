@@ -48,9 +48,9 @@ describe('FabricGlobals', () => {
 
     expect(payload.typeName).toBe('record');
     expect([...payload.keys()]).toStrictEqual(['args', 'argv', 'env']);
-    expect(payload.getOrNull('args')).toBe(globals.args);
-    expect(payload.getOrNull('argv')).toBe(globals.argv);
-    expect(payload.getOrNull('env')).toBe(globals.env);
+    expect(payload.getElseNull('args')).toBe(globals.args);
+    expect(payload.getElseNull('argv')).toBe(globals.argv);
+    expect(payload.getElseNull('env')).toBe(globals.env);
   });
 
   test('is indistinguishable from a program instance of its tag and payload', () => {

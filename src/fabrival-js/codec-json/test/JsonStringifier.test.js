@@ -194,7 +194,7 @@ describe('round trips', () => {
     const back    = JsonParser.parseOne(JsonStringifier.stringify(value));
 
     expect(back.equals(value)).toBe(true);
-    expect(Object.is(back.getOrNull('a').getOrNull(1).value, -0)).toBe(true);
+    expect(Object.is(back.getElseNull('a').getElseNull(1).value, -0)).toBe(true);
   });
 
   test('negative zero survives', () => {

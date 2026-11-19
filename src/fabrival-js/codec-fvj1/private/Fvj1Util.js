@@ -69,7 +69,7 @@ export class Fvj1Util {
     const unpadded = Fvj1Util.unpadBase64url(text);
 
     return Fvj1Util.#isPaddingValid(text, unpadded)
-      ? Base64Url.decodeOrNull(unpadded)
+      ? Base64Url.decodeElseNull(unpadded)
       : null;
   }
 

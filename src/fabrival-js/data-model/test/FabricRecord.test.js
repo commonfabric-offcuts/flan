@@ -13,7 +13,7 @@ const str = (s) => new FabricString(s);
  * @returns {*} The value's own JS value.
  */
 const valueAt = (record, key) =>
-  /** @type {FabricInt|FabricString} */ (record.getOrNull(key)).value;
+  /** @type {FabricInt|FabricString} */ (record.getElseNull(key)).value;
 
 /**
  * Gets a record's properties as `[key, value]` pairs, each value its own JS
@@ -83,7 +83,7 @@ describe('constructor', () => {
 
     expect(record.size).toBe(0);
     expect([...record.entries()]).toStrictEqual([]);
-    expect(record.getOrNull('a')).toBeNull();
+    expect(record.getElseNull('a')).toBeNull();
     expect(record.equals(new FabricRecord([]))).toBe(true);
   });
 
@@ -110,15 +110,15 @@ describe('size and the model method `get size`', () => {
   });
 });
 
-describe('getOrNull()', () => {
+describe('getElseNull()', () => {
   test('gets the value of a key, or `null` for an absent one', () => {
     const record =
       new FabricRecord([['b', int(1)], ['a', int(2)], ['c', int(3)]]);
 
     expect(valueAt(record, 'a')).toBe(2n);
     expect(valueAt(record, 'c')).toBe(3n);
-    expect(record.getOrNull('d')).toBeNull();
-    expect(record.getOrNull('')).toBeNull();
+    expect(record.getElseNull('d')).toBeNull();
+    expect(record.getElseNull('')).toBeNull();
   });
 });
 
@@ -132,7 +132,7 @@ describe('keys() and entries()', () => {
       .toStrictEqual([['10', 'z'], ['a', 'y'], ['b', 'x']]);
     expect([...record.entries()].map(([key, value]) => [key, value]))
       .toStrictEqual([...record.keys()].map((key) =>
-        [key, record.getOrNull(key)]));
+        [key, record.getElseNull(key)]));
   });
 
   test('visit the properties anew on each call', () => {

@@ -53,7 +53,7 @@ export class Base64Url {
    *   throwing.
    */
   static decode(text) {
-    const result = Base64Url.decodeOrNull(text);
+    const result = Base64Url.decodeElseNull(text);
 
     if (result === null) {
       throw /** @type {Base64UrlProblem} */ (Base64Url.problemOf(text))
@@ -101,7 +101,7 @@ export class Base64Url {
    * @returns {?Uint8Array} The decoded bytes, or `null` if `text` is not
    *   valid.
    */
-  static decodeOrNull(text) {
+  static decodeElseNull(text) {
     return (HostByteCodec.isAvailable
         && (text.length >= Base64Url.#HOST_DECODE_MIN))
       ? HostByteCodec.decodeBase64url(text)

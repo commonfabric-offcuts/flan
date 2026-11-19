@@ -575,7 +575,7 @@ export class Fvj1Decoder {
 
     if (field === undefined) {
       throw FabrivalSyntaxError.fvj1StateProblem(problem, entry.keyLocation);
-    } else if (/** @type {FabricRecord} */ (payload).getOrNull(entry.key)
+    } else if (/** @type {FabricRecord} */ (payload).getElseNull(entry.key)
       ?.typeName !== field.typeName) {
       throw FabrivalSyntaxError.fvj1StatePropertyBadKind(tag, entry.key,
         (field.typeName === 'blob') ? 'a `Bytes@1` value' : 'a string',

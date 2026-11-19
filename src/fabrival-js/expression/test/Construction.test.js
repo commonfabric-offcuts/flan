@@ -96,7 +96,7 @@ describe('parsing', () => {
     const result =
       /** @type {FabricArray} */ (primary.evaluate(Environment.EMPTY));
 
-    expect(result.getOrNull(1)).toBeInstanceOf(FabricArray);
+    expect(result.getElseNull(1)).toBeInstanceOf(FabricArray);
   });
 
   test.each`
@@ -683,7 +683,7 @@ describe('spread entries', () => {
 
       expect(result.length).toBe(4000000001);
       expect(result.size).toBe(1);
-      expect(result.getOrNull(2000000000)).not.toBeNull();
+      expect(result.getElseNull(2000000000)).not.toBeNull();
     });
   });
 

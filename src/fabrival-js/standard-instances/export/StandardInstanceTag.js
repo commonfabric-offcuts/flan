@@ -133,7 +133,7 @@ export class StandardInstanceTag {
 
     if (required !== requiredKeys.length) {
       for (const key of requiredKeys) {
-        if (record.getOrNull(key) === null) {
+        if (record.getElseNull(key) === null) {
           return StandardPayloadProblem.missingProperty(tag, key);
         }
       }
@@ -161,7 +161,7 @@ export class StandardInstanceTag {
     const values = [];
 
     for (const field of this.#fields) {
-      values.push(record.getOrNull(field.key));
+      values.push(record.getElseNull(field.key));
     }
 
     return values;

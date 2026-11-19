@@ -202,7 +202,7 @@ export class Fval1Writer {
           first = false;
           out.emit(SpanKind.KEY, Fval1Writer.#keyText(key));
           out.emit(SpanKind.PUNCTUATION, ':');
-          this.#compact(value.getOrNull(key), levels - 1);
+          this.#compact(value.getElseNull(key), levels - 1);
         }
         out.emit(SpanKind.DELIMITER, '}');
         break;
@@ -292,7 +292,7 @@ export class Fval1Writer {
           out.emit(SpanKind.KEY, Fval1Writer.#keyText(key));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
-          this.#indented(value.getOrNull(key), inner, levels - 1);
+          this.#indented(value.getElseNull(key), inner, levels - 1);
         }
         if (!first) {
           out.newline(indent);

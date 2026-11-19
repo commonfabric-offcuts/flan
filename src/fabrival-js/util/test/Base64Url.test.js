@@ -180,7 +180,7 @@ describe('Base64Url', () => {
     if (char !== null) {
       expect(problem?.char).toBe(char);
     }
-    expect(Base64Url.decodeOrNull(text)).toBeNull();
+    expect(Base64Url.decodeElseNull(text)).toBeNull();
     expect(() => Base64Url.decode(text)).toThrow(FabrivalArgumentError);
   });
 
@@ -249,7 +249,7 @@ describe('Base64Url', () => {
       for (const variant of variantsOf(text || 'AA')) {
         const expected = PortableByteCodec.decodeBase64url(variant);
 
-        expect(Base64Url.decodeOrNull(variant)).toStrictEqual(expected);
+        expect(Base64Url.decodeElseNull(variant)).toStrictEqual(expected);
         expect(Base64Url.problemOf(variant) === null).toBe(expected !== null);
         if (HostByteCodec.isAvailable) {
           expect(HostByteCodec.decodeBase64url(variant))

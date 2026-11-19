@@ -14,7 +14,7 @@ import { Base64UrlPayload } from '#p/Base64UrlPayload';
  *   finds.
  */
 function reference(text) {
-  const bytes    = Base64Url.decodeOrNull(text);
+  const bytes    = Base64Url.decodeElseNull(text);
   const standard = /[+/]/.exec(text)?.[0] ?? null;
   const padded   = text.includes('=');
   const problem  = ((standard !== null) || padded || (bytes !== null))

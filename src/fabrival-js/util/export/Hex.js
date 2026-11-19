@@ -17,7 +17,7 @@ export class Hex {
   //
 
   /**
-   * @type {number} The shortest text that {@link #decodeOrNull} hands to the
+   * @type {number} The shortest text that {@link #decodeElseNull} hands to the
    * host's decoder, where there is one: below this, its fixed cost per call
    * is more than the portable decoder takes.
    */
@@ -38,7 +38,7 @@ export class Hex {
    * @returns {?Uint8Array} The decoded bytes, or `null` if `text` is not an
    *   even number of hex digits.
    */
-  static decodeOrNull(text) {
+  static decodeElseNull(text) {
     return (HostByteCodec.isAvailable
         && (text.length >= Hex.#HOST_DECODE_MIN))
       ? HostByteCodec.decodeHex(text)

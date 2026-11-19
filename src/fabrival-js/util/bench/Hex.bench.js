@@ -68,7 +68,7 @@ export const CASES = Object.freeze([
     run:    ({ text }, count) => {
       let result = 0;
       for (let i = 0; i < count; i++) {
-        result += Hex.decodeOrNull(text)?.length ?? 0;
+        result += Hex.decodeElseNull(text)?.length ?? 0;
       }
       return result;
     }
@@ -81,7 +81,7 @@ export const CASES = Object.freeze([
     run:         ({ text }, count) => {
       let result = 0;
       for (let i = 0; i < count; i++) {
-        result += Hex.decodeOrNull(text)?.length ?? 0;
+        result += Hex.decodeElseNull(text)?.length ?? 0;
       }
       return result;
     }

@@ -111,7 +111,7 @@ export class Utf8Decoder {
       throw FabrivalArgumentError.decoderFinished();
     }
 
-    return this.#decodeOrThrow(chunk, false);
+    return this.#decodeElseThrow(chunk, false);
   }
 
   /**
@@ -132,7 +132,7 @@ export class Utf8Decoder {
 
     this.#finished = true;
 
-    return this.#decodeOrThrow(Utf8Decoder.#NO_BYTES, true);
+    return this.#decodeElseThrow(Utf8Decoder.#NO_BYTES, true);
   }
 
   /**
@@ -153,7 +153,7 @@ export class Utf8Decoder {
    * @param {boolean} final Whether this is the end of the input.
    * @returns {string} The decoded text.
    */
-  #decodeOrThrow(chunk, final) {
+  #decodeElseThrow(chunk, final) {
     const fast = this.#decodeFast(chunk, final);
 
     if (fast !== null) {

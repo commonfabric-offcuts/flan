@@ -122,7 +122,7 @@ export class FabricGlobals extends FabricInstance {
   #field(name) {
     const payload = /** @type {FabricRecord} */ (this.payload);
 
-    return /** @type {BaseFabricValue} */ (payload.getOrNull(name));
+    return /** @type {BaseFabricValue} */ (payload.getElseNull(name));
   }
 
   //

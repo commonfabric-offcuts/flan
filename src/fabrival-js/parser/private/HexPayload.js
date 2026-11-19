@@ -120,7 +120,7 @@ export class HexPayload {
       return false;
     }
 
-    const bytes = Hex.decodeOrNull(run.slice(start, end));
+    const bytes = Hex.decodeElseNull(run.slice(start, end));
 
     if (bytes === null) {
       return false;
