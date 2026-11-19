@@ -1,13 +1,30 @@
 #!/bin/bash
 #
-# Removes the build output directory `out/`. That is all a clean ever needs to
-# do; see `docs/development/building.md`. This includes what
-# `scripts/dev-install-deps` installed there, so run that again afterward
-# (`scripts/dev-build --clean` keeps it instead). Reaches no network.
+# Removes the build output directory `out/`.
+#
+#     scripts/dev-clean
+#
+# That is all a clean ever needs to do; see `docs/development/building.md`.
+# This includes what `scripts/dev-install-deps` installed there, so run that
+# again afterward (`scripts/dev-build --clean` keeps it instead). Reaches no
+# network.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+while (( $# > 0 )); do
+    case "$1" in
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown argument: $1" 1>&2
+            exit 2
+            ;;
+    esac
+done
 
 rm -rf "${outDir}" && echo 'Cleaned.'
