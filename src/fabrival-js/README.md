@@ -128,14 +128,14 @@ order, each depending only on those before it:
   `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation; `ValueFormatter`, which writes a value
   in a format given as data (a `PrintFormat`), styled if the format has a
-  style (a `PrintStyle`); `DefaultPalette` and `PaletteOverride`, the
-  palettes that styling starts from and what overrides them, which `fvi`'s
-  `--tty-color-palette` and a stream's `printValue()` share; and
+  style (a `PrintStyle`, which carries the whole palette to style by); and
   `TextStreamPort`, a port for a vat's stream which writes text to a
   function. This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
-  Node-specific things (`process`, stdin, the filesystem). Its one export is
-  `Fvi`.
+  Node-specific things (`process`, stdin, the filesystem). It also has the
+  default palettes (`DefaultPalette`) and what `--tty-color-palette` gives
+  to lay over them (`PaletteOverride`): which palette a result is styled
+  by is `fvi`'s business, and the library has no default one.
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.

@@ -1,16 +1,58 @@
 #
-# The style options of `printValue`: `color`, `colorMode`, `colorPalette`,
-# and `width`. A program asks for styling; nothing about it is taken from
-# where the output goes or from `fvi`'s `--tty-` options. The rendering is
-# the one `fvi` gives its results (`cli/tty/` has its rules in full).
+# The style options of `printValue`: `color`, `palette`, and `width`. A
+# program asks for styling and gives the whole palette to style by: nothing
+# is taken from where the output goes or from `fvi`'s `--tty-` options, and
+# there is no default palette. The rendering is the one `fvi` gives its
+# results (`cli/tty/` has its rules in full). In most cases here the palette
+# is the value read, `it`.
 #
 
-long.fval:
-"0123456789012345678901234567890123456789012345678901234567890123456789"
+palette.fval:
+// A small palette.
+{
+  key:    { bold: true, color: "red" },
+  int:    { color: "blue" },
+  float:  { color: "blue" },
+  string: { color: "green" }
+}
+--
+
+palette-default.fval:
+// A palette with a `default`, and a kind given as `null`.
+{
+  default: { dim: true },
+  int:     { color: "red" },
+  string:  null
+}
+--
+
+palette-margin.fval:
+// A palette with a right margin.
+{
+  key:         { color: "red" },
+  rightMargin: { background: "white" }
+}
+--
+
+palette-border.fval:
+// A palette with a border.
+{
+  key:    { color: "red" },
+  string: { color: "green" },
+  border: { background: "white" }
+}
+--
+
+palette-per-mode.fval:
+// Not a palette: a per-mode record, as `--tty-color-palette` takes.
+{
+  light: { int: { color: "red" } },
+  dark:  { int: { color: "cyan" } }
+}
 --
 
 #
-# With no `color`, and with `color: null`, the output is plain, whatever
+# With no `color`, and with `color: @none`, the output is plain, whatever
 # the `--tty-` options say.
 #
 
@@ -26,48 +68,48 @@ $ fvi --no-read --tty-color=on:ansi16 'stdout.printValue({ a: [1, "x"] }, { layo
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: null })' | quote
+$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @none })' | quote
 """
 {a:[1,"x"]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: null, colorMode: @dark, width: 80, colorPalette: {} })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @none, palette: it, width: 80 })' < palette.fval | quote
 """
 {a:[1,"x"]}
 """
 --
 
 #
-# `color` is the depth. The value is styled as a result is; `--tty-color=off`
-# has nothing to do with it.
+# `color` is the depth, and `palette` is what the value is styled by.
+# `--tty-color=off` has nothing to do with it.
 #
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @xterm256 })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @xterm256, palette: it })' < palette.fval | quote
 """
-{\e[1;38;5;1ma\e[0m:[\e[38;5;4m1\e[0m,\e[38;5;28m"x"\e[0m]}
-"""
---
-
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @rgb })' | quote
-"""
-{\e[1;38;2;205;0;0ma\e[0m:[\e[38;2;0;0;238m1\e[0m,\e[38;2;0;135;0m"x"\e[0m]}
+{\e[1;38;5;1ma\e[0m:[\e[38;5;4m1\e[0m,\e[38;5;2m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read --tty-color=off 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @rgb, palette: it })' < palette.fval | quote
+"""
+{\e[1;38;2;205;0;0ma\e[0m:[\e[38;2;0;0;238m1\e[0m,\e[38;2;0;205;0m"x"\e[0m]}
+"""
+--
+
+$ fvi --tty-color=off 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x"] }, { color: @ansi16, palette: it })' < palette.fval | quote
 """
 {
   \e[1;31ma\e[0m: [
@@ -78,95 +120,81 @@ $ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { color: @ansi16 })' | quote
 """
 --
 
+$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: { string: { color: "red", bold: true } } })' | quote
+"""
+{a:[1,\e[1;31m"x"\e[0m]}
+"""
+--
+
 #
 # Every format is styled.
 #
 
-$ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @fval1, layout: @compact, prefixed: true, color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @fval1, layout: @compact, prefixed: true, color: @ansi16, palette: it })' < palette.fval | quote
 """
-\e[1;90mfval1:\e[0m{\e[1;31ma\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
-"""
---
-
-$ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @fvj1, color: @ansi16 })' | quote
-"""
-\e[1;90mfvj1:\e[0m{\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
+fval1:{\e[1;31ma\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @json, layout: @compact, color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @fvj1, color: @ansi16, palette: it })' < palette.fval | quote
+"""
+fvj1:{\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
+"""
+--
+
+$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @json, layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
 """
 {\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @jsonc, layout: @compact, prefixed: true, color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @jsonc, layout: @compact, prefixed: true, color: @ansi16, palette: it })' < palette.fval | quote
 """
-\e[1;90m// -*- jsonc -*-\e[0m
+// -*- jsonc -*-
 {\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue([iota, stdout], { format: @debug, layout: @compact, color: @ansi16 })' | quote
+$ fvi 'stdout.printValue({ a: [1, iota] }, { format: @debug, layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
 """
-[\e[1;32m#object\e[0m(\e[32miota\e[0m),\e[1;32m#object\e[0m(\e[32mstdout\e[0m)]
+{\e[1;31ma\e[0m:[\e[34m1\e[0m,#object(iota)]}
 """
 --
 
 #
-# `colorMode` chooses the default palette: `light` with none.
+# The palette is the whole of it: a kind it does not name is not styled
+# (here `boolean`, `symbol`, and the punctuation), and an empty palette
+# styles nothing. Nothing is laid over a default palette, and the
+# `--tty-color-mode` and `--tty-color-palette` options change nothing.
 #
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, colorMode: @light })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x", true, @sym] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
+"""
+{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m,true,@sym]}
+"""
+--
+
+$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: {} })' | quote
+"""
+{a:[1,"x"]}
+"""
+--
+
+$ fvi --tty-color-mode=dark --tty-color-palette='{ int: { color: "cyan" } }' 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, colorMode: @dark })' | quote
-"""
-{\e[1;31ma\e[0m:[\e[94m1\e[0m,\e[32m"x"\e[0m]}
-"""
---
-
-$ fvi --no-read --tty-color-mode=dark 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16 })' | quote
-"""
-{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
-"""
---
-
 #
-# `colorPalette` overrides the palette, as `--tty-color-palette` does: a
-# palette record, or a per-mode one; a kind given as `null` has no entry.
+# A `default` entry styles what the palette does not name, and a kind given
+# as `null` has no entry of its own, so it too is styled by `default`.
 #
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, colorPalette: { string: { color: "red", bold: true } } })' | quote
+$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette-default.fval | quote
 """
-{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[1;31m"x"\e[0m]}
-"""
---
-
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, colorPalette: { string: null, key: { bold: null } } })' | quote
-"""
-{\e[31ma\e[0m:[\e[34m1\e[0m,"x"]}
-"""
---
-
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, colorPalette: { light: { int: { color: "red" } }, dark: { int: { color: "cyan" } } } })' | quote
-"""
-{\e[1;31ma\e[0m:[\e[31m1\e[0m,\e[32m"x"\e[0m]}
-"""
---
-
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, colorMode: @dark, colorPalette: { light: { int: { color: "red" } }, dark: { int: { color: "cyan" } } } })' | quote
-"""
-{\e[1;31ma\e[0m:[\e[36m1\e[0m,\e[32m"x"\e[0m]}
-"""
---
-
-$ fvi --no-read --tty-color-palette='{ int: { color: "red" } }' 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16 })' | quote
-"""
-{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
+\e[2m{\e[0m\e[2ma\e[0m\e[2m:\e[0m\e[2m[\e[0m\e[2;31m1\e[0m\e[2m,\e[0m\e[2m\
+"x"\e[0m\e[2m]\e[0m\e[2m}\e[0m
 """
 --
 
@@ -174,50 +202,127 @@ $ fvi --no-read --tty-color-palette='{ int: { color: "red" } }' 'stdout.printVal
 # `width`: with none, and with `@none`, there is no limit: no line is
 # wrapped and no right margin is written. With a number of columns, a long
 # line is wrapped there, and a right margin with a background is written.
+# `--tty-width` changes nothing.
 #
 
-$ fvi 'stdout.printValue(it, { color: @ansi16 })' < long.fval | quote
+$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it })' < palette.fval | quote
 """
 \e[32m\
 "0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
 """
 --
 
-$ fvi 'stdout.printValue(it, { color: @ansi16, width: @none })' < long.fval | quote
+$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it, width: @none })' < palette.fval | quote
 """
 \e[32m\
 "0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
 """
 --
 
-$ fvi 'stdout.printValue(it, { color: @ansi16, width: 50 })' < long.fval | quote
+$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it, width: 50 })' < palette.fval | quote
 """
-\e[32m"012345678901234567890123456789012345678901234567\e[0m\e[2;33m\\\e[0m
+\e[32m"012345678901234567890123456789012345678901234567\e[0m\\
 \e[32m8901234567890123456789"\e[0m
 """
 --
 
-$ fvi --tty-width=60 'stdout.printValue(it, { color: @ansi16 })' < long.fval | quote
+$ fvi --tty-width=60 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it })' < palette.fval | quote
 """
 \e[32m\
 "0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: 1 }, { color: @ansi16, width: @none, colorPalette: { rightMargin: { background: "white" } } })' | quote
+$ fvi 'stdout.printValue({ a: 1 }, { color: @ansi16, palette: it, width: @none })' < palette-margin.fval | quote
 """
 {
-  \e[1;31ma\e[0m: \e[34m1\e[0m
+  \e[31ma\e[0m: 1
 }
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: 1 }, { color: @ansi16, width: 50, colorPalette: { rightMargin: { background: "white" } } })' | quote
+$ fvi 'stdout.printValue({ a: 1 }, { color: @ansi16, palette: it, width: 50 })' < palette-margin.fval | quote
 """
 {\e[47m                                                 \e[0m
-  \e[1;31ma\e[0m: \e[34m1\e[0m\e[47m\
-                                            \e[0m
+  \e[31ma\e[0m: 1\e[47m                                            \e[0m
 }\e[47m                                                 \e[0m
+"""
+--
+
+#
+# `width` lays plain output out too, by the same rules and with no escape
+# sequence: a long string, a long compact array (cut at column boundaries,
+# each continued piece ending with `\`), an indented record with a long
+# line (the continuation takes the line's indentation), and wide
+# characters, which take two columns each. With `@none`, and with a value
+# which fits, the text is as it is with no `width`.
+#
+
+wide.fval:
+"あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめも"
+--
+
+$ fvi --no-read 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' | quote
+"""
+"012345678901234567890123456789012345678901234567\\
+8901234567890123456789"
+"""
+--
+
+$ fvi --no-read 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: @none })' | quote
+"""
+"0123456789012345678901234567890123456789012345678901234567890123456789"
+"""
+--
+
+$ fvi --no-read 'stdout.printValue([1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000, 9000000], { format: @fval1, layout: @compact, width: 50 })' | quote
+"""
+[1000000,2000000,3000000,4000000,5000000,6000000,\\
+7000000,8000000,9000000]
+"""
+--
+
+$ fvi --no-read 'stdout.printValue({ a: { long: "0123456789012345678901234567890123456789012345678901234567890123456789" }, b: 1 }, { format: @fval1, width: 50 })' | quote
+"""
+{
+  a: {
+    long: "01234567890123456789012345678901234567\\
+    89012345678901234567890123456789"
+  },
+  b: 1
+}
+"""
+--
+
+$ fvi 'stdout.printValue(it, { format: @fval1, width: 50 })' < wide.fval | quote
+"""
+"あいうえおかきくけこさしすせそたちつてとなにぬね\\
+のはひふへほまみむめも"
+"""
+--
+
+$ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @json, width: 50 })' | quote
+"""
+{
+  "a": [
+    1.5,
+    "x"
+  ]
+}
+"""
+--
+
+$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @none, palette: it, width: 50 })' < palette.fval | quote
+"""
+"012345678901234567890123456789012345678901234567\\
+8901234567890123456789"
+"""
+--
+
+$ fvi --no-read --tty-color=on:ansi16 --tty-width=60 'stderr.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' 2>&1 | quote
+"""
+"012345678901234567890123456789012345678901234567\\
+8901234567890123456789"
 """
 --
 
@@ -225,22 +330,22 @@ $ fvi --no-read 'stdout.printValue({ a: 1 }, { color: @ansi16, width: 50, colorP
 # A border, which needs a width of a number of columns.
 #
 
-$ fvi --no-read 'stdout.printValue({ a: 1 }, { color: @ansi16, width: 50, colorPalette: { border: { background: "white" } } })' | quote
+$ fvi 'stdout.printValue({ a: 1 }, { color: @ansi16, palette: it, width: 50 })' < palette-border.fval | quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m{                                               \e[47m \e[0m
-\e[47m \e[0m  \e[1;31ma\e[0m: \e[34m1\e[0m\
-                                          \e[47m \e[0m
+\e[47m \e[0m  \e[31ma\e[0m: 1                                          \e[47m\
+ \e[0m
 \e[47m \e[0m}                                               \e[47m \e[0m
 \e[47m                                                  \e[0m
 """
 --
 
-$ fvi 'stdout.printValue(it, { color: @ansi16, width: 50, colorPalette: { border: { background: "white" } } })' < long.fval | quote
+$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it, width: 50 })' < palette-border.fval | quote
 """
 \e[47m                                                  \e[0m
-\e[47m \e[0m\e[32m"0123456789012345678901234567890123456789012345\e[0m\e[2;33m\
-\\\e[0m\e[47m \e[0m
+\e[47m \e[0m\e[32m"0123456789012345678901234567890123456789012345\e[0m\\\e[47m\
+ \e[0m
 \e[47m \e[0m\e[32m678901234567890123456789"\e[0m                       \e[47m\
  \e[0m
 \e[47m                                                  \e[0m
@@ -252,22 +357,22 @@ $ fvi 'stdout.printValue(it, { color: @ansi16, width: 50, colorPalette: { border
 # options, and each result by `fvi`'s.
 #
 
-$ fvi --no-read 'stderr.printValue([1, "x"], { layout: @compact, color: @ansi16 })' 2>&1 | quote
+$ fvi 'stderr.printValue([1, "x"], { layout: @compact, color: @ansi16, palette: it })' < palette.fval 2>&1 | quote
 """
 [\e[34m1\e[0m,\e[32m"x"\e[0m]
 """
 --
 
-$ fvi --no-read --write-format=compact --tty-color=on:ansi16 'stdout.printValue("a", { layout: @compact, color: @rgb }); "b"; stdout.printValue("c", { layout: @compact }); "d"' | quote
+$ fvi --write-format=compact --tty-color=on:ansi16 'stdout.printValue("a", { layout: @compact, color: @rgb, palette: it }); "b"; stdout.printValue("c", { layout: @compact }); "d"' < palette.fval | quote
 """
-\e[38;2;0;135;0m"a"\e[0m
+\e[38;2;0;205;0m"a"\e[0m
 \e[32m"b"\e[0m
 "c"
 \e[32m"d"\e[0m
 """
 --
 
-$ fvi --no-read --write-format=compact 'stdout.printValue("a", { layout: @compact, color: @ansi16 }); "b"' | quote
+$ fvi --write-format=compact 'stdout.printValue("a", { layout: @compact, color: @ansi16, palette: it }); "b"' < palette.fval | quote
 """
 \e[32m"a"\e[0m
 "b"
@@ -275,168 +380,210 @@ $ fvi --no-read --write-format=compact 'stdout.printValue("a", { layout: @compac
 --
 
 #
-# Errors. A style option other than `color` is an option of the color, so
-# one with no `color` key is an error.
+# Errors. `color` and `palette` go together: a depth needs a palette, and a
+# palette with no `color` key is an error.
 #
 
-$ fvi --no-read 'stdout.printValue(1, { colorMode: @dark })'
+$ fvi --no-read 'stdout.printValue(1, { color: @ansi16 })'
 --
 stderr:
-fvi: In method call `.printValue(1, { colorMode: @dark })`: Cannot use the print option `colorMode` without `color`.
+fvi: In method call `.printValue(1, { color: @ansi16 })`: Cannot use the print option `color` without `palette`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { colorPalette: {} })'
+$ fvi --no-read 'stdout.printValue(1, { color: @ansi16, width: 80 })'
 --
 stderr:
-fvi: In method call `.printValue(1, { colorPalette: {} })`: Cannot use the print option `colorPalette` without `color`.
+fvi: In method call `.printValue(1, { color: @ansi16, width: 80 })`: Cannot use the print option `color` without `palette`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { width: 80 })'
+$ fvi --no-read 'stdout.printValue(1, { palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { width: 80 })`: Cannot use the print option `width` without `color`.
+fvi: In method call `.printValue(1, { palette: {} })`: Cannot use the print option `palette` without `color`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: "ansi16" })'
+$ fvi --no-read 'stdout.printValue(1, { color: "ansi16", palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: "ansi16" })`: Print option `color` must be a value of type `symbol` or `null`; got `string`.
+fvi: In method call `.printValue(1, { color: "ansi16", palette: {} })`: Print option `color` must be a value of type `symbol`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @on })'
+$ fvi --no-read 'stdout.printValue(1, { color: null })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @on })`: Unknown print color: `on`.
+fvi: In method call `.printValue(1, { color: null })`: Print option `color` must be a value of type `symbol`; got `null`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @auto })'
+$ fvi --no-read 'stdout.printValue(1, { color: @off, palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @auto })`: Unknown print color: `auto`.
+fvi: In method call `.printValue(1, { color: @off, palette: {} })`: Unknown print color: `off`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @RGB })'
+$ fvi --no-read 'stdout.printValue(1, { color: @on, palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @RGB })`: Unknown print color: `RGB`.
+fvi: In method call `.printValue(1, { color: @on, palette: {} })`: Unknown print color: `on`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorMode: "dark" })'
+$ fvi --no-read 'stdout.printValue(1, { color: @auto, palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorMode: "dark" })`: Print option `colorMode` must be a value of type `symbol`; got `string`.
+fvi: In method call `.printValue(1, { color: @auto, palette: {} })`: Unknown print color: `auto`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorMode: @auto })'
+$ fvi --no-read 'stdout.printValue(1, { color: @RGB, palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorMode: @auto })`: Unknown print color mode: `auto`.
+fvi: In method call `.printValue(1, { color: @RGB, palette: {} })`: Unknown print color: `RGB`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: "{}" })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, colorMode: @dark })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorPalette: "{}" })`: Print option `colorPalette` must be a value of type `record`; got `string`.
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, colorMode: @dark })`: Unknown print option: `colorMode`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: { florp: {} } })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorPalette: { florp: {} } })`: Print option `colorPalette` must be a palette record: Unknown span kind: `florp`.
+fvi: In method call `.printValue(1, { color: @rgb, colorPalette: {} })`: Unknown print option: `colorPalette`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: { string: { color: "reddish" } } })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: "{}" })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorPalette: { string: { color: "reddish" } } })`: Print option `colorPalette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+fvi: In method call `.printValue(1, { color: @rgb, palette: "{}" })`: Print option `palette` must be a value of type `record`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: { dark: { string: 1 } } })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: null })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorPalette: { dark: { string: 1 } } })`: Print option `colorPalette` must be a palette record: In `dark`: `style` must be of type `record` or `null`.
+fvi: In method call `.printValue(1, { color: @rgb, palette: null })`: Print option `palette` must be a value of type `record`; got `null`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: { light: {}, string: {} } })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: { florp: {} } })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorPalette: { light: {}, string: {} } })`: Print option `colorPalette` must be a palette record: A per-mode palette record may only have the keys `light` and `dark`; got `string`.
+fvi: In method call `.printValue(1, { color: @rgb, palette: { florp: {} } })`: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: "80" })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: { string: { color: "reddish" } } })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: "80" })`: Print option `width` must be a value of type `int` or `symbol`; got `string`.
+fvi: In method call `.printValue(1, { color: @rgb, palette: { string: { color: "reddish" } } })`: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: 80. })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: { string: 1 } })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: 80. })`: Print option `width` must be a value of type `int` or `symbol`; got `float`.
+fvi: In method call `.printValue(1, { color: @rgb, palette: { string: 1 } })`: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: @wide })'
+$ fvi 'stdout.printValue(1, { color: @rgb, palette: it })' < palette-per-mode.fval
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: @wide })`: Unknown print width: `wide`.
+fvi: stdin: In method call `.printValue(1, { color: @rgb, palette: it })`: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: 49 })'
+$ fvi --no-read 'stdout.printValue(1, { width: 49 })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: 49 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+fvi: In method call `.printValue(1, { width: 49 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: 10001 })'
+$ fvi --no-read 'stdout.printValue(1, { color: @none, width: 10001 })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: 10001 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+fvi: In method call `.printValue(1, { color: @none, width: 10001 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: 0 })'
+$ fvi --no-read 'stdout.printValue(1, { width: @wide })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: 0 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
+fvi: In method call `.printValue(1, { width: @wide })`: Unknown print width: `wide`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: -80 })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: "80" })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: -80 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: "80" })`: Print option `width` must be a value of type `int` or `symbol`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, colorPalette: { border: {} } })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: 80. })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, colorPalette: { border: {} } })`: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: 80. })`: Print option `width` must be a value of type `int` or `symbol`; got `float`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @rgb, width: @none, colorPalette: { border: {} } })'
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: @wide })'
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @rgb, width: @none, colorPalette: { border: {} } })`: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: @wide })`: Unknown print width: `wide`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: 49 })'
+--
+stderr:
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: 49 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: 10001 })'
+--
+stderr:
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: 10001 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: 0 })'
+--
+stderr:
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: 0 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(1, { color: @rgb, palette: {}, width: -80 })'
+--
+stderr:
+fvi: In method call `.printValue(1, { color: @rgb, palette: {}, width: -80 })`: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
+--
+exit 1
+
+$ fvi 'stdout.printValue(1, { color: @rgb, palette: it })' < palette-border.fval
+--
+stderr:
+fvi: stdin: In method call `.printValue(1, { color: @rgb, palette: it })`: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+--
+exit 1
+
+$ fvi 'stdout.printValue(1, { color: @rgb, palette: it, width: @none })' < palette-border.fval
+--
+stderr:
+fvi: stdin: In method call `.printValue(1, { color: @rgb, palette: it, width: @none })`: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
@@ -445,17 +592,17 @@ exit 1
 # the format cannot write.
 #
 
-$ fvi --no-read 'stdout.printStr("before\n"); stdout.printValue(1, { color: @florp }); stdout.printStr("after\n")'
+$ fvi --no-read 'stdout.printStr("before\n"); stdout.printValue(1, { color: @florp, palette: {} }); stdout.printStr("after\n")'
 before
 --
 stderr:
-fvi: In method call `.printValue(1, { color: @florp })`: Unknown print color: `florp`.
+fvi: In method call `.printValue(1, { color: @florp, palette: {} })`: Unknown print color: `florp`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(iota, { format: @fval1, color: @ansi16 })'
+$ fvi --no-read 'stdout.printValue(iota, { format: @fval1, color: @ansi16, palette: {} })'
 --
 stderr:
-fvi: In method call `.printValue(iota, { format: @fval1, color: @ansi16 })`: Cannot write a value of type `object` as FVAL1.
+fvi: In method call `.printValue(iota, { format: @fval1, color: @ansi16, palette: {} })`: Cannot write a value of type `object` as FVAL1.
 --
 exit 1

@@ -604,15 +604,14 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `` Cannot use the print option `<key>` with the format `<format>`. `` (the
   options of `printValue`); and for its
   [style options](../runtime/streams.md#the-style-options),
-  `` Cannot use the print option `<key>` without `color`. ``,
+  `` Cannot use the print option `<key>` without `<other>`. `` (`palette`
+  without `color`, and a `color` which names a depth without `palette`),
   `` Unknown print color: `<name>`. ``,
-  `` Unknown print color mode: `<name>`. ``,
   `` Unknown print width: `<name>`. ``,
   `` Print option `width` must be an integer from 50 through 10000, or
   `@none`; got <width>. ``,
-  `` Print option `colorPalette` must be a palette record: <problem> ``
-  (`<problem>` is what is wrong with the record, as `--tty-color-palette`
-  reports it), and
+  `` Print option `palette` must be a palette record: <problem> ``
+  (`<problem>` is what is wrong with the record), and
   `` Cannot use a `border` palette entry without a print option `width` of a
   number of columns. `` A value which `printValue`'s format cannot write
   is that format's encoding error, below, within the method call's context.

@@ -543,16 +543,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A print color mode which is not one there is.
-   *
-   * @param {string} name The name given.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static unknownPrintColorMode(name) {
-    return new FabrivalRuntimeError(`Unknown print color mode: \`${name}\`.`);
-  }
-
-  /**
    * A print width given as a symbol which is not the one there is.
    *
    * @param {string} name The name given.

@@ -4,65 +4,39 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 
 /**
  * How a printed value is styled, per the manual's page on streams: the color
- * depth, the color mode, the palette overrides, and the output width. This
- * is what the style options of a stream's `printValue()` come to, as given:
- * a program asks for styling, and nothing here is detected from where the
- * output goes. An instance holds the options with their types checked and
- * their defaults in place, and no more: whether the depth and the mode are
- * ones there are, whether the palette record is well-formed, and whether the
- * width is one a renderer takes are for what renders by it to say
- * (`ValueFormatter`, in `@this/fabrival`), since the renderer and the
- * palettes are above this package.
+ * depth and the palette. This is what the `color` and `palette` options of
+ * a stream's `printValue()` come to, as given: a program asks for styling
+ * and gives the whole palette to style by, and nothing here is detected
+ * from where the output goes or supplied as a default. An instance holds
+ * the two with their types checked, and no more: whether the depth is one
+ * there is and whether the palette record is well-formed are for what
+ * renders by it to say (`ValueFormatter`, in `@this/fabrival`), since the
+ * renderer and its palettes are above this package. (The output width is
+ * the `PrintFormat`'s, since it lays out plain text too.)
  */
 export class PrintStyle {
   /** @type {string} The color depth's name. */
   #depth;
 
-  /** @type {string} The color mode's name. */
-  #mode;
-
-  /**
-   * @type {?BaseFabricValue} The palette overrides, a `record` value, or
-   * `null` for none.
-   */
+  /** @type {BaseFabricValue} The palette, a `record` value. */
   #palette;
-
-  /**
-   * @type {number} The output width: a number of columns, or
-   * {@link PrintStyle.UNLIMITED_WIDTH}.
-   */
-  #width;
 
   /**
    * Constructs an instance.
    *
    * @param {string} depth The color depth's name.
-   * @param {string} [mode] The color mode's name.
-   * @param {?BaseFabricValue} [palette] The palette overrides, a `record`
-   *   value, or `null` for none.
-   * @param {number} [width] The output width: an integer, or
-   *   {@link PrintStyle.UNLIMITED_WIDTH}.
+   * @param {BaseFabricValue} palette The palette, a `record` value.
    */
-  constructor(depth, mode = PrintStyle.DEFAULT_MODE, palette = null,
-      width = PrintStyle.UNLIMITED_WIDTH) {
+  constructor(depth, palette) {
     if (typeof depth !== 'string') {
       throw FabrivalArgumentError.mustBe('depth', 'string');
-    } else if (typeof mode !== 'string') {
-      throw FabrivalArgumentError.mustBe('mode', 'string');
-    } else if ((palette !== null)
-        && !((palette instanceof BaseFabricValue)
-          && (palette.typeName === 'record'))) {
-      throw FabrivalArgumentError.mustBeOneOf(
-        'palette', ['record value', 'null']);
-    } else if ((width !== PrintStyle.UNLIMITED_WIDTH)
-        && !Number.isInteger(width)) {
-      throw FabrivalArgumentError.mustBeOneOf('width', ['integer', 'Infinity']);
+    } else if (!((palette instanceof BaseFabricValue)
+        && (palette.typeName === 'record'))) {
+      throw FabrivalArgumentError.mustBe('palette', 'record value');
     }
 
     this.#depth   = depth;
-    this.#mode    = mode;
     this.#palette = palette;
-    this.#width   = width;
     Object.freeze(this);
   }
 
@@ -75,25 +49,9 @@ export class PrintStyle {
     return this.#depth;
   }
 
-  /** @returns {string} The color mode's name. */
-  get mode() {
-    return this.#mode;
-  }
-
-  /**
-   * @returns {?BaseFabricValue} The palette overrides, a `record` value, or
-   * `null` for none.
-   */
+  /** @returns {BaseFabricValue} The palette, a `record` value. */
   get palette() {
     return this.#palette;
-  }
-
-  /**
-   * @returns {number} The output width: a number of columns, or
-   * {@link PrintStyle.UNLIMITED_WIDTH}.
-   */
-  get width() {
-    return this.#width;
   }
 
   //
@@ -101,42 +59,22 @@ export class PrintStyle {
   //
 
   /**
-   * @type {string} The color mode when the options give none: `light`, which
-   * is also what `fvi` takes a terminal to be when it cannot tell.
-   */
-  static DEFAULT_MODE = 'light';
-
-  /**
-   * @type {number} The output width which is no limit, and the width when
-   * the options give none: `Infinity`, which is the renderer's value for it
-   * (`AnsiRenderer.UNLIMITED_WIDTH`).
-   */
-  static UNLIMITED_WIDTH = Infinity;
-
-  /**
-   * @type {string} The symbol which, as the `width` option, means no limit:
-   * the `none` of `fvi`'s `--tty-width=none`.
-   */
-  static NO_WIDTH_NAME = 'none';
-
-  /**
-   * @type {string} Options key: the color depth, a symbol, or `null` for no
-   * color. The names here are those of `fvi`'s `--tty-` options without the
-   * `tty`, in camel case.
+   * @type {string} Options key: the color depth, a symbol, or the symbol
+   * {@link PrintStyle.NO_COLOR_NAME} for no color.
    */
   static KEY_COLOR = 'color';
 
-  /** @type {string} Options key: the color mode, a symbol. */
-  static KEY_COLOR_MODE = 'colorMode';
-
-  /** @type {string} Options key: the palette overrides, a record. */
-  static KEY_COLOR_PALETTE = 'colorPalette';
+  /**
+   * @type {string} The symbol which, as the `color` option, means no color:
+   * plain text, said outright.
+   */
+  static NO_COLOR_NAME = 'none';
 
   /**
-   * @type {string} Options key: the output width, an `int` or the symbol
-   * {@link PrintStyle.NO_WIDTH_NAME}.
+   * @type {string} Options key: the palette, a record. It is the whole
+   * palette, used as given.
    */
-  static KEY_WIDTH = 'width';
+  static KEY_PALETTE = 'palette';
 
   static {
     Object.freeze(this);

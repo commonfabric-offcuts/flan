@@ -89,10 +89,11 @@ describe('PrintFormat', () => {
     expect(result.indented).toBe(indented);
     expect(result.prefixed).toBe(prefixed);
     expect(result.style).toBeNull();
+    expect(result.width).toBe(Infinity);
   });
 
   test('holds a style, or none', () => {
-    const style = new PrintStyle('rgb');
+    const style = new PrintStyle('rgb', Fval1Parser.parseOne('{}'));
 
     expect(new PrintFormat('fval1', true, false).style).toBeNull();
     expect(new PrintFormat('fval1', true, false, null).style).toBeNull();
@@ -102,70 +103,88 @@ describe('PrintFormat', () => {
       .toThrow(FabrivalArgumentError);
   });
 
+  test('holds a width, or none', () => {
+    expect(new PrintFormat('fval1', true, false).width).toBe(Infinity);
+    expect(new PrintFormat('fval1', true, false, null, 80).width).toBe(80);
+    expect(new PrintFormat('fval1', true, false, null, 3).width).toBe(3);
+    expect(PrintFormat.DEFAULT.width).toBe(Infinity);
+    expect(PrintFormat.UNLIMITED_WIDTH).toBe(Infinity);
+    expect(PrintFormat.NO_WIDTH_NAME).toBe('none');
+    expect(PrintFormat.KEY_WIDTH).toBe('width');
+    expect(() => new PrintFormat('fval1', true, false, null, 80.5))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new PrintFormat('fval1', true, false, null, -Infinity))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new PrintFormat('fval1', true, false, null, '80'))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test.each`
-    text                                                     | depth         | mode       | width
-    ${'{ color: @ansi16 }'}                                  | ${'ansi16'}   | ${'light'} | ${Infinity}
-    ${'{ color: @xterm256, colorMode: @dark }'}              | ${'xterm256'} | ${'dark'}  | ${Infinity}
-    ${'{ color: @rgb, width: 80 }'}                          | ${'rgb'}      | ${'light'} | ${80}
-    ${'{ color: @rgb, width: @none }'}                       | ${'rgb'}      | ${'light'} | ${Infinity}
-    ${'{ width: 50, colorMode: @light, color: @rgb }'}       | ${'rgb'}      | ${'light'} | ${50}
-    ${'{ color: @florp, colorMode: @like, width: 3 }'}       | ${'florp'}    | ${'like'}  | ${3}
-    ${'{ color: @rgb, width: -1 }'}                          | ${'rgb'}      | ${'light'} | ${-1}
-  `('reads the style options $text', ({ text, depth, mode, width }) => {
-    const style = styleFrom(text);
+    text                                                  | depth         | width
+    ${'{ color: @ansi16, palette: {} }'}                  | ${'ansi16'}   | ${Infinity}
+    ${'{ color: @xterm256, palette: {} }'}                | ${'xterm256'} | ${Infinity}
+    ${'{ color: @rgb, palette: {}, width: 80 }'}          | ${'rgb'}      | ${80}
+    ${'{ color: @rgb, palette: {}, width: @none }'}       | ${'rgb'}      | ${Infinity}
+    ${'{ width: 50, palette: {}, color: @rgb }'}          | ${'rgb'}      | ${50}
+    ${'{ color: @florp, palette: { x: 1 }, width: 3 }'}   | ${'florp'}    | ${3}
+    ${'{ color: @rgb, palette: {}, width: -1 }'}          | ${'rgb'}      | ${-1}
+  `('reads the style options $text', ({ text, depth, width }) => {
+    const format = from(text);
+    const style  = styleFrom(text);
 
     expect(style.depth).toBe(depth);
-    expect(style.mode).toBe(mode);
-    expect(style.width).toBe(width);
-    expect(style.palette).toBeNull();
+    expect(style.palette.typeName).toBe('record');
+    expect(format.width).toBe(width);
   });
 
   test('reads the palette option as the record it is', () => {
     const style = styleFrom(
-      '{ color: @rgb, colorPalette: { string: { color: "red" } } }');
+      '{ color: @rgb, palette: { string: { color: "red" } } }');
     const palette = /** @type {FabricRecord} */ (style.palette);
 
-    expect(palette.typeName).toBe('record');
     expect(palette.getElseNull('string')?.typeName).toBe('record');
+  });
+
+  test.each`
+    text                                          | width
+    ${'{ width: 80 }'}                            | ${80}
+    ${'{ width: @none }'}                         | ${Infinity}
+    ${'{ format: @json, width: 50 }'}             | ${50}
+    ${'{ color: @none, width: 80 }'}               | ${80}
+    ${'{ color: @none, palette: {}, width: 3 }'}   | ${3}
+    ${'{ color: @none }'}                          | ${Infinity}
+    ${'{ color: @none, palette: { florp: 1 } }'}   | ${Infinity}
+  `('reads $text as no style, at its width', ({ text, width }) => {
+    expect(from(text).style).toBeNull();
+    expect(from(text).width).toBe(width);
   });
 
   test('reads a width too large to be a number as a finite one', () => {
     const digits = '9'.repeat(400);
-    const style  = styleFrom(`{ color: @rgb, width: ${digits} }`);
-    const other  = styleFrom(`{ color: @rgb, width: -${digits} }`);
 
-    expect(style.width).toBe(Number.MAX_VALUE);
-    expect(other.width).toBe(-Number.MAX_VALUE);
-  });
-
-  test.each`
-    text
-    ${'{ color: null }'}
-    ${'{ color: null, colorMode: @dark }'}
-    ${'{ color: null, colorMode: @florp, width: 3, colorPalette: {} }'}
-    ${'{ format: @json, color: null, width: @none }'}
-  `('reads $text as no style', ({ text }) => {
-    expect(from(text).style).toBeNull();
+    expect(from(`{ width: ${digits} }`).width).toBe(Number.MAX_VALUE);
+    expect(from(`{ width: -${digits} }`).width).toBe(-Number.MAX_VALUE);
   });
 
   test.each`
     text                                         | message
-    ${'{ colorMode: @dark }'}                    | ${'Cannot use the print option `colorMode` without `color`.'}
-    ${'{ colorPalette: {} }'}                    | ${'Cannot use the print option `colorPalette` without `color`.'}
-    ${'{ width: 80 }'}                           | ${'Cannot use the print option `width` without `color`.'}
-    ${'{ width: 80, colorPalette: {} }'}         | ${'Cannot use the print option `colorPalette` without `color`.'}
-    ${'{ color: "rgb" }'}                        | ${'Print option `color` must be a value of type `symbol` or `null`; got `string`.'}
-    ${'{ color: true }'}                         | ${'Print option `color` must be a value of type `symbol` or `null`; got `boolean`.'}
-    ${'{ color: @rgb, colorMode: "dark" }'}      | ${'Print option `colorMode` must be a value of type `symbol`; got `string`.'}
-    ${'{ color: @rgb, colorMode: null }'}        | ${'Print option `colorMode` must be a value of type `symbol`; got `null`.'}
-    ${'{ color: @rgb, colorPalette: [] }'}       | ${'Print option `colorPalette` must be a value of type `record`; got `array`.'}
-    ${'{ color: @rgb, colorPalette: null }'}     | ${'Print option `colorPalette` must be a value of type `record`; got `null`.'}
-    ${'{ color: @rgb, width: "80" }'}            | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
-    ${'{ color: @rgb, width: 80. }'}             | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
-    ${'{ color: @rgb, width: null }'}            | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
-    ${'{ color: @rgb, width: @wide }'}           | ${'Unknown print width: `wide`.'}
-    ${'{ color: null, width: @wide }'}           | ${'Unknown print width: `wide`.'}
-    ${'{ color: null, colorMode: 1 }'}           | ${'Print option `colorMode` must be a value of type `symbol`; got `int`.'}
+    ${'{ palette: {} }'}                         | ${'Cannot use the print option `palette` without `color`.'}
+    ${'{ width: 80, palette: {} }'}              | ${'Cannot use the print option `palette` without `color`.'}
+    ${'{ color: @rgb }'}                         | ${'Cannot use the print option `color` without `palette`.'}
+    ${'{ color: @rgb, width: 80 }'}              | ${'Cannot use the print option `color` without `palette`.'}
+    ${'{ color: "rgb", palette: {} }'}           | ${'Print option `color` must be a value of type `symbol`; got `string`.'}
+    ${'{ color: true }'}                         | ${'Print option `color` must be a value of type `symbol`; got `boolean`.'}
+    ${'{ color: null }'}                         | ${'Print option `color` must be a value of type `symbol`; got `null`.'}
+    ${'{ color: @rgb, palette: [] }'}            | ${'Print option `palette` must be a value of type `record`; got `array`.'}
+    ${'{ color: @rgb, palette: null }'}          | ${'Print option `palette` must be a value of type `record`; got `null`.'}
+    ${'{ color: @none, palette: 1 }'}             | ${'Print option `palette` must be a value of type `record`; got `int`.'}
+    ${'{ width: "80" }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
+    ${'{ width: 80. }'}                          | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: null }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
+    ${'{ width: @wide }'}                        | ${'Unknown print width: `wide`.'}
+    ${'{ color: @rgb, palette: {}, width: @wide }'} | ${'Unknown print width: `wide`.'}
+    ${'{ color: @rgb, palette: {}, colorMode: @dark }'} | ${'Unknown print option: `colorMode`.'}
+    ${'{ color: @rgb, colorPalette: {} }'}       | ${'Unknown print option: `colorPalette`.'}
   `('refuses the style options $text', ({ text, message }) => {
     expect(() => from(text)).toThrow(FabrivalRuntimeError);
     expect(() => from(text)).toThrow(message);

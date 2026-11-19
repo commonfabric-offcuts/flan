@@ -783,8 +783,9 @@ with `printValue` is made whole before any of it is written, whatever
 
 What a program prints is not [colored](#terminal-output) or laid out for a
 terminal by `fvi`, whatever the stream is and whatever the `--tty-*` options
-are: it is plain text, unless the program asks `printValue` for a style with
-its [style options](../runtime/streams.md#the-style-options).
+are: it is plain text as it stands, unless the program asks `printValue` for
+a width or a style with its
+[style options](../runtime/streams.md#the-style-options).
 
 ```
 $ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printValue(it.length)' <<<'[1, 2]'

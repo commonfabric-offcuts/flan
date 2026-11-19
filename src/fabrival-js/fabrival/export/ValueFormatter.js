@@ -4,13 +4,9 @@ import { JsonStringifier } from '@this/codec-json';
 import { PrintFormat } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { AnsiRenderer, Span, SpanKind } from '@this/output';
-
-import { DefaultPalette } from '#x/DefaultPalette';
-import { PaletteOverride } from '#x/PaletteOverride';
+import { AnsiRenderer, Palette, Span, SpanKind } from '@this/output';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').PrintStyle} PrintStyle */
 /** @typedef {import('@this/output').IntfOutputSink} IntfOutputSink */
 /**
  * @typedef {{ format: string, indented: boolean, prefixed: boolean }}
@@ -31,8 +27,8 @@ import { PaletteOverride } from '#x/PaletteOverride';
  * stream's `printValue()` makes from its style options) becomes a renderer:
  * {@link ValueFormatter.printedTextOf} is what a stream's port writes for a
  * printed value, plain or styled as the format says, and
- * {@link ValueFormatter.rendererFor} checks the style's depth, mode,
- * palette, and width, which the data model leaves to it.
+ * {@link ValueFormatter.rendererFor} checks the style's depth and palette
+ * and the format's width, which the data model leaves to it.
  */
 export class ValueFormatter {
   //
@@ -40,77 +36,82 @@ export class ValueFormatter {
   //
 
   /**
+   * @type {Palette} A palette with no entries, for laying text out with
+   * nothing styled.
+   */
+  static #NO_PALETTE = new Palette([]);
+
+  /**
    * Converts a value to the text which a stream's `printValue()` writes for
-   * it, before the newline: plain text if the format has no style, and
-   * otherwise the value's rendering by {@link ValueFormatter.rendererFor}.
-   * The text is whole, so a value which cannot be written in the format, or
-   * a style which cannot be rendered by, yields none of it.
+   * it, before the newline. With no style and no width, that is the plain
+   * text of the format. Otherwise it is the value's rendering by
+   * {@link ValueFormatter.rendererFor}: styled if the format has a style,
+   * and laid out to the format's width if it has one, with or without a
+   * style. The text is whole, so a value which cannot be written in the
+   * format, or a style or a width which cannot be rendered by, yields none
+   * of it.
    *
    * @param {BaseFabricValue} value The value.
    * @param {PrintFormat} format The format.
    * @returns {string} The text.
    * @throws {FabrivalRuntimeError} Thrown if the value cannot be written in
-   *   the format, or if the style is not one to render by.
+   *   the format, or if the style or the width is not one to render by.
    */
   static printedTextOf(value, format) {
-    const { style } = format;
+    const renderer = ValueFormatter.rendererFor(format);
 
-    if (style === null) {
-      return ValueFormatter.textOf(value, format);
-    }
-
-    const renderer = ValueFormatter.rendererFor(style);
-
-    return renderer.render(ValueFormatter.spansOf(value, format));
+    return (renderer === null)
+      ? ValueFormatter.textOf(value, format)
+      : renderer.render(ValueFormatter.spansOf(value, format));
   }
 
   /**
-   * Makes the renderer for a style: at the style's depth and width, with the
-   * default palette of its mode and its palette overrides laid over that, as
-   * `fvi` makes its own from the `--tty-` options. Nothing is detected: the
-   * style is all there is.
+   * Makes the renderer for a format's style and width, or `null` if it has
+   * neither, in which case its text is just its plain text. The renderer is
+   * at the style's depth, with the style's palette, which is the whole of
+   * the palette (a kind it does not name is not styled); for a format with a
+   * width and no style, the palette is empty, so that the text is laid out
+   * and nothing is styled: no escape sequence is written, and neither a
+   * right margin nor a border. Nothing is detected and nothing is supplied.
    *
-   * @param {PrintStyle} style The style.
-   * @returns {AnsiRenderer} The renderer.
-   * @throws {FabrivalRuntimeError} Thrown if the depth or the mode is not
-   *   one there is, if the width is not one a renderer takes, if the palette
-   *   record is not well-formed, or if the palette names `border` and the
-   *   width is no limit.
+   * @param {PrintFormat} format The format.
+   * @returns {?AnsiRenderer} The renderer, or `null` for plain text which is
+   *   not laid out.
+   * @throws {FabrivalRuntimeError} Thrown if the depth is not one there is,
+   *   if the width is not one a renderer takes, if the palette record is not
+   *   well-formed, or if the palette names `border` and the width is no
+   *   limit.
    */
-  static rendererFor(style) {
-    const { depth, mode, width } = style;
+  static rendererFor(format) {
+    const { style, width } = format;
 
-    if (!AnsiRenderer.DEPTHS.includes(depth)) {
-      throw FabrivalRuntimeError.unknownPrintColor(depth);
-    } else if (!PaletteOverride.MODE_KEYS.includes(mode)) {
-      throw FabrivalRuntimeError.unknownPrintColorMode(mode);
-    } else if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
+    if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
       throw FabrivalRuntimeError.printOptionValue('width',
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, or \`@none\``,
         `got ${width}.`);
+    } else if (style === null) {
+      // With nothing to color, the depth is never used: an empty palette
+      // makes every span bare.
+      return (width === AnsiRenderer.UNLIMITED_WIDTH)
+        ? null
+        : new AnsiRenderer(
+          AnsiRenderer.DEPTH_ANSI16, ValueFormatter.#NO_PALETTE, { width });
+    } else if (!AnsiRenderer.DEPTHS.includes(style.depth)) {
+      throw FabrivalRuntimeError.unknownPrintColor(style.depth);
     }
 
-    const base = DefaultPalette.forMode(mode);
-    let   palette = base;
+    let palette;
 
-    if (style.palette !== null) {
-      let override;
-
-      try {
-        override = PaletteOverride.fromValue(style.palette).forMode(mode);
-      } catch (e) {
-        if (e instanceof FabrivalArgumentError) {
-          throw FabrivalRuntimeError.printOptionValue(
-            'colorPalette', 'a palette record', e.message, ':');
-        }
-        throw e;
+    try {
+      palette = Palette.fromValue(style.palette);
+    } catch (e) {
+      if (e instanceof FabrivalArgumentError) {
+        throw FabrivalRuntimeError.printOptionValue(
+          'palette', 'a palette record', e.message, ':');
       }
-
-      if (override !== null) {
-        palette = base.withOverrides(override);
-      }
+      throw e;
     }
 
     if ((width === AnsiRenderer.UNLIMITED_WIDTH)
@@ -118,7 +119,7 @@ export class ValueFormatter {
       throw FabrivalRuntimeError.printBorderNeedsWidth();
     }
 
-    return new AnsiRenderer(depth, palette, { width });
+    return new AnsiRenderer(style.depth, palette, { width });
   }
 
   /**

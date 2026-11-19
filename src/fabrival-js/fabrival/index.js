@@ -1,6 +1,4 @@
-export { DefaultPalette } from '#x/DefaultPalette';
 export { Fabrival } from '#x/Fabrival';
-export { PaletteOverride } from '#x/PaletteOverride';
 export { TextStreamPort } from '#x/TextStreamPort';
 export { ValueFormatter } from '#x/ValueFormatter';
 

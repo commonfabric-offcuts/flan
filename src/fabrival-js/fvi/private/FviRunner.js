@@ -1,9 +1,9 @@
 import {
-  AnsiPassSink, AnsiRenderer, BaseFabricValue, DefaultPalette, Environment,
-  Expression, FabricGlobals, FabricString, FabrivalArgumentError,
-  FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser,
-  Fvj1Parser, JsonParser, JsoncParser, PaletteOverride, PrintFormat, SpanKind,
-  StringUtil, TextPassSink, Utf8Decoder, ValueFormatter, Vat
+  AnsiPassSink, AnsiRenderer, BaseFabricValue, Environment, Expression,
+  FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
+  FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser, Fvj1Parser,
+  JsonParser, JsoncParser, PrintFormat, SpanKind, StringUtil, TextPassSink,
+  Utf8Decoder, ValueFormatter, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -17,6 +17,8 @@ import { OutputBuffer } from '#p/OutputBuffer';
 import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
 import { WriteFormat } from '#p/WriteFormat';
+import { DefaultPalette } from '#x/DefaultPalette';
+import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:

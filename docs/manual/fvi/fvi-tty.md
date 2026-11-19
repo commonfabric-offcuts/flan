@@ -14,8 +14,9 @@ output is a terminal looks at that, not at stdout when it is not the output.
 
 The same coloring and layout are there for what a program prints, by the
 [style options](../runtime/streams.md#the-style-options) of a stream's
-`printValue`, which name a depth, a mode, palette overrides, and a width in
-a record, and detect nothing.
+`printValue`, which name a depth, a whole palette, and a width in a record.
+Nothing there is detected, and the default palettes and modes of this page
+are `fvi`'s alone.
 
 ## Color and depth
 

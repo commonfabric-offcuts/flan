@@ -1,6 +1,4 @@
-import {
-  AnsiRenderer, FabrivalArgumentError, PaletteOverride
-} from '@this/fabrival';
+import { AnsiRenderer, FabrivalArgumentError } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { AtomicWrites } from '#p/AtomicWrites';
@@ -8,6 +6,7 @@ import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { ReadFormat } from '#p/ReadFormat';
 import { WriteFormat } from '#p/WriteFormat';
+import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read

@@ -117,89 +117,85 @@ fvi: In method call `.printValue(1, { format: @fvj1, layout: @compact })`: Canno
 
 ## The style options
 
-A printed value is plain text unless the options ask for it to be styled:
-colored with ANSI escape sequences, and laid out to a width, as `fvi` styles
-its results for a terminal. The program asks, and that is all there is to
-it: nothing is taken from the stream, from whether it is a terminal, or from
-`fvi`'s `--tty-` options, which concern the results `fvi` writes. `printStr`
-is never styled.
+A printed value is plain text, written as its format gives it, unless the
+options ask for more: for it to be laid out to a width, and for it to be
+styled, which is to say colored with ANSI escape sequences as `fvi` styles
+its results for a terminal. The program asks, and gives the palette to style
+by, and that is all there is to it: nothing is taken from the stream, from
+whether it is a terminal, or from `fvi`'s `--tty-` options, which concern
+the results `fvi` writes; and there is no default palette. `printStr` is
+never styled.
 
-The style options are four more keys of the options record:
+The style options are three more keys of the options record:
 
-| Key            | Value                                             | With no such key |
-|:---------------|:--------------------------------------------------|:-----------------|
-| `color`        | A symbol: `@ansi16`, `@xterm256`, or `@rgb`; or `null` | Plain text  |
-| `colorMode`    | A symbol: `@light` or `@dark`                     | `@light`         |
-| `colorPalette` | A record: palette overrides                       | No overrides     |
-| `width`        | An `int`, 50 through 10000; or the symbol `@none` | `@none`          |
+| Key       | Value                                                     | With no such key |
+|:----------|:----------------------------------------------------------|:-----------------|
+| `color`   | A symbol: `@ansi16`, `@xterm256`, `@rgb`, or `@none`      | `@none`          |
+| `palette` | A record: the palette                                     | (None)           |
+| `width`   | An `int`, 50 through 10000; or the symbol `@none`         | `@none`          |
 
 * **`color`** is what turns styling on, and names the
-  [depth](../fvi/fvi-tty.md#color-and-depth) the colors are written at. With
-  `color: null`, as with no `color` key, the value is printed plain; a
-  program which works out its options can say `null` for "none this time".
-* **`colorMode`** chooses which
-  [default palette](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
-  the value is styled by, the one for a light background or the one for a
-  dark one.
-* **`colorPalette`** overrides that palette, by the rules of
-  [palette overrides](../fvi/fvi-tty.md#palette-overrides): the record is a
-  palette record or a per-mode record, exactly as `--tty-color-palette`
-  takes one, given here as a value.
-* **`width`** is the [output width](../fvi/fvi-tty.md#the-output-width) of
-  the [layout rules](../fvi/fvi-tty.md#layout), in columns, or `@none` for
-  no limit, at which no line is wrapped and no right margin is written. A
-  palette which names `border` needs a width of a number of columns, and is
-  an error without one.
+  [depth](../fvi/fvi-tty.md#color-and-depth) the colors are written at.
+  `@none` is no color: the value is printed plain, as with no `color` key,
+  which is for a program which works out its options to say "none this
+  time".
+* **`palette`** is the palette the value is styled by: a
+  [palette record](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes),
+  whose keys are span kinds and `default` and whose members are style
+  records, as the terminal-output page defines them. It is the whole
+  palette, used as given: a kind it does not name takes its style from the
+  `default` entry, and is not styled if there is none, and so an empty
+  record styles nothing. A member which is `null` is no entry for its kind.
+* **`width`** is the [output width](../fvi/fvi-tty.md#the-output-width), in
+  columns, to which the value is laid out by the
+  [layout rules](../fvi/fvi-tty.md#layout), with or without color: each line
+  is wrapped there, a piece which is continued ending with `\`. With
+  `@none` there is no limit, and the text is not laid out at all. A right
+  margin and a border are a palette's, so plain text has neither; a palette
+  which names `border` needs a width of a number of columns, and is an error
+  without one.
 
-The other three are options of the color. With no `color` key, any of them
-is an error; with `color: null`, each is checked for its type and otherwise
-not used.
+`color` and `palette` go together: a `color` which names a depth with no
+`palette` is an error, since there is nothing to style by, and so is a
+`palette` with no `color` key. With `color: @none`, a `palette` is checked
+for being a record and otherwise not used.
 
-The keys are `fvi`'s `--tty-` options, with the same meanings, named without
-the `tty` and in camel case. What an option detects is not carried over,
-since nothing is detected:
+`color` and `width` are what `fvi`'s `--tty-color` and `--tty-width` options
+name, without what those detect: the depth is always named, and the width is
+unlimited with no `width`, where `fvi` takes a terminal's. A symbol here is
+the option's word. `palette` has no counterpart among the options:
+`--tty-color-palette` gives overrides for `fvi`'s own default palettes,
+which `--tty-color-mode` chooses between, and `printValue` takes a palette
+whole and has neither defaults nor modes. And `width` lays out plain text
+here, where `fvi` lays out only colored results.
 
-| `fvi` option                   | Options                                  |
-|:-------------------------------|:-----------------------------------------|
-| `--tty-color=off`              | `{ color: null }`, or no `color`         |
-| `--tty-color=on:ansi16`        | `{ color: @ansi16 }`                     |
-| `--tty-color=on:rgb`           | `{ color: @rgb }`                        |
-| `--tty-color=auto`, `on`       | None: the depth is always named          |
-| `--tty-color-mode=dark`        | `{ color: ..., colorMode: @dark }`       |
-| `--tty-color-mode=auto`        | None: `@light` and `@dark` are the modes |
-| `--tty-color-palette=<record>` | `{ color: ..., colorPalette: <record> }` |
-| `--tty-width=80`               | `{ color: ..., width: 80 }`              |
-| `--tty-width=none`             | `{ color: ..., width: @none }`           |
-
-The defaults differ from the options' in two places: the mode is `@light`
-with no `colorMode`, where `--tty-color-mode` asks the terminal; and the
-width is unlimited with no `width`, where `fvi` takes a terminal's width.
-
-Every format is styled, as every write format of `fvi` is. The styled text
-of a value is made whole before any of it is written, and each styled span
-ends reset, so that what is printed does not change the style of what
-follows it.
+Every format is styled, as every write format of `fvi` is. The text of a
+value is made whole before any of it is written, and each styled span ends
+reset, so that what is printed does not change the style of what follows
+it.
 
 ```
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16 })' | cat -v
-{^[[1;31ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m]}
+$ fvi --no-read 'stdout.printValue({ a: [1, "x", true] }, { layout: @compact, color: @ansi16, palette: { key: { bold: true }, int: { color: "blue" }, string: { color: "green" } } })' | cat -v
+{^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
 
-$ fvi --no-read 'stdout.printValue("x", { layout: @compact, color: @rgb, colorMode: @dark, colorPalette: { string: { bold: true } } })' | cat -v
-^[[1;38;2;0;205;0m"x"^[[0m
-
-$ fvi --no-read 'stdout.printValue({ a: 1 }, { color: @ansi16, width: 50, colorPalette: { border: { background: "white" } } })' | cat -v
+$ fvi --no-read 'stdout.printValue({ a: 1 }, { color: @ansi16, width: 50, palette: { key: { color: "red" }, border: { background: "white" } } })' | cat -v
 ^[[47m                                                  ^[[0m
 ^[[47m ^[[0m{                                               ^[[47m ^[[0m
-^[[47m ^[[0m  ^[[1;31ma^[[0m: ^[[34m1^[[0m                                          ^[[47m ^[[0m
+^[[47m ^[[0m  ^[[31ma^[[0m: 1                                          ^[[47m ^[[0m
 ^[[47m ^[[0m}                                               ^[[47m ^[[0m
 ^[[47m                                                  ^[[0m
 
-$ fvi --no-read 'stdout.printValue(1, { width: 80 })'
-fvi: In method call `.printValue(1, { width: 80 })`: Cannot use the print option `width` without `color`.
+$ fvi --no-read 'stdout.printValue([1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], { layout: @compact, width: 50 })'
+[1000000,2000000,3000000,4000000,5000000,6000000,\
+7000000,8000000]
+
+$ fvi --no-read 'stdout.printValue(1, { color: @ansi16 })'
+fvi: In method call `.printValue(1, { color: @ansi16 })`: Cannot use the print option `color` without `palette`.
 ```
 
-A style option of the wrong type, a symbol which names no depth, no mode, or
-no width, a width outside the range, a record which is not a well-formed
-palette record, or a `border` with no width of a number of columns is a
+A style option of the wrong type, a symbol which names no depth or no width,
+a width outside the range, a record which is not a well-formed palette
+record (a per-mode record of `fvi`'s among them), or a `border` with no
+width of a number of columns is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
 value is printed.
