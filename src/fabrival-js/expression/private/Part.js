@@ -97,8 +97,8 @@ export class Part {
       // An expression may produce no value; anything else here always
       // produces one.
       const expression = /** @type {*} */ (this.#expression);
-      const value      = (typeof expression.evaluateOrNone === 'function')
-        ? expression.evaluateOrNone(env)
+      const value      = (typeof expression.evaluateElseNull === 'function')
+        ? expression.evaluateElseNull(env)
         : expression.evaluate(env);
 
       if (value === null) {

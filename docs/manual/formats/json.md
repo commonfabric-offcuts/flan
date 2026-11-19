@@ -4,7 +4,7 @@ JSON and JSONC
 JSON (RFC 8259) is the interchange format nearly every system reads and writes,
 and JSONC is JSON with comments. `fvi` reads either with `--read-format=json` or
 `--read-format=jsonc`, and writes either with `--write-format=json` or
-`--write-format=jsonc`, which write the same text (except for the mode line
+`--write-format=jsonc`, which write the same text (except for the prefix
 `jsonc:prefixed` adds); the library has the same operations. This page specifies
 the two grammars, how JSON values map onto `FabricValue`s in both directions,
 and what is an error.
@@ -111,11 +111,12 @@ and a member as `"key": value`. The `compact` variant
 whitespace at all, one value per line. `--write-format=json` and
 `--write-format=jsonc` write exactly the same text, since a writer has no
 comments to write, with one exception: the `prefixed` variant, which only
-`jsonc` takes, starts the output with the mode-line comment `// -*- jsonc -*-`
-on a line of its own, once, before the first value (and not at all when there is
-no value to write). A `jsonc` reader takes that line as the comment it is, so
-`jsonc:prefixed` output round-trips through `--read-format=jsonc`; for a `json`
-reader it is a syntax error.
+`jsonc` takes, writes the **JSONC prefix**, the comment `// -*- jsonc -*-`, on
+a line of its own before each value, as `fval1:prefixed` writes `fval1:`
+before each (so not at all when there is no value to write). A `jsonc` reader
+takes each such line as the comment it is, so `jsonc:prefixed` output, a
+series of values included, round-trips through `--read-format=jsonc`; for a
+`json` reader it is a syntax error.
 
 ```
 $ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'

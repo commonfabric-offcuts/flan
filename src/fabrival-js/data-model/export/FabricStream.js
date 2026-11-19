@@ -74,7 +74,7 @@ export class FabricStream extends FabricObject {
       throw FabrivalRuntimeError.cannotPrintUnpairedSurrogate();
     }
 
-    this.#portOrThrow().printStr(text);
+    this.#portElseThrow().printStr(text);
 
     return null;
   }
@@ -109,7 +109,7 @@ export class FabricStream extends FabricObject {
       format = PrintFormat.fromOptions(options);
     }
 
-    this.#portOrThrow().printValue(value, format);
+    this.#portElseThrow().printValue(value, format);
 
     return null;
   }
@@ -120,7 +120,7 @@ export class FabricStream extends FabricObject {
    * @returns {StreamPort} The port.
    * @throws {FabrivalRuntimeError} Thrown if there is none.
    */
-  #portOrThrow() {
+  #portElseThrow() {
     const port = this.#port;
 
     if (port === null) {

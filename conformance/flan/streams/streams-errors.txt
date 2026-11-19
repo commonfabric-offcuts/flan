@@ -102,6 +102,13 @@ fvi: In method call `.printValue(1, { layout: "compact" })`: Print option `layou
 --
 exit 1
 
+$ fvi --no-read 'stdout.printValue(1, { layout: @indented })'
+--
+stderr:
+fvi: In method call `.printValue(1, { layout: @indented })`: Unknown print layout: `indented`.
+--
+exit 1
+
 $ fvi --no-read 'stdout.printValue(1, { layout: @"simple-indented" })'
 --
 stderr:

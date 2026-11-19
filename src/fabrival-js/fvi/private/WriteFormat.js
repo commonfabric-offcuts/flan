@@ -9,8 +9,8 @@ import { FormatSpec } from '#p/FormatSpec';
  * `simple-indented` (the default for every format but `fvj1`), `compact`,
  * and `prefixed`. A variant list with no format means `fval1:` and that
  * list. `fvj1` takes no variants, and neither `json` nor `debug` takes
- * `prefixed` (`jsonc` does: it then starts the output with the mode-line
- * comment).
+ * `prefixed` (`jsonc` does: each value then has the JSONC prefix on a line
+ * before it).
  */
 export class WriteFormat {
   /** @type {string} The format, one of {@link WriteFormat.FORMATS}. */
@@ -24,7 +24,7 @@ export class WriteFormat {
 
   /**
    * @type {boolean} Whether to write the prefix: `fval1:` before each value,
-   * or the mode line before the first value of `jsonc` output.
+   * or the JSONC prefix on a line before each value of `jsonc` output.
    */
   #prefixed;
 

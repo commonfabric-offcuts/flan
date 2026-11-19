@@ -524,9 +524,9 @@ The form is selected with `--write-format=<format>[:<variants>]`:
 * `<variants>` is a comma-separated list drawn from `simple-indented`,
   `compact`, and `prefixed`. The first two are mutually exclusive, and
   `simple-indented` is what a format without variants gets. `prefixed`
-  precedes each FVAL value with `fval1:`, and starts `jsonc` output with its
-  mode line; neither `json` nor `debug` takes it, and `fvj1` (which always
-  carries its own prefix) takes no variants at all.
+  precedes each FVAL value with `fval1:`, and each `jsonc` value with the
+  JSONC prefix, on a line of its own; neither `json` nor `debug` takes it,
+  and `fvj1` (which always carries its own prefix) takes no variants at all.
 * A list of variants with no format means `fval1:` and that list: `compact`
   is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`.
 
@@ -647,8 +647,8 @@ access error and stopping the run.
 [JSON](../formats/json.md), in an indented form like the simple indented
 form, and `json:compact` in a compact form with no whitespace at all;
 `--write-format=jsonc` writes exactly the same text, and `jsonc:prefixed`
-writes the mode-line comment `// -*- jsonc -*-` as the first line of the
-output, once. A result JSON has no form for, an `int` included, is a
+writes the JSONC prefix, the comment `// -*- jsonc -*-`, on a line of its own
+before each result, as `fval1:prefixed` writes `fval1:` before each. A result JSON has no form for, an `int` included, is a
 runtime error, reported like an access error and stopping the run: death
 before confusion.
 
@@ -781,13 +781,9 @@ or written before an error is written before its message. A value printed
 with `printValue` is made whole before any of it is written, whatever
 `--atomic-writes` is.
 
-When the results go to the standard output and are
-[colored](#terminal-output), a value printed to `stdout` with `printValue` is
-colored and laid out as a result is; a string printed with `printStr` never
-is, and neither is anything printed to `stderr`, or to `stdout` when the
-results go to a file. With `--write-format=jsonc:prefixed`, the mode line is
-written before the first thing written to the standard output, printed text
-included.
+What a program prints is plain text, to either stream: it is not
+[colored](#terminal-output) or laid out for a terminal, whatever the stream
+is and whatever the `--tty-*` options are.
 
 ```
 $ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printValue(it.length)' <<<'[1, 2]'

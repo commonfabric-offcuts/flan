@@ -16,7 +16,7 @@ describe('TextStreamPort', () => {
       stderr: new TextStreamPort((text) => err.push(text))
     });
     const env = vat.globalEnvironment;
-    const run = (text) => Expression.parse(text).evaluateOrNone(env);
+    const run = (text) => Expression.parse(text).evaluateElseNull(env);
 
     run('stdout.printStr("a")');
     run('stdout.printValue([1, "x"])');
@@ -33,7 +33,7 @@ describe('TextStreamPort', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      Expression.parse(text).evaluateOrNone(vat.globalEnvironment);
+      Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printValue(iota, { format: @fval1 })')).toThrow(
       'Cannot write a value of type `object` as FVAL1.');

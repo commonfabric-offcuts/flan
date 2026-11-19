@@ -432,13 +432,20 @@ outside could tell, and the code does neither.
 
 * `<thing>From<thing>()`: the pattern for conversions, phrased with "from" so
   that in `foo = fooFromBar(bar)` each name sits next to its label.
-* `*OrNull*`: the method accepts or returns (depending on position) a nullable
-  value without treating `null` as an error. `fooOrNullFromString()` returns a
-  `foo` or `null`; `fooFromStringOrNull()` accepts `null` and always returns a
-  `foo`.
-* `*ElseNull()`: the method returns `null` on an expected error instead of
-  throwing. Often paired with a same-named method without the suffix, which
-  does throw.
+* `*Else<thing>()`: the method has an alternative outcome, which the name
+  joins on with `else`: `evaluateElseNull()` evaluates, or else returns
+  `null`. The connector is `else` and not `or`, since with `or` it is
+  ambiguous what the alternative binds to (`getFooOrNull` could be a getter
+  of a thing called "foo or null"). What follows `else` names the actual
+  thing returned or done: `ElseNull` for a method that returns `null`,
+  `ElseThrow` for one that throws; `ElseNone` would be right only if there
+  were a literal `none` to return. Often paired with a same-named method
+  without the suffix, which treats the case as an error.
+* `*OrNull*`: in a parameter's position, the method accepts a nullable value
+  without treating `null` as an error: `fooFromStringOrNull()` accepts `null`
+  and always returns a `foo`. Some methods are named `*OrNull()` or
+  `*OrThrow()` for an alternative outcome (`Hex.decodeOrNull()`,
+  `getOrNull()`); a new method takes the `Else` form.
 * `mustBe<thing>()`: a `static` method that checks its argument's type and
   returns it, or an instance method that checks `this`. Both throw on mismatch.
 

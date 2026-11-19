@@ -2,8 +2,8 @@ import {
   AnsiPassSink, AnsiRenderer, BaseFabricValue, Environment, Expression,
   FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
   FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser, Fvj1Parser,
-  JsonParser, JsonStringifier, JsoncParser, PrintFormat, SpanKind,
-  StringUtil, TextPassSink, Utf8Decoder, ValueFormatter, Vat
+  JsonParser, JsoncParser, PrintFormat, SpanKind, StringUtil, TextPassSink,
+  Utf8Decoder, ValueFormatter, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -69,12 +69,6 @@ export class FviRunner {
    * program prints to `stdout` goes among them.
    */
   #resultsToStdout;
-
-  /**
-   * @type {boolean} Whether anything has been written to the output yet; the
-   * `jsonc` mode line goes before the first result.
-   */
-  #started = false;
 
   /**
    * @type {?TextPassSink} The sink through which plain results are written as
@@ -207,7 +201,7 @@ export class FviRunner {
 
     try {
       for (const expression of this.#expressions) {
-        const result = expression.evaluateOrNone(env);
+        const result = expression.evaluateElseNull(env);
 
         if (result === null) {
           // The expression produced no value, so there is nothing to write.
@@ -220,8 +214,6 @@ export class FviRunner {
         }
 
         const text = textOf(result);
-
-        this.#startOutput();
 
         if (text.length < StringUtil.MAX_LENGTH) {
           io.write(1, `${text}\n`);
@@ -257,7 +249,6 @@ export class FviRunner {
       // Nothing to write, and so nothing has been written.
       return;
     } else if ((fd === 1) && this.#resultsToStdout) {
-      this.#startOutput();
       this.#io.write(1, text);
     } else {
       this.#io.writeOutside(fd, text);
@@ -279,31 +270,15 @@ export class FviRunner {
    * Prints a value to a stream in a format, followed by a newline: a
    * stream's `printValue()`. The text is made whole before any of it is
    * written, so that a value which cannot be written in the format writes
-   * nothing. It is styled as a result is when the stream is where the
-   * results go and those are styled; `jsonc` with the prefix has the mode
-   * line before it.
+   * nothing. It is plain text, whatever the stream is and however the
+   * results are styled.
    *
    * @param {number} fd The stream.
    * @param {BaseFabricValue} value The value.
    * @param {PrintFormat} format The format.
    */
   #printValue(fd, value, format) {
-    const renderer = ((fd === 1) && this.#resultsToStdout)
-      ? this.#renderer
-      : null;
-    const text     = (renderer === null)
-      ? ValueFormatter.textOf(value, format)
-      : renderer.render(ValueFormatter.spansOf(value, format));
-
-    if ((format.format === PrintFormat.JSONC) && format.prefixed) {
-      const modeLine = (renderer === null)
-        ? JsonStringifier.JSONC_MODE_LINE
-        : renderer.render(JsonStringifier.modeLineSpans());
-
-      this.#print(fd, `${modeLine}\n`);
-    }
-
-    this.#print(fd, text);
+    this.#print(fd, ValueFormatter.textOf(value, format));
     this.#print(fd, '\n');
   }
 
@@ -314,32 +289,8 @@ export class FviRunner {
    * @param {string} text The text.
    */
   #passOn(text) {
-    this.#startOutput();
     this.#io.write(1, text);
     this.#lineEnded = text.endsWith('\n');
-  }
-
-  /**
-   * Notes that a result is about to be written; before the first, writes the
-   * `jsonc` mode line, if the write format calls for it.
-   */
-  #startOutput() {
-    if (this.#started) {
-      return;
-    }
-
-    const format   = this.#options.writeFormat;
-    const renderer = this.#renderer;
-
-    this.#started = true;
-
-    if ((format.format === WriteFormat.JSONC) && format.prefixed) {
-      const modeLine = (renderer === null)
-        ? JsonStringifier.JSONC_MODE_LINE
-        : renderer.render(JsonStringifier.modeLineSpans());
-
-      this.#io.write(1, `${modeLine}\n`);
-    }
   }
 
   /**

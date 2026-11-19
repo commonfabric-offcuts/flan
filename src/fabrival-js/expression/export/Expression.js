@@ -150,7 +150,7 @@ export class Expression {
    * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or
    *   anything which follows the `primary` cannot be applied.
    */
-  evaluateOrNone(env) {
+  evaluateElseNull(env) {
     if (!(env instanceof Environment)) {
       throw FabrivalArgumentError.mustBe('env', 'Environment');
     }
@@ -166,7 +166,7 @@ export class Expression {
       // A construction always builds a value; a parenthesized expression
       // produces what the expression in it does, which may be none.
       current = (primary instanceof Expression)
-        ? primary.evaluateOrNone(env)
+        ? primary.evaluateElseNull(env)
         : primary.evaluate(env);
     }
 
@@ -193,17 +193,17 @@ export class Expression {
 
   /**
    * Evaluates this expression in the given environment, as
-   * {@link #evaluateOrNone} does, for its value: an expression which
+   * {@link #evaluateElseNull} does, for its value: an expression which
    * produces no value is a runtime error here.
    *
    * @param {Environment} env The environment, which must bind every name in
    *   {@link #freeVariables}.
    * @returns {BaseFabricValue} The result.
-   * @throws {FabrivalRuntimeError} Thrown as {@link #evaluateOrNone} does,
+   * @throws {FabrivalRuntimeError} Thrown as {@link #evaluateElseNull} does,
    *   and if the expression produces no value.
    */
   evaluate(env) {
-    const result = this.evaluateOrNone(env);
+    const result = this.evaluateElseNull(env);
 
     if (result === null) {
       throw FabrivalRuntimeError.noValueFor('a result');

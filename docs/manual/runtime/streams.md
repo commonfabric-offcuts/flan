@@ -63,17 +63,18 @@ any of these keys:
 | Key        | Value                                                  | With no such key |
 |:-----------|:-------------------------------------------------------|:-----------------|
 | `format`   | A symbol: `@fval1`, `@fvj1`, `@json`, `@jsonc`, or `@debug` | `@debug`    |
-| `layout`   | A symbol: `@compact` or `@indented`                    | `@indented`      |
+| `layout`   | A symbol: `@compact` or `@simpleIndented`              | `@simpleIndented` |
 | `prefixed` | A boolean: whether to write the format's prefix        | `false`          |
 
 * **`format`** names the format: [FVAL1](../formats/fval1/README.md),
   [FVJ1](../formats/fvj1.md), [JSON](../formats/json.md), JSON with comments,
   or the [`debug` form](../formats/debug.md).
-* **`layout`** is `@indented` for the simple indented layout, a member to a
-  line, or `@compact` for the compact one, with no whitespace. FVJ1 has one
-  layout, so `layout` with the format `@fvj1` is an error.
+* **`layout`** is `@simpleIndented` for the simple indented layout, a member
+  to a line, or `@compact` for the compact one, with no whitespace. FVJ1 has
+  one layout, so `layout` with the format `@fvj1` is an error.
 * **`prefixed`**, when `true`, writes `fval1:` before an FVAL1 value, and the
-  mode line `// -*- jsonc -*-` on a line of its own before a `jsonc` value.
+  JSONC prefix, `// -*- jsonc -*-`, on a line of its own before a `jsonc`
+  value, each time one is printed.
   The formats `@fvj1`, `@json`, and `@debug` have no prefix to choose, and
   `prefixed: true` with one of them is an error (FVJ1 text always begins
   `fvj1:`).
@@ -86,7 +87,9 @@ A key other than these three, a value of the wrong type, or a symbol which
 names no format or no layout is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
-The options say what `--write-format` says, in a record:
+The options say what `--write-format` says, in a record. A word of the
+option is the symbol of the same name, with a word that has a hyphen written
+in camel case: `simple-indented` is `@simpleIndented`.
 
 | `--write-format=`            | Options                                                |
 |:-----------------------------|:-------------------------------------------------------|

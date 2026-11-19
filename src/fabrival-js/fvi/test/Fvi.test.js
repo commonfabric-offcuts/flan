@@ -777,19 +777,20 @@ describe('the output width', () => {
 });
 
 describe('--write-format', () => {
-  test('writes the `jsonc` mode line once, before the first value', () => {
+  test('writes the JSONC prefix before each value', () => {
     const result = run(
       ['--write-format=jsonc:prefixed', '--read-from=in.fval', 'it; it'],
       { 'in.fval': '[1., 2.] {}' });
 
     expect(result).toStrictEqual({
       status: 0,
-      stdout: '// -*- jsonc -*-\n[\n  1,\n  2\n]\n[\n  1,\n  2\n]\n{}\n{}\n',
+      stdout: '// -*- jsonc -*-\n[\n  1,\n  2\n]\n// -*- jsonc -*-\n[\n  1,\n  2\n]\n'
+        + '// -*- jsonc -*-\n{}\n// -*- jsonc -*-\n{}\n',
       stderr: ''
     });
   });
 
-  test('writes no mode line when there is no output', () => {
+  test('writes no JSONC prefix when there is no value', () => {
     const result = run(
       ['--write-format=jsonc:prefixed', '--read-from=in.fval'],
       { 'in.fval': '  ' });
@@ -1279,11 +1280,11 @@ describe('--atomic-writes', () => {
     });
   });
 
-  test('with `off`, writes the `jsonc` mode line before the first text', () => {
+  test('with `off`, writes the JSONC prefix before a value\'s first text', () => {
     expect(run(['--atomic-writes=off', '--write-format=jsonc:prefixed', '--read-from=in'],
       { in: '[1.5, 2]' }).stdout).toBe('// -*- jsonc -*-\n[\n  1.5,\n  ');
     expect(run(['--atomic-writes=off', '--write-format=jsonc:prefixed', '--read-from=in'],
-      { in: '2' }).stdout).toBe('');
+      { in: '2' }).stdout).toBe('// -*- jsonc -*-\n');
   });
 
   test('is `off` by default when stdout, the output, is a terminal, and `on` otherwise', () => {
@@ -1549,27 +1550,19 @@ describe('the streams `stdout` and `stderr`', () => {
     }
   });
 
-  test('styles a printed value as a result is, and not a printed string', () => {
+  test('never styles what is printed, to either stream', () => {
     const args = ['--no-read', '--write-format=compact',
       '--tty-color=on:ansi16'];
     const terminal = { isTTY: true, columns: 80 };
-    const printed  = run(
-      [...args, 'stdout.printValue("x", { layout: @compact })'], {}, {},
-      terminal);
-    const result   = run([...args, '"x"'], {}, {}, terminal);
-    const string   = run([...args, 'stdout.printStr("x\\n")'], {}, {},
-      terminal);
+    const result   = run([...args,
+      'stdout.printValue("x", { layout: @compact }); '
+        + 'stdout.printStr("y\\n"); '
+        + 'stderr.printValue("z", { layout: @compact }); "r"'], {}, {},
+    terminal);
 
-    expect(printed.stdout).toBe(result.stdout);
-    expect(printed.stdout).toContain('\x1b[');
-    expect(string.stdout).toBe('x\n');
-  });
-
-  test('does not style a value printed to `stderr`', () => {
-    const result = run(['--no-read', '--tty-color=on:ansi16',
-      'stderr.printValue("x", { layout: @compact })'], {}, {},
-    { isTTY: true, columns: 80 });
-
-    expect(result).toStrictEqual({ status: 0, stdout: '', stderr: '"x"\n' });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('"z"\n');
+    expect(result.stdout.startsWith('"x"\ny\n')).toBe(true);
+    expect(result.stdout.slice('"x"\ny\n'.length)).toContain('\x1b[');
   });
 });

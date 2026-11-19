@@ -108,7 +108,7 @@ $ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @compact })'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @indented })'
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @simpleIndented })'
 [
   1,
   {
@@ -228,8 +228,8 @@ only this
 --
 
 $ fvi --write-format=jsonc:compact,prefixed --no-read 'stdout.printStr("printed\n"); 1.5'
-// -*- jsonc -*-
 printed
+// -*- jsonc -*-
 1.5
 --
 

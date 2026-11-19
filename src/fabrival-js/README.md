@@ -103,7 +103,7 @@ order, each depending only on those before it:
   over a function that takes text); a stream given none is bound all the
   same, and printing to it is a runtime error. `Expression#evaluate()`
   returns a value, and throws if the expression produces none;
-  `evaluateOrNone()` returns `null` then, for a caller which accepts that.
+  `evaluateElseNull()` returns `null` then, for a caller which accepts that.
   An expression's literals are read by the private `LangValueParser`, Flan's
   value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and an
   unquoted tag with a prefix and no version).

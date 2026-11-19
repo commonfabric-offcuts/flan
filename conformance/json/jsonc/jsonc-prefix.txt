@@ -1,7 +1,7 @@
 #
-# `--write-format=jsonc:prefixed`: the mode-line comment `// -*- jsonc -*-`
-# once, as the first line of output, before the first value only, and never
-# when there is no output; it reads back through `jsonc` as a comment.
+# `--write-format=jsonc:prefixed`: the JSONC prefix, the comment
+# `// -*- jsonc -*-`, on a line of its own before each value, and so never
+# when there is no value; it reads back through `jsonc` as a comment.
 #
 
 values.fval:
@@ -17,6 +17,7 @@ $ fvi --write-format=jsonc:prefixed < values.fval
 {
   "a": 1
 }
+// -*- jsonc -*-
 [
   true
 ]
@@ -25,30 +26,34 @@ $ fvi --write-format=jsonc:prefixed < values.fval
 $ fvi --write-format=jsonc:compact,prefixed < values.fval
 // -*- jsonc -*-
 {"a":1}
+// -*- jsonc -*-
 [true]
 --
 
 #
-# Once per run, not per source.
+# Before each value, of each source.
 #
 
 $ fvi --write-format=jsonc:compact,prefixed --read-from=values.fval --read-from=values.fval
 // -*- jsonc -*-
 {"a":1}
+// -*- jsonc -*-
 [true]
+// -*- jsonc -*-
 {"a":1}
+// -*- jsonc -*-
 [true]
 --
 
 #
-# No values, no mode line.
+# No values, no prefix.
 #
 
 $ fvi --write-format=jsonc:prefixed < empty.fval
 --
 
 #
-# Round trip: the mode line is a comment to a `jsonc` reader, and not JSON.
+# Round trip: each prefix is a comment to a `jsonc` reader, and not JSON.
 #
 
 $ fvi --write-format=jsonc:prefixed < values.fval | fvi --read-format=jsonc --write-format=compact

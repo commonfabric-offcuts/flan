@@ -60,7 +60,7 @@ describe('Vat', () => {
     });
     const vat = new Vat({ stdout: port('out'), stderr: port('err') });
     const env = vat.globalEnvironment;
-    const run = (text) => Expression.parse(text).evaluateOrNone(env);
+    const run = (text) => Expression.parse(text).evaluateElseNull(env);
 
     expect(run('stdout.printStr("a\\n")')).toBeNull();
     expect(run('stderr.printStr("b")')).toBeNull();
@@ -144,15 +144,15 @@ describe('an expression which produces no value', () => {
   const port = { printStr: () => null, printValue: () => null };
   const env  = () => new Vat({ stdout: port }).globalEnvironment;
 
-  test('`evaluateOrNone()` yields `null`, and `evaluate()` throws', () => {
+  test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
     const expression = Expression.parse('stdout.printStr("a")');
 
-    expect(expression.evaluateOrNone(env())).toBeNull();
+    expect(expression.evaluateElseNull(env())).toBeNull();
     expect(() => expression.evaluate(env())).toThrow(
       'Cannot use an expression which produces no value as a result.');
-    expect(Expression.parse('(stdout.printStr("a"))').evaluateOrNone(env()))
+    expect(Expression.parse('(stdout.printStr("a"))').evaluateElseNull(env()))
       .toBeNull();
-    expect(Expression.parse('1').evaluateOrNone(env())).not.toBeNull();
+    expect(Expression.parse('1').evaluateElseNull(env())).not.toBeNull();
   });
 
   test.each`
@@ -164,7 +164,7 @@ describe('an expression which produces no value', () => {
     ${'{ a: stdout.printStr("a") }'}   | ${'In record value `stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
     ${'[...stdout.printStr("a")]'}     | ${'In array spread `...stdout.printStr("a")`: Cannot use an expression which produces no value as the operand of an array spread.'}
   `('is an error where a value is required: $text', ({ text, message }) => {
-    expect(() => Expression.parse(text).evaluateOrNone(env()))
+    expect(() => Expression.parse(text).evaluateElseNull(env()))
       .toThrow(message);
   });
 
@@ -174,14 +174,14 @@ describe('an expression which produces no value', () => {
 
     expect(quiet.call([])).toBeNull();
     expect(Expression.parse('quiet()')
-      .evaluateOrNone(env().with('quiet', quiet))).toBeNull();
+      .evaluateElseNull(env().with('quiet', quiet))).toBeNull();
   });
 });
 
 describe('a method with an optional argument', () => {
   const port = { printStr: () => null, printValue: () => null };
   const run  = (text) => Expression.parse(text)
-    .evaluateOrNone(new Vat({ stdout: port }).globalEnvironment);
+    .evaluateElseNull(new Vat({ stdout: port }).globalEnvironment);
 
   test('takes the required arguments alone, or with the optional one', () => {
     expect(run('stdout.printValue(1)')).toBeNull();

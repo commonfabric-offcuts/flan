@@ -98,11 +98,16 @@ export class PrintFormat {
   /** @type {string} Layout: the compact one. */
   static COMPACT = 'compact';
 
-  /** @type {string} Layout: the indented one. */
-  static INDENTED = 'indented';
+  /**
+   * @type {string} Layout: the simple indented one. The name is that of the
+   * `simple-indented` variant of `fvi`'s `--write-format`, in camel case, as
+   * every name here which has such a counterpart is.
+   */
+  static SIMPLE_INDENTED = 'simpleIndented';
 
   /** @type {ReadonlyArray<string>} The layouts. */
-  static LAYOUTS = Object.freeze([PrintFormat.COMPACT, PrintFormat.INDENTED]);
+  static LAYOUTS =
+    Object.freeze([PrintFormat.COMPACT, PrintFormat.SIMPLE_INDENTED]);
 
   /** @type {string} Options key: the format, a symbol. */
   static KEY_FORMAT = 'format';
@@ -217,7 +222,8 @@ export class PrintFormat {
 
   /**
    * Indicates whether a format has a prefix to write: `fval1` (`fval1:`
-   * before each value) and `jsonc` (its mode line) do.
+   * before each value) and `jsonc` (the JSONC prefix, on a line before each
+   * value) do.
    *
    * @param {string} format The format.
    * @returns {boolean} `true` iff it does.

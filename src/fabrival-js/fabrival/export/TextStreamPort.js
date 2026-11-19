@@ -1,5 +1,3 @@
-import { JsonStringifier } from '@this/codec-json';
-import { PrintFormat } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { ValueFormatter } from '#x/ValueFormatter';
@@ -10,10 +8,9 @@ import { ValueFormatter } from '#x/ValueFormatter';
  * A port for a `stream` value (see `FabricStream` and `Vat`) which writes
  * plain text to a function: what a program prints with `printStr()` as it
  * is, and each value printed with `printValue()` as its text in the format
- * asked for, made whole before any of it is written, and then a newline. A
- * `jsonc` value printed with the prefix has the mode line before it. This is
- * the port for a host with somewhere to put text and nothing more to decide;
- * `fvi` has its own, which shares its results' buffer and colors.
+ * asked for, made whole before any of it is written, and then a newline.
+ * This is the port for a host with somewhere to put text and nothing more
+ * to decide; `fvi` has its own, which shares its results' buffer.
  */
 export class TextStreamPort {
   /** @type {(text: string) => void} Where the text goes. */
@@ -47,16 +44,10 @@ export class TextStreamPort {
    * Writes a value in a format, followed by a newline.
    *
    * @param {BaseFabricValue} value The value.
-   * @param {PrintFormat} format The format.
+   * @param {import('@this/data-model').PrintFormat} format The format.
    */
   printValue(value, format) {
-    const text = ValueFormatter.textOf(value, format);
-
-    if ((format.format === PrintFormat.JSONC) && format.prefixed) {
-      this.#write(`${JsonStringifier.JSONC_MODE_LINE}\n`);
-    }
-
-    this.#write(`${text}\n`);
+    this.#write(`${ValueFormatter.textOf(value, format)}\n`);
   }
 
   static {

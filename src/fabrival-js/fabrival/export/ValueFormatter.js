@@ -3,10 +3,10 @@ import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
 import { PrintFormat } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
+import { Span, SpanKind } from '@this/output';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/output').IntfOutputSink} IntfOutputSink */
-/** @typedef {import('@this/output').Span} Span */
 /**
  * @typedef {{ format: string, indented: boolean, prefixed: boolean }}
  * TypeFormat What says how a value is written: a `PrintFormat`, or anything
@@ -18,6 +18,9 @@ import { DebugStringifier } from '@this/debug';
  * data (a `PrintFormat`): the one place that goes from a format's name, its
  * layout, and its prefix to the stringifier which writes it. It makes the
  * text whole, the spans whole (for styled output), or writes into a sink.
+ * The prefix is part of each value's text: `fval1:` before an FVAL1 value,
+ * and the JSONC prefix on a line of its own before a `jsonc` value (only
+ * `jsonc` takes one of the two JSON formats).
  */
 export class ValueFormatter {
   //
@@ -41,8 +44,16 @@ export class ValueFormatter {
 
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
-        return JsonStringifier.spans(value,
+        const spans = JsonStringifier.spans(value,
           indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
+
+        return prefixed
+          ? Object.freeze([
+            ...JsonStringifier.jsoncPrefixSpans(),
+            new Span(SpanKind.WHITESPACE, '\n'),
+            ...spans
+          ])
+          : spans;
       }
 
       case PrintFormat.DEBUG: {
@@ -75,8 +86,10 @@ export class ValueFormatter {
 
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
-        return JsonStringifier.stringify(value,
+        const text = JsonStringifier.stringify(value,
           indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
+
+        return prefixed ? `${JsonStringifier.JSONC_PREFIX}\n${text}` : text;
       }
 
       case PrintFormat.DEBUG: {
@@ -110,6 +123,13 @@ export class ValueFormatter {
 
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
+        if (prefixed) {
+          for (const span of JsonStringifier.jsoncPrefixSpans()) {
+            out.emit(span.kind, span.text);
+          }
+          out.newline('');
+        }
+
         JsonStringifier.write(value,
           indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT,
           out);

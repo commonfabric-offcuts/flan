@@ -46,12 +46,12 @@ export class JsonStringifier {
   ]);
 
   /**
-   * @type {string} The mode-line comment which `--write-format=jsonc:prefixed`
-   * puts on the first line of its output, a widely used convention for
-   * marking a file as JSONC (an Emacs-style `-*-` mode line in a `//`
-   * comment).
+   * @type {string} The JSONC prefix: the comment which goes on a line of its
+   * own before each `jsonc` value written with the prefix, a widely used
+   * convention for marking text as JSONC (an Emacs-style `-*-` mode line in
+   * a `//` comment).
    */
-  static JSONC_MODE_LINE = '// -*- jsonc -*-';
+  static JSONC_PREFIX = '// -*- jsonc -*-';
 
   /**
    * Converts a value to JSON text.
@@ -87,15 +87,15 @@ export class JsonStringifier {
   }
 
   /**
-   * Gets the spans of the JSONC mode line, {@link #JSONC_MODE_LINE}, as one
-   * `prefix` span (so it colors as the `fval1:` prefix does), without a
-   * newline.
+   * Gets the spans of the JSONC prefix, {@link #JSONC_PREFIX}, as one
+   * `prefix` span (so it colors as the `fval1:` prefix does), without the
+   * newline which follows it.
    *
    * @returns {ReadonlyArray<Span>} The spans.
    */
-  static modeLineSpans() {
+  static jsoncPrefixSpans() {
     return Object.freeze(
-      [new Span(SpanKind.PREFIX, JsonStringifier.JSONC_MODE_LINE)]);
+      [new Span(SpanKind.PREFIX, JsonStringifier.JSONC_PREFIX)]);
   }
 
   /**

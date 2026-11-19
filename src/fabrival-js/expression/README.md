@@ -7,7 +7,7 @@ the standard global environment (the bindings of the built-in objects: the
 function `iota`, and the streams `stdout` and `stderr`, whose ports its
 constructor takes as options) and gives the identity-bearing objects made in
 it their sequence numbers. `evaluate()` requires the expression to produce a
-value; `evaluateOrNone()` returns `null` for an expression which produces
+value; `evaluateElseNull()` returns `null` for an expression which produces
 none, as the top level of a program allows. An
 expression is a variable (an identifier the environment must bind), a literal
 (a value in Flan, which is FVAL1's plus the broad tag forms FVAL1 cannot carry,

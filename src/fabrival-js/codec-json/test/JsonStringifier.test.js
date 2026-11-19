@@ -176,14 +176,14 @@ describe('compact form', () => {
   });
 });
 
-describe('the JSONC mode line', () => {
-  test('is one `prefix` span of the mode-line comment', () => {
-    const spans = JsonStringifier.modeLineSpans();
+describe('the JSONC prefix', () => {
+  test('is one `prefix` span of the comment', () => {
+    const spans = JsonStringifier.jsoncPrefixSpans();
 
     expect(Object.isFrozen(spans)).toBe(true);
     expect(spans.map((s) => [s.kind, s.text])).toStrictEqual(
       [[SpanKind.PREFIX, '// -*- jsonc -*-']]);
-    expect(JsonStringifier.JSONC_MODE_LINE).toBe('// -*- jsonc -*-');
+    expect(JsonStringifier.JSONC_PREFIX).toBe('// -*- jsonc -*-');
   });
 });
 

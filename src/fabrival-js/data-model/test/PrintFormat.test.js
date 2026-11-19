@@ -20,7 +20,7 @@ describe('PrintFormat', () => {
     expect(Object.isFrozen(format)).toBe(true);
     expect(PrintFormat.FORMATS)
       .toStrictEqual(['fval1', 'fvj1', 'json', 'jsonc', 'debug']);
-    expect(PrintFormat.LAYOUTS).toStrictEqual(['compact', 'indented']);
+    expect(PrintFormat.LAYOUTS).toStrictEqual(['compact', 'simpleIndented']);
   });
 
   test('checks its arguments', () => {
@@ -53,7 +53,7 @@ describe('PrintFormat', () => {
     ${'{}'}                                                 | ${'debug'} | ${true}  | ${false}
     ${'{ format: @fval1 }'}                                 | ${'fval1'} | ${true}  | ${false}
     ${'{ format: @fval1, layout: @compact }'}               | ${'fval1'} | ${false} | ${false}
-    ${'{ format: @fval1, layout: @indented }'}              | ${'fval1'} | ${true}  | ${false}
+    ${'{ format: @fval1, layout: @simpleIndented }'}              | ${'fval1'} | ${true}  | ${false}
     ${'{ format: @fval1, prefixed: true }'}                 | ${'fval1'} | ${true}  | ${true}
     ${'{ format: @fvj1 }'}                                  | ${'fvj1'}  | ${false} | ${false}
     ${'{ format: @fvj1, prefixed: false }'}                 | ${'fvj1'}  | ${false} | ${false}
@@ -80,8 +80,9 @@ describe('PrintFormat', () => {
     ${'{ format: @yaml }'}                       | ${'Unknown print format: `yaml`.'}
     ${'{ format: @JSON }'}                       | ${'Unknown print format: `JSON`.'}
     ${'{ layout: @wide }'}                       | ${'Unknown print layout: `wide`.'}
+    ${'{ layout: @indented }'}                   | ${'Unknown print layout: `indented`.'}
     ${'{ format: @fvj1, layout: @compact }'}     | ${'Cannot use the print option `layout` with the format `fvj1`.'}
-    ${'{ format: @fvj1, layout: @indented }'}    | ${'Cannot use the print option `layout` with the format `fvj1`.'}
+    ${'{ format: @fvj1, layout: @simpleIndented }'}    | ${'Cannot use the print option `layout` with the format `fvj1`.'}
     ${'{ format: @fvj1, prefixed: true }'}       | ${'Cannot use the print option `prefixed` with the format `fvj1`.'}
     ${'{ format: @json, prefixed: true }'}       | ${'Cannot use the print option `prefixed` with the format `json`.'}
     ${'{ format: @debug, prefixed: true }'}      | ${'Cannot use the print option `prefixed` with the format `debug`.'}
