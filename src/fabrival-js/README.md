@@ -100,8 +100,9 @@ order, each depending only on those before it:
   program evaluates in environments made from `new Vat().globalEnvironment`.
   `new Vat({ stdout, stderr })` gives the vat's streams their ports, where
   what a program prints goes (`@this/fabrival`'s `TextStreamPort` is one
-  over a function that takes text); a stream given none is bound all the
-  same, and printing to it is a runtime error. `Expression#evaluate()`
+  over a function that takes text, which styles a printed value when the
+  program's options ask for it); a stream given none is bound all the same,
+  and printing to it is a runtime error. `Expression#evaluate()`
   returns a value, and throws if the expression produces none;
   `evaluateElseNull()` returns `null` then, for a caller which accepts that.
   An expression's literals are read by the private `LangValueParser`, Flan's
@@ -126,13 +127,15 @@ order, each depending only on those before it:
   whose promise it awaits, before hashing: it registers the hash algorithms,
   `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation; `ValueFormatter`, which writes a value
-  in a format given as data (a `PrintFormat`); and `TextStreamPort`, a port
-  for a vat's stream which writes plain text to a function. This is what a
-  library distribution ships.
+  in a format given as data (a `PrintFormat`), styled if the format has a
+  style (a `PrintStyle`); `DefaultPalette` and `PaletteOverride`, the
+  palettes that styling starts from and what overrides them, which `fvi`'s
+  `--tty-color-palette` and a stream's `printValue()` share; and
+  `TextStreamPort`, a port for a vat's stream which writes text to a
+  function. This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
-  Node-specific things (`process`, stdin, the filesystem). Its one export,
-  `DefaultPalette`, is the palette record `--tty-color-palette` overrides, which
-  the conformance tests also need.
+  Node-specific things (`process`, stdin, the filesystem). Its one export is
+  `Fvi`.
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.

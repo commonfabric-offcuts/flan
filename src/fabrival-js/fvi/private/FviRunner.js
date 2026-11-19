@@ -1,9 +1,9 @@
 import {
-  AnsiPassSink, AnsiRenderer, BaseFabricValue, Environment, Expression,
-  FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
-  FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser, Fvj1Parser,
-  JsonParser, JsoncParser, PrintFormat, SpanKind, StringUtil, TextPassSink,
-  Utf8Decoder, ValueFormatter, Vat
+  AnsiPassSink, AnsiRenderer, BaseFabricValue, DefaultPalette, Environment,
+  Expression, FabricGlobals, FabricString, FabrivalArgumentError,
+  FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser,
+  Fvj1Parser, JsonParser, JsoncParser, PaletteOverride, PrintFormat, SpanKind,
+  StringUtil, TextPassSink, Utf8Decoder, ValueFormatter, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -17,8 +17,6 @@ import { OutputBuffer } from '#p/OutputBuffer';
 import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
 import { WriteFormat } from '#p/WriteFormat';
-import { DefaultPalette } from '#x/DefaultPalette';
-import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
@@ -270,15 +268,16 @@ export class FviRunner {
    * Prints a value to a stream in a format, followed by a newline: a
    * stream's `printValue()`. The text is made whole before any of it is
    * written, so that a value which cannot be written in the format writes
-   * nothing. It is plain text, whatever the stream is and however the
-   * results are styled.
+   * nothing. It is plain text unless the format has a style, which is the
+   * program's to ask for: whatever the stream is and however the results are
+   * styled has nothing to do with it.
    *
    * @param {number} fd The stream.
    * @param {BaseFabricValue} value The value.
    * @param {PrintFormat} format The format.
    */
   #printValue(fd, value, format) {
-    this.#print(fd, ValueFormatter.textOf(value, format));
+    this.#print(fd, ValueFormatter.printedTextOf(value, format));
     this.#print(fd, '\n');
   }
 

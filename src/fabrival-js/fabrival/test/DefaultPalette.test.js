@@ -1,6 +1,6 @@
-import { FabrivalArgumentError, Fval1Parser, Palette, SpanKind, Style }
-  from '@this/fabrival';
-import { DefaultPalette } from '@this/fvi';
+import {
+  DefaultPalette, FabrivalArgumentError, Fval1Parser, Palette, SpanKind, Style
+} from '@this/fabrival';
 
 const MODES = ['light', 'dark'];
 

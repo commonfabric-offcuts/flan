@@ -1,6 +1,8 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { PrintFormat } from '@this/data-model';
+import { PrintFormat, PrintStyle } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 
 /**
  * Makes a format from the text of an options record.
@@ -9,6 +11,23 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * @returns {PrintFormat} The format.
  */
 const from = (text) => PrintFormat.fromOptions(Fval1Parser.parseOne(text));
+
+/**
+ * Gets the style of the format made from the text of an options record,
+ * which must have one.
+ *
+ * @param {string} text The record, as FVAL1.
+ * @returns {PrintStyle} The style.
+ */
+const styleFrom = (text) => {
+  const { style } = from(text);
+
+  if (style === null) {
+    throw new Error('No style.');
+  }
+
+  return style;
+};
 
 describe('PrintFormat', () => {
   test('holds a format, a layout, and a prefix flag', () => {
@@ -69,6 +88,87 @@ describe('PrintFormat', () => {
     expect(result.format).toBe(format);
     expect(result.indented).toBe(indented);
     expect(result.prefixed).toBe(prefixed);
+    expect(result.style).toBeNull();
+  });
+
+  test('holds a style, or none', () => {
+    const style = new PrintStyle('rgb');
+
+    expect(new PrintFormat('fval1', true, false).style).toBeNull();
+    expect(new PrintFormat('fval1', true, false, null).style).toBeNull();
+    expect(new PrintFormat('fval1', true, false, style).style).toBe(style);
+    expect(PrintFormat.DEFAULT.style).toBeNull();
+    expect(() => new PrintFormat('fval1', true, false, {}))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test.each`
+    text                                                     | depth         | mode       | width
+    ${'{ color: @ansi16 }'}                                  | ${'ansi16'}   | ${'light'} | ${Infinity}
+    ${'{ color: @xterm256, colorMode: @dark }'}              | ${'xterm256'} | ${'dark'}  | ${Infinity}
+    ${'{ color: @rgb, width: 80 }'}                          | ${'rgb'}      | ${'light'} | ${80}
+    ${'{ color: @rgb, width: @none }'}                       | ${'rgb'}      | ${'light'} | ${Infinity}
+    ${'{ width: 50, colorMode: @light, color: @rgb }'}       | ${'rgb'}      | ${'light'} | ${50}
+    ${'{ color: @florp, colorMode: @like, width: 3 }'}       | ${'florp'}    | ${'like'}  | ${3}
+    ${'{ color: @rgb, width: -1 }'}                          | ${'rgb'}      | ${'light'} | ${-1}
+  `('reads the style options $text', ({ text, depth, mode, width }) => {
+    const style = styleFrom(text);
+
+    expect(style.depth).toBe(depth);
+    expect(style.mode).toBe(mode);
+    expect(style.width).toBe(width);
+    expect(style.palette).toBeNull();
+  });
+
+  test('reads the palette option as the record it is', () => {
+    const style = styleFrom(
+      '{ color: @rgb, colorPalette: { string: { color: "red" } } }');
+    const palette = /** @type {FabricRecord} */ (style.palette);
+
+    expect(palette.typeName).toBe('record');
+    expect(palette.getElseNull('string')?.typeName).toBe('record');
+  });
+
+  test('reads a width too large to be a number as a finite one', () => {
+    const digits = '9'.repeat(400);
+    const style  = styleFrom(`{ color: @rgb, width: ${digits} }`);
+    const other  = styleFrom(`{ color: @rgb, width: -${digits} }`);
+
+    expect(style.width).toBe(Number.MAX_VALUE);
+    expect(other.width).toBe(-Number.MAX_VALUE);
+  });
+
+  test.each`
+    text
+    ${'{ color: null }'}
+    ${'{ color: null, colorMode: @dark }'}
+    ${'{ color: null, colorMode: @florp, width: 3, colorPalette: {} }'}
+    ${'{ format: @json, color: null, width: @none }'}
+  `('reads $text as no style', ({ text }) => {
+    expect(from(text).style).toBeNull();
+  });
+
+  test.each`
+    text                                         | message
+    ${'{ colorMode: @dark }'}                    | ${'Cannot use the print option `colorMode` without `color`.'}
+    ${'{ colorPalette: {} }'}                    | ${'Cannot use the print option `colorPalette` without `color`.'}
+    ${'{ width: 80 }'}                           | ${'Cannot use the print option `width` without `color`.'}
+    ${'{ width: 80, colorPalette: {} }'}         | ${'Cannot use the print option `colorPalette` without `color`.'}
+    ${'{ color: "rgb" }'}                        | ${'Print option `color` must be a value of type `symbol` or `null`; got `string`.'}
+    ${'{ color: true }'}                         | ${'Print option `color` must be a value of type `symbol` or `null`; got `boolean`.'}
+    ${'{ color: @rgb, colorMode: "dark" }'}      | ${'Print option `colorMode` must be a value of type `symbol`; got `string`.'}
+    ${'{ color: @rgb, colorMode: null }'}        | ${'Print option `colorMode` must be a value of type `symbol`; got `null`.'}
+    ${'{ color: @rgb, colorPalette: [] }'}       | ${'Print option `colorPalette` must be a value of type `record`; got `array`.'}
+    ${'{ color: @rgb, colorPalette: null }'}     | ${'Print option `colorPalette` must be a value of type `record`; got `null`.'}
+    ${'{ color: @rgb, width: "80" }'}            | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
+    ${'{ color: @rgb, width: 80. }'}             | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ color: @rgb, width: null }'}            | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
+    ${'{ color: @rgb, width: @wide }'}           | ${'Unknown print width: `wide`.'}
+    ${'{ color: null, width: @wide }'}           | ${'Unknown print width: `wide`.'}
+    ${'{ color: null, colorMode: 1 }'}           | ${'Print option `colorMode` must be a value of type `symbol`; got `int`.'}
+  `('refuses the style options $text', ({ text, message }) => {
+    expect(() => from(text)).toThrow(FabrivalRuntimeError);
+    expect(() => from(text)).toThrow(message);
   });
 
   test.each`

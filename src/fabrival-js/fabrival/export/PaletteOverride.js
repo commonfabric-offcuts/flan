@@ -1,6 +1,6 @@
-import {
-  BaseFabricValue, FabrivalArgumentError, Palette
-} from '@this/fabrival';
+import { BaseFabricValue } from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
+import { Palette } from '@this/output';
 
 /**
  * What a `--tty-color-palette` option gives: a palette override for each

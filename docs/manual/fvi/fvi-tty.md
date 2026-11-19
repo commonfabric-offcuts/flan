@@ -12,6 +12,11 @@ are. Here, "the output" is where the results go: stdout, or the file
 file](./README.md#writing-to-a-file)); what this page decides by whether the
 output is a terminal looks at that, not at stdout when it is not the output.
 
+The same coloring and layout are there for what a program prints, by the
+[style options](../runtime/streams.md#the-style-options) of a stream's
+`printValue`, which name a depth, a mode, palette overrides, and a width in
+a record, and detect nothing.
+
 ## Color and depth
 
 `--tty-color=<mode>` specifies when to color, and at what depth:

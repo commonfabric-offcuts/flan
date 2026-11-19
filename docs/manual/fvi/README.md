@@ -781,9 +781,10 @@ or written before an error is written before its message. A value printed
 with `printValue` is made whole before any of it is written, whatever
 `--atomic-writes` is.
 
-What a program prints is plain text, to either stream: it is not
-[colored](#terminal-output) or laid out for a terminal, whatever the stream
-is and whatever the `--tty-*` options are.
+What a program prints is not [colored](#terminal-output) or laid out for a
+terminal by `fvi`, whatever the stream is and whatever the `--tty-*` options
+are: it is plain text, unless the program asks `printValue` for a style with
+its [style options](../runtime/streams.md#the-style-options).
 
 ```
 $ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printValue(it.length)' <<<'[1, 2]'

@@ -18,3 +18,4 @@ export { FabricString } from '#x/FabricString';
 export { FabricSymbol } from '#x/FabricSymbol';
 export { FabricUndefined } from '#x/FabricUndefined';
 export { PrintFormat } from '#x/PrintFormat';
+export { PrintStyle } from '#x/PrintStyle';

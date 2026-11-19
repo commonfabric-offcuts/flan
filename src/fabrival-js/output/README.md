@@ -14,8 +14,8 @@ batches, as it is made, rather than collect it: `TextPassSink`, plain, and
 `AnsiRenderer` renders spans with ANSI SGR color at a depth of `ansi16`,
 `xterm256`, or `rgb`, through a `Palette` of `Style`s (bold, dim, a `Color`,
 and a background `Color`), as the manual's `fvi/fvi-tty.md` specifies. There is no
-built-in palette here: `fvi` supplies its defaults (`@this/fvi`'s
-`DefaultPalette`) and any override.
+built-in palette here: the defaults are `@this/fabrival`'s `DefaultPalette`,
+which `fvi` and a stream's `printValue()` start from, with any override.
 
 ## References
 

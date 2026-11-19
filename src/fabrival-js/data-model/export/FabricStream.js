@@ -12,7 +12,10 @@ import { PrintFormat } from '#x/PrintFormat';
  * BaseFabricValue, format: PrintFormat) => void }} StreamPort Where a
  * stream's output goes, which whatever makes the stream supplies:
  * `printStr()` writes text as it is, and `printValue()` writes a value in a
- * format, followed by a newline.
+ * format, followed by a newline. The format's `style`, when it has one, is
+ * the program's request for styled text, which the port honors or refuses:
+ * `@this/fabrival`'s `ValueFormatter.printedTextOf()` makes the text either
+ * way, and reports a style it cannot render by.
  */
 
 /**
@@ -82,8 +85,8 @@ export class FabricStream extends FabricObject {
   /**
    * Applies the model method `printValue`: writes a value to the stream in
    * a format, followed by a newline. The format is what the options give
-   * ({@link PrintFormat.fromOptions}), or {@link PrintFormat.DEFAULT} with
-   * none.
+   * ({@link PrintFormat.fromOptions}), its style included, or
+   * {@link PrintFormat.DEFAULT} with none.
    *
    * @param {BaseFabricValue} value The value.
    * @param {?BaseFabricValue} [options] The options, a `record` value; an

@@ -1,5 +1,6 @@
-import { FabrivalArgumentError, Palette } from '@this/fabrival';
-import { PaletteOverride } from '@this/fvi';
+import {
+  FabrivalArgumentError, Palette, PaletteOverride
+} from '@this/fabrival';
 
 import { AtomicWrites } from '#p/AtomicWrites';
 import { ColorChoice } from '#p/ColorChoice';

@@ -1,14 +1,16 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { PrintStyle } from '#x/PrintStyle';
 
 /**
  * How a value is printed, per the manual's page on streams: a format, a
- * layout, and whether the output has the format's prefix. This is what the
- * options record of a stream's `printValue()` comes to, and what the
- * `--write-format` option of `fvi` says in its own way. The formats are
- * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it is
- * neither indented nor prefixed), and neither `json` nor `debug` is prefixed.
+ * layout, whether the output has the format's prefix, and how it is styled,
+ * if it is. This is what the options record of a stream's `printValue()`
+ * comes to, and what the `--write-format` option of `fvi` says in its own
+ * way (and, for the style, its `--tty-` options). The formats are `fval1`,
+ * `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it is neither
+ * indented nor prefixed), and neither `json` nor `debug` is prefixed.
  */
 export class PrintFormat {
   /** @type {string} The format, one of {@link PrintFormat.FORMATS}. */
@@ -23,14 +25,19 @@ export class PrintFormat {
   /** @type {boolean} Whether the output has the format's prefix. */
   #prefixed;
 
+  /** @type {?PrintStyle} How the output is styled, or `null` for plain. */
+  #style;
+
   /**
    * Constructs an instance.
    *
    * @param {string} format The format, one of {@link PrintFormat.FORMATS}.
    * @param {boolean} indented Whether the layout is the indented one.
    * @param {boolean} prefixed Whether the output has the format's prefix.
+   * @param {?PrintStyle} [style] How the output is styled, or `null` for
+   *   plain text.
    */
-  constructor(format, indented, prefixed) {
+  constructor(format, indented, prefixed, style = null) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FabrivalArgumentError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -43,11 +50,14 @@ export class PrintFormat {
     } else if (prefixed && !PrintFormat.#takesPrefix(format)) {
       throw FabrivalArgumentError.mustBe(
         'prefixed', `false, for format \`${format}\``);
+    } else if ((style !== null) && !(style instanceof PrintStyle)) {
+      throw FabrivalArgumentError.mustBeOneOf('style', ['PrintStyle', 'null']);
     }
 
     this.#format   = format;
     this.#indented = indented;
     this.#prefixed = prefixed;
+    this.#style    = style;
     Object.freeze(this);
   }
 
@@ -68,6 +78,14 @@ export class PrintFormat {
   /** @returns {boolean} Whether the output has the format's prefix. */
   get prefixed() {
     return this.#prefixed;
+  }
+
+  /**
+   * @returns {?PrintStyle} How the output is styled, or `null` for plain
+   * text.
+   */
+  get style() {
+    return this.#style;
   }
 
   //
@@ -129,13 +147,19 @@ export class PrintFormat {
    * as the manual's page on streams defines it. Every key is optional: with
    * no `format`, the format is `debug`; with no `layout`, the layout is the
    * indented one (and `fvj1` has none); with no `prefixed`, there is no
-   * prefix.
+   * prefix; and with no `color`, or with `color: null`, the output is plain.
+   * The other style options (`colorMode`, `colorPalette`, `width`) are
+   * options of the color: with no `color` key at all, each is an error,
+   * and with `color: null` each is checked for its type and not used. What
+   * a style option's value names (a depth, a mode, a palette, a width in
+   * range) is checked where the value is rendered: see {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @returns {PrintFormat} The format.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
    *   not an option, an option of the wrong type, a name which is not a
-   *   format or a layout, or an option the format does not take.
+   *   format or a layout, an option the format does not take, or a style
+   *   option with no `color`.
    */
   static fromOptions(options) {
     BaseFabricValue.mustBeValue(options);
@@ -147,6 +171,16 @@ export class PrintFormat {
     let format   = PrintFormat.DEFAULT.format;
     let layout   = null;
     let prefixed = false;
+
+    // The style options, as given: `undefined` for a key the record lacks.
+    /** @type {string|null|undefined} */
+    let depth;
+    /** @type {string|undefined} */
+    let mode;
+    /** @type {BaseFabricValue|undefined} */
+    let palette;
+    /** @type {number|undefined} */
+    let width;
 
     const entries = /** @type {Iterable<[string, *]>} */ (
       /** @type {*} */ (options).entries());
@@ -176,16 +210,63 @@ export class PrintFormat {
         case PrintFormat.KEY_PREFIXED: {
           if (value.typeName !== 'boolean') {
             throw FabrivalRuntimeError.printOptionType(
-              key, 'boolean', value.typeName);
+              key, ['boolean'], value.typeName);
           }
 
           prefixed = value.value;
           break;
         }
 
+        case PrintStyle.KEY_COLOR: {
+          depth = (value.typeName === 'null')
+            ? null
+            : PrintFormat.#symbolOption(key, value, ['symbol', 'null']);
+          break;
+        }
+
+        case PrintStyle.KEY_COLOR_MODE: {
+          mode = PrintFormat.#symbolOption(key, value);
+          break;
+        }
+
+        case PrintStyle.KEY_COLOR_PALETTE: {
+          if (value.typeName !== 'record') {
+            throw FabrivalRuntimeError.printOptionType(
+              key, ['record'], value.typeName);
+          }
+
+          palette = value;
+          break;
+        }
+
+        case PrintStyle.KEY_WIDTH: {
+          width = PrintFormat.#widthOption(key, value);
+          break;
+        }
+
         default: {
           throw FabrivalRuntimeError.unknownPrintOption(key);
         }
+      }
+    }
+
+    if (depth === undefined) {
+      // A style option says how the color is done, so that one with no
+      // `color` at all is a mistake, which we report (where `color: null`
+      // is a program saying that this time there is none).
+      let stray = null;
+
+      if (mode !== undefined) {
+        stray = PrintStyle.KEY_COLOR_MODE;
+      } else if (palette !== undefined) {
+        stray = PrintStyle.KEY_COLOR_PALETTE;
+      } else if (width !== undefined) {
+        stray = PrintStyle.KEY_WIDTH;
+      }
+
+      if (stray !== null) {
+        throw FabrivalRuntimeError.printOptionNeedsOption(
+          stray, PrintStyle.KEY_COLOR);
       }
     }
 
@@ -199,8 +280,11 @@ export class PrintFormat {
 
     const indented = (format !== PrintFormat.FVJ1)
       && (layout !== PrintFormat.COMPACT);
+    const style    = ((depth === undefined) || (depth === null))
+      ? null
+      : new PrintStyle(depth, mode, palette ?? null, width);
 
-    return new PrintFormat(format, indented, prefixed);
+    return new PrintFormat(format, indented, prefixed, style);
   }
 
   /**
@@ -208,16 +292,54 @@ export class PrintFormat {
    *
    * @param {string} key The option's key.
    * @param {*} value The option's value.
+   * @param {Array<string>} [typeNames] The types the option takes, for the
+   *   error.
    * @returns {string} The symbol's string.
    * @throws {FabrivalRuntimeError} Thrown if the value is not a symbol.
    */
-  static #symbolOption(key, value) {
+  static #symbolOption(key, value, typeNames = ['symbol']) {
     if (value.typeName !== 'symbol') {
       throw FabrivalRuntimeError.printOptionType(
-        key, 'symbol', value.typeName);
+        key, typeNames, value.typeName);
     }
 
     return value.string;
+  }
+
+  /**
+   * Gets the width which the `width` option gives: an `int` as a number
+   * (whatever its size: its range is the renderer's to check), or the
+   * symbol {@link PrintStyle.NO_WIDTH_NAME} as
+   * {@link PrintStyle.UNLIMITED_WIDTH}.
+   *
+   * @param {string} key The option's key.
+   * @param {*} value The option's value.
+   * @returns {number} The width.
+   * @throws {FabrivalRuntimeError} Thrown if the value is neither.
+   */
+  static #widthOption(key, value) {
+    switch (value.typeName) {
+      case 'int': {
+        // An `int` too large to be a finite number is far out of range all
+        // the same, and must not read as `Infinity`, which is no limit.
+        const width = Number(value.value);
+
+        return Math.min(Math.max(width, -Number.MAX_VALUE), Number.MAX_VALUE);
+      }
+
+      case 'symbol': {
+        if (value.string !== PrintStyle.NO_WIDTH_NAME) {
+          throw FabrivalRuntimeError.unknownPrintWidth(value.string);
+        }
+
+        return PrintStyle.UNLIMITED_WIDTH;
+      }
+
+      default: {
+        throw FabrivalRuntimeError.printOptionType(
+          key, ['int', 'symbol'], value.typeName);
+      }
+    }
   }
 
   /**

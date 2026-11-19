@@ -474,17 +474,92 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A print option which is an option of another, given without it.
+   *
+   * @param {string} key The option's key.
+   * @param {string} neededKey The key of the option it needs.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printOptionNeedsOption(key, neededKey) {
+    return new FabrivalRuntimeError(
+      `Cannot use the print option \`${key}\` without \`${neededKey}\`.`);
+  }
+
+  /**
    * A print option whose value is of the wrong type.
    *
    * @param {string} key The option's key.
-   * @param {string} expectedTypeName The type the value must have.
+   * @param {Array<string>} expectedTypeNames The types the value may have,
+   *   one or two.
    * @param {string} actualTypeName The type it has.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static printOptionType(key, expectedTypeName, actualTypeName) {
+  static printOptionType(key, expectedTypeNames, actualTypeName) {
+    const expected = expectedTypeNames.map((n) => `\`${n}\``).join(' or ');
+
     return new FabrivalRuntimeError(
-      `Print option \`${key}\` must be a value of type`
-      + ` \`${expectedTypeName}\`; got \`${actualTypeName}\`.`);
+      `Print option \`${key}\` must be a value of type ${expected};`
+      + ` got \`${actualTypeName}\`.`);
+  }
+
+  /**
+   * A print option whose value is of the right type and is not one the
+   * option takes: a width out of range, or a palette record which is not
+   * well-formed.
+   *
+   * @param {string} key The option's key.
+   * @param {string} expected What the value must be, as it reads after
+   *   "must be".
+   * @param {string} problem What is wrong with the value given, as it reads
+   *   after a semicolon or a colon: `got 12` or a palette's problem.
+   * @param {string} [joiner] What joins the two: `;` or `:`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printOptionValue(key, expected, problem, joiner = ';') {
+    return new FabrivalRuntimeError(
+      `Print option \`${key}\` must be ${expected}${joiner} ${problem}`);
+  }
+
+  /**
+   * A palette which names `border`, to print by at no width limit: a border
+   * is drawn at the output width.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printBorderNeedsWidth() {
+    return new FabrivalRuntimeError(
+      'Cannot use a `border` palette entry without a print option `width`'
+      + ' of a number of columns.');
+  }
+
+  /**
+   * A print color (a color depth) which is not one there is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownPrintColor(name) {
+    return new FabrivalRuntimeError(`Unknown print color: \`${name}\`.`);
+  }
+
+  /**
+   * A print color mode which is not one there is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownPrintColorMode(name) {
+    return new FabrivalRuntimeError(`Unknown print color mode: \`${name}\`.`);
+  }
+
+  /**
+   * A print width given as a symbol which is not the one there is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownPrintWidth(name) {
+    return new FabrivalRuntimeError(`Unknown print width: \`${name}\`.`);
   }
 
   /**

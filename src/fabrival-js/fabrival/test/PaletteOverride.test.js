@@ -1,6 +1,6 @@
-import { Color, FabrivalArgumentError, Fval1Parser, Palette, SpanKind }
-  from '@this/fabrival';
-import { PaletteOverride } from '@this/fvi';
+import {
+  Color, FabrivalArgumentError, Fval1Parser, Palette, PaletteOverride, SpanKind
+} from '@this/fabrival';
 
 const parse  = (text) => Fval1Parser.parseOne(text);
 const read   = (text) => PaletteOverride.fromValue(parse(text));

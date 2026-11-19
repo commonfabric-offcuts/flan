@@ -332,6 +332,8 @@ value built through the library, on the same engine as the binary.
   about 75 at an unlimited width: at a width of 80, a string of 64 million
   characters exhausts the heap, and at an unlimited width (the default when
   the output is not a terminal), it writes in about 11 seconds and 3.5 GiB.
+  A value printed with a [style](./runtime/streams.md#the-style-options)
+  costs the same.
   And an error message that quotes a token in full cannot be made for a
   token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.

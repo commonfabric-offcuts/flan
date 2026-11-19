@@ -6,11 +6,12 @@ import { ValueFormatter } from '#x/ValueFormatter';
 
 /**
  * A port for a `stream` value (see `FabricStream` and `Vat`) which writes
- * plain text to a function: what a program prints with `printStr()` as it
- * is, and each value printed with `printValue()` as its text in the format
- * asked for, made whole before any of it is written, and then a newline.
- * This is the port for a host with somewhere to put text and nothing more
- * to decide; `fvi` has its own, which shares its results' buffer.
+ * text to a function: what a program prints with `printStr()` as it is, and
+ * each value printed with `printValue()` as its text in the format asked
+ * for (plain, or styled if the program's options ask for a style), made
+ * whole before any of it is written, and then a newline. This is the port
+ * for a host with somewhere to put text and nothing more to decide; `fvi`
+ * has its own, which shares its results' buffer.
  */
 export class TextStreamPort {
   /** @type {(text: string) => void} Where the text goes. */
@@ -47,7 +48,7 @@ export class TextStreamPort {
    * @param {import('@this/data-model').PrintFormat} format The format.
    */
   printValue(value, format) {
-    this.#write(`${ValueFormatter.textOf(value, format)}\n`);
+    this.#write(`${ValueFormatter.printedTextOf(value, format)}\n`);
   }
 
   static {

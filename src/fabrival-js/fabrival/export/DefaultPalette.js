@@ -1,4 +1,6 @@
-import { FabrivalArgumentError, Fval1Parser, Palette } from '@this/fabrival';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FabrivalArgumentError } from '@this/error';
+import { Palette } from '@this/output';
 
 /**
  * The palettes `fvi` colors output with unless `--tty-color-palette` overrides
