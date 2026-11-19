@@ -265,7 +265,7 @@ describe('the conformance suite, written whole and as it is made', () => {
 
   for (const file of files) {
     for (const command of file.commands) {
-      const recognized = CommandLine.recognize(command.text);
+      const recognized = CommandLine.recognize(command.text, file);
 
       if ((recognized === null) || command.text.includes('globals.argv')) {
         continue;

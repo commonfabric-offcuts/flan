@@ -63,7 +63,7 @@ export class TerminalQuery {
    * answers nothing at all, and otherwise bounds a slow round trip. So it is
    * long enough for a slow remote connection, and short enough that a run
    * on a silent terminal is merely sluggish. (On such a terminal,
-   * `--tty-color-mode=light` or `dark` skips the exchange entirely.)
+   * a `colorMode` of `@light` or `@dark` skips the exchange entirely.)
    */
   static TIMEOUT_MSEC = 1000;
 

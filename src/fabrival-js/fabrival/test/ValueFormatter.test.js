@@ -1,9 +1,12 @@
 import {
   AnsiRenderer, Expression, FabrivalRuntimeError, Fval1Parser, PrintFormat,
-  PrintStyle, PrintTextStyle, SpanKind, TextStreamPort, ValueFormatter, Vat
+  PrintStyle, PrintTextStyle, SpanKind, TextStreamPort, ValueFormatter,
+  ValuePrinter, Vat
 } from '@this/fabrival';
 
 const parse = (text) => Fval1Parser.parseOne(text);
+
+const printedTextOf = (value, format) => new ValuePrinter(format).textOf(value);
 
 /** A small whole palette, as the text of its record. */
 const PALETTE =
@@ -150,29 +153,29 @@ describe('rendererFor()', () => {
   });
 });
 
-describe('ValueFormatter.printedTextOf()', () => {
+describe('ValuePrinter#textOf()', () => {
   const value = parse('{ a: [1, "x"] }');
 
   test('is the plain text of a format with no style', () => {
     const format = new PrintFormat('fval1', false, true);
 
-    expect(ValueFormatter.printedTextOf(value, format))
+    expect(printedTextOf(value, format))
       .toBe(ValueFormatter.textOf(value, format));
-    expect(ValueFormatter.printedTextOf(value, PrintFormat.DEFAULT))
+    expect(printedTextOf(value, PrintFormat.DEFAULT))
       .toBe('{\n  a: [\n    1,\n    "x"\n  ]\n}');
   });
 
   test('is the rendering of a format with a style', () => {
     const format = styleOf('ansi16');
 
-    expect(ValueFormatter.printedTextOf(value, format)).toBe(
+    expect(printedTextOf(value, format)).toBe(
       '{\x1b[1;31ma\x1b[0m:[\x1b[34m1\x1b[0m,\x1b[32m"x"\x1b[0m]}');
   });
 
   test('is plain text by an empty palette', () => {
     const format = styleOf('ansi16', '{}');
 
-    expect(ValueFormatter.printedTextOf(value, format)).toBe('{a:[1,"x"]}');
+    expect(printedTextOf(value, format)).toBe('{a:[1,"x"]}');
   });
 
   test.each(PrintFormat.FORMATS)('styles the format %s', (name) => {
@@ -180,7 +183,7 @@ describe('ValueFormatter.printedTextOf()', () => {
     const plain  = new PrintFormat(name, false, false);
     const styled =
       new PrintFormat(name, false, false, styleOf('rgb').style);
-    const text   = ValueFormatter.printedTextOf(data, styled);
+    const text   = printedTextOf(data, styled);
 
     expect(text).toContain('\x1b[');
     // eslint-disable-next-line no-control-regex
@@ -191,20 +194,20 @@ describe('ValueFormatter.printedTextOf()', () => {
   test('refuses a style before it renders anything', () => {
     const format = styleOf('florp');
 
-    expect(() => ValueFormatter.printedTextOf(value, format))
+    expect(() => printedTextOf(value, format))
       .toThrow('Unknown print color: `florp`.');
   });
 
   test('lays plain text out at a width, with no escape sequence', () => {
     const long = parse(`"${'x'.repeat(100)}"`);
-    const text = ValueFormatter.printedTextOf(long, plainAt(50));
+    const text = printedTextOf(long, plainAt(50));
 
     expect(text).toBe(
       `"${'x'.repeat(48)}\\\n${'x'.repeat(49)}\\\n${'x'.repeat(3)}"`);
     expect(text).not.toContain('\x1b');
-    expect(ValueFormatter.printedTextOf(long, plainAt(Infinity)))
+    expect(printedTextOf(long, plainAt(Infinity)))
       .toBe(`"${'x'.repeat(100)}"`);
-    expect(ValueFormatter.printedTextOf(value, plainAt(50)))
+    expect(printedTextOf(value, plainAt(50)))
       .toBe('{a:[1,"x"]}');
   });
 
@@ -216,11 +219,11 @@ describe('ValueFormatter.printedTextOf()', () => {
       const plain  = new PrintFormat('fval1', indented, false, null, 60);
       const styled = new PrintFormat(
         'fval1', indented, false, styleOf('rgb').style, 60);
-      const text   = ValueFormatter.printedTextOf(data, plain);
+      const text   = printedTextOf(data, plain);
 
       expect(text).not.toContain('\x1b');
       expect(text.split('\n').length).toBeGreaterThan(indented ? 6 : 2);
-      const colored = ValueFormatter.printedTextOf(data, styled);
+      const colored = printedTextOf(data, styled);
 
       // eslint-disable-next-line no-control-regex
       expect(colored.replaceAll(/\x1b\[[0-9;]*m/g, '')).toBe(text);
@@ -228,12 +231,112 @@ describe('ValueFormatter.printedTextOf()', () => {
   });
 
   test('refuses a width out of range, with or without a style', () => {
-    expect(() => ValueFormatter.printedTextOf(value, plainAt(49))).toThrow(
+    expect(() => printedTextOf(value, plainAt(49))).toThrow(
       'Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.');
-    expect(() => ValueFormatter.printedTextOf(value, plainAt(10001)))
+    expect(() => printedTextOf(value, plainAt(10001)))
       .toThrow(FabrivalRuntimeError);
-    expect(() => ValueFormatter.printedTextOf(value, plainAt(-80)))
+    expect(() => printedTextOf(value, plainAt(-80)))
       .toThrow(FabrivalRuntimeError);
+  });
+});
+
+describe('ValuePrinter', () => {
+  const VALUES = [
+    parse('{ a: [1, 2.5, "x", @sym, null, true], b: {}, c: [] }'),
+    parse(`"${'long '.repeat(40)}"`),
+    parse('"two\\nlines"'),
+    parse('[[[[]]]]'),
+    parse('7')
+  ];
+  const FORMATS = [
+    PrintFormat.DEFAULT,
+    new PrintFormat('fval1', true, true),
+    new PrintFormat('fval1', false, false),
+    new PrintFormat('fvj1', false, false),
+    new PrintFormat('debug', false, false),
+    plainAt(50),
+    new PrintFormat('fval1', true, false, null, 50),
+    styleOf('ansi16'),
+    styleOf('rgb', PALETTE, 50),
+    styleOf('xterm256',
+      '{ border: { background: "white" }, rightMargin: { background: "red" } }',
+      60)
+  ];
+
+  test('holds its format', () => {
+    const format = plainAt(50);
+
+    expect(new ValuePrinter(format).format).toBe(format);
+  });
+
+  test('checks its arguments', () => {
+    expect(() => new ValuePrinter({ format: 'fval1' })).toThrow(
+      '`format` must be of type `PrintFormat`.');
+    expect(() => new ValuePrinter(PrintFormat.DEFAULT)
+      .writeTo(VALUES[0], null)).toThrow('`write` must be of type `function`.');
+  });
+
+  test('refuses a format\'s style or width when it is made', () => {
+    expect(() => new ValuePrinter(styleOf('florp')))
+      .toThrow('Unknown print color: `florp`.');
+    expect(() => new ValuePrinter(plainAt(12))).toThrow(FabrivalRuntimeError);
+  });
+
+  test('writes, a piece at a time, the text it makes whole and a newline', () => {
+    for (const format of FORMATS) {
+      const printer = new ValuePrinter(format);
+
+      for (const value of VALUES) {
+        const pieces = [];
+
+        printer.writeTo(value, (text) => pieces.push(text));
+        expect(pieces.join('')).toBe(`${printer.textOf(value)}\n`);
+      }
+    }
+  });
+
+  test('writes many values to one function, and to another after', () => {
+    const printer = new ValuePrinter(new PrintFormat('fval1', false, false));
+    const first   = [];
+    const second  = [];
+
+    printer.writeTo(parse('1'), (text) => first.push(text));
+    printer.writeTo(parse('2'), (text) => second.push(text));
+
+    const write = (text) => first.push(text);
+
+    printer.writeTo(parse('3'), write);
+    printer.writeTo(parse('[4]'), write);
+    expect(first.join('')).toBe('1\n3\n[4]\n');
+    expect(second.join('')).toBe('2\n');
+  });
+
+  test('writes what was made of a value which cannot be written, then throws', () => {
+    const vat   = new Vat();
+    const value = Expression.parse('[1, iota]')
+      .evaluate(vat.globalEnvironment);
+
+    // Plain text goes on as it is made; a rendering, a whole line at a time.
+    /** @type {Array<[PrintFormat, string]>} */
+    const cases = [
+      [new PrintFormat('fval1', false, false), '[1,'],
+      [new PrintFormat('fval1', true, false), '[\n  1,\n  '],
+      [new PrintFormat('fval1', false, false, null, 50), ''],
+      [new PrintFormat('fval1', true, false, null, 50), '[\n  1,\n'],
+      [new PrintFormat('fval1', true, false, styleOf('ansi16').style),
+        '[\n  1,\n']
+    ];
+
+    for (const [format, made] of cases) {
+      const printer = new ValuePrinter(format);
+      const pieces  = [];
+
+      expect(() => printer.textOf(value)).toThrow(FabrivalRuntimeError);
+      expect(() => printer.writeTo(value, (text) => pieces.push(text)))
+        .toThrow(FabrivalRuntimeError);
+      // eslint-disable-next-line no-control-regex
+      expect(pieces.join('').replaceAll(/\x1b\[[0-9;]*m/g, '')).toBe(made);
+    }
   });
 });
 

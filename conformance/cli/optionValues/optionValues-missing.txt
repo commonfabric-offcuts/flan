@@ -77,34 +77,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --tty-color --read-value=1
+$ fvi --tty --read-value=1
 --
 stderr:
-fvi: `--tty-color` needs a mode.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --tty-color-mode --read-value=1
---
-stderr:
-fvi: `--tty-color-mode` needs a mode.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --tty-color-palette --read-value=1
---
-stderr:
-fvi: `--tty-color-palette` needs a record.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --tty-width --read-value=1
---
-stderr:
-fvi: `--tty-width` needs `none` or an integer from 50 through 10000.
+fvi: `--tty` needs a record.
 Try `fvi --help`.
 --
 exit 2
@@ -177,26 +153,19 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --tty-color= --read-value=1
+#
+# `--read-value` and `--tty` take text to read, so an empty value is read, and
+# is the syntax error of an empty text.
+#
+
+$ fvi --tty= --read-value=1
 --
 stderr:
-fvi: `--tty-color` needs a mode.
+fvi: --tty: 1:1: Expected a value; found none.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --tty-color-mode= --read-value=1
---
-stderr:
-fvi: `--tty-color-mode` needs a mode.
-Try `fvi --help`.
---
-exit 2
-
-#
-# `--read-value` and `--tty-color-palette` take text to read, so an empty value
-# is read, and is the syntax error of an empty text.
-#
 
 $ fvi --read-value=
 --

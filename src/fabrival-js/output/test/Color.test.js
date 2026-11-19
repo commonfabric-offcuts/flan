@@ -2,6 +2,15 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
 import { Color } from '@this/output';
 
+/**
+ * Gets a member of a record value which has it.
+ *
+ * @param {*} record The record.
+ * @param {string} key The key.
+ * @returns {*} The member.
+ */
+const member = (record, key) => record.getElseNull(key);
+
 const parse = (text) => Fval1Parser.parseOne(text);
 
 describe('Color', () => {
@@ -116,5 +125,26 @@ describe('Color', () => {
     bad('{ rgb: 1 }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ rgb: "00cd00" }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');
+  });
+
+  test('converts to a value which makes the same color', () => {
+    const colors = [
+      Color.RED, Color.BRIGHT_WHITE, new Color({ index: 28 }),
+      new Color({ rgb: 'a6e22e' }), new Color({ name: 'blue', rgb: '5454b4' }),
+      new Color({ name: 'black', index: 200, rgb: 'ffffff' })
+    ];
+
+    for (const color of colors) {
+      const back = Color.fromValue(color.toValue());
+
+      expect(back.name).toBe(color.name);
+      expect(back.index).toBe(color.index);
+      expect(back.rgb).toBe(color.rgb);
+    }
+
+    expect(Color.RED.toValue().typeName).toBe('record');
+    expect(member(Color.RED.toValue(), 'ansi16').value).toBe('red');
+    expect(member(Color.RED.toValue(), 'xterm256').value).toBe('xterm1');
+    expect(member(Color.RED.toValue(), 'rgb').value).toBe('#cd0000');
   });
 });

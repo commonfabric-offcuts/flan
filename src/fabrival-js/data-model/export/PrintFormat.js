@@ -172,8 +172,8 @@ export class PrintFormat {
   static UNLIMITED_WIDTH = Infinity;
 
   /**
-   * @type {string} The symbol which, as the `width` option, means no limit:
-   * the `none` of `fvi`'s `--tty-width=none`.
+   * @type {string} The symbol which, as the `width` option, means no
+   * limit.
    */
   static NO_WIDTH_NAME = 'none';
 
@@ -229,7 +229,7 @@ export class PrintFormat {
     for (const [key, value] of entries) {
       switch (key) {
         case PrintFormat.KEY_FORMAT: {
-          format = PrintFormat.#symbolOption(key, value);
+          format = PrintFormat.symbolOption(key, value);
 
           if (!PrintFormat.FORMATS.includes(format)) {
             throw FabrivalRuntimeError.unknownPrintFormat(format);
@@ -239,7 +239,7 @@ export class PrintFormat {
         }
 
         case PrintFormat.KEY_LAYOUT: {
-          layout = PrintFormat.#symbolOption(key, value);
+          layout = PrintFormat.symbolOption(key, value);
 
           if (!PrintFormat.LAYOUTS.includes(layout)) {
             throw FabrivalRuntimeError.unknownPrintLayout(layout);
@@ -259,7 +259,7 @@ export class PrintFormat {
         }
 
         case PrintStyle.KEY_COLOR: {
-          const name = PrintFormat.#symbolOption(key, value);
+          const name = PrintFormat.symbolOption(key, value);
 
           depth = (name === PrintStyle.NO_COLOR_NAME) ? null : name;
           break;
@@ -276,7 +276,7 @@ export class PrintFormat {
         }
 
         case PrintFormat.KEY_WIDTH: {
-          width = PrintFormat.#widthOption(key, value);
+          width = PrintFormat.widthOption(key, value);
           break;
         }
 
@@ -319,17 +319,21 @@ export class PrintFormat {
   }
 
   /**
-   * Gets the name which an option gives as a symbol.
+   * Gets the name which an option gives as a symbol. This is how every
+   * option of the kind is read, here and in an options record of another
+   * subject which shares these keys (`fvi`'s `--tty` record).
    *
    * @param {string} key The option's key.
    * @param {*} value The option's value.
+   * @param {string} [subject] What the options are of, for the error (see
+   *   `FabrivalRuntimeError.printOptionType()`).
    * @returns {string} The symbol's string.
    * @throws {FabrivalRuntimeError} Thrown if the value is not a symbol.
    */
-  static #symbolOption(key, value) {
+  static symbolOption(key, value, subject = 'print') {
     if (value.typeName !== 'symbol') {
       throw FabrivalRuntimeError.printOptionType(
-        key, ['symbol'], value.typeName);
+        key, ['symbol'], value.typeName, subject);
     }
 
     return value.string;
@@ -343,10 +347,12 @@ export class PrintFormat {
    *
    * @param {string} key The option's key.
    * @param {*} value The option's value.
+   * @param {string} [subject] What the options are of, for the error (see
+   *   `FabrivalRuntimeError.printOptionType()`).
    * @returns {number} The width.
    * @throws {FabrivalRuntimeError} Thrown if the value is neither.
    */
-  static #widthOption(key, value) {
+  static widthOption(key, value, subject = 'print') {
     switch (value.typeName) {
       case 'int': {
         // An `int` too large to be a finite number is far out of range all
@@ -358,7 +364,8 @@ export class PrintFormat {
 
       case 'symbol': {
         if (value.string !== PrintFormat.NO_WIDTH_NAME) {
-          throw FabrivalRuntimeError.unknownPrintWidth(value.string);
+          throw FabrivalRuntimeError.unknownPrintWidth(
+            value.string, subject);
         }
 
         return PrintFormat.UNLIMITED_WIDTH;
@@ -366,7 +373,7 @@ export class PrintFormat {
 
       default: {
         throw FabrivalRuntimeError.printOptionType(
-          key, ['int', 'symbol'], value.typeName);
+          key, ['int', 'symbol'], value.typeName, subject);
       }
     }
   }

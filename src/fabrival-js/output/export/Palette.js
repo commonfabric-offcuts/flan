@@ -1,4 +1,6 @@
-import { BaseFabricValue } from '@this/data-model';
+import {
+  BaseFabricValue, FabricNull, FabricRecord
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { Color } from '#x/Color';
@@ -94,6 +96,25 @@ export class Palette {
   }
 
   /**
+   * Converts this palette to a palette record, which
+   * {@link Palette.fromValue} makes the same palette from: each name given,
+   * with its style as a style record ({@link Style#toValue}), or `null` for
+   * a name given as removed.
+   *
+   * @returns {FabricRecord} The record.
+   */
+  toValue() {
+    const entries = [];
+
+    for (const [name, style] of this.#styles) {
+      entries.push(
+        [name, (style === null) ? FabricNull.INSTANCE : style.toValue()]);
+    }
+
+    return new FabricRecord(entries);
+  }
+
+  /**
    * Makes a palette which is this one with another's entries laid over it,
    * name by name and property by property: an entry the other gives is
    * {@link Style#layer}ed over this one's entry of the same name (or over
@@ -132,8 +153,8 @@ export class Palette {
   static DEFAULT_KEY = 'default';
 
   /**
-   * Makes a palette from a record value, as `fvi`'s
-   * `--tty-color-palette` option gives it: each key is a span kind name or
+   * Makes a palette from a record value, as the `palette` option of a
+   * stream's `printValue()` gives it: each key is a span kind name or
    * `default`, and each member is a style record with optional `bold` and
    * `dim` (booleans), `color`, and `background` (each as
    * {@link Color.fromValue} takes it), any of which may be `null` to

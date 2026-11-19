@@ -1,4 +1,6 @@
-import { BaseFabricValue } from '@this/data-model';
+import {
+  BaseFabricValue, FabricRecord, FabricString
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 /**
@@ -98,6 +100,21 @@ export class Color {
    */
   get rgbComponents() {
     return Color.#componentsOf(this.#rgb);
+  }
+
+  /**
+   * Converts this color to a value which {@link Color.fromValue} makes the
+   * same color from: a record giving it at every depth, so that nothing is
+   * derived on the way back.
+   *
+   * @returns {FabricRecord} The value.
+   */
+  toValue() {
+    return new FabricRecord([
+      ['ansi16', new FabricString(this.#name)],
+      ['rgb', new FabricString(`#${this.#rgb}`)],
+      ['xterm256', new FabricString(`xterm${this.#index}`)]
+    ]);
   }
 
   //

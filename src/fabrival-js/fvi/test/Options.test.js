@@ -1,14 +1,13 @@
-import { FabrivalArgumentError, Palette } from '@this/fabrival';
-import { PaletteOverride } from '@this/fvi';
+import { FabrivalArgumentError } from '@this/fabrival';
 
 import { AtomicWrites } from '#p/AtomicWrites';
-import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
+import { TtyOptions } from '#p/TtyOptions';
 import { WriteFormat } from '#p/WriteFormat';
 
 describe('Options', () => {
-  test('holds the color parts, and checks them', () => {
+  test('holds the terminal options, and checks them', () => {
     const base = {
       readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
@@ -16,30 +15,14 @@ describe('Options', () => {
       values:      null,
       expression:  'it'
     };
-    const choice  = new ColorChoice('on', 'rgb');
-    const palette = new PaletteOverride(new Palette([]), null);
-    const options =
-      new Options({ ...base, color: choice, colorPalette: palette });
+    const tty = new TtyOptions({ color: 'rgb', width: 60 });
 
-    expect(options.color).toBe(choice);
-    expect(options.colorPalette).toBe(palette);
-    expect(new Options({ ...base, colorMode: 'dark' }).colorMode).toBe('dark');
-    expect(() => new Options({ ...base, colorMode: 'darkish' }))
+    expect(new Options({ ...base, tty }).tty).toBe(tty);
+    expect(new Options(base).tty).toBe(TtyOptions.DEFAULT);
+    expect(() => new Options({ ...base, tty: {} }))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Options({ ...base, color: 'on' }))
+    expect(() => new Options({ ...base, tty: null }))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Options({ ...base, colorPalette: {} }))
-      .toThrow(FabrivalArgumentError);
-    expect(new Options(base).width).toBeNull();
-    expect(new Options({ ...base, width: 50 }).width).toBe(50);
-    expect(new Options({ ...base, width: 10000 }).width).toBe(10000);
-    expect(new Options({ ...base, width: Infinity }).width)
-      .toBe(Infinity);
-
-    for (const width of [0, 49, 10001, 2 ** 60, 50.5, NaN, -Infinity, '50']) {
-      expect(() => new Options({ ...base, width }))
-        .toThrow(FabrivalArgumentError);
-    }
   });
 
   test('holds the arguments and their format, and checks them', () => {
@@ -78,9 +61,7 @@ describe('Options', () => {
     expect(options.noRead).toBe(false);
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
-    expect(options.color).toBe(ColorChoice.DEFAULT);
-    expect(options.colorPalette).toBeNull();
-    expect(options.colorMode).toBe('auto');
+    expect(options.tty).toBe(TtyOptions.DEFAULT);
     expect(Object.isFrozen(options)).toBe(true);
     expect(Object.isFrozen(options.readFrom)).toBe(true);
   });

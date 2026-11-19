@@ -2,8 +2,8 @@ import { FabrivalArgumentError } from '@this/fabrival';
 
 /**
  * The color mode, `light` or `dark`: which of the two default palettes `fvi`
- * colors with, named for the terminal background each suits. The
- * `--tty-color-mode` option gives one, or `auto`, which has the CLI ask the
+ * colors with, named for the terminal background each suits. The `colorMode`
+ * of the `--tty` option gives one, or `auto`, which has the CLI ask the
  * terminal for its background color and judge it by its luma. This class is
  * the color part of that: the query, and the parsing and judging of its
  * reply. `TerminalReply` sorts the replies from the rest of what is read

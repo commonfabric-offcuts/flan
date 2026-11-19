@@ -1,6 +1,7 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { ValueFormatter } from '#x/ValueFormatter';
+import { ValuePrinter } from '#x/ValuePrinter';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -51,7 +52,7 @@ export class TextStreamPort {
    * @param {import('@this/data-model').PrintFormat} format The format.
    */
   printValue(value, format) {
-    this.#write(`${ValueFormatter.printedTextOf(value, format)}\n`);
+    this.#write(`${new ValuePrinter(format).textOf(value)}\n`);
   }
 
   static {

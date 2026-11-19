@@ -82,19 +82,14 @@ Output:
   output is a terminal, `on` otherwise). See
   [Atomic and incremental writing](#atomic-and-incremental-writing).
 
-Terminal output (see [terminal output](./fvi-tty.md) for all of these):
+Terminal output (see [terminal output](./fvi-tty.md)):
 
-* `--tty-color=<mode>`: When to color output: `off`, `on`, or `auto` (the
-  default), each optionally with a depth suffix, `:ansi16`, `:xterm256`, or
-  `:rgb`. See [color and depth](./fvi-tty.md#color-and-depth).
-* `--tty-color-mode=<mode>`: Which default palette to color with, `light`,
-  `dark`, or `auto`.
-* `--tty-color-palette=<record>`: Override the colors with a palette record,
-  or with `@<path>`, a file holding one. See
-  [palette overrides](./fvi-tty.md#palette-overrides).
-* `--tty-width=<columns>`: The output width for the terminal layout rules,
-  an integer from 50 through 10000, or `none` for no limit. See
-  [the output width](./fvi-tty.md#the-output-width).
+* `--tty=<record>`: The terminal options, as a record, or `@<path>`, a file
+  holding one, or `none` for no color and no layout. The record's keys, all
+  optional, are `color` (when to color, and at what depth), `colorMode`
+  (which default palette), `paletteOverrides` (changes to that palette), and
+  `width` (the output width that results are laid out to). See
+  [the `--tty` option](./fvi-tty.md#the---tty-option).
 
 The first non-option argument is an expression list (one or more expressions,
 one per line or separated by `;`) to evaluate against each value, unless
@@ -236,7 +231,8 @@ hello
 world
 -"""
 
-$ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read-format=string:whole-file
+$ fvi --tty='{ color: @ansi16 }' --write-format=compact <<<'[1]' | fvi \
+  --read-format=string:whole-file
 """
 [\e[34m1\e[0m]
 """
@@ -778,15 +774,19 @@ What is printed and the results come out in the order they are produced,
 under either `--atomic-writes` setting: text printed while an expression is
 evaluated is written before that expression's result, and everything printed
 or written before an error is written before its message. A value printed
-with `printValue` is made whole before any of it is written, whatever
-`--atomic-writes` is.
+with `printValue` to where the results go (`stdout`, with no `--write-to` or
+`--append-to`) is written as a result is: whole, or as it is made, as
+[`--atomic-writes`](#atomic-and-incremental-writing) says. One printed
+anywhere else is made whole before any of it is written.
 
 What a program prints is not [colored](#terminal-output) or laid out for a
-terminal by `fvi`, whatever the stream is and whatever the `--tty-*` options
-are: it is plain text as it stands, unless the program asks for more with
+terminal by `fvi`, whatever the stream is and whatever the `--tty` option
+is: it is plain text as it stands, unless the program asks for more with
 the options of a stream's methods: a width or a
 [style](../runtime/streams.md#the-style-options) for a value, or a
 [style](../runtime/streams.md#the-style-of-a-printed-string) for a string.
+The results themselves are printed as `printValue` prints, with the options
+that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
 
 ```
 $ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printValue(it.length)' <<<'[1, 2]'
@@ -797,10 +797,10 @@ before
 
 ### Terminal output
 
-When the output is a terminal, it is colored by default, laid out to the
-terminal's width, wrapped by `fvi` itself, and written as it is made (see
-[atomic and incremental writing](#atomic-and-incremental-writing)); a palette
-record chooses the colors, and the `--tty-*` options control all of it. The
+When the output is a terminal, it is laid out to the terminal's width
+(wrapped by `fvi` itself), colored by default, and written as it is made (see
+[atomic and incremental writing](#atomic-and-incremental-writing)); the
+`--tty` option controls all of it, and `--tty=none` turns all of it off. The
 [terminal output](./fvi-tty.md) page specifies that in full.
 
 ## Help and version
@@ -847,8 +847,8 @@ A usage error (status `2`) is any of:
 * An option that takes a value is given without one, or with an empty one
   (`--write-to=`), reported as ``fvi: `--<option>` needs <what>.``, what it
   needs being what its usage line calls its value (``fvi: `--write-to` needs a
-  path.``). `--read-value` and `--tty-color-palette` take text to read, so an
-  empty value for either is read, and is the syntax error of an empty text.
+  path.``). `--read-value` and `--tty` take text to read, so an empty value
+  for either is read, and is the syntax error of an empty text.
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read-value` with `--read-from`, with `--no-read`, or with a
   `--read-format` variant; a repeated `--read-from` with `whole-file`; or
@@ -858,13 +858,9 @@ A usage error (status `2`) is any of:
   `simple-indented` with `compact`, `multi` with `whole-file`, two splitting
   variants, a splitting variant on anything but `string` with `multi`,
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
-  `--atomic-writes`, `--tty-color`, `--tty-color-mode`,
-  `--tty-color-palette`, or `--tty-width` has a malformed value, or
-  `--tty-width` is outside [its range](./fvi-tty.md#the-output-width), or
-  the palette has a `border` entry where [the output
-  width](./fvi-tty.md#the-output-width) is unlimited, or
-  `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
-  read, or `--arg-format` names an unknown format or has variants.
+  `--atomic-writes` has a malformed value, or `--tty` is repeated or is
+  not [as that option takes it](./fvi-tty.md#the---tty-option), or
+  `--arg-format` names an unknown format or has variants.
 * `--load-from` has no path, is repeated, names stdin (`-`), or names a file
   that cannot be opened.
 * `--write-to` or `--append-to` has no path, is repeated, is combined with the

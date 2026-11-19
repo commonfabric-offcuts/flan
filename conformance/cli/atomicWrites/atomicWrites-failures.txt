@@ -115,7 +115,7 @@ exit 1
 # Colored, the text is written a line at a time, each line with its end, so
 # the line in progress, `  2`, is not written.
 #
-$ fvi --atomic-writes=off --tty-color=on:ansi16 --write-format=json \
+$ fvi --atomic-writes=off --tty='{ color: @ansi16 }' --write-format=json \
   --read-value='[1.5, 2]' 2>&1 | quote
 """
 [
@@ -129,8 +129,8 @@ exit 1
 # A compact colored value is one line, so one that fails writes none of its
 # text.
 #
-$ fvi --atomic-writes=off --tty-color=on:ansi16 --write-format=json:compact \
-  --read-value='[1.5, 2]'
+$ fvi --atomic-writes=off --tty='{ color: @ansi16 }' \
+  --write-format=json:compact --read-value='[1.5, 2]'
 --
 stderr:
 fvi: --read-value #1: Cannot write a value of type `int` as JSON.

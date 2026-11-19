@@ -187,8 +187,8 @@ border-white.fval:
 # The test palette at each depth.
 #
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 \
-  --tty-color-palette=@test-palette.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
 """
 \e[33mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m\
 "AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[91m2.5\e[0m\e[2m,\e[0m\e[32m"s"\e[0m\e[2m\
@@ -207,8 +207,8 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 \
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:xterm256 \
-  --tty-color-palette=@test-palette.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @xterm256, \
+    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
 """
 \e[38;5;3mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;5;12m"/BigInt@1"\e[0m\e[2m\
 :\e[0m\e[38;5;164m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[38;5;9m2.5\e[0m\e[2m,\e[0m\
@@ -229,8 +229,8 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;5;12m"/Symbol@1"\e[0m\e[2m\
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:rgb \
-  --tty-color-palette=@test-palette.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @rgb, \
+    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
 """
 \e[38;2;205;205;0mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;2;92;92;255m\
 "/BigInt@1"\e[0m\e[2m:\e[0m\e[38;2;204;0;204m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\
@@ -258,8 +258,8 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;2;92;92;255m"/Symbol@1"\e[0m\
 # An entry that differs from the test palette.
 #
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 \
-  --tty-color-palette=@type-yellow.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat type-yellow.fval) }" < types.fval | quote
 """
 \e[33mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[33m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m\
 "AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[91m2.5\e[0m\e[2m,\e[0m\e[32m"s"\e[0m\e[2m\
@@ -282,8 +282,8 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 \
 # Color modes: a complete palette is the palette in either mode.
 #
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-color-mode=dark \
-  --tty-color-palette=@test-palette.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, colorMode: @dark, \
+    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
 """
 \e[33mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m\
 "AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[91m2.5\e[0m\e[2m,\e[0m\e[32m"s"\e[0m\e[2m\
@@ -302,8 +302,8 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-color-mode=dark \
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:xterm256 --tty-color-mode=dark \
-  --tty-color-palette=@test-palette.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @xterm256, colorMode: @dark, \
+    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
 """
 \e[38;5;3mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;5;12m"/BigInt@1"\e[0m\e[2m\
 :\e[0m\e[38;5;164m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[38;5;9m2.5\e[0m\e[2m,\e[0m\
@@ -324,8 +324,8 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;5;12m"/Symbol@1"\e[0m\e[2m\
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:rgb --tty-color-mode=dark \
-  --tty-color-palette=@test-palette.fval < types.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @rgb, colorMode: @dark, \
+    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
 """
 \e[38;2;205;205;0mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;2;92;92;255m\
 "/BigInt@1"\e[0m\e[2m:\e[0m\e[38;2;204;0;204m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\
@@ -354,8 +354,9 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;2;92;92;255m"/Symbol@1"\e[0m\
 # input written back as FVJ1.
 #
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=80 \
-  --tty-color-palette=@default-bg-white.fval < a-list.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat default-bg-white.fval), width: 80 }" < a-list.fval \
+  | quote
 """
 \e[33;47mfvj1:\e[0m\e[1;47m{\e[0m\e[1;34;47m"a"\e[0m\e[2;47m:\e[0m\e[1;47m\
 [\e[0m\e[1;47m{\e[0m\e[94;47m"/BigInt@1"\e[0m\e[2;47m:\e[0m\e[35;47m"AQ"\e[0m\
@@ -364,8 +365,9 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=80 \
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
-  --tty-color-palette=@margin-white.fval < a-list.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat margin-white.fval), width: 50 }" < a-list.fval | \
+  quote
 """
 \e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"a"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\
 \e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[32m\
@@ -373,8 +375,9 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
-  --tty-color-palette=@margin-bold.fval < a-list.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat margin-bold.fval), width: 50 }" < a-list.fval | \
+  quote
 """
 \e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"a"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\
 \e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[32m\
@@ -382,16 +385,16 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
 """
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 --tty-color=on:ansi16 \
-  --tty-color-palette=@default-bg-white.fval < a-list.fvj1 | quote
+$ fvi --read-format=fvj1 --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat default-bg-white.fval) }" < a-list.fvj1 | quote
 """
 \e[33;47mfvj1:\e[0m\e[1;47m{\e[0m\e[1;34;47m"a"\e[0m\e[2;47m:\e[0m\e[1;47m\
 [\e[0m\e[91;47m1\e[0m\e[2;47m,\e[0m\e[32;47m"x"\e[0m\e[1;47m]\e[0m\e[1;47m}\e[0m
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
-  --tty-color-palette=@border-white.fval < a-1.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat border-white.fval), width: 50 }" < a-1.fval | quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"a"\e[0m\e[2m:\e[0m\e[1m{\e[0m\
@@ -401,8 +404,9 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
 """
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
-  --tty-color-palette=@border-white.fval < greek.fval | quote
+$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
+    paletteOverrides: $(cat border-white.fval), width: 50 }" < greek.fval | \
+  quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"alpha"\e[0m\e[2m:\e[0m\e[1m\
@@ -424,7 +428,7 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
 # when the default palette does.
 #
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 < types.fval | quote
+$ fvi --write-format=fvj1 --tty='{ color: @ansi16 }' < types.fval | quote
 """
 \e[1;90mfvj1:\e[0m[{\e[1;32m"/BigInt@1"\e[0m:\e[35m"AQ"\e[0m},\e[34m2.5\e[0m\
 ,\e[32m"s"\e[0m,\e[1;34mtrue\e[0m,\e[1;34mnull\e[0m,{\e[1;32m\

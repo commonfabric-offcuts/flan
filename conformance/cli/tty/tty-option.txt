@@ -1,0 +1,282 @@
+#
+# The `--tty` option itself: its record and each key of it, `--tty=none`,
+# and what is a usage error. (The file-backed form is in
+# `tty-record-file.txt`; what the options do to the results is in the
+# other files of this area.)
+#
+
+a-list.fval:
+{ a: [1, "x"] }
+--
+
+long.fval:
+"0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789"
+--
+
+#
+# Every key is optional, and off a terminal the defaults are no color and
+# no layout: so each of these writes plain text.
+#
+
+$ fvi --write-format=compact --tty='{}' < a-list.fval
+{a:[1,"x"]}
+--
+
+$ fvi --write-format=compact --tty='{ color: @auto }' < a-list.fval
+{a:[1,"x"]}
+--
+
+$ fvi --write-format=compact --tty='{ colorMode: @dark }' < a-list.fval
+{a:[1,"x"]}
+--
+
+$ fvi --write-format=compact --tty='{ width: @auto }' < long.fval
+"0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789"
+--
+
+$ fvi --write-format=compact \
+  --tty='{ paletteOverrides: { string: { color: "red" } } }' < a-list.fval
+{a:[1,"x"]}
+--
+
+$ fvi --write-format=compact --tty="fval1: { color: @auto, colorMode: @auto, \
+    width: @auto, paletteOverrides: {} }" < a-list.fval
+{a:[1,"x"]}
+--
+
+#
+# A depth colors, terminal or not; and a width lays out, colored or not.
+#
+
+$ fvi --write-format=compact --tty='{ color: @ansi16 }' < a-list.fval | quote
+"""
+{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
+"""
+--
+
+$ fvi --write-format=compact --tty='{ color: @xterm256, colorMode: @dark }' \
+  < a-list.fval | quote
+"""
+{\e[1;38;5;203ma\e[0m:[\e[38;5;104m1\e[0m,\e[38;5;2m"x"\e[0m]}
+"""
+--
+
+$ fvi --write-format=compact --tty='{ color: @rgb, colorMode: @light }' \
+  < a-list.fval | quote
+"""
+{\e[1;38;2;205;0;0ma\e[0m:[\e[38;2;0;0;238m1\e[0m,\e[38;2;0;135;0m"x"\e[0m]}
+"""
+--
+
+$ fvi --write-format=compact --tty='{ color: @none, width: 50 }' < long.fval
+"0123456789 0123456789 0123456789 0123456789 0123\
+456789 0123456789 0123456789"
+--
+
+$ fvi --write-format=compact --tty='{ color: @ansi16, width: 50 }' < long.fval \
+  | quote
+"""
+\e[32m"0123456789 0123456789 0123456789 0123456789 0123\e[0m\e[2;33m\\\e[0m
+\e[32m456789 0123456789 0123456789"\e[0m
+"""
+--
+
+#
+# `--tty=none` is no color and no layout: what `{ color: @none, width:
+# @none }` is.
+#
+
+$ fvi --write-format=compact --tty=none < long.fval
+"0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789"
+--
+
+$ fvi --write-format=compact --tty='{ color: @none, width: @none }' < long.fval
+"0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789"
+--
+
+$ NO_COLOR= COLORTERM=truecolor fvi --tty=none < a-list.fval
+{
+  a: [
+    1,
+    "x"
+  ]
+}
+--
+
+#
+# What is a usage error: no value, a second `--tty`, text which is not one
+# value, a value which is not a record, an unknown key, a value of the
+# wrong type, a name the key does not take, and a width out of range.
+#
+
+$ fvi --tty < a-list.fval
+--
+stderr:
+fvi: `--tty` needs a record.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{}' --tty=none < a-list.fval
+--
+stderr:
+fvi: Cannot repeat `--tty`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ color: @ansi16' < a-list.fval
+--
+stderr:
+fvi: --tty: 1:17: Expected `,` or `}`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='auto' < a-list.fval
+--
+stderr:
+fvi: --tty: 1:1: Unexpected word: `auto`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='[@ansi16]' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal options must be a value of type `record`; got `array`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='"none"' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal options must be a value of type `record`; got `string`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ colour: @ansi16 }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown terminal option: `colour`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ palette: {} }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown terminal option: `palette`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ color: "ansi16" }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `color` must be a value of type `symbol`; got `string`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ color: @on }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown terminal color: `on`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ color: @off }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown terminal color: `off`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ colorMode: @none }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown terminal color mode: `none`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ colorMode: true }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `colorMode` must be a value of type `symbol`; got `boolean`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ width: "80" }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `width` must be a value of type `int` or `symbol`; got `string`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ width: @wide }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown terminal width: `wide`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ width: 49 }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ width: 10001 }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ paletteOverrides: [] }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `paletteOverrides` must be a value of type `record`; got `array`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ paletteOverrides: { florp: {} } }' < a-list.fval
+--
+stderr:
+fvi: --tty: Terminal option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# The options this one replaced are not options.
+#
+
+$ fvi --tty-color=on < a-list.fval
+--
+stderr:
+fvi: Unknown option: --tty-color=on
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty-width=80 < a-list.fval
+--
+stderr:
+fvi: Unknown option: --tty-width=80
+Try `fvi --help`.
+--
+exit 2

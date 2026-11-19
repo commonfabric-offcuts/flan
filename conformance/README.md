@@ -43,8 +43,9 @@ The top level groups the areas by what their cases are mostly about:
   source names in errors, `--help` and `--version`, output through a pipe
   (`cli/output/`), results written to a file (`cli/outputFiles/`), each result
   written whole or as it is made (`cli/atomicWrites/`), and the terminal as a
-  device (`cli/tty/`: the `--tty-*` options, so color at each depth and mode,
-  palettes, width, the right margin, the border, and wrapping).
+  device (`cli/tty/`: the `--tty` option, so color at each depth and mode,
+  palettes, width, the right margin, the border, and wrapping, with color
+  and without).
 * `labs/` holds everything imported from the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project: the generated areas
   `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies
@@ -233,7 +234,8 @@ fvi: stdin:1:3: Expected `,` or `]`.
 --
 exit 1
 
-$ fvi --tty-color=on:ansi16 --write-format=compact 'it["a"]' < value.fval | quote
+$ fvi --tty='{ color: @ansi16 }' --write-format=compact 'it["a"]' < value.fval \
+  | quote
 """
 [\e[31m1\e[0m,\e[32m"x"\e[0m]
 """
@@ -285,8 +287,11 @@ command lines of exactly this shape, and no other:
 with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
 with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
 character outside quotes; a backslash and line break joining a continued command
-dropped, as the shell drops them), and nothing of the shell beyond that: no
-expansion, no other command or pipe, no other redirect. That run passes a
+dropped, as the shell drops them), and one expansion: `$(cat <name>)` inside
+a double-quoted argument, which is the text of the case's file section
+`<name>`, less the line breaks at its end, as the shell gives it. Nothing of
+the shell beyond that is read: no other expansion, no other command or pipe,
+no other redirect. That run passes a
 recognized command to the library's own `Fvi.run()`, the same code the CLI runs,
 with the file sections as its inputs. It writes no files: a file named by
 `--write-to` or `--append-to` cannot be opened there, and a case that writes one

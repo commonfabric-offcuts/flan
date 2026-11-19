@@ -1,6 +1,7 @@
 export { Fabrival } from '#x/Fabrival';
 export { TextStreamPort } from '#x/TextStreamPort';
 export { ValueFormatter } from '#x/ValueFormatter';
+export { ValuePrinter } from '#x/ValuePrinter';
 
 export * from '@this/codec-fval1';
 export * from '@this/codec-fvj1';

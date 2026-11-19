@@ -1,3 +1,6 @@
+import {
+  FabricBoolean, FabricNull, FabricRecord
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { Color } from '#x/Color';
@@ -146,6 +149,33 @@ export class Style {
     }
 
     return new Style(parts);
+  }
+
+  /**
+   * Converts this style to a style record, as a palette record holds one
+   * and `Palette.styleFromValue()` reads one: each property it gives, with
+   * its value (a color as {@link Color#toValue} gives it); each it
+   * explicitly unsets, as `null`; and nothing for a property which is
+   * absent.
+   *
+   * @returns {FabricRecord} The record.
+   */
+  toValue() {
+    const entries = [];
+
+    for (const name of Style.PROPERTIES) {
+      const raw = this.#raw(name);
+
+      if (raw === null) {
+        entries.push([name, FabricNull.INSTANCE]);
+      } else if (raw instanceof Color) {
+        entries.push([name, raw.toValue()]);
+      } else if (raw !== undefined) {
+        entries.push([name, raw ? FabricBoolean.TRUE : FabricBoolean.FALSE]);
+      }
+    }
+
+    return new FabricRecord(entries);
   }
 
   /**

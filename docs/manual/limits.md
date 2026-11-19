@@ -326,7 +326,7 @@ value built through the library, on the same engine as the binary.
   about 2 bytes more per character of the string, and about 2.5 more per
   byte of the integer.
 * **Heap and engine bounds reached first.** A few paths reach other bounds
-  before these. Writing a string with color (`--tty-color=on`) takes about 100
+  before these. Writing a string with color takes about 100
   bytes of heap per character at an [output
   width](./fvi/fvi-tty.md#the-output-width) which is a number of columns, and
   about 75 at an unlimited width: at a width of 80, a string of 64 million
@@ -340,13 +340,13 @@ value built through the library, on the same engine as the binary.
 
 ### `fvi` options and the terminal
 
-* **`--tty-width`.** 50 through 10000 columns, or `none`: see [the output
-  width](./fvi/fvi-tty.md#the-output-width).
+* **The output width.** 50 through 10000 columns, or unlimited: see [the
+  output width](./fvi/fvi-tty.md#the-output-width).
 * **Colors.** A palette's `xterm<N>` index is `0` through `255`, and an RGB
   color has exactly three or six hex digits: see [palette
   overrides](./fvi/fvi-tty.md#palette-overrides).
-* **The terminal query.** With `--tty-color-mode=auto`, `fvi` waits up to one
-  second for a terminal that answers neither query: see [the color
+* **The terminal query.** With a `colorMode` of `@auto`, `fvi` waits up to
+  one second for a terminal that answers neither query: see [the color
   mode](./fvi/fvi-tty.md#the-color-mode-and-the-default-palettes).
 
 ## References

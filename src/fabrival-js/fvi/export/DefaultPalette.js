@@ -1,11 +1,11 @@
 import { FabrivalArgumentError, Fval1Parser, Palette } from '@this/fabrival';
 
 /**
- * The palettes `fvi` colors output with unless `--tty-color-palette` overrides
- * them: one for each color mode, `light` for a light terminal background and
- * `dark` for a dark one. Each is defined as a record in FVAL1 and read through
- * the same path as the option, so that the manual's `fvi/fvi-tty.md` can state
- * it verbatim.
+ * The palettes `fvi` colors output with, with any `paletteOverrides` of the
+ * `--tty` option laid over them: one for each color mode, `light` for a light
+ * terminal background and `dark` for a dark one. Each is defined as a record
+ * in FVAL1 and read as a palette record is read, so that the manual's
+ * `fvi/fvi-tty.md` can state it verbatim.
  */
 export class DefaultPalette {
   //

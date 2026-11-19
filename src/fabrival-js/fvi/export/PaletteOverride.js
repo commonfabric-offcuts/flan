@@ -3,8 +3,8 @@ import {
 } from '@this/fabrival';
 
 /**
- * What a `--tty-color-palette` option gives: a palette override for each
- * color mode. The option's record is either a palette record, which
+ * What the `paletteOverrides` of a `--tty` option give: a palette override
+ * for each color mode. Their record is either a palette record, which
  * overrides whichever mode is in effect, or a per-mode record,
  * `{ light: <palette>, dark: <palette> }` (either key may be left out), which
  * overrides each mode's palette with the one under its key and leaves a mode
@@ -82,7 +82,7 @@ export class PaletteOverride {
   static MODE_KEYS = Object.freeze(['light', 'dark']);
 
   /**
-   * Makes an instance from the record value a `--tty-color-palette` option
+   * Makes an instance from the record value which `paletteOverrides`
    * gives, in either form.
    *
    * @param {BaseFabricValue} value The record.

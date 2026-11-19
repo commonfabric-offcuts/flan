@@ -36,8 +36,12 @@ Besides [an object's](./object.md#methods):
   [`debug` form](../formats/debug.md), indented, which writes every value.
   The options are a record, [below](#the-print-options), which may also ask
   for the value to be [styled](#the-style-options). A value which the format
-  cannot write is the format's runtime error, and none of the value is
-  printed.
+  cannot write is the format's runtime error. The text of a value is made
+  whole before any of it is written, so that none of such a value is printed;
+  except where the host writes values as their text is made, which `fvi`
+  does, when
+  [`--atomic-writes`](../fvi/README.md#atomic-and-incremental-writing) says
+  so, for a value printed to where its results go.
 
 Neither method produces a value (see
 [no value](../flan/README.md#no-value)): a call of one is for what it prints.
@@ -124,7 +128,7 @@ options ask for more: for it to be laid out to a width, and for it to be
 styled, which is to say colored with ANSI escape sequences as `fvi` styles
 its results for a terminal. The program asks, and gives the palette to style
 by, and that is all there is to it: nothing is taken from the stream, from
-whether it is a terminal, or from `fvi`'s `--tty-` options, which concern
+whether it is a terminal, or from `fvi`'s `--tty` option, which concerns
 the results `fvi` writes; and there is no default palette.
 
 The style options are three more keys of the options record:
@@ -161,19 +165,22 @@ The style options are three more keys of the options record:
 `palette` with no `color` key. With `color: @none`, a `palette` is checked
 for being a record and otherwise not used.
 
-`color` and `width` are what `fvi`'s `--tty-color` and `--tty-width` options
-name, without what those detect: the depth is always named, and the width is
-unlimited with no `width`, where `fvi` takes a terminal's. A symbol here is
-the option's word. `palette` has no counterpart among the options:
-`--tty-color-palette` gives overrides for `fvi`'s own default palettes,
-which `--tty-color-mode` chooses between, and `printValue` takes a palette
-whole and has neither defaults nor modes. And `width` lays out plain text
-here, where `fvi` lays out only colored results.
+`color` and `width` are the keys of those names in the record of `fvi`'s
+[`--tty` option](../fvi/fvi-tty.md#the---tty-option), without what that
+option detects: there is no `@auto`, so the depth is always named, and the
+width is unlimited with no `width`, where `fvi` takes a terminal's. `palette`
+has no counterpart there: that option's `paletteOverrides` are laid over
+`fvi`'s own default palettes, which its `colorMode` chooses between, and
+`printValue` takes a palette whole and has neither defaults nor modes.
 
-Every format is styled, as every write format of `fvi` is. The text of a
-value is made whole before any of it is written, and each styled span ends
-reset, so that what is printed does not change the style of what follows
-it.
+These options are what `fvi` itself prints its results with: it resolves
+its write format, its `--tty` option, and what it detects about the output
+into a record of the options on this page, and each result is printed as
+`printValue` would print it with that record.
+
+Every format is styled, as every write format of `fvi` is. Each styled span
+ends reset, so that what is printed does not change the style of what
+follows it.
 
 ```
 $ fvi --no-read 'stdout.printValue({ a: [1, "x", true] }, { layout: @compact, color: @ansi16, palette: { key: { bold: true }, int: { color: "blue" }, string: { color: "green" } } })' | cat -v
@@ -232,7 +239,7 @@ is printed next. Nothing else changes: nothing is added, the text is not
 wrapped or padded (there is no width), and an empty string prints nothing.
 A style which gives no property a value prints the string plain, with no
 escape sequence. As for `printValue`, nothing is taken from the stream or
-from `fvi`'s `--tty-` options.
+from `fvi`'s `--tty` option.
 
 ```
 $ fvi --no-read 'stdout.printStr("warning: ", { color: @ansi16, style: { bold: true, color: "red" } }); stdout.printStr("two\nlines\n", { color: @ansi16, style: { dim: true } })' | cat -v

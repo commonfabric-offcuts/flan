@@ -35,10 +35,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --tty-color=bogus < value.fval
+$ fvi --tty='{ color: @bogus }' < value.fval
 --
 stderr:
-fvi: Unknown color mode: bogus
+fvi: --tty: Unknown terminal color: `bogus`.
 Try `fvi --help`.
 --
 exit 2

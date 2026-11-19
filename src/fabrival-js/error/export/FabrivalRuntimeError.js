@@ -492,14 +492,18 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {Array<string>} expectedTypeNames The types the value may have,
    *   one or two.
    * @param {string} actualTypeName The type it has.
+   * @param {string} [subject] What the options are of, as it reads before
+   *   "option": `print` for a stream's print methods, which is the default;
+   *   another options record read by the same rules names its own.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static printOptionType(key, expectedTypeNames, actualTypeName) {
+  static printOptionType(key, expectedTypeNames, actualTypeName,
+      subject = 'print') {
     const expected = expectedTypeNames.map((n) => `\`${n}\``).join(' or ');
 
     return new FabrivalRuntimeError(
-      `Print option \`${key}\` must be a value of type ${expected};`
-      + ` got \`${actualTypeName}\`.`);
+      `${FabrivalRuntimeError.#capitalized(subject)} option \`${key}\` must`
+      + ` be a value of type ${expected}; got \`${actualTypeName}\`.`);
   }
 
   /**
@@ -513,11 +517,15 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {string} problem What is wrong with the value given, as it reads
    *   after a semicolon or a colon: `got 12` or a palette's problem.
    * @param {string} [joiner] What joins the two: `;` or `:`.
+   * @param {string} [subject] What the options are of (see
+   *   {@link FabrivalRuntimeError.printOptionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static printOptionValue(key, expected, problem, joiner = ';') {
+  static printOptionValue(key, expected, problem, joiner = ';',
+      subject = 'print') {
     return new FabrivalRuntimeError(
-      `Print option \`${key}\` must be ${expected}${joiner} ${problem}`);
+      `${FabrivalRuntimeError.#capitalized(subject)} option \`${key}\` must`
+      + ` be ${expected}${joiner} ${problem}`);
   }
 
   /**
@@ -536,20 +544,26 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A print color (a color depth) which is not one there is.
    *
    * @param {string} name The name given.
+   * @param {string} [subject] What the options are of (see
+   *   {@link FabrivalRuntimeError.printOptionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unknownPrintColor(name) {
-    return new FabrivalRuntimeError(`Unknown print color: \`${name}\`.`);
+  static unknownPrintColor(name, subject = 'print') {
+    return new FabrivalRuntimeError(
+      `Unknown ${subject} color: \`${name}\`.`);
   }
 
   /**
    * A print width given as a symbol which is not the one there is.
    *
    * @param {string} name The name given.
+   * @param {string} [subject] What the options are of (see
+   *   {@link FabrivalRuntimeError.printOptionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unknownPrintWidth(name) {
-    return new FabrivalRuntimeError(`Unknown print width: \`${name}\`.`);
+  static unknownPrintWidth(name, subject = 'print') {
+    return new FabrivalRuntimeError(
+      `Unknown ${subject} width: \`${name}\`.`);
   }
 
   /**
@@ -576,10 +590,13 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A print option which is not one there is.
    *
    * @param {string} key The key given.
+   * @param {string} [subject] What the options are of (see
+   *   {@link FabrivalRuntimeError.printOptionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unknownPrintOption(key) {
-    return new FabrivalRuntimeError(`Unknown print option: \`${key}\`.`);
+  static unknownPrintOption(key, subject = 'print') {
+    return new FabrivalRuntimeError(
+      `Unknown ${subject} option: \`${key}\`.`);
   }
 
   /**
@@ -717,6 +734,17 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static unsupportedMethod(name, typeName) {
     return new FabrivalRuntimeError(`Cannot call \`.${name}()\` on a value of type \`${typeName}\`.`);
+  }
+
+  /**
+   * Gets a word with its first letter in upper case, for the start of a
+   * message.
+   *
+   * @param {string} word The word.
+   * @returns {string} The word, capitalized.
+   */
+  static #capitalized(word) {
+    return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
   }
 
   static {

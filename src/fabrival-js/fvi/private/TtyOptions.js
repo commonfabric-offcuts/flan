@@ -1,0 +1,472 @@
+import {
+  AnsiRenderer, BaseFabricValue, FabricBoolean, FabricInt, FabricRecord,
+  FabricSymbol, FabrivalArgumentError, FabrivalRuntimeError, Palette,
+  PrintFormat, PrintStyle, SpanKind
+} from '@this/fabrival';
+
+import { ColorMode } from '#p/ColorMode';
+import { WriteFormat } from '#p/WriteFormat';
+import { DefaultPalette } from '#x/DefaultPalette';
+import { PaletteOverride } from '#x/PaletteOverride';
+
+/**
+ * The `--tty` option: its record, read, and the decision it leads to given
+ * the facts about where the results go, which the CLI gathers (whether that
+ * is a terminal, the terminal's column count and background color, and the
+ * environment) and this class judges, so that the decision is testable
+ * without a terminal.
+ *
+ * The decision is policy and nothing more: {@link #printOptions} resolves
+ * the write format, this record, and the facts into the options record that
+ * a stream's `printValue()` takes (a format, a layout, whether there is a
+ * prefix, a width or none, and for color a depth and the one whole palette,
+ * the overrides already laid over the default palette of the mode). The
+ * results are then printed by that record, by the code which prints for
+ * `printValue()`; nothing here renders anything.
+ */
+export class TtyOptions {
+  /**
+   * @type {string} The `color` option: {@link TtyOptions.AUTO},
+   * {@link TtyOptions.NONE_NAME}, or a depth, one of `AnsiRenderer.DEPTHS`.
+   */
+  #color;
+
+  /** @type {string} The `colorMode` option: `light`, `dark`, or `auto`. */
+  #colorMode;
+
+  /**
+   * @type {?number} The `width` option: a number of columns,
+   * `AnsiRenderer.UNLIMITED_WIDTH` for `@none`, or `null` for `@auto`.
+   */
+  #width;
+
+  /** @type {?PaletteOverride} The `paletteOverrides` option, or `null`. */
+  #paletteOverrides;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {object} [parts] The parts, as named by the getters, each
+   *   optional: `color` ({@link TtyOptions.AUTO} when absent), `colorMode`
+   *   (`auto` when absent), `width` (`null`, detected, when absent), and
+   *   `paletteOverrides` (`null`, none, when absent).
+   */
+  constructor(parts = {}) {
+    const {
+      color            = TtyOptions.AUTO,
+      colorMode        = ColorMode.AUTO,
+      width            = null,
+      paletteOverrides = null
+    } = parts;
+
+    if (!TtyOptions.COLORS.includes(color)) {
+      throw FabrivalArgumentError.mustBeOneOf('color', TtyOptions.COLORS);
+    } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'colorMode', ColorMode.OPTION_VALUES);
+    } else if ((width !== null) && (width !== AnsiRenderer.UNLIMITED_WIDTH)
+        && !AnsiRenderer.isWidthInRange(width)) {
+      throw FabrivalArgumentError.mustBeOneOf('width', [
+        `integer from ${AnsiRenderer.MIN_WIDTH} through`
+        + ` ${AnsiRenderer.MAX_WIDTH}`,
+        'Infinity', 'null'
+      ]);
+    } else if ((paletteOverrides !== null)
+        && !(paletteOverrides instanceof PaletteOverride)) {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'paletteOverrides', ['PaletteOverride', 'null']);
+    }
+
+    this.#color            = color;
+    this.#colorMode        = colorMode;
+    this.#width            = width;
+    this.#paletteOverrides = paletteOverrides;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {string} The `color` option: {@link TtyOptions.AUTO},
+   * {@link TtyOptions.NONE_NAME}, or a depth.
+   */
+  get color() {
+    return this.#color;
+  }
+
+  /** @returns {string} The `colorMode` option: `light`, `dark`, or `auto`. */
+  get colorMode() {
+    return this.#colorMode;
+  }
+
+  /** @returns {?PaletteOverride} The `paletteOverrides` option, or `null`. */
+  get paletteOverrides() {
+    return this.#paletteOverrides;
+  }
+
+  /**
+   * @returns {?number} The `width` option: a number of columns,
+   * `AnsiRenderer.UNLIMITED_WIDTH` for `@none`, or `null` for `@auto`.
+   */
+  get width() {
+    return this.#width;
+  }
+
+  /**
+   * Decides the depth to color at, given the facts, or that the results are
+   * not colored. `none` is never color; a depth is always color, at that
+   * depth; `auto` is color exactly when the results go to a terminal, `TERM`
+   * is not `dumb`, and `NO_COLOR` is unset or empty, at the detected depth:
+   * `rgb` when `COLORTERM` is `truecolor` or `24bit`, `xterm256` when `TERM`
+   * contains `256color`, and `ansi16` otherwise.
+   *
+   * @param {{ isTTY: boolean, env: object }} facts Whether the results go to
+   *   a terminal, and the environment variables.
+   * @returns {?string} The depth, or `null` for no color.
+   */
+  depthFor(facts) {
+    const { isTTY, env } = facts;
+    const color = this.#color;
+
+    if (color === TtyOptions.NONE_NAME) {
+      return null;
+    } else if (color !== TtyOptions.AUTO) {
+      return color;
+    }
+
+    const term    = env.TERM ?? '';
+    const noColor = env.NO_COLOR ?? '';
+
+    if (!isTTY || (term === 'dumb') || (noColor !== '')) {
+      return null;
+    }
+
+    const colorTerm = env.COLORTERM ?? '';
+
+    if ((colorTerm === 'truecolor') || (colorTerm === '24bit')) {
+      return AnsiRenderer.DEPTH_RGB;
+    } else if (term.includes('256color')) {
+      return AnsiRenderer.DEPTH_XTERM256;
+    }
+
+    return AnsiRenderer.DEPTH_ANSI16;
+  }
+
+  /**
+   * Decides the output width, given the facts: the `width` option when it
+   * gives one (a number of columns, or no limit). Otherwise, for a terminal,
+   * the terminal's column count when it reports one, clamped to
+   * `AnsiRenderer.MIN_WIDTH` through `AnsiRenderer.MAX_WIDTH`, else
+   * `AnsiRenderer.DEFAULT_WIDTH`. Otherwise, no limit. Color has no part in
+   * it.
+   *
+   * @param {{ isTTY: boolean, columns: ?number }} facts Whether the results
+   *   go to a terminal, and the terminal's column count, if it reports one.
+   * @returns {number} The width, possibly `AnsiRenderer.UNLIMITED_WIDTH`.
+   */
+  widthFor(facts) {
+    if (this.#width !== null) {
+      return this.#width;
+    } else if (facts.isTTY) {
+      const columns = facts.columns ?? 0;
+
+      return (Number.isInteger(columns) && (columns > 0))
+        ? AnsiRenderer.clampWidth(columns)
+        : AnsiRenderer.DEFAULT_WIDTH;
+    }
+
+    return AnsiRenderer.UNLIMITED_WIDTH;
+  }
+
+  /**
+   * Resolves a write format, these options, and the facts about where the
+   * results go into the options record which a stream's `printValue()`
+   * takes, by which the results are printed: `format`; `layout` (not for
+   * `fvj1`, which has none); `prefixed`; `width`, a number of columns or
+   * `@none` ({@link #widthFor}); and, when the results are colored
+   * ({@link #depthFor}), `color`, the depth, and `palette`, the whole
+   * palette: the default palette of the color mode with the overrides for
+   * that mode laid over it. The mode is the `colorMode` option, or for
+   * `auto` the judgment of the terminal's background color, which is asked
+   * for only then and only when the results go to a terminal and are
+   * colored; with no answer the mode is `light`.
+   *
+   * @param {WriteFormat} writeFormat The write format.
+   * @param {{ isTTY: boolean, columns: ?number, env: object,
+   *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
+   *   Whether the results go to a terminal; the terminal's column count, if
+   *   it reports one; the environment variables; and a function which asks
+   *   the terminal for its background color.
+   * @returns {FabricRecord} The options record.
+   * @throws {FabrivalRuntimeError} Thrown if the palette names `border` and
+   *   the width is no limit, which is so only where the results do not go to
+   *   a terminal and no width is given ({@link TtyOptions.fromValue} refuses
+   *   an override with `border` beside `width: @none`).
+   */
+  printOptions(writeFormat, facts) {
+    if (!(writeFormat instanceof WriteFormat)) {
+      throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
+    }
+
+    const { format, indented, prefixed } = writeFormat;
+    const width   = this.widthFor(facts);
+    const depth   = this.depthFor(facts);
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const entries = [
+      [PrintFormat.KEY_FORMAT, new FabricSymbol(format)],
+      [PrintFormat.KEY_PREFIXED,
+        prefixed ? FabricBoolean.TRUE : FabricBoolean.FALSE],
+      [PrintFormat.KEY_WIDTH, (width === AnsiRenderer.UNLIMITED_WIDTH)
+        ? new FabricSymbol(PrintFormat.NO_WIDTH_NAME)
+        : FabricInt.from(width)]
+    ];
+
+    if (format !== WriteFormat.FVJ1) {
+      entries.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(indented
+        ? PrintFormat.SIMPLE_INDENTED
+        : PrintFormat.COMPACT)]);
+    }
+
+    if (depth !== null) {
+      const palette = this.#paletteFor(facts);
+
+      if ((width === AnsiRenderer.UNLIMITED_WIDTH)
+          && palette.has(SpanKind.BORDER.name)) {
+        throw TtyOptions.#borderNeedsWidth(
+          'of a number of columns when the output is not a terminal');
+      }
+
+      entries.push(
+        [PrintStyle.KEY_COLOR, new FabricSymbol(depth)],
+        [PrintStyle.KEY_PALETTE, palette.toValue()]);
+    }
+
+    return new FabricRecord(entries);
+  }
+
+  /**
+   * Gets the palette the results are colored by: the default palette of the
+   * color mode, with the overrides for that mode laid over it.
+   *
+   * @param {{ isTTY: boolean,
+   *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
+   *   The facts (see {@link #printOptions}).
+   * @returns {Palette} The palette.
+   */
+  #paletteFor(facts) {
+    let mode = this.#colorMode;
+
+    if (mode === ColorMode.AUTO) {
+      const background = facts.isTTY ? facts.queryBackground() : null;
+
+      mode = (background === null)
+        ? ColorMode.LIGHT
+        : ColorMode.modeOf(background);
+    }
+
+    const base     = DefaultPalette.forMode(mode);
+    const override = this.#paletteOverrides?.forMode(mode) ?? null;
+
+    return (override === null) ? base : base.withOverrides(override);
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {string} What the options are of, as the errors for an option
+   * name it (see `FabrivalRuntimeError.printOptionType()`).
+   */
+  static SUBJECT = 'terminal';
+
+  /** @type {string} Option value: detect it. */
+  static AUTO = 'auto';
+
+  /** @type {string} Option value, and the option's own shorthand: none. */
+  static NONE_NAME = 'none';
+
+  /**
+   * @type {ReadonlyArray<string>} What the `color` option may be: `auto`,
+   * `none`, and each depth.
+   */
+  static COLORS = Object.freeze(
+    [TtyOptions.AUTO, TtyOptions.NONE_NAME, ...AnsiRenderer.DEPTHS]);
+
+  /** @type {string} Options key: whether to color, and at what depth. */
+  static KEY_COLOR = PrintStyle.KEY_COLOR;
+
+  /** @type {string} Options key: which default palette. */
+  static KEY_COLOR_MODE = 'colorMode';
+
+  /** @type {string} Options key: the palette overrides. */
+  static KEY_PALETTE_OVERRIDES = 'paletteOverrides';
+
+  /** @type {string} Options key: the output width. */
+  static KEY_WIDTH = PrintFormat.KEY_WIDTH;
+
+  /** @type {TtyOptions} The options when `--tty` is not given. */
+  static DEFAULT = new TtyOptions();
+
+  /**
+   * @type {TtyOptions} What `--tty=none` gives: no color and no layout, and
+   * so nothing asked of the terminal.
+   */
+  static NONE = new TtyOptions({
+    color: TtyOptions.NONE_NAME,
+    width: AnsiRenderer.UNLIMITED_WIDTH
+  });
+
+  /**
+   * Makes an instance from the record a `--tty` option gives. Every key is
+   * optional: `color` is the symbol `@auto`, `@none`, or a depth (`@ansi16`,
+   * `@xterm256`, `@rgb`); `colorMode` is `@auto`, `@light`, or `@dark`;
+   * `width` is `@auto`, `@none`, or an `int` in the renderer's range; and
+   * `paletteOverrides` is a palette record or a per-mode record (see
+   * {@link PaletteOverride}). The keys this record shares with the options
+   * of a stream's `printValue()` (`color`, `width`) are read as those are
+   * (`PrintFormat.symbolOption()`, `PrintFormat.widthOption()`), with the
+   * detecting value `@auto` besides.
+   *
+   * @param {BaseFabricValue} value The record.
+   * @returns {TtyOptions} The options.
+   * @throws {FabrivalRuntimeError} Thrown if the value is not a record, or
+   *   the record has a key which is not an option, an option of the wrong
+   *   type, a name which an option does not take, a width out of range,
+   *   overrides which are not a palette, or overrides which name `border`
+   *   beside `width: @none`.
+   */
+  static fromValue(value) {
+    BaseFabricValue.mustBeValue(value);
+
+    const subject = TtyOptions.SUBJECT;
+
+    if (value.typeName !== 'record') {
+      throw new FabrivalRuntimeError(
+        `Terminal options must be a value of type \`record\`; got`
+        + ` \`${value.typeName}\`.`);
+    }
+
+    const parts   = {};
+    const entries = /** @type {Iterable<[string, *]>} */ (
+      /** @type {*} */ (value).entries());
+
+    for (const [key, member] of entries) {
+      switch (key) {
+        case TtyOptions.KEY_COLOR: {
+          const name = PrintFormat.symbolOption(key, member, subject);
+
+          if (!TtyOptions.COLORS.includes(name)) {
+            throw FabrivalRuntimeError.unknownPrintColor(name, subject);
+          }
+
+          parts.color = name;
+          break;
+        }
+
+        case TtyOptions.KEY_COLOR_MODE: {
+          const name = PrintFormat.symbolOption(key, member, subject);
+
+          if (!ColorMode.OPTION_VALUES.includes(name)) {
+            throw new FabrivalRuntimeError(
+              `Unknown ${subject} color mode: \`${name}\`.`);
+          }
+
+          parts.colorMode = name;
+          break;
+        }
+
+        case TtyOptions.KEY_WIDTH: {
+          parts.width = TtyOptions.#widthOption(key, member);
+          break;
+        }
+
+        case TtyOptions.KEY_PALETTE_OVERRIDES: {
+          if (member.typeName !== 'record') {
+            throw FabrivalRuntimeError.printOptionType(
+              key, ['record'], member.typeName, subject);
+          }
+
+          try {
+            parts.paletteOverrides = PaletteOverride.fromValue(member);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              throw FabrivalRuntimeError.printOptionValue(
+                key, 'a palette record or a per-mode record', e.message, ':',
+                subject);
+            }
+            throw e;
+          }
+
+          break;
+        }
+
+        default: {
+          throw FabrivalRuntimeError.unknownPrintOption(key, subject);
+        }
+      }
+    }
+
+    // The check is on what the record gives, whichever mode's palette ends
+    // up in effect and whether or not the results end up colored.
+    if ((parts.width === AnsiRenderer.UNLIMITED_WIDTH)
+        && PaletteOverride.MODE_KEYS.some((mode) => {
+          const override = parts.paletteOverrides?.forMode(mode) ?? null;
+
+          return override?.has(SpanKind.BORDER.name) ?? false;
+        })) {
+      throw TtyOptions.#borderNeedsWidth('of a number of columns or `@auto`');
+    }
+
+    return new TtyOptions(parts);
+  }
+
+  /**
+   * Makes the error for a palette which names `border` where there is no
+   * number of columns to draw it at.
+   *
+   * @param {string} needed What the `width` must be, as it reads after
+   *   "`width`".
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static #borderNeedsWidth(needed) {
+    return new FabrivalRuntimeError(
+      'Cannot use a `border` palette entry without a'
+      + ` ${TtyOptions.SUBJECT} option \`width\` ${needed}.`);
+  }
+
+  /**
+   * Gets what the `width` option gives: `null` for `@auto`, and otherwise
+   * what the same option of `printValue()` gives
+   * (`PrintFormat.widthOption()`), which must be a width a renderer takes.
+   *
+   * @param {string} key The option's key.
+   * @param {*} value The option's value.
+   * @returns {?number} The width, or `null` for the detected one.
+   */
+  static #widthOption(key, value) {
+    const subject = TtyOptions.SUBJECT;
+
+    if ((value.typeName === 'symbol') && (value.string === TtyOptions.AUTO)) {
+      return null;
+    }
+
+    const width = PrintFormat.widthOption(key, value, subject);
+
+    if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
+        && !AnsiRenderer.isWidthInRange(width)) {
+      throw FabrivalRuntimeError.printOptionValue(key,
+        `an integer from ${AnsiRenderer.MIN_WIDTH} through`
+        + ` ${AnsiRenderer.MAX_WIDTH}, \`@none\`, or \`@auto\``,
+        `got ${width}.`, ';', subject);
+    }
+
+    return width;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

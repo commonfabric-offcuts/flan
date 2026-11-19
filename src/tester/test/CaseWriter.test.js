@@ -22,9 +22,10 @@ describe('wrapCommand()', () => {
   });
 
   test('reads back as the same command', () => {
-    const text  = 'fvi --tty-color=on:ansi16 --tty-width=40 '
-      + '--tty-color-palette=\'{ border: { background: "white" }, '
-      + 'string: { color: "red" } }\' "a\\"b" < source-1.txt | quote';
+    const text  = 'fvi --write-format=compact --read-format=fval1 '
+      + '--tty=\'{ color: @ansi16, width: 50, paletteOverrides: '
+      + '{ border: { background: "white" }, string: { color: "red" } } }\' '
+      + '"a\\"b" < source-1.txt | quote';
     const lines = CaseWriter.wrapCommand(text);
     const back  = CommandLine.recognize(lines.join('\n').slice(2));
 

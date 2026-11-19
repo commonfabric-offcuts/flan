@@ -26,10 +26,10 @@ import { AnsiRenderer, Palette, Span, SpanKind } from '@this/output';
  *
  * It is also where a `PrintFormat`'s style (a `PrintStyle`, which a
  * stream's `printValue()` makes from its style options) becomes a renderer:
- * {@link ValueFormatter.printedTextOf} is what a stream's port writes for a
- * printed value, plain or styled as the format says, and
  * {@link ValueFormatter.rendererFor} checks the style's depth and palette
- * and the format's width, which the data model leaves to it.
+ * and the format's width, which the data model leaves to it. `ValuePrinter`
+ * holds a format's renderer and prints values by it, which is what a
+ * stream's port does for a printed value.
  */
 export class ValueFormatter {
   //
@@ -98,30 +98,6 @@ export class ValueFormatter {
     }
 
     return renderer.render(spans);
-  }
-
-  /**
-   * Converts a value to the text which a stream's `printValue()` writes for
-   * it, before the newline. With no style and no width, that is the plain
-   * text of the format. Otherwise it is the value's rendering by
-   * {@link ValueFormatter.rendererFor}: styled if the format has a style,
-   * and laid out to the format's width if it has one, with or without a
-   * style. The text is whole, so a value which cannot be written in the
-   * format, or a style or a width which cannot be rendered by, yields none
-   * of it.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {PrintFormat} format The format.
-   * @returns {string} The text.
-   * @throws {FabrivalRuntimeError} Thrown if the value cannot be written in
-   *   the format, or if the style or the width is not one to render by.
-   */
-  static printedTextOf(value, format) {
-    const renderer = ValueFormatter.rendererFor(format);
-
-    return (renderer === null)
-      ? ValueFormatter.textOf(value, format)
-      : renderer.render(ValueFormatter.spansOf(value, format));
   }
 
   /**

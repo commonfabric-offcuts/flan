@@ -12,8 +12,11 @@
  * escapes; an unquoted backslash escapes the next character. A backslash
  * followed by a newline, which is how a case file continues a command on the
  * next line, is dropped wherever the shell drops it: outside quotes and
- * inside double quotes, but not inside single quotes. Any other shell syntax
- * (`$` expansion, backquotes, `;`, `&&`, `>`, globbing) is not recognized.
+ * inside double quotes, but not inside single quotes. One expansion is read:
+ * `$(cat <name>)` inside a double-quoted word stands for the text of the
+ * case's file section of that name, without the line breaks at its end, as
+ * the shell gives it. Any other shell syntax (any other `$` expansion,
+ * backquotes, `;`, `&&`, `>`, globbing) is not recognized.
  */
 export class CommandLine {
   /** @type {Map<string, string>} The environment assignments. */
@@ -79,6 +82,15 @@ export class CommandLine {
   static #ASSIGNMENT_REGEX = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
 
   /**
+   * @type {RegExp} Matches, at a position inside a double-quoted word, the
+   * one expansion which is read: `$(cat <name>)`, capturing the name.
+   */
+  static #CAT_REGEX = /\$\(cat ([A-Za-z0-9][A-Za-z0-9._-]*)\)/y;
+
+  /** Strict UTF-8 decoder, for the text of a file section. */
+  static #DECODER = new TextDecoder('utf-8', { fatal: true });
+
+  /**
    * @type {RegExp} Matches a command line ending in `| quote`, for a line
    * outside the recognized shape.
    */
@@ -104,11 +116,16 @@ export class CommandLine {
    * Recognizes a command line.
    *
    * @param {string} text The command line.
+   * @param {?{ fileNamed: (name: string) => ?{ bytes: Uint8Array } }} [file]
+   *   The case file, for the file sections which `$(cat <name>)` names; with
+   *   none, each such expansion is empty text, which is enough to tell the
+   *   shape of the command.
    * @returns {?CommandLine} The recognized command, or `null` if the line is
-   *   outside the recognized shape.
+   *   outside the recognized shape, or names a file section in `$(cat ...)`
+   *   which the case file lacks or which is not text.
    */
-  static recognize(text) {
-    const words = CommandLine.#words(text);
+  static recognize(text, file = null) {
+    const words = CommandLine.#words(text, file);
 
     if (words === null) {
       return null;
@@ -174,11 +191,13 @@ export class CommandLine {
    * header comment.
    *
    * @param {string} text The command line.
+   * @param {?{ fileNamed: Function }} file The case file, or `null` (see
+   *   {@link CommandLine.recognize}).
    * @returns {?Array<{ text: string, quoted: boolean }>} The words, each
    *   flagged as to whether any part of it was quoted, or `null` if the
    *   quoting is unbalanced or an unsupported construct appears inside quotes.
    */
-  static #words(text) {
+  static #words(text, file) {
     const words = [];
     let   current = null;
     let   quoted  = false;
@@ -230,7 +249,24 @@ export class CommandLine {
               s += d;
               j++;
             }
-          } else if ((d === '$') || (d === '`')) {
+          } else if (d === '$') {
+            CommandLine.#CAT_REGEX.lastIndex = j;
+
+            const cat = CommandLine.#CAT_REGEX.exec(text);
+
+            if (cat === null) {
+              return null;
+            }
+
+            const contents = CommandLine.#sectionText(file, cat[1]);
+
+            if (contents === null) {
+              return null;
+            }
+
+            s += contents;
+            j += cat[0].length;
+          } else if (d === '`') {
             return null;
           } else {
             s += d;
@@ -261,6 +297,33 @@ export class CommandLine {
     endWord();
 
     return words;
+  }
+
+  /**
+   * Gets what `$(cat <name>)` stands for: the text of a file section,
+   * without the line breaks at its end.
+   *
+   * @param {?{ fileNamed: Function }} file The case file, or `null`.
+   * @param {string} name The section's name.
+   * @returns {?string} The text; empty with no case file; `null` if the
+   *   case file has no such section, or the section is not UTF-8 text.
+   */
+  static #sectionText(file, name) {
+    if (file === null) {
+      return '';
+    }
+
+    const section = file.fileNamed(name);
+
+    if (section === null) {
+      return null;
+    }
+
+    try {
+      return CommandLine.#DECODER.decode(section.bytes).replace(/\n+$/, '');
+    } catch {
+      return null;
+    }
   }
 
   static {

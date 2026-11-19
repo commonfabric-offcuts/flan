@@ -1,12 +1,10 @@
-import { AnsiRenderer, FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgumentError } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { AtomicWrites } from '#p/AtomicWrites';
-import { ColorChoice } from '#p/ColorChoice';
-import { ColorMode } from '#p/ColorMode';
 import { ReadFormat } from '#p/ReadFormat';
+import { TtyOptions } from '#p/TtyOptions';
 import { WriteFormat } from '#p/WriteFormat';
-import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
@@ -14,7 +12,7 @@ import { PaletteOverride } from '#x/PaletteOverride';
  * read at all, where to read from, the expression list to evaluate (and the
  * file it was loaded from, if it was), the arguments after it and how they
  * become values, where the results are written and whether each is written
- * whole or as it is made, and how to color the output.
+ * whole or as it is made, and the terminal options.
  */
 export class Options {
   /** @type {ReadFormat} The input format, including how to read. */
@@ -75,27 +73,8 @@ export class Options {
    */
   #args;
 
-  /** @type {ColorChoice} The `--tty-color` choice. */
-  #color;
-
-  /**
-   * @type {?PaletteOverride} The `--tty-color-palette` overrides, or
-   * `null`.
-   */
-  #colorPalette;
-
-  /**
-   * @type {string} The `--tty-color-mode` value: `light`, `dark`, or `auto`.
-   */
-  #colorMode;
-
-  /**
-   * @type {?number} The `--tty-width` value: an integer from
-   * {@link AnsiRenderer.MIN_WIDTH} through {@link AnsiRenderer.MAX_WIDTH},
-   * {@link AnsiRenderer.UNLIMITED_WIDTH} for `none`, or `null` when the
-   * option is not given.
-   */
-  #width;
+  /** @type {TtyOptions} The `--tty` options. */
+  #tty;
 
   /**
    * Constructs an instance.
@@ -105,10 +84,8 @@ export class Options {
    *   optionally `loadFrom` (`null` when absent), `args` (empty when
    *   absent), `argFormat` (`string` when absent), `noRead` (`false` when
    *   absent), `atomicWrites` (`auto` when absent), `outputPath` (`-` when
-   *   absent), `appendOutput` (`false` when absent),
-   *   `color` (`auto` at the detected depth when absent), `colorPalette`
-   *   (`null`, no overrides, when absent), `colorMode` (`auto` when
-   *   absent), and `width` (`null`, not given, when absent).
+   *   absent), `appendOutput` (`false` when absent), and `tty`
+   *   (`TtyOptions.DEFAULT` when absent).
    */
   constructor(parts) {
     const {
@@ -120,10 +97,7 @@ export class Options {
       atomicWrites = AtomicWrites.DEFAULT,
       outputPath   = '-',
       appendOutput = false,
-      color        = ColorChoice.DEFAULT,
-      colorPalette = null,
-      colorMode    = ColorMode.AUTO,
-      width        = null
+      tty          = TtyOptions.DEFAULT
     } = parts;
 
     if (typeof expression !== 'string') {
@@ -150,21 +124,8 @@ export class Options {
       throw FabrivalArgumentError.mustBe('outputPath', 'string');
     } else if (typeof appendOutput !== 'boolean') {
       throw FabrivalArgumentError.mustBe('appendOutput', 'boolean');
-    } else if (!(color instanceof ColorChoice)) {
-      throw FabrivalArgumentError.mustBe('color', 'ColorChoice');
-    } else if ((colorPalette !== null)
-        && !(colorPalette instanceof PaletteOverride)) {
-      throw FabrivalArgumentError.mustBeOneOf(
-        'colorPalette', ['PaletteOverride', 'null']);
-    } else if ((width !== null) && (width !== AnsiRenderer.UNLIMITED_WIDTH)
-        && !AnsiRenderer.isWidthInRange(width)) {
-      throw FabrivalArgumentError.mustBeOneOf('width', [
-        `integer from ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}`,
-        'Infinity', 'null'
-      ]);
-    } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
-      throw FabrivalArgumentError.mustBeOneOf(
-        'colorMode', ColorMode.OPTION_VALUES);
+    } else if (!(tty instanceof TtyOptions)) {
+      throw FabrivalArgumentError.mustBe('tty', 'TtyOptions');
     }
 
     this.#readFormat   = readFormat;
@@ -179,10 +140,7 @@ export class Options {
     this.#loadFrom     = loadFrom;
     this.#args         = Object.freeze([...args]);
     this.#argFormat   = argFormat;
-    this.#color        = color;
-    this.#colorPalette = colorPalette;
-    this.#colorMode    = colorMode;
-    this.#width        = width;
+    this.#tty          = tty;
     Object.freeze(this);
   }
 
@@ -217,37 +175,6 @@ export class Options {
   /** @returns {AtomicWrites} The `--atomic-writes` choice. */
   get atomicWrites() {
     return this.#atomicWrites;
-  }
-
-  /** @returns {ColorChoice} The `--tty-color` choice. */
-  get color() {
-    return this.#color;
-  }
-
-  /**
-   * @returns {string} The `--tty-color-mode` value: `light`, `dark`, or
-   * `auto`.
-   */
-  get colorMode() {
-    return this.#colorMode;
-  }
-
-  /**
-   * @returns {?PaletteOverride} The `--tty-color-palette` overrides, or
-   * `null`.
-   */
-  get colorPalette() {
-    return this.#colorPalette;
-  }
-
-  /**
-   * @returns {?number} The `--tty-width` value: an integer from
-   * {@link AnsiRenderer.MIN_WIDTH} through {@link AnsiRenderer.MAX_WIDTH},
-   * {@link AnsiRenderer.UNLIMITED_WIDTH} for `none`, or `null` when the
-   * option is not given.
-   */
-  get width() {
-    return this.#width;
   }
 
   /**
@@ -288,6 +215,11 @@ export class Options {
   /** @returns {ReadonlyArray<string>} The `--read-from` paths, in order. */
   get readFrom() {
     return this.#readFrom;
+  }
+
+  /** @returns {TtyOptions} The `--tty` options. */
+  get tty() {
+    return this.#tty;
   }
 
   /**

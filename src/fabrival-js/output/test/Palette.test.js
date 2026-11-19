@@ -2,6 +2,15 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
 import { Color, Palette, SpanKind, Style } from '@this/output';
 
+/**
+ * Gets a member of a record value which has it.
+ *
+ * @param {*} record The record.
+ * @param {string} key The key.
+ * @returns {*} The member.
+ */
+const member = (record, key) => record.getElseNull(key);
+
 const parse = (text) => Fval1Parser.parseOne(text);
 
 describe('Palette', () => {
@@ -184,5 +193,36 @@ describe('Palette', () => {
     bad('{ key: { dim: "yes" } }', '`dim` must be of type `boolean` or `null`.');
     bad('{ key: { florp: 1 } }', '`style` has unrecognized option `florp`.');
     bad('{ key: { color: "florp" } }', 'Invalid color: `"florp"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
+  });
+
+  test('converts to a palette record which makes the same palette', () => {
+    const texts = [
+      '{}',
+      '{ default: {} }',
+      '{ default: { background: "white" }, key: { bold: true, color: "red" } }',
+      '{ string: { color: { ansi16: "blue", rgb: "#5454b4" }, dim: null }, '
+        + 'border: {}, int: null }'
+    ];
+
+    for (const text of texts) {
+      const palette = Palette.fromValue(parse(text));
+      const value   = palette.toValue();
+      const back    = Palette.fromValue(value);
+
+      expect(value.typeName).toBe('record');
+      expect(back.toValue().equals(value)).toBe(true);
+      expect(back.entries.map(([name]) => name).sort())
+        .toStrictEqual(palette.entries.map(([name]) => name).sort());
+
+      for (const kind of SpanKind.ALL) {
+        expect(back.has(kind.name)).toBe(palette.has(kind.name));
+        expect(back.styleFor(kind).toValue()
+          .equals(palette.styleFor(kind).toValue())).toBe(true);
+      }
+    }
+
+    const removed = Palette.fromValue(parse('{ int: null }')).toValue();
+
+    expect(member(removed, 'int').typeName).toBe('null');
   });
 });

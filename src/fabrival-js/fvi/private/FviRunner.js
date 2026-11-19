@@ -1,24 +1,20 @@
 import {
-  AnsiPassSink, AnsiRenderer, BaseFabricValue, Environment, Expression,
-  FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
-  FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser, Fvj1Parser,
-  JsonParser, JsoncParser, PrintFormat, SpanKind, StringUtil, TextPassSink,
-  Utf8Decoder, ValueFormatter, Vat
+  AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
+  FabricString, FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
+  FabrivalSyntaxError, Fval1Parser, Fvj1Parser, JsonParser, JsoncParser,
+  PrintFormat, StringUtil, Utf8Decoder, ValueFormatter, ValuePrinter, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { AtomicWrites } from '#p/AtomicWrites';
-import { ColorChoice } from '#p/ColorChoice';
-import { ColorMode } from '#p/ColorMode';
 import { Destination } from '#p/Destination';
 import { Exit } from '#p/Exit';
 import { Options } from '#p/Options';
 import { OutputBuffer } from '#p/OutputBuffer';
 import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
+import { TtyOptions } from '#p/TtyOptions';
 import { WriteFormat } from '#p/WriteFormat';
-import { DefaultPalette } from '#x/DefaultPalette';
-import { PaletteOverride } from '#x/PaletteOverride';
 
 /** @typedef {import('@this/fabrival').PrintTextStyle} PrintTextStyle */
 
@@ -49,13 +45,18 @@ export class FviRunner {
   /** @type {Array<Expression>} The expressions. */
   #expressions;
 
-  /** @type {?AnsiRenderer} The renderer, if coloring. */
-  #renderer;
+  /**
+   * @type {ValuePrinter} What prints the results: the printer for the format
+   * which the write format, the `--tty` options, and the facts about the
+   * output resolve to (`TtyOptions#printOptions()`). It is a printer like
+   * the one a program's `printValue()` call gets for its own options.
+   */
+  #printer;
 
   /**
-   * @type {boolean} Whether each result's text is made whole before any of
-   * it is written (else it is written as it is made), as `--atomic-writes`
-   * decides.
+   * @type {boolean} Whether the text of a value printed to where the results
+   * go is made whole before any of it is written (else it is written as it
+   * is made), as `--atomic-writes` decides.
    */
   #atomic;
 
@@ -73,16 +74,21 @@ export class FviRunner {
   #resultsToStdout;
 
   /**
-   * @type {?TextPassSink} The sink through which plain results are written as
-   * they are made, made for the first such result and used for every one.
-   */
-  #textPassSink = null;
-
-  /**
    * @type {boolean} Whether what has been written to the output ends a line
-   * (as it does when nothing has been), for a result written as it is made.
+   * (as it does when nothing has been), for a value written as it is made.
    */
   #lineEnded = true;
+
+  /**
+   * @type {(text: string) => void} Passes on a piece of a value's text
+   * written as it is made: writes it to the output, and notes whether it
+   * ends a line. One function for the whole run, so that the results'
+   * printer keeps one sink for it.
+   */
+  #passOn = (text) => {
+    this.#io.write(1, text);
+    this.#lineEnded = text.endsWith('\n');
+  };
 
   /**
    * Constructs an instance, the state of one run, from what the command line
@@ -95,19 +101,19 @@ export class FviRunner {
    * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
    * @param {Array<Expression>} expressions The expressions.
-   * @param {?AnsiRenderer} renderer The renderer, if coloring.
-   * @param {boolean} atomic Whether each result's text is made whole before
-   *   any of it is written.
+   * @param {ValuePrinter} printer What prints the results.
+   * @param {boolean} atomic Whether the text of a value printed to where the
+   *   results go is made whole before any of it is written.
    * @param {Environment} baseEnv The environment each evaluation starts from.
    */
-  constructor(io, output, buffer, options, expressions, renderer, atomic,
+  constructor(io, output, buffer, options, expressions, printer, atomic,
       baseEnv) {
     this.#io          = io;
     this.#output      = output;
     this.#buffer      = buffer;
     this.#options     = options;
     this.#expressions = expressions;
-    this.#renderer    = renderer;
+    this.#printer     = printer;
     this.#atomic      = atomic;
     this.#baseEnv     = baseEnv;
 
@@ -177,10 +183,10 @@ export class FviRunner {
   }
 
   /**
-   * Evaluates each expression in an environment, writing each result as it
-   * is produced: made whole and then written, or written as it is made (see
-   * {@link #writeIncrementally}). Reports a runtime error, which ends the run
-   * with status 1.
+   * Evaluates each expression in an environment, printing each result as it
+   * is produced, to where the results go, by {@link #printValue}: the call a
+   * program's `printValue()` comes to, with the results' printer. Reports a
+   * runtime error, which ends the run with status 1.
    *
    * @param {Environment} env The environment: the standard global
    *   environment, with `globals` bound, and `it` bound to the value read
@@ -189,17 +195,7 @@ export class FviRunner {
    *   or `null` if there is no source.
    */
   #writeResults(env, sourceName) {
-    const io       = this.#io;
-    const options  = this.#options;
-    const renderer = this.#renderer;
-    const format   = options.writeFormat;
-    const atomic   = this.#atomic;
-
-    // The one check of whether output is styled: plain text never becomes
-    // spans at all.
-    const textOf = (renderer === null)
-      ? (value) => ValueFormatter.textOf(value, format)
-      : (value) => renderer.render(ValueFormatter.spansOf(value, format));
+    const printer = this.#printer;
 
     try {
       for (const expression of this.#expressions) {
@@ -210,25 +206,11 @@ export class FviRunner {
           continue;
         }
 
-        if (!atomic) {
-          this.#writeIncrementally(result);
-          continue;
-        }
-
-        const text = textOf(result);
-
-        if (text.length < StringUtil.MAX_LENGTH) {
-          io.write(1, `${text}\n`);
-        } else {
-          // A text as long as a string can be, which the line end cannot
-          // be added to, goes apart from it.
-          io.write(1, text);
-          io.write(1, '\n');
-        }
+        this.#printValue(FviRunner.#RESULTS, printer, result);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
-        io.write(2, `${FviRunner.#formatError(e, sourceName)}\n`);
+        this.#io.write(2, `${FviRunner.#formatError(e, sourceName)}\n`);
         throw new Exit(1);
       }
       throw e;
@@ -236,107 +218,96 @@ export class FviRunner {
   }
 
   /**
-   * Writes what a program prints to one of the vat's streams, `stdout` (`1`)
-   * or `stderr` (`2`). Standard output is where the results go unless
-   * `--write-to` or `--append-to` names a file; when it is, the text goes
-   * into the results' buffer, in its place among them, and otherwise the
-   * results held are written first and the text goes straight to its stream,
-   * so that everything comes out in the order it was produced.
+   * Indicates whether a place to print to is where the results go: it is
+   * {@link FviRunner.#RESULTS} itself, or `stdout` (`1`) when no
+   * `--write-to` or `--append-to` names a file.
    *
-   * @param {number} fd The stream.
+   * @param {number} target The place: {@link FviRunner.#RESULTS}, or one of
+   *   the vat's streams, `stdout` (`1`) or `stderr` (`2`).
+   * @returns {boolean} `true` iff it is.
+   */
+  #isResults(target) {
+    return (target === FviRunner.#RESULTS)
+      || ((target === 1) && this.#resultsToStdout);
+  }
+
+  /**
+   * Writes text to a place to print to. Text for where the results go is
+   * written into the output's buffer, in its place among the results; for
+   * `stdout` or `stderr` when that is elsewhere, the results held are
+   * written first and the text goes straight to its stream, so that
+   * everything comes out in the order it was produced.
+   *
+   * @param {number} target The place (see {@link #isResults}).
    * @param {string} text The text.
    */
-  #print(fd, text) {
+  #print(target, text) {
     if (text === '') {
       // Nothing to write, and so nothing has been written.
       return;
-    } else if ((fd === 1) && this.#resultsToStdout) {
+    } else if (this.#isResults(target)) {
       this.#io.write(1, text);
     } else {
-      this.#io.writeOutside(fd, text);
+      this.#io.writeOutside(target, text);
     }
   }
 
   /**
    * Prints a string's content to a stream, as it is: a stream's
    * `printStr()`. It is plain text unless the program asked for a style,
-   * which is the program's to ask for: the stream and the `--tty-` options
+   * which is the program's to ask for: the stream and the `--tty` option
    * have nothing to do with it.
    *
-   * @param {number} fd The stream.
+   * @param {number} target The stream, `stdout` (`1`) or `stderr` (`2`).
    * @param {string} text The text.
    * @param {?PrintTextStyle} style The style, or `null` for plain text.
    */
-  #printStr(fd, text, style) {
-    this.#print(fd, ValueFormatter.printedStringOf(text, style));
+  #printStr(target, text, style) {
+    this.#print(target, ValueFormatter.printedStringOf(text, style));
   }
 
   /**
-   * Prints a value to a stream in a format, followed by a newline: a
-   * stream's `printValue()`. The text is made whole before any of it is
-   * written, so that a value which cannot be written in the format writes
-   * nothing. It is plain text unless the format has a style, which is the
-   * program's to ask for: whatever the stream is and however the results are
-   * styled has nothing to do with it.
+   * Prints a value to a place, by a printer, followed by a newline. This is
+   * what a stream's `printValue()` comes to (the printer being the one for
+   * the program's options) and what writes each result (the printer being
+   * {@link #printer}): the same call, so that a result is written exactly as
+   * a program would print it with the options the run resolved.
    *
-   * @param {number} fd The stream.
-   * @param {BaseFabricValue} value The value.
-   * @param {PrintFormat} format The format.
-   */
-  #printValue(fd, value, format) {
-    this.#print(fd, ValueFormatter.printedTextOf(value, format));
-    this.#print(fd, '\n');
-  }
-
-  /**
-   * Passes on a piece of a result's text written as it is made: writes it to
-   * the output, and notes whether it ends a line.
-   *
-   * @param {string} text The text.
-   */
-  #passOn(text) {
-    this.#io.write(1, text);
-    this.#lineEnded = text.endsWith('\n');
-  }
-
-  /**
-   * Writes a result as its text is made, followed by a newline: the text goes
-   * to the output through a sink that passes it on in batches, rendered a line
-   * at a time when styled. If the writer throws partway (the value cannot be
-   * written, or the engine fails), the text made before that point is written,
+   * The text is made whole before any of it is written, so that a value
+   * which cannot be written in the format writes nothing; except to where
+   * the results go when `--atomic-writes` says otherwise, where it is
+   * written as it is made (`ValuePrinter#writeTo()`). In that case, if the
+   * value cannot be written, the text made before that was found is written,
    * then, when the output is a terminal, a newline if that text did not end
    * with one, so that whatever is written there next, the error message
-   * included, starts on a fresh line; and then the error goes on to the caller
-   * as it was thrown.
+   * included, starts on a fresh line; and then the error goes on to the
+   * caller as it was thrown.
    *
-   * @param {BaseFabricValue} value The result.
+   * @param {number} target The place (see {@link #isResults}).
+   * @param {ValuePrinter} printer The printer.
+   * @param {BaseFabricValue} value The value.
    */
-  #writeIncrementally(value) {
-    const renderer = this.#renderer;
-    const format   = this.#options.writeFormat;
+  #printValue(target, printer, value) {
+    if (this.#atomic || !this.#isResults(target)) {
+      const text = printer.textOf(value);
 
-    // A rendering is of one result, its border and all, so a styled result
-    // gets a sink of its own; plain results share one.
-    const sink = (renderer === null)
-      ? (this.#textPassSink ??= new TextPassSink((text) => this.#passOn(text)))
-      : new AnsiPassSink(renderer, (text) => this.#passOn(text));
+      if (text.length < StringUtil.MAX_LENGTH) {
+        this.#print(target, `${text}\n`);
+      } else {
+        // A text as long as a string can be, which the line end cannot be
+        // added to, goes apart from it.
+        this.#print(target, text);
+        this.#print(target, '\n');
+      }
+
+      return;
+    }
 
     this.#lineEnded = true;
 
     try {
-      ValueFormatter.writeTo(sink, value, format);
-
-      if (renderer === null) {
-        // The result's line end goes with the last of its text.
-        sink.newline('');
-        sink.flush();
-      } else {
-        sink.end();
-        this.#io.write(1, '\n');
-      }
+      printer.writeTo(value, this.#passOn);
     } catch (e) {
-      sink.flush();
-
       if (!this.#lineEnded && this.#output.isTTY) {
         this.#io.write(1, '\n');
       }
@@ -422,17 +393,18 @@ Output:
                             (default: \`off\` when the output is a terminal).
 
 Terminal output:
-  --tty-color=<mode>        \`off\`, \`on\`, or \`auto\` (default), with an optional
-                            depth: \`on:rgb\`, \`on:xterm256\`, \`on:ansi16\`.
-  --tty-color-mode=<mode>   Default palette: \`light\`, \`dark\`, or \`auto\`
-                            (default).
-  --tty-color-palette=<record>
-                            Palette overrides, as a record in FVAL, or
-                            \`@<path>\` to read the record from a file.
-  --tty-width=<columns>     Output width, ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}, or \`none\` for
-                            no limit (default: the terminal's, clamped to
-                            that range; \`none\` when the output is not a
-                            terminal).
+  --tty=<record>            Terminal options, as a record in FVAL, or
+                            \`@<path>\` to read the record from a file, or
+                            \`none\` for no color and no layout. Keys, all
+                            optional:
+                              color: \`@auto\` (default), \`@none\`, or a depth
+                                (\`@ansi16\`, \`@xterm256\`, \`@rgb\`).
+                              colorMode: \`@auto\` (default), \`@light\`, or
+                                \`@dark\`: which default palette.
+                              paletteOverrides: a palette record, laid
+                                over the default palette.
+                              width: \`@auto\` (default: the terminal's),
+                                \`@none\`, or ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH} columns.
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;
@@ -447,13 +419,21 @@ evaluated; 2 for a usage error.`;
   static #ITEM_VARIABLE = 'it';
 
   /**
+   * @type {number} The place to print to which is where the results go
+   * (the others being the vat's streams, `1` for `stdout` and `2` for
+   * `stderr`): standard output, or the file which `--write-to` or
+   * `--append-to` names.
+   */
+  static #RESULTS = 0;
+
+  /**
    * Makes the run a command line asks for, settling everything that comes
    * before reading any input: writes the usage for `--help` or the version
    * for `--version`, to stdout; and otherwise parses the options (reading the
    * files they name), parses the expressions and checks the variables they
    * mention, makes the arguments after the expression into values, and then
-   * opens the output and, by what it is, picks the renderer and decides
-   * whether results are written whole or as they are made.
+   * opens the output and, by what it is, resolves how the results are
+   * printed and decides whether they are written whole or as they are made.
    *
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment (see `Fvi.run()`).
@@ -507,7 +487,8 @@ evaluated; 2 for a usage error.`;
       },
       printValue: (/** @type {BaseFabricValue} */ value,
           /** @type {PrintFormat} */ format) => {
-        /** @type {FviRunner} */ (late.runner).#printValue(fd, value, format);
+        /** @type {FviRunner} */ (late.runner).#printValue(
+          fd, new ValuePrinter(format), value);
       }
     });
     const globalEnv =
@@ -541,13 +522,13 @@ evaluated; 2 for a usage error.`;
       appendOutput ? 'append-to' : 'write-to', outputPath,
       () => Destination.open(io, outputPath, appendOutput));
 
-    const renderer = FviRunner.#rendererFor(options, io, output);
-    const atomic   = options.atomicWrites.resolve({ isTTY: output.isTTY });
-    const buffer   =
+    const printer = FviRunner.#printerFor(options, io, output);
+    const atomic  = options.atomicWrites.resolve({ isTTY: output.isTTY });
+    const buffer  =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
     const runner = new FviRunner(FviRunner.#bufferedIo(io, buffer), output,
-      buffer, options, expressions, renderer, atomic, baseEnv);
+      buffer, options, expressions, printer, atomic, baseEnv);
 
     late.runner = runner;
 
@@ -622,10 +603,7 @@ evaluated; 2 for a usage error.`;
     let   atomicWrites = AtomicWrites.DEFAULT;
     let   writeTo      = null;
     let   appendTo     = null;
-    let   color        = ColorChoice.DEFAULT;
-    let   colorPalette = null;
-    let   colorMode    = ColorMode.AUTO;
-    let   width        = null;
+    let   tty          = null;
 
     let doneWithOptions = false;
 
@@ -770,49 +748,13 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        case 'tty-color': {
-          if ((value === undefined) || (value === '')) {
-            FviRunner.#usageError(io, '`--tty-color` needs a mode.');
-          }
-          const choice = ColorChoice.parse(value);
-          if (choice === null) {
-            FviRunner.#usageError(io, `Unknown color mode: ${value}`);
-          }
-          color = choice;
-          break;
-        }
-
-        case 'tty-color-mode': {
-          if ((value === undefined) || (value === '')) {
-            FviRunner.#usageError(io, '`--tty-color-mode` needs a mode.');
-          } else if (!ColorMode.OPTION_VALUES.includes(value)) {
-            FviRunner.#usageError(io, `Unknown color mode: ${value}`);
-          }
-          colorMode = value;
-          break;
-        }
-
-        case 'tty-color-palette': {
+        case 'tty': {
           if (value === undefined) {
-            FviRunner.#usageError(io, '`--tty-color-palette` needs a record.');
+            FviRunner.#usageError(io, '`--tty` needs a record.');
+          } else if (tty !== null) {
+            FviRunner.#usageError(io, 'Cannot repeat `--tty`.');
           }
-          colorPalette = FviRunner.#paletteOverrideOf(value, io);
-          break;
-        }
-
-        case 'tty-width': {
-          if (value === 'none') {
-            width = AnsiRenderer.UNLIMITED_WIDTH;
-            break;
-          }
-
-          // A digit string too long to convert exactly is far out of range
-          // all the same.
-          width = /^[1-9][0-9]*$/.test(value ?? '') ? Number(value) : null;
-          if (!AnsiRenderer.isWidthInRange(width)) {
-            FviRunner.#usageError(io, '`--tty-width` needs `none` or an integer '
-              + `from ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}.`);
-          }
+          tty = FviRunner.#ttyOptionsOf(value, io);
           break;
         }
 
@@ -856,16 +798,6 @@ evaluated; 2 for a usage error.`;
         'Cannot repeat `--read-from` without the `multi` variant.');
     }
 
-    // The check is on what the options give, whichever mode's palette ends up
-    // in effect and whether or not the output ends up colored.
-    if ((width === AnsiRenderer.UNLIMITED_WIDTH) && (colorPalette !== null)
-        && PaletteOverride.MODE_KEYS.some((mode) => {
-          return colorPalette.forMode(mode)?.has(SpanKind.BORDER.name) ?? false;
-        })) {
-      FviRunner.#usageError(io,
-        'Cannot combine `--tty-width=none` with a `border` palette entry.');
-    }
-
     // Every option has now been checked; read the program file.
     const program = (loadFrom === null)
       ? (expression ?? FviRunner.#ITEM_VARIABLE)
@@ -884,117 +816,78 @@ evaluated; 2 for a usage error.`;
       atomicWrites,
       outputPath:   writeTo ?? appendTo ?? '-',
       appendOutput: appendTo !== null,
-      color,
-      colorPalette,
-      colorMode,
-      width
+      tty:          tty ?? TtyOptions.DEFAULT
     });
   }
 
   /**
-   * Makes the renderer for the color the options call for, or none, given
-   * the output. The palette is the default palette for the color mode, with
-   * any `--tty-color-palette` overrides laid over it; mode `auto` asks the
-   * terminal for its background color when the output is a terminal, and
-   * judges the mode from the answer, and with no answer the mode is `light`.
-   * The width is as {@link #widthFor} gives it; a palette that names `border`
-   * at no width limit is a usage error.
+   * Makes the printer for the results: the one for the format which the
+   * write format, the `--tty` options, and the facts about the output
+   * resolve to. The resolution is `TtyOptions#printOptions()`, which gives
+   * the options record a program would hand to `printValue()` to print as
+   * the results are printed; the record becomes a format and then a printer
+   * exactly as a program's would (`PrintFormat.fromOptions()`, and a
+   * `ValuePrinter`). The one thing this can find wrong is a palette that
+   * names `border` with no width to draw it at, a usage error.
    *
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for its environment variables.
    * @param {Destination} output The output.
-   * @returns {?AnsiRenderer} The renderer, or `null` for no color.
+   * @returns {ValuePrinter} The printer.
    */
-  static #rendererFor(options, io, output) {
-    const isTTY = output.isTTY;
-    const depth = options.color.resolve({ isTTY, env: io.env ?? {} });
+  static #printerFor(options, io, output) {
+    try {
+      const record = options.tty.printOptions(options.writeFormat, {
+        isTTY:           output.isTTY,
+        columns:         output.columns,
+        env:             io.env ?? {},
+        queryBackground: () => output.queryBackground()
+      });
 
-    if (depth === null) {
-      return null;
+      return new ValuePrinter(PrintFormat.fromOptions(record));
+    } catch (e) {
+      if (e instanceof FabrivalRuntimeError) {
+        return FviRunner.#usageError(io, `--tty: ${e.message}`);
+      }
+      throw e;
     }
-
-    let mode = options.colorMode;
-
-    if (mode === ColorMode.AUTO) {
-      const background = isTTY ? output.queryBackground() : null;
-
-      mode = (background === null)
-        ? ColorMode.LIGHT
-        : ColorMode.modeOf(background);
-    }
-
-    const base     = DefaultPalette.forMode(mode);
-    const override = options.colorPalette?.forMode(mode) ?? null;
-    const palette  = (override === null) ? base : base.withOverrides(override);
-    const width    = FviRunner.#widthFor(options, output);
-
-    // The output had to be open to tell; `--tty-width=none` itself was
-    // checked with the options.
-    if ((width === AnsiRenderer.UNLIMITED_WIDTH)
-        && palette.has(SpanKind.BORDER.name)) {
-      FviRunner.#usageError(io, 'Cannot use a `border` palette entry without '
-        + '`--tty-width=<columns>` when the output is not a terminal.');
-    }
-
-    return new AnsiRenderer(depth, palette, { width });
   }
 
   /**
-   * Gets the output width for colored output, by the manual's rule: the
-   * `--tty-width` value when the option is given. Otherwise, for a terminal,
-   * the terminal's column count when it reports one, clamped to
-   * {@link AnsiRenderer.MIN_WIDTH} through {@link AnsiRenderer.MAX_WIDTH}, else
-   * {@link AnsiRenderer.DEFAULT_WIDTH}. Otherwise, no limit.
-   *
-   * @param {Options} options The options.
-   * @param {Destination} output The output.
-   * @returns {number} The width, possibly {@link AnsiRenderer.UNLIMITED_WIDTH}.
-   */
-  static #widthFor(options, output) {
-    if (options.width !== null) {
-      return options.width;
-    } else if (output.isTTY) {
-      const columns = output.columns ?? 0;
-
-      return (Number.isInteger(columns) && (columns > 0))
-        ? AnsiRenderer.clampWidth(columns)
-        : AnsiRenderer.DEFAULT_WIDTH;
-    }
-
-    return AnsiRenderer.UNLIMITED_WIDTH;
-  }
-
-  /**
-   * Gets the overrides a `--tty-color-palette` option gives: its value, a
-   * palette record or a per-mode record, or `@<path>`, the file holding one,
-   * which is opened as an input source is opened, except that stdin (`-`) is
-   * not accepted. A file that cannot be opened or read, or a record that is
-   * not a palette, is a usage error, naming the file if there is one.
+   * Gets the options a `--tty` option gives: `none`, the shorthand for no
+   * color and no layout; or its value, a record, or `@<path>`, the file
+   * holding one, which is opened as an input source is opened, except that
+   * stdin (`-`) is not accepted. A file that cannot be opened or read, text
+   * that is not one value, or a record that is not as the option takes it,
+   * is a usage error, naming the file if there is one.
    *
    * @param {string} value The option's value.
    * @param {object} io The I/O environment.
-   * @returns {PaletteOverride} The override.
+   * @returns {TtyOptions} The options.
    */
-  static #paletteOverrideOf(value, io) {
+  static #ttyOptionsOf(value, io) {
+    if (value === TtyOptions.NONE_NAME) {
+      return TtyOptions.NONE;
+    }
+
     const path = value.startsWith('@') ? value.slice(1) : null;
 
     if (path === '-') {
-      return FviRunner.#usageError(io,
-        'Cannot read `--tty-color-palette` from stdin.');
+      return FviRunner.#usageError(io, 'Cannot read `--tty` from stdin.');
     }
 
     try {
       const text = (path === null)
         ? value
         : FviRunner.#wholeTextOf(FviRunner.#readChunks(
-          FviRunner.#openOptionFile(io, 'tty-color-palette', path), path));
+          FviRunner.#openOptionFile(io, 'tty', path), path));
 
-      return PaletteOverride.fromValue(Fval1Parser.parseOne(text));
+      return TtyOptions.fromValue(Fval1Parser.parseOne(text));
     } catch (e) {
       if (e instanceof FabrivalError) {
         const where = (path === null) ? '' : `${path}: `;
 
-        return FviRunner.#usageError(io, `--tty-color-palette: ${where}${e.message}`);
+        return FviRunner.#usageError(io, `--tty: ${where}${e.message}`);
       }
       throw e;
     }

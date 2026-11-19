@@ -97,7 +97,7 @@ describe('slugOf()', () => {
   test.each`
     heading                              | expected
     ${'Reading strings'}                 | ${'reading-strings'}
-    ${'The `--tty-*` options'}           | ${'the---tty--options'}
+    ${'The `--tty` option'}              | ${'the---tty-option'}
     ${'`fvi` CLI tool'}                  | ${'fvi-cli-tool'}
     ${'What is _really_ **bold**'}       | ${'what-is-really-bold'}
     ${'The `_model_get` hook'}           | ${'the-_model_get-hook'}

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Renders ANSI-colored text (such as `fvi --tty-color=on` output) as a PNG.
+# Renders ANSI-colored text (such as colored `fvi` output) as a PNG.
 # See `docs/development/building.md`.
 #
 #     scripts/dev-render-png --out=<png> [<option>...] [<file>]

@@ -1,0 +1,25 @@
+#
+# Expected differences for replacing the options `--tty-color`,
+# `--tty-color-mode`, `--tty-color-palette`, and `--tty-width` with the one
+# option `--tty`, whose value is a record, and for printing `fvi`'s results
+# by what prints for a stream's `printValue`. Run against the build before
+# the change, on the suite of either tree, with the programs beside this
+# file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/ttyOption-programs.txt \
+#     --expect=src/tester/diff/examples/ttyOption.txt
+#
+# There is no entry: every run is identical. A comparison passes the same
+# arguments to both builds, none of them a terminal option, and its output
+# is not a terminal, so what it compares is each result as plain text which
+# is not laid out, in every write format, and what the programs print. That
+# shows the path the results take now writes what the path before it wrote,
+# and that `printValue` prints as it did, with a width and with color.
+#
+# It cannot show what the option itself does: the two builds take different
+# options, so no argument which names one is accepted by both, and neither
+# build is given a terminal. Color, the layout of results at a width, and
+# the layout of plain results on a terminal are compared by the conformance
+# suite (`conformance/cli/tty/`) and the unit tests of `fvi`.
+#

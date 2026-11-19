@@ -17,7 +17,7 @@ import { PrintTextStyle } from '#x/PrintTextStyle';
  * not `null`, and a format's `style` and `width`, are the program's request
  * for styled or laid-out text, which the port honors or refuses:
  * `@this/fabrival`'s `ValueFormatter.printedStringOf()` and
- * `printedTextOf()` make the text either way, and report what they cannot
+ * `ValuePrinter` make the text either way, and report what they cannot
  * render by. (A port which takes only the text prints it plain.)
  */
 

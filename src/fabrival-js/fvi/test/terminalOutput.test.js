@@ -3,7 +3,9 @@
  * pseudo-terminal, and with it attached to a pipe or a file, to check what it
  * decides by whether the output is a terminal, from the real descriptor rather
  * than a stand-in: that `--atomic-writes=auto` writes a value as it is made to
- * a terminal and whole otherwise, and that color follows the output, whether
+ * a terminal and whole otherwise, that plain results are laid out at a
+ * terminal's width and not with `--tty=none`, and that color follows the
+ * output, whether
  * the output is stdout or the file `--write-to` names (`/dev/tty`, with stdout
  * redirected; or a file, with stdout the terminal). The pseudo-terminal comes
  * from `script(1)`, which runs a command under one on macOS and on Linux (the
@@ -135,7 +137,7 @@ describe('stdout a terminal or a pipe', () => {
   const node = globalThis.process.execPath;
 
   test('with `--atomic-writes=auto`, writes a value as it is made to a terminal', () => {
-    const result = runOnTerminal([node, FVI, '--tty-color=off',
+    const result = runOnTerminal([node, FVI, '--tty=none',
       '--write-format=compact', `--read-value=${DEEP}`, '[(it)]']);
 
     expect(result.status).toBe(1);
@@ -143,7 +145,7 @@ describe('stdout a terminal or a pipe', () => {
   });
 
   test('with `--atomic-writes=auto`, writes a value whole to a pipe', () => {
-    expect(runOnPipe(['--tty-color=off', '--write-format=compact',
+    expect(runOnPipe(['--tty=none', '--write-format=compact',
       `--read-value=${DEEP}`, '[(it)]'])).toStrictEqual({
       status: 1, stdout: '', stderr: TOO_DEEP
     });
@@ -151,7 +153,7 @@ describe('stdout a terminal or a pipe', () => {
 
   test('with `--atomic-writes=on`, writes a value whole to a terminal', () => {
     const result = runOnTerminal([node, FVI, '--atomic-writes=on',
-      '--tty-color=off', '--write-format=compact', `--read-value=${DEEP}`,
+      '--tty=none', '--write-format=compact', `--read-value=${DEEP}`,
       '[(it)]']);
 
     expect(result.status).toBe(1);
@@ -159,7 +161,7 @@ describe('stdout a terminal or a pipe', () => {
   });
 
   test('with `--atomic-writes=auto`, writes colored output to a terminal a line at a time', () => {
-    const result = runOnTerminal([node, FVI, '--tty-color-mode=light',
+    const result = runOnTerminal([node, FVI, '--tty={ colorMode: @light }',
       '--write-format=json', '--read-value=[1.5, 2]']);
 
     expect(result.status).toBe(1);
@@ -167,8 +169,37 @@ describe('stdout a terminal or a pipe', () => {
       + 'fvi: --read-value #1: Cannot write a value of type `int` as JSON.\n');
   });
 
+  test('lays out plain results at the terminal\'s width, and not with `--tty=none`', () => {
+    const long  = `"${'0123456789'.repeat(1200)}"`;
+    const args  = ['--write-format=compact', `--read-value=${long}`];
+    const plain = runOnTerminal([node, FVI, '--tty={ color: @none }', ...args]);
+    const none  = runOnTerminal([node, FVI, '--tty=none', ...args]);
+
+    expect(plain.status).toBe(0);
+    expect(plain.output).not.toContain('\x1b');
+
+    // Every piece but the last ends with the continuation marker, and they
+    // are all as wide as the terminal.
+    const pieces = (plain.output ?? '').trimEnd().split('\n');
+    const width  = pieces[0].length;
+
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(width).toBeGreaterThanOrEqual(50);
+    expect(width).toBeLessThanOrEqual(10000);
+    for (const piece of pieces.slice(0, -1)) {
+      expect(piece).toHaveLength(width);
+      expect(piece.endsWith('\\')).toBe(true);
+    }
+    expect(pieces.map((piece, i) => {
+      return (i === pieces.length - 1) ? piece : piece.slice(0, -1);
+    }).join('')).toBe(long);
+
+    expect(none.status).toBe(0);
+    expect(none.output).toBe(`${long}\n`);
+  });
+
   test('with `--write-to=/dev/tty` and stdout redirected, writes as it is made to the terminal', () => {
-    const fvi    = [node, FVI, '--tty-color=off', '--write-to=/dev/tty',
+    const fvi    = [node, FVI, '--tty=none', '--write-to=/dev/tty',
       '--write-format=compact', `--read-value=${DEEP}`, '[(it)]'];
     const result = runOnTerminal(['/bin/sh', '-c',
       `${fvi.map(shellQuoted).join(' ')} > /dev/null`]);
@@ -190,7 +221,7 @@ describe('stdout a terminal or a pipe', () => {
       expect(FS.readFileSync(file, 'utf-8')).toBe('');
 
       const plain = runOnTerminal([node, FVI, `--write-to=${file}`,
-        '--tty-color-mode=light', '--read-value=[1]']);
+        '--tty={ colorMode: @light }', '--read-value=[1]']);
 
       expect(plain.status).toBe(0);
       expect(plain.output).toBe('');

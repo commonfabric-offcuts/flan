@@ -127,17 +127,24 @@ order, each depending only on those before it:
   whose promise it awaits, before hashing: it registers the hash algorithms,
   `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation; `ValueFormatter`, which writes a value
-  in a format given as data (a `PrintFormat`), styled if the format has a
-  style (a `PrintStyle`, which carries the whole palette to style by); and
-  `TextStreamPort`, a port for a vat's stream which writes text to a
-  function, styled where the program's options ask (`ValueFormatter` makes
-  that text too, for a string by a `PrintTextStyle`). This is what a library
-  distribution ships.
+  in a format given as data (a `PrintFormat`); `ValuePrinter`, which prints
+  values in one such format, whole or as the text is made, styled if the
+  format has a style (a `PrintStyle`, which carries the whole palette to
+  style by) and laid out if it has a width: the one path by which a value
+  becomes printed text, for a stream's `printValue()` and for a host which
+  writes values of its own; and `TextStreamPort`, a port for a vat's stream
+  which writes text to a function, styled where the program's options ask
+  (by a `ValuePrinter` for a value, and by `ValueFormatter` for a string
+  with a `PrintTextStyle`). This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). It also has the
-  default palettes (`DefaultPalette`) and what `--tty-color-palette` gives
-  to lay over them (`PaletteOverride`): which palette a result is styled
-  by is `fvi`'s business, and the library has no default one.
+  default palettes (`DefaultPalette`) and what the `--tty` option's
+  `paletteOverrides` give to lay over them (`PaletteOverride`): which
+  palette a result is styled by is `fvi`'s business, and the library has no
+  default one. `fvi` decides how the results are printed and does none of
+  the printing: it resolves its options and what it finds out about the
+  output into the options a stream's `printValue()` takes, and prints each
+  result with a `ValuePrinter` for them.
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.

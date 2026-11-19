@@ -1,51 +1,156 @@
 Manual: `fvi` terminal output
 =============================
 
-When `fvi` writes to a terminal, its output may be colored with ANSI escape
-sequences, laid out to the terminal's width, and wrapped by `fvi` itself. This
-page specifies all of that. The options about the terminal as a device share the
-prefix `--tty-`: `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, and
-`--tty-width`; the [`fvi` manual](./README.md) covers everything else about the
-tool. Results may be colored in any write format; diagnostics on stderr never
-are. Here, "the output" is where the results go: stdout, or the file
-`--write-to` or `--append-to` names (see [writing to a
+`fvi` finds out where its results go, and writes them to suit: laid out to a
+terminal's width, wrapped by `fvi` itself, and colored with ANSI escape
+sequences where the terminal takes color. This page specifies all of that:
+the one option about it, `--tty`; what `fvi` detects about the output; color;
+and layout. The [`fvi` manual](./README.md) covers everything else about the
+tool. Results may be laid out and colored in any write format; diagnostics on
+stderr never are. Here, "the output" is where the results go: stdout, or the
+file `--write-to` or `--append-to` names (see [writing to a
 file](./README.md#writing-to-a-file)); what this page decides by whether the
 output is a terminal looks at that, not at stdout when it is not the output.
 
-The same coloring and layout are there for what a program prints, by the
-[style options](../runtime/streams.md#the-style-options) of a stream's
-`printValue`, which name a depth, a whole palette, and a width in a record,
-and by the [style](../runtime/streams.md#the-style-of-a-printed-string) of
-its `printStr`. Nothing there is detected, and the default palettes and
-modes of this page are `fvi`'s alone.
+`fvi` decides how the results are printed, and does none of the printing
+itself. It resolves the write format, the `--tty` option, and what it detects
+into the options that a stream's
+[`printValue`](../runtime/streams.md#the-print-options) takes: a format, a layout, a
+prefix or none, a width or none, and for color a depth and one whole palette.
+Each result is then printed with those options, by what prints for
+`printValue`. So a program which calls `printValue` with the same options
+writes exactly what `fvi` writes for a result, and everything here about
+color and layout holds for what a program prints, by the
+[style options](../runtime/streams.md#the-style-options) it gives. Nothing is
+detected there, and the detection, the default palettes, and the color modes
+of this page are `fvi`'s alone.
 
-## Color and depth
+## The `--tty` option
 
-`--tty-color=<mode>` specifies when to color, and at what depth:
+`--tty=<record>` gives the terminal options, as a record in FVAL (one value,
+with or without the `fval1:` prefix). Every key is optional, and with no
+`--tty` at all every option has its default:
 
-| `<mode>`         | Meaning                                                   |
-|------------------|-----------------------------------------------------------|
-| `off`            | Never.                                                    |
-| `on`             | Always, even when the output is not a terminal.           |
-| `auto`           | When the output is a terminal, `TERM` is not `dumb`, and  |
-|                  | `NO_COLOR` is unset or empty. The default.                |
-| `on:<depth>`     | As `on`, at the given depth.                              |
-| `auto:<depth>`   | As `auto`, at the given depth.                            |
+| Key                | Value                                    | Default  |
+|--------------------|------------------------------------------|----------|
+| `color`            | `@auto`, `@none`, or a depth: `@ansi16`, | `@auto`  |
+|                    | `@xterm256`, or `@rgb`.                  |          |
+| `colorMode`        | `@auto`, `@light`, or `@dark`.           | `@auto`  |
+| `paletteOverrides` | A palette record or a per-mode record.   | None.    |
+| `width`            | `@auto`, `@none`, or an `int`, a number  | `@auto`  |
+|                    | of columns from 50 through 10000.        |          |
 
-A depth is `ansi16` (the sixteen standard colors), `xterm256` (the 256-color
-palette xterm defined), or `rgb` (24-bit color). When the mode gives none,
-`fvi` detects the depth: `rgb` when `COLORTERM` is `truecolor` or `24bit`,
-`xterm256` when `TERM` contains `256color`, and `ansi16` otherwise. It
-consults no other environment variable, and nothing in the environment
-defines the colors themselves. Diagnostics on stderr are never colored. A
-malformed `<mode>` is a usage error.
+The sections below define each: [`color`](#color-and-depth),
+[`colorMode`](#the-color-mode-and-the-default-palettes),
+[`paletteOverrides`](#palette-overrides), and
+[`width`](#the-output-width). `@auto` is what detects; an option given any
+other value asks nothing of the output.
+
+`--tty=@<path>` reads the record from a file, which is read as an input
+source is, except that `-` is not accepted (stdin is for values).
+
+`--tty=none` is short for `--tty='{ color: @none, width: @none }'`: no color
+and no layout, and so nothing detected and nothing asked of a terminal. The
+results are then the plain text of the write format, wherever they go.
 
 ```
-$ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
+$ fvi --tty=none --write-format=compact <<<'{ a: [1, "x", true] }'
+{a:[1,"x",true]}
+```
+
+A usage error, in each case as `fvi: --tty: <reason>`, with `<path>: ` before
+the reason when the record is from a file, is any of:
+
+* Text which is not one value in FVAL, or a value which is not a record.
+* A key which is not one of the four.
+* A value of the wrong type for its key, or a name the key does not take:
+  `@on` and `@off` are not values of `color`, for instance.
+* A `width` outside the range.
+* `paletteOverrides` which are not
+  [well-formed overrides](#palette-overrides).
+* A [border](#the-border) with no width to draw it at: `paletteOverrides`
+  which name `border` (other than as `border: null`), in either mode of a
+  per-mode record, beside `width: @none`, whether or not the results are
+  colored; or colored results with a palette which names `border` when the
+  width comes out unlimited.
+* A file which cannot be opened or read.
+
+`--tty` with no value, `--tty` given twice, and `--tty=@-` are usage errors
+too.
+
+```
+$ fvi --tty='{ color: @on }' <<<'1'
+fvi: --tty: Unknown terminal color: `on`.
+Try `fvi --help`.
+```
+
+## What is detected
+
+When an option is `@auto`, `fvi` detects what it stands for, from these and
+nothing else:
+
+* **Whether the output is a terminal.** Everything else follows from this:
+  an output which is not a terminal has no width and takes no color, unless
+  the options say otherwise.
+* **The terminal's column count**, for [the output width](#the-output-width).
+* **The environment variables `TERM`, `NO_COLOR`, and `COLORTERM`**, for
+  [whether to color, and the depth](#color-and-depth). They are about color
+  alone, and have no part in the width.
+* **The terminal's background color**, asked of the terminal itself, for
+  [the color mode](#the-color-mode-and-the-default-palettes); and only when
+  the results are colored and `colorMode` is `@auto`.
+
+The width does not depend on color: results which are not colored are laid
+out at a terminal's width all the same.
+
+### The output width
+
+The output width is a number of columns, from 50 through 10000, or it is
+unlimited. The `width` option gives it, as an `int` in that range, or as
+`@none`, for unlimited. With `width: @auto`, the default, it depends on the
+output:
+
+* When the output is a terminal that reports its column count, the width is
+  that count clamped to the range: a narrower terminal is taken to be 50
+  columns wide, and a wider one 10000.
+* When the output is a terminal that reports no column count, the width
+  is 80.
+* When the output is not a terminal, the width is unlimited.
+
+At a width which is a number of columns, the results are
+[laid out](#layout) to it. At an unlimited width they are not laid out: no
+line is [wrapped](#wrapping), [the right margin](#the-right-margin) is not
+written, and there can be no [border](#the-border).
+
+## Color
+
+### Color and depth
+
+The `color` option says whether the results are colored, and at what depth:
+
+| `color`        | Meaning                                                    |
+|----------------|------------------------------------------------------------|
+| `@auto`        | Colored when the output is a terminal, `TERM` is not       |
+|                | `dumb`, and `NO_COLOR` is unset or empty, at the detected  |
+|                | depth. The default.                                        |
+| `@none`        | Never colored.                                             |
+| A depth        | Always colored, at that depth, even when the output is not |
+|                | a terminal.                                                |
+
+A depth is `@ansi16` (the sixteen standard colors), `@xterm256` (the 256-color
+palette xterm defined), or `@rgb` (24-bit color). The detected depth is `rgb`
+when `COLORTERM` is `truecolor` or `24bit`, `xterm256` when `TERM` contains
+`256color`, and `ansi16` otherwise. `fvi` consults no other environment
+variable, and nothing in the environment defines the colors themselves.
+Diagnostics on stderr are never colored.
+
+```
+$ fvi --tty='{ color: @ansi16 }' --write-format=compact \
+  <<<'{ a: [1, "x", true] }' | cat -v
 {^[[1;31ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,^[[1;34mtrue^[[0m]}
 ```
 
-## What is colored
+### What is colored
 
 The output is a sequence of spans, each of one kind:
 
@@ -93,7 +198,7 @@ The [`debug` form](../formats/debug.md) is laid out as FVAL is, so its spans are
 FVAL's: a tag FVAL1 cannot carry, quoted or not, is a `type` span like any other
 tag.
 
-## How a span is written
+### How a span is written
 
 A span whose kind the palette styles is written as
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
@@ -108,11 +213,12 @@ leaves unstyled is written as its text alone, and so is a newline, whatever
 style the palette gives `whitespace`: a newline is always a `whitespace` span
 of its own, so every line of output ends reset. Spans are never merged.
 
-## The color mode and the default palettes
+### The color mode and the default palettes
 
 There are two default palettes, one for each color mode: `light`, for a light
-terminal background, and `dark`, for a dark one. `--tty-color-mode=<mode>` picks
-one; `auto`, the default, detects it: when the output is a terminal, `fvi` asks
+terminal background, and `dark`, for a dark one. The `colorMode` option picks
+one, as `@light` or `@dark`; `@auto`, the default, detects it: when the output
+is a terminal and the results are colored, `fvi` asks
 the controlling terminal (`/dev/tty`) for its background color with the xterm
 query `ESC ] 11 ; ? BEL`, immediately followed by the Primary Device Attributes
 query `ESC [ c`. The reply to the first is `ESC ] 11 ; rgb:<R>/<G>/<B>`
@@ -128,8 +234,7 @@ controlling terminal stands for the output's, which it is for a program run from
 a shell writing to stdout or to `/dev/tty`; for an output that is some other
 terminal, the answer is the controlling terminal's all the same. The exchange
 prints nothing: `fvi` puts the terminal in raw mode for it and restores it
-after, and reports no failure. A `<mode>` other than those three is a usage
-error.
+after, and reports no failure.
 
 The replies arrive on the terminal's input, mixed with anything typed or pasted
 that has not been read yet. When stdin is the same terminal as the output, that
@@ -142,10 +247,10 @@ exchange reads (typed ahead for whatever runs next) is lost. A reply that
 arrives after `fvi` has stopped waiting is left on the terminal's input. An
 output given as `/dev/tty` itself is not recognized as stdin's terminal, so with
 `--write-to=/dev/tty` that input is lost even when stdin is the terminal. To
-avoid the exchange altogether, give `--tty-color-mode=light` or `dark`.
+avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
 
-These records, in FVAL, are the two palettes; `--tty-color-palette`
-reads the same form. The `light` palette:
+These records, in FVAL, are the two palettes; `paletteOverrides` takes the
+same form. The `light` palette:
 
 ```
 {
@@ -205,11 +310,10 @@ never stands in for: a border is drawn only when the palette names `border`
 itself, though its properties then resolve through `default` like any
 other kind's.
 
-## Palette overrides
+### Palette overrides
 
-`--tty-color-palette=<record>`, or `--tty-color-palette=@<path>` naming a
-file that holds the record as FVAL text (one value, with or without the
-`fval1:` prefix), overrides the default palettes. The
+The `paletteOverrides` option is a record laid over the default palette of
+the color mode; the result is the one palette the results are colored by. The
 record is either a palette record, which overrides the palette of whichever
 mode is in effect, or a per-mode record, `{ light: <palette>, dark:
 <palette> }`, which overrides each mode's palette with the one under its key
@@ -262,57 +366,30 @@ cyan     6 00cdcd   brightCyan    14 00ffff
 white    7 e5e5e5   brightWhite   15 ffffff
 ```
 
-A `<record>` that does not parse, is not a record, names an unknown kind or
-style key, gives a kind anything but a style record or `null`, or gives a
-malformed color is a usage error. With `@<path>`, the
-file is read as an input source is, except that `-` is not accepted (stdin is
-for values); a file that cannot be opened or read is a usage error, and one
-whose contents are not a valid palette is the same usage error the inline
-form gives, in either case naming the file: `fvi: --tty-color-palette:
-<path>: <reason>`.
+Overrides which name an unknown kind or style key, give a kind anything but a
+style record or `null`, or give a malformed color are a
+[usage error](#the---tty-option). The overrides are checked whether or not
+the results end up colored, and are not used when they are not.
 
 ```
-$ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: "x" }' \
-    --tty-color-palette='{ string: { color: "red" }, key: { bold: null, color: null } }' | cat -v
+$ fvi --write-format=compact <<<'{ a: "x" }' --tty="{ color: @ansi16, \
+    paletteOverrides: { string: { color: \"red\" }, \
+      key: { bold: null, color: null } } }" | cat -v
 {a:^[[31m"x"^[[0m}
 ```
 
 ## Layout
 
-The layout rules below apply only when output is colored. Each depends on
-the output width.
-
-### The output width
-
-The output width is a number of columns, from 50 through 10000, or it is
-unlimited.
-
-`--tty-width=<columns>` gives it, as an integer in that range, in decimal
-with no leading zero, or as `none`, for unlimited. Any other value is a usage
-error. So is `--tty-width=none` with a `--tty-color-palette` record that has
-a `border` entry (other than `border: null`), in either mode of a per-mode
-record, since
-[the border](#the-border) is drawn at the output width; this is so whether
-or not the output is colored.
-
-Without `--tty-width`, the width depends on the output:
-
-* When the output is a terminal that reports its column count, the width is
-  that count clamped to the range: a narrower terminal is taken to be 50
-  columns wide, and a wider one 10000.
-* When the output is a terminal that reports no column count, the width
-  is 80.
-* When the output is not a terminal, the width is unlimited. Colored output
-  with a palette that names `border` is then a usage error: give
-  `--tty-width=<columns>` for the border's width.
-
-At an unlimited width, no line is [wrapped](#wrapping) and
-[the right margin](#the-right-margin) is not written.
+The layout rules below apply at an output width which is a number of
+columns, to results which are colored and to results which are not. The
+right margin and the border come from the palette, so results which are not
+colored have neither: they are wrapped, and that is all.
 
 ### The right margin
 
-When the palette gives `rightMargin` a background and the output width is a
-number of columns, each line of output is padded with spaces from its last
+When the results are colored, the palette gives `rightMargin` a background,
+and the output width is a number of columns, each line of output is padded
+with spaces from its last
 character through the output width, written as a span of that kind, so that
 the rendering has that background across the whole line. Otherwise no padding
 is written at all. A line's columns are its
@@ -326,8 +403,9 @@ so a cell can still be drawn differently from what the padding assumes.
 
 ### The border
 
-When the palette names `border` (an entry of its own, after
-any override; a `default` entry alone does not count), the rendering is
+When the results are colored and the palette names `border` (an entry of its
+own, after any override; a `default` entry alone does not count), the
+rendering is
 surrounded by a one-space border at the output width, written as `border`
 spans in that kind's effective style, or as bare spaces when that style is
 empty: a line of spaces across the width, then each line of the rendering
@@ -340,9 +418,9 @@ Without `border` in the palette, nothing of this happens.
 
 ### Wrapping
 
-Whenever output is colored and the output width is a number of columns, `fvi`
-wraps the output itself rather than
-leaving that to the terminal, so that the right margin and the border keep
+Whenever the output width is a number of columns, the results are wrapped at
+it, with or without color, rather than left to the terminal to wrap, so that
+a continued line is marked as one, and the right margin and the border keep
 their place: each line of the rendering is cut into pieces of at most the
 content width (the output width, or the width less two inside a border),
 and each piece is a line of its own, padded and bordered like any other.
@@ -350,7 +428,8 @@ Cuts fall at column boundaries, inside a token if need be; a span cut in two
 is written as two spans in the same style, so no escape sequence is ever
 split and every line still ends reset, and a whitespace span cut at the
 boundary is simply shortened. Every piece that is continued on the next ends
-with a `\\`, written as a `continuation` span (so the palette styles it); it
+with a `\\`, written as a `continuation` span (so the palette styles it
+when there is color); it
 takes one column, so such a piece holds at most one column less of text than
 the content width, while the last piece may fill the width. Each
 continuation piece begins with the cut line's own indentation, as many
@@ -361,8 +440,14 @@ first column instead. The right margin and the border then apply to each
 piece as to any line. Columns are display width, as for the right margin,
 and a cut never splits a grapheme cluster: a two-column cluster which would
 straddle the cut moves whole to the next piece, so a piece may end one
-column short, which padding then fills. Plain (uncolored) output is never
-wrapped.
+column short, which padding then fills.
+
+```
+$ fvi --write-format=compact --tty='{ width: 50 }' \
+    <<<'"0123456789 0123456789 0123456789 0123456789 0123456789 01234567"'
+"0123456789 0123456789 0123456789 0123456789 0123\
+456789 01234567"
+```
 
 ## The demo renderings
 
@@ -392,7 +477,7 @@ outside the FVAL1 tag syntaxes. These are its renderings in
 * ISO/IEC 8613-6 (ITU-T T.416): the `38;2`/`48;2` direct-color and `38;5`/`48;5`
   indexed-color parameters.
 * xterm's `ctlseqs` document: the 256-color extension (depth `xterm256`) and OSC
-  11, the background-color query of `--tty-color-mode=auto`.
+  11, the background-color query of `colorMode: @auto`.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
 * CSS Color: the `#rgb` and `#rrggbb` forms palettes accept.
 * ITU-R BT.601: the luma coefficients that judge a background light or dark.

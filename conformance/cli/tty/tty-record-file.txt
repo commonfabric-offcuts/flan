@@ -1,0 +1,184 @@
+#
+# The file-backed form of the terminal option, `--tty=@<path>`.
+#
+
+one.fval:
+1
+--
+
+int-bold-red.fval:
+{
+  color: @ansi16,
+  paletteOverrides: {
+    int: { bold: true, dim: null, color: "red", background: null }
+  }
+}
+--
+
+prefixed.fval:
+fval1: {
+  color: @ansi16,
+  paletteOverrides: {
+    int: { bold: true, dim: null, color: "red", background: null }
+  }
+}
+--
+
+per-mode-dark.fval:
+{
+  color: @ansi16,
+  colorMode: @dark,
+  paletteOverrides: {
+    light: { int: { bold: null, dim: null, color: "green", background: null } },
+    dark: { int: { bold: true, dim: null, color: "red", background: null } }
+  }
+}
+--
+
+commented.fval:
+// a comment
+{
+  color: @ansi16, // another
+  paletteOverrides: {
+    int: { bold: true, dim: null, color: "red", background: null }
+  }
+}
+--
+
+not-a-style.fval:
+{ paletteOverrides: { string: 7 } }
+--
+
+not-a-record.fval:
+[1, 2]
+--
+
+not-an-option.fval:
+{ colour: @ansi16 }
+--
+
+int-color.fval:
+{ paletteOverrides: { string: { color: 28 } } }
+--
+
+xterm-out-of-range.fval:
+{ paletteOverrides: { string: { color: "xterm300" } } }
+--
+
+cut-short.fval:
+{ color: @ansi16
+--
+
+two-values.fval:
+{} {}
+--
+
+#
+# `--tty=@<path>` reads the record from a file: the same record the inline
+# option accepts, with or without the `fval1:` prefix, and with comments.
+# (The files set every property of the one kind the output has, so these
+# cases do not depend on a default palette.)
+#
+
+$ fvi --write-format=compact --tty=@int-bold-red.fval < one.fval | quote
+"""
+\e[1;31m1\e[0m
+"""
+--
+
+$ fvi --write-format=compact --tty=@prefixed.fval < one.fval | quote
+"""
+\e[1;31m1\e[0m
+"""
+--
+
+$ fvi --write-format=compact --tty=@per-mode-dark.fval < one.fval | quote
+"""
+\e[1;31m1\e[0m
+"""
+--
+
+$ fvi --write-format=compact --tty=@commented.fval < one.fval | quote
+"""
+\e[1;31m1\e[0m
+"""
+--
+
+#
+# Stdin is for values, not options; a file that cannot be opened, and one
+# whose contents are not the option's record, are usage errors naming the
+# file.
+#
+
+$ fvi --write-format=compact --tty=@- < one.fval
+--
+stderr:
+fvi: Cannot read `--tty` from stdin.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty=@missing.fval < one.fval
+--
+stderr:
+fvi: --tty: missing.fval: Cannot open file.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty=@not-a-style.fval < one.fval
+--
+stderr:
+fvi: --tty: not-a-style.fval: Terminal option `paletteOverrides` must be a palette record or a per-mode record: `style` must be of type `record` or `null`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty=@not-a-record.fval < one.fval
+--
+stderr:
+fvi: --tty: not-a-record.fval: Terminal options must be a value of type `record`; got `array`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty=@not-an-option.fval < one.fval
+--
+stderr:
+fvi: --tty: not-an-option.fval: Unknown terminal option: `colour`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty=@cut-short.fval < one.fval
+--
+stderr:
+fvi: --tty: cut-short.fval: 2:1: Expected `,` or `}`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty=@two-values.fval < one.fval
+--
+stderr:
+fvi: --tty: two-values.fval: 1:4: Unexpected token `{`; expected end of input after the value.
+Try `fvi --help`.
+--
+exit 2
+
+# A 256-color index is the string `xterm<N>`, with `<N>` at most 255.
+$ fvi --tty=@int-color.fval < one.fval
+--
+stderr:
+fvi: --tty: int-color.fval: Terminal option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: a value of type `int` is not a color.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty=@xterm-out-of-range.fval < one.fval
+--
+stderr:
+fvi: --tty: xterm-out-of-range.fval: Terminal option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `"xterm300"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+Try `fvi --help`.
+--
+exit 2

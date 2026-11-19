@@ -1,6 +1,15 @@
 import { FabrivalArgumentError } from '@this/error';
 import { Color, Style } from '@this/output';
 
+/**
+ * Gets a member of a record value which has it.
+ *
+ * @param {*} record The record.
+ * @param {string} key The key.
+ * @returns {*} The member.
+ */
+const member = (record, key) => record.getElseNull(key);
+
 describe('Style', () => {
   test('holds its parts, frozen, reading absent ones as unset', () => {
     const style = new Style({ color: Color.RED });
@@ -90,5 +99,19 @@ describe('Style', () => {
     expect(() => new Style({ background: 'red' }))
       .toThrow(FabrivalArgumentError);
     expect(() => Style.EMPTY.gives('florp')).toThrow(FabrivalArgumentError);
+  });
+
+  test('converts to a style record: what it gives, and `null` for what it unsets', () => {
+    const style = new Style(
+      { bold: true, dim: null, color: Color.RED, background: undefined });
+    const value = style.toValue();
+
+    expect([...value.keys()]).toStrictEqual(['bold', 'color', 'dim']);
+    expect(member(value, 'bold').value).toBe(true);
+    expect(member(value, 'dim').typeName).toBe('null');
+    expect(member(value, 'color').equals(Color.RED.toValue())).toBe(true);
+    expect([...Style.EMPTY.toValue().keys()]).toStrictEqual([]);
+    expect(member(new Style({ bold: false }).toValue(), 'bold').value)
+      .toBe(false);
   });
 });

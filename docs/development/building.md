@@ -841,8 +841,8 @@ scripts/dev-render-png --out=<png> [<option>...] [<file>]
 scripts/dev-render-docs
 ```
 
-`scripts/dev-render-png` renders ANSI-colored text, such as `fvi
---tty-color=on` output piped in or given as a file, as a PNG:
+`scripts/dev-render-png` renders ANSI-colored text, such as colored `fvi`
+output piped in or given as a file, as a PNG:
 `src/tester/docs/render-ansi-png.js` turns the SGR subset `fvi` emits at every
 depth into HTML and has headless Chromium take a screenshot of it (the script
 checks that the tester's dependencies and Playwright's Chromium are

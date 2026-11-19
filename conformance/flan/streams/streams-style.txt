@@ -1,7 +1,7 @@
 #
 # The style options of `printValue`: `color`, `palette`, and `width`. A
 # program asks for styling and gives the whole palette to style by: nothing
-# is taken from where the output goes or from `fvi`'s `--tty-` options, and
+# is taken from where the output goes or from `fvi`'s `--tty` option, and
 # there is no default palette. The rendering is the one `fvi` gives its
 # results (`cli/tty/` has its rules in full). In most cases here the palette
 # is the value read, `it`.
@@ -44,7 +44,7 @@ palette-border.fval:
 --
 
 palette-per-mode.fval:
-// Not a palette: a per-mode record, as `--tty-color-palette` takes.
+// Not a palette: a per-mode record, as `paletteOverrides` takes.
 {
   light: { int: { color: "red" } },
   dark:  { int: { color: "cyan" } }
@@ -53,7 +53,7 @@ palette-per-mode.fval:
 
 #
 # With no `color`, and with `color: @none`, the output is plain, whatever
-# the `--tty-` options say.
+# the `--tty` option says.
 #
 
 $ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact })' | quote
@@ -62,7 +62,8 @@ $ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact })' | quo
 """
 --
 
-$ fvi --no-read --tty-color=on:ansi16 'stdout.printValue({ a: [1, "x"] }, { layout: @compact })' | quote
+$ fvi --no-read --tty='{ color: @ansi16 }' \
+  'stdout.printValue({ a: [1, "x"] }, { layout: @compact })' | quote
 """
 {a:[1,"x"]}
 """
@@ -82,7 +83,7 @@ $ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @none, pale
 
 #
 # `color` is the depth, and `palette` is what the value is styled by.
-# `--tty-color=off` has nothing to do with it.
+# The `color` of `--tty` has nothing to do with it.
 #
 
 $ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
@@ -103,7 +104,9 @@ $ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @rgb, palet
 """
 --
 
-$ fvi --tty-color=off 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
+$ fvi --tty='{ color: @none }' \
+  'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' \
+  < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
@@ -165,7 +168,7 @@ $ fvi 'stdout.printValue({ a: [1, iota] }, { format: @debug, layout: @compact, c
 # The palette is the whole of it: a kind it does not name is not styled
 # (here `boolean`, `symbol`, and the punctuation), and an empty palette
 # styles nothing. Nothing is laid over a default palette, and the
-# `--tty-color-mode` and `--tty-color-palette` options change nothing.
+# `colorMode` and `paletteOverrides` of `--tty` change nothing.
 #
 
 $ fvi 'stdout.printValue({ a: [1, "x", true, @sym] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
@@ -180,7 +183,12 @@ $ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @
 """
 --
 
-$ fvi --tty-color-mode=dark --tty-color-palette='{ int: { color: "cyan" } }' 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' < palette.fval | quote
+$ fvi --tty="{ colorMode: @dark, \
+    \
+    \
+    paletteOverrides: { int: { color: \"cyan\" } } }" \
+  'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, palette: it })' \
+  < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
@@ -202,7 +210,7 @@ $ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, color: @ansi16, pa
 # `width`: with none, and with `@none`, there is no limit: no line is
 # wrapped and no right margin is written. With a number of columns, a long
 # line is wrapped there, and a right margin with a background is written.
-# `--tty-width` changes nothing.
+# The `width` of `--tty` changes nothing.
 #
 
 $ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it })' < palette.fval | quote
@@ -226,7 +234,9 @@ $ fvi 'stdout.printValue("012345678901234567890123456789012345678901234567890123
 """
 --
 
-$ fvi --tty-width=60 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it })' < palette.fval | quote
+$ fvi --tty='{ width: 60 }' \
+  'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, palette: it })' \
+  < palette.fval | quote
 """
 \e[32m\
 "0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
@@ -319,7 +329,9 @@ $ fvi 'stdout.printValue("012345678901234567890123456789012345678901234567890123
 """
 --
 
-$ fvi --no-read --tty-color=on:ansi16 --tty-width=60 'stderr.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' 2>&1 | quote
+$ fvi --no-read --tty='{ color: @ansi16, width: 60 }' \
+  'stderr.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' \
+  2>&1 | quote
 """
 "012345678901234567890123456789012345678901234567\\
 8901234567890123456789"
@@ -363,7 +375,9 @@ $ fvi 'stderr.printValue([1, "x"], { layout: @compact, color: @ansi16, palette: 
 """
 --
 
-$ fvi --write-format=compact --tty-color=on:ansi16 'stdout.printValue("a", { layout: @compact, color: @rgb, palette: it }); "b"; stdout.printValue("c", { layout: @compact }); "d"' < palette.fval | quote
+$ fvi --write-format=compact --tty='{ color: @ansi16 }' \
+  'stdout.printValue("a", { layout: @compact, color: @rgb, palette: it }); "b"; stdout.printValue("c", { layout: @compact }); "d"' \
+  < palette.fval | quote
 """
 \e[38;2;0;205;0m"a"\e[0m
 \e[32m"b"\e[0m

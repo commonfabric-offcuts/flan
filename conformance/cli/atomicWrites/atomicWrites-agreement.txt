@@ -67,7 +67,7 @@ $ fvi --atomic-writes=off --write-format=compact < pair.fval
 "two\nlines"
 --
 
-$ fvi --atomic-writes=on --tty-color=on:ansi16 --write-format=compact \
+$ fvi --atomic-writes=on --tty='{ color: @ansi16 }' --write-format=compact \
   < pair.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m],\e[1;31mb\e[0m:\e[1;90m#0x\e[0m\
@@ -76,7 +76,7 @@ $ fvi --atomic-writes=on --tty-color=on:ansi16 --write-format=compact \
 """
 --
 
-$ fvi --atomic-writes=off --tty-color=on:ansi16 --write-format=compact \
+$ fvi --atomic-writes=off --tty='{ color: @ansi16 }' --write-format=compact \
   < pair.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m],\e[1;31mb\e[0m:\e[1;90m#0x\e[0m\
@@ -88,7 +88,7 @@ $ fvi --atomic-writes=off --tty-color=on:ansi16 --write-format=compact \
 #
 # A line wrapped at the width, its continuation hung at its indentation.
 #
-$ fvi --atomic-writes=on --tty-color=on:ansi16 --tty-width=50 < long.fval \
+$ fvi --atomic-writes=on --tty='{ color: @ansi16, width: 50 }' < long.fval \
   | quote
 """
 [
@@ -98,7 +98,7 @@ $ fvi --atomic-writes=on --tty-color=on:ansi16 --tty-width=50 < long.fval \
 """
 --
 
-$ fvi --atomic-writes=off --tty-color=on:ansi16 --tty-width=50 < long.fval \
+$ fvi --atomic-writes=off --tty='{ color: @ansi16, width: 50 }' < long.fval \
   | quote
 """
 [
@@ -115,71 +115,69 @@ $ fvi --atomic-writes=off --tty-color=on:ansi16 --tty-width=50 < long.fval \
 #
 $ for format in fval1 fval1:compact fval1:prefixed fval1:compact,prefixed \
     fvj1 debug debug:compact; do \
-    for color in off on:ansi16 on:xterm256 on:rgb; do \
-      cmp <(fvi --atomic-writes=on --write-format=$format \
-              --tty-color=$color --tty-width=50 \
-              --tty-color-palette=@framed.fval \
+    for color in @none @ansi16 @xterm256 @rgb; do \
+      tty="{ color: $color, paletteOverrides: $(cat framed.fval), width: 50 }"; \
+      cmp <(fvi --atomic-writes=on --write-format=$format --tty="$tty" \
               < values.fval) \
-          <(fvi --atomic-writes=off --write-format=$format \
-              --tty-color=$color --tty-width=50 \
-              --tty-color-palette=@framed.fval \
+          <(fvi --atomic-writes=off --write-format=$format --tty="$tty" \
               < values.fval) \
         && echo "same: $format $color"; \
     done; \
   done
-same: fval1 off
-same: fval1 on:ansi16
-same: fval1 on:xterm256
-same: fval1 on:rgb
-same: fval1:compact off
-same: fval1:compact on:ansi16
-same: fval1:compact on:xterm256
-same: fval1:compact on:rgb
-same: fval1:prefixed off
-same: fval1:prefixed on:ansi16
-same: fval1:prefixed on:xterm256
-same: fval1:prefixed on:rgb
-same: fval1:compact,prefixed off
-same: fval1:compact,prefixed on:ansi16
-same: fval1:compact,prefixed on:xterm256
-same: fval1:compact,prefixed on:rgb
-same: fvj1 off
-same: fvj1 on:ansi16
-same: fvj1 on:xterm256
-same: fvj1 on:rgb
-same: debug off
-same: debug on:ansi16
-same: debug on:xterm256
-same: debug on:rgb
-same: debug:compact off
-same: debug:compact on:ansi16
-same: debug:compact on:xterm256
-same: debug:compact on:rgb
+same: fval1 @none
+same: fval1 @ansi16
+same: fval1 @xterm256
+same: fval1 @rgb
+same: fval1:compact @none
+same: fval1:compact @ansi16
+same: fval1:compact @xterm256
+same: fval1:compact @rgb
+same: fval1:prefixed @none
+same: fval1:prefixed @ansi16
+same: fval1:prefixed @xterm256
+same: fval1:prefixed @rgb
+same: fval1:compact,prefixed @none
+same: fval1:compact,prefixed @ansi16
+same: fval1:compact,prefixed @xterm256
+same: fval1:compact,prefixed @rgb
+same: fvj1 @none
+same: fvj1 @ansi16
+same: fvj1 @xterm256
+same: fvj1 @rgb
+same: debug @none
+same: debug @ansi16
+same: debug @xterm256
+same: debug @rgb
+same: debug:compact @none
+same: debug:compact @ansi16
+same: debug:compact @xterm256
+same: debug:compact @rgb
 --
 
 $ for format in json json:compact jsonc jsonc:prefixed \
     jsonc:compact,prefixed; do \
-    for color in off on:ansi16 on:rgb; do \
-      cmp <(fvi --atomic-writes=on --write-format=$format \
-              --tty-color=$color --tty-width=50 < json.json) \
-          <(fvi --atomic-writes=off --write-format=$format \
-              --tty-color=$color --tty-width=50 < json.json) \
+    for color in @none @ansi16 @rgb; do \
+      tty="{ color: $color, width: 50 }"; \
+      cmp <(fvi --atomic-writes=on --write-format=$format --tty="$tty" \
+              < json.json) \
+          <(fvi --atomic-writes=off --write-format=$format --tty="$tty" \
+              < json.json) \
         && echo "same: $format $color"; \
     done; \
   done
-same: json off
-same: json on:ansi16
-same: json on:rgb
-same: json:compact off
-same: json:compact on:ansi16
-same: json:compact on:rgb
-same: jsonc off
-same: jsonc on:ansi16
-same: jsonc on:rgb
-same: jsonc:prefixed off
-same: jsonc:prefixed on:ansi16
-same: jsonc:prefixed on:rgb
-same: jsonc:compact,prefixed off
-same: jsonc:compact,prefixed on:ansi16
-same: jsonc:compact,prefixed on:rgb
+same: json @none
+same: json @ansi16
+same: json @rgb
+same: json:compact @none
+same: json:compact @ansi16
+same: json:compact @rgb
+same: jsonc @none
+same: jsonc @ansi16
+same: jsonc @rgb
+same: jsonc:prefixed @none
+same: jsonc:prefixed @ansi16
+same: jsonc:prefixed @rgb
+same: jsonc:compact,prefixed @none
+same: jsonc:compact,prefixed @ansi16
+same: jsonc:compact,prefixed @rgb
 --

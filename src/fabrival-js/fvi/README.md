@@ -4,15 +4,15 @@
 The `fvi` command-line tool, per `docs/manual/fvi/README.md`. The one place in the
 JS implementation that touches Node-specific things. `bin/fvi.js` is the
 tool. The package exports `DefaultPalette`, the color palettes it uses, and
-`PaletteOverride`, what a `--tty-color-palette` option gives (one palette, or
-one per color mode), so that the conformance tests can apply them as the
-CLI does.
+`PaletteOverride`, what the `paletteOverrides` of a `--tty` option give (one
+palette, or one per color mode), so that the conformance tests can apply them
+as the CLI does.
 
 The manual's `docs/manual/fvi/style-demo.fval` is a value that exercises every
 span kind the stringifiers emit, for seeing a palette in situ:
 `fvi --read-from=docs/manual/fvi/style-demo.fval`, and with
-`--tty-color-palette='{ border: { background: "#eee" }, rightMargin:
-{ background: "#ddd" } }'` for the two kinds only the renderer adds.
+`--tty='{ paletteOverrides: { border: { background: "#eee" }, rightMargin:
+{ background: "#ddd" } } }'` for the two kinds only the renderer adds.
 
 ## References
 

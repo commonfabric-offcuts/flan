@@ -1,0 +1,29 @@
+#
+# Programs for checking the change that replaces the four `--tty-` options
+# with the one `--tty` record, and prints `fvi`'s results by what prints for
+# a stream's `printValue`. The expected differences (there are none) are in
+# `ttyOption.txt` beside this file. Each program prints the value with
+# `printValue`, by the path the results now take too: with no options; in
+# each format and layout; laid out at a width without color; and colored,
+# with a right margin and a border, at a width and without one.
+#
+
+stdout.printValue(it)
+
+stdout.printValue(it, { format: @fval1, layout: @compact })
+
+stdout.printValue(it, { format: @fval1, prefixed: true })
+
+stdout.printValue(it, { format: @fvj1 })
+
+stdout.printValue(it, { format: @debug, layout: @compact, width: @none })
+
+stdout.printValue(it, { format: @debug, layout: @compact, width: 50 })
+
+stdout.printValue(it, { format: @debug, width: 50 })
+
+stdout.printValue(it, { format: @debug, color: @ansi16, palette: { key: { bold: true, color: "red" }, string: { color: "green" }, int: { color: "blue" }, continuation: { dim: true } } })
+
+stdout.printValue(it, { format: @debug, layout: @compact, color: @rgb, width: 60, palette: { default: { color: "#333" }, string: { color: "xterm28" }, rightMargin: { background: "#eee" }, border: { background: "#ccc" } } })
+
+stderr.printValue(it, { format: @debug, layout: @compact, width: 50 })

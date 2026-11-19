@@ -1,7 +1,12 @@
 /* global TextEncoder */
 
-import { Fabrival, StringUtil } from '@this/fabrival';
-import { Fvi } from '@this/fvi';
+import {
+  Fabrival, Fval1Parser, Fval1Stringifier, StringUtil
+} from '@this/fabrival';
+import { Fvi, PaletteOverride } from '@this/fvi';
+
+import { TtyOptions } from '#p/TtyOptions';
+import { WriteFormat } from '#p/WriteFormat';
 
 /**
  * Makes an input over bytes, as `Fvi.run()` opens one.
@@ -57,6 +62,18 @@ function run(args, files = {}, env = {},
   });
 
   return { status, stdout: out[1].join(''), stderr: out[2].join('') };
+}
+
+/**
+ * Makes a `--tty` option from the text of each option of its record.
+ *
+ * @param {object} parts The options, key to the text of its value.
+ * @returns {string} The option.
+ */
+function ttyOption(parts) {
+  const items = Object.entries(parts).map(([key, text]) => `${key}: ${text}`);
+
+  return `--tty={ ${items.join(', ')} }`;
 }
 
 beforeAll(async () => {
@@ -507,16 +524,16 @@ describe('--read-format=string', () => {
   });
 });
 
-describe('--tty-color-palette=@<path>', () => {
-  const ARGS = ['--no-read', '--write-format=compact',
-    '--tty-color=on:ansi16'];
+describe('--tty', () => {
+  const ARGS = ['--no-read', '--write-format=compact'];
 
-  test('reads the palette from the named file', () => {
+  test('takes a record of options', () => {
     // The input has only one styled kind, the overridden `key`, so the
     // expectation does not depend on the default palettes.
-    const files  = { 'p.fval': '{ key: { bold: null, color: "red" } }' };
-    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: [] }'],
-      files);
+    const result = run([...ARGS, ttyOption({
+      color:            '@ansi16',
+      paletteOverrides: '{ key: { bold: null, color: "red" } }'
+    }), '{ a: [] }']);
 
     expect(result).toStrictEqual({
       status: 0,
@@ -525,81 +542,270 @@ describe('--tty-color-palette=@<path>', () => {
     });
   });
 
-  test('accepts the `fval1:` prefix and a per-mode record in the file', () => {
-    const files = {
-      'p.fval': 'fval1: { light: { key: { bold: true, color: "green" } }, '
-        + 'dark: { key: { bold: null, color: "red" } } }'
-    };
-    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: [] }'],
-      files);
-
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe('{\x1b[1;32ma\x1b[0m:[]}\n');
+  test('takes every option as optional, and an empty record', () => {
+    for (const record of ['{}', '{ color: @auto }', '{ colorMode: @dark }',
+      '{ width: @auto }', '{ paletteOverrides: {} }']) {
+      expect(run([...ARGS, `--tty=${record}`, '[1]']))
+        .toStrictEqual({ status: 0, stdout: '[1]\n', stderr: '' });
+    }
   });
 
-  test('does not accept stdin', () => {
-    const result = run([...ARGS, '--tty-color-palette=@-', '1'],
-      { '-': '{}' });
+  test.each`
+    color          | sequence
+    ${'@ansi16'}   | ${'\x1b[34m'}
+    ${'@xterm256'} | ${'\x1b[38;5;4m'}
+    ${'@rgb'}      | ${'\x1b[38;2;0;0;238m'}
+  `('colors at the depth `color: $color` names, terminal or not', ({ color, sequence }) => {
+    for (const isTTY of [false, true]) {
+      const result = run([...ARGS, ttyOption({ color, width: '@none' }), '1'],
+        {}, {}, { isTTY, columns: 80 });
 
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toBe(
-      'fvi: Cannot read `--tty-color-palette` from stdin.\n'
-      + 'Try `fvi --help`.\n');
+      expect(result.stdout).toBe(`${sequence}1\x1b[0m\n`);
+    }
   });
 
-  test('is a usage error naming a file that cannot be opened', () => {
-    const result = run([...ARGS, '--tty-color-palette=@nope.fval', '1']);
+  test('does not color with `color: @none`, on a terminal too', () => {
+    const result = run([...ARGS, ttyOption({ color: '@none' }), '1'], {},
+      { COLORTERM: 'truecolor' }, { isTTY: true, columns: 80 });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toBe(
-      'fvi: --tty-color-palette: nope.fval: Cannot open file.\n'
-      + 'Try `fvi --help`.\n');
+    expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '' });
   });
 
-  test('is a usage error naming a file whose contents are not a palette',
-    () => {
-      const cases = [
-        ['{ string: 7 }', 'bad.fval'],
-        ['[1, 2]', 'list.fval'],
-        ['{ a: 1', 'cut.fval'],
-        ['{} {}', 'two.fval']
-      ];
+  test('colors by `color: @auto` only on a terminal, at the detected depth', () => {
+    const args = [...ARGS, ttyOption({ color: '@auto', width: '@none' }), '1'];
+    const term = { isTTY: true, columns: 80 };
 
-      for (const [text, name] of cases) {
-        const result = run([...ARGS, `--tty-color-palette=@${name}`, '1'],
-          { [name]: text });
+    expect(run(args).stdout).toBe('1\n');
+    expect(run(args, {}, {}, term).stdout).toBe('\x1b[34m1\x1b[0m\n');
+    expect(run(args, {}, { TERM: 'xterm-256color' }, term).stdout)
+      .toBe('\x1b[38;5;4m1\x1b[0m\n');
+    expect(run(args, {}, { COLORTERM: 'truecolor' }, term).stdout)
+      .toBe('\x1b[38;2;0;0;238m1\x1b[0m\n');
+    expect(run(args, {}, { NO_COLOR: '1' }, term).stdout).toBe('1\n');
+    expect(run(args, {}, { TERM: 'dumb' }, term).stdout).toBe('1\n');
+  });
 
-        expect(result.status).toBe(2);
-        expect(result.stdout).toBe('');
-        expect(result.stderr).toMatch(
-          new RegExp(`^fvi: --tty-color-palette: ${name}: .+\\nTry `));
-      }
+  test('picks the default palette by `colorMode`', () => {
+    const light = run([...ARGS, ttyOption({ color: '@rgb', colorMode: '@light' }), '1']);
+    const dark  = run([...ARGS, ttyOption({ color: '@rgb', colorMode: '@dark' }), '1']);
+    const auto  = run([...ARGS, ttyOption({ color: '@rgb', colorMode: '@auto' }), '1']);
+
+    expect(light.stdout).toBe('\x1b[38;2;0;0;238m1\x1b[0m\n');
+    expect(dark.stdout).toBe('\x1b[38;2;132;132;224m1\x1b[0m\n');
+    expect(auto.stdout).toBe(light.stdout);
+  });
+
+  test('lays a per-mode record of overrides over the palette of its mode', () => {
+    const overrides = '{ light: { key: { bold: true, color: "green" } }, '
+      + 'dark: { key: { bold: null, color: "red" } } }';
+    const light = run([...ARGS,
+      ttyOption({ color: '@ansi16', paletteOverrides: overrides }), '{ a: [] }']);
+    const dark  = run([...ARGS, ttyOption({
+      color: '@ansi16', colorMode: '@dark', paletteOverrides: overrides
+    }), '{ a: [] }']);
+
+    expect(light.stdout).toBe('{\x1b[1;32ma\x1b[0m:[]}\n');
+    expect(dark.stdout).toBe('{\x1b[31ma\x1b[0m:[]}\n');
+  });
+
+  describe('`--tty=none`', () => {
+    test('is no color and no layout, on a terminal too', () => {
+      const long   = `"${'x'.repeat(200)}"`;
+      const result = run([...ARGS, '--tty=none', long], {},
+        { COLORTERM: 'truecolor' }, { isTTY: true, columns: 60 });
+
+      expect(result).toStrictEqual(
+        { status: 0, stdout: `${long}\n`, stderr: '' });
     });
 
-  test('is a usage error naming a file that is not UTF-8', () => {
-    const result = run([...ARGS, '--tty-color-palette=@bin.fval', '1'],
-      { 'bin.fval': new Uint8Array([0x7b, 0xff, 0x7d]) });
+    test('asks nothing of the terminal', () => {
+      let   asked  = 0;
+      const out    = [];
+      const status = Fvi.run([...ARGS, '--tty=none', '1'], {
+        version:         'test',
+        argv:            ['fvi'],
+        isTTY:           true,
+        columns:         80,
+        env:             {},
+        queryBackground: () => {
+          asked++;
+          return null;
+        },
+        write:           (fd_unused, text) => out.push(text),
+        openSource:      () => {
+          throw new Error('Cannot open file.');
+        }
+      });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/^fvi: --tty-color-palette: bin\.fval: /);
+      expect(status).toBe(0);
+      expect(out.join('')).toBe('1\n');
+      expect(asked).toBe(0);
+    });
+
+    test('is what `{ color: @none, width: @none }` is', () => {
+      const long = `"${'x'.repeat(200)}"`;
+      const term = { isTTY: true, columns: 60 };
+
+      expect(run([...ARGS, ttyOption({ color: '@none', width: '@none' }), long],
+        {}, {}, term))
+        .toStrictEqual(run([...ARGS, '--tty=none', long], {}, {}, term));
+    });
   });
 
-  test('gives the inline form the same error without a file name', () => {
-    const result = run([...ARGS, '--tty-color-palette={ string: 7 }', '1']);
-    const viaFile = run([...ARGS, '--tty-color-palette=@p.fval', '1'],
-      { 'p.fval': '{ string: 7 }' });
+  describe('`--tty=@<path>`', () => {
+    test('reads the record from the named file', () => {
+      const files  = {
+        'p.fval': '{ color: @ansi16, '
+          + 'paletteOverrides: { key: { bold: null, color: "red" } } }'
+      };
+      const result = run([...ARGS, '--tty=@p.fval', '{ a: [] }'], files);
 
-    expect(result.status).toBe(2);
-    expect(viaFile.stderr).toBe(
-      result.stderr.replace('--tty-color-palette: ', '--tty-color-palette: p.fval: '));
+      expect(result).toStrictEqual({
+        status: 0,
+        stdout: '{\x1b[31ma\x1b[0m:[]}\n',
+        stderr: ''
+      });
+    });
+
+    test('accepts the `fval1:` prefix in the file', () => {
+      const files  = { 'p.fval': 'fval1: { color: @ansi16, width: @none }' };
+      const result = run([...ARGS, '--tty=@p.fval', '1'], files);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe('\x1b[34m1\x1b[0m\n');
+    });
+
+    test('does not accept stdin', () => {
+      const result = run([...ARGS, '--tty=@-', '1'], { '-': '{}' });
+
+      expect(result).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr: 'fvi: Cannot read `--tty` from stdin.\nTry `fvi --help`.\n'
+      });
+    });
+
+    test('is a usage error naming a file that cannot be opened', () => {
+      const result = run([...ARGS, '--tty=@nope.fval', '1']);
+
+      expect(result.status).toBe(2);
+      expect(result.stderr).toBe(
+        'fvi: --tty: nope.fval: Cannot open file.\nTry `fvi --help`.\n');
+    });
+
+    test('is a usage error naming a file whose contents are not the record',
+      () => {
+        const cases = [
+          ['{ paletteOverrides: { string: 7 } }', 'bad.fval'],
+          ['[1, 2]', 'list.fval'],
+          ['{ a: 1', 'cut.fval'],
+          ['{} {}', 'two.fval'],
+          ['none', 'word.fval']
+        ];
+
+        for (const [text, name] of cases) {
+          const result = run([...ARGS, `--tty=@${name}`, '1'], { [name]: text });
+
+          expect(result.status).toBe(2);
+          expect(result.stdout).toBe('');
+          expect(result.stderr).toMatch(
+            new RegExp(`^fvi: --tty: ${name}: .+\\nTry `));
+        }
+      });
+
+    test('is a usage error naming a file that is not UTF-8', () => {
+      const result = run([...ARGS, '--tty=@bin.fval', '1'],
+        { 'bin.fval': new Uint8Array([0x7b, 0xff, 0x7d]) });
+
+      expect(result.status).toBe(2);
+      expect(result.stderr).toMatch(/^fvi: --tty: bin\.fval: /);
+    });
+
+    test('gives the inline form the same error without a file name', () => {
+      const record  = '{ paletteOverrides: { string: 7 } }';
+      const result  = run([...ARGS, `--tty=${record}`, '1']);
+      const viaFile =
+        run([...ARGS, '--tty=@p.fval', '1'], { 'p.fval': record });
+
+      expect(result.status).toBe(2);
+      expect(viaFile.stderr)
+        .toBe(result.stderr.replace('--tty: ', '--tty: p.fval: '));
+    });
+  });
+
+  test.each`
+    record                                 | message
+    ${'[1]'}                               | ${'Terminal options must be a value of type `record`; got `array`.'}
+    ${'"none"'}                            | ${'Terminal options must be a value of type `record`; got `string`.'}
+    ${'{ colour: @ansi16 }'}               | ${'Unknown terminal option: `colour`.'}
+    ${'{ palette: {} }'}                   | ${'Unknown terminal option: `palette`.'}
+    ${'{ color: "ansi16" }'}               | ${'Terminal option `color` must be a value of type `symbol`; got `string`.'}
+    ${'{ color: null }'}                   | ${'Terminal option `color` must be a value of type `symbol`; got `null`.'}
+    ${'{ color: @on }'}                    | ${'Unknown terminal color: `on`.'}
+    ${'{ color: @off }'}                   | ${'Unknown terminal color: `off`.'}
+    ${'{ color: @ANSI16 }'}                | ${'Unknown terminal color: `ANSI16`.'}
+    ${'{ colorMode: "dark" }'}             | ${'Terminal option `colorMode` must be a value of type `symbol`; got `string`.'}
+    ${'{ colorMode: @dim }'}               | ${'Unknown terminal color mode: `dim`.'}
+    ${'{ width: "80" }'}                   | ${'Terminal option `width` must be a value of type `int` or `symbol`; got `string`.'}
+    ${'{ width: 80. }'}                    | ${'Terminal option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: @unlimited }'}             | ${'Unknown terminal width: `unlimited`.'}
+    ${'{ width: @None }'}                  | ${'Unknown terminal width: `None`.'}
+    ${'{ paletteOverrides: [] }'}          | ${'Terminal option `paletteOverrides` must be a value of type `record`; got `array`.'}
+    ${'{ paletteOverrides: { florp: {} } }'} | ${'Terminal option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.'}
+  `('is a usage error for `--tty=$record`', ({ record, message }) => {
+    expect(run([...ARGS, `--tty=${record}`, '1'])).toStrictEqual({
+      status: 2,
+      stdout: '',
+      stderr: `fvi: --tty: ${message}\nTry \`fvi --help\`.\n`
+    });
+  });
+
+  test('is a usage error for text which is not one value', () => {
+    for (const text of ['', '{', '{} {}', 'auto', '@none']) {
+      const result = run([...ARGS, `--tty=${text}`, '1']);
+
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toMatch(/^fvi: --tty: .+\nTry `fvi --help`\.\n$/);
+    }
+  });
+
+  test('is a usage error with no value, and when given twice', () => {
+    expect(run([...ARGS, '--tty', '1']).stderr)
+      .toBe('fvi: `--tty` needs a record.\nTry `fvi --help`.\n');
+    expect(run([...ARGS, '--tty={}', '--tty=none', '1'])).toStrictEqual({
+      status: 2,
+      stdout: '',
+      stderr: 'fvi: Cannot repeat `--tty`.\nTry `fvi --help`.\n'
+    });
+  });
+
+  test.each`
+    option
+    ${'--tty-color=on'}
+    ${'--tty-color-mode=dark'}
+    ${'--tty-color-palette={}'}
+    ${'--tty-width=80'}
+  `('does not take `$option`', ({ option }) => {
+    expect(run([...ARGS, option, '1']).stderr)
+      .toBe(`fvi: Unknown option: ${option}\nTry \`fvi --help\`.\n`);
   });
 });
 
 describe('the output width', () => {
   // A border's top line is spaces across the whole output width.
-  const ARGS = ['--no-read', '--write-format=compact', '--tty-color=on:ansi16',
-    '--tty-color-palette={ border: { background: "white" } }'];
+  const ARGS   = ['--no-read', '--write-format=compact'];
+  const BORDER = '{ border: { background: "white" } }';
+
+  /**
+   * Makes the `--tty` option for a bordered, colored rendering.
+   *
+   * @param {object} [parts] More options, as {@link ttyOption} takes them.
+   * @returns {string} The option.
+   */
+  function bordered(parts = {}) {
+    return ttyOption({ color: '@ansi16', paletteOverrides: BORDER, ...parts });
+  }
 
   /**
    * Finds the width a run rendered at, from its border's top line.
@@ -620,8 +826,8 @@ describe('the output width', () => {
     ${'1000'}
     ${'9999'}
     ${'10000'}
-  `('accepts `--tty-width=$width` and renders at it', ({ width }) => {
-    const result = run([...ARGS, `--tty-width=${width}`, '1']);
+  `('accepts `width: $width` and renders at it', ({ width }) => {
+    const result = run([...ARGS, bordered({ width }), '1']);
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
@@ -636,31 +842,15 @@ describe('the output width', () => {
     ${'-80'}
     ${'99999999999999999999'}
     ${'536870888'}
-    ${'80.5'}
-    ${'8e1'}
-    ${'0x50'}
-    ${'080'}
-    ${' 80'}
-    ${'eighty'}
-    ${'None'}
-    ${'unlimited'}
-    ${''}
-  `('is a usage error for `--tty-width=$value`', ({ value }) => {
-    const result = run([...ARGS, `--tty-width=${value}`, '1']);
-
-    expect(result).toStrictEqual({
-      status: 2,
-      stdout: '',
-      stderr: 'fvi: `--tty-width` needs `none` or an integer from 50 through 10000.\n'
-        + 'Try `fvi --help`.\n'
-    });
-  });
-
-  test('is a usage error for `--tty-width` with no value', () => {
-    const result = run([...ARGS, '--tty-width', '1']);
+  `('is a usage error for `width: $value`', ({ value }) => {
+    const result = run([...ARGS, bordered({ width: value }), '1']);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/^fvi: `--tty-width` needs `none` or an integer /);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toMatch(new RegExp(
+      '^fvi: --tty: Terminal option `width` must be an integer from 50 '
+      + 'through 10000, `@none`, or `@auto`; got [-0-9.e+]+\\.\\n'
+      + 'Try `fvi --help`\\.\\n$'));
   });
 
   test.each`
@@ -674,10 +864,13 @@ describe('the output width', () => {
     ${10001} | ${10000}
     ${50000} | ${10000}
   `('clamps a terminal of $columns columns to $width', ({ columns, width }) => {
-    const result = run([...ARGS, '1'], {}, {}, { isTTY: true, columns });
+    for (const parts of [{}, { width: '@auto' }]) {
+      const result =
+        run([...ARGS, bordered(parts), '1'], {}, {}, { isTTY: true, columns });
 
-    expect(result.status).toBe(0);
-    expect(widthOf(result)).toBe(width);
+      expect(result.status).toBe(0);
+      expect(widthOf(result)).toBe(width);
+    }
   });
 
   test.each`
@@ -685,7 +878,7 @@ describe('the output width', () => {
     ${{ isTTY: true, columns: null }}
     ${{ isTTY: true, columns: 0 }}
   `('renders at 80 for a terminal that reports no width: $terminal', ({ terminal }) => {
-    const result = run([...ARGS, '1'], {}, {}, terminal);
+    const result = run([...ARGS, bordered(), '1'], {}, {}, terminal);
 
     expect(result.status).toBe(0);
     expect(widthOf(result)).toBe(80);
@@ -696,13 +889,14 @@ describe('the output width', () => {
     ${{ isTTY: false, columns: 49 }}
     ${{ isTTY: false, columns: 120 }}
   `('is a usage error for a border when the output is not a terminal: $terminal', ({ terminal }) => {
-    const result = run([...ARGS, '1'], {}, {}, terminal);
+    const result = run([...ARGS, bordered(), '1'], {}, {}, terminal);
 
     expect(result).toStrictEqual({
       status: 2,
       stdout: '',
-      stderr: 'fvi: Cannot use a `border` palette entry without `--tty-width=<columns>` '
-        + 'when the output is not a terminal.\n'
+      stderr: 'fvi: --tty: Cannot use a `border` palette entry without a '
+        + 'terminal option `width` of a number of columns when the output is '
+        + 'not a terminal.\n'
         + 'Try `fvi --help`.\n'
     });
   });
@@ -710,28 +904,36 @@ describe('the output width', () => {
   describe('with no limit', () => {
     // No border: a right margin with a background, which pads each line
     // through a limited width.
-    const PLAIN = ['--no-read', '--write-format=compact',
-      '--tty-color=on:ansi16',
-      '--tty-color-palette={ rightMargin: { background: "white" } }'];
-    const LONG  = `"${'x'.repeat(2000)}"`;
-    const WHOLE = `\x1b[32m${LONG}\x1b[0m\n`;
+    const MARGIN = '{ rightMargin: { background: "white" } }';
+    const LONG   = `"${'x'.repeat(2000)}"`;
+    const WHOLE  = `\x1b[32m${LONG}\x1b[0m\n`;
 
-    test('neither wraps nor pads with `--tty-width=none`', () => {
-      const result = run([...PLAIN, '--tty-width=none', LONG], {}, {},
+    /**
+     * Makes the `--tty` option for a colored rendering with a right margin.
+     *
+     * @param {object} [parts] More options, as {@link ttyOption} takes them.
+     * @returns {string} The option.
+     */
+    function margined(parts = {}) {
+      return ttyOption({ color: '@ansi16', paletteOverrides: MARGIN, ...parts });
+    }
+
+    test('neither wraps nor pads with `width: @none`', () => {
+      const result = run([...ARGS, margined({ width: '@none' }), LONG], {}, {},
         { isTTY: true, columns: 60 });
 
       expect(result).toStrictEqual({ status: 0, stdout: WHOLE, stderr: '' });
     });
 
     test('neither wraps nor pads when the output is not a terminal', () => {
-      const result =
-        run([...PLAIN, LONG], {}, {}, { isTTY: false, columns: 60 });
+      const result = run([...ARGS, margined(), LONG], {}, {},
+        { isTTY: false, columns: 60 });
 
       expect(result).toStrictEqual({ status: 0, stdout: WHOLE, stderr: '' });
     });
 
-    test('wraps and pads at `--tty-width` when the output is not a terminal', () => {
-      const result = run([...PLAIN, '--tty-width=60', '"x"'], {}, {},
+    test('wraps and pads at `width` when the output is not a terminal', () => {
+      const result = run([...ARGS, margined({ width: '60' }), '"x"'], {}, {},
         { isTTY: false, columns: null });
 
       expect(result.stdout)
@@ -745,34 +947,210 @@ describe('the output width', () => {
       ${'{ border: { background: null } }'}
       ${'{ light: { border: {} } }'}
       ${'{ dark: { border: {} }, light: { string: { bold: true } } }'}
-    `('is a usage error for `--tty-width=none` with the palette $palette', ({ palette }) => {
-      const args = ['--no-read', `--tty-color-palette=${palette}`,
-        '--tty-width=none', '1'];
+    `('is a usage error for `width: @none` with the overrides $palette', ({ palette }) => {
       const want = {
         status: 2,
         stdout: '',
-        stderr: 'fvi: Cannot combine `--tty-width=none` with a `border` '
-          + 'palette entry.\nTry `fvi --help`.\n'
+        stderr: 'fvi: --tty: Cannot use a `border` palette entry without a '
+          + 'terminal option `width` of a number of columns or `@auto`.\n'
+          + 'Try `fvi --help`.\n'
       };
 
-      expect(run(args)).toStrictEqual(want);
-      expect(run(['--tty-color=off', '--tty-color-mode=dark', ...args]))
+      expect(run(['--no-read',
+        ttyOption({ paletteOverrides: palette, width: '@none' }), '1']))
         .toStrictEqual(want);
+      expect(run(['--no-read', ttyOption({
+        color: '@none', colorMode: '@dark', paletteOverrides: palette,
+        width: '@none'
+      }), '1'])).toStrictEqual(want);
     });
 
-    test('accepts `--tty-width=none` with a palette that has no `border`', () => {
-      const result = run(['--no-read', '--tty-color=off', '--tty-width=none',
-        '--tty-color-palette={ light: { string: { bold: true } } }', '1']);
+    test('accepts `width: @none` with overrides that have no `border`', () => {
+      const result = run(['--no-read', ttyOption({
+        color:            '@none',
+        paletteOverrides: '{ light: { string: { bold: true } } }',
+        width:            '@none'
+      }), '1']);
 
       expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '' });
     });
   });
 
-  test('takes `--tty-width` over the terminal\'s width', () => {
-    const result = run([...ARGS, '--tty-width=60', '1'], {}, {},
+  test('takes `width` over the terminal\'s width', () => {
+    const result = run([...ARGS, bordered({ width: '60' }), '1'], {}, {},
       { isTTY: true, columns: 1001 });
 
     expect(widthOf(result)).toBe(60);
+  });
+
+  describe('for plain results', () => {
+    const LONG = `"${'0123456789'.repeat(12)}"`;
+
+    test('lays them out at a terminal\'s width, with no escape sequence', () => {
+      for (const env of [{ NO_COLOR: '1' }, { TERM: 'dumb' }]) {
+        const result =
+          run([...ARGS, LONG], {}, env, { isTTY: true, columns: 60 });
+        const lines  = result.stdout.split('\n');
+
+        expect(result.status).toBe(0);
+        expect(result.stdout).not.toContain('\x1b');
+        expect(lines).toHaveLength(4);
+        expect(lines[0]).toBe(`${LONG.slice(0, 59)}\\`);
+        expect(lines[1]).toBe(`${LONG.slice(59, 118)}\\`);
+        expect(lines[2]).toBe(LONG.slice(118));
+      }
+    });
+
+    test('lays them out with `color: @none` and a `width`, terminal or not', () => {
+      for (const isTTY of [false, true]) {
+        const result = run([...ARGS, ttyOption({ color: '@none', width: '50' }), LONG],
+          {}, {}, { isTTY, columns: 200 });
+
+        expect(result.stdout.split('\n')[0]).toBe(`${LONG.slice(0, 49)}\\`);
+        expect(result.stdout).not.toContain('\x1b');
+      }
+    });
+
+    test('does not lay them out off a terminal, or with `width: @none`', () => {
+      const whole = { status: 0, stdout: `${LONG}\n`, stderr: '' };
+
+      expect(run([...ARGS, LONG])).toStrictEqual(whole);
+      expect(run([...ARGS, ttyOption({ width: '@none' }), LONG], {},
+        { NO_COLOR: '1' }, { isTTY: true, columns: 60 })).toStrictEqual(whole);
+    });
+
+    test('writes no right margin and no border, whatever the overrides', () => {
+      const result = run([...ARGS, ttyOption({
+        color:            '@none',
+        paletteOverrides: '{ border: {}, rightMargin: { background: "red" } }',
+        width:            '50'
+      }), '1']);
+
+      expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '' });
+    });
+  });
+});
+
+describe('results and `printValue()`', () => {
+  // What `fvi` writes for a result is what a program gets by calling
+  // `printValue()` with the options the run resolved: the two go through one
+  // printer. Here the resolved options come from `TtyOptions`, as `fvi` itself
+  // gets them, and are handed to a second run as a program's own.
+  const VALUES = '{ a: [1, 2.5, "x", @sym, null, true], '
+    + `b: "${'long '.repeat(30)}", c: #0x[00ff], d: [] }`
+    + ' "two\\nlines" [[[]]] 7';
+
+  /**
+   * Runs `fvi` over {@link VALUES} twice: with the options under test, and
+   * with `--tty=none` and a program which prints each value with the options
+   * the first run resolves.
+   *
+   * @param {string} writeFormat The `--write-format` value.
+   * @param {TtyOptions} options The terminal options.
+   * @param {string} ttyArg The same options, as the `--tty` option.
+   * @param {Array<string>} more More arguments, for both runs.
+   * @param {{ isTTY: boolean, columns: ?number }} terminal The terminal.
+   * @returns {{ results: object, printed: object }} The two outcomes.
+   */
+  function bothWays(writeFormat, options, ttyArg, more, terminal) {
+    const record = options.printOptions(WriteFormat.parse(writeFormat), {
+      ...terminal, env: {}, queryBackground: () => null
+    });
+    const files   = { 'in.fval': VALUES };
+    const common  = ['--read-from=in.fval', ...more];
+    const results = run([...common, `--write-format=${writeFormat}`, ttyArg],
+      files, {}, terminal);
+    const printed = run([...common, '--tty=none', '--write-format=fvj1',
+      `stdout.printValue(it, ${Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT)})`],
+    files, {}, terminal);
+
+    return { results, printed };
+  }
+
+  const FORMATS = ['fval1', 'fval1:compact', 'fval1:prefixed',
+    'fval1:compact,prefixed', 'fvj1', 'debug', 'debug:compact'];
+  /**
+   * @type {Array<[string, TtyOptions, string,
+   * { isTTY: boolean, columns: ?number }]>}
+   */
+  const CASES   = [
+    ['defaults off a terminal', new TtyOptions(), '--tty={}',
+      { isTTY: false, columns: null }],
+    ['defaults on a terminal', new TtyOptions(), '--tty={}',
+      { isTTY: true, columns: 64 }],
+    ['plain at a width',
+      new TtyOptions({ color: 'none', width: 50 }),
+      '--tty={ color: @none, width: 50 }', { isTTY: false, columns: null }],
+    ['a depth and a width',
+      new TtyOptions({ color: 'rgb', colorMode: 'dark', width: 50 }),
+      '--tty={ color: @rgb, colorMode: @dark, width: 50 }',
+      { isTTY: false, columns: null }],
+    ['overrides with a border and a right margin',
+      new TtyOptions({
+        color:            'xterm256',
+        width:            56,
+        paletteOverrides: PaletteOverride.fromValue(Fval1Parser.parseOne(
+          '{ border: { background: "white" }, '
+          + 'rightMargin: { background: "#eee" }, string: null, '
+          + 'key: { bold: null, color: "red" } }'))
+      }),
+      '--tty={ color: @xterm256, width: 56, paletteOverrides: { '
+        + 'border: { background: "white" }, '
+        + 'rightMargin: { background: "#eee" }, string: null, '
+        + 'key: { bold: null, color: "red" } } }',
+      { isTTY: false, columns: null }]
+  ];
+
+  for (const [what, options, ttyArg, terminal] of CASES) {
+    describe(what, () => {
+      test.each(FORMATS)('prints `%s` results as `printValue()` would', (format) => {
+        for (const atomic of ['on', 'off']) {
+          const { results, printed } = bothWays(format, options, ttyArg,
+            [`--atomic-writes=${atomic}`], terminal);
+
+          expect(results.status).toBe(0);
+          expect(results.stdout).not.toBe('');
+          expect(printed).toStrictEqual(results);
+        }
+      });
+    });
+  }
+
+  test('prints JSON results as `printValue()` would', () => {
+    const files = { 'in.json': '{"a": [1.5, "x", null, true]} "two\\nlines"' };
+
+    for (const format of ['json', 'json:compact', 'jsonc', 'jsonc:prefixed']) {
+      const options = new TtyOptions({ color: 'ansi16', width: 50 });
+      const record  = options.printOptions(WriteFormat.parse(format), {
+        isTTY: false, columns: null, env: {}, queryBackground: () => null
+      });
+      const common  = ['--read-format=json', '--read-from=in.json'];
+      const results = run([...common, `--write-format=${format}`,
+        '--tty={ color: @ansi16, width: 50 }'], files);
+      const printed = run([...common, '--tty=none', '--write-format=fvj1',
+        `stdout.printValue(it, ${Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT)})`],
+      files);
+
+      expect(results.status).toBe(0);
+      expect(printed).toStrictEqual(results);
+    }
+  });
+
+  test('prints a value to where the results go as a result is written', () => {
+    // A value which cannot be written whole: with `--atomic-writes=off`, what
+    // is made of it is written, for a result and for a printed value alike.
+    const args = ['--no-read', '--tty=none', '--write-format=fval1'];
+
+    for (const atomic of ['on', 'off']) {
+      const result  = run([...args, `--atomic-writes=${atomic}`, '[1, iota]']);
+      const printed = run([...args, `--atomic-writes=${atomic}`,
+        'stdout.printValue([1, iota], { format: @fval1 })']);
+
+      expect(result.status).toBe(1);
+      expect(printed.status).toBe(1);
+      expect(printed.stdout).toBe(result.stdout);
+      expect(result.stdout).toBe((atomic === 'on') ? '' : '[\n  1,\n  ');
+    }
   });
 });
 
@@ -955,14 +1333,16 @@ describe('globals', () => {
   });
 
   test('writes the same text in color in `debug` as without', () => {
-    const plain  = run(['--no-read', '--write-format=debug', '--tty-color=off', 'globals']);
-    const styled = run(['--no-read', '--write-format=debug', '--tty-color=on:ansi16', 'globals']);
+    const plain  = run(['--no-read', '--write-format=debug',
+      '--tty={ color: @none   }', 'globals']);
+    const styled = run(['--no-read', '--write-format=debug',
+      '--tty={ color: @ansi16 }', 'globals']);
 
     expect(plain.status).toBe(0);
     expect(styled.status).toBe(0);
     expect(styled.stdout).not.toBe(plain.stdout);
     expect(styled.stdout.replaceAll('\x1b', '').replace(/\[[0-9;]*m/g, ''))
-      .toBe(plain.stdout.replace('--tty-color=off', '--tty-color=on:ansi16'));
+      .toBe(plain.stdout.replace('@none   ', '@ansi16 '));
   });
 
   test('hashes, as an instance', () => {
@@ -1220,7 +1600,8 @@ describe('--atomic-writes', () => {
       ? '[1.5, { a: "x\\ny", b: [true, null] }] {} "z"'
       : '[1, { a: "x\\ny", b: [@s, #0x[0102]] }] #Thing@1 { z: 2 } "z"';
 
-    for (const color of [[], ['--tty-color=on:rgb', '--tty-width=50']]) {
+    for (const color of [[], ['--tty={ color: @rgb, width: 50 }'],
+      ['--tty={ color: @none, width: 50 }']]) {
       const args = [`--write-format=${format}`, ...color, '--read-from=in'];
       const on   = run(['--atomic-writes=on', ...args], { in: input });
       const off  = run(['--atomic-writes=off', ...args], { in: input });
@@ -1231,7 +1612,7 @@ describe('--atomic-writes', () => {
   });
 
   test('with `off`, writes the text of a value that fails before the error, ending its line first on a terminal', () => {
-    const args  = ['--atomic-writes=off', '--tty-color=off',
+    const args  = ['--atomic-writes=off', '--tty=none',
       '--write-format=compact', '--read-from=in', '[(it)]'];
     const files = { in: `1.5\n${deep}\n2.5` };
     const pipe  = runLogged(args, files, false);
@@ -1265,7 +1646,7 @@ describe('--atomic-writes', () => {
     });
 
     // Colored output goes out a line at a time, each line with its end.
-    expect(run(['--atomic-writes=off', '--tty-color=on:ansi16', '--write-format=json', '--read-from=in'],
+    expect(run(['--atomic-writes=off', '--tty={ color: @ansi16 }', '--write-format=json', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[\n  \x1b[34m1.5\x1b[0m,\n',
       stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
@@ -1288,7 +1669,7 @@ describe('--atomic-writes', () => {
   });
 
   test('is `off` by default when stdout, the output, is a terminal, and `on` otherwise', () => {
-    const args  = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(it)]'];
+    const args  = ['--tty=none', '--write-format=compact', '--read-from=in', '[(it)]'];
     const files = { in: deep };
 
     expect(joined(runLogged(args, files, true).events, 1))
@@ -1479,7 +1860,7 @@ describe('--write-to and --append-to', () => {
   });
 
   test('decides `--atomic-writes=auto` by the output, not by stdout', () => {
-    const args = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(it)]'];
+    const args = ['--tty=none', '--write-format=compact', '--read-from=in', '[(it)]'];
 
     // Stdout a terminal, the output a file: whole.
     const toFile = runWith(['--write-to=out', ...args],
@@ -1518,7 +1899,7 @@ describe('--write-to and --append-to', () => {
 
     // The border's top line is as wide as the output's terminal.
     const framed = runWith([...args, '--write-to=tty',
-      '--tty-color-palette={ border: {} }', '--tty-color-mode=light'],
+      '--tty={ colorMode: @light, paletteOverrides: { border: {} } }'],
     { outputs: { tty: '' }, ttys: ['tty'] });
 
     expect(framed.contents.tty.split('\n')[0]).toBe(' '.repeat(60));
@@ -1552,7 +1933,7 @@ describe('the streams `stdout` and `stderr`', () => {
 
   test('never styles what is printed, to either stream', () => {
     const args = ['--no-read', '--write-format=compact',
-      '--tty-color=on:ansi16'];
+      '--tty={ color: @ansi16 }'];
     const terminal = { isTTY: true, columns: 80 };
     const result   = run([...args,
       'stdout.printValue("x", { layout: @compact }); '

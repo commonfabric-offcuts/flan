@@ -62,12 +62,13 @@ function render-mode {
     local background="$2"
     local foreground="$3"
     local palette="{ default: { background: \"${background}\" } }"
+    local tty="{ color: @rgb, colorMode: @${mode}, width: 80"
+    tty+=", paletteOverrides: ${palette} }"
 
     echo "=== Rendering the style demo (${mode})"
     node "${fvi}" "--read-from=${demo}" \
         --write-format=prefixed \
-        --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=80 \
-        "--tty-color-palette=${palette}" \
+        "--tty=${tty}" \
     | "${projectDir}/scripts/dev-render-png" \
         "--out=${imagesDir}/style-demo-${mode}.png" \
         "--background=${background}" "--foreground=${foreground}" \
@@ -76,8 +77,7 @@ function render-mode {
     echo "=== Rendering the \`debug\` style demo (${mode})"
     node "${fvi}" --no-read "--load-from=${debugDemo}" \
         --write-format=debug \
-        --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=80 \
-        "--tty-color-palette=${palette}" \
+        "--tty=${tty}" \
     | "${projectDir}/scripts/dev-render-png" \
         "--out=${imagesDir}/style-demo-debug-${mode}.png" \
         "--background=${background}" "--foreground=${foreground}"
