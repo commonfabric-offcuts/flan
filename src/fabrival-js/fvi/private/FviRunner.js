@@ -20,6 +20,8 @@ import { WriteFormat } from '#p/WriteFormat';
 import { DefaultPalette } from '#x/DefaultPalette';
 import { PaletteOverride } from '#x/PaletteOverride';
 
+/** @typedef {import('@this/fabrival').PrintTextStyle} PrintTextStyle */
+
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
  * {@link FviRunner.fromArgs} makes one from the command line, settling
@@ -257,13 +259,16 @@ export class FviRunner {
 
   /**
    * Prints a string's content to a stream, as it is: a stream's
-   * `printStr()`.
+   * `printStr()`. It is plain text unless the program asked for a style,
+   * which is the program's to ask for: the stream and the `--tty-` options
+   * have nothing to do with it.
    *
    * @param {number} fd The stream.
    * @param {string} text The text.
+   * @param {?PrintTextStyle} style The style, or `null` for plain text.
    */
-  #printStr(fd, text) {
-    this.#print(fd, text);
+  #printStr(fd, text, style) {
+    this.#print(fd, ValueFormatter.printedStringOf(text, style));
   }
 
   /**
@@ -496,8 +501,9 @@ evaluated; 2 for a usage error.`;
     const noRead    = options.noRead;
     const late      = { runner: /** @type {?FviRunner} */ (null) };
     const portFor   = (/** @type {number} */ fd) => Object.freeze({
-      printStr: (/** @type {string} */ text) => {
-        /** @type {FviRunner} */ (late.runner).#printStr(fd, text);
+      printStr: (/** @type {string} */ text,
+          /** @type {?PrintTextStyle} */ style) => {
+        /** @type {FviRunner} */ (late.runner).#printStr(fd, text, style);
       },
       printValue: (/** @type {BaseFabricValue} */ value,
           /** @type {PrintFormat} */ format) => {

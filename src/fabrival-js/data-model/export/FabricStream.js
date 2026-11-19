@@ -3,19 +3,22 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricObject } from '#x/FabricObject';
 import { PrintFormat } from '#x/PrintFormat';
+import { PrintTextStyle } from '#x/PrintTextStyle';
 
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 /** @typedef {import('#x/FabricString').FabricString} FabricString */
 
 /**
- * @typedef {{ printStr: (text: string) => void, printValue: (value:
- * BaseFabricValue, format: PrintFormat) => void }} StreamPort Where a
- * stream's output goes, which whatever makes the stream supplies:
- * `printStr()` writes text as it is, and `printValue()` writes a value in a
- * format, followed by a newline. The format's `style`, when it has one, is
- * the program's request for styled text, which the port honors or refuses:
- * `@this/fabrival`'s `ValueFormatter.printedTextOf()` makes the text either
- * way, and reports a style it cannot render by.
+ * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
+ * printValue: (value: BaseFabricValue, format: PrintFormat) => void }}
+ * StreamPort Where a stream's output goes, which whatever makes the stream
+ * supplies: `printStr()` writes text as it is, and `printValue()` writes a
+ * value in a format, followed by a newline. A `printStr()` style which is
+ * not `null`, and a format's `style` and `width`, are the program's request
+ * for styled or laid-out text, which the port honors or refuses:
+ * `@this/fabrival`'s `ValueFormatter.printedStringOf()` and
+ * `printedTextOf()` make the text either way, and report what they cannot
+ * render by. (A port which takes only the text prints it plain.)
  */
 
 /**
@@ -56,14 +59,18 @@ export class FabricStream extends FabricObject {
 
   /**
    * Applies the model method `printStr`: writes a string's content to the
-   * stream, as it is, with nothing added.
+   * stream, as it is, with nothing added; in a style, if the options ask
+   * for one ({@link PrintTextStyle.fromOptions}).
    *
    * @param {BaseFabricValue} string The string, a `string` value.
+   * @param {?BaseFabricValue} [options] The options, a `record` value; an
+   *   optional argument (see `_prot_optionalArguments()`).
    * @returns {null} No value.
-   * @throws {FabrivalRuntimeError} Thrown if the argument is not a string
-   *   or has an unpaired surrogate, or if the context has no such stream.
+   * @throws {FabrivalRuntimeError} Thrown if the first argument is not a
+   *   string or has an unpaired surrogate, if the options are not as
+   *   described, or if the context has no such stream.
    */
-  _model_printStr(string) {
+  _model_printStr(string, options = null) {
     BaseFabricValue.mustBeValue(string);
 
     if (string.typeName !== 'string') {
@@ -77,7 +84,20 @@ export class FabricStream extends FabricObject {
       throw FabrivalRuntimeError.cannotPrintUnpairedSurrogate();
     }
 
-    this.#portElseThrow().printStr(text);
+    let style = null;
+
+    if (options !== null) {
+      BaseFabricValue.mustBeValue(options);
+
+      if (options.typeName !== 'record') {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'printStr', 2, 'record', options.typeName);
+      }
+
+      style = PrintTextStyle.fromOptions(options);
+    }
+
+    this.#portElseThrow().printStr(text, style);
 
     return null;
   }
@@ -149,6 +169,7 @@ export class FabricStream extends FabricObject {
   }
 
   static {
+    this._prot_optionalArguments('printStr', 1);
     this._prot_optionalArguments('printValue', 1);
     Object.freeze(this);
   }

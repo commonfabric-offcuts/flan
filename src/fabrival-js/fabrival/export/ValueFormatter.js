@@ -7,6 +7,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { AnsiRenderer, Palette, Span, SpanKind } from '@this/output';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('@this/output').IntfOutputSink} IntfOutputSink */
 /**
  * @typedef {{ format: string, indented: boolean, prefixed: boolean }}
@@ -40,6 +41,64 @@ export class ValueFormatter {
    * nothing styled.
    */
   static #NO_PALETTE = new Palette([]);
+
+  /**
+   * Converts a string to the text which a stream's `printStr()` writes for
+   * it: the string itself with no style, and otherwise the string as one
+   * span of the style, rendered at the style's depth by the renderer's own
+   * rules (at no width limit, so nothing is wrapped or padded): each line's
+   * text begins with the style's sequence and ends reset, and a newline is
+   * written bare. A style which gives no property a value writes the string
+   * as it is.
+   *
+   * @param {string} text The string.
+   * @param {?PrintTextStyle} style The style, or `null` for plain text.
+   * @returns {string} The text.
+   * @throws {FabrivalRuntimeError} Thrown if the depth is not one there is,
+   *   or if the style record is not well-formed.
+   */
+  static printedStringOf(text, style) {
+    if (style === null) {
+      return text;
+    } else if (!AnsiRenderer.DEPTHS.includes(style.depth)) {
+      throw FabrivalRuntimeError.unknownPrintColor(style.depth);
+    }
+
+    let spanStyle;
+
+    try {
+      spanStyle = Palette.styleFromValue(style.style);
+    } catch (e) {
+      if (e instanceof FabrivalArgumentError) {
+        throw FabrivalRuntimeError.printOptionValue(
+          'style', 'a style record', e.message, ':');
+      }
+      throw e;
+    }
+
+    if (spanStyle.isEmpty || (text === '')) {
+      return text;
+    }
+
+    // One kind stands for the text, and the palette styles just that kind.
+    const kind     = SpanKind.STRING;
+    const renderer = new AnsiRenderer(
+      style.depth, new Palette([[kind.name, spanStyle]]),
+      { width: AnsiRenderer.UNLIMITED_WIDTH });
+    const spans    = [];
+
+    for (const [index, line] of text.split('\n').entries()) {
+      if (index !== 0) {
+        spans.push(new Span(SpanKind.WHITESPACE, '\n'));
+      }
+
+      if (line !== '') {
+        spans.push(new Span(kind, line));
+      }
+    }
+
+    return renderer.render(spans);
+  }
 
   /**
    * Converts a value to the text which a stream's `printValue()` writes for

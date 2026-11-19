@@ -19,3 +19,4 @@ export { FabricSymbol } from '#x/FabricSymbol';
 export { FabricUndefined } from '#x/FabricUndefined';
 export { PrintFormat } from '#x/PrintFormat';
 export { PrintStyle } from '#x/PrintStyle';
+export { PrintTextStyle } from '#x/PrintTextStyle';

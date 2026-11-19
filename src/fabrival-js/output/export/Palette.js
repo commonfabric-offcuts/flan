@@ -159,19 +159,26 @@ export class Palette {
     for (const [key, member] of value.entries()) {
       entries.set(key, (member.typeName === 'null')
         ? null
-        : Palette.#styleFromValue(member));
+        : Palette.styleFromValue(member));
     }
 
     return new Palette(entries);
   }
 
   /**
-   * Makes a style from a style record value.
+   * Makes a style from a style record value, as a palette record's member
+   * is: optional `bold` and `dim` (booleans), `color`, and `background`
+   * (each as {@link Color.fromValue} takes it), any of which may be `null`
+   * to explicitly unset it.
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Style} The style.
+   * @throws {FabrivalArgumentError} Thrown if the value is not a well-formed
+   *   style record.
    */
-  static #styleFromValue(value) {
+  static styleFromValue(value) {
+    BaseFabricValue.mustBeValue(value);
+
     if (value.typeName !== 'record') {
       throw FabrivalArgumentError.mustBeOneOf('style', ['record', 'null']);
     }

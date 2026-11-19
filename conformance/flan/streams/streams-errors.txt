@@ -17,14 +17,21 @@ exit 1
 $ fvi --no-read 'stdout.printStr()'
 --
 stderr:
-fvi: In method call `.printStr()`: Method `.printStr()` takes 1 argument; got 0.
+fvi: In method call `.printStr()`: Method `.printStr()` takes 1 or 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("a", "b")'
 --
 stderr:
-fvi: In method call `.printStr("a", "b")`: Method `.printStr()` takes 1 argument; got 2.
+fvi: In method call `.printStr("a", "b")`: Argument 2 of `.printStr()` must be a value of type `record`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("a", {}, "c")'
+--
+stderr:
+fvi: In method call `.printStr("a", {}, "c")`: Method `.printStr()` takes 1 or 2 arguments; got 3.
 --
 exit 1
 

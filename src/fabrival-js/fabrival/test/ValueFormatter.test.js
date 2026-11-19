@@ -1,6 +1,6 @@
 import {
   AnsiRenderer, Expression, FabrivalRuntimeError, Fval1Parser, PrintFormat,
-  PrintStyle, SpanKind, TextStreamPort, ValueFormatter, Vat
+  PrintStyle, PrintTextStyle, SpanKind, TextStreamPort, ValueFormatter, Vat
 } from '@this/fabrival';
 
 const parse = (text) => Fval1Parser.parseOne(text);
@@ -234,6 +234,146 @@ describe('ValueFormatter.printedTextOf()', () => {
       .toThrow(FabrivalRuntimeError);
     expect(() => ValueFormatter.printedTextOf(value, plainAt(-80)))
       .toThrow(FabrivalRuntimeError);
+  });
+});
+
+describe('ValueFormatter.printedStringOf()', () => {
+  /**
+   * Makes a text style from the text of a style record.
+   *
+   * @param {string} depth The depth.
+   * @param {string} style The style record, as FVAL1.
+   * @returns {PrintTextStyle} The style.
+   */
+  const textStyle = (depth, style) => new PrintTextStyle(depth, parse(style));
+
+  test('is the string itself with no style', () => {
+    expect(ValueFormatter.printedStringOf('a\nb', null)).toBe('a\nb');
+    expect(ValueFormatter.printedStringOf('', null)).toBe('');
+  });
+
+  test('is the string as one styled span, reset at its end', () => {
+    expect(ValueFormatter.printedStringOf(
+      'hi', textStyle('ansi16', '{ bold: true, color: "red" }')))
+      .toBe('\x1b[1;31mhi\x1b[0m');
+  });
+
+  test.each`
+    style                               | expected
+    ${'{ bold: true }'}                 | ${'\x1b[1mx\x1b[0m'}
+    ${'{ dim: true }'}                  | ${'\x1b[2mx\x1b[0m'}
+    ${'{ color: "green" }'}             | ${'\x1b[32mx\x1b[0m'}
+    ${'{ background: "white" }'}        | ${'\x1b[47mx\x1b[0m'}
+    ${'{ bold: true, dim: true, color: "brightBlue", background: "black" }'} | ${'\x1b[1;2;94;40mx\x1b[0m'}
+  `('writes the style $style', ({ style, expected }) => {
+    expect(ValueFormatter.printedStringOf('x', textStyle('ansi16', style)))
+      .toBe(expected);
+  });
+
+  test('writes a color at each depth', () => {
+    const at = (depth) => {
+      return ValueFormatter.printedStringOf(
+        'x', textStyle(depth, '{ color: "#c00" }'));
+    };
+
+    expect(at('ansi16')).toBe('\x1b[31mx\x1b[0m');
+    expect(at('xterm256')).toBe('\x1b[38;5;160mx\x1b[0m');
+    expect(at('rgb')).toBe('\x1b[38;2;204;0;0mx\x1b[0m');
+  });
+
+  test('ends the style before each newline, and begins it again after', () => {
+    const style = textStyle('ansi16', '{ color: "red" }');
+    const on    = '\x1b[31m';
+    const off   = '\x1b[0m';
+
+    expect(ValueFormatter.printedStringOf('a\nb', style))
+      .toBe(`${on}a${off}\n${on}b${off}`);
+    expect(ValueFormatter.printedStringOf('a\n', style))
+      .toBe(`${on}a${off}\n`);
+    expect(ValueFormatter.printedStringOf('\na', style))
+      .toBe(`\n${on}a${off}`);
+    expect(ValueFormatter.printedStringOf('a\n\nb\n', style))
+      .toBe(`${on}a${off}\n\n${on}b${off}\n`);
+    expect(ValueFormatter.printedStringOf('\n\n', style)).toBe('\n\n');
+  });
+
+  test('neither wraps nor pads, whatever the length', () => {
+    const long = 'x'.repeat(500);
+
+    expect(ValueFormatter.printedStringOf(
+      long, textStyle('ansi16', '{ background: "white" }')))
+      .toBe(`\x1b[47m${long}\x1b[0m`);
+  });
+
+  test('writes other characters as they are', () => {
+    expect(ValueFormatter.printedStringOf(
+      'a\tb\r \u{3042}\u{1f600}', textStyle('ansi16', '{ bold: true }')))
+      .toBe('\x1b[1ma\tb\r \u{3042}\u{1f600}\x1b[0m');
+  });
+
+  test.each`
+    style
+    ${'{}'}
+    ${'{ color: null }'}
+    ${'{ bold: null, dim: null, color: null, background: null }'}
+  `('is the string itself by the style $style', ({ style }) => {
+    expect(ValueFormatter.printedStringOf('a\nb', textStyle('rgb', style)))
+      .toBe('a\nb');
+  });
+
+  test('writes nothing for an empty string', () => {
+    expect(ValueFormatter.printedStringOf(
+      '', textStyle('ansi16', '{ bold: true }'))).toBe('');
+  });
+
+  test.each`
+    depth       | style                       | message
+    ${'florp'}  | ${'{}'}                     | ${'Unknown print color: `florp`.'}
+    ${'auto'}   | ${'{ bold: true }'}         | ${'Unknown print color: `auto`.'}
+    ${'rgb'}    | ${'{ florp: 1 }'}           | ${'Print option `style` must be a style record: `style` has unrecognized option `florp`.'}
+    ${'rgb'}    | ${'{ bold: 1 }'}            | ${'Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.'}
+    ${'rgb'}    | ${'{ color: "reddish" }'}   | ${'Print option `style` must be a style record: Invalid color'}
+  `('refuses $depth with $style', ({ depth, style, message }) => {
+    expect(() => ValueFormatter.printedStringOf('x', textStyle(depth, style)))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => ValueFormatter.printedStringOf('x', textStyle(depth, style)))
+      .toThrow(message);
+  });
+});
+
+describe('a stream printing a string in a style', () => {
+  test('prints the string styled, with nothing added', () => {
+    expect(printed(
+      'stdout.printStr("hi", { color: @ansi16, style: { color: "red" } })'))
+      .toBe('\x1b[31mhi\x1b[0m');
+    expect(printed(
+      'stdout.printStr("a\\nb\\n", { color: @ansi16, style: { bold: true } })'))
+      .toBe('\x1b[1ma\x1b[0m\n\x1b[1mb\x1b[0m\n');
+  });
+
+  test('prints the string plain with no options, `{}`, or `color: @none`', () => {
+    expect(printed('stdout.printStr("hi")')).toBe('hi');
+    expect(printed('stdout.printStr("hi", {})')).toBe('hi');
+    expect(printed(
+      'stdout.printStr("hi", { color: @none, style: { bold: true } })'))
+      .toBe('hi');
+  });
+
+  test('prints nothing for options it refuses', () => {
+    const out = [];
+    const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+    const run = (text) =>
+      Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
+
+    expect(() => run('stdout.printStr("x", { color: @rgb })'))
+      .toThrow('Cannot use the print option `color` without `style`.');
+    expect(() => run('stdout.printStr("x", { color: @florp, style: {} })'))
+      .toThrow('Unknown print color: `florp`.');
+    expect(() => run('stdout.printStr("x", 1)')).toThrow(
+      'Argument 2 of `.printStr()` must be a value of type `record`; got `int`.');
+    expect(() => run('stdout.printStr("x", {}, 3)'))
+      .toThrow('Method `.printStr()` takes 1 or 2 arguments; got 3.');
+    expect(out).toStrictEqual([]);
   });
 });
 

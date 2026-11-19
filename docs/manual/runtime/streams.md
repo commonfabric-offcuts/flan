@@ -25,10 +25,12 @@ error.
 
 Besides [an object's](./object.md#methods):
 
-* `.printStr(<string>)` -- Prints a [`string`](../data-model/string.md)'s
-  content as it is: no quotes, no escapes, and nothing added, so no newline
-  but one the string has. The argument must be a string, and one with an
-  unpaired surrogate is an error, since text is written as UTF-8.
+* `.printStr(<string>)`, `.printStr(<string>, <options>)` -- Prints a
+  [`string`](../data-model/string.md)'s content as it is: no quotes, no
+  escapes, and nothing added, so no newline but one the string has. The
+  first argument must be a string, and one with an unpaired surrogate is an
+  error, since text is written as UTF-8. The options are a record which
+  asks for the text to be [in a style](#the-style-of-a-printed-string).
 * `.printValue(<value>)`, `.printValue(<value>, <options>)` -- Prints a value
   in a format, and then a newline. With no options, the format is the
   [`debug` form](../formats/debug.md), indented, which writes every value.
@@ -123,8 +125,7 @@ styled, which is to say colored with ANSI escape sequences as `fvi` styles
 its results for a terminal. The program asks, and gives the palette to style
 by, and that is all there is to it: nothing is taken from the stream, from
 whether it is a terminal, or from `fvi`'s `--tty-` options, which concern
-the results `fvi` writes; and there is no default palette. `printStr` is
-never styled.
+the results `fvi` writes; and there is no default palette.
 
 The style options are three more keys of the options record:
 
@@ -199,3 +200,51 @@ record (a per-mode record of `fvi`'s among them), or a `border` with no
 width of a number of columns is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
 value is printed.
+
+## The style of a printed string
+
+The options of `printStr` are a [`record`](../data-model/record.md) with
+either none or both of two keys:
+
+| Key     | Value                                                | With no such key |
+|:--------|:-----------------------------------------------------|:-----------------|
+| `color` | A symbol: `@ansi16`, `@xterm256`, `@rgb`, or `@none` | `@none`          |
+| `style` | A record: the style                                  | (None)           |
+
+* **`color`** names the [depth](../fvi/fvi-tty.md#color-and-depth) the
+  style's colors are written at, as it does for `printValue`, and `@none`
+  is no style: the string is printed plain.
+* **`style`** is a style record, as an entry of a
+  [palette](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes) is:
+  any of `bold` and `dim` (booleans), `color` (the foreground), and
+  `background`, with a color written in any of the
+  [forms a palette takes](../fvi/fvi-tty.md#palette-overrides).
+
+The two go together: a `color` which names a depth with no `style` is an
+error, and so is a `style` with no `color` key. With `color: @none`, a
+`style` is checked for being a record and otherwise not used. An empty
+record is the same as no options.
+
+The whole string is printed in the style: each line of it begins with the
+style's escape sequence and ends reset, with the newline between two lines
+written bare, so that the style never runs past a line's end or into what
+is printed next. Nothing else changes: nothing is added, the text is not
+wrapped or padded (there is no width), and an empty string prints nothing.
+A style which gives no property a value prints the string plain, with no
+escape sequence. As for `printValue`, nothing is taken from the stream or
+from `fvi`'s `--tty-` options.
+
+```
+$ fvi --no-read 'stdout.printStr("warning: ", { color: @ansi16, style: { bold: true, color: "red" } }); stdout.printStr("two\nlines\n", { color: @ansi16, style: { dim: true } })' | cat -v
+^[[1;31mwarning: ^[[0m^[[2mtwo^[[0m
+^[[2mlines^[[0m
+
+$ fvi --no-read 'stdout.printStr("x", { style: { bold: true } })'
+fvi: In method call `.printStr("x", { style: { bold: true } })`: Cannot use the print option `style` without `color`.
+```
+
+A key other than these two, a value of the wrong type, a symbol which names
+no depth, or a record which is not a well-formed style record is a
+[runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
+string is printed.
+

@@ -56,5 +56,6 @@ immutable value. The linter allows
   methods; and `docs/manual/runtime/`, on those of `iota` and `object`
   (`FabricObject`, with a subclass for each kind of object: `FabricFunction`
   and `FabricStream`), and on the print options (`PrintFormat`, with a
-  `PrintStyle` for the style options).
+  `PrintStyle` for the style options, and `PrintTextStyle` for
+  `printStr()`'s).
 * `@this/text-width`: the measure behind a string's `.displayWidth`.

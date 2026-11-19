@@ -130,7 +130,9 @@ order, each depending only on those before it:
   in a format given as data (a `PrintFormat`), styled if the format has a
   style (a `PrintStyle`, which carries the whole palette to style by); and
   `TextStreamPort`, a port for a vat's stream which writes text to a
-  function. This is what a library distribution ships.
+  function, styled where the program's options ask (`ValueFormatter` makes
+  that text too, for a string by a `PrintTextStyle`). This is what a library
+  distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). It also has the
   default palettes (`DefaultPalette`) and what `--tty-color-palette` gives

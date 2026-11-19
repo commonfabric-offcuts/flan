@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricInt, FabricIota, FabricObject, FabricStream,
-  FabricString, FabricSymbol, PrintFormat
+  FabricString, FabricSymbol, PrintFormat, PrintTextStyle
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
@@ -14,7 +14,8 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 const recording = () => {
   const calls  = [];
   const stream = new FabricStream('out', new FabricIota(-7n), {
-    printStr:   (text) => calls.push(['str', text]),
+    printStr:   (text, style) => calls.push(
+      (style === null) ? ['str', text] : ['str', text, style]),
     printValue: (value, format) => calls.push(['value', value, format])
   });
 
@@ -122,14 +123,44 @@ describe('FabricStream', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('`printValue` declares one optional argument', () => {
+  test('each method declares one optional argument', () => {
     const { stream } = recording();
 
     expect(stream._model_printValue).toHaveLength(1);
     expect(BaseFabricValue.optionalArgumentsOf(stream._model_printValue))
       .toBe(1);
+    expect(stream._model_printStr).toHaveLength(1);
     expect(BaseFabricValue.optionalArgumentsOf(stream._model_printStr))
-      .toBe(0);
+      .toBe(1);
+  });
+
+  test('`printStr` passes a style on, or `null` for none', () => {
+    const calls  = [];
+    const stream = new FabricStream('out', new FabricIota(-7n), {
+      printStr:   (text, style) => calls.push([text, style]),
+      printValue: () => null
+    });
+    const parse  = (text) => Fval1Parser.parseOne(text);
+
+    stream._model_printStr(new FabricString('a'));
+    stream._model_printStr(new FabricString('b'), parse('{}'));
+    stream._model_printStr(new FabricString('c'), parse('{ color: @none }'));
+    stream._model_printStr(new FabricString('d'),
+      parse('{ color: @rgb, style: { bold: true } }'));
+
+    expect(calls.slice(0, 3))
+      .toStrictEqual([['a', null], ['b', null], ['c', null]]);
+    expect(calls[3][0]).toBe('d');
+    expect(calls[3][1]).toBeInstanceOf(PrintTextStyle);
+    expect(calls[3][1].depth).toBe('rgb');
+    expect(calls[3][1].style.typeName).toBe('record');
+    expect(() => stream._model_printStr(new FabricString('e'),
+      new FabricInt(1n))).toThrow(
+      'Argument 2 of `.printStr()` must be a value of type `record`; got `int`.');
+    expect(() => stream._model_printStr(new FabricString('e'),
+      parse('{ color: @rgb }')))
+      .toThrow('Cannot use the print option `color` without `style`.');
+    expect(calls).toHaveLength(4);
   });
 
   test('a stream with no port cannot be printed to', () => {

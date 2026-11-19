@@ -6,7 +6,8 @@ import { ValueFormatter } from '#x/ValueFormatter';
 
 /**
  * A port for a `stream` value (see `FabricStream` and `Vat`) which writes
- * text to a function: what a program prints with `printStr()` as it is, and
+ * text to a function: what a program prints with `printStr()` as it is (or
+ * in the style its options ask for), and
  * each value printed with `printValue()` as its text in the format asked
  * for (plain, or styled if the program's options ask for a style), made
  * whole before any of it is written, and then a newline. This is the port
@@ -33,12 +34,14 @@ export class TextStreamPort {
   }
 
   /**
-   * Writes text as it is.
+   * Writes text as it is, or in a style.
    *
    * @param {string} text The text.
+   * @param {?import('@this/data-model').PrintTextStyle} [style] The style,
+   *   or `null` for plain text.
    */
-  printStr(text) {
-    this.#write(text);
+  printStr(text, style = null) {
+    this.#write(ValueFormatter.printedStringOf(text, style));
   }
 
   /**

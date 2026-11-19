@@ -5,7 +5,8 @@ import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
- * @typedef {{ printStr: (text: string) => void, printValue: (value:
+ * @typedef {{ printStr: (text: string, style:
+ * ?import('@this/data-model').PrintTextStyle) => void, printValue: (value:
  * BaseFabricValue, format: import('@this/data-model').PrintFormat) => void
  * }} StreamPort Where a stream's output goes: see `FabricStream`.
  */

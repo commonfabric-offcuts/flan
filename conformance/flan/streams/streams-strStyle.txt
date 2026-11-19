@@ -1,0 +1,294 @@
+#
+# The options of `printStr`: `color` (the depth) and `style` (a style
+# record, as a palette's entry is), which go together. The whole string is
+# written in the style, each line of it ending reset; nothing is added, and
+# there is no layout. Nothing is taken from where the output goes or from
+# `fvi`'s `--tty-` options.
+#
+
+#
+# With no options, with an empty record, and with `color: @none`, the text
+# is plain, whatever the `--tty-` options say.
+#
+
+$ fvi --no-read 'stdout.printStr("hello\n")' | quote
+"""
+hello
+"""
+--
+
+$ fvi --no-read 'stdout.printStr("hello\n", {})' | quote
+"""
+hello
+"""
+--
+
+$ fvi --no-read 'stdout.printStr("hello\n", { color: @none })' | quote
+"""
+hello
+"""
+--
+
+$ fvi --no-read 'stdout.printStr("hello\n", { color: @none, style: { bold: true } })' | quote
+"""
+hello
+"""
+--
+
+$ fvi --no-read --tty-color=on:ansi16 'stdout.printStr("hello\n")' | quote
+"""
+hello
+"""
+--
+
+#
+# Each property of a style, and all of them.
+#
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { bold: true } })' | quote
+"\e[1mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { dim: true } })' | quote
+"\e[2mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { color: "red" } })' | quote
+"\e[31mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { background: "white" } })' | quote
+"\e[47mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { bold: true, dim: true, color: "brightBlue", background: "black" } })' | quote
+"\e[1;2;94;40mx\e[0m"
+--
+
+#
+# Each depth, and each form of a color.
+#
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { color: "#c00" } })' | quote
+"\e[31mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @xterm256, style: { color: "#c00" } })' | quote
+"\e[38;5;160mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @rgb, style: { color: "#c00" } })' | quote
+"\e[38;2;204;0;0mx\e[0m"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @rgb, style: { color: "xterm28", background: { ansi16: "white", rgb: "#eee" } } })' | quote
+"\e[38;2;0;135;0;48;2;238;238;238mx\e[0m"
+--
+
+$ fvi --no-read --tty-color=off 'stdout.printStr("x", { color: @ansi16, style: { color: "red" } })' | quote
+"\e[31mx\e[0m"
+--
+
+#
+# A string of several lines: the style ends before each newline and begins
+# again after it, and an empty line is just its newline. Nothing is added
+# at the end, and nothing is wrapped or padded, whatever the length.
+#
+
+$ fvi --no-read 'stdout.printStr("one\ntwo\n", { color: @ansi16, style: { color: "red" } })' | quote
+"""
+\e[31mone\e[0m
+\e[31mtwo\e[0m
+"""
+--
+
+$ fvi --no-read 'stdout.printStr("one\n\nthree", { color: @ansi16, style: { background: "white" } })' | quote
+"""
+\e[47mone\e[0m
+
+\e[47mthree\e[0m
+-"""
+--
+
+$ fvi --no-read 'stdout.printStr("\n\n", { color: @ansi16, style: { bold: true } })' | quote
+"""
+
+
+"""
+--
+
+$ fvi --no-read --tty-width=50 'stdout.printStr("0123456789012345678901234567890123456789012345678901234567890123456789", { color: @ansi16, style: { background: "white" } })' | quote
+"""
+\e[47m\
+0123456789012345678901234567890123456789012345678901234567890123456789\e[0m
+-"""
+--
+
+$ fvi --no-read 'stdout.printStr("a\tb \u{3042}\u{1f600}", { color: @ansi16, style: { bold: true } })' | quote
+"\e[1ma\tb あ😀\e[0m"
+--
+
+#
+# A style which gives nothing is plain text, and an empty string is nothing
+# at all.
+#
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: {} })' | quote
+"x"
+--
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { color: null, bold: null } })' | quote
+"x"
+--
+
+$ fvi --no-read 'stdout.printStr("", { color: @ansi16, style: { bold: true } })' | quote
+""
+--
+
+#
+# Both streams, and among results and printed values: each is styled by its
+# own options, and each ends reset.
+#
+
+$ fvi --no-read 'stderr.printStr("warning\n", { color: @ansi16, style: { color: "yellow" } })' 2>&1 | quote
+"""
+\e[33mwarning\e[0m
+"""
+--
+
+$ fvi --no-read --write-format=compact --tty-color=on:ansi16 'stdout.printStr("note: ", { color: @ansi16, style: { dim: true } }); stdout.printStr("plain\n"); "result"; stdout.printValue("printed", { layout: @compact, color: @ansi16, palette: { string: { color: "red" } } })' | quote
+"""
+\e[2mnote: \e[0mplain
+\e[32m"result"\e[0m
+\e[31m"printed"\e[0m
+"""
+--
+
+#
+# Errors. `color` and `style` go together.
+#
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16 })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16 })`: Cannot use the print option `color` without `style`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { style: { bold: true } })'
+--
+stderr:
+fvi: In method call `.printStr("x", { style: { bold: true } })`: Cannot use the print option `style` without `color`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", "bold")'
+--
+stderr:
+fvi: In method call `.printStr("x", "bold")`: Argument 2 of `.printStr()` must be a value of type `record`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { florp: 1 })'
+--
+stderr:
+fvi: In method call `.printStr("x", { florp: 1 })`: Unknown print option: `florp`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { width: 80 })'
+--
+stderr:
+fvi: In method call `.printStr("x", { width: 80 })`: Unknown print option: `width`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, palette: {} })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, palette: {} })`: Unknown print option: `palette`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: "ansi16", style: {} })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: "ansi16", style: {} })`: Print option `color` must be a value of type `symbol`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: null, style: {} })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: null, style: {} })`: Print option `color` must be a value of type `symbol`; got `null`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @auto, style: {} })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @auto, style: {} })`: Unknown print color: `auto`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: "bold" })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, style: "bold" })`: Print option `style` must be a value of type `record`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: null })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, style: null })`: Print option `style` must be a value of type `record`; got `null`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { florp: 1 } })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, style: { florp: 1 } })`: Print option `style` must be a style record: `style` has unrecognized option `florp`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { bold: "yes" } })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, style: { bold: "yes" } })`: Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { color: "reddish" } })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, style: { color: "reddish" } })`: Print option `style` must be a style record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { color: "#12" } })'
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @ansi16, style: { color: "#12" } })`: Print option `style` must be a style record: Invalid color: `"#12"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+
+#
+# Options which are refused print nothing, and a string with an unpaired
+# surrogate is refused with or without a style.
+#
+
+$ fvi --no-read 'stdout.printStr("before\n"); stdout.printStr("x", { color: @florp, style: {} }); stdout.printStr("after\n")'
+before
+--
+stderr:
+fvi: In method call `.printStr("x", { color: @florp, style: {} })`: Unknown print color: `florp`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("a\u{d800}b", { color: @ansi16, style: { bold: true } })'
+--
+stderr:
+fvi: In method call `.printStr("a\u{d800}b", { color: @ansi16, style: { bold: true } })`: Cannot print a string with an unpaired surrogate.
+--
+exit 1
