@@ -189,20 +189,16 @@ export class PrintFormat {
    * no `format`, the format is `debug`; with no `layout`, the layout is the
    * indented one (and `fvj1` has none); with no `prefixed`, there is no
    * prefix; with no `width`, or with `width: @none`, the text is not laid
-   * out; and with no `color`, or with `color: @none`, the output is plain.
-   * `color` and `palette` go together: a `color` which is a depth needs the
-   * `palette` to style by, since there is no default one, and a `palette`
-   * with no `color` key at all is an error (with `color: @none` it is
-   * checked for its type and not used). What these values name (a depth, a
-   * well-formed palette, a width in range) is checked where the value is
-   * rendered: see {@link PrintStyle}.
+   * out; and with no `palette`, the output is plain. With a `palette`, the
+   * output is styled by it. What these values name (a well-formed palette,
+   * a width in range) is checked where the value is rendered: see
+   * {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @returns {PrintFormat} The format.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
    *   not an option, an option of the wrong type, a name which is not a
-   *   format or a layout, an option the format does not take, a `palette`
-   *   with no `color`, or a depth with no `palette`.
+   *   format or a layout, or an option the format does not take.
    */
   static fromOptions(options) {
     BaseFabricValue.mustBeValue(options);
@@ -215,9 +211,7 @@ export class PrintFormat {
     let layout   = null;
     let prefixed = false;
 
-    // The style options, as given: `undefined` for a key the record lacks.
-    /** @type {string|null|undefined} */
-    let depth;
+    // As given: `undefined` for a key the record lacks.
     /** @type {BaseFabricValue|undefined} */
     let palette;
     /** @type {number|undefined} */
@@ -258,13 +252,6 @@ export class PrintFormat {
           break;
         }
 
-        case PrintStyle.KEY_COLOR: {
-          const name = PrintFormat.symbolOption(key, value);
-
-          depth = (name === PrintStyle.NO_COLOR_NAME) ? null : name;
-          break;
-        }
-
         case PrintStyle.KEY_PALETTE: {
           if (value.typeName !== 'record') {
             throw FabrivalRuntimeError.printOptionType(
@@ -286,21 +273,6 @@ export class PrintFormat {
       }
     }
 
-    if (depth === undefined) {
-      // A palette says what the color is done by, so that one with no
-      // `color` at all is a mistake, which we report (where `color: @none`
-      // is a program saying that this time there is none).
-      if (palette !== undefined) {
-        throw FabrivalRuntimeError.printOptionNeedsOption(
-          PrintStyle.KEY_PALETTE, PrintStyle.KEY_COLOR);
-      }
-    } else if ((depth !== null) && (palette === undefined)) {
-      // There is no palette but the one the program gives, so a depth with
-      // none has nothing to color by.
-      throw FabrivalRuntimeError.printOptionNeedsOption(
-        PrintStyle.KEY_COLOR, PrintStyle.KEY_PALETTE);
-    }
-
     if ((format === PrintFormat.FVJ1) && (layout !== null)) {
       throw FabrivalRuntimeError.printOptionNotForFormat(
         PrintFormat.KEY_LAYOUT, format);
@@ -311,9 +283,9 @@ export class PrintFormat {
 
     const indented = (format !== PrintFormat.FVJ1)
       && (layout !== PrintFormat.COMPACT);
-    const style    = ((depth === undefined) || (depth === null))
+    const style    = (palette === undefined)
       ? null
-      : new PrintStyle(depth, /** @type {BaseFabricValue} */ (palette));
+      : new PrintStyle(palette);
 
     return new PrintFormat(format, indented, prefixed, style, width);
   }

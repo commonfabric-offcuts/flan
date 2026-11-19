@@ -187,7 +187,8 @@ describe('Palette', () => {
 
     bad('[1]', '`palette` must be of type `record`.');
     bad('{ florp: {} }', 'Unknown span kind: `florp`.');
-    bad('{ key: { background: 1.5 } }', 'Invalid color: a value of type `float` is not a color.');
+    bad('{ key: { background: 1.5 } }', 'Invalid color: must be one color, as a string; got a value of type `float`.');
+    bad('{ key: { color: { ansi16: "red" } } }', 'Invalid color: must be one color, as a string; got a value of type `record`.');
     bad('{ key: 1 }', '`style` must be of type `record` or `null`.');
     bad('{ key: { bold: 1 } }', '`bold` must be of type `boolean` or `null`.');
     bad('{ key: { dim: "yes" } }', '`dim` must be of type `boolean` or `null`.');
@@ -200,7 +201,7 @@ describe('Palette', () => {
       '{}',
       '{ default: {} }',
       '{ default: { background: "white" }, key: { bold: true, color: "red" } }',
-      '{ string: { color: { ansi16: "blue", rgb: "#5454b4" }, dim: null }, '
+      '{ string: { color: "#5454b4", background: "xterm28", dim: null }, '
         + 'border: {}, int: null }'
     ];
 

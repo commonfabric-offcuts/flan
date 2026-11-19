@@ -144,23 +144,20 @@ describe('FabricStream', () => {
 
     stream._model_printStr(new FabricString('a'));
     stream._model_printStr(new FabricString('b'), parse('{}'));
-    stream._model_printStr(new FabricString('c'), parse('{ color: @none }'));
-    stream._model_printStr(new FabricString('d'),
-      parse('{ color: @rgb, style: { bold: true } }'));
+    stream._model_printStr(new FabricString('c'),
+      parse('{ style: { bold: true } }'));
 
-    expect(calls.slice(0, 3))
-      .toStrictEqual([['a', null], ['b', null], ['c', null]]);
-    expect(calls[3][0]).toBe('d');
-    expect(calls[3][1]).toBeInstanceOf(PrintTextStyle);
-    expect(calls[3][1].depth).toBe('rgb');
-    expect(calls[3][1].style.typeName).toBe('record');
+    expect(calls.slice(0, 2)).toStrictEqual([['a', null], ['b', null]]);
+    expect(calls[2][0]).toBe('c');
+    expect(calls[2][1]).toBeInstanceOf(PrintTextStyle);
+    expect(calls[2][1].style.typeName).toBe('record');
     expect(() => stream._model_printStr(new FabricString('e'),
       new FabricInt(1n))).toThrow(
       'Argument 2 of `.printStr()` must be a value of type `record`; got `int`.');
     expect(() => stream._model_printStr(new FabricString('e'),
       parse('{ color: @rgb }')))
-      .toThrow('Cannot use the print option `color` without `style`.');
-    expect(calls).toHaveLength(4);
+      .toThrow('Unknown print option: `color`.');
+    expect(calls).toHaveLength(3);
   });
 
   test('a stream with no port cannot be printed to', () => {

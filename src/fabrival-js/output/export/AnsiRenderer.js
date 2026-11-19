@@ -1,18 +1,18 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { AnsiRendering } from '#p/AnsiRendering';
-import { Color } from '#x/Color';
 import { Palette } from '#x/Palette';
 import { Span } from '#x/Span';
 import { SpanKind } from '#x/SpanKind';
 import { Style } from '#x/Style';
 
 /**
- * Renderer of spans to text with ANSI SGR styling, at one of three color
- * depths, by the rules the manual's `fvi/fvi-tty.md` states: a styled span
- * begins with one SGR sequence (attributes, then foreground, then background)
- * and ends with the reset sequence; an unstyled span is its text alone; a span
- * which is a newline is always its text alone; spans are never merged. When the
+ * Renderer of spans to text with ANSI SGR styling, by the rules the manual's
+ * `fvi/fvi-tty.md` states: a styled span begins with one SGR sequence
+ * (attributes, then foreground, then background, each color written in its
+ * own form) and ends with the reset sequence; an unstyled span is its text
+ * alone; a span which is a newline is always its text alone; spans are never
+ * merged. When the
  * palette gives {@link SpanKind.RIGHT_MARGIN} a background, each line is padded
  * with spaces through the output width, as a span of that kind. When the
  * palette names {@link SpanKind.BORDER}, the rendering is surrounded by a
@@ -34,9 +34,6 @@ import { Style } from '#x/Style';
  * palette may not name {@link SpanKind.BORDER}.
  */
 export class AnsiRenderer {
-  /** @type {string} The depth, one of {@link AnsiRenderer.DEPTHS}. */
-  #depth;
-
   /** @type {Palette} The palette. */
   #palette;
 
@@ -49,7 +46,6 @@ export class AnsiRenderer {
   /**
    * Constructs an instance.
    *
-   * @param {string} depth The depth, one of {@link AnsiRenderer.DEPTHS}.
    * @param {Palette} palette The palette.
    * @param {object} [options] Options: `width`, the output width in columns,
    *   an integer from {@link AnsiRenderer.MIN_WIDTH} through
@@ -59,10 +55,8 @@ export class AnsiRenderer {
    *   described, or if the width is unlimited and the palette names
    *   {@link SpanKind.BORDER}.
    */
-  constructor(depth, palette, options = {}) {
-    if (!AnsiRenderer.DEPTHS.includes(depth)) {
-      throw FabrivalArgumentError.unknownColorDepth(depth);
-    } else if (!(palette instanceof Palette)) {
+  constructor(palette, options = {}) {
+    if (!(palette instanceof Palette)) {
       throw FabrivalArgumentError.mustBe('palette', 'Palette');
     } else if ((options === null) || (typeof options !== 'object')) {
       throw FabrivalArgumentError.mustBe('options', 'object');
@@ -84,7 +78,6 @@ export class AnsiRenderer {
       throw FabrivalArgumentError.borderNeedsWidth();
     }
 
-    this.#depth   = depth;
     this.#palette = palette;
     this.#width   = width;
     Object.freeze(this);
@@ -93,11 +86,6 @@ export class AnsiRenderer {
   //
   // Instance members
   //
-
-  /** @returns {string} The depth. */
-  get depth() {
-    return this.#depth;
-  }
 
   /** @returns {Palette} The palette. */
   get palette() {
@@ -141,8 +129,7 @@ export class AnsiRenderer {
   }
 
   /**
-   * Makes the SGR sequence which begins a span of the given style, at this
-   * instance's depth.
+   * Makes the SGR sequence which begins a span of the given style.
    *
    * @param {Style} style The style.
    * @returns {string} The sequence.
@@ -163,59 +150,19 @@ export class AnsiRenderer {
     }
 
     if (style.color !== null) {
-      params.push(...this.#colorParams(style.color, true));
+      params.push(...style.color.sgrParams(true));
     }
 
     if (style.background !== null) {
-      params.push(...this.#colorParams(style.background, false));
+      params.push(...style.background.sgrParams(false));
     }
 
     return `${AnsiRenderer.#CSI}${params.join(';')}m`;
   }
 
-  /**
-   * Makes the SGR parameters for a color at this instance's depth, as a
-   * foreground or as a background.
-   *
-   * @param {Color} color The color.
-   * @param {boolean} foreground Whether it is the foreground (else the
-   *   background).
-   * @returns {Array<number>} The parameters.
-   */
-  #colorParams(color, foreground) {
-    switch (this.#depth) {
-      case AnsiRenderer.DEPTH_ANSI16: {
-        return [foreground ? color.codeAnsi16 : color.backgroundCodeAnsi16];
-      }
-
-      case AnsiRenderer.DEPTH_XTERM256: {
-        return [foreground ? 38 : 48, 5, color.index];
-      }
-
-      default: {
-        return [foreground ? 38 : 48, 2, ...color.rgbComponents];
-      }
-    }
-  }
-
   //
   // Static members
   //
-
-  /** @type {string} Depth name: the sixteen standard colors. */
-  static DEPTH_ANSI16 = 'ansi16';
-
-  /** @type {string} Depth name: the 256-color palette. */
-  static DEPTH_XTERM256 = 'xterm256';
-
-  /** @type {string} Depth name: 24-bit RGB. */
-  static DEPTH_RGB = 'rgb';
-
-  /** @type {ReadonlyArray<string>} All the depth names. */
-  static DEPTHS = Object.freeze([
-    AnsiRenderer.DEPTH_ANSI16, AnsiRenderer.DEPTH_XTERM256,
-    AnsiRenderer.DEPTH_RGB
-  ]);
 
   /** @type {number} The output width when none is given. */
   static DEFAULT_WIDTH = 80;

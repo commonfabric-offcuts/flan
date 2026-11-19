@@ -64,9 +64,9 @@ order, each depending only on those before it:
   `TextSink` (plain text) and `SpanSink` (`Span`s, each a `SpanKind` plus
   text) behind it, and the sinks that pass the text on as it is made,
   `TextPassSink` (plain) and `AnsiPassSink` (rendered); `AnsiRenderer`, which
-  colors spans with ANSI SGR sequences at a depth of `ansi16`, `xterm256`, or
-  `rgb` through a `Palette` of `Style`s (`Color` plus bold or dim), as the
-  manual's `fvi/fvi-tty.md` specifies.
+  colors spans with ANSI SGR sequences through a `Palette` of `Style`s
+  (`Color`, each exactly one color written in its own form, plus bold or
+  dim), as the manual's `fvi/fvi-tty.md` specifies.
 * `codec-fval1/` (`@this/codec-fval1`): FVAL1, the strict interchange syntax.
   `Fval1Parser` reads it (a `BaseValueParser` adding the document level and
   throwing a syntax error for any tag outside the tag syntax, quoted tags

@@ -93,7 +93,7 @@ describe('PrintFormat', () => {
   });
 
   test('holds a style, or none', () => {
-    const style = new PrintStyle('rgb', Fval1Parser.parseOne('{}'));
+    const style = new PrintStyle(Fval1Parser.parseOne('{}'));
 
     expect(new PrintFormat('fval1', true, false).style).toBeNull();
     expect(new PrintFormat('fval1', true, false, null).style).toBeNull();
@@ -120,26 +120,24 @@ describe('PrintFormat', () => {
   });
 
   test.each`
-    text                                                  | depth         | width
-    ${'{ color: @ansi16, palette: {} }'}                  | ${'ansi16'}   | ${Infinity}
-    ${'{ color: @xterm256, palette: {} }'}                | ${'xterm256'} | ${Infinity}
-    ${'{ color: @rgb, palette: {}, width: 80 }'}          | ${'rgb'}      | ${80}
-    ${'{ color: @rgb, palette: {}, width: @none }'}       | ${'rgb'}      | ${Infinity}
-    ${'{ width: 50, palette: {}, color: @rgb }'}          | ${'rgb'}      | ${50}
-    ${'{ color: @florp, palette: { x: 1 }, width: 3 }'}   | ${'florp'}    | ${3}
-    ${'{ color: @rgb, palette: {}, width: -1 }'}          | ${'rgb'}      | ${-1}
-  `('reads the style options $text', ({ text, depth, width }) => {
+    text                                          | width
+    ${'{ palette: {} }'}                          | ${Infinity}
+    ${'{ palette: {}, width: 80 }'}               | ${80}
+    ${'{ palette: {}, width: @none }'}            | ${Infinity}
+    ${'{ width: 50, palette: {} }'}               | ${50}
+    ${'{ palette: { x: 1 }, width: 3 }'}          | ${3}
+    ${'{ palette: {}, width: -1 }'}               | ${-1}
+  `('reads the style options $text', ({ text, width }) => {
     const format = from(text);
     const style  = styleFrom(text);
 
-    expect(style.depth).toBe(depth);
     expect(style.palette.typeName).toBe('record');
     expect(format.width).toBe(width);
   });
 
   test('reads the palette option as the record it is', () => {
     const style = styleFrom(
-      '{ color: @rgb, palette: { string: { color: "red" } } }');
+      '{ palette: { string: { color: "red" } } }');
     const palette = /** @type {FabricRecord} */ (style.palette);
 
     expect(palette.getElseNull('string')?.typeName).toBe('record');
@@ -150,10 +148,7 @@ describe('PrintFormat', () => {
     ${'{ width: 80 }'}                            | ${80}
     ${'{ width: @none }'}                         | ${Infinity}
     ${'{ format: @json, width: 50 }'}             | ${50}
-    ${'{ color: @none, width: 80 }'}               | ${80}
-    ${'{ color: @none, palette: {}, width: 3 }'}   | ${3}
-    ${'{ color: @none }'}                          | ${Infinity}
-    ${'{ color: @none, palette: { florp: 1 } }'}   | ${Infinity}
+    ${'{}'}                                       | ${Infinity}
   `('reads $text as no style, at its width', ({ text, width }) => {
     expect(from(text).style).toBeNull();
     expect(from(text).width).toBe(width);
@@ -168,23 +163,19 @@ describe('PrintFormat', () => {
 
   test.each`
     text                                         | message
-    ${'{ palette: {} }'}                         | ${'Cannot use the print option `palette` without `color`.'}
-    ${'{ width: 80, palette: {} }'}              | ${'Cannot use the print option `palette` without `color`.'}
-    ${'{ color: @rgb }'}                         | ${'Cannot use the print option `color` without `palette`.'}
-    ${'{ color: @rgb, width: 80 }'}              | ${'Cannot use the print option `color` without `palette`.'}
-    ${'{ color: "rgb", palette: {} }'}           | ${'Print option `color` must be a value of type `symbol`; got `string`.'}
-    ${'{ color: true }'}                         | ${'Print option `color` must be a value of type `symbol`; got `boolean`.'}
-    ${'{ color: null }'}                         | ${'Print option `color` must be a value of type `symbol`; got `null`.'}
-    ${'{ color: @rgb, palette: [] }'}            | ${'Print option `palette` must be a value of type `record`; got `array`.'}
-    ${'{ color: @rgb, palette: null }'}          | ${'Print option `palette` must be a value of type `record`; got `null`.'}
-    ${'{ color: @none, palette: 1 }'}             | ${'Print option `palette` must be a value of type `record`; got `int`.'}
+    ${'{ color: @rgb, palette: {} }'}            | ${'Unknown print option: `color`.'}
+    ${'{ color: @none }'}                        | ${'Unknown print option: `color`.'}
+    ${'{ color: @rgb }'}                         | ${'Unknown print option: `color`.'}
+    ${'{ palette: [] }'}                         | ${'Print option `palette` must be a value of type `record`; got `array`.'}
+    ${'{ palette: null }'}                       | ${'Print option `palette` must be a value of type `record`; got `null`.'}
+    ${'{ palette: 1 }'}                          | ${'Print option `palette` must be a value of type `record`; got `int`.'}
     ${'{ width: "80" }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
     ${'{ width: 80. }'}                          | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
     ${'{ width: null }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
     ${'{ width: @wide }'}                        | ${'Unknown print width: `wide`.'}
-    ${'{ color: @rgb, palette: {}, width: @wide }'} | ${'Unknown print width: `wide`.'}
-    ${'{ color: @rgb, palette: {}, colorMode: @dark }'} | ${'Unknown print option: `colorMode`.'}
-    ${'{ color: @rgb, colorPalette: {} }'}       | ${'Unknown print option: `colorPalette`.'}
+    ${'{ palette: {}, width: @wide }'}           | ${'Unknown print width: `wide`.'}
+    ${'{ palette: {}, colorMode: @dark }'}       | ${'Unknown print option: `colorMode`.'}
+    ${'{ colorPalette: {} }'}                    | ${'Unknown print option: `colorPalette`.'}
   `('refuses the style options $text', ({ text, message }) => {
     expect(() => from(text)).toThrow(FabrivalRuntimeError);
     expect(() => from(text)).toThrow(message);

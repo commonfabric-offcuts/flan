@@ -1,6 +1,6 @@
 import {
-  Fabrival, FabrivalArgumentError, FabrivalRuntimeError, Fval1Parser,
-  Fval1Stringifier, Palette
+  Color, Fabrival, FabrivalArgumentError, FabrivalRuntimeError, Fval1Parser,
+  Fval1Stringifier, Palette, PrintFormat
 } from '@this/fabrival';
 import { DefaultPalette, PaletteOverride } from '@this/fvi';
 
@@ -184,20 +184,49 @@ describe('TtyOptions', () => {
         '{format:@fval1,layout:@compact,prefixed:false,width:72}');
     });
 
-    test('gives, for color, the depth and the whole palette of the mode', () => {
+    test('gives, for color, the whole palette of the mode, resolved for the depth', () => {
       const light = new TtyOptions({ color: 'rgb', colorMode: 'light' })
         .printOptions(WriteFormat.DEFAULT, facts(false));
       const dark  = new TtyOptions({ color: 'ansi16', colorMode: 'dark' })
         .printOptions(WriteFormat.DEFAULT, facts(false));
 
-      expect(member(light, 'color').string).toBe('rgb');
-      expect(member(dark, 'color').string).toBe('ansi16');
-      expect(member(light, 'palette').equals(DefaultPalette.LIGHT.toValue()))
-        .toBe(true);
-      expect(member(dark, 'palette').equals(DefaultPalette.DARK.toValue()))
-        .toBe(true);
+      expect(member(light, 'color')).toBeNull();
+      expect(member(dark, 'color')).toBeNull();
+      expect(member(light, 'palette')
+        .equals(DefaultPalette.forMode('light', 'rgb').toValue())).toBe(true);
+      expect(member(dark, 'palette')
+        .equals(DefaultPalette.forMode('dark', 'ansi16').toValue())).toBe(true);
       expect(Palette.fromValue(member(light, 'palette')).toValue()
         .equals(member(light, 'palette'))).toBe(true);
+    });
+
+    test.each(['ansi16', 'xterm256', 'rgb'])('gives a palette whose every color is one color, of the form of depth %s', (depth) => {
+      const overrides = PaletteOverride.fromValue(Fval1Parser.parseOne(
+        '{ string: { color: { ansi16: "red", rgb: "#ee4444" } }, '
+        + 'rightMargin: { background: "xterm28" } }'));
+      const record  = new TtyOptions({
+        color: depth, colorMode: 'dark', paletteOverrides: overrides
+      }).printOptions(WriteFormat.DEFAULT, facts(false));
+      const palette = member(record, 'palette');
+      const colors  = [];
+
+      for (const [kind_unused, style] of palette.entries()) {
+        for (const key of ['color', 'background']) {
+          const color = style.getElseNull(key);
+
+          if (color !== null) {
+            colors.push(color);
+          }
+        }
+      }
+
+      expect(colors.length).toBeGreaterThan(10);
+      expect(colors.every((color) => color.typeName === 'string')).toBe(true);
+      expect(colors.every((color) => Color.fromValue(color).form === depth))
+        .toBe(true);
+      // And it is the record a program gives `printValue()`.
+      expect(PrintFormat.fromOptions(record).style?.palette.equals(palette))
+        .toBe(true);
     });
 
     test('lays the overrides of the mode over its default palette', () => {
@@ -209,12 +238,13 @@ describe('TtyOptions', () => {
       });
       const palette = member(
         options.printOptions(WriteFormat.DEFAULT, facts(false)), 'palette');
-      const want    = DefaultPalette.LIGHT
-        .withOverrides(/** @type {Palette} */ (overrides.light));
+      const base    = DefaultPalette.forMode('light', 'ansi16');
+      const want    = base.withOverrides(
+        /** @type {Palette} */ (overrides.forMode('light', 'ansi16')));
 
       expect(palette.equals(want.toValue())).toBe(true);
       expect(member(palette, 'string')).toBeNull();
-      expect(palette.equals(DefaultPalette.LIGHT.toValue())).toBe(false);
+      expect(palette.equals(base.toValue())).toBe(false);
     });
 
     test('judges mode `auto` by the terminal\'s background, asked for only when coloring a terminal', () => {
@@ -232,16 +262,16 @@ describe('TtyOptions', () => {
       };
 
       expect(paletteOf(asking(true, { r: 0, g: 0, b: 0 }))
-        .equals(DefaultPalette.DARK.toValue())).toBe(true);
+        .equals(DefaultPalette.forMode('dark', 'ansi16').toValue())).toBe(true);
       expect(paletteOf(asking(true, { r: 255, g: 255, b: 255 }))
-        .equals(DefaultPalette.LIGHT.toValue())).toBe(true);
+        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
       expect(paletteOf(asking(true, null))
-        .equals(DefaultPalette.LIGHT.toValue())).toBe(true);
+        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
       expect(asked).toBe(3);
 
       // Not a terminal: nothing to ask. And no color: no palette to pick.
       expect(paletteOf(asking(false, { r: 0, g: 0, b: 0 }))
-        .equals(DefaultPalette.LIGHT.toValue())).toBe(true);
+        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
       new TtyOptions({ color: 'none' })
         .printOptions(WriteFormat.DEFAULT, asking(true, null));
       new TtyOptions({ color: 'ansi16', colorMode: 'dark' })
@@ -287,7 +317,7 @@ describe('TtyOptions', () => {
       expect(options.color).toBe('xterm256');
       expect(options.colorMode).toBe('dark');
       expect(options.width).toBe(120);
-      expect(options.paletteOverrides?.light?.has('int')).toBe(true);
+      expect(options.paletteOverrides?.hasForMode('light', 'int')).toBe(true);
     });
 
     test('reads the detecting and the "none" values', () => {

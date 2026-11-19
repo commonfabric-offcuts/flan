@@ -11,11 +11,15 @@ what a renderer styles by. Two sinks pass the text on to a function, in
 batches, as it is made, rather than collect it: `TextPassSink`, plain, and
 `AnsiPassSink`, rendered a line at a time by the same rendering
 `AnsiRenderer.render()` makes whole.
-`AnsiRenderer` renders spans with ANSI SGR color at a depth of `ansi16`,
-`xterm256`, or `rgb`, through a `Palette` of `Style`s (bold, dim, a `Color`,
-and a background `Color`), as the manual's `fvi/fvi-tty.md` specifies. There is no
-built-in palette here: `fvi` supplies its defaults (`@this/fvi`'s
-`DefaultPalette`) and any override.
+`AnsiRenderer` renders spans with ANSI SGR color through a `Palette` of
+`Style`s (bold, dim, a `Color`, and a background `Color`), as the manual's
+`fvi/fvi-tty.md` specifies. A `Color` is exactly one color, in one of three
+forms (a standard color's name, a 256-color index, an RGB value), and is
+written in that form: nothing here has a color depth or derives one color
+from another. There is no built-in palette either. `fvi` supplies its
+defaults (`@this/fvi`'s `DefaultPalette`) and any override, and resolves
+their colors, which may be given per depth, to the one color each is at the
+depth it colors at (`@this/fvi`'s `DepthColor`).
 
 ## References
 
@@ -25,11 +29,5 @@ built-in palette here: `fvi` supplies its defaults (`@this/fvi`'s
   color codes.
 * ISO/IEC 8613-6 (ITU-T T.416): the `38;2` and `48;2` direct-color and the
   `38;5` and `48;5` indexed-color parameter forms.
-* xterm's 256-color extension (`256colres.pl`) and its `ctlseqs` document: the
-  indexed color table.
+* xterm's `ctlseqs` document: the indexed colors.
 * CSS Color (`#rgb` and `#rrggbb`): the RGB forms palettes accept.
-* substack's [`node-x256`](https://github.com/substack/node-x256) (MIT) and
-  Martin Garcia's [`python-x256`](https://github.com/magarcia/python-x256)
-  (MIT): representative implementations of the nearest-indexed-color search
-  by Euclidean distance over the xterm table, the approach `Color` takes (they
-  let a later equal match win; the manual's rule here is the lowest index).

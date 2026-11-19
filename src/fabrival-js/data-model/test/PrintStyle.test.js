@@ -5,34 +5,29 @@ import { FabrivalArgumentError } from '@this/error';
 describe('PrintStyle', () => {
   const palette = Fval1Parser.parseOne('{ string: { color: "red" } }');
 
-  test('holds a depth and a palette', () => {
-    const style = new PrintStyle('rgb', palette);
+  test('holds a palette', () => {
+    const style = new PrintStyle(palette);
 
-    expect(style.depth).toBe('rgb');
     expect(style.palette).toBe(palette);
     expect(Object.isFrozen(style)).toBe(true);
   });
 
-  test('leaves what the values mean to whatever renders by it', () => {
-    const odd   = Fval1Parser.parseOne('{ florp: 1 }');
-    const style = new PrintStyle('florp', odd);
+  test('leaves what the palette means to whatever renders by it', () => {
+    const odd = Fval1Parser.parseOne('{ florp: 1 }');
 
-    expect(style.depth).toBe('florp');
-    expect(style.palette).toBe(odd);
+    expect(new PrintStyle(odd).palette).toBe(odd);
   });
 
-  test('names its option keys', () => {
-    expect([PrintStyle.KEY_COLOR, PrintStyle.KEY_PALETTE])
-      .toStrictEqual(['color', 'palette']);
-    expect(PrintStyle.NO_COLOR_NAME).toBe('none');
+  test('names its option key', () => {
+    expect(PrintStyle.KEY_PALETTE).toBe('palette');
   });
 
   test('checks its arguments', () => {
     const array = Fval1Parser.parseOne('[1]');
 
-    expect(() => new PrintStyle(1, palette)).toThrow(FabrivalArgumentError);
-    expect(() => new PrintStyle('rgb', array)).toThrow(FabrivalArgumentError);
-    expect(() => new PrintStyle('rgb', null)).toThrow(FabrivalArgumentError);
-    expect(() => new PrintStyle('rgb', {})).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle(array)).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle(null)).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle({})).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle('rgb')).toThrow(FabrivalArgumentError);
   });
 });

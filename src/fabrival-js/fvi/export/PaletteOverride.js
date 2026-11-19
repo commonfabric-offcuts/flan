@@ -2,6 +2,8 @@ import {
   BaseFabricValue, FabrivalArgumentError, Palette
 } from '@this/fabrival';
 
+import { DepthColor } from '#x/DepthColor';
+
 /**
  * What the `paletteOverrides` of a `--tty` option give: a palette override
  * for each color mode. Their record is either a palette record, which
@@ -10,26 +12,39 @@ import {
  * overrides each mode's palette with the one under its key and leaves a mode
  * with no key unchanged. The two forms are told apart by the keys: a
  * non-empty record whose keys are all among `light` and `dark` is a per-mode
- * record; any other record is a palette.
+ * record; any other record is a palette. A palette here is `fvi`'s own kind,
+ * whose colors may each be given per depth ({@link DepthColor});
+ * {@link #forMode} resolves them for the depth in force.
  */
 export class PaletteOverride {
-  /** @type {?Palette} The override for `light`, or `null` for none. */
+  /**
+   * @type {?BaseFabricValue} The override for `light`, a palette record, or
+   * `null` for none.
+   */
   #light;
 
-  /** @type {?Palette} The override for `dark`, or `null` for none. */
+  /**
+   * @type {?BaseFabricValue} The override for `dark`, a palette record, or
+   * `null` for none.
+   */
   #dark;
 
   /**
    * Constructs an instance.
    *
-   * @param {?Palette} light The override for `light`, or `null` for none.
-   * @param {?Palette} dark The override for `dark`, or `null` for none.
+   * @param {?BaseFabricValue} light The override for `light`, a palette
+   *   record, or `null` for none.
+   * @param {?BaseFabricValue} dark The override for `dark`, likewise.
+   * @throws {FabrivalArgumentError} Thrown if either is not a well-formed
+   *   palette record.
    */
   constructor(light, dark) {
-    if ((light !== null) && !(light instanceof Palette)) {
-      throw FabrivalArgumentError.mustBeOneOf('light', ['Palette', 'null']);
-    } else if ((dark !== null) && !(dark instanceof Palette)) {
-      throw FabrivalArgumentError.mustBeOneOf('dark', ['Palette', 'null']);
+    // Each is read once here as the palette it is at some depth, which
+    // finds whatever is wrong with it at any.
+    for (const record of [light, dark]) {
+      if (record !== null) {
+        PaletteOverride.#paletteOf(record, DepthColor.DEPTH_RGB);
+      }
     }
 
     this.#light = light;
@@ -41,23 +56,42 @@ export class PaletteOverride {
   // Instance members
   //
 
-  /** @returns {?Palette} The override for `dark`, or `null` for none. */
-  get dark() {
-    return this.#dark;
-  }
+  /**
+   * Gets the override for a color mode at a depth: the mode's override
+   * record with each color resolved to the one color it is at the depth.
+   *
+   * @param {string} mode The mode, `light` or `dark`.
+   * @param {string} depth The depth, one of `DepthColor.DEPTHS`.
+   * @returns {?Palette} The override, or `null` for none.
+   */
+  forMode(mode, depth) {
+    const record = this.recordForMode(mode);
 
-  /** @returns {?Palette} The override for `light`, or `null` for none. */
-  get light() {
-    return this.#light;
+    return (record === null)
+      ? null
+      : PaletteOverride.#paletteOf(record, depth);
   }
 
   /**
-   * Gets the override for a color mode.
+   * Indicates whether the override for a color mode has an entry of the
+   * given name (which no depth bears on).
    *
    * @param {string} mode The mode, `light` or `dark`.
-   * @returns {?Palette} The override, or `null` for none.
+   * @param {string} name The name: a span kind name or `default`.
+   * @returns {boolean} `true` if there is an override with such an entry.
    */
-  forMode(mode) {
+  hasForMode(mode, name) {
+    return this.forMode(mode, DepthColor.DEPTH_RGB)?.has(name) ?? false;
+  }
+
+  /**
+   * Gets the override record for a color mode, as given: its colors are not
+   * resolved for a depth.
+   *
+   * @param {string} mode The mode, `light` or `dark`.
+   * @returns {?BaseFabricValue} The override record, or `null` for none.
+   */
+  recordForMode(mode) {
     switch (mode) {
       case 'light': {
         return this.#light;
@@ -102,8 +136,7 @@ export class PaletteOverride {
       && keys.some((key) => PaletteOverride.MODE_KEYS.includes(key));
 
     if (!perMode) {
-      const palette = Palette.fromValue(value);
-      return new PaletteOverride(palette, palette);
+      return new PaletteOverride(value, value);
     }
 
     const stray = keys.find((key) => !PaletteOverride.MODE_KEYS.includes(key));
@@ -116,7 +149,8 @@ export class PaletteOverride {
 
     for (const [key, member] of value.entries()) {
       try {
-        palettes[key] = Palette.fromValue(member);
+        PaletteOverride.#paletteOf(member, DepthColor.DEPTH_RGB);
+        palettes[key] = member;
       } catch (e) {
         if (e instanceof FabrivalArgumentError) {
           throw FabrivalArgumentError.inPaletteMode(key, e);
@@ -126,6 +160,21 @@ export class PaletteOverride {
     }
 
     return new PaletteOverride(palettes.light, palettes.dark);
+  }
+
+  /**
+   * Reads a palette record of `fvi`'s kind as the palette it is at a depth.
+   *
+   * @param {BaseFabricValue} record The palette record.
+   * @param {string} depth The depth, one of `DepthColor.DEPTHS`.
+   * @returns {Palette} The palette.
+   * @throws {FabrivalArgumentError} Thrown if the record is not a
+   *   well-formed palette record.
+   */
+  static #paletteOf(record, depth) {
+    BaseFabricValue.mustBeValue(record);
+
+    return Palette.fromValue(DepthColor.resolvePalette(record, depth));
   }
 
   static {

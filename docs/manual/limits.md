@@ -343,8 +343,8 @@ value built through the library, on the same engine as the binary.
 * **The output width.** 50 through 10000 columns, or unlimited: see [the
   output width](./fvi/fvi-tty.md#the-output-width).
 * **Colors.** A palette's `xterm<N>` index is `0` through `255`, and an RGB
-  color has exactly three or six hex digits: see [palette
-  overrides](./fvi/fvi-tty.md#palette-overrides).
+  color has exactly three or six hex digits: see
+  [colors](./fvi/fvi-tty.md#colors).
 * **The terminal query.** With a `colorMode` of `@auto`, `fvi` waits up to
   one second for a terminal that answers neither query: see [the color
   mode](./fvi/fvi-tty.md#the-color-mode-and-the-default-palettes).

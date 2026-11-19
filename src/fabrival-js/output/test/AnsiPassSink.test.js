@@ -75,25 +75,30 @@ function renderedSample(renderer) {
   return renderer.render(spans.spans);
 }
 
+/** @type {Palette} One with a color of each form. */
+const MIXED = FRAMED.withOverrides(new Palette([
+  ['string', new Style({ color: new Color({ index: 28 }) })],
+  ['int',    new Style({ color: new Color({ rgb: '5454b4' }) })]
+]));
+
 describe('AnsiPassSink', () => {
   test('checks its arguments', () => {
-    const renderer = new AnsiRenderer('ansi16', PLAIN);
+    const renderer = new AnsiRenderer(PLAIN);
 
     expect(() => new AnsiPassSink(renderer, () => null, { batchLength: -1 }))
       .toThrow(FabrivalArgumentError);
   });
 
   test.each`
-    depth         | palette   | width
-    ${'ansi16'}   | ${PLAIN}  | ${80}
-    ${'xterm256'} | ${PLAIN}  | ${50}
-    ${'rgb'}      | ${PLAIN}  | ${60}
-    ${'ansi16'}   | ${FRAMED} | ${80}
-    ${'xterm256'} | ${FRAMED} | ${50}
-    ${'rgb'}      | ${FRAMED} | ${60}
-    ${'ansi16'}   | ${PLAIN}  | ${Infinity}
-  `('passes on what `AnsiRenderer.render()` makes of the same spans, at $depth and width $width', ({ depth, palette, width }) => {
-    const renderer = new AnsiRenderer(depth, palette, { width });
+    name        | palette   | width
+    ${'plain'}  | ${PLAIN}  | ${80}
+    ${'plain'}  | ${PLAIN}  | ${50}
+    ${'framed'} | ${FRAMED} | ${80}
+    ${'framed'} | ${FRAMED} | ${50}
+    ${'mixed'}  | ${MIXED}  | ${60}
+    ${'plain'}  | ${PLAIN}  | ${Infinity}
+  `('passes on what `AnsiRenderer.render()` makes of the same spans, in the $name palette at width $width', ({ palette, width }) => {
+    const renderer = new AnsiRenderer(palette, { width });
 
     expect(passedSample(renderer).join('')).toBe(renderedSample(renderer));
     expect(passedSample(renderer, { batchLength: 1 }).join(''))
@@ -102,7 +107,7 @@ describe('AnsiPassSink', () => {
 
   test('passes on each line when it ends, and the last when the rendering ends', () => {
     const writes = [];
-    const out    = new AnsiPassSink(new AnsiRenderer('ansi16', PLAIN),
+    const out    = new AnsiPassSink(new AnsiRenderer(PLAIN),
       (text) => writes.push(text), { batchLength: 1 });
 
     out.emit(SpanKind.DELIMITER, '[');
@@ -127,7 +132,7 @@ describe('AnsiPassSink', () => {
   test('passes on the top border with the first piece, and the bottom one at the end', () => {
     const writes = [];
     const border = new Palette([['border', new Style({})]]);
-    const out    = new AnsiPassSink(new AnsiRenderer('ansi16', border, { width: 50 }),
+    const out    = new AnsiPassSink(new AnsiRenderer(border, { width: 50 }),
       (text) => writes.push(text), { batchLength: 1 });
     const across = ' '.repeat(50);
 
@@ -141,7 +146,7 @@ describe('AnsiPassSink', () => {
 
   test('passes on nothing at all for nothing written', () => {
     const writes = [];
-    const out    = new AnsiPassSink(new AnsiRenderer('ansi16', FRAMED),
+    const out    = new AnsiPassSink(new AnsiRenderer(FRAMED),
       (text) => writes.push(text));
 
     out.end();
@@ -149,7 +154,7 @@ describe('AnsiPassSink', () => {
   });
 
   test('passes on batches of the rendered text, one per line when the batch length is short', () => {
-    const renderer = new AnsiRenderer('rgb', FRAMED, { width: 50 });
+    const renderer = new AnsiRenderer(MIXED, { width: 50 });
     const batched  = passedSample(renderer);
     const short    = passedSample(renderer, { batchLength: 1 });
 

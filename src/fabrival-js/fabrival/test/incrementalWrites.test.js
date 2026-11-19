@@ -18,7 +18,7 @@ import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
 import { DebugStringifier } from '@this/debug';
 import { Fabrival } from '@this/fabrival';
-import { DefaultPalette, Fvi } from '@this/fvi';
+import { DefaultPalette, DepthColor, Fvi } from '@this/fvi';
 import {
   AnsiPassSink, AnsiRenderer, Color, Palette, Style, TextPassSink
 } from '@this/output';
@@ -245,11 +245,14 @@ const FORMATS = Object.freeze([
   }))
 ]);
 
-/** @type {ReadonlyArray<Palette>} The palettes the values render in. */
+/**
+ * @type {ReadonlyArray<(depth: string) => Palette>} The palettes the values
+ * render in, each as a function of the depth its colors are resolved for.
+ */
 const PALETTES = Object.freeze([
-  DefaultPalette.forMode('light'),
-  DefaultPalette.forMode('dark'),
-  DefaultPalette.forMode('dark').withOverrides(new Palette([
+  (depth) => DefaultPalette.forMode('light', depth),
+  (depth) => DefaultPalette.forMode('dark', depth),
+  (depth) => DefaultPalette.forMode('dark', depth).withOverrides(new Palette([
     ['rightMargin', new Style({ background: Color.WHITE })],
     ['border',      new Style({ background: Color.BLUE })]
   ]))
@@ -319,8 +322,8 @@ describe('random values, written whole and as they are made', () => {
       expect(plain.join('')).toBe(format.stringify(value));
       compared++;
 
-      for (const depth of AnsiRenderer.DEPTHS) {
-        const renderer = new AnsiRenderer(depth, palette, { width });
+      for (const depth of DepthColor.DEPTHS) {
+        const renderer = new AnsiRenderer(palette(depth), { width });
         const styled   = [];
         const sink     = new AnsiPassSink(renderer, (text) => styled.push(text),
           { batchLength: batch });
@@ -335,6 +338,6 @@ describe('random values, written whole and as they are made', () => {
 
   test('compares every seed in every format, plain and at each depth', () => {
     expect(compared)
-      .toBe(SEEDS * FORMATS.length * (1 + AnsiRenderer.DEPTHS.length));
+      .toBe(SEEDS * FORMATS.length * (1 + DepthColor.DEPTHS.length));
   });
 });

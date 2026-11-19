@@ -397,16 +397,6 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * A color depth name which is not one of the defined depths.
-   *
-   * @param {*} depth The depth.
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unknownColorDepth(depth) {
-    return new FabrivalArgumentError(`Unknown color depth: \`${depth}\`.`);
-  }
-
-  /**
    * A color name which is not one of the sixteen standard ones.
    *
    * @param {*} name The name.

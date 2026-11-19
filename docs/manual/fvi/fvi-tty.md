@@ -15,15 +15,17 @@ output is a terminal looks at that, not at stdout when it is not the output.
 `fvi` decides how the results are printed, and does none of the printing
 itself. It resolves the write format, the `--tty` option, and what it detects
 into the options that a stream's
-[`printValue`](../runtime/streams.md#the-print-options) takes: a format, a layout, a
-prefix or none, a width or none, and for color a depth and one whole palette.
-Each result is then printed with those options, by what prints for
+[`printValue`](../runtime/streams.md#the-print-options) takes: a format, a
+layout, a prefix or none, a width or none, and for color one whole palette,
+each of its colors [resolved](#colors) to exactly the color to write. Each
+result is then printed with those options, by what prints for
 `printValue`. So a program which calls `printValue` with the same options
 writes exactly what `fvi` writes for a result, and everything here about
 color and layout holds for what a program prints, by the
 [style options](../runtime/streams.md#the-style-options) it gives. Nothing is
-detected there, and the detection, the default palettes, and the color modes
-of this page are `fvi`'s alone.
+detected there, and the detection, the depths, the default palettes, the
+color modes, and the derivation of one color from another on this page are
+`fvi`'s alone.
 
 ## The `--tty` option
 
@@ -204,11 +206,15 @@ A span whose kind the palette styles is written as
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
 sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are
 the attributes in a fixed order (`1` for bold, then `2` for dim), then the
-foreground color, then the background color. A foreground is, at depth `rgb`,
-`38;2;<R>;<G>;<B>` in decimal; at `xterm256`, `38;5;<N>`; at `ansi16`, the
-color's code, `30` through `37` for the eight normal colors and `90` through
-`97` for the bright ones. A background is the same with `48` for `38`, and at
-`ansi16` with `40` through `47` and `100` through `107`. A span the palette
+foreground color, then the background color. A color is written in its own
+form: a foreground which is an RGB value as `38;2;<R>;<G>;<B>` in decimal;
+one which is a 256-color index as `38;5;<N>`; and one which is a standard
+color as that color's code, `30` through `37` for the eight normal colors and
+`90` through `97` for the bright ones. A background is the same with `48` for
+`38`, and for a standard color with `40` through `47` and `100` through
+`107`. In `fvi`'s results every color is of the form of the depth in force
+(RGB values at `rgb`, indices at `xterm256`, standard colors at `ansi16`),
+since `fvi` [resolves](#colors) its palette for that depth. A span the palette
 leaves unstyled is written as its text alone, and so is a newline, whatever
 style the palette gives `whitespace`: a newline is always a `whitespace` span
 of its own, so every line of output ends reset. Spans are never merged.
@@ -329,7 +335,24 @@ of a style record removes the palette's entry for that key altogether: the
 kind then takes everything from `default`, and `border: null` is a palette
 with no border. A kind not mentioned keeps the palette's entry. So `{ string: { background: "white" } }` keeps strings green
 and adds the background, and `{ key: { color: null } }` leaves keys bold in
-the terminal's own color. A `color` or `background` is one of:
+the terminal's own color.
+
+Overrides which name an unknown kind or style key, give a kind anything but a
+style record or `null`, or give a malformed color are a
+[usage error](#the---tty-option). The overrides are checked whether or not
+the results end up colored, and are not used when they are not.
+
+```
+$ fvi --write-format=compact <<<'{ a: "x" }' --tty="{ color: @ansi16, \
+    paletteOverrides: { string: { color: \"red\" }, \
+      key: { bold: null, color: null } } }" | cat -v
+{a:^[[31m"x"^[[0m}
+```
+
+### Colors
+
+A `color` or `background` in a palette of `fvi`'s, which is to say in a
+default palette or in the overrides, is one of:
 
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
   `magenta`, `cyan`, or `white`, or the bright one of those, named with
@@ -342,9 +365,15 @@ the terminal's own color. A `color` or `background` is one of:
 * A record giving the color per depth, with any of the keys `ansi16` (a name),
   `xterm256` (an `xterm<N>` string), and `rgb` (an RGB string).
 
-At a depth the color gives outright, that is the color written. A depth it does
-not give is derived from the most precise one it does (`rgb`, else `xterm256`,
-else `ansi16`): upward, a name or an `xterm<N>` is its xterm value, the sixteen
+Each of the first three is one color, in the form of one depth; the fourth
+gives the color at each depth it names. Before the results are printed, `fvi`
+resolves every color of the palette to the one color it is at the depth in
+force, so that what prints is given exactly the colors to write (a palette
+given to [`printValue`](../runtime/streams.md#the-style-options) is of that
+kind already: each of its colors is one of the first three forms, written as
+given, and the fourth is not accepted there). At a depth the color gives
+outright, that is the color. A depth it does not give is derived from the
+most precise one it does (`rgb`, else `xterm256`, else `ansi16`): upward, a name or an `xterm<N>` is its xterm value, the sixteen
 names being indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95,
 135, 175, 215, 255) and the grayscale ramp (8 through 238 in steps of 10);
 downward, an RGB value goes to the nearest of the 240 cube and ramp colors for
@@ -364,18 +393,6 @@ blue     4 0000ee   brightBlue    12 5c5cff
 magenta  5 cd00cd   brightMagenta 13 ff00ff
 cyan     6 00cdcd   brightCyan    14 00ffff
 white    7 e5e5e5   brightWhite   15 ffffff
-```
-
-Overrides which name an unknown kind or style key, give a kind anything but a
-style record or `null`, or give a malformed color are a
-[usage error](#the---tty-option). The overrides are checked whether or not
-the results end up colored, and are not used when they are not.
-
-```
-$ fvi --write-format=compact <<<'{ a: "x" }' --tty="{ color: @ansi16, \
-    paletteOverrides: { string: { color: \"red\" }, \
-      key: { bold: null, color: null } } }" | cat -v
-{a:^[[31m"x"^[[0m}
 ```
 
 ## Layout

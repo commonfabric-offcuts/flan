@@ -1,36 +1,35 @@
-import {
-  BaseFabricValue, FabricRecord, FabricString
-} from '@this/data-model';
+import { BaseFabricValue, FabricString } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 /**
- * A color for styled output, known at all three depths a renderer may write:
- * one of the sixteen standard terminal colors by name, a 256-color index, and
- * an RGB value. A color may be given at any one depth or several; what is not
- * given is derived from the most precise depth that is, by the rules the
- * manual's `fvi/fvi-tty.md` states (the xterm tables upward, nearest-color
- * downward). The statics are the sixteen standard colors.
+ * A color for styled output: exactly one color, in one of the three forms a
+ * terminal takes, which is the form it is written in. A color is one of the
+ * sixteen standard terminal colors, by name; or one of the 256 indexed
+ * colors, by index; or an RGB value. Nothing is derived from one form to
+ * another: the renderer writes a color as it was given. The statics are the
+ * sixteen standard colors.
  */
 export class Color {
-  /** @type {string} The 16-color name. */
+  /** @type {?string} The standard color's name, for that form. */
   #name;
 
-  /** @type {number} The 256-color index. */
+  /** @type {?number} The 256-color index, for that form. */
   #index;
 
-  /** @type {string} The RGB value, six lowercase hex digits. */
+  /** @type {?string} The RGB value, six lowercase hex digits, for that form. */
   #rgb;
 
   /**
    * Constructs an instance.
    *
-   * @param {object} parts The parts, at least one of: `name` (one of
-   *   {@link Color.NAMES}), `index` (`0` through `255`), and `rgb` (six hex
-   *   digits). A part not given is derived from the most precise one given:
-   *   `rgb`, then `index`, then `name`.
+   * @param {object} parts The color, as exactly one of: `name` (one of
+   *   {@link Color.NAMES}), `index` (`0` through `255`), or `rgb` (six hex
+   *   digits).
    */
   constructor(parts) {
     const { name = null, index = null, rgb = null } = parts;
+    const count =
+      [name, index, rgb].filter((part) => part !== null).length;
 
     if ((name !== null) && !Color.NAMES.includes(name)) {
       throw FabrivalArgumentError.unknownColorName(name);
@@ -40,26 +39,14 @@ export class Color {
     } else if ((rgb !== null)
         && ((typeof rgb !== 'string') || !/^[0-9a-fA-F]{6}$/.test(rgb))) {
       throw FabrivalArgumentError.invalidColor('an RGB value is six hex digits');
-    } else if ((name === null) && (index === null) && (rgb === null)) {
-      throw FabrivalArgumentError.invalidColor('no depth given');
+    } else if (count !== 1) {
+      throw FabrivalArgumentError.invalidColor(
+        'a color is exactly one of a name, an index, and an RGB value');
     }
 
-    let finalRgb = rgb?.toLowerCase() ?? null;
-
-    if (finalRgb === null) {
-      finalRgb = (index !== null)
-        ? Color.#rgbOfIndex(index)
-        : Color.#rgbOfIndex(Color.NAMES.indexOf(name));
-    }
-
-    const finalIndex = index ?? (((rgb === null) && (name !== null))
-      ? Color.NAMES.indexOf(name)
-      : Color.#nearest(finalRgb, 16, 255));
-    const finalName = name ?? Color.NAMES[Color.#nearest(finalRgb, 0, 15)];
-
-    this.#name  = finalName;
-    this.#index = finalIndex;
-    this.#rgb   = finalRgb;
+    this.#name  = name;
+    this.#index = index;
+    this.#rgb   = rgb?.toLowerCase() ?? null;
     Object.freeze(this);
   }
 
@@ -67,59 +54,98 @@ export class Color {
   // Instance members
   //
 
-  /** @returns {number} The SGR background code at depth `ansi16`. */
-  get backgroundCodeAnsi16() {
-    return this.codeAnsi16 + 10;
+  /**
+   * @returns {string} The form of this color, which is how it is written:
+   * {@link Color.FORM_ANSI16}, {@link Color.FORM_XTERM256}, or
+   * {@link Color.FORM_RGB}.
+   */
+  get form() {
+    if (this.#name !== null) {
+      return Color.FORM_ANSI16;
+    } else if (this.#index !== null) {
+      return Color.FORM_XTERM256;
+    }
+
+    return Color.FORM_RGB;
   }
 
-  /** @returns {number} The SGR foreground code at depth `ansi16`. */
-  get codeAnsi16() {
-    const i = Color.NAMES.indexOf(this.#name);
-
-    return (i < 8) ? (30 + i) : (90 + i - 8);
-  }
-
-  /** @returns {number} The 256-color index. */
+  /** @returns {?number} The 256-color index, or `null` in another form. */
   get index() {
     return this.#index;
   }
 
-  /** @returns {string} The 16-color name. */
+  /**
+   * @returns {?string} The standard color's name, or `null` in another form.
+   */
   get name() {
     return this.#name;
   }
 
-  /** @returns {string} The RGB value, six lowercase hex digits. */
+  /**
+   * @returns {?string} The RGB value, six lowercase hex digits, or `null` in
+   * another form.
+   */
   get rgb() {
     return this.#rgb;
   }
 
   /**
-   * @returns {Array<number>} The RGB value as three components, `0` through
-   * `255`.
+   * Gets the SGR parameters which select this color, as a foreground or as
+   * a background: a standard color's own code (`30` through `37` and `90`
+   * through `97`, and ten more for a background); `38;5;<index>` (`48` for a
+   * background) for an indexed color; and `38;2;<r>;<g>;<b>` (likewise) for
+   * an RGB value.
+   *
+   * @param {boolean} foreground Whether it is the foreground (else the
+   *   background).
+   * @returns {Array<number>} The parameters.
    */
-  get rgbComponents() {
-    return Color.#componentsOf(this.#rgb);
+  sgrParams(foreground) {
+    if (this.#name !== null) {
+      const i    = Color.NAMES.indexOf(this.#name);
+      const code = (i < 8) ? (30 + i) : (90 + i - 8);
+
+      return [foreground ? code : (code + 10)];
+    } else if (this.#index !== null) {
+      return [foreground ? 38 : 48, 5, this.#index];
+    }
+
+    const rgb = /** @type {string} */ (this.#rgb);
+
+    return [
+      foreground ? 38 : 48, 2,
+      ...[0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16))
+    ];
   }
 
   /**
    * Converts this color to a value which {@link Color.fromValue} makes the
-   * same color from: a record giving it at every depth, so that nothing is
-   * derived on the way back.
+   * same color from: the string that names it in its form.
    *
-   * @returns {FabricRecord} The value.
+   * @returns {FabricString} The value.
    */
   toValue() {
-    return new FabricRecord([
-      ['ansi16', new FabricString(this.#name)],
-      ['rgb', new FabricString(`#${this.#rgb}`)],
-      ['xterm256', new FabricString(`xterm${this.#index}`)]
-    ]);
+    if (this.#name !== null) {
+      return new FabricString(this.#name);
+    } else if (this.#index !== null) {
+      return new FabricString(`xterm${this.#index}`);
+    }
+
+    return new FabricString(`#${this.#rgb}`);
   }
 
   //
   // Static members
   //
+
+  /** @type {string} Form name: one of the sixteen standard colors. */
+  static FORM_ANSI16 = 'ansi16';
+
+  /** @type {string} Form name: one of the 256 indexed colors. */
+  static FORM_XTERM256 = 'xterm256';
+
+  /** @type {string} Form name: an RGB value. */
+  static FORM_RGB = 'rgb';
 
   /**
    * @type {ReadonlyArray<string>} The sixteen standard color names, in the
@@ -130,44 +156,6 @@ export class Color {
     'brightBlack', 'brightRed', 'brightGreen', 'brightYellow',
     'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'
   ]);
-
-  /**
-   * @type {ReadonlyArray<string>} The xterm RGB values of the sixteen
-   * standard colors, in name order.
-   */
-  static #STANDARD_RGB = Object.freeze([
-    '000000', 'cd0000', '00cd00', 'cdcd00', '0000ee', 'cd00cd', '00cdcd',
-    'e5e5e5', '7f7f7f', 'ff0000', '00ff00', 'ffff00', '5c5cff', 'ff00ff',
-    '00ffff', 'ffffff'
-  ]);
-
-  /**
-   * @type {ReadonlyArray<number>} The component levels of the 6x6x6 color
-   * cube, indices 16 through 231. The cube and the gray ramp (indices 232
-   * through 255, values 8 to 238 by 10) are xterm's 256-color extension, as
-   * its `256colres.pl` defines them.
-   */
-  static #CUBE_LEVELS = Object.freeze([0, 95, 135, 175, 215, 255]);
-
-  /**
-   * @type {Array<Array<number>>} The RGB components of all 256 indexed
-   * colors, in index order.
-   */
-  static #INDEXED = Array.from({ length: 256 }, (v_unused, i) => {
-    if (i < 16) {
-      return Color.#componentsOf(Color.#STANDARD_RGB[i]);
-    } else if (i < 232) {
-      const n = i - 16;
-      return [
-        Color.#CUBE_LEVELS[Math.floor(n / 36)],
-        Color.#CUBE_LEVELS[Math.floor(n / 6) % 6],
-        Color.#CUBE_LEVELS[n % 6]
-      ];
-    } else {
-      const gray = 8 + ((i - 232) * 10);
-      return [gray, gray, gray];
-    }
-  });
 
   /** @type {Color} Standard black. */
   static BLACK = new Color({ name: 'black' });
@@ -220,10 +208,9 @@ export class Color {
   /**
    * Makes a color from a `FabricValue`, as a palette record gives it: a
    * string naming a standard color, a string `xterm<N>` naming the 256-color
-   * index `<N>` (`0` through `255`, no leading zeros), a CSS-style
+   * index `<N>` (`0` through `255`, no leading zeros), or a CSS-style
    * RGB string (`#` and three or six hex digits, case insensitive, three
-   * digits each doubled), or a record with any of the keys `ansi16` (a name),
-   * `xterm256` (an `xterm<N>` string), and `rgb` (an RGB string).
+   * digits each doubled). The string's form is the color's.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Color} The color.
@@ -232,86 +219,27 @@ export class Color {
   static fromValue(value) {
     BaseFabricValue.mustBeValue(value);
 
-    switch (value.typeName) {
-      case 'string': {
-        const text = value.value;
-
-        const rgb   = Color.#rgbOfCss(text);
-        const index = Color.#indexOfXterm(text);
-
-        if (Color.NAMES.includes(text)) {
-          return new Color({ name: text });
-        } else if (index !== null) {
-          return new Color({ index });
-        } else if (rgb !== null) {
-          return new Color({ rgb });
-        }
-
-        throw FabrivalArgumentError.invalidColor(
-          `\`"${text}"\` is not a standard color name, an \`xterm<N>\` index,`
-          + ' or an RGB value (`#` and three or six hex digits)');
-      }
-
-      case 'record': {
-        const parts = {};
-
-        for (const [key, member] of value.entries()) {
-          switch (key) {
-            case 'ansi16': {
-              if ((member.typeName !== 'string')
-                  || !Color.NAMES.includes(member.value)) {
-                throw FabrivalArgumentError.invalidColor(
-                  '`ansi16` must be a standard color name');
-              }
-              parts.name = member.value;
-              break;
-            }
-
-            case 'xterm256': {
-              const index = (member.typeName === 'string')
-                ? Color.#indexOfXterm(member.value)
-                : null;
-
-              if (index === null) {
-                throw FabrivalArgumentError.invalidColor(
-                  '`xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`');
-              }
-              parts.index = index;
-              break;
-            }
-
-            case 'rgb': {
-              const rgb = (member.typeName === 'string')
-                ? Color.#rgbOfCss(member.value)
-                : null;
-
-              if (rgb === null) {
-                throw FabrivalArgumentError.invalidColor(
-                  '`rgb` must be an RGB value (`#` and three or six hex digits)');
-              }
-              parts.rgb = rgb;
-              break;
-            }
-
-            default: {
-              throw FabrivalArgumentError.invalidColor(
-                `unknown depth \`${key}\``);
-            }
-          }
-        }
-
-        if (Object.keys(parts).length === 0) {
-          throw FabrivalArgumentError.invalidColor('no depth given');
-        }
-
-        return new Color(parts);
-      }
-
-      default: {
-        throw FabrivalArgumentError.invalidColor(
-          `a value of type \`${value.typeName}\` is not a color`);
-      }
+    if (value.typeName !== 'string') {
+      throw FabrivalArgumentError.invalidColor(
+        `must be one color, as a string; got a value of type`
+        + ` \`${value.typeName}\``);
     }
+
+    const text  = /** @type {*} */ (value).value;
+    const rgb   = Color.#rgbOfCss(text);
+    const index = Color.#indexOfXterm(text);
+
+    if (Color.NAMES.includes(text)) {
+      return new Color({ name: text });
+    } else if (index !== null) {
+      return new Color({ index });
+    } else if (rgb !== null) {
+      return new Color({ rgb });
+    }
+
+    throw FabrivalArgumentError.invalidColor(
+      `\`"${text}"\` is not a standard color name, an \`xterm<N>\` index,`
+      + ' or an RGB value (`#` and three or six hex digits)');
   }
 
   /**
@@ -354,58 +282,6 @@ export class Color {
     return (digits.length === 6)
       ? digits
       : [...digits].map((d) => d + d).join('');
-  }
-
-  /**
-   * Splits an RGB hex string into its components.
-   *
-   * @param {string} rgb The hex digits.
-   * @returns {Array<number>} The components.
-   */
-  static #componentsOf(rgb) {
-    return [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16));
-  }
-
-  /**
-   * Finds the indexed color nearest to an RGB value, among a range of
-   * indices, by Euclidean distance in RGB; the lowest index wins a tie. The
-   * brute-force search is the common approach, as in substack's `node-x256`
-   * and Martin Garcia's `python-x256` (both MIT), which differ only in letting
-   * a later equal match win.
-   *
-   * @param {string} rgb The hex digits.
-   * @param {number} first The first index to consider.
-   * @param {number} last The last index to consider.
-   * @returns {number} The nearest index.
-   */
-  static #nearest(rgb, first, last) {
-    const [r, g, b] = Color.#componentsOf(rgb);
-    let   best      = first;
-    let   bestDist  = Infinity;
-
-    for (let i = first; i <= last; i++) {
-      const [ir, ig, ib] = Color.#INDEXED[i];
-      const dist = ((r - ir) ** 2) + ((g - ig) ** 2) + ((b - ib) ** 2);
-
-      if (dist < bestDist) {
-        best     = i;
-        bestDist = dist;
-      }
-    }
-
-    return best;
-  }
-
-  /**
-   * Gets the xterm RGB value of an indexed color.
-   *
-   * @param {number} index The index.
-   * @returns {string} The hex digits.
-   */
-  static #rgbOfIndex(index) {
-    return Color.#INDEXED[index]
-      .map((c) => c.toString(16).padStart(2, '0'))
-      .join('');
   }
 
   static {

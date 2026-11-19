@@ -1,11 +1,18 @@
 import { FabrivalArgumentError, Fval1Parser, Palette } from '@this/fabrival';
 
+import { DepthColor } from '#x/DepthColor';
+
+/** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
+
 /**
  * The palettes `fvi` colors output with, with any `paletteOverrides` of the
  * `--tty` option laid over them: one for each color mode, `light` for a light
  * terminal background and `dark` for a dark one. Each is defined as a record
- * in FVAL1 and read as a palette record is read, so that the manual's
- * `fvi/fvi-tty.md` can state it verbatim.
+ * in FVAL1, so that the manual's `fvi/fvi-tty.md` can state it verbatim. Its
+ * colors are `fvi`'s own kind, which may give a color per depth
+ * ({@link DepthColor}); {@link DefaultPalette.forMode} resolves them for the
+ * depth in force, into a palette of the kind a renderer takes, in which each
+ * color is exactly one.
  */
 export class DefaultPalette {
   //
@@ -50,21 +57,33 @@ export class DefaultPalette {
   continuation: { dim: true, color: "yellow" }
 }`;
 
-  /** @type {Palette} The `light` palette. */
-  static LIGHT =
-    Palette.fromValue(Fval1Parser.parseOne(DefaultPalette.LIGHT_TEXT));
+  /** @type {BaseFabricValue} The `light` palette record. */
+  static LIGHT = Fval1Parser.parseOne(DefaultPalette.LIGHT_TEXT);
 
-  /** @type {Palette} The `dark` palette. */
-  static DARK =
-    Palette.fromValue(Fval1Parser.parseOne(DefaultPalette.DARK_TEXT));
+  /** @type {BaseFabricValue} The `dark` palette record. */
+  static DARK = Fval1Parser.parseOne(DefaultPalette.DARK_TEXT);
 
   /**
-   * Gets the palette for a color mode.
+   * Gets the palette for a color mode at a depth: the mode's palette record
+   * with each color resolved to the one color it is at the depth.
    *
    * @param {string} mode The mode, `light` or `dark`.
+   * @param {string} depth The depth, one of `DepthColor.DEPTHS`.
    * @returns {Palette} The palette.
    */
-  static forMode(mode) {
+  static forMode(mode, depth) {
+    return Palette.fromValue(
+      DepthColor.resolvePalette(DefaultPalette.recordForMode(mode), depth));
+  }
+
+  /**
+   * Gets the palette record for a color mode, as defined: its colors are
+   * not resolved for a depth.
+   *
+   * @param {string} mode The mode, `light` or `dark`.
+   * @returns {BaseFabricValue} The palette record.
+   */
+  static recordForMode(mode) {
     switch (mode) {
       case 'light': {
         return DefaultPalette.LIGHT;

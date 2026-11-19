@@ -26,8 +26,8 @@ import { AnsiRenderer, Palette, Span, SpanKind } from '@this/output';
  *
  * It is also where a `PrintFormat`'s style (a `PrintStyle`, which a
  * stream's `printValue()` makes from its style options) becomes a renderer:
- * {@link ValueFormatter.rendererFor} checks the style's depth and palette
- * and the format's width, which the data model leaves to it. `ValuePrinter`
+ * {@link ValueFormatter.rendererFor} checks the style's palette and the
+ * format's width, which the data model leaves to it. `ValuePrinter`
  * holds a format's renderer and prints values by it, which is what a
  * stream's port does for a printed value.
  */
@@ -45,7 +45,7 @@ export class ValueFormatter {
   /**
    * Converts a string to the text which a stream's `printStr()` writes for
    * it: the string itself with no style, and otherwise the string as one
-   * span of the style, rendered at the style's depth by the renderer's own
+   * span of the style, rendered by the renderer's own
    * rules (at no width limit, so nothing is wrapped or padded): each line's
    * text begins with the style's sequence and ends reset, and a newline is
    * written bare. A style which gives no property a value writes the string
@@ -54,14 +54,12 @@ export class ValueFormatter {
    * @param {string} text The string.
    * @param {?PrintTextStyle} style The style, or `null` for plain text.
    * @returns {string} The text.
-   * @throws {FabrivalRuntimeError} Thrown if the depth is not one there is,
-   *   or if the style record is not well-formed.
+   * @throws {FabrivalRuntimeError} Thrown if the style record is not
+   *   well-formed.
    */
   static printedStringOf(text, style) {
     if (style === null) {
       return text;
-    } else if (!AnsiRenderer.DEPTHS.includes(style.depth)) {
-      throw FabrivalRuntimeError.unknownPrintColor(style.depth);
     }
 
     let spanStyle;
@@ -83,7 +81,7 @@ export class ValueFormatter {
     // One kind stands for the text, and the palette styles just that kind.
     const kind     = SpanKind.STRING;
     const renderer = new AnsiRenderer(
-      style.depth, new Palette([[kind.name, spanStyle]]),
+      new Palette([[kind.name, spanStyle]]),
       { width: AnsiRenderer.UNLIMITED_WIDTH });
     const spans    = [];
 
@@ -102,9 +100,10 @@ export class ValueFormatter {
 
   /**
    * Makes the renderer for a format's style and width, or `null` if it has
-   * neither, in which case its text is just its plain text. The renderer is
-   * at the style's depth, with the style's palette, which is the whole of
-   * the palette (a kind it does not name is not styled); for a format with a
+   * neither, in which case its text is just its plain text. The renderer has
+   * the style's palette, which is the whole of the palette (a kind it does
+   * not name is not styled, and each color is written as given); for a
+   * format with a
    * width and no style, the palette is empty, so that the text is laid out
    * and nothing is styled: no escape sequence is written, and neither a
    * right margin nor a border. Nothing is detected and nothing is supplied.
@@ -112,10 +111,9 @@ export class ValueFormatter {
    * @param {PrintFormat} format The format.
    * @returns {?AnsiRenderer} The renderer, or `null` for plain text which is
    *   not laid out.
-   * @throws {FabrivalRuntimeError} Thrown if the depth is not one there is,
-   *   if the width is not one a renderer takes, if the palette record is not
-   *   well-formed, or if the palette names `border` and the width is no
-   *   limit.
+   * @throws {FabrivalRuntimeError} Thrown if the width is not one a renderer
+   *   takes, if the palette record is not well-formed, or if the palette
+   *   names `border` and the width is no limit.
    */
   static rendererFor(format) {
     const { style, width } = format;
@@ -127,14 +125,10 @@ export class ValueFormatter {
         + ` ${AnsiRenderer.MAX_WIDTH}, or \`@none\``,
         `got ${width}.`);
     } else if (style === null) {
-      // With nothing to color, the depth is never used: an empty palette
-      // makes every span bare.
+      // An empty palette makes every span bare.
       return (width === AnsiRenderer.UNLIMITED_WIDTH)
         ? null
-        : new AnsiRenderer(
-          AnsiRenderer.DEPTH_ANSI16, ValueFormatter.#NO_PALETTE, { width });
-    } else if (!AnsiRenderer.DEPTHS.includes(style.depth)) {
-      throw FabrivalRuntimeError.unknownPrintColor(style.depth);
+        : new AnsiRenderer(ValueFormatter.#NO_PALETTE, { width });
     }
 
     let palette;
@@ -154,7 +148,7 @@ export class ValueFormatter {
       throw FabrivalRuntimeError.printBorderNeedsWidth();
     }
 
-    return new AnsiRenderer(style.depth, palette, { width });
+    return new AnsiRenderer(palette, { width });
   }
 
   /**

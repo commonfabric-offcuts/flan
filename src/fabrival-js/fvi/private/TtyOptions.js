@@ -7,6 +7,7 @@ import {
 import { ColorMode } from '#p/ColorMode';
 import { WriteFormat } from '#p/WriteFormat';
 import { DefaultPalette } from '#x/DefaultPalette';
+import { DepthColor } from '#x/DepthColor';
 import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
@@ -19,15 +20,16 @@ import { PaletteOverride } from '#x/PaletteOverride';
  * The decision is policy and nothing more: {@link #printOptions} resolves
  * the write format, this record, and the facts into the options record that
  * a stream's `printValue()` takes (a format, a layout, whether there is a
- * prefix, a width or none, and for color a depth and the one whole palette,
- * the overrides already laid over the default palette of the mode). The
+ * prefix, a width or none, and for color the one whole palette: the
+ * overrides laid over the default palette of the mode, and every color
+ * resolved to the one color it is at the depth in force). The
  * results are then printed by that record, by the code which prints for
  * `printValue()`; nothing here renders anything.
  */
 export class TtyOptions {
   /**
    * @type {string} The `color` option: {@link TtyOptions.AUTO},
-   * {@link TtyOptions.NONE_NAME}, or a depth, one of `AnsiRenderer.DEPTHS`.
+   * {@link TtyOptions.NONE_NAME}, or a depth, one of `DepthColor.DEPTHS`.
    */
   #color;
 
@@ -146,12 +148,12 @@ export class TtyOptions {
     const colorTerm = env.COLORTERM ?? '';
 
     if ((colorTerm === 'truecolor') || (colorTerm === '24bit')) {
-      return AnsiRenderer.DEPTH_RGB;
+      return DepthColor.DEPTH_RGB;
     } else if (term.includes('256color')) {
-      return AnsiRenderer.DEPTH_XTERM256;
+      return DepthColor.DEPTH_XTERM256;
     }
 
-    return AnsiRenderer.DEPTH_ANSI16;
+    return DepthColor.DEPTH_ANSI16;
   }
 
   /**
@@ -186,12 +188,13 @@ export class TtyOptions {
    * takes, by which the results are printed: `format`; `layout` (not for
    * `fvj1`, which has none); `prefixed`; `width`, a number of columns or
    * `@none` ({@link #widthFor}); and, when the results are colored
-   * ({@link #depthFor}), `color`, the depth, and `palette`, the whole
-   * palette: the default palette of the color mode with the overrides for
-   * that mode laid over it. The mode is the `colorMode` option, or for
-   * `auto` the judgment of the terminal's background color, which is asked
-   * for only then and only when the results go to a terminal and are
-   * colored; with no answer the mode is `light`.
+   * ({@link #depthFor}), `palette`, the whole palette: the default palette
+   * of the color mode with the overrides for that mode laid over it, each
+   * color resolved to the one color it is at the depth. The mode is the
+   * `colorMode` option, or for `auto` the judgment of the terminal's
+   * background color, which is asked for only then and only when the
+   * results go to a terminal and are colored; with no answer the mode is
+   * `light`.
    *
    * @param {WriteFormat} writeFormat The write format.
    * @param {{ isTTY: boolean, columns: ?number, env: object,
@@ -230,7 +233,7 @@ export class TtyOptions {
     }
 
     if (depth !== null) {
-      const palette = this.#paletteFor(facts);
+      const palette = this.#paletteFor(facts, depth);
 
       if ((width === AnsiRenderer.UNLIMITED_WIDTH)
           && palette.has(SpanKind.BORDER.name)) {
@@ -238,9 +241,7 @@ export class TtyOptions {
           'of a number of columns when the output is not a terminal');
       }
 
-      entries.push(
-        [PrintStyle.KEY_COLOR, new FabricSymbol(depth)],
-        [PrintStyle.KEY_PALETTE, palette.toValue()]);
+      entries.push([PrintStyle.KEY_PALETTE, palette.toValue()]);
     }
 
     return new FabricRecord(entries);
@@ -248,14 +249,16 @@ export class TtyOptions {
 
   /**
    * Gets the palette the results are colored by: the default palette of the
-   * color mode, with the overrides for that mode laid over it.
+   * color mode, with the overrides for that mode laid over it, each color
+   * of either resolved to the one color it is at the depth.
    *
    * @param {{ isTTY: boolean,
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
    *   The facts (see {@link #printOptions}).
+   * @param {string} depth The depth to color at.
    * @returns {Palette} The palette.
    */
-  #paletteFor(facts) {
+  #paletteFor(facts, depth) {
     let mode = this.#colorMode;
 
     if (mode === ColorMode.AUTO) {
@@ -266,8 +269,8 @@ export class TtyOptions {
         : ColorMode.modeOf(background);
     }
 
-    const base     = DefaultPalette.forMode(mode);
-    const override = this.#paletteOverrides?.forMode(mode) ?? null;
+    const base     = DefaultPalette.forMode(mode, depth);
+    const override = this.#paletteOverrides?.forMode(mode, depth) ?? null;
 
     return (override === null) ? base : base.withOverrides(override);
   }
@@ -293,10 +296,10 @@ export class TtyOptions {
    * `none`, and each depth.
    */
   static COLORS = Object.freeze(
-    [TtyOptions.AUTO, TtyOptions.NONE_NAME, ...AnsiRenderer.DEPTHS]);
+    [TtyOptions.AUTO, TtyOptions.NONE_NAME, ...DepthColor.DEPTHS]);
 
   /** @type {string} Options key: whether to color, and at what depth. */
-  static KEY_COLOR = PrintStyle.KEY_COLOR;
+  static KEY_COLOR = 'color';
 
   /** @type {string} Options key: which default palette. */
   static KEY_COLOR_MODE = 'colorMode';
@@ -413,9 +416,8 @@ export class TtyOptions {
     // up in effect and whether or not the results end up colored.
     if ((parts.width === AnsiRenderer.UNLIMITED_WIDTH)
         && PaletteOverride.MODE_KEYS.some((mode) => {
-          const override = parts.paletteOverrides?.forMode(mode) ?? null;
-
-          return override?.has(SpanKind.BORDER.name) ?? false;
+          return parts.paletteOverrides
+            ?.hasForMode(mode, SpanKind.BORDER.name) ?? false;
         })) {
       throw TtyOptions.#borderNeedsWidth('of a number of columns or `@auto`');
     }

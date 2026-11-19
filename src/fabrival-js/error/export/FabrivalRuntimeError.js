@@ -474,18 +474,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A print option which is an option of another, given without it.
-   *
-   * @param {string} key The option's key.
-   * @param {string} neededKey The key of the option it needs.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static printOptionNeedsOption(key, neededKey) {
-    return new FabrivalRuntimeError(
-      `Cannot use the print option \`${key}\` without \`${neededKey}\`.`);
-  }
-
-  /**
    * A print option whose value is of the wrong type.
    *
    * @param {string} key The option's key.
@@ -541,14 +529,15 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A print color (a color depth) which is not one there is.
+   * A `color` option's name (a color depth, or one of the names beside the
+   * depths) which is not one there is.
    *
    * @param {string} name The name given.
-   * @param {string} [subject] What the options are of (see
+   * @param {string} subject What the options are of (see
    *   {@link FabrivalRuntimeError.printOptionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unknownPrintColor(name, subject = 'print') {
+  static unknownPrintColor(name, subject) {
     return new FabrivalRuntimeError(
       `Unknown ${subject} color: \`${name}\`.`);
   }

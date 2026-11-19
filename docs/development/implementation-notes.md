@@ -244,8 +244,8 @@ on. `AnsiRenderer.render()` runs one over a whole value's spans and joins
 what it passes on; `AnsiPassSink` runs one as the writer makes the text. So a
 value rendered incrementally comes out byte for byte as it does whole: the
 unit tests check that over seeded random values in every write format, at
-widths from 50 through 200 and each color depth, and over the conformance
-suite.
+widths from 50 through 200, in `fvi`'s palettes resolved for each color
+depth, and over the conformance suite.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 

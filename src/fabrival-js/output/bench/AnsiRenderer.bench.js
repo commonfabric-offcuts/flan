@@ -13,7 +13,7 @@ import {
 } from '@this/output';
 
 /** @type {AnsiRenderer} The renderer: the default width, a few styles. */
-const RENDERER = new AnsiRenderer(AnsiRenderer.DEPTH_ANSI16, new Palette([
+const RENDERER = new AnsiRenderer(new Palette([
   ['continuation', new Style({ dim: true, color: Color.YELLOW })],
   ['int',          new Style({ color: Color.BLUE })],
   ['string',       new Style({ color: Color.GREEN })]

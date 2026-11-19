@@ -16,14 +16,13 @@ const PALETTE =
  * Makes a format with a style from the text of a palette record: compact
  * FVAL1.
  *
- * @param {string} depth The depth.
  * @param {string} [palette] The palette record, as FVAL1.
  * @param {number} [width] The width.
  * @returns {PrintFormat} The format.
  */
-const styleOf = (depth, palette = PALETTE, width = Infinity) => {
+const styleOf = (palette = PALETTE, width = Infinity) => {
   return new PrintFormat('fval1', false, false,
-    new PrintStyle(depth, parse(palette)), width);
+    new PrintStyle(parse(palette)), width);
 };
 
 /**
@@ -66,16 +65,15 @@ const printed = (text) => {
 };
 
 describe('rendererFor()', () => {
-  test.each(AnsiRenderer.DEPTHS)('makes a renderer at depth %s', (depth) => {
-    const renderer = rendererFor(styleOf(depth));
+  test('makes a renderer for a style', () => {
+    const renderer = rendererFor(styleOf());
 
     expect(renderer).toBeInstanceOf(AnsiRenderer);
-    expect(renderer.depth).toBe(depth);
     expect(renderer.width).toBe(AnsiRenderer.UNLIMITED_WIDTH);
   });
 
   test('takes the palette as given, and nothing else', () => {
-    const { palette } = rendererFor(styleOf('ansi16'));
+    const { palette } = rendererFor(styleOf());
 
     expect(palette.entries.map(([name]) => name))
       .toStrictEqual(['int', 'key', 'string']);
@@ -86,14 +84,14 @@ describe('rendererFor()', () => {
   });
 
   test('takes an empty palette, which styles nothing', () => {
-    const { palette } = rendererFor(styleOf('ansi16', '{}'));
+    const { palette } = rendererFor(styleOf('{}'));
 
     expect(palette.entries).toStrictEqual([]);
     expect(palette.styleFor(SpanKind.STRING).isEmpty).toBe(true);
   });
 
   test('resolves a kind the palette does not name through `default`', () => {
-    const { palette } = rendererFor(styleOf('ansi16',
+    const { palette } = rendererFor(styleOf(
       '{ default: { color: "red" }, int: { bold: true }, string: null }'));
 
     expect(palette.styleFor(SpanKind.FLOAT).color?.name).toBe('red');
@@ -107,7 +105,7 @@ describe('rendererFor()', () => {
     AnsiRenderer.MIN_WIDTH, 80, AnsiRenderer.MAX_WIDTH,
     AnsiRenderer.UNLIMITED_WIDTH
   ])('takes the width %d', (width) => {
-    expect(rendererFor(styleOf('rgb', PALETTE, width)).width)
+    expect(rendererFor(styleOf(PALETTE, width)).width)
       .toBe(width);
   });
 
@@ -125,7 +123,7 @@ describe('rendererFor()', () => {
 
   test('takes a border with a width of a number of columns', () => {
     const renderer = rendererFor(
-      styleOf('rgb', '{ border: { background: "white" } }', 60));
+      styleOf('{ border: { background: "white" } }', 60));
 
     expect(renderer.palette.has('border')).toBe(true);
     expect(renderer.width).toBe(60);
@@ -133,19 +131,18 @@ describe('rendererFor()', () => {
 
   test.each`
     style                                              | message
-    ${styleOf('florp')}                                | ${'Unknown print color: `florp`.'}
-    ${styleOf('on')}                                   | ${'Unknown print color: `on`.'}
-    ${styleOf('auto')}                                 | ${'Unknown print color: `auto`.'}
-    ${styleOf('RGB')}                                  | ${'Unknown print color: `RGB`.'}
-    ${styleOf('rgb', PALETTE, 49)}                     | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.'}
-    ${styleOf('rgb', PALETTE, 10001)}                  | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.'}
-    ${styleOf('rgb', PALETTE, 0)}                      | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.'}
-    ${styleOf('rgb', PALETTE, -80)}                    | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.'}
-    ${styleOf('rgb', '{ florp: {} }')}                 | ${'Print option `palette` must be a palette record: Unknown span kind: `florp`.'}
-    ${styleOf('rgb', '{ string: 1 }')}                 | ${'Print option `palette` must be a palette record: `style` must be of type `record` or `null`.'}
-    ${styleOf('rgb', '{ light: { string: {} } }')}     | ${'Print option `palette` must be a palette record: `style` has unrecognized option `string`.'}
-    ${styleOf('rgb', '{ dark: {} }')}                  | ${'Print option `palette` must be a palette record: Unknown span kind: `dark`.'}
-    ${styleOf('rgb', '{ border: {} }')}                | ${'Cannot use a `border` palette entry without a print option `width` of a number of columns.'}
+    ${styleOf(PALETTE, 49)}                     | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.'}
+    ${styleOf(PALETTE, 10001)}                  | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.'}
+    ${styleOf(PALETTE, 0)}                      | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.'}
+    ${styleOf(PALETTE, -80)}                    | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.'}
+    ${styleOf('{ florp: {} }')}                 | ${'Print option `palette` must be a palette record: Unknown span kind: `florp`.'}
+    ${styleOf('{ string: 1 }')}                 | ${'Print option `palette` must be a palette record: `style` must be of type `record` or `null`.'}
+    ${styleOf('{ light: { string: {} } }')}     | ${'Print option `palette` must be a palette record: `style` has unrecognized option `string`.'}
+    ${styleOf('{ dark: {} }')}                  | ${'Print option `palette` must be a palette record: Unknown span kind: `dark`.'}
+    ${styleOf('{ border: {} }')}                | ${'Cannot use a `border` palette entry without a print option `width` of a number of columns.'}
+    ${styleOf('{ string: { color: { ansi16: "red", rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.'}
+    ${styleOf('{ string: { background: { rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.'}
+    ${styleOf('{ string: { color: "reddish" } }')} | ${'Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name'}
   `('refuses a style: $message', ({ style, message }) => {
     expect(() => ValueFormatter.rendererFor(style))
       .toThrow(FabrivalRuntimeError);
@@ -166,14 +163,14 @@ describe('ValuePrinter#textOf()', () => {
   });
 
   test('is the rendering of a format with a style', () => {
-    const format = styleOf('ansi16');
+    const format = styleOf();
 
     expect(printedTextOf(value, format)).toBe(
       '{\x1b[1;31ma\x1b[0m:[\x1b[34m1\x1b[0m,\x1b[32m"x"\x1b[0m]}');
   });
 
   test('is plain text by an empty palette', () => {
-    const format = styleOf('ansi16', '{}');
+    const format = styleOf('{}');
 
     expect(printedTextOf(value, format)).toBe('{a:[1,"x"]}');
   });
@@ -182,7 +179,7 @@ describe('ValuePrinter#textOf()', () => {
     const data   = parse('{ a: [1.5, "x"] }');
     const plain  = new PrintFormat(name, false, false);
     const styled =
-      new PrintFormat(name, false, false, styleOf('rgb').style);
+      new PrintFormat(name, false, false, styleOf().style);
     const text   = printedTextOf(data, styled);
 
     expect(text).toContain('\x1b[');
@@ -192,10 +189,10 @@ describe('ValuePrinter#textOf()', () => {
   });
 
   test('refuses a style before it renders anything', () => {
-    const format = styleOf('florp');
+    const format = styleOf('{ florp: {} }');
 
     expect(() => printedTextOf(value, format))
-      .toThrow('Unknown print color: `florp`.');
+      .toThrow('Unknown span kind: `florp`.');
   });
 
   test('lays plain text out at a width, with no escape sequence', () => {
@@ -218,7 +215,7 @@ describe('ValuePrinter#textOf()', () => {
     for (const indented of [false, true]) {
       const plain  = new PrintFormat('fval1', indented, false, null, 60);
       const styled = new PrintFormat(
-        'fval1', indented, false, styleOf('rgb').style, 60);
+        'fval1', indented, false, styleOf().style, 60);
       const text   = printedTextOf(data, plain);
 
       expect(text).not.toContain('\x1b');
@@ -256,9 +253,9 @@ describe('ValuePrinter', () => {
     new PrintFormat('debug', false, false),
     plainAt(50),
     new PrintFormat('fval1', true, false, null, 50),
-    styleOf('ansi16'),
-    styleOf('rgb', PALETTE, 50),
-    styleOf('xterm256',
+    styleOf(),
+    styleOf(PALETTE, 50),
+    styleOf(
       '{ border: { background: "white" }, rightMargin: { background: "red" } }',
       60)
   ];
@@ -277,8 +274,8 @@ describe('ValuePrinter', () => {
   });
 
   test('refuses a format\'s style or width when it is made', () => {
-    expect(() => new ValuePrinter(styleOf('florp')))
-      .toThrow('Unknown print color: `florp`.');
+    expect(() => new ValuePrinter(styleOf('{ florp: {} }')))
+      .toThrow('Unknown span kind: `florp`.');
     expect(() => new ValuePrinter(plainAt(12))).toThrow(FabrivalRuntimeError);
   });
 
@@ -323,7 +320,7 @@ describe('ValuePrinter', () => {
       [new PrintFormat('fval1', true, false), '[\n  1,\n  '],
       [new PrintFormat('fval1', false, false, null, 50), ''],
       [new PrintFormat('fval1', true, false, null, 50), '[\n  1,\n'],
-      [new PrintFormat('fval1', true, false, styleOf('ansi16').style),
+      [new PrintFormat('fval1', true, false, styleOf().style),
         '[\n  1,\n']
     ];
 
@@ -344,11 +341,10 @@ describe('ValueFormatter.printedStringOf()', () => {
   /**
    * Makes a text style from the text of a style record.
    *
-   * @param {string} depth The depth.
    * @param {string} style The style record, as FVAL1.
    * @returns {PrintTextStyle} The style.
    */
-  const textStyle = (depth, style) => new PrintTextStyle(depth, parse(style));
+  const textStyle = (style) => new PrintTextStyle(parse(style));
 
   test('is the string itself with no style', () => {
     expect(ValueFormatter.printedStringOf('a\nb', null)).toBe('a\nb');
@@ -357,7 +353,7 @@ describe('ValueFormatter.printedStringOf()', () => {
 
   test('is the string as one styled span, reset at its end', () => {
     expect(ValueFormatter.printedStringOf(
-      'hi', textStyle('ansi16', '{ bold: true, color: "red" }')))
+      'hi', textStyle('{ bold: true, color: "red" }')))
       .toBe('\x1b[1;31mhi\x1b[0m');
   });
 
@@ -369,23 +365,26 @@ describe('ValueFormatter.printedStringOf()', () => {
     ${'{ background: "white" }'}        | ${'\x1b[47mx\x1b[0m'}
     ${'{ bold: true, dim: true, color: "brightBlue", background: "black" }'} | ${'\x1b[1;2;94;40mx\x1b[0m'}
   `('writes the style $style', ({ style, expected }) => {
-    expect(ValueFormatter.printedStringOf('x', textStyle('ansi16', style)))
+    expect(ValueFormatter.printedStringOf('x', textStyle(style)))
       .toBe(expected);
   });
 
-  test('writes a color at each depth', () => {
-    const at = (depth) => {
-      return ValueFormatter.printedStringOf(
-        'x', textStyle(depth, '{ color: "#c00" }'));
+  test('writes each color in the form it is given in', () => {
+    const of = (style) => {
+      return ValueFormatter.printedStringOf('x', textStyle(style));
     };
 
-    expect(at('ansi16')).toBe('\x1b[31mx\x1b[0m');
-    expect(at('xterm256')).toBe('\x1b[38;5;160mx\x1b[0m');
-    expect(at('rgb')).toBe('\x1b[38;2;204;0;0mx\x1b[0m');
+    expect(of('{ color: "red" }')).toBe('\x1b[31mx\x1b[0m');
+    expect(of('{ color: "xterm160" }')).toBe('\x1b[38;5;160mx\x1b[0m');
+    expect(of('{ color: "#c00" }')).toBe('\x1b[38;2;204;0;0mx\x1b[0m');
+    expect(of('{ color: "xterm160", background: "#fff" }'))
+      .toBe('\x1b[38;5;160;48;2;255;255;255mx\x1b[0m');
+    expect(of('{ color: "#c00", background: "brightWhite" }'))
+      .toBe('\x1b[38;2;204;0;0;107mx\x1b[0m');
   });
 
   test('ends the style before each newline, and begins it again after', () => {
-    const style = textStyle('ansi16', '{ color: "red" }');
+    const style = textStyle('{ color: "red" }');
     const on    = '\x1b[31m';
     const off   = '\x1b[0m';
 
@@ -404,13 +403,13 @@ describe('ValueFormatter.printedStringOf()', () => {
     const long = 'x'.repeat(500);
 
     expect(ValueFormatter.printedStringOf(
-      long, textStyle('ansi16', '{ background: "white" }')))
+      long, textStyle('{ background: "white" }')))
       .toBe(`\x1b[47m${long}\x1b[0m`);
   });
 
   test('writes other characters as they are', () => {
     expect(ValueFormatter.printedStringOf(
-      'a\tb\r \u{3042}\u{1f600}', textStyle('ansi16', '{ bold: true }')))
+      'a\tb\r \u{3042}\u{1f600}', textStyle('{ bold: true }')))
       .toBe('\x1b[1ma\tb\r \u{3042}\u{1f600}\x1b[0m');
   });
 
@@ -420,26 +419,26 @@ describe('ValueFormatter.printedStringOf()', () => {
     ${'{ color: null }'}
     ${'{ bold: null, dim: null, color: null, background: null }'}
   `('is the string itself by the style $style', ({ style }) => {
-    expect(ValueFormatter.printedStringOf('a\nb', textStyle('rgb', style)))
+    expect(ValueFormatter.printedStringOf('a\nb', textStyle(style)))
       .toBe('a\nb');
   });
 
   test('writes nothing for an empty string', () => {
     expect(ValueFormatter.printedStringOf(
-      '', textStyle('ansi16', '{ bold: true }'))).toBe('');
+      '', textStyle('{ bold: true }'))).toBe('');
   });
 
   test.each`
-    depth       | style                       | message
-    ${'florp'}  | ${'{}'}                     | ${'Unknown print color: `florp`.'}
-    ${'auto'}   | ${'{ bold: true }'}         | ${'Unknown print color: `auto`.'}
-    ${'rgb'}    | ${'{ florp: 1 }'}           | ${'Print option `style` must be a style record: `style` has unrecognized option `florp`.'}
-    ${'rgb'}    | ${'{ bold: 1 }'}            | ${'Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.'}
-    ${'rgb'}    | ${'{ color: "reddish" }'}   | ${'Print option `style` must be a style record: Invalid color'}
-  `('refuses $depth with $style', ({ depth, style, message }) => {
-    expect(() => ValueFormatter.printedStringOf('x', textStyle(depth, style)))
+    style                       | message
+    ${'{ florp: 1 }'}           | ${'Print option `style` must be a style record: `style` has unrecognized option `florp`.'}
+    ${'{ bold: 1 }'}            | ${'Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.'}
+    ${'{ color: "reddish" }'}   | ${'Print option `style` must be a style record: Invalid color'}
+    ${'{ color: { ansi16: "red", rgb: "#c00" } }'} | ${'Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.'}
+    ${'{ background: { rgb: "#c00" } }'} | ${'Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.'}
+  `('refuses the style $style', ({ style, message }) => {
+    expect(() => ValueFormatter.printedStringOf('x', textStyle(style)))
       .toThrow(FabrivalRuntimeError);
-    expect(() => ValueFormatter.printedStringOf('x', textStyle(depth, style)))
+    expect(() => ValueFormatter.printedStringOf('x', textStyle(style)))
       .toThrow(message);
   });
 });
@@ -447,19 +446,17 @@ describe('ValueFormatter.printedStringOf()', () => {
 describe('a stream printing a string in a style', () => {
   test('prints the string styled, with nothing added', () => {
     expect(printed(
-      'stdout.printStr("hi", { color: @ansi16, style: { color: "red" } })'))
+      'stdout.printStr("hi", { style: { color: "red" } })'))
       .toBe('\x1b[31mhi\x1b[0m');
     expect(printed(
-      'stdout.printStr("a\\nb\\n", { color: @ansi16, style: { bold: true } })'))
+      'stdout.printStr("a\\nb\\n", { style: { bold: true } })'))
       .toBe('\x1b[1ma\x1b[0m\n\x1b[1mb\x1b[0m\n');
   });
 
-  test('prints the string plain with no options, `{}`, or `color: @none`', () => {
+  test('prints the string plain with no options, `{}`, or an empty style', () => {
     expect(printed('stdout.printStr("hi")')).toBe('hi');
     expect(printed('stdout.printStr("hi", {})')).toBe('hi');
-    expect(printed(
-      'stdout.printStr("hi", { color: @none, style: { bold: true } })'))
-      .toBe('hi');
+    expect(printed('stdout.printStr("hi", { style: {} })')).toBe('hi');
   });
 
   test('prints nothing for options it refuses', () => {
@@ -469,9 +466,12 @@ describe('a stream printing a string in a style', () => {
       Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printStr("x", { color: @rgb })'))
-      .toThrow('Cannot use the print option `color` without `style`.');
-    expect(() => run('stdout.printStr("x", { color: @florp, style: {} })'))
-      .toThrow('Unknown print color: `florp`.');
+      .toThrow('Unknown print option: `color`.');
+    expect(() => run('stdout.printStr("x", { color: @none, style: {} })'))
+      .toThrow('Unknown print option: `color`.');
+    expect(() => run(
+      'stdout.printStr("x", { style: { color: { rgb: "#c00" } } })'))
+      .toThrow('Invalid color: must be one color, as a string');
     expect(() => run('stdout.printStr("x", 1)')).toThrow(
       'Argument 2 of `.printStr()` must be a value of type `record`; got `int`.');
     expect(() => run('stdout.printStr("x", {}, 3)'))
@@ -481,13 +481,13 @@ describe('a stream printing a string in a style', () => {
 });
 
 describe('a stream printing by a style', () => {
-  const STYLE = `color: @ansi16, palette: ${PALETTE}`;
+  const STYLE = `palette: ${PALETTE}`;
 
-  test('prints plain text with no style options, and with `color: @none`', () => {
+  test('prints plain text with no palette, and by an empty one', () => {
     expect(printed('stdout.printValue([1], { layout: @compact })'))
       .toBe('[1]\n');
     expect(printed(
-      `stdout.printValue([1], { layout: @compact, color: @none, palette: ${PALETTE}, width: 80 })`))
+      'stdout.printValue([1], { layout: @compact, palette: {}, width: 80 })'))
       .toBe('[1]\n');
   });
 
@@ -497,21 +497,27 @@ describe('a stream printing by a style', () => {
       .toBe('[\x1b[34m1\x1b[0m,\x1b[32m"x"\x1b[0m]\n');
   });
 
-  test('prints at each depth', () => {
-    const at = (depth) => {
+  test('prints each color in the form the palette gives it in', () => {
+    const by = (color) => {
       return printed(
-        `stdout.printValue("x", { layout: @compact, color: @${depth}, palette: ${PALETTE} })`);
+        `stdout.printValue("x", { layout: @compact, palette: { string: { color: "${color}" } } })`);
     };
 
-    expect(at('ansi16')).toBe('\x1b[32m"x"\x1b[0m\n');
-    expect(at('xterm256')).toBe('\x1b[38;5;2m"x"\x1b[0m\n');
-    expect(at('rgb')).toBe('\x1b[38;2;0;205;0m"x"\x1b[0m\n');
+    expect(by('green')).toBe('\x1b[32m"x"\x1b[0m\n');
+    expect(by('xterm2')).toBe('\x1b[38;5;2m"x"\x1b[0m\n');
+    expect(by('#00cd00')).toBe('\x1b[38;2;0;205;0m"x"\x1b[0m\n');
+    expect(printed(
+      'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: {'
+      + ' key: { color: "red" }, int: { color: "xterm28" },'
+      + ' string: { color: "#a6e22e", background: "brightBlack" } } })'))
+      .toBe('{\x1b[31ma\x1b[0m:[\x1b[38;5;28m1\x1b[0m,'
+        + '\x1b[38;2;166;226;46;100m"x"\x1b[0m]}\n');
   });
 
   test('styles only what the palette names', () => {
     const at = (palette) => {
       return printed(
-        `stdout.printValue([1, "x"], { layout: @compact, color: @ansi16, palette: ${palette} })`);
+        `stdout.printValue([1, "x"], { layout: @compact, palette: ${palette} })`);
     };
 
     expect(at('{ int: { color: "red" } }')).toBe('[\x1b[31m1\x1b[0m,"x"]\n');
@@ -532,7 +538,7 @@ describe('a stream printing by a style', () => {
       `stdout.printValue(${long}, { layout: @compact, width: @none })`))
       .toBe(`${long}\n`);
     expect(printed(
-      `stdout.printValue(${long}, { layout: @compact, color: @none, width: 50 })`))
+      `stdout.printValue(${long}, { layout: @compact, palette: {}, width: 50 })`))
       .toBe(text);
   });
 
@@ -555,12 +561,15 @@ describe('a stream printing by a style', () => {
     const run = (text) =>
       Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
 
-    expect(() => run('stdout.printValue(1, { color: @florp, palette: {} })'))
-      .toThrow('Unknown print color: `florp`.');
-    expect(() => run('stdout.printValue(1, { color: @rgb })'))
-      .toThrow('Cannot use the print option `color` without `palette`.');
+    expect(() => run('stdout.printValue(1, { color: @rgb, palette: {} })'))
+      .toThrow('Unknown print option: `color`.');
+    expect(() => run('stdout.printValue(1, { color: @none })'))
+      .toThrow('Unknown print option: `color`.');
     expect(() => run(
-      'stdout.printValue(1, { color: @rgb, palette: {}, width: 12 })'))
+      'stdout.printValue(1, { palette: { int: { color: { rgb: "#c00" } } } })'))
+      .toThrow('Invalid color: must be one color, as a string');
+    expect(() => run(
+      'stdout.printValue(1, { palette: {}, width: 12 })'))
       .toThrow(FabrivalRuntimeError);
     expect(() => run('stdout.printValue(1, { width: 12 })'))
       .toThrow(FabrivalRuntimeError);

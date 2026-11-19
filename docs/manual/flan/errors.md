@@ -604,16 +604,14 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `` Cannot use the print option `<key>` with the format `<format>`. `` (the
   options of `printValue`); and for its
   [style options](../runtime/streams.md#the-style-options),
-  `` Cannot use the print option `<key>` without `<other>`. `` (`palette`
-  without `color`, and a `color` which names a depth without `palette`; and
-  for `printStr`, `style` and `color` likewise),
-  `` Unknown print color: `<name>`. ``,
   `` Unknown print width: `<name>`. ``,
   `` Print option `width` must be an integer from 50 through 10000, or
   `@none`; got <width>. ``,
   `` Print option `palette` must be a palette record: <problem> `` and
   `` Print option `style` must be a style record: <problem> ``
-  (`<problem>` is what is wrong with the record), and
+  (`<problem>` is what is wrong with the record; for a color which is not
+  one color, such as a record giving one per depth, `` Invalid color: must
+  be one color, as a string; got a value of type `<type>`. ``), and
   `` Cannot use a `border` palette entry without a print option `width` of a
   number of columns. `` A value which `printValue`'s format cannot write
   is that format's encoding error, below, within the method call's context.
