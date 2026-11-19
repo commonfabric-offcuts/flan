@@ -696,12 +696,23 @@ version stays within a line that Node still supports. To change it:
 * Set `VERSION` in `SeaNodeRelease.js`, and each entry of `ARCHIVES` to the
   SHA-256 that `https://nodejs.org/dist/<version>/SHASUMS256.txt` lists for
   `node-<version>-<platform>-<arch>.tar.gz`.
-* Check those against something other than that file as fetched once: fetch
-  each archive and compute its SHA-256; verify the file's signature
-  (`SHASUMS256.txt.asc`, with Node's release keys) where `gpg` is at hand;
-  and on macOS, check that the `node` in each macOS archive is signed by
-  Node's developer identity (`codesign --verify --strict` on it, and
-  `spctl -a -t exec -vv` names the signer).
+* Check those against something other than that file as fetched once. Verify
+  the file's signature with `gpg`, which this one step needs (it is not
+  among the prerequisites, since no build or check uses it), against Node's
+  release keys as the `nodejs/release-keys` repository on GitHub publishes
+  them (`gpg/pubring.kbx`), in a keyring home made for the purpose:
+
+  ```
+  gpg --homedir <dir> --no-default-keyring --keyring <pubring.kbx> \
+      --output signed.txt --decrypt SHASUMS256.txt.asc
+  ```
+
+  The signer it names must be one of the releasers that Node's `README.md`
+  lists, and each entry of `ARCHIVES` must be the one `signed.txt` gives.
+  Also fetch each archive and compute its SHA-256; and on macOS, check that
+  the `node` in each macOS archive is signed by Node's developer identity
+  (`codesign --verify --strict` on it, and `spctl -a -t exec -vv` names the
+  signer).
 * Change the version in this section, run `scripts/dev-install-deps`, and
   run `scripts/dev-check --full`.
 
