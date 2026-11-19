@@ -10,9 +10,8 @@ machine (see "Prerequisites" below), and project-local items, which
 `scripts/dev-install-deps` installs at the versions the checked-in lockfiles
 pin (see "Dependency versions" below): the `npm` packages of each `npm` tree
 under `out/`, Playwright's Chromium (into Playwright's own cache), the
-official Node build that the standalone binary is built with (when the
-installed Node cannot build it), and the Rust workspace's crates (into
-Cargo's cache). On a fresh machine, one command installs both layers, and a
+official Node build that the standalone binary is built with, and the Rust
+workspace's crates (into Cargo's cache). On a fresh machine, one command installs both layers, and a
 second builds:
 
 ```
@@ -102,8 +101,8 @@ to install by hand first, and where the script also needs a build that is not
 there, the message ends with the `scripts/dev-build` command that makes it.
 
 Re-run `scripts/dev-install-deps` when a dev script names it: after pulling a
-change to a lockfile or to a declared dependency, after a Node upgrade (for
-the standalone build's Node), and after `scripts/dev-clean`.
+change to a lockfile or to a declared dependency, after a change of the
+standalone build's Node, and after `scripts/dev-clean`.
 
 ### No networking
 
@@ -282,10 +281,12 @@ In short:
 * Playwright's Chromium: the browser revision is the one the installed
   `playwright-core` names, so the test tooling's lockfile pins it.
 * Rust crates: their versions and checksums, in `Cargo.lock`.
-* Node: not pinned, but bounded from below: it is one of the release lines
-  the project supports (see "Node" below), at whatever minor and patch
-  version is installed. The standalone build's official Node is the same
-  version as the installed one (see "Standalone binary" below).
+* The Node of the standalone binary: one version, named in source with the
+  SHA-256 of its official archive for each platform (see "The Node of the
+  standalone build" below).
+* The Node that runs the dev scripts: not pinned, but bounded from below: it
+  is one of the release lines the project supports (see "Node" below), at
+  whatever minor and patch version is installed.
 * Not pinned, but bounded from below: `npm`, the Rust toolchain (`rustup`'s
   `stable`), and the WASM tooling. `scripts/dev-check-prerequisites` checks
   that each is at least the oldest version the project supports (see
@@ -306,40 +307,37 @@ run on anything older; each section says which.
 ### Node
 
 Node 22, 24, or 26 or later, with the `npm` it comes with (version 10 or
-later, which is what the oldest supported Node carries); and Node 26 or
-later to build the standalone binary. `scripts/dev-check-prerequisites`
-checks the version, and so does every dev script that runs Node.
+later, which is what the oldest supported Node carries).
+`scripts/dev-check-prerequisites` checks the version, and so does every dev
+script that runs Node.
 
 The supported versions are the release lines that Node itself supports (see
 Node's [release schedule](https://github.com/nodejs/Release#release-schedule)):
 as of November 2026, the maintenance line 22 and the long-term-support lines
 24 and 26. A line that Node has dropped is not supported here, whether or
 not the code would run on it; so 23 and 25, which have reached their end of
-life, are refused. A version newer than 26 is accepted, untested. Within
-that, what the project uses sets these floors:
+life, are refused. A version newer than 26 is accepted, untested. Nothing
+the project uses under the running Node is newer than line 22:
 
-* The standalone binary is built with `node --build-sea`, which arrived in
-  Node 25.5, and holds a copy of the Node that built it: so Node 26 or
-  later for `scripts/dev-build --sea` and what follows from it
-  (`scripts/dev-conformance --sea`, and so `scripts/dev-check`).
-* Nothing else the project uses is newer than line 22:
-  `process.getBuiltinModule()` arrived in 22.3, and the linter (ESLint)
-  takes 22.13 or later of that line. `Uint8Array`'s base64 and hex methods,
-  which arrived in Node 25, are used where the host has them and are not
-  required: the library has a portable codec for a host without them.
+* `process.getBuiltinModule()` arrived in 22.3, and the linter (ESLint)
+  takes 22.13 or later of that line.
+* `Uint8Array`'s base64 and hex methods, which arrived in Node 25, are used
+  where the host has them and are not required: the library has a portable
+  codec for a host without them.
+* The standalone binary is built by, and holds, a Node of its own (see "The
+  Node of the standalone build" below), so `node --build-sea`, which arrived
+  in Node 25.5, is not asked of the running Node.
 
-The checks that need no standalone binary (build, lint, typecheck, the unit
-tests under Node and in the browser, and the conformance suite against the
-JS build) are run on each supported line; the versions they last ran on are
+The checks are run on each supported line; the versions they last ran on are
 22.23.5, 24.22.3, and 26.12.1.
 
 #### Updating the supported Node versions
 
-The versions are two patterns in `scripts/lib/dev-common.sh`,
-`nodeVersionRegex` and `nodeSeaVersionRegex`, each with a label in words
-beside it, plus the text of this section and the version check in
-`src/tester/build/sea-node.js` (for `--build-sea`). `npmMinVersion`, in the
-same file, follows the oldest supported Node.
+The versions are a pattern in `scripts/lib/dev-common.sh`,
+`nodeVersionRegex`, with a label in words beside it, plus the text of this
+section. `npmMinVersion`, in the same file, follows the oldest supported
+Node. (The Node of the standalone binary is a separate matter, with its own
+section below.)
 
 * When Node drops a release line, take it out of the pattern: that it is
   no longer supported upstream is reason enough.
@@ -664,19 +662,45 @@ package manifest), writes the SEA configuration, has Node build the
 executable, and on macOS re-signs it. It is opt-in (`--sea` implies `--js`)
 because the result is the size of Node itself, about 140 MiB.
 
-The `node` that builds the SEA is the one copied into it: the running Node's
-version, which must be 26 or later (see "Node" under "Prerequisites"), and
-in a build compiled with SEA support. The Homebrew build of Node is not, so on a
-host whose Node lacks it, `scripts/dev-install-deps` fetches the official
-build of the same version for the host platform and architecture from
-`nodejs.org`, checks it against the published SHA-256 sums, and keeps it under
-`out/node-sea/node-dist/`, where the build uses it
-(`src/tester/build/sea-node.js` does both halves). After a Node upgrade, the
-build reports it missing until the install step runs again. Official builds
-are tarballs for macOS and Linux; a Windows host needs a Node with SEA support
-on `PATH`.
-
 `scripts/dev-conformance --sea` runs the conformance suite against the binary.
+
+#### The Node of the standalone build
+
+The `node` that builds the SEA is the one copied into it, and it is not the
+running Node: it is the official build of one named version, 26.13.1, for the
+host platform and architecture. So the binary is the same whatever Node the
+dev scripts run on; one build of Node both prepares the application (with its
+code cache) and holds it, as Node requires; and it is a build compiled with
+SEA support, which the Homebrew build of Node is not. The running Node only
+bundles the CLI and starts that `node`.
+
+`src/tester/build/SeaNodeRelease.js` names the version and holds the SHA-256
+of its archive for each platform the standalone build supports: macOS and
+Linux, each on arm64 and x64. `scripts/dev-install-deps` downloads the
+archive for the host from `nodejs.org`, checks it against that checked-in
+SHA-256 (and against nothing fetched with it; a mismatch is an error, and
+nothing is kept), and keeps the `node` from it under
+`out/node-sea/node-dist/`, where the build uses it
+(`src/tester/build/sea-node.js` does both halves). The build itself reaches
+no network.
+
+The version is changed when there is a reason to change it, and not to keep
+it current: a security fix that matters to the binary (which reads files and
+its arguments, and opens no connection), a feature the project comes to
+need, or the release line nearing the end of Node's support for it. The
+version stays within a line that Node still supports. To change it:
+
+* Set `VERSION` in `SeaNodeRelease.js`, and each entry of `ARCHIVES` to the
+  SHA-256 that `https://nodejs.org/dist/<version>/SHASUMS256.txt` lists for
+  `node-<version>-<platform>-<arch>.tar.gz`.
+* Check those against something other than that file as fetched once: fetch
+  each archive and compute its SHA-256; verify the file's signature
+  (`SHASUMS256.txt.asc`, with Node's release keys) where `gpg` is at hand;
+  and on macOS, check that the `node` in each macOS archive is signed by
+  Node's developer identity (`codesign --verify --strict` on it, and
+  `spctl -a -t exec -vv` names the signer).
+* Change the version in this section, run `scripts/dev-install-deps`, and
+  run `scripts/dev-check --full`.
 
 ## Testing
 

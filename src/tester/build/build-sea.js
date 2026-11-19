@@ -9,12 +9,12 @@
  * tree under `out/` and `<output-dir>` receives the bundle (`fvi.bundle.mjs`),
  * the SEA configuration (`sea-config.json`), and the binary (`fvi`).
  *
- * The `node` that builds the SEA is also the one copied into it, and it must
- * have been compiled with SEA support; `sea-node.js` finds one. When the
- * running Node lacks it, the official build of the same version must already
- * be in `<output-dir>/node-dist/`, where `scripts/dev-install-deps` puts it;
- * this script reaches no network, and fails with a prerequisite message if
- * it is not there.
+ * The `node` that builds the SEA is also the one copied into it: the official
+ * build of the one version of Node that `SeaNodeRelease` names, whatever Node
+ * runs this script (which only bundles, and then runs that `node`). It must
+ * already be in `<output-dir>/node-dist/`, where `scripts/dev-install-deps`
+ * puts it; this script reaches no network, and fails with a prerequisite
+ * message if it is not there.
  *
  * The CLI's `--version` reads its package manifest, which the binary does not
  * carry, so the bundle defines `FVI_VERSION` as the manifest's version at
@@ -29,6 +29,7 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { argv, exit, platform } from 'node:process';
 
+import { SeaNodeRelease } from './SeaNodeRelease.js';
 import { describeMissingSeaNode, findSeaNode } from './sea-node.js';
 import esbuild from 'esbuild';
 
@@ -64,7 +65,7 @@ async function main() {
     bundle:      true,
     format:      'esm',
     platform:    'node',
-    target:      'node26',
+    target:      `node${SeaNodeRelease.VERSION.slice(1)}`,
     outfile:     bundlePath,
     logLevel:    'warning',
     define:      { FVI_VERSION: JSON.stringify(manifest.version) }

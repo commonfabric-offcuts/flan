@@ -85,11 +85,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `build/build-sea.js`: builds the standalone `fvi` binary (a Node
   single-executable application) from the built tree; `scripts/dev-build
   --sea` runs it.
+* `build/SeaNodeRelease.js`: the version of Node that the standalone binary
+  is built with and holds, and the SHA-256 of its official archive for each
+  supported platform.
 * `build/sea-node.js`: finds the `node` that `build-sea.js` builds with, and
-  (with `--fetch`, from `scripts/dev-install-deps` only) downloads the
-  official Node build when the installed Node lacks single-executable
-  support. Its `--check` reaches nothing, for the build's prerequisite
-  check.
+  (with `--fetch`, from `scripts/dev-install-deps` only) downloads that
+  official Node build and checks it against the checksum in
+  `SeaNodeRelease.js`. Its `--check` reaches nothing, for the build's
+  prerequisite check.
 * `lint/check-deps.js`: checks a product tree's package structure: every
   import resolves; no circular dependencies; another package is imported only
   by its entry point; an entry point re-exports only its own `export/` files

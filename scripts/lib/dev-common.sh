@@ -17,8 +17,7 @@ umbrellaName='@this'
 rustDir="${srcDir}/fabrival-rust"
 rustTargetDir="${outDir}/rust-target"
 
-# Where the standalone build keeps the official Node it builds with, when the
-# installed one lacks single-executable-application support. See
+# Where the standalone build keeps the official Node it builds with. See
 # `src/tester/build/sea-node.js`.
 seaNodeDistDir="${outDir}/node-sea/node-dist"
 
@@ -327,7 +326,7 @@ allScopes=(js sea rust wasm)
 
 # The system tools, in the order they are checked and installed: each may be
 # a precondition of those after it.
-allTools=(node node-sea rust wasm-target wasm-tools wasmtime)
+allTools=(node rust wasm-target wasm-tools wasmtime)
 
 # The versions of Node the project supports, as a pattern for what
 # `node --version` prints, and as words: the release lines that Node itself
@@ -339,11 +338,6 @@ allTools=(node node-sea rust wasm-target wasm-tools wasmtime)
 # check, except that this one sets no upper bound.
 nodeVersionRegex='^v(22|24|2[6-9]|[3-9][0-9])\.'
 nodeVersionLabel='22, 24, or 26 or later'
-
-# Likewise, the versions of Node that build the standalone binary: those of
-# the above that have `node --build-sea` (which arrived in Node 25.5).
-nodeSeaVersionRegex='^v(2[6-9]|[3-9][0-9])\.'
-nodeSeaVersionLabel='26 or later'
 
 # The oldest supported versions of the other system tools: for each, the
 # oldest that its own project still supports, or a newer one where that is
@@ -443,7 +437,7 @@ function scope-needs {
             scopeItems="${npmTrees[*]/#/npm:} playwright"
             ;;
         sea)
-            scopeTools='node node-sea'
+            scopeTools='node'
             scopeItems="${npmTrees[*]/#/npm:} playwright sea-node"
             ;;
         rust)
@@ -463,7 +457,7 @@ function scope-needs {
 function need-scope {
     case "$1" in
         node|npm:*|playwright)           needScope='js' ;;
-        node-sea|sea-node)               needScope='sea' ;;
+        sea-node)                        needScope='sea' ;;
         rust|cargo)                      needScope='rust' ;;
         wasm-target|wasm-tools|wasmtime) needScope='wasm' ;;
         *)                               needScope='' ;;
@@ -542,9 +536,6 @@ function tool-is-present {
         node)
             command -v node > /dev/null && command -v npm > /dev/null \
                 && [[ $(running-node-version) =~ ${nodeVersionRegex} ]]
-            ;;
-        node-sea)
-            [[ $(running-node-version) =~ ${nodeSeaVersionRegex} ]]
             ;;
         rust)
             use-dev-setup
@@ -795,7 +786,6 @@ fi
 function tool-checks {
     case "$1" in
         node)        toolChecks='check-node check-npm' ;;
-        node-sea)    toolChecks='check-node-sea' ;;
         rust)
             toolChecks='check-no-brew-rust check-rustup check-toolchain'
             ;;
@@ -896,25 +886,6 @@ function check-node {
     else
         itemStatus='manual'
         itemDetail="install a current Node with npm; ${docPointer}"
-    fi
-}
-
-# The Node that builds the standalone binary: a supported one that has
-# `node --build-sea`. Without a supported Node, the check of Node covers it.
-function check-node-sea {
-    local version
-
-    reset-item 'node (standalone)'
-    version="$(version-of node --version)"
-    if ! [[ ${version} =~ ${nodeVersionRegex} ]]; then
-        itemStatus='skip'
-    elif [[ ${version} =~ ${nodeSeaVersionRegex} ]]; then
-        itemDetail="${version} has \`--build-sea\`"
-    else
-        itemStatus='manual'
-        itemDetail="${version}; Node must be version ${nodeSeaVersionLabel}"
-        itemDetail+=' to build the standalone binary (`node --build-sea`);'
-        itemDetail+=" ${docPointer}"
     fi
 }
 
@@ -1370,8 +1341,8 @@ function install-playwright-chromium {
 # The Node for the standalone build
 #
 
-# Whether the standalone build has a Node with single-executable-application
-# support: the installed one, or the official build already downloaded.
+# Whether the standalone build's Node is in place: the official build of the
+# version `src/tester/build/sea-node.js` names, already downloaded.
 function sea-node-is-installed {
     node "${srcDir}/tester/build/sea-node.js" --check "${seaNodeDistDir}" \
         > /dev/null
@@ -1393,8 +1364,8 @@ function require-sea-node {
     fi
 }
 
-# Network: downloads the official Node build for the standalone build, unless
-# the installed Node can build it or the download is already in place.
+# Network: downloads the official Node build for the standalone build, and
+# checks it against the checksum in source, unless it is already in place.
 function install-sea-node {
     node "${srcDir}/tester/build/sea-node.js" --fetch "${seaNodeDistDir}"
 }

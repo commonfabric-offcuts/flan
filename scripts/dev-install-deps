@@ -29,8 +29,8 @@
 # * Playwright's Chromium (`--js`, `--sea`), into Playwright's own cache, at
 #   the revision the installed Playwright names.
 # * The official Node build that the standalone binary is built with
-#   (`--sea`), into `out/node-sea/node-dist/`, if the installed Node cannot
-#   build it.
+#   (`--sea`), into `out/node-sea/node-dist/`, checked against the SHA-256
+#   in source (`src/tester/build/SeaNodeRelease.js`).
 # * The crates of the Rust workspace (`--rust`, `--wasm`), for every target,
 #   at the versions its `Cargo.lock` pins, into Cargo's cache.
 #

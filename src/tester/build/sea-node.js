@@ -1,23 +1,29 @@
 /**
- * The `node` that builds the standalone `fvi` binary (see `build-sea.js`). It
- * is also the one copied into the binary, and it must have been compiled with
+ * The `node` that builds the standalone `fvi` binary (see `build-sea.js`),
+ * which is also the one copied into the binary: the official build of the
+ * one version of Node that `SeaNodeRelease` names, whatever Node is running.
+ * So the binary does not depend on the Node of whoever builds it, and one
+ * build of Node both prepares the application and holds it, as Node requires
+ * of an application with a code cache. (It has to be an official build in
+ * any case: the binary's Node must have been compiled with
  * single-executable-application (SEA) support, which the Homebrew build of
- * Node (the one the prerequisites recommend on macOS) is not. So, when the
- * running Node lacks it, the build uses the official build of the same
- * version for the host platform and architecture, which `--fetch` downloads
- * from `nodejs.org` (checking its SHA-256 against the published sums) into a
- * given directory. Official builds are tarballs for macOS and Linux; a
- * Windows host needs a Node with SEA support on `PATH`.
+ * Node, the one the prerequisites recommend on macOS, is not.)
+ *
+ * `--fetch` downloads the build for the host platform and architecture from
+ * `nodejs.org` into a given directory, and checks the archive's SHA-256
+ * against the one in `SeaNodeRelease`, which is checked in, and not against
+ * anything fetched along with the archive. The platforms are those with a
+ * checksum there.
  *
  * Fetching is the install step's job (`scripts/dev-install-deps`); the build
  * only looks. Usage:
  *
- * * `node sea-node.js --check <dist-dir>`: exits 0 if a Node for the build is
- *   at hand; otherwise prints a one-line description of what is missing and
- *   exits 1. Reaches nothing.
+ * * `node sea-node.js --check <dist-dir>`: exits 0 if the Node for the build
+ *   is at hand; otherwise prints a one-line description of what is missing
+ *   and exits 1. Reaches nothing.
  * * `node sea-node.js --fetch <dist-dir>`: downloads the official build into
- *   `<dist-dir>` if it is needed and not there yet, and exits 0 when a Node
- *   for the build is at hand.
+ *   `<dist-dir>` if it is not there yet, and exits 0 when the Node for the
+ *   build is at hand.
  *
  * Importable too: `build-sea.js` uses `findSeaNode()`.
  */
@@ -26,8 +32,10 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { argv, arch, config, execPath, exit, platform, version } from 'node:process';
+import { argv, arch, exit, platform } from 'node:process';
 import { fileURLToPath } from 'node:url';
+
+import { SeaNodeRelease } from './SeaNodeRelease.js';
 
 /**
  * Whether a file exists.
@@ -61,63 +69,38 @@ async function fetchBytes(url) {
 }
 
 /**
- * Whether the running Node has SEA support. Official builds report the
- * configuration variable as `true` and a build configured without the
- * feature as `false`.
- *
- * @returns {boolean} Whether it does.
- */
-function runningNodeHasSea() {
-  return Reflect.get(config.variables, 'single_executable_application') !== false;
-}
-
-/**
- * Whether the running Node's version can make a single executable with
- * `node --build-sea`, which arrived in Node 25.5. The standalone binary is
- * built with, and holds a copy of, the running Node's version, so an older
- * one cannot build it, whichever build of that version it is.
- *
- * @returns {boolean} Whether it can.
- */
-function runningNodeBuildsSea() {
-  const [major, minor] = version.slice(1).split('.').map(Number);
-
-  return (major > 25) || ((major === 25) && (minor >= 5));
-}
-
-/**
- * The official build that stands in for the running Node, by name (as in its
- * tarball's name) and by the path of its `node` once unpacked.
+ * The official build for the host, by name and by the path of its `node`
+ * once unpacked, with its archive's name and SHA-256.
  *
  * @param {string} distDir Where downloaded builds are kept.
- * @returns {{ name: string, nodePath: string }} The name and path.
+ * @returns {?{ name: string, archiveName: string, sha256: string, nodePath:
+ *   string }} The build, or `null` if the standalone build does not support
+ *   the host's platform.
  */
-function officialBuild(distDir) {
-  const name = `node-${version}-${platform}-${arch}`;
+function hostBuild(distDir) {
+  const archive = SeaNodeRelease.archiveFor(platform, arch);
 
-  return { name, nodePath: join(distDir, name, 'bin', 'node') };
+  return (archive === null)
+    ? null
+    : { ...archive, nodePath: join(distDir, archive.name, 'bin', 'node') };
 }
 
 /**
- * Finds a `node` with SEA support, without fetching anything: the running
- * one, if it has it; otherwise the official build of the same version, if it
- * has been downloaded into the given directory.
+ * Finds the `node` of the standalone build, without fetching anything: the
+ * official build for the host, if it has been downloaded into the given
+ * directory.
  *
  * @param {string} distDir Where downloaded builds are kept.
  * @returns {Promise<string | null>} Path to the `node` executable, or `null`
- *   if the official build is needed and not there, or if the running Node's
- *   version cannot build a single executable at all.
+ *   if it is not there, or if the standalone build does not support the
+ *   host's platform.
  */
 export async function findSeaNode(distDir) {
-  if (!runningNodeBuildsSea()) {
-    return null;
-  } else if (runningNodeHasSea()) {
-    return execPath;
-  }
+  const build = hostBuild(distDir);
 
-  const { nodePath } = officialBuild(distDir);
-
-  return (await exists(nodePath)) ? nodePath : null;
+  return ((build !== null) && await exists(build.nodePath))
+    ? build.nodePath
+    : null;
 }
 
 /**
@@ -127,20 +110,19 @@ export async function findSeaNode(distDir) {
  * @returns {string} The description.
  */
 export function describeMissingSeaNode(distDir) {
-  if (!runningNodeBuildsSea()) {
-    return `Node 26 or later, for the standalone build (\`node --build-sea\`); `
-      + `the running Node is ${version}`;
+  const build = hostBuild(distDir);
+
+  if (build === null) {
+    return `a Node for the standalone build: there is none for `
+      + `${platform}-${arch} (${SeaNodeRelease.PLATFORMS.join(', ')})`;
   }
 
-  const { name } = officialBuild(distDir);
-
-  return `${name} from nodejs.org, for the standalone build (in ${distDir})`;
+  return `${build.name} from nodejs.org, for the standalone build (in ${distDir})`;
 }
 
 /**
- * Downloads the official build of the running Node's version into the given
- * directory, unless the running Node has SEA support or the build is there
- * already.
+ * Downloads the official build for the host into the given directory, unless
+ * it is there already. The archive is checked before anything is written.
  *
  * @param {string} distDir Where downloaded builds are kept.
  * @returns {Promise<string>} Path to the `node` executable to build with.
@@ -150,39 +132,31 @@ async function fetchSeaNode(distDir) {
 
   if (found) {
     return found;
-  } else if (!runningNodeBuildsSea()) {
-    throw new Error(
-      `Cannot build the standalone binary with Node ${version}: `
-      + '`node --build-sea` needs Node 26 or later.');
   }
 
-  const { name, nodePath } = officialBuild(distDir);
+  const build = hostBuild(distDir);
 
-  console.log(`The running Node has no SEA support; fetching the official ${name}...`);
-
-  const baseUrl = `https://nodejs.org/dist/${version}`;
-  const tarName = `${name}.tar.gz`;
-  const sums    = new TextDecoder().decode(await fetchBytes(`${baseUrl}/SHASUMS256.txt`));
-  const sumLine = sums.split('\n').find((line) => line.endsWith(`  ${tarName}`));
-
-  if (!sumLine) {
-    throw new Error(`No published checksum for ${tarName}.`);
+  if (build === null) {
+    throw new Error(SeaNodeRelease.unsupportedMessage(platform, arch));
   }
 
-  const tarBytes = await fetchBytes(`${baseUrl}/${tarName}`);
-  const actual   = createHash('sha256').update(tarBytes).digest('hex');
+  const { name, archiveName, sha256, nodePath } = build;
 
-  if (actual !== sumLine.split(' ')[0]) {
-    throw new Error(`Checksum mismatch for ${tarName}.`);
-  }
+  console.log(`Fetching the official ${name}, for the standalone build...`);
 
-  const tarPath = join(distDir, tarName);
+  const bytes =
+    await fetchBytes(`${SeaNodeRelease.BASE_URL}/${archiveName}`);
+
+  SeaNodeRelease.checkDigest(
+    archiveName, sha256, createHash('sha256').update(bytes).digest('hex'));
+
+  const archivePath = join(distDir, archiveName);
 
   await mkdir(distDir, { recursive: true });
-  await writeFile(tarPath, tarBytes);
-  execFileSync('tar', ['-xzf', tarPath, '-C', distDir, `${name}/bin/node`],
+  await writeFile(archivePath, bytes);
+  execFileSync('tar', ['-xzf', archivePath, '-C', distDir, `${name}/bin/node`],
     { stdio: 'inherit' });
-  await rm(tarPath);
+  await rm(archivePath);
 
   return nodePath;
 }
@@ -198,7 +172,13 @@ async function main() {
   const distDir = resolve(distArg);
 
   if (mode === '--fetch') {
-    await fetchSeaNode(distDir);
+    try {
+      await fetchSeaNode(distDir);
+    } catch (e) {
+      console.error((e instanceof Error) ? e.message : String(e));
+      return 1;
+    }
+
     return 0;
   }
 
