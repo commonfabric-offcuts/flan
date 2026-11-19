@@ -42,7 +42,7 @@ The top level groups the areas by what their cases are mostly about:
   the program from a file (`cli/loadFrom/`), encoding errors, usage errors,
   source names in errors, `--help` and `--version`, output through a pipe
   (`cli/output/`), results written to a file (`cli/outputFiles/`), each result
-  written whole or as it is made (`cli/atomicWrites/`), and the terminal as a
+  written whole or as it is made (`cli/incrementalWrites/`), and the terminal as a
   device (`cli/tty/`: the `--tty` option, so color at each depth and mode,
   palettes, width, the right margin, the border, and wrapping, with color
   and without).
@@ -287,11 +287,8 @@ command lines of exactly this shape, and no other:
 with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
 with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
 character outside quotes; a backslash and line break joining a continued command
-dropped, as the shell drops them), and one expansion: `$(cat <name>)` inside
-a double-quoted argument, which is the text of the case's file section
-`<name>`, less the line breaks at its end, as the shell gives it. Nothing of
-the shell beyond that is read: no other expansion, no other command or pipe,
-no other redirect. That run passes a
+dropped, as the shell drops them). Nothing of the shell beyond that is read:
+no expansion, no other command or pipe, no other redirect. That run passes a
 recognized command to the library's own `Fvi.run()`, the same code the CLI runs,
 with the file sections as its inputs. It writes no files: a file named by
 `--write-to` or `--append-to` cannot be opened there, and a case that writes one

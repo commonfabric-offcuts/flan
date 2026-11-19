@@ -39,6 +39,26 @@ describe('TextStreamPort', () => {
       'Cannot write a value of type `object` as FVAL1.');
     expect(out).toStrictEqual([]);
   });
+
+  test('writes a value as its text is made, with `incrementalWrites`', () => {
+    const out = [];
+    const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+    const run = (text) =>
+      Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
+
+    run('stdout.printValue([1, "x"], { format: @fval1, layout: @compact, incrementalWrites: true })');
+    expect(out.join('')).toBe('[1,"x"]\n');
+
+    out.length = 0;
+    expect(() => run('stdout.printValue([1, iota], { format: @fval1, layout: @compact, incrementalWrites: true })'))
+      .toThrow('Cannot write a value of type `object` as FVAL1.');
+    expect(out.join('')).toBe('[1,');
+
+    out.length = 0;
+    expect(() => run('stdout.printValue([1, iota], { format: @fval1, layout: @compact, incrementalWrites: false })'))
+      .toThrow('Cannot write a value of type `object` as FVAL1.');
+    expect(out).toStrictEqual([]);
+  });
 });
 
 describe('ValueFormatter', () => {

@@ -69,10 +69,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --atomic-writes --read-value=1
+$ fvi --incremental-writes --read-value=1
 --
 stderr:
-fvi: `--atomic-writes` needs a mode.
+fvi: `--incremental-writes` needs a mode.
 Try `fvi --help`.
 --
 exit 2
@@ -145,10 +145,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --atomic-writes= --read-value=1
+$ fvi --incremental-writes= --read-value=1
 --
 stderr:
-fvi: `--atomic-writes` needs a mode.
+fvi: `--incremental-writes` needs a mode.
 Try `fvi --help`.
 --
 exit 2
@@ -161,7 +161,7 @@ exit 2
 $ fvi --tty= --read-value=1
 --
 stderr:
-fvi: --tty: 1:1: Expected a value; found none.
+fvi: `--tty` needs a record.
 Try `fvi --help`.
 --
 exit 2

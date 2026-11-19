@@ -221,6 +221,15 @@ defaulting to the JSON or JavaScript answer.
   statement of intent. So `--read-value` with `--read-format=fval1:multi` is a
   usage error, though `multi` is the default variant, since a variant
   describes input and `--read-value` reads none.
+* **Boolean options.** A boolean option is named so that `false` is its
+  default, and the option left out means `false`. An option whose natural
+  name would have `true` as its default is named for the opposite sense
+  instead: the option of a stream's `printValue` for how the text is written
+  is `incrementalWrites`, which is `false` by default, and not one named for
+  the text being made whole, which would be `true` by default. This holds
+  for a key of an options record in Flan, for a property of an options
+  object and a parameter with a default in the implementation, and for a
+  command-line option that is on or off.
 
 ## The form of an error message
 

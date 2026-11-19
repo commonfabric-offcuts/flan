@@ -10,13 +10,17 @@ tool. Results may be laid out and colored in any write format; diagnostics on
 stderr never are. Here, "the output" is where the results go: stdout, or the
 file `--write-to` or `--append-to` names (see [writing to a
 file](./README.md#writing-to-a-file)); what this page decides by whether the
-output is a terminal looks at that, not at stdout when it is not the output.
+output is a terminal looks at that, not at stdout when it is not the output
+(see [whether the output is a
+terminal](#whether-the-output-is-a-terminal)).
 
 `fvi` decides how the results are printed, and does none of the printing
-itself. It resolves the write format, the `--tty` option, and what it detects
-into the options that a stream's
+itself. It resolves the write format, the `--tty` option, the
+[`--incremental-writes`](./README.md#incremental-writing) option, and what it
+detects into the options that a stream's
 [`printValue`](../runtime/streams.md#the-print-options) takes: a format, a
-layout, a prefix or none, a width or none, and for color one whole palette,
+layout, a prefix or none, a width or none, whether the text is written as it
+is made, and for color one whole palette,
 each of its colors [resolved](#colors) to exactly the color to write. Each
 result is then printed with those options, by what prints for
 `printValue`. So a program which calls `printValue` with the same options
@@ -29,7 +33,7 @@ color modes, and the derivation of one color from another on this page are
 
 ## The `--tty` option
 
-`--tty=<record>` gives the terminal options, as a record in FVAL (one value,
+`--tty=<record>` gives the tty options, as a record in FVAL (one value,
 with or without the `fval1:` prefix). Every key is optional, and with no
 `--tty` at all every option has its default:
 
@@ -51,9 +55,14 @@ other value asks nothing of the output.
 `--tty=@<path>` reads the record from a file, which is read as an input
 source is, except that `-` is not accepted (stdin is for values).
 
-`--tty=none` is short for `--tty='{ color: @none, width: @none }'`: no color
-and no layout, and so nothing detected and nothing asked of a terminal. The
-results are then the plain text of the write format, wherever they go.
+`--tty=none` says to treat the output as not a terminal, whatever it is:
+nothing is detected and nothing is asked of a terminal, there is no color and
+no layout, and everything else which goes by [whether the output is a
+terminal](#whether-the-output-is-a-terminal) goes as it does for one which is
+not. The results are then the plain text of the write format, wherever they
+go. `--tty='{ color: @none, width: @none }'` gives no color and no layout
+too, and differs in that alone: with a record, an output which is a terminal
+is still treated as one.
 
 ```
 $ fvi --tty=none --write-format=compact <<<'{ a: [1, "x", true] }'
@@ -77,12 +86,12 @@ the reason when the record is from a file, is any of:
   width comes out unlimited.
 * A file which cannot be opened or read.
 
-`--tty` with no value, `--tty` given twice, and `--tty=@-` are usage errors
-too.
+`--tty` with no value or an empty one (``fvi: `--tty` needs a record.``),
+`--tty` given twice, and `--tty=@-` are usage errors too.
 
 ```
 $ fvi --tty='{ color: @on }' <<<'1'
-fvi: --tty: Unknown terminal color: `on`.
+fvi: --tty: Unknown tty color: `on`.
 Try `fvi --help`.
 ```
 
@@ -91,9 +100,9 @@ Try `fvi --help`.
 When an option is `@auto`, `fvi` detects what it stands for, from these and
 nothing else:
 
-* **Whether the output is a terminal.** Everything else follows from this:
-  an output which is not a terminal has no width and takes no color, unless
-  the options say otherwise.
+* **[Whether the output is a terminal](#whether-the-output-is-a-terminal).**
+  Everything else follows from this: an output which is not a terminal has
+  no width and takes no color, unless the options say otherwise.
 * **The terminal's column count**, for [the output width](#the-output-width).
 * **The environment variables `TERM`, `NO_COLOR`, and `COLORTERM`**, for
   [whether to color, and the depth](#color-and-depth). They are about color
@@ -104,6 +113,29 @@ nothing else:
 
 The width does not depend on color: results which are not colored are laid
 out at a terminal's width all the same.
+
+### Whether the output is a terminal
+
+`fvi` determines once, before it reads any input, whether the output is
+treated as a terminal: it is when it is one, unless the option is
+`--tty=none`, with which it is not, whatever it is. Nothing else has a part
+in it: not the keys of a `--tty` record (an option given a value other than
+`@auto` is not detected, and the output is a terminal or not all the same),
+not the environment, and not stdout when it is not the output.
+
+Everything which depends on the output being a terminal goes by that one
+determination:
+
+* What `@auto` stands for, in each option of the `--tty` record, as the
+  sections below state it.
+* What `--incremental-writes=auto` comes to: `on` when the output is treated
+  as a terminal, and `off` otherwise (see [incremental
+  writing](./README.md#incremental-writing)).
+* The newline which, when a result written as it is made cannot be written,
+  ends the line of its partial text before the error message: it is written
+  when the output is treated as a terminal, and not otherwise.
+
+Below, "the output is a terminal" means that it is treated as one.
 
 ### The output width
 

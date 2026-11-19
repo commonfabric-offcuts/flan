@@ -1,9 +1,9 @@
 #
-# `--atomic-writes`, when a value cannot be written: with `on`, nothing of it
-# is written, and with `off`, the text made before the point of failure is
-# written, and then the error. The suite runs without a terminal, so `auto`
-# (the default) is `on` here, and no newline ends partial text (that is done
-# only when the output is a terminal). Where stderr joins stdout (`2>&1`),
+# `--incremental-writes`, when a value cannot be written: with `off`, nothing
+# of it is written, and with `on`, the text made before the point of failure
+# is written, and then the error. The suite runs without a terminal, so
+# `auto` (the default) is `off` here, and no newline ends partial text (that
+# is done only when the output is treated as a terminal). Where stderr joins stdout (`2>&1`),
 # the order shows: all of the partial text comes before the error message.
 #
 
@@ -36,9 +36,9 @@ series.fval:
 --
 
 #
-# With `off`, the 512 levels of openers before the level past the limit.
+# With `on`, the 512 levels of openers before the level past the limit.
 #
-$ fvi --atomic-writes=off --write-format=compact '[(it)]' < deep.fval \
+$ fvi --incremental-writes=on --write-format=compact '[(it)]' < deep.fval \
   | quote
 """
 [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
@@ -56,9 +56,9 @@ fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
 exit 1
 
 #
-# With `on`, and with `auto` away from a terminal, none of it.
+# With `off`, and with `auto` away from a terminal, none of it.
 #
-$ fvi --atomic-writes=on --write-format=compact '[(it)]' < deep.fval
+$ fvi --incremental-writes=off --write-format=compact '[(it)]' < deep.fval
 --
 stderr:
 fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
@@ -73,11 +73,11 @@ fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
 exit 1
 
 #
-# Indented, with `off`: 512 lines, the line of each opener at its
+# Indented, with `on`: 512 lines, the line of each opener at its
 # indentation (262,656 characters), then the indentation of the next line
 # (1,024 spaces).
 #
-$ fvi --atomic-writes=off '[(it)]' < deep.fval \
+$ fvi --incremental-writes=on '[(it)]' < deep.fval \
   | fvi --read-format=string:whole-file 'it.length'
 263680
 --
@@ -89,13 +89,13 @@ exit 1
 #
 # A series whose second value fails partway, with each setting.
 #
-$ fvi --atomic-writes=off --write-format=json:compact < series.fval 2>&1
+$ fvi --incremental-writes=on --write-format=json:compact < series.fval 2>&1
 [1.5]
 [2.5,fvi: stdin: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --atomic-writes=on --write-format=json:compact < series.fval 2>&1
+$ fvi --incremental-writes=off --write-format=json:compact < series.fval 2>&1
 [1.5]
 fvi: stdin: Cannot write a value of type `int` as JSON.
 --
@@ -104,7 +104,7 @@ exit 1
 #
 # A value that fails before any of its text is made.
 #
-$ fvi --atomic-writes=off --write-format=json --read-value='1.5' \
+$ fvi --incremental-writes=on --write-format=json --read-value='1.5' \
   --read-value='2' 2>&1
 1.5
 fvi: --read-value #2: Cannot write a value of type `int` as JSON.
@@ -115,7 +115,7 @@ exit 1
 # Colored, the text is written a line at a time, each line with its end, so
 # the line in progress, `  2`, is not written.
 #
-$ fvi --atomic-writes=off --tty='{ color: @ansi16 }' --write-format=json \
+$ fvi --incremental-writes=on --tty='{ color: @ansi16 }' --write-format=json \
   --read-value='[1.5, 2]' 2>&1 | quote
 """
 [
@@ -129,7 +129,7 @@ exit 1
 # A compact colored value is one line, so one that fails writes none of its
 # text.
 #
-$ fvi --atomic-writes=off --tty='{ color: @ansi16 }' \
+$ fvi --incremental-writes=on --tty='{ color: @ansi16 }' \
   --write-format=json:compact --read-value='[1.5, 2]'
 --
 stderr:
@@ -141,26 +141,26 @@ exit 1
 # A tag FVAL1 and FVJ1 cannot carry, partway through a value; and several
 # expressions, the second of which fails.
 #
-$ fvi --no-read --atomic-writes=off --write-format=compact \
+$ fvi --no-read --incremental-writes=on --write-format=compact \
   '[1, #"Odd Tag"(2), 3]' 2>&1
 [1,fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --atomic-writes=off --write-format=fvj1 \
+$ fvi --no-read --incremental-writes=on --write-format=fvj1 \
   '[1, #"Odd Tag"(2), 3]' 2>&1
 fvj1:[{"/BigInt@1":"AQ"},fvi: Cannot write the instance tag `Odd Tag` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --atomic-writes=off --write-format=json:compact \
+$ fvi --no-read --incremental-writes=on --write-format=json:compact \
   '[1.5]; [2.5, 3]; [4.5]' 2>&1
 [1.5]
 [2.5,fvi: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read --atomic-writes=on --write-format=json:compact \
+$ fvi --no-read --incremental-writes=off --write-format=json:compact \
   '[1.5]; [2.5, 3]; [4.5]' 2>&1
 [1.5]
 fvi: Cannot write a value of type `int` as JSON.

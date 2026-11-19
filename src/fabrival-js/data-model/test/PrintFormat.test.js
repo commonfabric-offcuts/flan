@@ -65,6 +65,18 @@ describe('PrintFormat', () => {
     expect(PrintFormat.DEFAULT.format).toBe('debug');
     expect(PrintFormat.DEFAULT.indented).toBe(true);
     expect(PrintFormat.DEFAULT.prefixed).toBe(false);
+    expect(PrintFormat.DEFAULT.incrementalWrites).toBe(false);
+  });
+
+  test('holds whether the text is written as it is made, `false` by default', () => {
+    expect(new PrintFormat('fval1', true, false).incrementalWrites).toBe(false);
+    expect(new PrintFormat('fval1', true, false, null, Infinity, true)
+      .incrementalWrites).toBe(true);
+    expect(from('{ format: @json }').incrementalWrites).toBe(false);
+    expect(from('{ incrementalWrites: false }').incrementalWrites).toBe(false);
+    expect(from('{ incrementalWrites: true }').incrementalWrites).toBe(true);
+    expect(() => from('{ incrementalWrites: 1 }')).toThrow(
+      'Print option `incrementalWrites` must be a value of type `boolean`; got `int`.');
   });
 
   test.each`

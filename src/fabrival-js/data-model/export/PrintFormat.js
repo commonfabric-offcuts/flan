@@ -6,7 +6,8 @@ import { PrintStyle } from '#x/PrintStyle';
 /**
  * How a value is printed, per the manual's page on streams: a format, a
  * layout, whether the output has the format's prefix, the width it is laid
- * out to, if any, and how it is styled, if it is. This is what the options
+ * out to, if any, how it is styled, if it is, and whether its text is written
+ * as it is made. This is what the options
  * record of a stream's `printValue()` comes to, and what the
  * `--write-format` option of `fvi` says in its own way. The formats are
  * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it is
@@ -36,6 +37,12 @@ export class PrintFormat {
   #width;
 
   /**
+   * @type {boolean} Whether the text is written as it is made (else it is
+   * made whole, and then written).
+   */
+  #incrementalWrites;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} format The format, one of {@link PrintFormat.FORMATS}.
@@ -45,9 +52,11 @@ export class PrintFormat {
    *   plain text.
    * @param {number} [width] The output width the text is laid out to: an
    *   integer, or {@link PrintFormat.UNLIMITED_WIDTH} for no layout.
+   * @param {boolean} [incrementalWrites] Whether the text is written as it
+   *   is made.
    */
   constructor(format, indented, prefixed, style = null,
-      width = PrintFormat.UNLIMITED_WIDTH) {
+      width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FabrivalArgumentError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -65,6 +74,8 @@ export class PrintFormat {
     } else if ((width !== PrintFormat.UNLIMITED_WIDTH)
         && !Number.isInteger(width)) {
       throw FabrivalArgumentError.mustBeOneOf('width', ['integer', 'Infinity']);
+    } else if (typeof incrementalWrites !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('incrementalWrites', 'boolean');
     }
 
     this.#format   = format;
@@ -72,6 +83,8 @@ export class PrintFormat {
     this.#prefixed = prefixed;
     this.#style    = style;
     this.#width    = width;
+
+    this.#incrementalWrites = incrementalWrites;
     Object.freeze(this);
   }
 
@@ -82,6 +95,14 @@ export class PrintFormat {
   /** @returns {string} The format. */
   get format() {
     return this.#format;
+  }
+
+  /**
+   * @returns {boolean} Whether the text is written as it is made (else it is
+   * made whole, and then written).
+   */
+  get incrementalWrites() {
+    return this.#incrementalWrites;
   }
 
   /** @returns {boolean} Whether the layout is the indented one. */
@@ -159,6 +180,13 @@ export class PrintFormat {
   static KEY_PREFIXED = 'prefixed';
 
   /**
+   * @type {string} Options key: whether to write the text as it is made, a
+   * boolean. The name is that of `fvi`'s `--incremental-writes`, in camel
+   * case.
+   */
+  static KEY_INCREMENTAL_WRITES = 'incrementalWrites';
+
+  /**
    * @type {string} Options key: the output width, an `int` or the symbol
    * {@link PrintFormat.NO_WIDTH_NAME}.
    */
@@ -188,7 +216,8 @@ export class PrintFormat {
    * as the manual's page on streams defines it. Every key is optional: with
    * no `format`, the format is `debug`; with no `layout`, the layout is the
    * indented one (and `fvj1` has none); with no `prefixed`, there is no
-   * prefix; with no `width`, or with `width: @none`, the text is not laid
+   * prefix; with no `incrementalWrites`, the text is made whole and then
+   * written; with no `width`, or with `width: @none`, the text is not laid
    * out; and with no `palette`, the output is plain. With a `palette`, the
    * output is styled by it. What these values name (a well-formed palette,
    * a width in range) is checked where the value is rendered: see
@@ -210,6 +239,7 @@ export class PrintFormat {
     let format   = PrintFormat.DEFAULT.format;
     let layout   = null;
     let prefixed = false;
+    let incrementalWrites = false;
 
     // As given: `undefined` for a key the record lacks.
     /** @type {BaseFabricValue|undefined} */
@@ -252,6 +282,16 @@ export class PrintFormat {
           break;
         }
 
+        case PrintFormat.KEY_INCREMENTAL_WRITES: {
+          if (value.typeName !== 'boolean') {
+            throw FabrivalRuntimeError.printOptionType(
+              key, ['boolean'], value.typeName);
+          }
+
+          incrementalWrites = value.value;
+          break;
+        }
+
         case PrintStyle.KEY_PALETTE: {
           if (value.typeName !== 'record') {
             throw FabrivalRuntimeError.printOptionType(
@@ -287,7 +327,8 @@ export class PrintFormat {
       ? null
       : new PrintStyle(palette);
 
-    return new PrintFormat(format, indented, prefixed, style, width);
+    return new PrintFormat(
+      format, indented, prefixed, style, width, incrementalWrites);
   }
 
   /**

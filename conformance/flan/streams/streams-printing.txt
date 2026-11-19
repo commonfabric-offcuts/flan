@@ -194,7 +194,7 @@ before
 after
 --
 
-$ fvi --write-format=compact --atomic-writes=on 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
+$ fvi --write-format=compact --incremental-writes=off 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
 <1
 >
 <"two"
@@ -203,7 +203,7 @@ $ fvi --write-format=compact --atomic-writes=on 'stdout.printStr("<"); it; stdou
 >
 --
 
-$ fvi --write-format=compact --atomic-writes=off 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
+$ fvi --write-format=compact --incremental-writes=on 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
 <1
 >
 <"two"
@@ -256,7 +256,7 @@ err 2
 2
 --
 
-$ fvi --no-read --write-format=compact --atomic-writes=off 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
+$ fvi --no-read --write-format=compact --incremental-writes=on 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
 out 1
 err 1
 1

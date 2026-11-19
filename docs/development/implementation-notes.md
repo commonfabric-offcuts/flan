@@ -232,8 +232,8 @@ its kind to an `IntfOutputSink`. The entry points differ only in the sink:
 
 So the choice of styling is made once, at the start of an operation, and the
 paths cannot disagree about layout. `fvi` makes the same choice once per
-write: atomically, without color it calls `stringify()`, and with it,
-`spans()` and the renderer; incrementally (`--atomic-writes=off`), it calls
+write: for a text made whole, without color it calls `stringify()`, and with it,
+`spans()` and the renderer; incrementally (`--incremental-writes=on`), it calls
 `write()` with a `TextPassSink` or an `AnsiPassSink` whose function writes to
 stdout.
 

@@ -26,11 +26,27 @@ lines.fval:
 "first line\nthe second line of the string is the long one, and it is wrapped\nlast"
 --
 
-framed.fval:
+framed.none.w50.fval:
 {
-  border:      { background: "white" },
-  rightMargin: { background: "cyan" },
-  string:      { color: "red" }
+  color: @none,
+  paletteOverrides: {
+    border:      { background: "white" },
+    rightMargin: { background: "cyan" },
+    string:      { color: "red" }
+  },
+  width: 50
+}
+--
+
+framed.ansi16.w50.fval:
+{
+  color: @ansi16,
+  paletteOverrides: {
+    border:      { background: "white" },
+    rightMargin: { background: "cyan" },
+    string:      { color: "red" }
+  },
+  width: 50
 }
 --
 
@@ -138,8 +154,8 @@ fval1:"012345678901234567890123456789012345678901\
 # palette, which is not used without color.
 #
 
-$ fvi --write-format=compact --tty="{ color: @none, \
-    paletteOverrides: $(cat framed.fval), width: 50 }" < digits-120.fval | quote
+$ fvi --write-format=compact --tty=@framed.none.w50.fval < digits-120.fval | \
+    quote
 """
 "012345678901234567890123456789012345678901234567\\
 8901234567890123456789012345678901234567890123456\\
@@ -147,8 +163,7 @@ $ fvi --write-format=compact --tty="{ color: @none, \
 """
 --
 
-$ fvi --write-format=compact --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat framed.fval), width: 50 }" < wide.fval | quote
+$ fvi --write-format=compact --tty=@framed.ansi16.w50.fval < wide.fval | quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m\e[31m"あああああああああああああああああああああああ\e[0m\e[2;33m\\\e[0m\e[47m \e[0m

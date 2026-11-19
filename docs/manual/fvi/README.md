@@ -77,15 +77,16 @@ Output:
 * `--append-to=<path>`: Append the results to this file instead of stdout,
   keeping what it holds; `-` means stdout. Cannot be repeated, or combined with
   `--write-to`.
-* `--atomic-writes=<mode>`: Whether each result's text is made whole before
-  any of it is written: `on`, `off`, or `auto` (the default: `off` when the
-  output is a terminal, `on` otherwise). See
-  [Atomic and incremental writing](#atomic-and-incremental-writing).
+* `--incremental-writes=<mode>`: Whether each result's text is written as it
+  is made, and not made whole first: `on`, `off`, or `auto` (the default:
+  `on` when the output is treated as a terminal, `off` otherwise). See
+  [Incremental writing](#incremental-writing).
 
 Terminal output (see [terminal output](./fvi-tty.md)):
 
-* `--tty=<record>`: The terminal options, as a record, or `@<path>`, a file
-  holding one, or `none` for no color and no layout. The record's keys, all
+* `--tty=<record>`: The tty options, as a record, or `@<path>`, a file
+  holding one, or `none` to treat the output as not a terminal (no color and
+  no layout). The record's keys, all
   optional, are `color` (when to color, and at what depth), `colorMode`
   (which default palette), `paletteOverrides` (changes to that palette), and
   `width` (the output width that results are laid out to). See
@@ -668,7 +669,7 @@ fvi: stdin: Cannot write a value of type `int` as JSON.
 `--append-to=<path>` appends them to one. A `<path>` of `-` means stdout, for
 either option, and stdout is the output when neither is given; a file named
 `-` is given as `./-`. Whichever names it, the file is the output: what
-[atomic and incremental writing](#atomic-and-incremental-writing) and
+[incremental writing](#incremental-writing) and
 [terminal output](./fvi-tty.md) (color, the width, the background query)
 decide by is whether the output is a terminal, not whether stdout is.
 `--help`, `--version`, and every message are not results, and go to stdout
@@ -685,8 +686,9 @@ input is read, as `fvi: --write-to: <path>: Cannot open file.` (or
 `--write-to`, such an input is emptied before it is read.
 
 If the run fails, the file holds what was written before the failure; it is
-not removed, and nothing is written to a temporary file first. Atomic writing
-is per result, not per file (see below). The output is written in batches,
+not removed, and nothing is written to a temporary file first. Making a
+text whole before writing it is per result, not per file (see below). The
+output is written in batches,
 as stdout is, and is written out before each read of input and before
 anything is written to stderr, whatever it is.
 
@@ -702,64 +704,67 @@ $ cat out.txt
 "x"
 ```
 
-### Atomic and incremental writing
+### Incremental writing
 
-`--atomic-writes=<mode>` specifies how each result's text is written:
+`--incremental-writes=<mode>` specifies how each result's text is written:
 
 | `<mode>` | Meaning                                                           |
 |----------|-------------------------------------------------------------------|
-| `on`     | Atomic: the result's whole text is made, and then written.        |
-| `off`    | Incremental: the result's text is written as it is made.          |
-| `auto`   | `off` when the output is a terminal, and `on` otherwise. Default. |
+| `on`     | Incremental: the result's text is written as it is made.          |
+| `off`    | Whole: the result's whole text is made, and then written.         |
+| `auto`   | `on` when the output is treated as a terminal, and `off` otherwise. Default. |
 
-`auto` looks at the output alone (stdout, or the file `--write-to` or
-`--append-to` names): not at stderr, not at stdout when it is not the output,
-and not at the write format, so `debug` output to a file is written
-atomically, and FVAL1 output to a terminal incrementally, even with
-`--write-to=/dev/tty` and stdout redirected. Any other `<mode>`, or none, is
-a usage error.
+`auto` goes by [whether the output is treated as a
+terminal](./fvi-tty.md#whether-the-output-is-a-terminal), which is one
+determination, the same one that the detection of color and of the width goes
+by: the output (stdout, or the file `--write-to` or `--append-to` names) is
+treated as a terminal when it is one, unless `--tty=none` says to treat it as
+not one. It does not look at stderr, at stdout when it is not the output, or
+at the write format, so `debug` output to a file is written whole, and FVAL1
+output to a terminal incrementally, even with `--write-to=/dev/tty` and
+stdout redirected. Any other `<mode>`, or none, is a usage error.
 
 Either way, the results are written one at a time, in order, each followed by
 a newline, and the text written for a result is the same, byte for byte. With
-`off`, a result's text goes out in batches as it is made, so that the start
+`on`, a result's text goes out in batches as it is made, so that the start
 of a large result is written before its end has been made. With color, output
 is made a line at a time, since a line is [wrapped](./fvi-tty.md#wrapping) as
-a whole: each line goes out when it is complete. Atomic writing is per
-result, not per run: the results before one that cannot be written stay
-written under either setting.
+a whole: each line goes out when it is complete. With `off`, it is each
+result that is made whole, not the run: the results before one that cannot be
+written stay written under either setting.
 
 The two settings differ when a result cannot be written: when it nests too deep,
 has a tag the format cannot carry, has no form in JSON, or has text too long for
-a string (see below). With `on`, none of its text is written. With `off`, the
+a string (see below). With `off`, none of its text is written. With `on`, the
 text made before the point of failure is written. With color, that is the lines
 completed before the failure, since colored output is made a line at a time: the
 line in progress is not written, so a compact colored result, which is one line,
 writes none of its text. Nothing else marks the text as partial: `fvi` writes
-that text, then, when the output is a terminal, a newline if the text does not
+that text, then, when the output is treated as a terminal, a newline if the text does not
 end with one, so that the error message that follows on the terminal starts on a
 line of its own, and then the error message on stderr, and exits with status
 `1`. All of that text and its newline is written to the output before anything
-is written to stderr. To an output that is not a terminal, the partial text ends
-where it ends. So with `off`, a value nested one level too deep is written as
+is written to stderr. To an output that is not treated as a terminal, the
+partial text ends where it ends. So with `on`, a value nested one level too deep is written as
 the openers of its first 512 levels, and a JSON array with an `int` in it as its
 text before the `int`:
 
 ```
-$ fvi --atomic-writes=off --write-format=json:compact --read-value='[1.5, 2]' 2>&1
+$ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
 [1.5,fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 
-$ fvi --atomic-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
+$ fvi --incremental-writes=off --write-format=json:compact --read-value='[1.5, 2]' 2>&1
 fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 ```
 
-With `off`, `fvi` never holds a result's whole text, so the text of a result
+With `on`, `fvi` never holds a result's whole text, so the text of a result
 has no limit on its length: a value whose text would be longer than a string
-can be (see [sizes](../limits.md#sizes)) is written, where with `on` it is an
+can be (see [sizes](../limits.md#sizes)) is written, where with `off` it is an
 error. A single piece of the text, such as the quoted text of one string, is
 still bounded as a string is.
 
-The atomicity concerns errors in making a result's text, not the writing of
-it: a write that fails partway, as when the reader of a pipe goes away or a
+Making a result's text whole first concerns errors in making that text, not
+the writing of it: a write that fails partway, as when the reader of a pipe goes away or a
 disk fills up, can leave part of a result written under either setting.
 
 ### Printing
@@ -771,13 +776,13 @@ the results go to the file and what is printed to `stdout` still goes to the
 standard output.
 
 What is printed and the results come out in the order they are produced,
-under either `--atomic-writes` setting: text printed while an expression is
+under either `--incremental-writes` setting: text printed while an expression is
 evaluated is written before that expression's result, and everything printed
 or written before an error is written before its message. A value printed
-with `printValue` to where the results go (`stdout`, with no `--write-to` or
-`--append-to`) is written as a result is: whole, or as it is made, as
-[`--atomic-writes`](#atomic-and-incremental-writing) says. One printed
-anywhere else is made whole before any of it is written.
+with `printValue` is written whole, or as it is made, as the
+[`incrementalWrites`](../runtime/streams.md#the-print-options) option of that call
+says, wherever it is printed to; `--incremental-writes` is about the results,
+and has no part in it.
 
 What a program prints is not [colored](#terminal-output) or laid out for a
 terminal by `fvi`, whatever the stream is and whatever the `--tty` option
@@ -799,8 +804,9 @@ before
 
 When the output is a terminal, it is laid out to the terminal's width
 (wrapped by `fvi` itself), colored by default, and written as it is made (see
-[atomic and incremental writing](#atomic-and-incremental-writing)); the
-`--tty` option controls all of it, and `--tty=none` turns all of it off. The
+[incremental writing](#incremental-writing)); the
+`--tty` option controls all of it, and `--tty=none` turns all of it off, by
+treating the output as not a terminal. The
 [terminal output](./fvi-tty.md) page specifies that in full.
 
 ## Help and version
@@ -858,7 +864,7 @@ A usage error (status `2`) is any of:
   `simple-indented` with `compact`, `multi` with `whole-file`, two splitting
   variants, a splitting variant on anything but `string` with `multi`,
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
-  `--atomic-writes` has a malformed value, or `--tty` is repeated or is
+  `--incremental-writes` has a malformed value, or `--tty` is repeated or is
   not [as that option takes it](./fvi-tty.md#the---tty-option), or
   `--arg-format` names an unknown format or has variants.
 * `--load-from` has no path, is repeated, names stdin (`-`), or names a file
@@ -877,8 +883,8 @@ A usage error (status `2`) is any of:
 
 In every case, any output already produced for earlier values stays produced;
 `fvi` does not buffer results in order to withhold them on a later error. With
-`--atomic-writes=off`, so does the text of a result that fails partway; see
-[atomic and incremental writing](#atomic-and-incremental-writing). A
+`--incremental-writes=on`, so does the text of a result that fails partway; see
+[incremental writing](#incremental-writing). A
 usage error is reported before any input is read, so it produces no output,
 and is reported as two lines on stderr:
 

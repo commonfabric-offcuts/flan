@@ -1,6 +1,7 @@
 import { PrintFormat } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { AnsiPassSink, TextPassSink } from '@this/output';
+import { StringUtil } from '@this/util';
 
 import { ValueFormatter } from '#x/ValueFormatter';
 
@@ -11,9 +12,11 @@ import { ValueFormatter } from '#x/ValueFormatter';
  * The printing of values in one `PrintFormat`: what a stream's
  * `printValue()` comes to once its options are a format. An instance is made
  * from the format, whose style and width it checks and turns into a renderer
- * (`ValueFormatter.rendererFor()`), once; it then makes the text of any
- * number of values, each either whole ({@link #textOf}) or a piece at a time
- * as it is made ({@link #writeTo}). The two ways make the same text.
+ * (`ValueFormatter.rendererFor()`), once; it then prints any number of
+ * values ({@link #print}), each either made whole and then written
+ * ({@link #textOf}) or written a piece at a time as it is made
+ * ({@link #writeTo}), as the format's `incrementalWrites` says. The two ways
+ * make the same text.
  *
  * This is the one path by which a value becomes printed text: a stream's
  * port prints with it, and so does a host which writes values of its own in
@@ -60,6 +63,39 @@ export class ValuePrinter {
   /** @returns {PrintFormat} The format. */
   get format() {
     return this.#format;
+  }
+
+  /**
+   * Prints a value to a function, followed by a newline, in the way the
+   * format says: with `incrementalWrites`, a piece at a time as the text is
+   * made ({@link #writeTo}); without, the text made whole and then written
+   * ({@link #textOf}), so that a value which cannot be written in the format
+   * writes nothing.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {(text: string) => void} write Function which takes the text, a
+   *   piece at a time, in order.
+   * @throws {import('@this/error').FabrivalRuntimeError} Thrown if the value
+   *   cannot be written in the format.
+   */
+  print(value, write) {
+    if (typeof write !== 'function') {
+      throw FabrivalArgumentError.mustBe('write', 'function');
+    } else if (this.#format.incrementalWrites) {
+      this.writeTo(value, write);
+      return;
+    }
+
+    const text = this.textOf(value);
+
+    if (text.length < StringUtil.MAX_LENGTH) {
+      write(`${text}\n`);
+    } else {
+      // A text as long as a string can be, which the line end cannot be
+      // added to, goes apart from it.
+      write(text);
+      write('\n');
+    }
   }
 
   /**

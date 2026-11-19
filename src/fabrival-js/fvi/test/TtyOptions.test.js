@@ -60,6 +60,8 @@ describe('TtyOptions', () => {
     expect(TtyOptions.DEFAULT.color).toBe('auto');
     expect(TtyOptions.NONE.color).toBe('none');
     expect(TtyOptions.NONE.width).toBe(Infinity);
+    expect(options.notTerminal).toBe(false);
+    expect(TtyOptions.NONE.notTerminal).toBe(true);
     expect(TtyOptions.COLORS)
       .toStrictEqual(['auto', 'none', 'ansi16', 'xterm256', 'rgb']);
   });
@@ -75,8 +77,40 @@ describe('TtyOptions', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new TtyOptions({ paletteOverrides: {} }))
       .toThrow(FabrivalArgumentError);
+    expect(() => new TtyOptions({ notTerminal: 1 }))
+      .toThrow(FabrivalArgumentError);
     expect(new TtyOptions({ width: 50 }).width).toBe(50);
     expect(new TtyOptions({ width: Infinity }).width).toBe(Infinity);
+  });
+
+  describe('isTerminal()', () => {
+    test('is whether the output is a terminal, whatever the record says', () => {
+      for (const options of [
+        new TtyOptions(),
+        new TtyOptions({ color: 'none', width: Infinity }),
+        new TtyOptions({ color: 'rgb', colorMode: 'dark', width: 60 })
+      ]) {
+        expect(options.isTerminal({ isTTY: true })).toBe(true);
+        expect(options.isTerminal({ isTTY: false })).toBe(false);
+      }
+    });
+
+    test('is `false` with `notTerminal`, which is what `--tty=none` gives', () => {
+      expect(TtyOptions.NONE.isTerminal({ isTTY: true })).toBe(false);
+      expect(TtyOptions.NONE.isTerminal({ isTTY: false })).toBe(false);
+    });
+
+    test('is what the detection goes by', () => {
+      const options = new TtyOptions({ notTerminal: true });
+      const found   = {
+        isTTY: true, columns: 120, env: { COLORTERM: 'truecolor' }
+      };
+
+      expect(options.depthFor(found)).toBeNull();
+      expect(options.widthFor(found)).toBe(Infinity);
+      expect(new TtyOptions().depthFor(found)).toBe('rgb');
+      expect(new TtyOptions().widthFor(found)).toBe(120);
+    });
   });
 
   describe('depthFor()', () => {
@@ -288,7 +322,7 @@ describe('TtyOptions', () => {
 
       expect(() => options.printOptions(WriteFormat.DEFAULT, facts(false)))
         .toThrow(new FabrivalRuntimeError(
-          'Cannot use a `border` palette entry without a terminal option '
+          'Cannot use a `border` palette entry without a tty option '
           + '`width` of a number of columns when the output is not a '
           + 'terminal.'));
       expect(member(
@@ -329,23 +363,23 @@ describe('TtyOptions', () => {
 
     test.each`
       text                              | message
-      ${'[]'}                           | ${'Terminal options must be a value of type `record`; got `array`.'}
-      ${'{ depth: @rgb }'}              | ${'Unknown terminal option: `depth`.'}
-      ${'{ color: true }'}              | ${'Terminal option `color` must be a value of type `symbol`; got `boolean`.'}
-      ${'{ color: @on }'}               | ${'Unknown terminal color: `on`.'}
-      ${'{ colorMode: @none }'}         | ${'Unknown terminal color mode: `none`.'}
-      ${'{ width: 49 }'}                | ${'Terminal option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.'}
-      ${'{ width: 10001 }'}             | ${'Terminal option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.'}
-      ${'{ width: @wide }'}             | ${'Unknown terminal width: `wide`.'}
-      ${'{ width: null }'}              | ${'Terminal option `width` must be a value of type `int` or `symbol`; got `null`.'}
-      ${'{ paletteOverrides: 1 }'}      | ${'Terminal option `paletteOverrides` must be a value of type `record`; got `int`.'}
-      ${'{ paletteOverrides: { light: {}, int: {} } }'} | ${'Terminal option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `int`.'}
+      ${'[]'}                           | ${'The tty options must be a value of type `record`; got `array`.'}
+      ${'{ depth: @rgb }'}              | ${'Unknown tty option: `depth`.'}
+      ${'{ color: true }'}              | ${'The tty option `color` must be a value of type `symbol`; got `boolean`.'}
+      ${'{ color: @on }'}               | ${'Unknown tty color: `on`.'}
+      ${'{ colorMode: @none }'}         | ${'Unknown tty color mode: `none`.'}
+      ${'{ width: 49 }'}                | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.'}
+      ${'{ width: 10001 }'}             | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.'}
+      ${'{ width: @wide }'}             | ${'Unknown tty width: `wide`.'}
+      ${'{ width: null }'}              | ${'The tty option `width` must be a value of type `int` or `symbol`; got `null`.'}
+      ${'{ paletteOverrides: 1 }'}      | ${'The tty option `paletteOverrides` must be a value of type `record`; got `int`.'}
+      ${'{ paletteOverrides: { light: {}, int: {} } }'} | ${'The tty option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `int`.'}
     `('refuses $text', ({ text, message }) => {
       expect(() => fromText(text)).toThrow(new FabrivalRuntimeError(message));
     });
 
     test('refuses a `border` override beside `width: @none`, in either mode', () => {
-      const message = 'Cannot use a `border` palette entry without a terminal '
+      const message = 'Cannot use a `border` palette entry without a tty '
         + 'option `width` of a number of columns or `@auto`.';
 
       for (const overrides of ['{ border: {} }', '{ dark: { border: {} } }',

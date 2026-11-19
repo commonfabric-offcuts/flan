@@ -6,9 +6,9 @@ import {
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
-import { AtomicWrites } from '#p/AtomicWrites';
 import { Destination } from '#p/Destination';
 import { Exit } from '#p/Exit';
+import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { OutputBuffer } from '#p/OutputBuffer';
 import { ReadFormat } from '#p/ReadFormat';
@@ -47,18 +47,17 @@ export class FviRunner {
 
   /**
    * @type {ValuePrinter} What prints the results: the printer for the format
-   * which the write format, the `--tty` options, and the facts about the
-   * output resolve to (`TtyOptions#printOptions()`). It is a printer like
-   * the one a program's `printValue()` call gets for its own options.
+   * which the options and the facts about the output resolve to
+   * (`Options#printOptions()`). It is a printer like the one a program's
+   * `printValue()` call gets for its own options.
    */
   #printer;
 
   /**
-   * @type {boolean} Whether the text of a value printed to where the results
-   * go is made whole before any of it is written (else it is written as it
-   * is made), as `--atomic-writes` decides.
+   * @type {boolean} Whether the output is treated as a terminal, by the one
+   * determination of that (`TtyOptions#isTerminal()`).
    */
-  #atomic;
+  #isTerminal;
 
   /**
    * @type {Environment} The environment each evaluation starts from: the
@@ -74,16 +73,17 @@ export class FviRunner {
   #resultsToStdout;
 
   /**
-   * @type {boolean} Whether what has been written to the output ends a line
-   * (as it does when nothing has been), for a value written as it is made.
+   * @type {boolean} Whether what has been written to the output of the
+   * value being printed there ends a line (as it does when nothing has
+   * been).
    */
   #lineEnded = true;
 
   /**
-   * @type {(text: string) => void} Passes on a piece of a value's text
-   * written as it is made: writes it to the output, and notes whether it
-   * ends a line. One function for the whole run, so that the results'
-   * printer keeps one sink for it.
+   * @type {(text: string) => void} Passes on a piece of the text of a value
+   * printed to where the results go: writes it to the output, and notes
+   * whether it ends a line. One function for the whole run, so that the
+   * results' printer keeps one sink for it.
    */
   #passOn = (text) => {
     this.#io.write(1, text);
@@ -102,11 +102,11 @@ export class FviRunner {
    * @param {Options} options The options.
    * @param {Array<Expression>} expressions The expressions.
    * @param {ValuePrinter} printer What prints the results.
-   * @param {boolean} atomic Whether the text of a value printed to where the
-   *   results go is made whole before any of it is written.
+   * @param {boolean} isTerminal Whether the output is treated as a
+   *   terminal.
    * @param {Environment} baseEnv The environment each evaluation starts from.
    */
-  constructor(io, output, buffer, options, expressions, printer, atomic,
+  constructor(io, output, buffer, options, expressions, printer, isTerminal,
       baseEnv) {
     this.#io          = io;
     this.#output      = output;
@@ -114,7 +114,7 @@ export class FviRunner {
     this.#options     = options;
     this.#expressions = expressions;
     this.#printer     = printer;
-    this.#atomic      = atomic;
+    this.#isTerminal  = isTerminal;
     this.#baseEnv     = baseEnv;
 
     this.#resultsToStdout = (options.outputPath === '-');
@@ -273,42 +273,33 @@ export class FviRunner {
    * {@link #printer}): the same call, so that a result is written exactly as
    * a program would print it with the options the run resolved.
    *
-   * The text is made whole before any of it is written, so that a value
-   * which cannot be written in the format writes nothing; except to where
-   * the results go when `--atomic-writes` says otherwise, where it is
-   * written as it is made (`ValuePrinter#writeTo()`). In that case, if the
-   * value cannot be written, the text made before that was found is written,
-   * then, when the output is a terminal, a newline if that text did not end
-   * with one, so that whatever is written there next, the error message
-   * included, starts on a fresh line; and then the error goes on to the
-   * caller as it was thrown.
+   * How the text is written is the printer's to say, by its format's
+   * `incrementalWrites` (`ValuePrinter#print()`): made whole and then
+   * written, so that a value which cannot be written in the format writes
+   * nothing; or written as it is made, in which case the text made before a
+   * value was found not to be writable is written. The place has no say in
+   * it. The one thing done for where the results go is this: if the value
+   * cannot be written and the output is treated as a terminal, a newline is
+   * written if the text written of the value did not end with one, so that
+   * whatever is written there next, the error message included, starts on a
+   * fresh line. The error goes on to the caller as it was thrown.
    *
    * @param {number} target The place (see {@link #isResults}).
    * @param {ValuePrinter} printer The printer.
    * @param {BaseFabricValue} value The value.
    */
   #printValue(target, printer, value) {
-    if (this.#atomic || !this.#isResults(target)) {
-      const text = printer.textOf(value);
-
-      if (text.length < StringUtil.MAX_LENGTH) {
-        this.#print(target, `${text}\n`);
-      } else {
-        // A text as long as a string can be, which the line end cannot be
-        // added to, goes apart from it.
-        this.#print(target, text);
-        this.#print(target, '\n');
-      }
-
+    if (!this.#isResults(target)) {
+      printer.print(value, (text) => this.#print(target, text));
       return;
     }
 
     this.#lineEnded = true;
 
     try {
-      printer.writeTo(value, this.#passOn);
+      printer.print(value, this.#passOn);
     } catch (e) {
-      if (!this.#lineEnded && this.#output.isTTY) {
+      if (!this.#lineEnded && this.#isTerminal) {
         this.#io.write(1, '\n');
       }
 
@@ -388,15 +379,17 @@ Output:
   --write-to=<path>         Write the results to this file instead of stdout
                             (\`-\`), emptying it first.
   --append-to=<path>        Append the results to this file instead.
-  --atomic-writes=<mode>    \`on\` (make each result whole, then write it),
-                            \`off\` (write it as it is made), or \`auto\`
-                            (default: \`off\` when the output is a terminal).
+  --incremental-writes=<mode>
+                            \`on\` (write each result as it is made), \`off\`
+                            (make it whole, then write it), or \`auto\`
+                            (default: \`on\` when the output is treated as a
+                            terminal).
 
 Terminal output:
-  --tty=<record>            Terminal options, as a record in FVAL, or
+  --tty=<record>            The tty options, as a record in FVAL, or
                             \`@<path>\` to read the record from a file, or
-                            \`none\` for no color and no layout. Keys, all
-                            optional:
+                            \`none\` to treat the output as not a terminal
+                            (no color and no layout). Keys, all optional:
                               color: \`@auto\` (default), \`@none\`, or a depth
                                 (\`@ansi16\`, \`@xterm256\`, \`@rgb\`).
                               colorMode: \`@auto\` (default), \`@light\`, or
@@ -522,13 +515,13 @@ evaluated; 2 for a usage error.`;
       appendOutput ? 'append-to' : 'write-to', outputPath,
       () => Destination.open(io, outputPath, appendOutput));
 
-    const printer = FviRunner.#printerFor(options, io, output);
-    const atomic  = options.atomicWrites.resolve({ isTTY: output.isTTY });
-    const buffer  =
+    const printer    = FviRunner.#printerFor(options, io, output);
+    const isTerminal = options.tty.isTerminal({ isTTY: output.isTTY });
+    const buffer     =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
     const runner = new FviRunner(FviRunner.#bufferedIo(io, buffer), output,
-      buffer, options, expressions, printer, atomic, baseEnv);
+      buffer, options, expressions, printer, isTerminal, baseEnv);
 
     late.runner = runner;
 
@@ -600,10 +593,11 @@ evaluated; 2 for a usage error.`;
     let   argsStarted = false;
     const extraArgs   = [];
     let   argFormat  = ArgFormat.DEFAULT;
-    let   atomicWrites = AtomicWrites.DEFAULT;
     let   writeTo      = null;
     let   appendTo     = null;
     let   tty          = null;
+
+    let incrementalWrites = IncrementalWrites.DEFAULT;
 
     let doneWithOptions = false;
 
@@ -685,15 +679,15 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        case 'atomic-writes': {
+        case 'incremental-writes': {
           if ((value === undefined) || (value === '')) {
-            FviRunner.#usageError(io, '`--atomic-writes` needs a mode.');
+            FviRunner.#usageError(io, '`--incremental-writes` needs a mode.');
           }
-          const choice = AtomicWrites.parse(value);
+          const choice = IncrementalWrites.parse(value);
           if (choice === null) {
-            FviRunner.#usageError(io, `Unknown atomic-writes mode: ${value}`);
+            FviRunner.#usageError(io, `Unknown incremental-writes mode: ${value}`);
           }
-          atomicWrites = choice;
+          incrementalWrites = choice;
           break;
         }
 
@@ -749,7 +743,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--tty` needs a record.');
           } else if (tty !== null) {
             FviRunner.#usageError(io, 'Cannot repeat `--tty`.');
@@ -813,7 +807,7 @@ evaluated; 2 for a usage error.`;
       loadFrom,
       args:       extraArgs,
       argFormat,
-      atomicWrites,
+      incrementalWrites,
       outputPath:   writeTo ?? appendTo ?? '-',
       appendOutput: appendTo !== null,
       tty:          tty ?? TtyOptions.DEFAULT
@@ -822,8 +816,9 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Makes the printer for the results: the one for the format which the
-   * write format, the `--tty` options, and the facts about the output
-   * resolve to. The resolution is `TtyOptions#printOptions()`, which gives
+   * options (the write format, `--tty`, and `--incremental-writes`) and the
+   * facts about the output resolve to. The resolution is
+   * `Options#printOptions()`, which gives
    * the options record a program would hand to `printValue()` to print as
    * the results are printed; the record becomes a format and then a printer
    * exactly as a program's would (`PrintFormat.fromOptions()`, and a
@@ -837,7 +832,7 @@ evaluated; 2 for a usage error.`;
    */
   static #printerFor(options, io, output) {
     try {
-      const record = options.tty.printOptions(options.writeFormat, {
+      const record = options.printOptions({
         isTTY:           output.isTTY,
         columns:         output.columns,
         env:             io.env ?? {},

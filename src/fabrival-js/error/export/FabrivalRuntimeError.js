@@ -482,7 +482,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {string} actualTypeName The type it has.
    * @param {string} [subject] What the options are of, as it reads before
    *   "option": `print` for a stream's print methods, which is the default;
-   *   another options record read by the same rules names its own.
+   *   another options record read by the same rules names its own, which
+   *   is written as it is, after "The", where it starts a sentence.
    * @returns {FabrivalRuntimeError} The error.
    */
   static printOptionType(key, expectedTypeNames, actualTypeName,
@@ -490,7 +491,7 @@ export class FabrivalRuntimeError extends FabrivalError {
     const expected = expectedTypeNames.map((n) => `\`${n}\``).join(' or ');
 
     return new FabrivalRuntimeError(
-      `${FabrivalRuntimeError.#capitalized(subject)} option \`${key}\` must`
+      `${FabrivalRuntimeError.#optionStart(subject)} \`${key}\` must`
       + ` be a value of type ${expected}; got \`${actualTypeName}\`.`);
   }
 
@@ -512,7 +513,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   static printOptionValue(key, expected, problem, joiner = ';',
       subject = 'print') {
     return new FabrivalRuntimeError(
-      `${FabrivalRuntimeError.#capitalized(subject)} option \`${key}\` must`
+      `${FabrivalRuntimeError.#optionStart(subject)} \`${key}\` must`
       + ` be ${expected}${joiner} ${problem}`);
   }
 
@@ -726,14 +727,16 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * Gets a word with its first letter in upper case, for the start of a
-   * message.
+   * Gets the start of a message about one option of an options record:
+   * `Print option` for a stream's print methods; for another subject,
+   * `The <subject> option`, the subject being a name which is written as it
+   * is.
    *
-   * @param {string} word The word.
-   * @returns {string} The word, capitalized.
+   * @param {string} subject What the options are of.
+   * @returns {string} The start of the message.
    */
-  static #capitalized(word) {
-    return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+  static #optionStart(subject) {
+    return (subject === 'print') ? 'Print option' : `The ${subject} option`;
   }
 
   static {

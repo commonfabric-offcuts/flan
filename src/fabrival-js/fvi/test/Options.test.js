@@ -1,13 +1,13 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabricBoolean, FabrivalArgumentError } from '@this/fabrival';
 
-import { AtomicWrites } from '#p/AtomicWrites';
+import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
 import { TtyOptions } from '#p/TtyOptions';
 import { WriteFormat } from '#p/WriteFormat';
 
 describe('Options', () => {
-  test('holds the terminal options, and checks them', () => {
+  test('holds the tty options, and checks them', () => {
     const base = {
       readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
@@ -98,7 +98,7 @@ describe('Options', () => {
       .toThrow(FabrivalArgumentError);
   });
 
-  test('holds `atomicWrites`, `auto` by default, and checks it', () => {
+  test('holds `incrementalWrites`, `auto` by default, and checks it', () => {
     const parts = {
       readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
@@ -106,11 +106,13 @@ describe('Options', () => {
       values:      null,
       expression:  'it'
     };
-    const off   = AtomicWrites.parse('off');
+    const off   = IncrementalWrites.parse('off');
 
-    expect(new Options(parts).atomicWrites).toBe(AtomicWrites.DEFAULT);
-    expect(new Options({ ...parts, atomicWrites: off }).atomicWrites).toBe(off);
-    expect(() => new Options({ ...parts, atomicWrites: 'off' }))
+    expect(new Options(parts).incrementalWrites)
+      .toBe(IncrementalWrites.DEFAULT);
+    expect(new Options({ ...parts, incrementalWrites: off }).incrementalWrites)
+      .toBe(off);
+    expect(() => new Options({ ...parts, incrementalWrites: 'off' }))
       .toThrow(FabrivalArgumentError);
   });
 
@@ -132,5 +134,60 @@ describe('Options', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, writeFormat: 'compact' }))
       .toThrow(FabrivalArgumentError);
+  });
+
+  describe('printOptions()', () => {
+    const base  = {
+      readFormat:  ReadFormat.DEFAULT,
+      writeFormat: WriteFormat.DEFAULT,
+      readFrom:    [],
+      values:      null,
+      expression:  'it'
+    };
+    const facts = (isTTY) => ({
+      isTTY, columns: isTTY ? 80 : null, env: {}, queryBackground: () => null
+    });
+    const incrementalOf = (parts, isTTY) => new Options({ ...base, ...parts })
+      .printOptions(facts(isTTY)).getElseNull('incrementalWrites')
+      ?.equals(FabricBoolean.TRUE);
+
+    test('is what the tty options resolve to, with `incrementalWrites`', () => {
+      const tty     = new TtyOptions({ color: 'rgb', width: 60 });
+      const options = new Options({ ...base, tty });
+      const record  = options.printOptions(facts(false));
+      const ttyPart = tty.printOptions(WriteFormat.DEFAULT, facts(false));
+
+      for (const [key, value] of ttyPart.entries()) {
+        expect(record.getElseNull(key)?.equals(value)).toBe(true);
+      }
+
+      expect([...record.entries()])
+        .toHaveLength([...ttyPart.entries()].length + 1);
+      expect(record.getElseNull('incrementalWrites')
+        ?.equals(FabricBoolean.FALSE)).toBe(true);
+    });
+
+    test.each`
+      mode      | tty                  | isTTY    | incremental
+      ${'on'}   | ${TtyOptions.DEFAULT} | ${false} | ${true}
+      ${'on'}   | ${TtyOptions.NONE}    | ${true}  | ${true}
+      ${'off'}  | ${TtyOptions.DEFAULT} | ${true}  | ${false}
+      ${'auto'} | ${TtyOptions.DEFAULT} | ${true}  | ${true}
+      ${'auto'} | ${TtyOptions.DEFAULT} | ${false} | ${false}
+      ${'auto'} | ${TtyOptions.NONE}    | ${true}  | ${false}
+      ${'auto'} | ${TtyOptions.NONE}    | ${false} | ${false}
+    `('resolves `--incremental-writes=$mode` with a terminal $isTTY to $incremental', ({ mode, tty, isTTY, incremental }) => {
+      const incrementalWrites = IncrementalWrites.parse(mode);
+
+      expect(incrementalOf({ incrementalWrites, tty }, isTTY))
+        .toBe(incremental);
+    });
+
+    test('goes by the terminal with a record which detects nothing', () => {
+      const tty = new TtyOptions({ color: 'none', width: Infinity });
+
+      expect(incrementalOf({ tty }, true)).toBe(true);
+      expect(incrementalOf({ tty }, false)).toBe(false);
+    });
   });
 });

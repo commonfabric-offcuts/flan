@@ -1,10 +1,13 @@
 /* global TextEncoder */
 
 import {
-  Fabrival, Fval1Parser, Fval1Stringifier, StringUtil
+  FabricBoolean, Fabrival, Fval1Parser, Fval1Stringifier, StringUtil
 } from '@this/fabrival';
 import { Fvi, PaletteOverride } from '@this/fvi';
 
+import { IncrementalWrites } from '#p/IncrementalWrites';
+import { Options } from '#p/Options';
+import { ReadFormat } from '#p/ReadFormat';
 import { TtyOptions } from '#p/TtyOptions';
 import { WriteFormat } from '#p/WriteFormat';
 
@@ -735,23 +738,23 @@ describe('--tty', () => {
 
   test.each`
     record                                 | message
-    ${'[1]'}                               | ${'Terminal options must be a value of type `record`; got `array`.'}
-    ${'"none"'}                            | ${'Terminal options must be a value of type `record`; got `string`.'}
-    ${'{ colour: @ansi16 }'}               | ${'Unknown terminal option: `colour`.'}
-    ${'{ palette: {} }'}                   | ${'Unknown terminal option: `palette`.'}
-    ${'{ color: "ansi16" }'}               | ${'Terminal option `color` must be a value of type `symbol`; got `string`.'}
-    ${'{ color: null }'}                   | ${'Terminal option `color` must be a value of type `symbol`; got `null`.'}
-    ${'{ color: @on }'}                    | ${'Unknown terminal color: `on`.'}
-    ${'{ color: @off }'}                   | ${'Unknown terminal color: `off`.'}
-    ${'{ color: @ANSI16 }'}                | ${'Unknown terminal color: `ANSI16`.'}
-    ${'{ colorMode: "dark" }'}             | ${'Terminal option `colorMode` must be a value of type `symbol`; got `string`.'}
-    ${'{ colorMode: @dim }'}               | ${'Unknown terminal color mode: `dim`.'}
-    ${'{ width: "80" }'}                   | ${'Terminal option `width` must be a value of type `int` or `symbol`; got `string`.'}
-    ${'{ width: 80. }'}                    | ${'Terminal option `width` must be a value of type `int` or `symbol`; got `float`.'}
-    ${'{ width: @unlimited }'}             | ${'Unknown terminal width: `unlimited`.'}
-    ${'{ width: @None }'}                  | ${'Unknown terminal width: `None`.'}
-    ${'{ paletteOverrides: [] }'}          | ${'Terminal option `paletteOverrides` must be a value of type `record`; got `array`.'}
-    ${'{ paletteOverrides: { florp: {} } }'} | ${'Terminal option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.'}
+    ${'[1]'}                               | ${'The tty options must be a value of type `record`; got `array`.'}
+    ${'"none"'}                            | ${'The tty options must be a value of type `record`; got `string`.'}
+    ${'{ colour: @ansi16 }'}               | ${'Unknown tty option: `colour`.'}
+    ${'{ palette: {} }'}                   | ${'Unknown tty option: `palette`.'}
+    ${'{ color: "ansi16" }'}               | ${'The tty option `color` must be a value of type `symbol`; got `string`.'}
+    ${'{ color: null }'}                   | ${'The tty option `color` must be a value of type `symbol`; got `null`.'}
+    ${'{ color: @on }'}                    | ${'Unknown tty color: `on`.'}
+    ${'{ color: @off }'}                   | ${'Unknown tty color: `off`.'}
+    ${'{ color: @ANSI16 }'}                | ${'Unknown tty color: `ANSI16`.'}
+    ${'{ colorMode: "dark" }'}             | ${'The tty option `colorMode` must be a value of type `symbol`; got `string`.'}
+    ${'{ colorMode: @dim }'}               | ${'Unknown tty color mode: `dim`.'}
+    ${'{ width: "80" }'}                   | ${'The tty option `width` must be a value of type `int` or `symbol`; got `string`.'}
+    ${'{ width: 80. }'}                    | ${'The tty option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: @unlimited }'}             | ${'Unknown tty width: `unlimited`.'}
+    ${'{ width: @None }'}                  | ${'Unknown tty width: `None`.'}
+    ${'{ paletteOverrides: [] }'}          | ${'The tty option `paletteOverrides` must be a value of type `record`; got `array`.'}
+    ${'{ paletteOverrides: { florp: {} } }'} | ${'The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.'}
   `('is a usage error for `--tty=$record`', ({ record, message }) => {
     expect(run([...ARGS, `--tty=${record}`, '1'])).toStrictEqual({
       status: 2,
@@ -761,7 +764,7 @@ describe('--tty', () => {
   });
 
   test('is a usage error for text which is not one value', () => {
-    for (const text of ['', '{', '{} {}', 'auto', '@none']) {
+    for (const text of [' ', '{', '{} {}', 'auto', '@none']) {
       const result = run([...ARGS, `--tty=${text}`, '1']);
 
       expect(result.status).toBe(2);
@@ -770,8 +773,10 @@ describe('--tty', () => {
     }
   });
 
-  test('is a usage error with no value, and when given twice', () => {
+  test('is a usage error with no value or an empty one, and when given twice', () => {
     expect(run([...ARGS, '--tty', '1']).stderr)
+      .toBe('fvi: `--tty` needs a record.\nTry `fvi --help`.\n');
+    expect(run([...ARGS, '--tty=', '1']).stderr)
       .toBe('fvi: `--tty` needs a record.\nTry `fvi --help`.\n');
     expect(run([...ARGS, '--tty={}', '--tty=none', '1'])).toStrictEqual({
       status: 2,
@@ -848,7 +853,7 @@ describe('the output width', () => {
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toMatch(new RegExp(
-      '^fvi: --tty: Terminal option `width` must be an integer from 50 '
+      '^fvi: --tty: The tty option `width` must be an integer from 50 '
       + 'through 10000, `@none`, or `@auto`; got [-0-9.e+]+\\.\\n'
       + 'Try `fvi --help`\\.\\n$'));
   });
@@ -895,7 +900,7 @@ describe('the output width', () => {
       status: 2,
       stdout: '',
       stderr: 'fvi: --tty: Cannot use a `border` palette entry without a '
-        + 'terminal option `width` of a number of columns when the output is '
+        + 'tty option `width` of a number of columns when the output is '
         + 'not a terminal.\n'
         + 'Try `fvi --help`.\n'
     });
@@ -952,7 +957,7 @@ describe('the output width', () => {
         status: 2,
         stdout: '',
         stderr: 'fvi: --tty: Cannot use a `border` palette entry without a '
-          + 'terminal option `width` of a number of columns or `@auto`.\n'
+          + 'tty option `width` of a number of columns or `@auto`.\n'
           + 'Try `fvi --help`.\n'
       };
 
@@ -1034,8 +1039,10 @@ describe('the output width', () => {
 describe('results and `printValue()`', () => {
   // What `fvi` writes for a result is what a program gets by calling
   // `printValue()` with the options the run resolved: the two go through one
-  // printer. Here the resolved options come from `TtyOptions`, as `fvi` itself
-  // gets them, and are handed to a second run as a program's own.
+  // printer. Here the resolved options come from `Options`, as `fvi` itself
+  // gets them, and are handed to a second run as a program's own. The second
+  // run is given the other `--incremental-writes` mode, which a printed value
+  // does not go by: its options say how it is written.
   const VALUES = '{ a: [1, 2.5, "x", @sym, null, true], '
     + `b: "${'long '.repeat(30)}", c: #0x[00ff], d: [] }`
     + ' "two\\nlines" [[[]]] 7';
@@ -1046,25 +1053,60 @@ describe('results and `printValue()`', () => {
    * the first run resolves.
    *
    * @param {string} writeFormat The `--write-format` value.
-   * @param {TtyOptions} options The terminal options.
+   * @param {TtyOptions} options The tty options.
    * @param {string} ttyArg The same options, as the `--tty` option.
-   * @param {Array<string>} more More arguments, for both runs.
+   * @param {string} mode The `--incremental-writes` mode, `on` or `off`.
    * @param {{ isTTY: boolean, columns: ?number }} terminal The terminal.
-   * @returns {{ results: object, printed: object }} The two outcomes.
+   * @returns {{ results: object, printed: object,
+   *   record: import('@this/fabrival').FabricRecord }} The two outcomes,
+   *   and the options the first run resolves.
    */
-  function bothWays(writeFormat, options, ttyArg, more, terminal) {
-    const record = options.printOptions(WriteFormat.parse(writeFormat), {
-      ...terminal, env: {}, queryBackground: () => null
-    });
+  function bothWays(writeFormat, options, ttyArg, mode, terminal) {
+    const record = resolved(writeFormat, options, mode, terminal);
     const files   = { 'in.fval': VALUES };
-    const common  = ['--read-from=in.fval', ...more];
-    const results = run([...common, `--write-format=${writeFormat}`, ttyArg],
-      files, {}, terminal);
-    const printed = run([...common, '--tty=none', '--write-format=fvj1',
+    const common  = ['--read-from=in.fval'];
+    const results = run([...common, `--incremental-writes=${mode}`,
+      `--write-format=${writeFormat}`, ttyArg], files, {}, terminal);
+    const printed = run([...common, `--incremental-writes=${otherMode(mode)}`,
+      '--tty=none', '--write-format=fvj1',
       `stdout.printValue(it, ${Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT)})`],
     files, {}, terminal);
 
-    return { results, printed };
+    return { results, printed, record };
+  }
+
+  /**
+   * Gets the other of the two `--incremental-writes` modes `on` and `off`.
+   *
+   * @param {string} mode One of them.
+   * @returns {string} The other.
+   */
+  const otherMode = (mode) => ((mode === 'on') ? 'off' : 'on');
+
+  /**
+   * Resolves options as `fvi` does for a run, into the record which
+   * `printValue()` takes.
+   *
+   * @param {string} writeFormat The `--write-format` value.
+   * @param {TtyOptions} tty The `--tty` options.
+   * @param {string} mode The `--incremental-writes` mode.
+   * @param {{ isTTY: boolean, columns: ?number }} terminal The terminal.
+   * @returns {import('@this/fabrival').FabricRecord} The record.
+   */
+  function resolved(writeFormat, tty, mode, terminal) {
+    const options = new Options({
+      readFormat:        ReadFormat.DEFAULT,
+      writeFormat:       WriteFormat.parse(writeFormat),
+      readFrom:          [],
+      values:            null,
+      expression:        'it',
+      incrementalWrites: IncrementalWrites.parse(mode),
+      tty
+    });
+
+    return options.printOptions({
+      ...terminal, env: {}, queryBackground: () => null
+    });
   }
 
   const FORMATS = ['fval1', 'fval1:compact', 'fval1:prefixed',
@@ -1104,10 +1146,12 @@ describe('results and `printValue()`', () => {
   for (const [what, options, ttyArg, terminal] of CASES) {
     describe(what, () => {
       test.each(FORMATS)('prints `%s` results as `printValue()` would', (format) => {
-        for (const atomic of ['on', 'off']) {
-          const { results, printed } = bothWays(format, options, ttyArg,
-            [`--atomic-writes=${atomic}`], terminal);
+        for (const mode of ['on', 'off']) {
+          const { results, printed, record } =
+            bothWays(format, options, ttyArg, mode, terminal);
 
+          expect(record.getElseNull('incrementalWrites')
+            ?.equals(FabricBoolean.TRUE)).toBe(mode === 'on');
           expect(results.status).toBe(0);
           expect(results.stdout).not.toBe('');
           expect(printed).toStrictEqual(results);
@@ -1121,9 +1165,8 @@ describe('results and `printValue()`', () => {
 
     for (const format of ['json', 'json:compact', 'jsonc', 'jsonc:prefixed']) {
       const options = new TtyOptions({ color: 'ansi16', width: 50 });
-      const record  = options.printOptions(WriteFormat.parse(format), {
-        isTTY: false, columns: null, env: {}, queryBackground: () => null
-      });
+      const record  =
+        resolved(format, options, 'auto', { isTTY: false, columns: null });
       const common  = ['--read-format=json', '--read-from=in.json'];
       const results = run([...common, `--write-format=${format}`,
         '--tty={ color: @ansi16, width: 50 }'], files);
@@ -1137,19 +1180,34 @@ describe('results and `printValue()`', () => {
   });
 
   test('prints a value to where the results go as a result is written', () => {
-    // A value which cannot be written whole: with `--atomic-writes=off`, what
-    // is made of it is written, for a result and for a printed value alike.
+    // A value which cannot be written: with `--incremental-writes=on`, what
+    // is made of it is written; and so it is for a printed value with the
+    // option `incrementalWrites`, whatever the run's mode is.
     const args = ['--no-read', '--tty=none', '--write-format=fval1'];
 
-    for (const atomic of ['on', 'off']) {
-      const result  = run([...args, `--atomic-writes=${atomic}`, '[1, iota]']);
-      const printed = run([...args, `--atomic-writes=${atomic}`,
-        'stdout.printValue([1, iota], { format: @fval1 })']);
+    for (const mode of ['on', 'off']) {
+      const result  = run([...args, `--incremental-writes=${mode}`, '[1, iota]']);
+      const printed = run([...args, `--incremental-writes=${otherMode(mode)}`,
+        'stdout.printValue([1, iota], '
+        + `{ format: @fval1, incrementalWrites: ${mode === 'on'} })`]);
 
       expect(result.status).toBe(1);
       expect(printed.status).toBe(1);
       expect(printed.stdout).toBe(result.stdout);
-      expect(result.stdout).toBe((atomic === 'on') ? '' : '[\n  1,\n  ');
+      expect(result.stdout).toBe((mode === 'off') ? '' : '[\n  1,\n  ');
+    }
+
+    // With no `incrementalWrites`, a printed value is made whole.
+    expect(run([...args, '--incremental-writes=on',
+      'stdout.printValue([1, iota], { format: @fval1 })']).stdout).toBe('');
+
+    // And it is the same to `stderr`, which is not where the results go.
+    for (const incremental of [false, true]) {
+      const printed = run([...args,
+        'stderr.printValue([1, iota], '
+        + `{ format: @fval1, incrementalWrites: ${incremental} })`]);
+
+      expect(printed.stderr.startsWith('[\n  1,\n  ')).toBe(incremental);
     }
   });
 });
@@ -1527,7 +1585,10 @@ describe('a value nested too deep to write', () => {
   });
 });
 
-describe('--atomic-writes', () => {
+describe('--incremental-writes', () => {
+  // No color and no layout, with the output still detected (which
+  // `--tty=none` turns off).
+  const PLAIN   = '--tty={ color: @none, width: @none }';
   const deep    = `${'['.repeat(512)}${']'.repeat(512)}`;
   const tooDeep = 'Cannot write the value: nesting too deep: more than 512 levels.';
 
@@ -1574,13 +1635,13 @@ describe('--atomic-writes', () => {
     .join('');
 
   test('is a usage error for an unknown mode, or none', () => {
-    expect(run(['--atomic-writes=bogus'])).toStrictEqual({
+    expect(run(['--incremental-writes=bogus'])).toStrictEqual({
       status: 2, stdout: '',
-      stderr: 'fvi: Unknown atomic-writes mode: bogus\nTry `fvi --help`.\n'
+      stderr: 'fvi: Unknown incremental-writes mode: bogus\nTry `fvi --help`.\n'
     });
-    expect(run(['--atomic-writes'])).toStrictEqual({
+    expect(run(['--incremental-writes'])).toStrictEqual({
       status: 2, stdout: '',
-      stderr: 'fvi: `--atomic-writes` needs a mode.\nTry `fvi --help`.\n'
+      stderr: 'fvi: `--incremental-writes` needs a mode.\nTry `fvi --help`.\n'
     });
   });
 
@@ -1603,16 +1664,16 @@ describe('--atomic-writes', () => {
     for (const color of [[], ['--tty={ color: @rgb, width: 50 }'],
       ['--tty={ color: @none, width: 50 }']]) {
       const args = [`--write-format=${format}`, ...color, '--read-from=in'];
-      const on   = run(['--atomic-writes=on', ...args], { in: input });
-      const off  = run(['--atomic-writes=off', ...args], { in: input });
+      const off   = run(['--incremental-writes=off', ...args], { in: input });
+      const on  = run(['--incremental-writes=on', ...args], { in: input });
 
-      expect(on.status).toBe(0);
-      expect(off).toStrictEqual(on);
+      expect(off.status).toBe(0);
+      expect(on).toStrictEqual(off);
     }
   });
 
-  test('with `off`, writes the text of a value that fails before the error, ending its line first on a terminal', () => {
-    const args  = ['--atomic-writes=off', '--tty=none',
+  test('with `on`, writes the text of a value that fails before the error, ending its line first on a terminal', () => {
+    const args  = ['--incremental-writes=on', PLAIN,
       '--write-format=compact', '--read-from=in', '[(it)]'];
     const files = { in: `1.5\n${deep}\n2.5` };
     const pipe  = runLogged(args, files, false);
@@ -1630,81 +1691,94 @@ describe('--atomic-writes', () => {
     }
   });
 
-  test('with `on`, writes none of a value that fails', () => {
-    expect(run(['--atomic-writes=on', '--write-format=compact', '--read-from=in', '[(it)]'],
+  test('with `off`, writes none of a value that fails', () => {
+    expect(run(['--incremental-writes=off', '--write-format=compact', '--read-from=in', '[(it)]'],
       { in: `1.5\n${deep}\n2.5` })).toStrictEqual({
       status: 1, stdout: '[1.5]\n', stderr: `fvi: in: ${tooDeep}\n`
     });
   });
 
-  test('with `off`, writes no newline after partial text that ends a line, or after none', () => {
+  test('with `on`, writes no newline after partial text that ends a line, or after none', () => {
     // Nothing of an `int` is written as JSON.
-    expect(run(['--atomic-writes=off', '--write-format=json', '--read-from=in'],
+    expect(run(['--incremental-writes=on', '--write-format=json', '--read-from=in'],
       { in: '1.5 2' })).toStrictEqual({
       status: 1, stdout: '1.5\n',
       stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
     });
 
     // Colored output goes out a line at a time, each line with its end.
-    expect(run(['--atomic-writes=off', '--tty={ color: @ansi16 }', '--write-format=json', '--read-from=in'],
+    expect(run(['--incremental-writes=on', '--tty={ color: @ansi16 }', '--write-format=json', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[\n  \x1b[34m1.5\x1b[0m,\n',
       stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
     });
   });
 
-  test('with `off`, writes the text that is there before an error partway through a JSON value', () => {
-    expect(run(['--atomic-writes=off', '--write-format=json:compact', '--read-from=in'],
+  test('with `on`, writes the text that is there before an error partway through a JSON value', () => {
+    expect(run(['--incremental-writes=on', '--write-format=json:compact', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[1.5,',
       stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
     });
   });
 
-  test('with `off`, writes the JSONC prefix before a value\'s first text', () => {
-    expect(run(['--atomic-writes=off', '--write-format=jsonc:prefixed', '--read-from=in'],
+  test('with `on`, writes the JSONC prefix before a value\'s first text', () => {
+    expect(run(['--incremental-writes=on', '--write-format=jsonc:prefixed', '--read-from=in'],
       { in: '[1.5, 2]' }).stdout).toBe('// -*- jsonc -*-\n[\n  1.5,\n  ');
-    expect(run(['--atomic-writes=off', '--write-format=jsonc:prefixed', '--read-from=in'],
+    expect(run(['--incremental-writes=on', '--write-format=jsonc:prefixed', '--read-from=in'],
       { in: '2' }).stdout).toBe('// -*- jsonc -*-\n');
   });
 
-  test('is `off` by default when stdout, the output, is a terminal, and `on` otherwise', () => {
-    const args  = ['--tty=none', '--write-format=compact', '--read-from=in', '[(it)]'];
+  test('is `on` by default when stdout, the output, is a terminal, and `off` otherwise', () => {
+    const args  = [PLAIN, '--write-format=compact', '--read-from=in', '[(it)]'];
     const files = { in: deep };
 
     expect(joined(runLogged(args, files, true).events, 1))
       .toBe(`${'['.repeat(512)}\n`);
     expect(joined(runLogged(args, files, false).events, 1)).toBe('');
-    expect(joined(runLogged(['--atomic-writes=auto', ...args], files, true).events, 1))
+    expect(joined(runLogged(['--incremental-writes=auto', ...args], files, true).events, 1))
       .toBe(`${'['.repeat(512)}\n`);
-    expect(joined(runLogged(['--atomic-writes=on', ...args], files, true).events, 1))
+    expect(joined(runLogged(['--incremental-writes=off', ...args], files, true).events, 1))
       .toBe('');
-    expect(joined(runLogged(['--atomic-writes=off', ...args], files, false).events, 1))
+    expect(joined(runLogged(['--incremental-writes=on', ...args], files, false).events, 1))
       .toBe('['.repeat(512));
+  });
+
+  test('with `--tty=none`, treats a terminal as not one: `auto` is `off`, and no line is ended before an error', () => {
+    const args  = ['--tty=none', '--write-format=compact', '--read-from=in', '[(it)]'];
+    const files = { in: deep };
+
+    for (const isTTY of [false, true]) {
+      expect(joined(runLogged(args, files, isTTY).events, 1)).toBe('');
+      expect(joined(runLogged(['--incremental-writes=auto', ...args], files, isTTY).events, 1))
+        .toBe('');
+      expect(joined(runLogged(['--incremental-writes=on', ...args], files, isTTY).events, 1))
+        .toBe('['.repeat(512));
+    }
   });
 
   test('writes a series a value at a time either way, in the same writes', () => {
     const args  = ['--write-format=compact', '--read-from=in'];
     const files = { in: '[1] [2]\n3' };
-    const on    = runLogged(['--atomic-writes=on', ...args], files);
+    const off    = runLogged(['--incremental-writes=off', ...args], files);
 
     // The number at the end of the input is known to end only once the read
     // past it finds no more, before which the values so far are written.
-    expect(on.events).toStrictEqual(['1: [1]\n[2]\n', '1: 3\n']);
-    expect(runLogged(['--atomic-writes=off', ...args], files)).toStrictEqual(on);
+    expect(off.events).toStrictEqual(['1: [1]\n[2]\n', '1: 3\n']);
+    expect(runLogged(['--incremental-writes=on', ...args], files)).toStrictEqual(off);
   });
 
-  test('with `off`, writes a value whose text is longer than a string can be, without making that text', () => {
+  test('with `on`, writes a value whose text is longer than a string can be, without making that text', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const args  = ['--write-format=compact', '--read-from=in'];
       const files = { in: '["abc", "def", "ghi"]' };
-      const off   = runLogged(['--atomic-writes=off', ...args], files);
+      const on   = runLogged(['--incremental-writes=on', ...args], files);
 
-      expect(off.status).toBe(0);
-      expect(joined(off.events, 1)).toBe('["abc","def","ghi"]\n');
-      expect(off.events.every((e) => e.length <= ('1: '.length + 10))).toBe(true);
+      expect(on.status).toBe(0);
+      expect(joined(on.events, 1)).toBe('["abc","def","ghi"]\n');
+      expect(on.events.every((e) => e.length <= ('1: '.length + 10))).toBe(true);
 
-      expect(run(['--atomic-writes=on', ...args], files)).toStrictEqual({
+      expect(run(['--incremental-writes=off', ...args], files)).toStrictEqual({
         status: 1, stdout: '',
         stderr: 'fvi: in: Cannot write the value: its text would be more than 10 UTF-16 code units.\n'
       });
@@ -1859,8 +1933,9 @@ describe('--write-to and --append-to', () => {
     ]);
   });
 
-  test('decides `--atomic-writes=auto` by the output, not by stdout', () => {
-    const args = ['--tty=none', '--write-format=compact', '--read-from=in', '[(it)]'];
+  test('decides `--incremental-writes=auto` by the output, not by stdout', () => {
+    const args = ['--tty={ color: @none, width: @none }',
+      '--write-format=compact', '--read-from=in', '[(it)]'];
 
     // Stdout a terminal, the output a file: whole.
     const toFile = runWith(['--write-to=out', ...args],
@@ -1877,11 +1952,11 @@ describe('--write-to and --append-to', () => {
     expect(toTty.contents.tty).toBe(`${'['.repeat(512)}\n`);
     expect(toTty.events.at(-2)).toBe(`2: fvi: in: ${tooDeep}\n`);
 
-    // With `off`, to a file: no newline after the partial text.
-    const offToFile = runWith(['--atomic-writes=off', '--append-to=out', ...args],
+    // With `on`, to a file: no newline after the partial text.
+    const onToFile = runWith(['--incremental-writes=on', '--append-to=out', ...args],
       { files: { in: deep }, outputs: { out: 'x\n' } });
 
-    expect(offToFile.contents.out).toBe(`x\n${'['.repeat(512)}`);
+    expect(onToFile.contents.out).toBe(`x\n${'['.repeat(512)}`);
   });
 
   test('colors by the output, takes its width from it, and asks its terminal for the background', () => {

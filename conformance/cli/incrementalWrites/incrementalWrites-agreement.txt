@@ -1,7 +1,9 @@
 #
-# `--atomic-writes=on` and `--atomic-writes=off` write the same text for every
-# value that is written: in every write format, in both layouts, plain and
-# colored, wrapped lines and their continuations included. With `off`,
+# `--incremental-writes=off` and `--incremental-writes=on` write the same
+# text for every value that is written: in every write format, in both
+# layouts, plain and colored, wrapped lines and their continuations
+# included. The `--tty` records which give a palette are read from file
+# sections. With `on`,
 # colored output is rendered a line at a time, and each line comes out as the
 # whole value's rendering has it.
 #
@@ -28,8 +30,36 @@ long.fval:
 ["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"]
 --
 
-framed.fval:
-{ rightMargin: { background: "white" }, border: {} }
+framed-none.fval:
+{
+  color: @none,
+  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
+  width: 50
+}
+--
+
+framed-ansi16.fval:
+{
+  color: @ansi16,
+  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
+  width: 50
+}
+--
+
+framed-xterm256.fval:
+{
+  color: @xterm256,
+  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
+  width: 50
+}
+--
+
+framed-rgb.fval:
+{
+  color: @rgb,
+  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
+  width: 50
+}
 --
 
 pair.fval:
@@ -51,23 +81,23 @@ lines
 -"""
 --
 
-$ fvi --atomic-writes=on < pair.fval
+$ fvi --incremental-writes=off < pair.fval
 -- < indented.fval
 
-$ fvi --atomic-writes=off < pair.fval
+$ fvi --incremental-writes=on < pair.fval
 -- < indented.fval
 
-$ fvi --atomic-writes=on --write-format=compact < pair.fval
+$ fvi --incremental-writes=off --write-format=compact < pair.fval
 {a:[1,"x"],b:#0x[0102]}
 "two\nlines"
 --
 
-$ fvi --atomic-writes=off --write-format=compact < pair.fval
+$ fvi --incremental-writes=on --write-format=compact < pair.fval
 {a:[1,"x"],b:#0x[0102]}
 "two\nlines"
 --
 
-$ fvi --atomic-writes=on --tty='{ color: @ansi16 }' --write-format=compact \
+$ fvi --incremental-writes=off --tty='{ color: @ansi16 }' --write-format=compact \
   < pair.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m],\e[1;31mb\e[0m:\e[1;90m#0x\e[0m\
@@ -76,7 +106,7 @@ $ fvi --atomic-writes=on --tty='{ color: @ansi16 }' --write-format=compact \
 """
 --
 
-$ fvi --atomic-writes=off --tty='{ color: @ansi16 }' --write-format=compact \
+$ fvi --incremental-writes=on --tty='{ color: @ansi16 }' --write-format=compact \
   < pair.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m],\e[1;31mb\e[0m:\e[1;90m#0x\e[0m\
@@ -88,7 +118,7 @@ $ fvi --atomic-writes=off --tty='{ color: @ansi16 }' --write-format=compact \
 #
 # A line wrapped at the width, its continuation hung at its indentation.
 #
-$ fvi --atomic-writes=on --tty='{ color: @ansi16, width: 50 }' < long.fval \
+$ fvi --incremental-writes=off --tty='{ color: @ansi16, width: 50 }' < long.fval \
   | quote
 """
 [
@@ -98,7 +128,7 @@ $ fvi --atomic-writes=on --tty='{ color: @ansi16, width: 50 }' < long.fval \
 """
 --
 
-$ fvi --atomic-writes=off --tty='{ color: @ansi16, width: 50 }' < long.fval \
+$ fvi --incremental-writes=on --tty='{ color: @ansi16, width: 50 }' < long.fval \
   | quote
 """
 [
@@ -115,13 +145,13 @@ $ fvi --atomic-writes=off --tty='{ color: @ansi16, width: 50 }' < long.fval \
 #
 $ for format in fval1 fval1:compact fval1:prefixed fval1:compact,prefixed \
     fvj1 debug debug:compact; do \
-    for color in @none @ansi16 @xterm256 @rgb; do \
-      tty="{ color: $color, paletteOverrides: $(cat framed.fval), width: 50 }"; \
-      cmp <(fvi --atomic-writes=on --write-format=$format --tty="$tty" \
+    for color in none ansi16 xterm256 rgb; do \
+      tty="@framed-$color.fval"; \
+      cmp <(fvi --incremental-writes=off --write-format=$format --tty="$tty" \
               < values.fval) \
-          <(fvi --atomic-writes=off --write-format=$format --tty="$tty" \
+          <(fvi --incremental-writes=on --write-format=$format --tty="$tty" \
               < values.fval) \
-        && echo "same: $format $color"; \
+        && echo "same: $format @$color"; \
     done; \
   done
 same: fval1 @none
@@ -158,9 +188,9 @@ $ for format in json json:compact jsonc jsonc:prefixed \
     jsonc:compact,prefixed; do \
     for color in @none @ansi16 @rgb; do \
       tty="{ color: $color, width: 50 }"; \
-      cmp <(fvi --atomic-writes=on --write-format=$format --tty="$tty" \
+      cmp <(fvi --incremental-writes=off --write-format=$format --tty="$tty" \
               < json.json) \
-          <(fvi --atomic-writes=off --write-format=$format --tty="$tty" \
+          <(fvi --incremental-writes=on --write-format=$format --tty="$tty" \
               < json.json) \
         && echo "same: $format $color"; \
     done; \

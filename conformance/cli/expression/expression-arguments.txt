@@ -38,7 +38,7 @@ exit 2
 $ fvi --tty='{ color: @bogus }' < value.fval
 --
 stderr:
-fvi: --tty: Unknown terminal color: `bogus`.
+fvi: --tty: Unknown tty color: `bogus`.
 Try `fvi --help`.
 --
 exit 2

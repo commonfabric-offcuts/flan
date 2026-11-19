@@ -1,11 +1,12 @@
 /**
  * Checks that a value written as it is made comes out byte for byte as it
  * does made whole, two ways. First, every command of the conformance suite
- * that the in-process run recognizes, run with `--atomic-writes=on` and with
- * `--atomic-writes=off` put ahead of its own arguments (except those that write
- * `globals.argv`, which shows the arguments themselves): the two agree on the
- * status and on stderr, and on stdout when the command succeeds; when it fails,
- * what `on` wrote is the start of what `off` wrote. Second, seeded random
+ * that the in-process run recognizes, run with `--incremental-writes=off` and
+ * with `--incremental-writes=on` put ahead of its own arguments (except those
+ * that write `globals.argv`, which shows the arguments themselves): the two
+ * agree on the status and on stderr, and on stdout when the command succeeds;
+ * when it fails, what `off` wrote is the start of what `on` wrote. Second,
+ * seeded random
  * values, written in every write format by each stringifier's `write()`,
  * through `TextPassSink` against `stringify()` and through `AnsiPassSink`
  * against `AnsiRenderer.render()` of `spans()`, at widths from 50 through 200,
@@ -268,24 +269,24 @@ describe('the conformance suite, written whole and as it is made', () => {
 
   for (const file of files) {
     for (const command of file.commands) {
-      const recognized = CommandLine.recognize(command.text, file);
+      const recognized = CommandLine.recognize(command.text);
 
       if ((recognized === null) || command.text.includes('globals.argv')) {
         continue;
       }
 
       test(`${file.path}:${command.line}: ${command.text}`, () => {
-        const on  = runCommand(file, recognized, ['--atomic-writes=on']);
-        const off = runCommand(file, recognized, ['--atomic-writes=off']);
+        const off = runCommand(file, recognized, ['--incremental-writes=off']);
+        const on  = runCommand(file, recognized, ['--incremental-writes=on']);
 
-        expect(off.status).toBe(on.status);
-        expect(off.stderr).toBe(on.stderr);
+        expect(on.status).toBe(off.status);
+        expect(on.stderr).toBe(off.stderr);
 
-        if (on.status === 0) {
-          expect(off.stdout).toBe(on.stdout);
+        if (off.status === 0) {
+          expect(on.stdout).toBe(off.stdout);
           succeeded++;
         } else if (!recognized.quoted) {
-          expect(off.stdout.startsWith(on.stdout)).toBe(true);
+          expect(on.stdout.startsWith(off.stdout)).toBe(true);
         }
 
         compared++;

@@ -44,7 +44,7 @@ $ fvi --write-format=compact 'stdout.printStr("")' < series.fval | quote
 ""
 --
 
-$ fvi --no-read --write-format=compact --atomic-writes=off '1; stdout.printStr(""); 2'
+$ fvi --no-read --write-format=compact --incremental-writes=on '1; stdout.printStr(""); 2'
 1
 2
 --

@@ -37,11 +37,9 @@ Besides [an object's](./object.md#methods):
   The options are a record, [below](#the-print-options), which may also ask
   for the value to be [styled](#the-style-options). A value which the format
   cannot write is the format's runtime error. The text of a value is made
-  whole before any of it is written, so that none of such a value is printed;
-  except where the host writes values as their text is made, which `fvi`
-  does, when
-  [`--atomic-writes`](../fvi/README.md#atomic-and-incremental-writing) says
-  so, for a value printed to where its results go.
+  whole before any of it is written, so that none of such a value is
+  printed, unless the option `incrementalWrites` says to write it as it is
+  made.
 
 Neither method produces a value (see
 [no value](../flan/README.md#no-value)): a call of one is for what it prints.
@@ -72,6 +70,7 @@ any of these keys, and of the [style options](#the-style-options):
 | `format`   | A symbol: `@fval1`, `@fvj1`, `@json`, `@jsonc`, or `@debug` | `@debug`    |
 | `layout`   | A symbol: `@compact` or `@simpleIndented`              | `@simpleIndented` |
 | `prefixed` | A boolean: whether to write the format's prefix        | `false`          |
+| `incrementalWrites` | A boolean: whether to write the text as it is made | `false`     |
 
 * **`format`** names the format: [FVAL1](../formats/fval1/README.md),
   [FVJ1](../formats/fvj1.md), [JSON](../formats/json.md), JSON with comments,
@@ -85,12 +84,22 @@ any of these keys, and of the [style options](#the-style-options):
   The formats `@fvj1`, `@json`, and `@debug` have no prefix to choose, and
   `prefixed: true` with one of them is an error (FVJ1 text always begins
   `fvj1:`).
+* **`incrementalWrites`** says how the text is written, and has no part in
+  what the text is. When `false`, the whole text is made and then written,
+  so that a value which the format cannot write prints nothing. When `true`,
+  the text is written as it is made: the start of a long text is written
+  before its end is made, the text has no limit on its length, and the text
+  made of a value before it is found that the format cannot write it is
+  written before the error. Nothing else decides it: not the stream, and
+  not the host's own options (`fvi`'s
+  [`--incremental-writes`](../fvi/README.md#incremental-writing) is about
+  the results `fvi` writes, which it prints with this option).
 
 An empty record is the same as no options. The defaults are these, and not
 those of `fvi`'s `--write-format` option, which concerns the results `fvi`
 writes and not what a program prints.
 
-A key which is neither one of these three nor a
+A key which is neither one of these four nor a
 [style option](#the-style-options), a value of the wrong type, or a symbol
 which names no format or no layout is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
@@ -119,6 +128,12 @@ $ fvi --no-read 'stdout.printValue([1.5, "x"], { format: @jsonc, layout: @compac
 
 $ fvi --no-read 'stdout.printValue(1, { format: @fvj1, layout: @compact })'
 fvi: In method call `.printValue(1, { format: @fvj1, layout: @compact })`: Cannot use the print option `layout` with the format `fvj1`.
+
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
+fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact })`: Cannot write a value of type `int` as JSON.
+
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })`: Cannot write a value of type `int` as JSON.
 ```
 
 ## The style options

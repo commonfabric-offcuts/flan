@@ -46,13 +46,14 @@ export class TextStreamPort {
   }
 
   /**
-   * Writes a value in a format, followed by a newline.
+   * Writes a value in a format, followed by a newline: whole, or as its
+   * text is made, as the format's `incrementalWrites` says.
    *
    * @param {BaseFabricValue} value The value.
    * @param {import('@this/data-model').PrintFormat} format The format.
    */
   printValue(value, format) {
-    this.#write(`${new ValuePrinter(format).textOf(value)}\n`);
+    new ValuePrinter(format).print(value, this.#write);
   }
 
   static {

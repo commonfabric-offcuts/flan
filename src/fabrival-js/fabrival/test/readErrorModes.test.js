@@ -154,7 +154,7 @@ function casesOf() {
 
   for (const file of files) {
     for (const command of file.commands) {
-      const recognized = CommandLine.recognize(command.text, file);
+      const recognized = CommandLine.recognize(command.text);
       const format     = recognized && formatOf(recognized.args);
 
       if (!format) {

@@ -1,0 +1,87 @@
+#
+# The `--incremental-writes=<mode>` option: `auto`, `on`, or `off`, each a
+# statement of its own, and anything else a usage error.
+#
+
+#
+# Each mode is accepted; the value is written the same either way.
+#
+$ fvi --incremental-writes=auto --read-value='[1, 2]'
+[
+  1,
+  2
+]
+--
+
+$ fvi --incremental-writes=off --write-format=compact --read-value='[1, 2]'
+[1,2]
+--
+
+$ fvi --incremental-writes=on --write-format=compact --read-value='[1, 2]'
+[1,2]
+--
+
+#
+# A mode the option does not have, in any spelling, or none.
+#
+$ fvi --incremental-writes=sometimes --read-value='1'
+--
+stderr:
+fvi: Unknown incremental-writes mode: sometimes
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --incremental-writes=ON --read-value='1'
+--
+stderr:
+fvi: Unknown incremental-writes mode: ON
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --incremental-writes --read-value='1'
+--
+stderr:
+fvi: `--incremental-writes` needs a mode.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# With `--no-read`, and with several expressions, each result is written as
+# it is made, and the results are those of `off`.
+#
+$ fvi --no-read --incremental-writes=on '[1, 2]; "x"; { a: @b }'
+[
+  1,
+  2
+]
+"x"
+{
+  a: @b
+}
+--
+
+$ fvi --no-read --incremental-writes=off '[1, 2]; "x"; { a: @b }'
+[
+  1,
+  2
+]
+"x"
+{
+  a: @b
+}
+--
+
+#
+# A bad mode is a usage error before anything is read or written, with
+# `--no-read` as without.
+#
+$ fvi --no-read --incremental-writes=always '1'
+--
+stderr:
+fvi: Unknown incremental-writes mode: always
+Try `fvi --help`.
+--
+exit 2

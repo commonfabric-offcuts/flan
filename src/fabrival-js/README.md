@@ -128,7 +128,8 @@ order, each depending only on those before it:
   `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation; `ValueFormatter`, which writes a value
   in a format given as data (a `PrintFormat`); `ValuePrinter`, which prints
-  values in one such format, whole or as the text is made, styled if the
+  values in one such format, whole or as the text is made (as the format
+  says), styled if the
   format has a style (a `PrintStyle`, which carries the whole palette to
   style by) and laid out if it has a width: the one path by which a value
   becomes printed text, for a stream's `printValue()` and for a host which

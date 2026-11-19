@@ -2,8 +2,9 @@
  * Runs the `fvi` CLI (`bin/fvi.js`) as a program with its output attached to a
  * pseudo-terminal, and with it attached to a pipe or a file, to check what it
  * decides by whether the output is a terminal, from the real descriptor rather
- * than a stand-in: that `--atomic-writes=auto` writes a value as it is made to
- * a terminal and whole otherwise, that plain results are laid out at a
+ * than a stand-in: that `--incremental-writes=auto` writes a value as it is
+ * made to a terminal and whole otherwise (a terminal which `--tty=none` says
+ * to treat as not one included), that plain results are laid out at a
  * terminal's width and not with `--tty=none`, and that color follows the
  * output, whether
  * the output is stdout or the file `--write-to` names (`/dev/tty`, with stdout
@@ -136,31 +137,51 @@ describe('stdout a terminal or a pipe', () => {
 
   const node = globalThis.process.execPath;
 
-  test('with `--atomic-writes=auto`, writes a value as it is made to a terminal', () => {
-    const result = runOnTerminal([node, FVI, '--tty=none',
+  // No color and no layout, with the output still detected (which
+  // `--tty=none` turns off).
+  const PLAIN = '--tty={ color: @none, width: @none }';
+
+  test('with `--incremental-writes=auto`, writes a value as it is made to a terminal', () => {
+    const result = runOnTerminal([node, FVI, PLAIN,
       '--write-format=compact', `--read-value=${DEEP}`, '[(it)]']);
 
     expect(result.status).toBe(1);
     expect(result.output).toBe(`${'['.repeat(512)}\n${TOO_DEEP}`);
   });
 
-  test('with `--atomic-writes=auto`, writes a value whole to a pipe', () => {
+  test('with `--incremental-writes=auto` and `--tty=none`, writes a value whole to a terminal', () => {
+    const result = runOnTerminal([node, FVI, '--tty=none',
+      '--write-format=compact', `--read-value=${DEEP}`, '[(it)]']);
+
+    expect(result.status).toBe(1);
+    expect(result.output).toBe(TOO_DEEP);
+  });
+
+  test('with `--incremental-writes=on` and `--tty=none`, starts no fresh line for the error', () => {
+    const result = runOnTerminal([node, FVI, '--tty=none',
+      '--incremental-writes=on', '--write-format=compact',
+      `--read-value=${DEEP}`, '[(it)]']);
+
+    expect(result.status).toBe(1);
+    expect(result.output).toBe(`${'['.repeat(512)}${TOO_DEEP}`);
+  });
+
+  test('with `--incremental-writes=auto`, writes a value whole to a pipe', () => {
     expect(runOnPipe(['--tty=none', '--write-format=compact',
       `--read-value=${DEEP}`, '[(it)]'])).toStrictEqual({
       status: 1, stdout: '', stderr: TOO_DEEP
     });
   });
 
-  test('with `--atomic-writes=on`, writes a value whole to a terminal', () => {
-    const result = runOnTerminal([node, FVI, '--atomic-writes=on',
-      '--tty=none', '--write-format=compact', `--read-value=${DEEP}`,
-      '[(it)]']);
+  test('with `--incremental-writes=off`, writes a value whole to a terminal', () => {
+    const result = runOnTerminal([node, FVI, '--incremental-writes=off',
+      PLAIN, '--write-format=compact', `--read-value=${DEEP}`, '[(it)]']);
 
     expect(result.status).toBe(1);
     expect(result.output).toBe(TOO_DEEP);
   });
 
-  test('with `--atomic-writes=auto`, writes colored output to a terminal a line at a time', () => {
+  test('with `--incremental-writes=auto`, writes colored output to a terminal a line at a time', () => {
     const result = runOnTerminal([node, FVI, '--tty={ colorMode: @light }',
       '--write-format=json', '--read-value=[1.5, 2]']);
 
@@ -199,7 +220,7 @@ describe('stdout a terminal or a pipe', () => {
   });
 
   test('with `--write-to=/dev/tty` and stdout redirected, writes as it is made to the terminal', () => {
-    const fvi    = [node, FVI, '--tty=none', '--write-to=/dev/tty',
+    const fvi    = [node, FVI, PLAIN, '--write-to=/dev/tty',
       '--write-format=compact', `--read-value=${DEEP}`, '[(it)]'];
     const result = runOnTerminal(['/bin/sh', '-c',
       `${fvi.map(shellQuoted).join(' ')} > /dev/null`]);

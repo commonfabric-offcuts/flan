@@ -13,8 +13,9 @@
  * `/dev/null`), `file` (to a regular file), or `pipe` (`| cat > /dev/null`);
  * and `<format>` is `indented` (the default writer), `compact`
  * (`--write-format=compact`), or either with `-incremental`
- * (`--atomic-writes=off`, so that each value's text is written as it is made
- * rather than made whole first; the default, away from a terminal, is `on`).
+ * (`--incremental-writes=on`, so that each value's text is written as it is
+ * made rather than made whole first; the default, away from a terminal, is
+ * `off`).
  */
 export class CliBenchCase {
   /** @type {string} The name. */
@@ -305,7 +306,7 @@ export class CliBenchCase {
   /**
    * Gets the arguments to `fvi` that select a write format: `compact` adds
    * `--write-format=compact` to the default (`indented`), and `-incremental`
-   * adds `--atomic-writes=off`.
+   * adds `--incremental-writes=on`.
    *
    * @param {string} format The format, one of {@link CliBenchCase.FORMATS}.
    * @returns {Array<string>} The arguments.
@@ -317,7 +318,7 @@ export class CliBenchCase {
 
     return [
       ...(format.startsWith('compact') ? ['--write-format=compact'] : []),
-      ...(format.endsWith('-incremental') ? ['--atomic-writes=off'] : [])
+      ...(format.endsWith('-incremental') ? ['--incremental-writes=on'] : [])
     ];
   }
 

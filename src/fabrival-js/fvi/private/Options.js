@@ -1,7 +1,9 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import {
+  FabricBoolean, FabricRecord, FabrivalArgumentError, PrintFormat
+} from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
-import { AtomicWrites } from '#p/AtomicWrites';
+import { IncrementalWrites } from '#p/IncrementalWrites';
 import { ReadFormat } from '#p/ReadFormat';
 import { TtyOptions } from '#p/TtyOptions';
 import { WriteFormat } from '#p/WriteFormat';
@@ -12,7 +14,7 @@ import { WriteFormat } from '#p/WriteFormat';
  * read at all, where to read from, the expression list to evaluate (and the
  * file it was loaded from, if it was), the arguments after it and how they
  * become values, where the results are written and whether each is written
- * whole or as it is made, and the terminal options.
+ * whole or as it is made, and the tty options.
  */
 export class Options {
   /** @type {ReadFormat} The input format, including how to read. */
@@ -21,8 +23,8 @@ export class Options {
   /** @type {WriteFormat} The output format. */
   #writeFormat;
 
-  /** @type {AtomicWrites} The `--atomic-writes` choice. */
-  #atomicWrites;
+  /** @type {IncrementalWrites} The `--incremental-writes` choice. */
+  #incrementalWrites;
 
   /**
    * @type {string} Where the results are written: the `--write-to` or
@@ -83,21 +85,21 @@ export class Options {
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
    *   optionally `loadFrom` (`null` when absent), `args` (empty when
    *   absent), `argFormat` (`string` when absent), `noRead` (`false` when
-   *   absent), `atomicWrites` (`auto` when absent), `outputPath` (`-` when
-   *   absent), `appendOutput` (`false` when absent), and `tty`
+   *   absent), `incrementalWrites` (`auto` when absent), `outputPath` (`-`
+   *   when absent), `appendOutput` (`false` when absent), and `tty`
    *   (`TtyOptions.DEFAULT` when absent).
    */
   constructor(parts) {
     const {
       readFormat, writeFormat, readFrom, values, expression,
-      loadFrom     = null,
-      args         = [],
-      argFormat   = ArgFormat.DEFAULT,
-      noRead       = false,
-      atomicWrites = AtomicWrites.DEFAULT,
-      outputPath   = '-',
-      appendOutput = false,
-      tty          = TtyOptions.DEFAULT
+      loadFrom          = null,
+      args              = [],
+      argFormat         = ArgFormat.DEFAULT,
+      noRead            = false,
+      incrementalWrites = IncrementalWrites.DEFAULT,
+      outputPath        = '-',
+      appendOutput      = false,
+      tty               = TtyOptions.DEFAULT
     } = parts;
 
     if (typeof expression !== 'string') {
@@ -118,8 +120,9 @@ export class Options {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
-    } else if (!(atomicWrites instanceof AtomicWrites)) {
-      throw FabrivalArgumentError.mustBe('atomicWrites', 'AtomicWrites');
+    } else if (!(incrementalWrites instanceof IncrementalWrites)) {
+      throw FabrivalArgumentError.mustBe(
+        'incrementalWrites', 'IncrementalWrites');
     } else if (typeof outputPath !== 'string') {
       throw FabrivalArgumentError.mustBe('outputPath', 'string');
     } else if (typeof appendOutput !== 'boolean') {
@@ -130,7 +133,6 @@ export class Options {
 
     this.#readFormat   = readFormat;
     this.#writeFormat  = writeFormat;
-    this.#atomicWrites = atomicWrites;
     this.#outputPath   = outputPath;
     this.#appendOutput = appendOutput;
     this.#noRead       = noRead;
@@ -141,6 +143,8 @@ export class Options {
     this.#args         = Object.freeze([...args]);
     this.#argFormat   = argFormat;
     this.#tty          = tty;
+
+    this.#incrementalWrites = incrementalWrites;
     Object.freeze(this);
   }
 
@@ -172,9 +176,9 @@ export class Options {
     return this.#appendOutput;
   }
 
-  /** @returns {AtomicWrites} The `--atomic-writes` choice. */
-  get atomicWrites() {
-    return this.#atomicWrites;
+  /** @returns {IncrementalWrites} The `--incremental-writes` choice. */
+  get incrementalWrites() {
+    return this.#incrementalWrites;
   }
 
   /**
@@ -233,6 +237,36 @@ export class Options {
   /** @returns {WriteFormat} The output format. */
   get writeFormat() {
     return this.#writeFormat;
+  }
+
+  /**
+   * Resolves these options and the facts about where the results go into
+   * the options record which a stream's `printValue()` takes, by which the
+   * results are printed: what the write format and the `--tty` options
+   * resolve to (`TtyOptions#printOptions()`), and `incrementalWrites`, a
+   * boolean, which is what `--incremental-writes` comes to
+   * (`IncrementalWrites#resolve()`). Whatever depends on the output being a
+   * terminal goes by the one determination of that
+   * (`TtyOptions#isTerminal()`).
+   *
+   * @param {{ isTTY: boolean, columns: ?number, env: object,
+   *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
+   *   The facts (see `TtyOptions#printOptions()`).
+   * @returns {FabricRecord} The options record.
+   * @throws {import('@this/fabrival').FabrivalRuntimeError} Thrown as
+   *   `TtyOptions#printOptions()` throws.
+   */
+  printOptions(facts) {
+    const record      = this.#tty.printOptions(this.#writeFormat, facts);
+    const incremental = this.#incrementalWrites.resolve({
+      isTerminal: this.#tty.isTerminal(facts)
+    });
+
+    return new FabricRecord([
+      ...record.entries(),
+      [PrintFormat.KEY_INCREMENTAL_WRITES,
+        incremental ? FabricBoolean.TRUE : FabricBoolean.FALSE]
+    ]);
   }
 
   //

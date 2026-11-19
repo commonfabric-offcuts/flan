@@ -2,14 +2,16 @@
 # Colored FVJ1 output: depths, modes, palettes, the right margin, and the
 # border.
 #
-# Every case outside the last group reads a complete palette from a file
-# section: `test-palette.fval`, in which every kind but `border` sets all
-# four style properties (naming `border` at all turns the border on, so
-# only the border variants give it), or a variant of it named for the
-# case's point, with the entries under test marked. So nothing is
-# inherited from the default palettes, and a change to the defaults does
-# not touch these cases. The last group pins the default palettes on
-# purpose.
+# Every case outside the last group reads its `--tty` record from a file
+# section, `--tty=@<name>`, and the record gives a complete palette: the
+# test palette, in which every kind but `border` sets all four style
+# properties (naming `border` at all turns the border on, so only the
+# border variants give it), or a variant of it named for the case's point,
+# with the entries under test marked. So nothing is inherited from the
+# default palettes, and a change to the defaults does not touch these
+# cases. A section is named `<palette>.<color>[.<mode>][.<width>].fval`,
+# for the palette and for the other options beside it. The last group pins
+# the default palettes on purpose.
 #
 
 types.fval:
@@ -32,154 +34,347 @@ greek.fval:
 { alpha: [1, 2, 3], beta: "a long string value" }
 --
 
-test-palette.fval:
+test-palette.ansi16.fval:
 // The test palette: every kind but `border` (naming it turns the border
 // on), every property set, so nothing comes from a default palette.
 {
-  default: { bold: null, dim: null, color: null, background: null },
-  punctuation: { bold: null, dim: true, color: null, background: null },
-  delimiter: { bold: true, dim: null, color: null, background: null },
-  key: { bold: true, dim: null, color: "blue", background: null },
-  string: { bold: null, dim: null, color: "green", background: null },
-  int: { bold: null, dim: null, color: "red", background: null },
-  float: { bold: null, dim: null, color: "brightRed", background: null },
-  boolean: { bold: null, dim: null, color: "cyan", background: null },
-  null: { bold: null, dim: null, color: "brightBlack", background: null },
-  keyword: { bold: true, dim: true, color: null, background: null },
-  type: { bold: null, dim: null, color: "brightBlue", background: null },
-  blob: { bold: null, dim: null, color: "#c0c", background: null },
-  symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
-  whitespace: { bold: null, dim: null, color: null, background: null },
-  indent: { bold: null, dim: null, color: null, background: null },
-  rightMargin: { bold: null, dim: null, color: null, background: null },
-  prefix: { bold: null, dim: null, color: "yellow", background: null },
-  continuation: { bold: true, dim: null, color: "yellow", background: null }
+  color: @ansi16,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
 }
 --
 
-type-yellow.fval:
+test-palette.xterm256.fval:
+// The test palette: every kind but `border` (naming it turns the border
+// on), every property set, so nothing comes from a default palette.
+{
+  color: @xterm256,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}
+--
+
+test-palette.rgb.fval:
+// The test palette: every kind but `border` (naming it turns the border
+// on), every property set, so nothing comes from a default palette.
+{
+  color: @rgb,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}
+--
+
+test-palette.ansi16.dark.fval:
+// The test palette: every kind but `border` (naming it turns the border
+// on), every property set, so nothing comes from a default palette.
+{
+  color: @ansi16,
+  colorMode: @dark,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}
+--
+
+test-palette.xterm256.dark.fval:
+// The test palette: every kind but `border` (naming it turns the border
+// on), every property set, so nothing comes from a default palette.
+{
+  color: @xterm256,
+  colorMode: @dark,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}
+--
+
+test-palette.rgb.dark.fval:
+// The test palette: every kind but `border` (naming it turns the border
+// on), every property set, so nothing comes from a default palette.
+{
+  color: @rgb,
+  colorMode: @dark,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}
+--
+
+type-yellow.ansi16.fval:
 // The test palette with one entry that differs.
 {
-  default: { bold: null, dim: null, color: null, background: null },
-  punctuation: { bold: null, dim: true, color: null, background: null },
-  delimiter: { bold: true, dim: null, color: null, background: null },
-  key: { bold: true, dim: null, color: "blue", background: null },
-  string: { bold: null, dim: null, color: "green", background: null },
-  int: { bold: null, dim: null, color: "red", background: null },
-  float: { bold: null, dim: null, color: "brightRed", background: null },
-  boolean: { bold: null, dim: null, color: "cyan", background: null },
-  null: { bold: null, dim: null, color: "brightBlack", background: null },
-  keyword: { bold: true, dim: true, color: null, background: null },
-  // under test:
-  type: { bold: null, dim: null, color: "yellow", background: null },
-  blob: { bold: null, dim: null, color: "#c0c", background: null },
-  symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
-  whitespace: { bold: null, dim: null, color: null, background: null },
-  indent: { bold: null, dim: null, color: null, background: null },
-  rightMargin: { bold: null, dim: null, color: null, background: null },
-  prefix: { bold: null, dim: null, color: "yellow", background: null },
-  continuation: { bold: true, dim: null, color: "yellow", background: null }
+  color: @ansi16,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    // under test:
+    type: { bold: null, dim: null, color: "yellow", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
 }
 --
 
-default-bg-white.fval:
+default-bg-white.ansi16.w80.fval:
 // The test palette with a `default` background.
 {
-  // under test:
-  default: { bold: null, dim: null, color: null, background: "white" },
-  punctuation: { bold: null, dim: true, color: null, background: null },
-  delimiter: { bold: true, dim: null, color: null, background: null },
-  key: { bold: true, dim: null, color: "blue", background: null },
-  string: { bold: null, dim: null, color: "green", background: null },
-  int: { bold: null, dim: null, color: "red", background: null },
-  float: { bold: null, dim: null, color: "brightRed", background: null },
-  boolean: { bold: null, dim: null, color: "cyan", background: null },
-  null: { bold: null, dim: null, color: "brightBlack", background: null },
-  keyword: { bold: true, dim: true, color: null, background: null },
-  type: { bold: null, dim: null, color: "brightBlue", background: null },
-  blob: { bold: null, dim: null, color: "#c0c", background: null },
-  symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
-  whitespace: { bold: null, dim: null, color: null, background: null },
-  indent: { bold: null, dim: null, color: null, background: null },
-  rightMargin: { bold: null, dim: null, color: null, background: null },
-  prefix: { bold: null, dim: null, color: "yellow", background: null },
-  continuation: { bold: true, dim: null, color: "yellow", background: null }
+  color: @ansi16,
+  paletteOverrides: {
+    // under test:
+    default: { bold: null, dim: null, color: null, background: "white" },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  },
+  width: 80
 }
 --
 
-margin-white.fval:
+default-bg-white.ansi16.fval:
+// The test palette with a `default` background.
+{
+  color: @ansi16,
+  paletteOverrides: {
+    // under test:
+    default: { bold: null, dim: null, color: null, background: "white" },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}
+--
+
+margin-white.ansi16.w50.fval:
 // The test palette with a right margin.
 {
-  default: { bold: null, dim: null, color: null, background: null },
-  punctuation: { bold: null, dim: true, color: null, background: null },
-  delimiter: { bold: true, dim: null, color: null, background: null },
-  key: { bold: true, dim: null, color: "blue", background: null },
-  string: { bold: null, dim: null, color: "green", background: null },
-  int: { bold: null, dim: null, color: "red", background: null },
-  float: { bold: null, dim: null, color: "brightRed", background: null },
-  boolean: { bold: null, dim: null, color: "cyan", background: null },
-  null: { bold: null, dim: null, color: "brightBlack", background: null },
-  keyword: { bold: true, dim: true, color: null, background: null },
-  type: { bold: null, dim: null, color: "brightBlue", background: null },
-  blob: { bold: null, dim: null, color: "#c0c", background: null },
-  symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
-  whitespace: { bold: null, dim: null, color: null, background: null },
-  indent: { bold: null, dim: null, color: null, background: null },
-  // under test:
-  rightMargin: { bold: null, dim: null, color: null, background: "white" },
-  prefix: { bold: null, dim: null, color: "yellow", background: null },
-  continuation: { bold: true, dim: null, color: "yellow", background: null }
+  color: @ansi16,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    // under test:
+    rightMargin: { bold: null, dim: null, color: null, background: "white" },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  },
+  width: 50
 }
 --
 
-margin-bold.fval:
+margin-bold.ansi16.w50.fval:
 // The test palette with a right margin with no background, which pads nothing.
 {
-  default: { bold: null, dim: null, color: null, background: null },
-  punctuation: { bold: null, dim: true, color: null, background: null },
-  delimiter: { bold: true, dim: null, color: null, background: null },
-  key: { bold: true, dim: null, color: "blue", background: null },
-  string: { bold: null, dim: null, color: "green", background: null },
-  int: { bold: null, dim: null, color: "red", background: null },
-  float: { bold: null, dim: null, color: "brightRed", background: null },
-  boolean: { bold: null, dim: null, color: "cyan", background: null },
-  null: { bold: null, dim: null, color: "brightBlack", background: null },
-  keyword: { bold: true, dim: true, color: null, background: null },
-  type: { bold: null, dim: null, color: "brightBlue", background: null },
-  blob: { bold: null, dim: null, color: "#c0c", background: null },
-  symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
-  whitespace: { bold: null, dim: null, color: null, background: null },
-  indent: { bold: null, dim: null, color: null, background: null },
-  // under test:
-  rightMargin: { bold: true, dim: null, color: null, background: null },
-  prefix: { bold: null, dim: null, color: "yellow", background: null },
-  continuation: { bold: true, dim: null, color: "yellow", background: null }
+  color: @ansi16,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    // under test:
+    rightMargin: { bold: true, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  },
+  width: 50
 }
 --
 
-border-white.fval:
+border-white.ansi16.w50.fval:
 // The test palette with a border.
 {
-  default: { bold: null, dim: null, color: null, background: null },
-  punctuation: { bold: null, dim: true, color: null, background: null },
-  delimiter: { bold: true, dim: null, color: null, background: null },
-  key: { bold: true, dim: null, color: "blue", background: null },
-  string: { bold: null, dim: null, color: "green", background: null },
-  int: { bold: null, dim: null, color: "red", background: null },
-  float: { bold: null, dim: null, color: "brightRed", background: null },
-  boolean: { bold: null, dim: null, color: "cyan", background: null },
-  null: { bold: null, dim: null, color: "brightBlack", background: null },
-  keyword: { bold: true, dim: true, color: null, background: null },
-  type: { bold: null, dim: null, color: "brightBlue", background: null },
-  blob: { bold: null, dim: null, color: "#c0c", background: null },
-  symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
-  whitespace: { bold: null, dim: null, color: null, background: null },
-  indent: { bold: null, dim: null, color: null, background: null },
-  rightMargin: { bold: null, dim: null, color: null, background: null },
-  // under test:
-  border: { bold: null, dim: null, color: null, background: "white" },
-  prefix: { bold: null, dim: null, color: "yellow", background: null },
-  continuation: { bold: true, dim: null, color: "yellow", background: null }
+  color: @ansi16,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    string: { bold: null, dim: null, color: "green", background: null },
+    int: { bold: null, dim: null, color: "red", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    // under test:
+    border: { bold: null, dim: null, color: null, background: "white" },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  },
+  width: 50
 }
 --
 
@@ -187,8 +382,7 @@ border-white.fval:
 # The test palette at each depth.
 #
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@test-palette.ansi16.fval < types.fval | quote
 """
 \e[33mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m\
 "AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[91m2.5\e[0m\e[2m,\e[0m\e[32m"s"\e[0m\e[2m\
@@ -207,8 +401,7 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @xterm256, \
-    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@test-palette.xterm256.fval < types.fval | quote
 """
 \e[38;5;3mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;5;12m"/BigInt@1"\e[0m\e[2m\
 :\e[0m\e[38;5;164m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[38;5;9m2.5\e[0m\e[2m,\e[0m\
@@ -229,8 +422,7 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;5;12m"/Symbol@1"\e[0m\e[2m\
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @rgb, \
-    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@test-palette.rgb.fval < types.fval | quote
 """
 \e[38;2;205;205;0mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;2;92;92;255m\
 "/BigInt@1"\e[0m\e[2m:\e[0m\e[38;2;204;0;204m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\
@@ -258,8 +450,7 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;2;92;92;255m"/Symbol@1"\e[0m\
 # An entry that differs from the test palette.
 #
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat type-yellow.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@type-yellow.ansi16.fval < types.fval | quote
 """
 \e[33mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[33m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m\
 "AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[91m2.5\e[0m\e[2m,\e[0m\e[32m"s"\e[0m\e[2m\
@@ -282,8 +473,8 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
 # Color modes: a complete palette is the palette in either mode.
 #
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, colorMode: @dark, \
-    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@test-palette.ansi16.dark.fval < types.fval | \
+    quote
 """
 \e[33mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m\
 "AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[91m2.5\e[0m\e[2m,\e[0m\e[32m"s"\e[0m\e[2m\
@@ -302,8 +493,8 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, colorMode: @dark, \
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @xterm256, colorMode: @dark, \
-    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@test-palette.xterm256.dark.fval < types.fval \
+    | quote
 """
 \e[38;5;3mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;5;12m"/BigInt@1"\e[0m\e[2m\
 :\e[0m\e[38;5;164m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[38;5;9m2.5\e[0m\e[2m,\e[0m\
@@ -324,8 +515,7 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;5;12m"/Symbol@1"\e[0m\e[2m\
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @rgb, colorMode: @dark, \
-    paletteOverrides: $(cat test-palette.fval) }" < types.fval | quote
+$ fvi --write-format=fvj1 --tty=@test-palette.rgb.dark.fval < types.fval | quote
 """
 \e[38;2;205;205;0mfvj1:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[38;2;92;92;255m\
 "/BigInt@1"\e[0m\e[2m:\e[0m\e[38;2;204;0;204m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\
@@ -354,9 +544,8 @@ null\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[38;2;92;92;255m"/Symbol@1"\e[0m\
 # input written back as FVJ1.
 #
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat default-bg-white.fval), width: 80 }" < a-list.fval \
-  | quote
+$ fvi --write-format=fvj1 --tty=@default-bg-white.ansi16.w80.fval \
+    < a-list.fval | quote
 """
 \e[33;47mfvj1:\e[0m\e[1;47m{\e[0m\e[1;34;47m"a"\e[0m\e[2;47m:\e[0m\e[1;47m\
 [\e[0m\e[1;47m{\e[0m\e[94;47m"/BigInt@1"\e[0m\e[2;47m:\e[0m\e[35;47m"AQ"\e[0m\
@@ -365,9 +554,8 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat margin-white.fval), width: 50 }" < a-list.fval | \
-  quote
+$ fvi --write-format=fvj1 --tty=@margin-white.ansi16.w50.fval < a-list.fval | \
+    quote
 """
 \e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"a"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\
 \e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[32m\
@@ -375,9 +563,8 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat margin-bold.fval), width: 50 }" < a-list.fval | \
-  quote
+$ fvi --write-format=fvj1 --tty=@margin-bold.ansi16.w50.fval < a-list.fval | \
+    quote
 """
 \e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"a"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\
 \e[94m"/BigInt@1"\e[0m\e[2m:\e[0m\e[35m"AQ"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[32m\
@@ -385,16 +572,15 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
 """
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat default-bg-white.fval) }" < a-list.fvj1 | quote
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+    --tty=@default-bg-white.ansi16.fval < a-list.fvj1 | quote
 """
 \e[33;47mfvj1:\e[0m\e[1;47m{\e[0m\e[1;34;47m"a"\e[0m\e[2;47m:\e[0m\e[1;47m\
 [\e[0m\e[91;47m1\e[0m\e[2;47m,\e[0m\e[32;47m"x"\e[0m\e[1;47m]\e[0m\e[1;47m}\e[0m
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat border-white.fval), width: 50 }" < a-1.fval | quote
+$ fvi --write-format=fvj1 --tty=@border-white.ansi16.w50.fval < a-1.fval | quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"a"\e[0m\e[2m:\e[0m\e[1m{\e[0m\
@@ -404,9 +590,8 @@ $ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
 """
 --
 
-$ fvi --write-format=fvj1 --tty="{ color: @ansi16, \
-    paletteOverrides: $(cat border-white.fval), width: 50 }" < greek.fval | \
-  quote
+$ fvi --write-format=fvj1 --tty=@border-white.ansi16.w50.fval < greek.fval | \
+    quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m"alpha"\e[0m\e[2m:\e[0m\e[1m\

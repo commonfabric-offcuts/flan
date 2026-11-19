@@ -1,0 +1,141 @@
+#
+# The option `incrementalWrites` of `printValue`: a boolean, which says
+# whether the value's text is written as it is made. With `false`, and with
+# no such key, the whole text is made and then written, so a value which
+# the format cannot write prints nothing; with `true`, the text made before
+# that is found is written, and then the error. The option decides it alone:
+# the stream has no part in it, and neither does `fvi`'s
+# `--incremental-writes`, which is about the results. Where stderr joins
+# stdout (`2>&1`), the order shows.
+#
+
+#
+# A value which is written prints the same text either way.
+#
+$ fvi --no-read 'stdout.printValue([1, "x"], { format: @fval1, layout: @compact, incrementalWrites: false })'
+[1,"x"]
+--
+
+$ fvi --no-read 'stdout.printValue([1, "x"], { format: @fval1, layout: @compact, incrementalWrites: true })'
+[1,"x"]
+--
+
+$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { incrementalWrites: true })'
+{
+  a: [
+    1,
+    "x"
+  ]
+}
+--
+
+#
+# A value which cannot be written: an `int` has no form in JSON.
+#
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
+fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: false })' 2>&1
+fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: false })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, incrementalWrites: true })' 2>&1
+[
+  1.5,
+  fvi: In method call `.printValue([1.5, 2], { format: @json, incrementalWrites: true })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+#
+# `--incremental-writes` has no part in it, either way.
+#
+$ fvi --no-read --incremental-writes=on 'stdout.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
+fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read --incremental-writes=off 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+#
+# Nor does the stream: to `stderr`, and to `stdout` when the results go to a
+# file.
+#
+$ fvi --no-read 'stderr.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read 'stderr.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
+fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read --write-to=out.txt 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,fvi: In method call `.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })`: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+#
+# What is printed stays in order with the results around it.
+#
+$ fvi --no-read --write-format=compact '1; stdout.printValue([2, 3], { format: @fval1, layout: @compact, incrementalWrites: true }); 4'
+1
+[2,3]
+4
+--
+
+#
+# With a style and a width, the text is written a line at a time.
+#
+$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, incrementalWrites: true, palette: { float: { color: "red" } }, width: 50 })' 2>&1 | quote
+"""
+[
+  \e[31m1.5\e[0m,
+fvi: In method call `.printValue([1.5, 2], { format: @json, incrementalWrites: \
+true, palette: { float: { color: "red" } }, width: 50 })`: Cannot write a \
+value of type `int` as JSON.
+"""
+--
+exit 1
+
+#
+# The value must be a boolean, and `printStr` has no such option.
+#
+$ fvi --no-read 'stdout.printValue(1, { incrementalWrites: 1 })'
+--
+stderr:
+fvi: In method call `.printValue(1, { incrementalWrites: 1 })`: Print option `incrementalWrites` must be a value of type `boolean`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(1, { incrementalWrites: @on })'
+--
+stderr:
+fvi: In method call `.printValue(1, { incrementalWrites: @on })`: Print option `incrementalWrites` must be a value of type `boolean`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(1, { incremental: true })'
+--
+stderr:
+fvi: In method call `.printValue(1, { incremental: true })`: Unknown print option: `incremental`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("x", { incrementalWrites: true })'
+--
+stderr:
+fvi: In method call `.printStr("x", { incrementalWrites: true })`: Unknown print option: `incrementalWrites`.
+--
+exit 1

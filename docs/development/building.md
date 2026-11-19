@@ -886,7 +886,7 @@ per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
 stdin, with every identifier string written as a symbol, evaluating `it`
 against each value and writing each result compact (`fvi-fval1-compact`) or
 indented (`fvi-fval1-indented`), each made whole and then written, and the
-same written as it is made (`--atomic-writes=off`; `fvi-incremental-compact`
+same written as it is made (`--incremental-writes=on`; `fvi-incremental-compact`
 and `fvi-incremental-indented`, named apart so that a `--warm` or `--only` of
 `fval1-` does not run them beside the others), timing all of `fvi`'s work but
 the system calls.
@@ -1036,7 +1036,7 @@ or by `--read-from` (`readfrom`); the output goes to `/dev/null` (`null`), a
 regular file (`file`), or `| cat > /dev/null` (`pipe`); the writer is the
 default (`indented`) or `--write-format=compact`, each value made whole and then
 written (the default when the output is not a terminal) or, with `-incremental`
-(`--atomic-writes=off`), written as it is made. The combinations are those with
+(`--incremental-writes=on`), written as it is made. The combinations are those with
 distinct code paths, not the whole product; `src/tester/bench/CliBenchCase.js`
 lists them and states what each is for. `<executable>/startup` runs `fvi`
 reading nothing: the fixed cost every other run includes. Each case runs

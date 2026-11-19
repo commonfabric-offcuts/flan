@@ -59,9 +59,9 @@ describe('matrix()', () => {
     expect(caseNamed('node/records/file-file/compact').args)
       .toStrictEqual(['--write-format=compact']);
     expect(caseNamed('node/records/file-file/compact-incremental').args)
-      .toStrictEqual(['--write-format=compact', '--atomic-writes=off']);
+      .toStrictEqual(['--write-format=compact', '--incremental-writes=on']);
     expect(caseNamed('node/stream/file-file/indented-incremental').args)
-      .toStrictEqual(['--atomic-writes=off']);
+      .toStrictEqual(['--incremental-writes=on']);
 
     const startup = caseNamed('node/startup');
 

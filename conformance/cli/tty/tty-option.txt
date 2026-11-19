@@ -144,7 +144,7 @@ exit 2
 $ fvi --tty='[@ansi16]' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal options must be a value of type `record`; got `array`.
+fvi: --tty: The tty options must be a value of type `record`; got `array`.
 Try `fvi --help`.
 --
 exit 2
@@ -152,7 +152,7 @@ exit 2
 $ fvi --tty='"none"' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal options must be a value of type `record`; got `string`.
+fvi: --tty: The tty options must be a value of type `record`; got `string`.
 Try `fvi --help`.
 --
 exit 2
@@ -160,7 +160,7 @@ exit 2
 $ fvi --tty='{ colour: @ansi16 }' < a-list.fval
 --
 stderr:
-fvi: --tty: Unknown terminal option: `colour`.
+fvi: --tty: Unknown tty option: `colour`.
 Try `fvi --help`.
 --
 exit 2
@@ -168,7 +168,7 @@ exit 2
 $ fvi --tty='{ palette: {} }' < a-list.fval
 --
 stderr:
-fvi: --tty: Unknown terminal option: `palette`.
+fvi: --tty: Unknown tty option: `palette`.
 Try `fvi --help`.
 --
 exit 2
@@ -176,7 +176,7 @@ exit 2
 $ fvi --tty='{ color: "ansi16" }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `color` must be a value of type `symbol`; got `string`.
+fvi: --tty: The tty option `color` must be a value of type `symbol`; got `string`.
 Try `fvi --help`.
 --
 exit 2
@@ -184,7 +184,7 @@ exit 2
 $ fvi --tty='{ color: @on }' < a-list.fval
 --
 stderr:
-fvi: --tty: Unknown terminal color: `on`.
+fvi: --tty: Unknown tty color: `on`.
 Try `fvi --help`.
 --
 exit 2
@@ -192,7 +192,7 @@ exit 2
 $ fvi --tty='{ color: @off }' < a-list.fval
 --
 stderr:
-fvi: --tty: Unknown terminal color: `off`.
+fvi: --tty: Unknown tty color: `off`.
 Try `fvi --help`.
 --
 exit 2
@@ -200,7 +200,7 @@ exit 2
 $ fvi --tty='{ colorMode: @none }' < a-list.fval
 --
 stderr:
-fvi: --tty: Unknown terminal color mode: `none`.
+fvi: --tty: Unknown tty color mode: `none`.
 Try `fvi --help`.
 --
 exit 2
@@ -208,7 +208,7 @@ exit 2
 $ fvi --tty='{ colorMode: true }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `colorMode` must be a value of type `symbol`; got `boolean`.
+fvi: --tty: The tty option `colorMode` must be a value of type `symbol`; got `boolean`.
 Try `fvi --help`.
 --
 exit 2
@@ -216,7 +216,7 @@ exit 2
 $ fvi --tty='{ width: "80" }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `width` must be a value of type `int` or `symbol`; got `string`.
+fvi: --tty: The tty option `width` must be a value of type `int` or `symbol`; got `string`.
 Try `fvi --help`.
 --
 exit 2
@@ -224,7 +224,7 @@ exit 2
 $ fvi --tty='{ width: @wide }' < a-list.fval
 --
 stderr:
-fvi: --tty: Unknown terminal width: `wide`.
+fvi: --tty: Unknown tty width: `wide`.
 Try `fvi --help`.
 --
 exit 2
@@ -232,7 +232,7 @@ exit 2
 $ fvi --tty='{ width: 49 }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.
+fvi: --tty: The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.
 Try `fvi --help`.
 --
 exit 2
@@ -240,7 +240,7 @@ exit 2
 $ fvi --tty='{ width: 10001 }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.
+fvi: --tty: The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.
 Try `fvi --help`.
 --
 exit 2
@@ -248,7 +248,7 @@ exit 2
 $ fvi --tty='{ paletteOverrides: [] }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `paletteOverrides` must be a value of type `record`; got `array`.
+fvi: --tty: The tty option `paletteOverrides` must be a value of type `record`; got `array`.
 Try `fvi --help`.
 --
 exit 2
@@ -256,7 +256,7 @@ exit 2
 $ fvi --tty='{ paletteOverrides: { florp: {} } }' < a-list.fval
 --
 stderr:
-fvi: --tty: Terminal option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.
+fvi: --tty: The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.
 Try `fvi --help`.
 --
 exit 2

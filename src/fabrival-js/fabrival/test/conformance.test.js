@@ -40,7 +40,7 @@ describe('conformance suite', () => {
   for (const file of files) {
     describe(file.path, () => {
       for (const command of file.commands) {
-        const recognized = CommandLine.recognize(command.text, file);
+        const recognized = CommandLine.recognize(command.text);
 
         total++;
 

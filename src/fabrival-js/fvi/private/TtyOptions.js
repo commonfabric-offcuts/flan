@@ -46,19 +46,27 @@ export class TtyOptions {
   #paletteOverrides;
 
   /**
+   * @type {boolean} Whether the output is treated as not a terminal whatever
+   * it is, so that nothing about it is detected.
+   */
+  #notTerminal;
+
+  /**
    * Constructs an instance.
    *
    * @param {object} [parts] The parts, as named by the getters, each
    *   optional: `color` ({@link TtyOptions.AUTO} when absent), `colorMode`
-   *   (`auto` when absent), `width` (`null`, detected, when absent), and
-   *   `paletteOverrides` (`null`, none, when absent).
+   *   (`auto` when absent), `width` (`null`, detected, when absent),
+   *   `paletteOverrides` (`null`, none, when absent), and `notTerminal`
+   *   (`false` when absent).
    */
   constructor(parts = {}) {
     const {
       color            = TtyOptions.AUTO,
       colorMode        = ColorMode.AUTO,
       width            = null,
-      paletteOverrides = null
+      paletteOverrides = null,
+      notTerminal      = false
     } = parts;
 
     if (!TtyOptions.COLORS.includes(color)) {
@@ -77,12 +85,15 @@ export class TtyOptions {
         && !(paletteOverrides instanceof PaletteOverride)) {
       throw FabrivalArgumentError.mustBeOneOf(
         'paletteOverrides', ['PaletteOverride', 'null']);
+    } else if (typeof notTerminal !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('notTerminal', 'boolean');
     }
 
     this.#color            = color;
     this.#colorMode        = colorMode;
     this.#width            = width;
     this.#paletteOverrides = paletteOverrides;
+    this.#notTerminal      = notTerminal;
     Object.freeze(this);
   }
 
@@ -103,6 +114,14 @@ export class TtyOptions {
     return this.#colorMode;
   }
 
+  /**
+   * @returns {boolean} Whether the output is treated as not a terminal
+   * whatever it is (see {@link #isTerminal}).
+   */
+  get notTerminal() {
+    return this.#notTerminal;
+  }
+
   /** @returns {?PaletteOverride} The `paletteOverrides` option, or `null`. */
   get paletteOverrides() {
     return this.#paletteOverrides;
@@ -114,6 +133,22 @@ export class TtyOptions {
    */
   get width() {
     return this.#width;
+  }
+
+  /**
+   * Determines whether the output is treated as a terminal: it is when it is
+   * one, unless these options say to treat it as not one
+   * ({@link #notTerminal}, which `--tty=none` says and no record does).
+   * This is the one determination which everything that depends on the
+   * output being a terminal goes by: the detection here ({@link #depthFor},
+   * {@link #widthFor}, and the color mode), what `--incremental-writes=auto`
+   * comes to, and the fresh line before an error message.
+   *
+   * @param {{ isTTY: boolean }} facts Whether the output is a terminal.
+   * @returns {boolean} `true` iff it is treated as one.
+   */
+  isTerminal(facts) {
+    return !this.#notTerminal && Boolean(facts.isTTY);
   }
 
   /**
@@ -129,7 +164,7 @@ export class TtyOptions {
    * @returns {?string} The depth, or `null` for no color.
    */
   depthFor(facts) {
-    const { isTTY, env } = facts;
+    const { env } = facts;
     const color = this.#color;
 
     if (color === TtyOptions.NONE_NAME) {
@@ -141,7 +176,7 @@ export class TtyOptions {
     const term    = env.TERM ?? '';
     const noColor = env.NO_COLOR ?? '';
 
-    if (!isTTY || (term === 'dumb') || (noColor !== '')) {
+    if (!this.isTerminal(facts) || (term === 'dumb') || (noColor !== '')) {
       return null;
     }
 
@@ -171,7 +206,7 @@ export class TtyOptions {
   widthFor(facts) {
     if (this.#width !== null) {
       return this.#width;
-    } else if (facts.isTTY) {
+    } else if (this.isTerminal(facts)) {
       const columns = facts.columns ?? 0;
 
       return (Number.isInteger(columns) && (columns > 0))
@@ -262,7 +297,8 @@ export class TtyOptions {
     let mode = this.#colorMode;
 
     if (mode === ColorMode.AUTO) {
-      const background = facts.isTTY ? facts.queryBackground() : null;
+      const background =
+        this.isTerminal(facts) ? facts.queryBackground() : null;
 
       mode = (background === null)
         ? ColorMode.LIGHT
@@ -283,7 +319,7 @@ export class TtyOptions {
    * @type {string} What the options are of, as the errors for an option
    * name it (see `FabrivalRuntimeError.printOptionType()`).
    */
-  static SUBJECT = 'terminal';
+  static SUBJECT = 'tty';
 
   /** @type {string} Option value: detect it. */
   static AUTO = 'auto';
@@ -314,12 +350,14 @@ export class TtyOptions {
   static DEFAULT = new TtyOptions();
 
   /**
-   * @type {TtyOptions} What `--tty=none` gives: no color and no layout, and
-   * so nothing asked of the terminal.
+   * @type {TtyOptions} What `--tty=none` gives: the output treated as not a
+   * terminal, with no color and no layout, and so nothing detected and
+   * nothing asked of the terminal.
    */
   static NONE = new TtyOptions({
-    color: TtyOptions.NONE_NAME,
-    width: AnsiRenderer.UNLIMITED_WIDTH
+    color:       TtyOptions.NONE_NAME,
+    width:       AnsiRenderer.UNLIMITED_WIDTH,
+    notTerminal: true
   });
 
   /**
@@ -348,7 +386,7 @@ export class TtyOptions {
 
     if (value.typeName !== 'record') {
       throw new FabrivalRuntimeError(
-        `Terminal options must be a value of type \`record\`; got`
+        `The ${subject} options must be a value of type \`record\`; got`
         + ` \`${value.typeName}\`.`);
     }
 

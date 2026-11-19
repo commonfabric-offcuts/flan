@@ -1,0 +1,41 @@
+#
+# Expected differences for making how a printed value's text is written an
+# option of `printValue` (`incrementalWrites`, a boolean, `false` when
+# absent), and for naming `fvi`'s option for its results
+# `--incremental-writes`. Run against the build before the change, on the
+# suite of either tree, with the programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/incrementalWrites-programs.txt \
+#     --expect=src/tester/diff/examples/incrementalWrites.txt
+#
+# In the modes which write each result, and in the first three programs,
+# every run is identical: a comparison passes the same arguments to both
+# builds, none of them the option for the results, and its output is not a
+# terminal, so each result and each printed value is made whole and then
+# written by both. The last three programs give the option, which the build
+# before does not have. The entries state what follows from that, and
+# nothing else differs.
+#
+# It cannot show `fvi`'s own option, which the two builds name differently,
+# or what either does at a terminal. Those are compared by the conformance
+# suite (`conformance/cli/incrementalWrites/` and
+# `conformance/flan/streams/streams-incrementalWrites.txt`) and the unit
+# tests of `fvi`.
+#
+
+# The option is new: the build before refuses it; the tree prints the value.
+expect option-is-new
+  modes: program-4, program-5, program-6
+  status: failure to success
+  baseline stderr: /Unknown print option: `incrementalWrites`\./
+
+# An item the tree fails at too, for its own reason (a value its format
+# cannot write, or input that does not parse after a first value): both
+# builds fail, the build before for the option, and the tree for that, after
+# what it printed before it (program 6 prints to stderr, before the
+# message).
+expect option-is-new-and-the-run-fails
+  modes: program-4, program-5, program-6
+  status: both fail
+  baseline stderr: /Unknown print option: `incrementalWrites`\./

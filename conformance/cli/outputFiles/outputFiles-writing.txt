@@ -86,12 +86,12 @@ $ fvi --write-format=compact --append-to=- < values.fval
 --
 
 #
-# A run that fails leaves the file as written: with `on`, the whole values
-# before the failure; with `off`, the partial text of the value that failed
+# A run that fails leaves the file as written: with `off`, the whole values
+# before the failure; with `on`, the partial text of the value that failed
 # too, with no newline after it, since the file is no terminal.
 #
-$ fvi --atomic-writes=on --write-format=json:compact --write-to=on.txt \
-  < series.json; status=$?; cat on.txt; exit $status
+$ fvi --incremental-writes=off --write-format=json:compact --write-to=whole.txt \
+  < series.json; status=$?; cat whole.txt; exit $status
 [1.5]
 --
 stderr:
@@ -99,8 +99,9 @@ fvi: stdin: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --atomic-writes=off --write-format=json:compact --write-to=off.txt \
-  < series.json; status=$?; cat off.txt; exit $status
+$ fvi --incremental-writes=on --write-format=json:compact \
+  --write-to=incremental.txt < series.json; status=$?; \
+  cat incremental.txt; exit $status
 [1.5]
 [2.5,
 -- no-newline
