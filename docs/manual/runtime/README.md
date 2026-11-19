@@ -73,7 +73,8 @@ Every vat has a **standard global environment**: the bindings of the built-in
 own names over that environment, as `fvi` binds `it` and `globals`. Flan has
 no way to bind a name, so a program cannot replace a binding.
 
-The built-in objects, with the sequence numbers of their `iota`s:
+The built-in objects, each with the name and the sequence number of its
+`iota`:
 
 | Name     | Sequence number | What it is                                   |
 |:---------|----------------:|:---------------------------------------------|
@@ -92,7 +93,8 @@ them apart. An **identity-bearing object** is a value that is not data: it is
 equal only to itself. There are two types of them:
 
 * An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
-  number**, an [`int`](../data-model/int.md), which `.sequence` yields.
+  number**, an [`int`](../data-model/int.md), which `.sequence` yields, and
+  it may have a name, which `.name` yields.
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
   and the object's sequence number is that `iota`'s: `iota.iota.sequence` is
   `-1`. A [function](./function.md) is an object, and so is a

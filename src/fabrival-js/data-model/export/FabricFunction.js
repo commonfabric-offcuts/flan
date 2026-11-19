@@ -2,7 +2,6 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricObject } from '#x/FabricObject';
-import { FabricString } from '#x/FabricString';
 
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 
@@ -16,9 +15,9 @@ import { FabricString } from '#x/FabricString';
 /**
  * A function, per the manual's runtime chapter: an object that can be
  * called, which is to say a value of type `object` of the kind which has the
- * method `op ()`. Besides the name and the `iota` every object has, it has an
- * arity, the number of arguments a call must give, and the getter `name`.
- * What a call does is a JS function, the body.
+ * method `op ()`. Besides the `iota` every object has, it has an arity, the
+ * number of arguments a call must give. What a call does is a JS function,
+ * the body.
  */
 export class FabricFunction extends FabricObject {
   /** @type {number} How many arguments a call takes. */
@@ -30,14 +29,13 @@ export class FabricFunction extends FabricObject {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The name.
    * @param {FabricIota} iota The function's `iota`.
    * @param {number} arity How many arguments a call takes, a non-negative
    *   integer.
    * @param {FunctionBody} body Function that a call runs.
    */
-  constructor(name, iota, arity, body) {
-    super(name, iota);
+  constructor(iota, arity, body) {
+    super(iota);
 
     if (!Number.isInteger(arity) || (arity < 0)) {
       throw FabrivalArgumentError.mustBe('arity', 'non-negative integer');
@@ -85,11 +83,6 @@ export class FabricFunction extends FabricObject {
    */
   ['_model_op ()'](...args) {
     return this.call(args);
-  }
-
-  /** @returns {FabricString} The model method `get name`: the name. */
-  ['_model_get name']() {
-    return new FabricString(this.name);
   }
 
   static {

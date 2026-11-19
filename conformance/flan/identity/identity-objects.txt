@@ -9,16 +9,39 @@ series.fval:
 --
 
 #
-# The function `iota`: its type, which is `object`, its name, and its own
-# `iota`.
+# The function `iota`: its type, which is `object`, and its own `iota`,
+# which has the function's name.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.type; iota.name; iota.iota.type; iota.iota.sequence'
+  'iota.type; iota.iota.type; iota.iota.name; iota.iota.sequence'
 @object
-"iota"
 @iota
+"iota"
 -1
+--
+
+#
+# The name is the `iota`'s: each built-in object's `iota` has one, and an
+# `iota` that a call makes has none, which `.name` yields as `null`. A name
+# says what an `iota` is of and is no part of its identity: the sequence
+# number is as it would be, and the count is not affected.
+#
+
+$ fvi --no-read --write-format=compact \
+  'stdout.iota.name; stderr.iota.name; iota().name; iota().name.type; [iota().name, iota().sequence]'
+"stdout"
+"stderr"
+null
+@null
+[null,3]
+--
+
+$ fvi --no-read --write-format=compact \
+  'iota.iota."get name"(); iota()."get name"(); iota.iota.name.length'
+"iota"
+null
+4
 --
 
 #
@@ -38,7 +61,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.name; iota.iota.sequence; iota().sequence; iota.iota.sequence; iota().sequence'
+  'iota.iota.name; iota.iota.sequence; iota().sequence; iota.iota.sequence; iota().sequence'
 "iota"
 -1
 0
@@ -79,10 +102,10 @@ fvi: In getter call `.iota`: Cannot get `.iota` of a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota().name'
+$ fvi --no-read 'iota().name()'
 --
 stderr:
-fvi: In getter call `.name`: Cannot get `.name` of a value of type `iota`.
+fvi: In method call `.name()`: Cannot call `.name()` on a value of type `iota`.
 --
 exit 1
 
@@ -126,7 +149,7 @@ exit 1
 # it.
 #
 
-$ fvi --write-format=compact '[it, iota.name, globals.type]' < series.fval
+$ fvi --write-format=compact '[it, iota.iota.name, globals.type]' < series.fval
 ["a","iota",@instance]
 ["b","iota",@instance]
 ["c","iota",@instance]

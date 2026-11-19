@@ -25,14 +25,11 @@ where the function is described. A call may produce
 
 Besides [an object's](./object.md#methods):
 
-* `.name` -- The function's name, a [`string`](../data-model/string.md). A
-  built-in function's name is the name the standard global environment binds
-  it under.
 * `(<arguments>)` -- Calls the function with the arguments, and yields its
   result. It takes as many arguments as the function does.
 
 ```
-$ fvi --no-read --write-format=compact 'iota.type; iota.name; iota.iota.sequence'
+$ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence'
 @object
 "iota"
 -1

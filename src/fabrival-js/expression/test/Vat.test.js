@@ -36,6 +36,7 @@ describe('Vat', () => {
     expect(func.name).toBe('iota');
     expect(func.arity).toBe(0);
     expect(func.iota.sequence).toBe(-1n);
+    expect(func.iota.name).toBe('iota');
   });
 
   test('the streams are objects numbered -2 and -3', () => {
@@ -46,8 +47,10 @@ describe('Vat', () => {
     expect(stdout.typeName).toBe('object');
     expect(stdout.name).toBe('stdout');
     expect(stdout.iota.sequence).toBe(-2n);
+    expect(stdout.iota.name).toBe('stdout');
     expect(stderr.name).toBe('stderr');
     expect(stderr.iota.sequence).toBe(-3n);
+    expect(stderr.iota.name).toBe('stderr');
     expect(stdout.equals(stderr)).toBe(false);
     expect(stdout.equals(stdout)).toBe(true);
   });
@@ -169,7 +172,7 @@ describe('an expression which produces no value', () => {
   });
 
   test('a function may produce no value', () => {
-    const quiet = new FabricFunction('quiet', new FabricIota(-9n), 0,
+    const quiet = new FabricFunction(new FabricIota(-9n, 'quiet'), 0,
       () => null);
 
     expect(quiet.call([])).toBeNull();
@@ -214,5 +217,26 @@ describe('a method an object lacks', () => {
     ${'(1)()'}         | ${'In call `()`: Cannot call a value of type `int`.'}
   `('is reported of the object: $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(message);
+  });
+
+  test.each`
+    text             | message
+    ${'thing.florp'} | ${'In getter call `.florp`: Cannot get `.florp` of an object which has no such getter.'}
+    ${'thing.f(1)'}  | ${'In method call `.f(1)`: Cannot call `.f()` on an object which has no such method.'}
+    ${'thing[0]'}    | ${'In bracket form `[0]`: Cannot index an object which has no method `op []`.'}
+    ${'thing()'}     | ${'In call `()`: Cannot call an object which has no method `op ()`.'}
+  `('is reported of an object with no name: $text', ({ text, message }) => {
+    const thing = new FabricStream(new FabricIota(0n), null);
+    const env   = new Vat().globalEnvironment.with('thing', thing);
+
+    expect(() => Expression.parse(text).evaluate(env)).toThrow(message);
+  });
+
+  test('an `iota` which a vat makes has no name', () => {
+    const vat = new Vat();
+
+    expect(vat.makeIota().name).toBeNull();
+    expect(Expression.parse('iota().name').evaluate(vat.globalEnvironment)
+      .typeName).toBe('null');
   });
 });

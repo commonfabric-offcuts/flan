@@ -17,7 +17,8 @@ import { Environment } from '#x/Environment';
 /**
  * @typedef {{ name: string, make: (vat: Vat, iota: FabricIota, ports:
  * TypePorts) => BaseFabricValue }} TypeBuiltIn A built-in object: its name,
- * and a function that makes it for a vat, with the `iota` which is its own.
+ * which is the name of its `iota` and the name it is bound under, and a
+ * function that makes it for a vat, with the `iota` which is its own.
  */
 
 /**
@@ -70,7 +71,8 @@ export class Vat {
     let   sequence = -1n;
 
     for (const { name, make } of Vat.#BUILT_INS) {
-      env = env.with(name, make(this, new FabricIota(sequence), ports));
+      env = env.with(
+        name, make(this, new FabricIota(sequence, name), ports));
       sequence--;
     }
 
@@ -91,8 +93,8 @@ export class Vat {
   }
 
   /**
-   * Makes an `iota`, with the next sequence number of this vat. This is what
-   * a call of the built-in function `iota` does.
+   * Makes an `iota`, with the next sequence number of this vat and no name.
+   * This is what a call of the built-in function `iota` does.
    *
    * @returns {FabricIota} The `iota`.
    */
@@ -117,21 +119,21 @@ export class Vat {
     Object.freeze({
       name: 'iota',
       make: (/** @type {Vat} */ vat, /** @type {FabricIota} */ iota) => {
-        return new FabricFunction('iota', iota, 0, () => vat.makeIota());
+        return new FabricFunction(iota, 0, () => vat.makeIota());
       }
     }),
     Object.freeze({
       name: 'stdout',
       make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota,
           /** @type {TypePorts} */ ports) => {
-        return new FabricStream('stdout', iota, ports.stdout);
+        return new FabricStream(iota, ports.stdout);
       }
     }),
     Object.freeze({
       name: 'stderr',
       make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota,
           /** @type {TypePorts} */ ports) => {
-        return new FabricStream('stderr', iota, ports.stderr);
+        return new FabricStream(iota, ports.stderr);
       }
     })
   ]);

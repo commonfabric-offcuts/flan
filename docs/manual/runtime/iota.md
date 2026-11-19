@@ -3,13 +3,19 @@ Runtime library: `iota`
 
 An `iota` is the least thing that has identity: an
 [identity-bearing object](./README.md#identity-bearing-objects) with a
-sequence number and nothing else. A program makes one where it needs
-something that is equal to itself and to nothing else.
+sequence number, which is its identity, and possibly a name. A program makes
+one where it needs something that is equal to itself and to nothing else.
 
 ## The value
 
 An `iota` is equal only to itself: two `iota`s are never equal, whatever
-their numbers. `.type` yields `@iota`.
+their numbers and names. `.type` yields `@iota`.
+
+The `iota` of a [built-in object](./README.md#the-standard-global-environment)
+has a name, which is the object's: the name the standard global environment
+binds the object under. An `iota` that a program makes has none. A name says
+what an `iota` is the `iota` of, and is no part of its identity: it has no
+bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm).
 
 ## Methods
 
@@ -17,6 +23,15 @@ their numbers. `.type` yields `@iota`.
   or more for an `iota` a program made, counting up in the order they were
   made in the [vat](./README.md#vats), and negative for the `iota` of a
   built-in object.
+* `.name` -- The name, a [`string`](../data-model/string.md), or `null` if
+  the `iota` has none.
+
+```
+$ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
+"stdout"
+"iota"
+null
+```
 
 An `iota` has no `.iota`: it is its own identity.
 
@@ -38,10 +53,11 @@ fvi: In call `(1)`: Function `iota` takes 0 arguments; got 1.
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
-`iota` as `#iota(<sequence>)`. The interchange formats do not write one (see
+`iota` as `#iota(<name>)`, or as `#iota(<sequence>)` if it has no name. The
+interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota(), iota()]'
-[#iota(0),#iota(1)]
+$ fvi --no-read --write-format=debug:compact '[iota(), iota(), stdout.iota]'
+[#iota(0),#iota(1),#iota(stdout)]
 ```

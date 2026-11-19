@@ -14,7 +14,7 @@ const spaced = (b) => hex(b).replace(/(..)/g, '$1 ').trim();
 const stream = (value) => spaced(Flan.streamOf(value));
 const iota   = (n) => new FabricIota(n);
 const func   = (n) =>
-  new FabricFunction('f', iota(n), 0, () => new FabricInt(0n));
+  new FabricFunction(iota(n), 0, () => new FabricInt(0n));
 
 /** The prefix, ASCII `flan:`, as the stream shows it. */
 const PREFIX = '66 6c 61 6e 3a';

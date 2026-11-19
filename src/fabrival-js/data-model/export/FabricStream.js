@@ -36,13 +36,12 @@ export class FabricStream extends FabricObject {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The name.
    * @param {FabricIota} iota The stream's `iota`.
    * @param {?StreamPort} port Where the output goes, or `null` if the
    *   context has no such stream.
    */
-  constructor(name, iota, port) {
-    super(name, iota);
+  constructor(iota, port) {
+    super(iota);
 
     if ((port !== null)
         && ((typeof port?.printStr !== 'function')

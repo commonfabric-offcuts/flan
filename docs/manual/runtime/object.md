@@ -23,29 +23,33 @@ object does not have is a
 [runtime error](../flan/errors.md#runtime-error-catalog), as it is for any
 value.
 
-A built-in object has a name, the one the standard global environment binds
-it under. The name is how the object is written in the `debug` form and
-named in messages.
+An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
+has one, the name the standard global environment binds the object under.
+The name is how the object is written in the `debug` form and named in
+messages.
 
 ## Methods
 
 * `.iota` -- The object's [`iota`](./iota.md), which is its identity:
-  `.iota.sequence` is the object's sequence number.
+  `.iota.sequence` is the object's sequence number, and `.iota.name` its
+  name.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence'
+$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence; stdout.iota.name'
 @object
 @object
 -2
+"stdout"
 ```
 
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
-object as `#object(<name>)`. The interchange formats do not write one (see
+object as `#object(<name>)`, with its `iota`'s name. The interchange formats
+do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```
 $ fvi --no-read --write-format=debug:compact '[iota, stdout, stdout.iota]'
-[#object(iota),#object(stdout),#iota(-2)]
+[#object(iota),#object(stdout),#iota(stdout)]
 ```

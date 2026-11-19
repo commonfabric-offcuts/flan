@@ -539,7 +539,9 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `` Cannot call `.<name>()` on `<object>`: it has no such method. ``,
   `` Cannot index `<object>`: it has no method `op []`. ``, and
   `` Cannot call `<object>`: it has no method `op ()`. `` (a call of an
-  object which is not a function).
+  object which is not a function). An object with no name is not named:
+  `` Cannot call an object which has no method `op ()`. ``, and likewise
+  for the others.
 * `Cannot use an expression which produces no value as <use>.` -- An
   expression which [produces no value](./README.md#no-value) where a value is
   required. `<use>` says what the value was for: `the receiver of a getter

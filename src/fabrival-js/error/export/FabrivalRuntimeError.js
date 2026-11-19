@@ -381,16 +381,17 @@ export class FabrivalRuntimeError extends FabrivalError {
   /**
    * A function called with the wrong number of arguments.
    *
-   * @param {string} name The function's name.
+   * @param {?string} name The function's name, or `null` if it has none.
    * @param {number} expected How many arguments it takes.
    * @param {number} actual How many it was given.
    * @returns {FabrivalRuntimeError} The error.
    */
   static functionArgumentCount(name, expected, actual) {
-    const noun = (expected === 1) ? 'argument' : 'arguments';
+    const noun    = (expected === 1) ? 'argument' : 'arguments';
+    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
 
     return new FabrivalRuntimeError(
-      `Function \`${name}\` takes ${expected} ${noun}; got ${actual}.`);
+      `${subject} takes ${expected} ${noun}; got ${actual}.`);
   }
 
   /**
@@ -443,12 +444,14 @@ export class FabrivalRuntimeError extends FabrivalError {
   /**
    * A stream which the evaluating context gave no destination, printed to.
    *
-   * @param {string} name The stream's name.
+   * @param {?string} name The stream's name, or `null` if it has none.
    * @returns {FabrivalRuntimeError} The error.
    */
   static noSuchStream(name) {
+    const stream = (name === null) ? 'a stream' : `\`${name}\``;
+
     return new FabrivalRuntimeError(
-      `Cannot print to \`${name}\`: this context has no such stream.`);
+      `Cannot print to ${stream}: this context has no such stream.`);
   }
 
   /**
@@ -628,37 +631,42 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A getter call, a method call, a bracket form, or a call whose receiver
    * is an object which does not have the method the form calls. Which
    * methods an object has is a matter of the object and not of its type, so
-   * the message names the object and the method.
+   * the message names the object, if it has a name, and the method.
    *
    * @param {string} kind What was applied: `getter`, `method`, `bracket`, or
    *   `call`.
-   * @param {string} objectName The object's name.
+   * @param {?string} objectName The object's name, or `null` if it has
+   *   none.
    * @param {?string} name For a getter call and a method call, the name as
    *   written, as a message writes it; otherwise `null`.
    * @returns {FabrivalRuntimeError} The error.
    */
   static objectLacksMethod(kind, objectName, name) {
-    const object = `\`${objectName}\``;
+    // With a name: the object, and then what it lacks. With none: "an
+    // object which" lacks it.
+    const [object, lacks] = (objectName === null)
+      ? ['an object', ' which has']
+      : [`\`${objectName}\``, ': it has'];
 
     switch (kind) {
       case 'getter': {
         return new FabrivalRuntimeError(
-          `Cannot get \`.${name}\` of ${object}: it has no such getter.`);
+          `Cannot get \`.${name}\` of ${object}${lacks} no such getter.`);
       }
 
       case 'bracket': {
         return new FabrivalRuntimeError(
-          `Cannot index ${object}: it has no method \`op []\`.`);
+          `Cannot index ${object}${lacks} no method \`op []\`.`);
       }
 
       case 'call': {
         return new FabrivalRuntimeError(
-          `Cannot call ${object}: it has no method \`op ()\`.`);
+          `Cannot call ${object}${lacks} no method \`op ()\`.`);
       }
 
       default: {
         return new FabrivalRuntimeError(
-          `Cannot call \`.${name}()\` on ${object}: it has no such method.`);
+          `Cannot call \`.${name}()\` on ${object}${lacks} no such method.`);
       }
     }
   }

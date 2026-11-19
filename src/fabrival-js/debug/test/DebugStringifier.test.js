@@ -220,14 +220,20 @@ describe('DebugStringifier.write()', () => {
       expect(DebugStringifier.stringify(result('iota'), format))
         .toBe('#object(iota)');
       expect(DebugStringifier.stringify(result('iota.iota'), format))
-        .toBe('#iota(-1)');
+        .toBe('#iota(iota)');
     }
 
     expect(compact(result('[iota, { a: iota() }, #T@1(iota())]')))
       .toBe('[#object(iota),{a:#iota(0)},#T@1(#iota(1))]');
     expect(compact(new FabricFunction(
-      'odd name', new FabricIota(5n), 0, () => new FabricInt(0n))))
+      new FabricIota(5n, 'odd name'), 0, () => new FabricInt(0n))))
       .toBe('#object("odd name")');
+    expect(compact(new FabricIota(5n, 'odd name'))).toBe('#iota("odd name")');
+    expect(compact(new FabricFunction(
+      new FabricIota(5n), 0, () => new FabricInt(0n))))
+      .toBe('#object(5)');
+    expect(compact(result('[stdout.iota, stderr]')))
+      .toBe('[#iota(stdout),#object(stderr)]');
     expect(DebugStringifier.spans(result('iota()'), 'compact')
       .map((span) => [span.kind.name, span.text])).toStrictEqual([
       ['type', '#iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']

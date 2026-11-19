@@ -43,16 +43,17 @@ An [identity-bearing
 object](../runtime/README.md#identity-bearing-objects) is written as `#`,
 its type's name, and in parentheses what tells it from others of its type:
 
-* An [`iota`](../runtime/iota.md) is `#iota(<sequence>)`, with its sequence
-  number in decimal: `#iota(0)`, `#iota(-1)`.
-* An [`object`](../runtime/object.md) is `#object(<name>)`, with its name
-  written as a record key is: as it is when it is an identifier
-  (`#object(iota)`, `#object(stdout)`), and quoted as a string otherwise. A
-  function is written this way, like any other object.
+* An [`iota`](../runtime/iota.md) which has a name is `#iota(<name>)`, with
+  the name written as a record key is: as it is when it is an identifier
+  (`#iota(stdout)`), and quoted as a string otherwise. One with no name is
+  `#iota(<sequence>)`, with its sequence number in decimal: `#iota(0)`.
+* An [`object`](../runtime/object.md) is `#object(...)`, with what its
+  `iota` is written with: `#object(iota)`, `#object(stdout)`. A function is
+  written this way, like any other object.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }]'
-[#object(iota),#iota(0),{a:#iota(1)}]
+$ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }, iota.iota]'
+[#object(iota),#iota(0),{a:#iota(1)},#iota(iota)]
 ```
 
 Flan reads neither form: an unquoted instance tag which is a single

@@ -892,7 +892,7 @@ describe('Fid1, against a reference built the plain way', () => {
   test.each`
     name                                | make                                         | type
     ${'an `iota`'}                      | ${() => new FabricIota(0n)}                  | ${'iota'}
-    ${'a function'}                     | ${() => new FabricFunction('f', new FabricIota(-1n), 0, () => int(0n))} | ${'object'}
+    ${'a function'}                     | ${() => new FabricFunction(new FabricIota(-1n, 'f'), 0, () => int(0n))} | ${'object'}
     ${'an array holding an `iota`'}     | ${() => arr(int(1n), new FabricIota(0n))}    | ${'iota'}
     ${'a record holding one, deep'}     | ${() => rec({ a: arr(rec({ b: new FabricIota(3n) })) })} | ${'iota'}
     ${'an instance whose payload is one'} | ${() => new FabricInstance(sym('T@1'), new FabricIota(0n))} | ${'iota'}

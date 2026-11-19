@@ -734,13 +734,13 @@ describe('calls', () => {
    * @returns {Environment} The environment.
    */
   const callEnv = () => {
-    const pair = new FabricFunction('pair', new FabricIota(-1n), 2,
+    const pair = new FabricFunction(new FabricIota(-1n, 'pair'), 2,
       (a, b) => new FabricArray([a, b]));
-    const note = new FabricFunction('note', new FabricIota(-2n), 1, (a) => {
+    const note = new FabricFunction(new FabricIota(-2n, 'note'), 1, (a) => {
       calls.push(Fval1Stringifier.stringify(a, Fval1Stringifier.COMPACT));
       return a;
     });
-    const self = new FabricFunction('self', new FabricIota(-3n), 0, () => pair);
+    const self = new FabricFunction(new FabricIota(-3n, 'self'), 0, () => pair);
 
     return Environment.EMPTY
       .with('value', Fval1Parser.parseOne('[1, 2, 3]'))

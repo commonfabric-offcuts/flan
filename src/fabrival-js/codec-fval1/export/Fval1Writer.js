@@ -68,9 +68,10 @@ export class Fval1Writer {
    *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
    *   `TagSyntax`), as itself, and throws a runtime error for any other.
    * @param {boolean} [writesIdentity] Whether to write a value FVAL1 has no
-   *   form for: an `iota` as `#iota(<sequence>)`, and an `object` as
-   *   `#object(<name>)`. Default `false`, FVAL1's, which throws a runtime
-   *   error for one.
+   *   form for: an `iota` as `#iota(<name>)`, or as `#iota(<sequence>)`
+   *   if it has no name, and an `object` as `#object(...)` with its
+   *   `iota`'s name or number likewise. Default `false`, FVAL1's, which
+   *   throws a runtime error for one.
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
       tagText = Fval1Writer.#fval1TagText, writesIdentity = false) {
@@ -536,16 +537,12 @@ export class Fval1Writer {
       }
 
       case 'iota': {
-        const sequence = /** @type {FabricIota} */ (value).sequence;
-
-        this.#identity(value, sequence.toString(), SpanKind.INT);
+        this.#identity(value, /** @type {FabricIota} */ (value));
         return;
       }
 
       case 'object': {
-        const name = /** @type {FabricObject} */ (value).name;
-
-        this.#identity(value, Fval1Writer.#keyText(name), SpanKind.SYMBOL);
+        this.#identity(value, /** @type {FabricObject} */ (value).iota);
         return;
       }
     }
@@ -556,17 +553,18 @@ export class Fval1Writer {
   /**
    * Writes a value FVAL1 has no form for, if this writer writes them: `#`
    * and the type's name, and in parentheses what tells the value from others
-   * of its type.
+   * of its type, which is the name of its `iota` if that has one, and
+   * otherwise the `iota`'s sequence number.
    *
    * @param {BaseFabricValue} value The value, an `iota` or an `object`.
-   * @param {string} text The text in the parentheses: an `iota`'s sequence
-   *   number, or an object's name.
-   * @param {SpanKind} kind The span kind of that text.
+   * @param {FabricIota} iota The value's `iota`: the value itself, or an
+   *   object's.
    * @throws {FabrivalRuntimeError} Thrown if this writer does not write
    *   them.
    */
-  #identity(value, text, kind) {
-    const out = this.#out;
+  #identity(value, iota) {
+    const out  = this.#out;
+    const name = iota.name;
 
     if (!this.#writesIdentity) {
       throw FabrivalRuntimeError.fval1CannotWriteType(value.typeName);
@@ -574,7 +572,13 @@ export class Fval1Writer {
 
     out.emit(SpanKind.TYPE, `#${value.typeName}`);
     out.emit(SpanKind.DELIMITER, '(');
-    out.emit(kind, text);
+
+    if (name === null) {
+      out.emit(SpanKind.INT, iota.sequence.toString());
+    } else {
+      out.emit(SpanKind.SYMBOL, Fval1Writer.#keyText(name));
+    }
+
     out.emit(SpanKind.DELIMITER, ')');
   }
 

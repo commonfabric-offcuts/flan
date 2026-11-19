@@ -10,36 +10,29 @@ import { FabricIota } from '#x/FabricIota';
  * is a matter of what kind of object it is, and each kind is a subclass of
  * this class, which defines that kind's methods as the members of its model
  * protocol. All of them have the one type: a kind is not a type, and
- * `get type` does not tell kinds apart. An object also has a name, for the
- * `debug` form and for messages; it is not a method of the object.
+ * `get type` does not tell kinds apart. An object's name, for the `debug`
+ * form and for messages, is its `iota`'s, if that has one.
  *
  * This class is abstract: an object is always of some kind.
  */
 export class FabricObject extends BaseFabricValue {
-  /** @type {string} The name. */
-  #name;
-
   /** @type {FabricIota} The object's `iota`. */
   #iota;
 
   /**
    * Constructs an instance. Only subclasses may be instantiated.
    *
-   * @param {string} name The name.
    * @param {FabricIota} iota The object's `iota`.
    */
-  constructor(name, iota) {
+  constructor(iota) {
     super();
 
     if (new.target === FabricObject) {
       throw FabrivalArgumentError.abstractClass('FabricObject');
-    } else if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
     } else if (!(iota instanceof FabricIota)) {
       throw FabrivalArgumentError.mustBe('iota', 'FabricIota');
     }
 
-    this.#name = name;
     this.#iota = iota;
   }
 
@@ -52,9 +45,12 @@ export class FabricObject extends BaseFabricValue {
     return this.#iota;
   }
 
-  /** @returns {string} The name. */
+  /**
+   * @returns {?string} The name, which is the `iota`'s, or `null` if that
+   * has none.
+   */
   get name() {
-    return this.#name;
+    return this.#iota.name;
   }
 
   /**

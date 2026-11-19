@@ -23,7 +23,7 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota."get name"(); iota."get iota"().sequence; iota()."get sequence"()'
+  'iota."get iota"()."get name"(); iota."get iota"().sequence; iota()."get sequence"()'
 "iota"
 -1
 0

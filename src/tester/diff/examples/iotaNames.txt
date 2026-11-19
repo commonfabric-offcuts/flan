@@ -1,0 +1,27 @@
+#
+# Expected differences for giving the `iota` of a built-in object a name,
+# which is the object's name, and taking the getter `name` away from a
+# function. Run against the build before the change, on the suite of either
+# tree, with the programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/iotaNames-programs.txt \
+#     --expect=src/tester/diff/examples/iotaNames.txt
+#
+# The control (program 1) and the modes with no program have no entry: they
+# are identical. (No mode writes an `iota` in the `debug` form, where a named
+# one is now written by its name; the conformance cases show that.)
+#
+
+# An `iota` has the getter `name`.
+expect iota-has-a-name
+  modes: program-2, program-3
+  status: any
+  baseline stderr: /Cannot get `\.name` of a value of type `iota`\./
+  tree stderr: /^(?![\s\S]*Cannot get `\.name`)/
+
+# A function does not: its name is its `iota`'s.
+expect function-has-no-name
+  modes: program-4
+  status: any
+  tree stderr: /Cannot get `\.name` of `iota`: it has no such getter\./

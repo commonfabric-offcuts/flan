@@ -1,5 +1,5 @@
 import {
-  FabricFunction, FabricInt, FabricIota, FabricString, FabricSymbol
+  FabricFunction, FabricInt, FabricIota, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
@@ -12,19 +12,20 @@ const TWO = new FabricInt(2n);
  * @returns {FabricFunction} The function.
  */
 const second = () =>
-  new FabricFunction('second', new FabricIota(-5n), 2, (a_unused, b) => b);
+  new FabricFunction(new FabricIota(-5n, 'second'), 2, (a_unused, b) => b);
 
 describe('FabricFunction', () => {
-  test('holds its name, its `iota`, and its arity', () => {
-    const iota = new FabricIota(-5n);
-    const func = new FabricFunction('f', iota, 0, () => ONE);
+  test('holds its `iota` and its arity, and has its `iota`\'s name', () => {
+    const iota = new FabricIota(-5n, 'f');
+    const func = new FabricFunction(iota, 0, () => ONE);
 
     expect(func.typeName).toBe('object');
     expect(func.name).toBe('f');
     expect(func.iota).toBe(iota);
     expect(func.arity).toBe(0);
-    expect(func['_model_get name']().equals(new FabricString('f'))).toBe(true);
     expect(func['_model_get iota']()).toBe(iota);
+    expect(new FabricFunction(new FabricIota(3n), 0, () => ONE).name)
+      .toBeNull();
     expect(func['_model_get type']().equals(new FabricSymbol('object'))).toBe(true);
     expect(Object.isFrozen(func)).toBe(true);
   });
@@ -48,16 +49,22 @@ describe('FabricFunction', () => {
     expect(() => second()['_model_op ()'](...args)).toThrow(message);
   });
 
+  test('a function with no name is not named in the message', () => {
+    const func = new FabricFunction(new FabricIota(4n), 1, (a) => a);
+
+    expect(() => func.call([]))
+      .toThrow('Function takes 1 argument; got 0.');
+  });
+
   test('names one argument in the singular', () => {
-    const func = new FabricFunction('one', new FabricIota(0n), 1, (a) => a);
+    const func = new FabricFunction(new FabricIota(0n, 'one'), 1, (a) => a);
 
     expect(() => func.call([]))
       .toThrow('Function `one` takes 1 argument; got 0.');
   });
 
   test('a body which returns something other than a value is an argument error', () => {
-    const func = new FabricFunction(
-      'bad', new FabricIota(0n), 0, /** @type {*} */ (() => 1));
+    const func = new FabricFunction(new FabricIota(0n, 'bad'), 0, /** @type {*} */ (() => 1));
 
     expect(() => func.call([])).toThrow(FabrivalArgumentError);
   });
@@ -65,10 +72,10 @@ describe('FabricFunction', () => {
   test('is equal only to itself', () => {
     const iota = new FabricIota(0n);
     const body = () => ONE;
-    const func = new FabricFunction('f', iota, 0, body);
+    const func = new FabricFunction(iota, 0, body);
 
     expect(func.equals(func)).toBe(true);
-    expect(func.equals(new FabricFunction('f', iota, 0, body))).toBe(false);
+    expect(func.equals(new FabricFunction(iota, 0, body))).toBe(false);
     expect(func.equals(iota)).toBe(false);
   });
 
