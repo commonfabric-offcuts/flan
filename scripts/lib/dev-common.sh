@@ -329,21 +329,19 @@ allScopes=(js sea rust wasm)
 allTools=(node rust wasm-target wasm-tools wasmtime)
 
 # The versions of Node the project supports, as a pattern for what
-# `node --version` prints, and as words: the release lines that Node itself
-# supports (22, 24, and 26, as of 2026-11), and anything newer than the
-# newest of them, which is accepted untested. A line that Node has dropped is
-# not supported, whether or not the code would run on it. (See "Node" under
-# "Prerequisites" in `docs/development/building.md`, which gives the reasons
-# and says how to change these.) After the `lactoserv` project's version
-# check, except that this one sets no upper bound.
-nodeVersionRegex='^v(22|24|2[6-9]|[3-9][0-9])\.'
-nodeVersionLabel='22, 24, or 26 or later'
+# `node --version` prints, and as words: line 26, which is the oldest that
+# has what the project uses, and anything newer, which is accepted untested.
+# (See "Node" under "Prerequisites" in `docs/development/building.md`, which
+# gives the reasons and says how to change these.) After the `lactoserv`
+# project's version check, except that this one sets no upper bound.
+nodeVersionRegex='^v(2[6-9]|[3-9][0-9])\.'
+nodeVersionLabel='26 or later'
 
 # The oldest supported versions of the other system tools: for each, the
 # oldest that its own project still supports, or a newer one where that is
 # as far back as the checks here have been run. None has an upper bound.
 # ("Prerequisites" in the doc gives the reason for each.)
-npmMinVersion='10'
+npmMinVersion='11'
 rustMinVersion='1.99'
 wasmToolsMinVersion='1.262'
 wasmtimeMinVersion='50'

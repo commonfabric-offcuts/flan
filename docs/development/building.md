@@ -11,8 +11,8 @@ machine (see "Prerequisites" below), and project-local items, which
 pin (see "Dependency versions" below): the `npm` packages of each `npm` tree
 under `out/`, Playwright's Chromium (into Playwright's own cache), the
 official Node build that the standalone binary is built with, and the Rust
-workspace's crates (into Cargo's cache). On a fresh machine, one command installs both layers, and a
-second builds:
+workspace's crates (into Cargo's cache). On a fresh machine, one command
+installs both layers, and a second builds:
 
 ```
 scripts/dev-install-deps --prerequisites
@@ -285,8 +285,8 @@ In short:
   SHA-256 of its official archive for each platform (see "The Node of the
   standalone build" below).
 * The Node that runs the dev scripts: not pinned, but bounded from below: it
-  is one of the release lines the project supports (see "Node" below), at
-  whatever minor and patch version is installed.
+  is of the oldest release line the project supports or a newer one (see
+  "Node" below), at whatever minor and patch version is installed.
 * Not pinned, but bounded from below: `npm`, the Rust toolchain (`rustup`'s
   `stable`), and the WASM tooling. `scripts/dev-check-prerequisites` checks
   that each is at least the oldest version the project supports (see
@@ -306,51 +306,33 @@ run on anything older; each section says which.
 
 ### Node
 
-Node 22, 24, or 26 or later, with the `npm` it comes with (version 10 or
-later, which is what the oldest supported Node carries).
-`scripts/dev-check-prerequisites` checks the version, and so does every dev
-script that runs Node.
+Node 26 or later, with the `npm` it comes with (version 11 or later, which
+is what Node 26 carries). `scripts/dev-check-prerequisites` checks the
+version, and so does every dev script that runs Node.
 
-The supported versions are the release lines that Node itself supports (see
-Node's [release schedule](https://github.com/nodejs/Release#release-schedule)):
-as of November 2026, the maintenance line 22 and the long-term-support lines
-24 and 26. A line that Node has dropped is not supported here, whether or
-not the code would run on it; so 23 and 25, which have reached their end of
-life, are refused. A version newer than 26 is accepted, untested. Nothing
-the project uses under the running Node is newer than line 22:
+The rule is to support the release lines that Node itself supports (see
+Node's [release schedule](https://github.com/nodejs/Release#release-schedule)),
+less any that lack something the project uses; a line that Node has dropped
+is not supported, whether or not the code would run on it. As of November
+2026 Node supports lines 22, 24, and 26, and the project uses two things
+that the first two lack:
 
-* `process.getBuiltinModule()` arrived in 22.3, and the linter (ESLint)
-  takes 22.13 or later of that line.
-* `Uint8Array`'s base64 and hex methods, which arrived in Node 25, are used
-  where the host has them and are not required: the library has a portable
-  codec for a host without them.
-* The standalone binary is built by, and holds, a Node of its own (see "The
-  Node of the standalone build" below), so `node --build-sea`, which arrived
-  in Node 25.5, is not asked of the running Node.
+* **`node --build-sea`**, which arrived in Node 25.5, builds the standalone
+  binary. The binary is built by, and holds, a Node of its own named version
+  (see "The Node of the standalone build" below), which is of line 26; the
+  unit tests and the conformance suite against the JS build run on the
+  running Node, and are run on the line the binary holds.
+* **`Uint8Array`'s base64 and hex methods**, which arrived in Node 25, are
+  what the library's byte codecs are built and measured with on Node: its
+  base64url and hex coding of all but short inputs, and with them reading
+  and writing `blob` and large `int` values and FVJ1. The library also has a
+  portable codec, which it uses for short inputs, where it is the faster of
+  the two, and on a host without the methods, as a browser may be; so the
+  library runs without them, but its figures on Node are not those of a
+  Node that lacks them.
 
-The checks are run on each supported line; the versions they last ran on are
-22.23.5, 24.22.3, and 26.12.1.
-
-#### Updating the supported Node versions
-
-The versions are a pattern in `scripts/lib/dev-common.sh`,
-`nodeVersionRegex`, with a label in words beside it, plus the text of this
-section. `npmMinVersion`, in the same file, follows the oldest supported
-Node. (The Node of the standalone binary is a separate matter, with its own
-section below.)
-
-* When Node drops a release line, take it out of the pattern: that it is
-  no longer supported upstream is reason enough.
-* The typechecker's declarations of Node's API (`@types/node`, whose range
-  is in `scripts/lib/typecheck/package.json`) are those of the oldest
-  supported line, so that the typecheck reports a use of anything newer.
-  When the oldest line changes, change that range to its major version and
-  run `scripts/dev-install-deps --update`.
-* When Node starts a release line, there is nothing to change for it to be
-  accepted; run the checks on it and add it to the versions named above.
-* When the project comes to use a feature that some supported line lacks,
-  take the lines without it out of the pattern, and name the feature in the
-  list above as what sets the floor.
+So line 26 is the oldest supported, and a version newer than 26 is accepted,
+untested. The checks last ran on 26.12.1.
 
 * macOS: `brew install node`.
 * Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
@@ -365,6 +347,27 @@ on macOS, `~/.cache/ms-playwright` on Linux). On Linux, that Chromium also
 needs system libraries; `npx playwright install --deps chromium` (run in
 `out/tester` after the install step) installs them on Debian and Ubuntu, and
 Playwright's docs list them for other distributions.
+
+#### Updating the supported Node versions
+
+The versions are a pattern in `scripts/lib/dev-common.sh`,
+`nodeVersionRegex`, with a label in words beside it, plus the text of this
+section. `npmMinVersion`, in the same file, follows the oldest supported
+Node. (The Node of the standalone binary is a separate matter, with its own
+section below.)
+
+* When Node starts a release line, there is nothing to change for it to be
+  accepted. It is named above as supported once `scripts/dev-check --full`
+  has been run on it.
+* The oldest supported line rises when the project comes to use a feature
+  that the line lacks, in which case the feature is named in the list above
+  as what sets the floor; and when Node drops the line, which is reason
+  enough.
+* The typechecker's declarations of Node's API (`@types/node`, whose range
+  is in `scripts/lib/typecheck/package.json`) are those of the oldest
+  supported line, so that the typecheck reports a use of anything newer.
+  When the oldest line changes, change that range to its major version and
+  run `scripts/dev-install-deps --update=typecheck`.
 
 ### Rust
 
