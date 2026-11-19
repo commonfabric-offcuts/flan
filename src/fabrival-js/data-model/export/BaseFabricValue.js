@@ -9,8 +9,8 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
 /**
  * Abstract base class for all `FabricValue`s. Every one of the types of the
  * manual's data model is a concrete subclass, and so is each type of
- * identity-bearing object of the manual's runtime chapter (`function` and
- * `iota`), which is a value and is not data; nothing else is a
+ * identity-bearing object of the manual's runtime chapter (`iota` and
+ * `object`), which is a value and is not data; nothing else is a
  * `FabricValue`. (A hole in an array is not a value; it is an index with
  * none.)
  *
@@ -24,14 +24,17 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   `['_model_get length']()`; the method `op []`, which the bracket form
  *   calls, is `['_model_op []'](key)`; and the method `hash` is
  *   `_model_hash(algorithm)`. Every one of them takes `FabricValue`s and
- *   yields a `FabricValue`. There is deliberately no other list of the names
+ *   yields a `FabricValue`, or `null` when the method produces no value.
+ *   There is deliberately no other list of the names
  *   anywhere: the language runtime finds a method by looking the like-named
  *   member up on the value, so each class's definitions _are_ the table of
  *   the methods its type has, a subclass's with its superclass's, and a
  *   method whose member a value lacks is a runtime error. A member declares
- *   exactly the parameters Flan's method takes (no optional or rest
- *   parameters), since the runtime takes the method's arity from the
- *   function's own `length`. The one exception is the method `op ()` (the
+ *   exactly the parameters Flan's method takes (no rest parameters), since
+ *   the runtime takes the method's arity from the function's own `length`; a
+ *   method with optional arguments declares each with a default of `null`
+ *   and says how many there are with `_prot_optionalArguments()`. The one
+ *   exception is the method `op ()` (the
  *   member `['_model_op ()']()`, which a call calls), which takes its
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
@@ -334,6 +337,18 @@ export class BaseFabricValue {
   static #hashers = new Map();
 
   /**
+   * @type {string} What the name of a member of the model protocol begins
+   * with, before the method's name.
+   */
+  static #MEMBER_PREFIX = '_model_';
+
+  /**
+   * @type {WeakMap<Function, number>} How many optional arguments each
+   * member of the model protocol that has any takes.
+   */
+  static #optionalCounts = new WeakMap();
+
+  /**
    * @type {Map<string, BaseFabricValue>} Cache of `type` values (symbols), by
    * type name.
    */
@@ -415,6 +430,44 @@ export class BaseFabricValue {
     } else if (registered !== hasher) {
       throw FabrivalArgumentError.hashAlgorithmTaken(name);
     }
+  }
+
+  /**
+   * Gets how many optional arguments a member of the model protocol takes,
+   * after the ones its function declares: `0` unless its class said
+   * otherwise with {@link BaseFabricValue._prot_optionalArguments}. The
+   * language runtime calls this, to check a method call's argument count.
+   *
+   * @param {Function} method The member, a function.
+   * @returns {number} The count.
+   */
+  static optionalArgumentsOf(method) {
+    return BaseFabricValue.#optionalCounts.get(method) ?? 0;
+  }
+
+  /**
+   * Declares that a method of the calling class (`this`) takes optional
+   * arguments after its required ones. The member declares the required
+   * ones as plain parameters and each optional one with a default of `null`,
+   * so that the function's `length` is the count of the required ones; the
+   * runtime passes only the arguments given. Each class with such a method
+   * calls this from its static block.
+   *
+   * @param {string} name The method's name.
+   * @param {number} count How many optional arguments it takes, a positive
+   *   integer.
+   */
+  static _prot_optionalArguments(name, count) {
+    const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
+    const method = /** @type {*} */ (this.prototype)[member];
+
+    if (typeof method !== 'function') {
+      throw FabrivalArgumentError.mustBe('name', 'name of a model method');
+    } else if (!Number.isInteger(count) || (count < 1)) {
+      throw FabrivalArgumentError.mustBe('count', 'positive integer');
+    }
+
+    BaseFabricValue.#optionalCounts.set(method, count);
   }
 
   /**

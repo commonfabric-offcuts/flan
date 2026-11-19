@@ -1,10 +1,9 @@
 import {
   AnsiPassSink, AnsiRenderer, BaseFabricValue, Environment, Expression,
   FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
-  FabrivalRuntimeError, FabrivalSyntaxError, DebugStringifier, Fval1Parser,
-  Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, IntfOutputSink, JsonParser,
-  JsonStringifier, JsoncParser, Span, SpanKind, StringUtil, TextPassSink,
-  Utf8Decoder, Vat
+  FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser, Fvj1Parser,
+  JsonParser, JsonStringifier, JsoncParser, PrintFormat, SpanKind,
+  StringUtil, TextPassSink, Utf8Decoder, ValueFormatter, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -65,6 +64,13 @@ export class FviRunner {
   #baseEnv;
 
   /**
+   * @type {boolean} Whether the results go to standard output (and not to a
+   * file that `--write-to` or `--append-to` names), in which case what a
+   * program prints to `stdout` goes among them.
+   */
+  #resultsToStdout;
+
+  /**
    * @type {boolean} Whether anything has been written to the output yet; the
    * `jsonc` mode line goes before the first result.
    */
@@ -108,6 +114,8 @@ export class FviRunner {
     this.#renderer    = renderer;
     this.#atomic      = atomic;
     this.#baseEnv     = baseEnv;
+
+    this.#resultsToStdout = (options.outputPath === '-');
   }
 
   //
@@ -194,12 +202,17 @@ export class FviRunner {
     // The one check of whether output is styled: plain text never becomes
     // spans at all.
     const textOf = (renderer === null)
-      ? (value) => FviRunner.#plainTextOf(value, format)
-      : (value) => renderer.render(FviRunner.#spansOf(value, format));
+      ? (value) => ValueFormatter.textOf(value, format)
+      : (value) => renderer.render(ValueFormatter.spansOf(value, format));
 
     try {
       for (const expression of this.#expressions) {
-        const result = expression.evaluate(env);
+        const result = expression.evaluateOrNone(env);
+
+        if (result === null) {
+          // The expression produced no value, so there is nothing to write.
+          continue;
+        }
 
         if (!atomic) {
           this.#writeIncrementally(result);
@@ -226,6 +239,72 @@ export class FviRunner {
       }
       throw e;
     }
+  }
+
+  /**
+   * Writes what a program prints to one of the vat's streams, `stdout` (`1`)
+   * or `stderr` (`2`). Standard output is where the results go unless
+   * `--write-to` or `--append-to` names a file; when it is, the text goes
+   * into the results' buffer, in its place among them, and otherwise the
+   * results held are written first and the text goes straight to its stream,
+   * so that everything comes out in the order it was produced.
+   *
+   * @param {number} fd The stream.
+   * @param {string} text The text.
+   */
+  #print(fd, text) {
+    if (text === '') {
+      // Nothing to write, and so nothing has been written.
+      return;
+    } else if ((fd === 1) && this.#resultsToStdout) {
+      this.#startOutput();
+      this.#io.write(1, text);
+    } else {
+      this.#io.writeOutside(fd, text);
+    }
+  }
+
+  /**
+   * Prints a string's content to a stream, as it is: a stream's
+   * `printStr()`.
+   *
+   * @param {number} fd The stream.
+   * @param {string} text The text.
+   */
+  #printStr(fd, text) {
+    this.#print(fd, text);
+  }
+
+  /**
+   * Prints a value to a stream in a format, followed by a newline: a
+   * stream's `printValue()`. The text is made whole before any of it is
+   * written, so that a value which cannot be written in the format writes
+   * nothing. It is styled as a result is when the stream is where the
+   * results go and those are styled; `jsonc` with the prefix has the mode
+   * line before it.
+   *
+   * @param {number} fd The stream.
+   * @param {BaseFabricValue} value The value.
+   * @param {PrintFormat} format The format.
+   */
+  #printValue(fd, value, format) {
+    const renderer = ((fd === 1) && this.#resultsToStdout)
+      ? this.#renderer
+      : null;
+    const text     = (renderer === null)
+      ? ValueFormatter.textOf(value, format)
+      : renderer.render(ValueFormatter.spansOf(value, format));
+
+    if ((format.format === PrintFormat.JSONC) && format.prefixed) {
+      const modeLine = (renderer === null)
+        ? JsonStringifier.JSONC_MODE_LINE
+        : renderer.render(JsonStringifier.modeLineSpans());
+
+      this.#print(fd, `${modeLine}\n`);
+    }
+
+    this.#print(fd, text);
+    this.#print(fd, '\n');
   }
 
   /**
@@ -288,7 +367,7 @@ export class FviRunner {
     this.#lineEnded = true;
 
     try {
-      FviRunner.#writeTo(sink, value, format);
+      ValueFormatter.writeTo(sink, value, format);
 
       if (renderer === null) {
         // The result's line end goes with the last of its text.
@@ -459,8 +538,22 @@ evaluated; 2 for a usage error.`;
     // each value read, or not at all with `--no-read`. Every variable the
     // expressions mention must be one of those, which we check before
     // reading any input.
+    //
+    // The vat's streams print through the run, which does not exist until
+    // the output is open, so their ports reach it through `late`.
     const noRead    = options.noRead;
-    const globalEnv = new Vat().globalEnvironment;
+    const late      = { runner: /** @type {?FviRunner} */ (null) };
+    const portFor   = (/** @type {number} */ fd) => Object.freeze({
+      printStr: (/** @type {string} */ text) => {
+        /** @type {FviRunner} */ (late.runner).#printStr(fd, text);
+      },
+      printValue: (/** @type {BaseFabricValue} */ value,
+          /** @type {PrintFormat} */ format) => {
+        /** @type {FviRunner} */ (late.runner).#printValue(fd, value, format);
+      }
+    });
+    const globalEnv =
+      new Vat({ stdout: portFor(1), stderr: portFor(2) }).globalEnvironment;
     const bound     = [
       ...globalEnv.names, 'globals',
       ...(noRead ? [] : [FviRunner.#ITEM_VARIABLE])
@@ -495,8 +588,12 @@ evaluated; 2 for a usage error.`;
     const buffer   =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
-    return new FviRunner(FviRunner.#bufferedIo(io, buffer), output, buffer,
-      options, expressions, renderer, atomic, baseEnv);
+    const runner = new FviRunner(FviRunner.#bufferedIo(io, buffer), output,
+      buffer, options, expressions, renderer, atomic, baseEnv);
+
+    late.runner = runner;
+
+    return runner;
   }
 
   /**
@@ -535,7 +632,14 @@ evaluated; 2 for a usage error.`;
       });
     };
 
-    return Object.freeze({ ...io, write, openSource });
+    // A write to stdout or stderr itself, whatever the output is: the
+    // output held goes first, as before a write to stderr.
+    const writeOutside = (fd, text) => {
+      buffer.flush();
+      io.write(fd, text);
+    };
+
+    return Object.freeze({ ...io, write, writeOutside, openSource });
   }
 
   /**
@@ -1298,131 +1402,6 @@ evaluated; 2 for a usage error.`;
       default: {
         return Fval1Parser;
       }
-    }
-  }
-
-  /**
-   * Converts a result to plain text in the given write format.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {WriteFormat} format The write format.
-   * @returns {string} The text.
-   */
-  static #plainTextOf(value, format) {
-    const { indented, prefixed } = format;
-
-    switch (format.format) {
-      case WriteFormat.FVJ1: {
-        return Fvj1Stringifier.stringify(value);
-      }
-
-      case WriteFormat.JSON:
-      case WriteFormat.JSONC: {
-        return JsonStringifier.stringify(value,
-          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
-      }
-
-      case WriteFormat.DEBUG: {
-        return DebugStringifier.stringify(value, indented
-          ? Fval1Stringifier.SIMPLE_INDENTED
-          : Fval1Stringifier.COMPACT);
-      }
-
-      default: {
-        return Fval1Stringifier.stringify(
-          value, FviRunner.#fvalFormatName(indented, prefixed));
-      }
-    }
-  }
-
-  /**
-   * Converts a result to spans in the given write format.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {WriteFormat} format The write format.
-   * @returns {ReadonlyArray<Span>} The spans.
-   */
-  static #spansOf(value, format) {
-    const { indented, prefixed } = format;
-
-    switch (format.format) {
-      case WriteFormat.FVJ1: {
-        return Fvj1Stringifier.spans(value);
-      }
-
-      case WriteFormat.JSON:
-      case WriteFormat.JSONC: {
-        return JsonStringifier.spans(value,
-          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
-      }
-
-      case WriteFormat.DEBUG: {
-        return DebugStringifier.spans(value, indented
-          ? Fval1Stringifier.SIMPLE_INDENTED
-          : Fval1Stringifier.COMPACT);
-      }
-
-      default: {
-        return Fval1Stringifier.spans(
-          value, FviRunner.#fvalFormatName(indented, prefixed));
-      }
-    }
-  }
-
-  /**
-   * Writes a result into a sink, in the given write format.
-   *
-   * @param {IntfOutputSink} out Where to write.
-   * @param {BaseFabricValue} value The value.
-   * @param {WriteFormat} format The write format.
-   */
-  static #writeTo(out, value, format) {
-    const { indented, prefixed } = format;
-
-    switch (format.format) {
-      case WriteFormat.FVJ1: {
-        Fvj1Stringifier.write(value, out);
-        return;
-      }
-
-      case WriteFormat.JSON:
-      case WriteFormat.JSONC: {
-        JsonStringifier.write(value,
-          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT,
-          out);
-        return;
-      }
-
-      case WriteFormat.DEBUG: {
-        DebugStringifier.write(value, indented
-          ? Fval1Stringifier.SIMPLE_INDENTED
-          : Fval1Stringifier.COMPACT, out);
-        return;
-      }
-
-      default: {
-        Fval1Stringifier.write(
-          value, FviRunner.#fvalFormatName(indented, prefixed), out);
-      }
-    }
-  }
-
-  /**
-   * Gets the `Fval1Stringifier` format name for an FVAL1 write format.
-   *
-   * @param {boolean} indented Whether to write the indented form.
-   * @param {boolean} prefixed Whether to write the `fval1:` prefix.
-   * @returns {string} The format name.
-   */
-  static #fvalFormatName(indented, prefixed) {
-    if (indented) {
-      return prefixed
-        ? Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
-        : Fval1Stringifier.SIMPLE_INDENTED;
-    } else {
-      return prefixed
-        ? Fval1Stringifier.COMPACT_PREFIXED
-        : Fval1Stringifier.COMPACT;
     }
   }
 

@@ -94,7 +94,17 @@ export class Part {
     const position = this.#position;
 
     try {
-      const value = this.#expression.evaluate(env);
+      // An expression may produce no value; anything else here always
+      // produces one.
+      const expression = /** @type {*} */ (this.#expression);
+      const value      = (typeof expression.evaluateOrNone === 'function')
+        ? expression.evaluateOrNone(env)
+        : expression.evaluate(env);
+
+      if (value === null) {
+        throw FabrivalRuntimeError.noValueFor(
+          Part.#withArticle(Part.#nameOf(position)));
+      }
 
       Part.#check(position, value);
 
@@ -166,6 +176,16 @@ export class Part {
         && (/** @type {FabricInt} */ (value).value < 1n)) {
       throw FabrivalRuntimeError.holeCountNotPositive();
     }
+  }
+
+  /**
+   * Puts the indefinite article before a position's name.
+   *
+   * @param {string} name The name, in words.
+   * @returns {string} The name with `a` or `an` before it.
+   */
+  static #withArticle(name) {
+    return /^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`;
   }
 
   /**

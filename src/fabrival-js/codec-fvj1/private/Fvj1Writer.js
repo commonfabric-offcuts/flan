@@ -183,8 +183,8 @@ export class Fvj1Writer {
         return;
       }
 
-      case 'function':
-      case 'iota': {
+      case 'iota':
+      case 'object': {
         throw FabrivalRuntimeError.fvj1CannotWriteType(type);
       }
     }

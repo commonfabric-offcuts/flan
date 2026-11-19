@@ -1,28 +1,28 @@
 #
 # Identity-bearing objects in the `debug` form: an `iota` is written with its
-# sequence number, and a function with its name.
+# sequence number, and an object (here a function) with its name.
 #
 
 $ fvi --no-read --write-format=debug:compact 'iota(); iota; iota.iota'
 #iota(0)
-#function(iota)
+#object(iota)
 #iota(-1)
 --
 
 $ fvi --no-read --write-format=debug 'iota(); iota; iota.iota'
 #iota(0)
-#function(iota)
+#object(iota)
 #iota(-1)
 --
 
 $ fvi --no-read --write-format=debug:compact \
   '[iota, { a: iota(), b: [iota()] }, #T@1(iota()), #core.Thing(iota)]'
-[#function(iota),{a:#iota(0),b:[#iota(1)]},#T@1(#iota(2)),#core.Thing(#function(iota))]
+[#object(iota),{a:#iota(0),b:[#iota(1)]},#T@1(#iota(2)),#core.Thing(#object(iota))]
 --
 
 $ fvi --no-read --write-format=debug '[iota, { a: iota() }, #T@1(iota())]'
 [
-  #function(iota),
+  #object(iota),
   {
     a: #iota(0)
   },

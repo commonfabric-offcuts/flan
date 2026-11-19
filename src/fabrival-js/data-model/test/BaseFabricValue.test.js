@@ -29,9 +29,8 @@ describe('BaseFabricValue', () => {
 
   test('knows all fifteen types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
-      'array', 'blob', 'boolean', 'float', 'function', 'hash', 'instance',
-      'int', 'iota', 'null', 'quant', 'record', 'string', 'symbol',
-      'undefined'
+      'array', 'blob', 'boolean', 'float', 'hash', 'instance', 'int', 'iota',
+      'null', 'object', 'quant', 'record', 'string', 'symbol', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);

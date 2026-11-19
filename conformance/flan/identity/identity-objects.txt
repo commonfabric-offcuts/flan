@@ -9,12 +9,13 @@ series.fval:
 --
 
 #
-# The function `iota`: its type, its name, and its own `iota`.
+# The function `iota`: its type, which is `object`, its name, and its own
+# `iota`.
 #
 
 $ fvi --no-read --write-format=compact \
   'iota.type; iota.name; iota.iota.type; iota.iota.sequence'
-@function
+@object
 "iota"
 @iota
 -1
@@ -95,28 +96,28 @@ exit 1
 $ fvi --no-read 'iota.sequence'
 --
 stderr:
-fvi: In getter call `.sequence`: Cannot get `.sequence` of a value of type `function`.
+fvi: In getter call `.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'iota.length'
 --
 stderr:
-fvi: In getter call `.length`: Cannot get `.length` of a value of type `function`.
+fvi: In getter call `.length`: Cannot get `.length` of `iota`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'iota[0]'
 --
 stderr:
-fvi: In bracket form `[0]`: Cannot index a value of type `function`.
+fvi: In bracket form `[0]`: Cannot index `iota`: it has no method `op []`.
 --
 exit 1
 
 $ fvi --no-read 'iota.name()'
 --
 stderr:
-fvi: In method call `.name()`: Cannot call `.name()` on a value of type `function`.
+fvi: In method call `.name()`: Cannot call `.name()` on `iota`: it has no such method.
 --
 exit 1
 

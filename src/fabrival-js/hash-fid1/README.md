@@ -11,8 +11,8 @@ umbrella on their own registers it the same way, through
 
 `Fid1Stream` is the same walk as a part for another algorithm: it feeds a
 prefix before the value's stream, and can feed an identity-bearing object (an
-`iota` as the tag byte `80` and its sequence number as an integer payload, a
-`function` as `81` and then its `iota`), where `Fid1` throws a runtime error
+`iota` as the tag byte `80` and its sequence number as an integer payload, an
+`object` as `81` and then its `iota`), where `Fid1` throws a runtime error
 for one. `@this/hash-flan`'s `Flan` is made of it.
 
 The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes

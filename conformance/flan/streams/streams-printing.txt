@@ -1,0 +1,311 @@
+#
+# The built-in objects `stdout` and `stderr`, and their methods `printStr`
+# and `printValue`: what a program prints goes to the standard output or the
+# standard error, in the order it is printed, among the results `fvi`
+# writes. Neither method produces a value, so `fvi` writes nothing for the
+# call itself.
+#
+
+one.fval:
+1
+--
+
+series.fval:
+1
+"two"
+[3]
+--
+
+#
+# `printStr` writes a string's content as it is: no quotes, and no newline
+# but the string's own.
+#
+
+$ fvi --no-read 'stdout.printStr("hello\n")'
+hello
+--
+
+$ fvi --no-read 'stdout.printStr("no newline")' | quote
+"no newline"
+--
+
+$ fvi --no-read 'stdout.printStr("")' | quote
+""
+--
+
+$ fvi --no-read 'stdout.printStr("a \"quoted\" word, a tab\t, and \u{1f600}\n")'
+a "quoted" word, a tab	, and 😀
+--
+
+$ fvi --no-read 'stdout.printStr("a"); stdout.printStr("b"); stdout.printStr("c\n")'
+abc
+--
+
+$ fvi --no-read 'stderr.printStr("to stderr\n")'
+--
+stderr:
+to stderr
+--
+
+#
+# `printValue` writes a value and a newline: in the `debug` form, indented,
+# with no options, whatever the write format of the results is.
+#
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }])'
+[
+  1,
+  {
+    a: "x"
+  }
+]
+--
+
+$ fvi --no-read --write-format=json:compact 'stdout.printValue([1, { a: "x" }])'
+[
+  1,
+  {
+    a: "x"
+  }
+]
+--
+
+$ fvi --no-read 'stdout.printValue("a\nb")'
+"""
+a
+b
+-"""
+--
+
+$ fvi --no-read 'stdout.printValue(iota); stdout.printValue(stdout); stdout.printValue(iota())'
+#object(iota)
+#object(stdout)
+#iota(0)
+--
+
+$ fvi --no-read 'stderr.printValue({ a: 1 })'
+--
+stderr:
+{
+  a: 1
+}
+--
+
+#
+# The options: `format`, `layout`, and `prefixed`.
+#
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], {})'
+[
+  1,
+  {
+    a: "x"
+  }
+]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @compact })'
+[1,{a:"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @indented })'
+[
+  1,
+  {
+    a: "x"
+  }
+]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1 })'
+[
+  1,
+  {
+    a: "x"
+  }
+]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1, layout: @compact })'
+[1,{a:"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1, layout: @compact, prefixed: true })'
+fval1:[1,{a:"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1, prefixed: true })'
+fval1: [
+  1,
+  {
+    a: "x"
+  }
+]
+--
+
+$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fvj1 })'
+fvj1:[{"/BigInt@1":"AQ"},{"a":"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @json })'
+[
+  1.5,
+  {
+    "a": "x"
+  }
+]
+--
+
+$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @json, layout: @compact })'
+[1.5,{"a":"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @jsonc, layout: @compact })'
+[1.5,{"a":"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @jsonc, layout: @compact, prefixed: true })'
+// -*- jsonc -*-
+[1.5,{"a":"x"}]
+--
+
+$ fvi --no-read 'stdout.printValue([1, iota], { format: @debug, layout: @compact, prefixed: false })'
+[1,#object(iota)]
+--
+
+#
+# The options are a value like any other: here, from the value read.
+#
+
+$ fvi --read-value='{ format: @fval1, layout: @compact }' 'stdout.printValue([1, "x"], it)'
+[1,"x"]
+--
+
+#
+# What is printed and the results come out in the order they are produced,
+# with nothing written for an expression which produces no value: with each
+# result made whole before it is written, and with each written as it is
+# made.
+#
+
+$ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printStr("after\n")' < one.fval
+before
+1
+after
+--
+
+$ fvi --write-format=compact --atomic-writes=on 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
+<1
+>
+<"two"
+>
+<[3]
+>
+--
+
+$ fvi --write-format=compact --atomic-writes=off 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
+<1
+>
+<"two"
+>
+<[3]
+>
+--
+
+$ fvi --write-format=compact 'stdout.printValue(it, { format: @fval1, layout: @compact }); it.type' < series.fval
+1
+@int
+"two"
+@string
+[3]
+@array
+--
+
+$ fvi 'stdout.printStr("only this\n")' < series.fval
+only this
+only this
+only this
+--
+
+$ fvi --write-format=jsonc:compact,prefixed --no-read 'stdout.printStr("printed\n"); 1.5'
+// -*- jsonc -*-
+printed
+1.5
+--
+
+#
+# The two streams: each gets what was printed to it, and where they are one
+# (`2>&1`), the order is the order of printing.
+#
+
+$ fvi --no-read --write-format=compact 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2'
+out 1
+1
+2
+--
+stderr:
+err 1
+err 2
+--
+
+$ fvi --no-read --write-format=compact 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
+out 1
+err 1
+1
+err 2
+2
+--
+
+$ fvi --no-read --write-format=compact --atomic-writes=off 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
+out 1
+err 1
+1
+err 2
+2
+--
+
+#
+# What was printed before an error is written before the error's message.
+#
+
+$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n"); 1; [1][5]' 2>&1
+printed
+1
+fvi: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# `stdout` is the standard output even when the results go to a file.
+#
+
+$ fvi --no-read --write-format=compact --write-to=out.txt 'stdout.printStr("printed\n"); 1; stdout.printValue(2); 3' && cat out.txt
+printed
+2
+1
+3
+--
+
+#
+# A stream is an object: it has the type `object` and an `iota`, it is
+# written in the `debug` form by its name, and the `flan` algorithm hashes
+# it.
+#
+
+$ fvi --no-read --write-format=compact 'stdout.type; stderr.type; stdout.iota.sequence; stderr.iota.sequence'
+@object
+@object
+-2
+-3
+--
+
+$ fvi --no-read --write-format=debug:compact '[stdout, stderr, stdout.iota]'
+[#object(stdout),#object(stderr),#iota(-2)]
+--
+
+$ fvi --no-read --write-format=compact 'stdout.hash(@flan); stderr.hash(@flan); stdout.iota.hash(@flan); [stdout].hash(@flan)'
+#base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
+#base64[flan:97BaDPe-aBuzxF-_5cSzg5TasPJLUsBMgUPjNC73hm8]
+#base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]
+#base64[flan:XfRO8tcLmrXPaex1DDR_LukTfPeqZMr5ml-HiREvrA0]
+--

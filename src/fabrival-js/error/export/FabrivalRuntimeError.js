@@ -409,6 +409,115 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An expression which produced no value, where a value is required.
+   *
+   * @param {string} use What the value was for, in words with their
+   *   article, such as `a method argument` or `the receiver of a getter
+   *   call`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static noValueFor(use) {
+    return new FabrivalRuntimeError(
+      `Cannot use an expression which produces no value as ${use}.`);
+  }
+
+  /**
+   * A method which takes a range of argument counts, called with a count
+   * outside it.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} least The fewest arguments it takes.
+   * @param {number} most The most arguments it takes, more than `least`.
+   * @param {number} actual How many it was given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentCountRange(name, least, most, actual) {
+    const range = (most === (least + 1))
+      ? `${least} or ${most}`
+      : `${least} through ${most}`;
+
+    return new FabrivalRuntimeError(
+      `Method \`.${name}()\` takes ${range} arguments; got ${actual}.`);
+  }
+
+  /**
+   * A stream which the evaluating context gave no destination, printed to.
+   *
+   * @param {string} name The stream's name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static noSuchStream(name) {
+    return new FabrivalRuntimeError(
+      `Cannot print to \`${name}\`: this context has no such stream.`);
+  }
+
+  /**
+   * A string with an unpaired surrogate, given to be printed as text.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotPrintUnpairedSurrogate() {
+    return new FabrivalRuntimeError(
+      'Cannot print a string with an unpaired surrogate.');
+  }
+
+  /**
+   * A print option which the chosen format does not take.
+   *
+   * @param {string} key The option's key.
+   * @param {string} format The format's name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printOptionNotForFormat(key, format) {
+    return new FabrivalRuntimeError(
+      `Cannot use the print option \`${key}\` with the format \`${format}\`.`);
+  }
+
+  /**
+   * A print option whose value is of the wrong type.
+   *
+   * @param {string} key The option's key.
+   * @param {string} expectedTypeName The type the value must have.
+   * @param {string} actualTypeName The type it has.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printOptionType(key, expectedTypeName, actualTypeName) {
+    return new FabrivalRuntimeError(
+      `Print option \`${key}\` must be a value of type`
+      + ` \`${expectedTypeName}\`; got \`${actualTypeName}\`.`);
+  }
+
+  /**
+   * A print format which is not one there is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownPrintFormat(name) {
+    return new FabrivalRuntimeError(`Unknown print format: \`${name}\`.`);
+  }
+
+  /**
+   * A print layout which is not one there is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownPrintLayout(name) {
+    return new FabrivalRuntimeError(`Unknown print layout: \`${name}\`.`);
+  }
+
+  /**
+   * A print option which is not one there is.
+   *
+   * @param {string} key The key given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownPrintOption(key) {
+    return new FabrivalRuntimeError(`Unknown print option: \`${key}\`.`);
+  }
+
+  /**
    * A method argument of the wrong type.
    *
    * @param {string} name The method name, without the dot.
@@ -441,6 +550,45 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static notCallable(typeName) {
     return new FabrivalRuntimeError(`Cannot call a value of type \`${typeName}\`.`);
+  }
+
+  /**
+   * A getter call, a method call, a bracket form, or a call whose receiver
+   * is an object which does not have the method the form calls. Which
+   * methods an object has is a matter of the object and not of its type, so
+   * the message names the object and the method.
+   *
+   * @param {string} kind What was applied: `getter`, `method`, `bracket`, or
+   *   `call`.
+   * @param {string} objectName The object's name.
+   * @param {?string} name For a getter call and a method call, the name as
+   *   written, as a message writes it; otherwise `null`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static objectLacksMethod(kind, objectName, name) {
+    const object = `\`${objectName}\``;
+
+    switch (kind) {
+      case 'getter': {
+        return new FabrivalRuntimeError(
+          `Cannot get \`.${name}\` of ${object}: it has no such getter.`);
+      }
+
+      case 'bracket': {
+        return new FabrivalRuntimeError(
+          `Cannot index ${object}: it has no method \`op []\`.`);
+      }
+
+      case 'call': {
+        return new FabrivalRuntimeError(
+          `Cannot call ${object}: it has no method \`op ()\`.`);
+      }
+
+      default: {
+        return new FabrivalRuntimeError(
+          `Cannot call \`.${name}()\` on ${object}: it has no such method.`);
+      }
+    }
   }
 
   /**

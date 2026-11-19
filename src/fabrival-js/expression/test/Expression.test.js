@@ -864,8 +864,8 @@ describe('calls', () => {
     ${'pair(...1)'}         | ${'In call `(...1)`: In argument spread `...1`: Argument spread must be a value of type `array`; got `int`.'}
     ${'pair(...[1, void])'} | ${'In call `(...[1, void])`: In argument spread `...[1, void]`: Argument spread must not have holes; index 1 is a hole.'}
     ${'pair(1, 2).pair'}    | ${'In getter call `.pair`: Cannot get `.pair` of a value of type `array`.'}
-    ${'pair.length'}        | ${'In getter call `.length`: Cannot get `.length` of a value of type `function`.'}
-    ${'pair[0]'}            | ${'In bracket form `[0]`: Cannot index a value of type `function`.'}
+    ${'pair.length'}        | ${'In getter call `.length`: Cannot get `.length` of `pair`: it has no such getter.'}
+    ${'pair[0]'}            | ${'In bracket form `[0]`: Cannot index `pair`: it has no method `op []`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(FabrivalRuntimeError);
     expect(() => run(text)).toThrow(message);

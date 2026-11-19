@@ -75,8 +75,8 @@ iota
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=twoLines.flan
-#function(iota)
-#function(iota)
+#object(iota)
+#object(iota)
 --
 
 inBrackets.flan:

@@ -7,10 +7,10 @@ import { TwosComplement, Utf8 } from '@this/util';
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').FabricInstance} FabricInstance */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 
 /**
@@ -25,7 +25,7 @@ import { ByteSink } from '#p/ByteSink';
  * of one walk.
  *
  * The `fid1` stream encodes data, and so an identity-bearing object (an
- * `iota` or a `function`), anywhere in the value, is a runtime error. An
+ * `iota` or an `object`), anywhere in the value, is a runtime error. An
  * encoder made to feed identity encodes those two as well, under two tag
  * bytes of this project's own, for the stream of the `flan` algorithm (see
  * `Fid1Stream`).
@@ -250,18 +250,18 @@ export class Fid1Encoder {
         break;
       }
 
-      case 'function': {
-        this.#checkIdentity(value);
-        sink.appendByte(Fid1Encoder.#TAG_FUNCTION);
-        this.#feedInteger(Fid1Encoder.#TAG_IOTA,
-          /** @type {FabricFunction} */ (value).iota.sequence);
-        break;
-      }
-
       case 'iota': {
         this.#checkIdentity(value);
         this.#feedInteger(Fid1Encoder.#TAG_IOTA,
           /** @type {FabricIota} */ (value).sequence);
+        break;
+      }
+
+      case 'object': {
+        this.#checkIdentity(value);
+        sink.appendByte(Fid1Encoder.#TAG_OBJECT);
+        this.#feedInteger(Fid1Encoder.#TAG_IOTA,
+          /** @type {FabricObject} */ (value).iota.sequence);
         break;
       }
 
@@ -395,8 +395,8 @@ export class Fid1Encoder {
   // The tag bytes of the identity-bearing objects, which are this project's
   // own: values the format leaves unassigned, which change if it assigns
   // them.
-  static #TAG_IOTA     = 0x80;
-  static #TAG_FUNCTION = 0x81;
+  static #TAG_IOTA   = 0x80;
+  static #TAG_OBJECT = 0x81;
 
   /**
    * Computes the SHA-256 of a string's UTF-8 (WTF-8) bytes, for the hashed

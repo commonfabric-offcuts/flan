@@ -94,7 +94,7 @@ describe('variables', () => {
   test('binds the standard global environment, with and without input', () => {
     expect(run(['--no-read', '--write-format=debug:compact', 'iota; iota()']))
       .toStrictEqual({
-        status: 0, stdout: '#function(iota)\n#iota(0)\n', stderr: ''
+        status: 0, stdout: '#object(iota)\n#iota(0)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
       '[it, iota().sequence]'], { 'in.fval': '7' }))
@@ -119,9 +119,9 @@ describe('variables', () => {
       stderr: 'fvi: Cannot write a value of type `iota` as FVAL1.\n'
     });
     expect(run(['--no-read', '--write-format=fvj1', '[iota]']).stderr)
-      .toBe('fvi: Cannot write a value of type `function` as FVJ1.\n');
+      .toBe('fvi: Cannot write a value of type `object` as FVJ1.\n');
     expect(run(['--no-read', '--write-format=json', 'iota']).stderr)
-      .toBe('fvi: Cannot write a value of type `function` as JSON.\n');
+      .toBe('fvi: Cannot write a value of type `object` as JSON.\n');
   });
 
   test('keeps the reserved words as literals', () => {
@@ -1521,5 +1521,55 @@ describe('--write-to and --append-to', () => {
     { outputs: { tty: '' }, ttys: ['tty'] });
 
     expect(framed.contents.tty.split('\n')[0]).toBe(' '.repeat(60));
+  });
+});
+
+describe('the streams `stdout` and `stderr`', () => {
+  test('are bound, with `--no-read` as without', () => {
+    expect(run(['--no-read', '--write-format=compact', 'stdout.type']))
+      .toStrictEqual({ status: 0, stdout: '@object\n', stderr: '' });
+    expect(run(['--read-value=1', '--write-format=compact', 'stderr.type']))
+      .toStrictEqual({ status: 0, stdout: '@object\n', stderr: '' });
+  });
+
+  test('print among the results, and write nothing for the calls', () => {
+    const result = run(['--no-read', '--write-format=compact',
+      'stdout.printStr("a\\n"); 1; stderr.printStr("e\\n"); '
+        + 'stdout.printValue([2]); 3']);
+
+    expect(result).toStrictEqual(
+      { status: 0, stdout: 'a\n1\n[\n  2\n]\n3\n', stderr: 'e\n' });
+  });
+
+  test('writes nothing at all for a program which produces no value', () => {
+    for (const format of ['fval1', 'fvj1', 'json', 'jsonc:prefixed', 'debug']) {
+      expect(run(['--no-read', `--write-format=${format}`,
+        'stdout.printStr("")']))
+        .toStrictEqual({ status: 0, stdout: '', stderr: '' });
+    }
+  });
+
+  test('styles a printed value as a result is, and not a printed string', () => {
+    const args = ['--no-read', '--write-format=compact',
+      '--tty-color=on:ansi16'];
+    const terminal = { isTTY: true, columns: 80 };
+    const printed  = run(
+      [...args, 'stdout.printValue("x", { layout: @compact })'], {}, {},
+      terminal);
+    const result   = run([...args, '"x"'], {}, {}, terminal);
+    const string   = run([...args, 'stdout.printStr("x\\n")'], {}, {},
+      terminal);
+
+    expect(printed.stdout).toBe(result.stdout);
+    expect(printed.stdout).toContain('\x1b[');
+    expect(string.stdout).toBe('x\n');
+  });
+
+  test('does not style a value printed to `stderr`', () => {
+    const result = run(['--no-read', '--tty-color=on:ansi16',
+      'stderr.printValue("x", { layout: @compact })'], {}, {},
+    { isTTY: true, columns: 80 });
+
+    expect(result).toStrictEqual({ status: 0, stdout: '', stderr: '"x"\n' });
   });
 });

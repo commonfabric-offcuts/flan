@@ -16,8 +16,8 @@ import { StreamCollector } from '#p/StreamCollector';
  * are `Fid1`'s own.
  *
  * With identity, an `iota` is fed as the tag byte `80` and its sequence
- * number as an integer payload (as an `int`'s is, after its tag byte), and a
- * `function` as the tag byte `81` and then its `iota`, so encoded. Neither
+ * number as an integer payload (as an `int`'s is, after its tag byte), and an
+ * `object` as the tag byte `81` and then its `iota`, so encoded. Neither
  * byte is one the hash byte format assigns.
  */
 export class Fid1Stream {

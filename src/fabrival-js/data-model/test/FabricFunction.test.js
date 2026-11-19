@@ -19,13 +19,13 @@ describe('FabricFunction', () => {
     const iota = new FabricIota(-5n);
     const func = new FabricFunction('f', iota, 0, () => ONE);
 
-    expect(func.typeName).toBe('function');
+    expect(func.typeName).toBe('object');
     expect(func.name).toBe('f');
     expect(func.iota).toBe(iota);
     expect(func.arity).toBe(0);
     expect(func['_model_get name']().equals(new FabricString('f'))).toBe(true);
     expect(func['_model_get iota']()).toBe(iota);
-    expect(func['_model_get type']().equals(new FabricSymbol('function'))).toBe(true);
+    expect(func['_model_get type']().equals(new FabricSymbol('object'))).toBe(true);
     expect(Object.isFrozen(func)).toBe(true);
   });
 

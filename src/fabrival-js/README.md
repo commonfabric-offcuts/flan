@@ -98,6 +98,12 @@ order, each depending only on those before it:
   evaluation, in an `Environment`; and `Vat`, which makes the standard
   global environment and numbers the identity-bearing objects made in it. A
   program evaluates in environments made from `new Vat().globalEnvironment`.
+  `new Vat({ stdout, stderr })` gives the vat's streams their ports, where
+  what a program prints goes (`@this/fabrival`'s `TextStreamPort` is one
+  over a function that takes text); a stream given none is bound all the
+  same, and printing to it is a runtime error. `Expression#evaluate()`
+  returns a value, and throws if the expression produces none;
+  `evaluateOrNone()` returns `null` then, for a caller which accepts that.
   An expression's literals are read by the private `LangValueParser`, Flan's
   value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and an
   unquoted tag with a prefix and no version).
@@ -119,8 +125,10 @@ order, each depending only on those before it:
   package above, plus `Fabrival`, whose `init()` a program calls once, and
   whose promise it awaits, before hashing: it registers the hash algorithms,
   `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
-  `Sha256` has its implementation. This is what a library distribution
-  ships.
+  `Sha256` has its implementation; `ValueFormatter`, which writes a value
+  in a format given as data (a `PrintFormat`); and `TextStreamPort`, a port
+  for a vat's stream which writes plain text to a function. This is what a
+  library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). Its one export,
   `DefaultPalette`, is the palette record `--tty-color-palette` overrides, which

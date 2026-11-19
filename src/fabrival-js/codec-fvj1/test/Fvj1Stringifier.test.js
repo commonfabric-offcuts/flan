@@ -415,9 +415,9 @@ describe('Fvj1Stringifier.write()', () => {
   test.each`
     text                 | type
     ${'iota()'}          | ${'iota'}
-    ${'iota'}            | ${'function'}
+    ${'iota'}            | ${'object'}  
     ${'[1, iota()]'}     | ${'iota'}
-    ${'{ a: [iota] }'}   | ${'function'}
+    ${'{ a: [iota] }'}   | ${'object'}  
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =

@@ -219,6 +219,9 @@ value built through the library, on the same engine as the binary.
   compact FVAL1 (128 MiB of text), that second copy is about a quarter of the
   540 MiB the run takes. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
+  A value which a program prints with a [stream](./runtime/streams.md)'s
+  `printValue` is held the same way, whole, until it is written, whatever
+  `--atomic-writes` is.
   With `--atomic-writes=off`, the text is written as it is made, in batches
   of about 64 Ki characters, and is never held whole: reading and writing
   back the same value then takes about twice its text less than with `on`.

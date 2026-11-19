@@ -138,13 +138,19 @@ export class Expression {
    * its own) and reports which getter call, method call, bracket form, or call
    * failed.
    *
+   * An expression may produce no value, as a call of a method or a function
+   * which produces none does. This method is for a caller which accepts
+   * that, as the top level of a program does; {@link #evaluate} is for one
+   * which requires a value.
+   *
    * @param {Environment} env The environment, which must bind every name in
    *   {@link #freeVariables}.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` if the expression
+   *   produces no value.
    * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or
    *   anything which follows the `primary` cannot be applied.
    */
-  evaluate(env) {
+  evaluateOrNone(env) {
     if (!(env instanceof Environment)) {
       throw FabrivalArgumentError.mustBe('env', 'Environment');
     }
@@ -157,11 +163,21 @@ export class Expression {
     } else if (primary instanceof BaseFabricValue) {
       current = primary;
     } else {
-      current = primary.evaluate(env);
+      // A construction always builds a value; a parenthesized expression
+      // produces what the expression in it does, which may be none.
+      current = (primary instanceof Expression)
+        ? primary.evaluateOrNone(env)
+        : primary.evaluate(env);
     }
 
     for (const access of this.#accesses) {
       try {
+        if (current === null) {
+          // What came before produced no value, so there is no receiver.
+          throw FabrivalRuntimeError.noValueFor(
+            `the receiver of a ${access.kindName}`);
+        }
+
         current = Expression.#applyAccess(current, access, env);
       } catch (e) {
         if (e instanceof FabrivalRuntimeError) {
@@ -173,6 +189,27 @@ export class Expression {
     }
 
     return current;
+  }
+
+  /**
+   * Evaluates this expression in the given environment, as
+   * {@link #evaluateOrNone} does, for its value: an expression which
+   * produces no value is a runtime error here.
+   *
+   * @param {Environment} env The environment, which must bind every name in
+   *   {@link #freeVariables}.
+   * @returns {BaseFabricValue} The result.
+   * @throws {FabrivalRuntimeError} Thrown as {@link #evaluateOrNone} does,
+   *   and if the expression produces no value.
+   */
+  evaluate(env) {
+    const result = this.evaluateOrNone(env);
+
+    if (result === null) {
+      throw FabrivalRuntimeError.noValueFor('a result');
+    }
+
+    return result;
   }
 
   //
@@ -240,16 +277,18 @@ export class Expression {
    * value, its receiver: calls the method which the form calls, with the
    * values of the form's arguments. The receiver's member for the method
    * must exist, and the argument count must match the member's declared
-   * arity, except for the method `op ()`, which takes any number of arguments
-   * and checks the count itself. With spreads among the arguments, the count
-   * is that of the arguments they stand for, which we compare with the arity
-   * before placing any spread's elements, so that an array of any length
-   * costs no more than a short one when the count is wrong.
+   * arity (or be within it and the optional arguments its class declares
+   * for it), except for the method `op ()`, which takes any number of
+   * arguments and checks the count itself. With spreads among the
+   * arguments, the count is that of the arguments they stand for, which we
+   * compare with the arity before placing any spread's elements, so that an
+   * array of any length costs no more than a short one when the count is
+   * wrong.
    *
    * @param {BaseFabricValue} value The receiver.
    * @param {Access} access What to apply.
    * @param {Environment} env The environment, for the arguments.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for no value.
    */
   static #applyAccess(value, access, env) {
     const args   = access.argValues(env);
@@ -263,12 +302,17 @@ export class Expression {
     const hasSpread = access.hasSpread;
 
     if (!access.isVariadic) {
-      const arity = method.length;
-      const count = hasSpread ? access.spreadCount(args) : args.length;
+      const arity    = method.length;
+      const optional = BaseFabricValue.optionalArgumentsOf(method);
+      const count    = hasSpread ? access.spreadCount(args) : args.length;
 
-      if (count !== arity) {
-        throw FabrivalRuntimeError.methodArgumentCount(
-          Expression.#nameText(access.methodName), arity, count);
+      if ((count < arity) || (count > (arity + optional))) {
+        const name = Expression.#nameText(access.methodName);
+
+        throw (optional === 0)
+          ? FabrivalRuntimeError.methodArgumentCount(name, arity, count)
+          : FabrivalRuntimeError.methodArgumentCountRange(
+            name, arity, arity + optional, count);
       }
     }
 
@@ -285,6 +329,16 @@ export class Expression {
    */
   static #missingMethod(value, access) {
     const typeName = value.typeName;
+
+    if (typeName === 'object') {
+      // Which methods an object has is a matter of the object, not of its
+      // type, so we name the object and the method it lacks.
+      return FabrivalRuntimeError.objectLacksMethod(
+        access.kind, /** @type {*} */ (value).name,
+        ((access.kind === 'getter') || (access.kind === 'method'))
+          ? Expression.#nameText(access.name)
+          : null);
+    }
 
     switch (access.kind) {
       case 'getter': {

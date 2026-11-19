@@ -1,0 +1,51 @@
+Runtime library: `object`
+=========================
+
+An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
+identity, and the object is whatever else it is besides. The objects there
+are today are the built-in ones, which the
+[standard global environment](./README.md#the-standard-global-environment)
+binds: the function `iota`, and the streams `stdout` and `stderr`.
+
+## The value
+
+An object is an
+[identity-bearing object](./README.md#identity-bearing-objects): it is equal
+only to itself. `.type` yields `@object`, for every object.
+
+Objects are of different kinds, and an object's kind is not its type: a
+[function](./function.md) and a [stream](./streams.md) are both of type
+`object`, and `.type` does not tell them apart. What tells them apart is what
+they do, which is to say their methods. Every object has the methods below
+and the [universal methods](../data-model/README.md#universal-methods); each
+kind's page lists what else an object of that kind has, and a method an
+object does not have is a
+[runtime error](../flan/errors.md#runtime-error-catalog), as it is for any
+value.
+
+A built-in object has a name, the one the standard global environment binds
+it under. The name is how the object is written in the `debug` form and
+named in messages.
+
+## Methods
+
+* `.iota` -- The object's [`iota`](./iota.md), which is its identity:
+  `.iota.sequence` is the object's sequence number.
+
+```
+$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence'
+@object
+@object
+-2
+```
+
+## Output forms
+
+The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
+object as `#object(<name>)`. The interchange formats do not write one (see
+[identity-bearing objects](./README.md#identity-bearing-objects)).
+
+```
+$ fvi --no-read --write-format=debug:compact '[iota, stdout, stdout.iota]'
+[#object(iota),#object(stdout),#iota(-2)]
+```

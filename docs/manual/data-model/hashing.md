@@ -227,10 +227,10 @@ stream:
 2. The value's stream as [`fid1`](#the-fid1-algorithm) defines it, with two
    more rows in its table of types:
 
-| Type       | Tag byte | Payload                                              |
-|:-----------|:---------|:-----------------------------------------------------|
-| `iota`     | `80`     | the integer payload of `.sequence`                   |
-| `function` | `81`     | `.iota` as a complete value (`80` and its payload)   |
+| Type     | Tag byte | Payload                                              |
+|:---------|:---------|:-----------------------------------------------------|
+| `iota`   | `80`     | the integer payload of `.sequence`                   |
+| `object` | `81`     | `.iota` as a complete value (`80` and its payload)   |
 
 Everything else in the stream is `fid1`'s, the hashed form of a string longer
 than 64 bytes included, whose inner digest is of the string's bytes alone.
@@ -238,8 +238,8 @@ The five bytes come once, before the whole stream, not before each value
 inside it.
 
 So the stream of `1` is `66 6c 61 6e 3a 26 01 01`; that of the first `iota` a
-program makes is `66 6c 61 6e 3a 80 01 00`; and that of the function `iota`
-is `66 6c 61 6e 3a 81 80 01 ff`.
+program makes is `66 6c 61 6e 3a 80 01 00`; and that of the function `iota`,
+an object, is `66 6c 61 6e 3a 81 80 01 ff`.
 
 ```
 $ fvi --no-read 'iota().hash(@flan)'
@@ -256,8 +256,9 @@ What follows from the definition:
   [vat](../runtime/README.md#vats) the object is of, and for as long as that
   vat runs: another vat, or another run, gives the same number, and so the
   same hash, to an unrelated object.
-* **A function and its `iota` hash differently,** as the two are different
-  values.
+* **An object and its `iota` hash differently,** as the two are different
+  values. Every object is encoded the same way, a function like any other:
+  the stream does not say what kind of object one is.
 * **The algorithm has no version, and no promise across versions.** The
   stream may change from one release to the next: the bytes `80` and `81`
   are ones the hash byte format leaves unassigned, and they change if it

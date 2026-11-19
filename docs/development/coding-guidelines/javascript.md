@@ -394,7 +394,11 @@ outside could tell, and the code does neither.
   them. A value class defines one method member per method its type has,
   named `_model_` and then the method's name, and declaring exactly the
   parameters Flan's method takes, since the runtime takes the arity from the
-  function's `length`. A method's name is any text, so most of these members
+  function's `length`. An optional argument is a parameter with a default of
+  `null`, declared to the base class with `_prot_optionalArguments()`; and a
+  member returns `null` when its method produces no value. The kinds of
+  `object` are subclasses of `FabricObject`, each defining its kind's
+  methods, and all of the one type. A method's name is any text, so most of these members
   have computed names: the method `get length`, which the getter call
   `.length` calls, is `['_model_get length']()`; the method `op []`, which the bracket
   form calls, is `['_model_op []'](key)`, on the types that have it; the

@@ -14,7 +14,7 @@ exit 1
 $ fvi --no-read iota
 --
 stderr:
-fvi: Cannot write a value of type `function` as FVAL1.
+fvi: Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
@@ -28,7 +28,7 @@ exit 1
 $ fvi --no-read --write-format=prefixed '#T@1(iota)'
 --
 stderr:
-fvi: Cannot write a value of type `function` as FVAL1.
+fvi: Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
@@ -42,7 +42,7 @@ exit 1
 $ fvi --no-read --write-format=fvj1 '[iota]'
 --
 stderr:
-fvi: Cannot write a value of type `function` as FVJ1.
+fvi: Cannot write a value of type `object` as FVJ1.
 --
 exit 1
 
@@ -56,7 +56,7 @@ exit 1
 $ fvi --no-read --write-format=json '{ a: iota }'
 --
 stderr:
-fvi: Cannot write a value of type `function` as JSON.
+fvi: Cannot write a value of type `object` as JSON.
 --
 exit 1
 
@@ -70,7 +70,7 @@ exit 1
 $ fvi --no-read 'iota.hash(@fid1)'
 --
 stderr:
-fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
@@ -84,7 +84,7 @@ exit 1
 $ fvi --no-read '#T@1(iota).hash(@fid1)'
 --
 stderr:
-fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 

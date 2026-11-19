@@ -229,7 +229,7 @@ kind of problem it reports:
 
 * **Something done which may not be done.** The message says what cannot be
   done, beginning with "Cannot": ``Cannot use `-` to end a multi-line string
-  with no lines.``, ``Cannot write a value of type `function` as FVAL1.``,
+  with no lines.``, ``Cannot write a value of type `object` as FVAL1.``,
   ``Cannot call a value of type `int`.`` It names the act, and does not
   describe the offending text and leave the reader to work out what is wrong
   with it (not ``A multi-line string with no lines closes with `-`.``).

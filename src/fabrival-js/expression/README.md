@@ -3,8 +3,12 @@
 
 `Expression`: parsing and evaluation of expressions in an `Environment`, an
 immutable set of bindings of variable names to values; and `Vat`, which makes
-the standard global environment (the bindings of the built-in functions) and
-gives the identity-bearing objects made in it their sequence numbers. An
+the standard global environment (the bindings of the built-in objects: the
+function `iota`, and the streams `stdout` and `stderr`, whose ports its
+constructor takes as options) and gives the identity-bearing objects made in
+it their sequence numbers. `evaluate()` requires the expression to produce a
+value; `evaluateOrNone()` returns `null` for an expression which produces
+none, as the top level of a program allows. An
 expression is a variable (an identifier the environment must bind), a literal
 (a value in Flan, which is FVAL1's plus the broad tag forms FVAL1 cannot carry,
 with no format prefix), a construction (a compound literal with expressions,
@@ -18,7 +22,7 @@ argument an expression) plus the forms defined by rewriting into it, which the
 runtime treats exactly so, each as a call of its method: the getter call
 `a.name` is `a."get name"()`; `a[k]` is `a."op []"(k)`, its key read and evaluated as
 the one argument of that method call; and `f(x)` is `f."op ()"(x)`, the method
-a `function` value has. An argument that is anything
+an object which is a function has. An argument that is anything
 but a literal is a `Part` (private) of the `Access`, as an expression in a
 construction is. The literals are read by `LangValueParser` (private), a
 subclass of

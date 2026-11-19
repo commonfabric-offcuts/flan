@@ -16,7 +16,7 @@ their numbers. `.type` yields `@iota`.
 * `.sequence` -- The sequence number, an [`int`](../data-model/int.md): `0`
   or more for an `iota` a program made, counting up in the order they were
   made in the [vat](./README.md#vats), and negative for the `iota` of a
-  built-in function.
+  built-in object.
 
 An `iota` has no `.iota`: it is its own identity.
 

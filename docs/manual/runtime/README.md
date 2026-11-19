@@ -14,10 +14,12 @@ Contents:
 
 * [`globals`](./globals.md): the environment variables, the raw arguments of
   the invocation, and the arguments handed to the evaluation.
-* [`function`](./function.md): the type of a value that can be called, and
-  the built-in functions.
 * [`iota`](./iota.md): the type of the least thing that has identity, and the
   function `iota`, which makes one.
+* [`object`](./object.md): the type of a thing which has an `iota`.
+* [Functions](./function.md): the objects that can be called.
+* [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
+  prints to.
 
 ## Runtime values
 
@@ -67,18 +69,20 @@ one durably, is the business of whatever runs them.
 ## The standard global environment
 
 Every vat has a **standard global environment**: the bindings of the built-in
-functions, each under its name. An evaluating context binds its own names
-over that environment, as `fvi` binds `it` and `globals`. Flan has no way to bind a
-name, so a program cannot replace a binding.
+[objects](./object.md), each under its name. An evaluating context binds its
+own names over that environment, as `fvi` binds `it` and `globals`. Flan has
+no way to bind a name, so a program cannot replace a binding.
 
-The built-in functions, with the sequence numbers of their `iota`s:
+The built-in objects, with the sequence numbers of their `iota`s:
 
-| Name | Sequence number | Page |
-|:--|--:|:--|
-| `iota` | `-1` | [`iota`](./iota.md#the-function-iota) |
+| Name     | Sequence number | What it is                                   |
+|:---------|----------------:|:---------------------------------------------|
+| `iota`   | `-1` | A function: [`iota`](./iota.md#the-function-iota)       |
+| `stdout` | `-2` | A stream: [the standard output](./streams.md)            |
+| `stderr` | `-3` | A stream: [the standard error](./streams.md)             |
 
-The table is added to only at its end, each new function taking the next
-number down, so that a function's number never changes.
+The table is added to only at its end, each new object taking the next
+number down, so that an object's number never changes.
 
 ## Identity-bearing objects
 
@@ -89,14 +93,15 @@ equal only to itself. There are two types of them:
 
 * An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
   number**, an [`int`](../data-model/int.md), which `.sequence` yields.
-* A [`function`](./function.md) has an `iota` of its own, which `.iota`
-  yields, and the function's sequence number is that `iota`'s:
-  `iota.iota.sequence` is `-1`.
+* An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
+  and the object's sequence number is that `iota`'s: `iota.iota.sequence` is
+  `-1`. A [function](./function.md) is an object, and so is a
+  [stream](./streams.md).
 
 Sequence numbers are given out by the vat. Each object a program makes takes
 the next number, counting up from `0`, at the moment it is made; a call of
-the function `iota` is the one operation that makes an object. The built-in
-functions are made with the vat, before any program runs, and their `iota`s
+the function `iota` is the one operation that makes one. The built-in
+objects are made with the vat, before any program runs, and their `iota`s
 have the negative numbers the table above gives. Within a vat, no two `iota`s
 have the same number.
 

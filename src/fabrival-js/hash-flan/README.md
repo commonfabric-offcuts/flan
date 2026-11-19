@@ -2,7 +2,7 @@
 ===============
 
 The `flan` hash algorithm: `Flan`, which hashes any value Flan has, an
-identity-bearing object (an `iota` or a `function`) and a value holding one
+identity-bearing object (an `iota` or an `object`) and a value holding one
 included, where `fid1` hashes only data. It is SHA-256 over the ASCII bytes
 `flan:` followed by the value's `fid1` byte stream extended with an encoding
 of identity, which `@this/hash-fid1`'s `Fid1Stream` produces; the result is a

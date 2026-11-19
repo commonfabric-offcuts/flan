@@ -1,0 +1,188 @@
+#
+# An expression which produces no value, as a call of a method which
+# produces none does. At the top level `fvi` writes nothing for it; anywhere
+# a value is required, it is a runtime error. (The `void` of a literal is
+# syntax for a hole or an absent entry, and is not such an expression.)
+#
+
+series.fval:
+1
+2
+--
+
+#
+# At the top level: nothing is written, in any write format, alone or among
+# results.
+#
+
+$ fvi --no-read 'stdout.printStr("")' | quote
+""
+--
+
+$ fvi --no-read --write-format=json 'stdout.printStr("")' | quote
+""
+--
+
+$ fvi --no-read --write-format=fvj1 'stdout.printStr("")' | quote
+""
+--
+
+$ fvi --no-read --write-format=jsonc:prefixed 'stdout.printStr("")' | quote
+""
+--
+
+$ fvi --no-read --write-format=debug 'stdout.printStr("")' | quote
+""
+--
+
+$ fvi --no-read --write-format=compact '1; stdout.printStr(""); 2; stdout.printStr("")'
+1
+2
+--
+
+$ fvi --write-format=compact 'stdout.printStr("")' < series.fval | quote
+""
+--
+
+$ fvi --no-read --write-format=compact --atomic-writes=off '1; stdout.printStr(""); 2'
+1
+2
+--
+
+#
+# In parentheses, an expression produces what it produces.
+#
+
+$ fvi --no-read --write-format=compact '(stdout.printStr("")); ((stdout.printStr(""))); 3'
+3
+--
+
+#
+# Where a value is required.
+#
+
+$ fvi --no-read 'stdout.printStr("").type'
+--
+stderr:
+fvi: In getter call `.type`: Cannot use an expression which produces no value as the receiver of a getter call.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("").hash(@flan)'
+--
+stderr:
+fvi: In method call `.hash(@flan)`: Cannot use an expression which produces no value as the receiver of a method call.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("")[0]'
+--
+stderr:
+fvi: In bracket form `[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr("")()'
+--
+stderr:
+fvi: In call `()`: Cannot use an expression which produces no value as the receiver of a call.
+--
+exit 1
+
+$ fvi --no-read '(stdout.printStr("")).type'
+--
+stderr:
+fvi: In getter call `.type`: Cannot use an expression which produces no value as the receiver of a getter call.
+--
+exit 1
+
+$ fvi --no-read '[1].hash(stdout.printStr(""))'
+--
+stderr:
+fvi: In method call `.hash(stdout.printStr(""))`: In method argument `stdout.printStr("")`: Cannot use an expression which produces no value as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'iota(stdout.printStr(""))'
+--
+stderr:
+fvi: In call `(stdout.printStr(""))`: In call argument `stdout.printStr("")`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read '[1][stdout.printStr("")]'
+--
+stderr:
+fvi: In bracket form `[stdout.printStr("")]`: In bracket key `stdout.printStr("")`: Cannot use an expression which produces no value as a bracket key.
+--
+exit 1
+
+$ fvi --no-read '[1, stdout.printStr("")]'
+--
+stderr:
+fvi: In array element `stdout.printStr("")`: Cannot use an expression which produces no value as an array element.
+--
+exit 1
+
+$ fvi --no-read '[void * (stdout.printStr(""))]'
+--
+stderr:
+fvi: In hole count `(stdout.printStr(""))`: Cannot use an expression which produces no value as a hole count.
+--
+exit 1
+
+$ fvi --no-read '[...stdout.printStr("")]'
+--
+stderr:
+fvi: In array spread `...stdout.printStr("")`: Cannot use an expression which produces no value as the operand of an array spread.
+--
+exit 1
+
+$ fvi --no-read '{ a: stdout.printStr("") }'
+--
+stderr:
+fvi: In record value `stdout.printStr("")`: Cannot use an expression which produces no value as a record value.
+--
+exit 1
+
+$ fvi --no-read '{ (stdout.printStr("")): 1 }'
+--
+stderr:
+fvi: In record key `(stdout.printStr(""))`: Cannot use an expression which produces no value as a record key.
+--
+exit 1
+
+$ fvi --no-read '{ ...stdout.printStr("") }'
+--
+stderr:
+fvi: In record spread `...stdout.printStr("")`: Cannot use an expression which produces no value as the operand of a record spread.
+--
+exit 1
+
+$ fvi --no-read '#T@1(stdout.printStr(""))'
+--
+stderr:
+fvi: In instance payload `(stdout.printStr(""))`: Cannot use an expression which produces no value as an instance payload.
+--
+exit 1
+
+$ fvi --no-read '#(stdout.printStr(""))(1)'
+--
+stderr:
+fvi: In instance tag `(stdout.printStr(""))`: Cannot use an expression which produces no value as an instance tag.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printValue(...stdout.printStr(""))'
+--
+stderr:
+fvi: In method call `.printValue(...stdout.printStr(""))`: In argument spread `...stdout.printStr("")`: Cannot use an expression which produces no value as the operand of an argument spread.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr(stdout.printStr(""))'
+--
+stderr:
+fvi: In method call `.printStr(stdout.printStr(""))`: In method argument `stdout.printStr("")`: Cannot use an expression which produces no value as a method argument.
+--
+exit 1

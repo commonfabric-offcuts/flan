@@ -98,9 +98,17 @@ export class Spread {
     const name     = `${position} spread`;
 
     try {
-      const value = this.#expression.evaluate(env);
+      // An expression may produce no value; anything else here always
+      // produces one.
+      const expression = /** @type {*} */ (this.#expression);
+      const value      = (typeof expression.evaluateOrNone === 'function')
+        ? expression.evaluateOrNone(env)
+        : expression.evaluate(env);
 
-      if (value.typeName !== type) {
+      if (value === null) {
+        throw FabrivalRuntimeError.noValueFor(
+          `the operand of ${/^a/.test(name) ? 'an' : 'a'} ${name}`);
+      } else if (value.typeName !== type) {
         throw FabrivalRuntimeError.partWrongType(name, type, value.typeName);
       } else if (position === 'argument') {
         Spread.#checkNoHole(name, /** @type {FabricArray} */ (value));

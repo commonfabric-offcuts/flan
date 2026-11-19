@@ -532,6 +532,22 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   type cannot be called: the method `op ()` is not one of its methods,
   reported in words for a call. (The same method call written
   `."op ()"(...)` reports the method entry above instead.)
+* When the receiver is an [`object`](../runtime/object.md), a method it
+  lacks is reported of the object, by its name, and not of its type, since
+  which methods an object has is a matter of the object:
+  `` Cannot get `.<name>` of `<object>`: it has no such getter. ``,
+  `` Cannot call `.<name>()` on `<object>`: it has no such method. ``,
+  `` Cannot index `<object>`: it has no method `op []`. ``, and
+  `` Cannot call `<object>`: it has no method `op ()`. `` (a call of an
+  object which is not a function).
+* `Cannot use an expression which produces no value as <use>.` -- An
+  expression which [produces no value](./README.md#no-value) where a value is
+  required. `<use>` says what the value was for: `the receiver of a getter
+  call` (or of `a method call`, `a bracket form`, `a call`); `a method
+  argument`, `a call argument`, `a bracket key`; `an array element`, `a hole
+  count`, `a record key`, `a record value`, `an instance tag`, `an instance
+  payload`; `the operand of an array spread` (or of `a record spread`, `an
+  argument spread`); and, from the library's `evaluate()`, `a result`.
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry.
@@ -539,7 +555,9 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
   are plain decimal. A getter takes none, so `."get length"(1)` is
-  `` Method `."get length"()` takes 0 arguments; got 1. ``
+  `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
+  optional argument says `takes <least> or <most> arguments`, as
+  `` Method `.printValue()` takes 1 or 2 arguments; got 3. ``
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so
@@ -574,6 +592,17 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `it.f(...[1, void * 3])` reports ``In method call `.f(...[1, void * 3])`: In
   argument spread `...[1, void * 3]`: Argument spread must not have holes;
   index 1 is a hole.``
+* The messages of a [stream](../runtime/streams.md)'s methods:
+  `` Cannot print to `<name>`: this context has no such stream. `` (the
+  evaluating context gave the stream no destination);
+  `Cannot print a string with an unpaired surrogate.` (`printStr`);
+  `` Unknown print option: `<key>`. ``,
+  `` Print option `<key>` must be a value of type `<expected>`; got
+  `<actual>`. ``, `` Unknown print format: `<name>`. ``,
+  `` Unknown print layout: `<name>`. ``, and
+  `` Cannot use the print option `<key>` with the format `<format>`. `` (the
+  options of `printValue`). A value which `printValue`'s format cannot write
+  is that format's encoding error, below, within the method call's context.
 
 ### FVAL1 encoding errors
 
@@ -593,7 +622,7 @@ library](../runtime)'s values are errors this way. The
 * `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
 * `` Cannot write a value of type `<type>` as FVAL1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
-  which is not data: `<type>` is `function` or `iota`.
+  which is not data: `<type>` is `iota` or `object`.
 
 ### FVJ1 encoding errors
 
@@ -666,7 +695,7 @@ has no `In <form>` context:
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
   `hash`, `instance` (the [runtime library](../runtime)'s values
-  included), `function`, and `iota`.
+  included), `iota`, and `object`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`

@@ -1,5 +1,8 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricFunction, FabricIota } from '@this/data-model';
+import {
+  FabricFunction, FabricIota, FabricStream, PrintFormat
+} from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
 import { Expression, Vat } from '@this/expression';
 
 /**
@@ -13,13 +16,15 @@ const evaluate = (vat, text) =>
   Expression.parse(text).evaluate(vat.globalEnvironment);
 
 describe('Vat', () => {
-  test('the standard global environment binds the built-in functions', () => {
+  test('the standard global environment binds the built-in objects', () => {
     const vat = new Vat();
     const env = vat.globalEnvironment;
 
-    expect(Vat.BUILT_IN_NAMES).toStrictEqual(['iota']);
-    expect(env.names).toStrictEqual(['iota']);
+    expect(Vat.BUILT_IN_NAMES).toStrictEqual(['iota', 'stdout', 'stderr']);
+    expect(env.names).toStrictEqual(['iota', 'stderr', 'stdout']);
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
+    expect(env.lookup('stdout')).toBeInstanceOf(FabricStream);
+    expect(env.lookup('stderr')).toBeInstanceOf(FabricStream);
     expect(vat.globalEnvironment).toBe(env);
     expect(Object.isFrozen(vat)).toBe(true);
   });
@@ -31,6 +36,59 @@ describe('Vat', () => {
     expect(func.name).toBe('iota');
     expect(func.arity).toBe(0);
     expect(func.iota.sequence).toBe(-1n);
+  });
+
+  test('the streams are objects numbered -2 and -3', () => {
+    const env    = new Vat().globalEnvironment;
+    const stdout = /** @type {FabricStream} */ (env.lookup('stdout'));
+    const stderr = /** @type {FabricStream} */ (env.lookup('stderr'));
+
+    expect(stdout.typeName).toBe('object');
+    expect(stdout.name).toBe('stdout');
+    expect(stdout.iota.sequence).toBe(-2n);
+    expect(stderr.name).toBe('stderr');
+    expect(stderr.iota.sequence).toBe(-3n);
+    expect(stdout.equals(stderr)).toBe(false);
+    expect(stdout.equals(stdout)).toBe(true);
+  });
+
+  test('a stream prints through the port its vat was given', () => {
+    const calls = [];
+    const port  = (name) => ({
+      printStr:   (text) => calls.push([name, 'str', text]),
+      printValue: (value, format) => calls.push([name, 'value', value, format])
+    });
+    const vat = new Vat({ stdout: port('out'), stderr: port('err') });
+    const env = vat.globalEnvironment;
+    const run = (text) => Expression.parse(text).evaluateOrNone(env);
+
+    expect(run('stdout.printStr("a\\n")')).toBeNull();
+    expect(run('stderr.printStr("b")')).toBeNull();
+    expect(run('stderr.printValue(1, { format: @json })')).toBeNull();
+    expect(calls[0]).toStrictEqual(['out', 'str', 'a\n']);
+    expect(calls[1]).toStrictEqual(['err', 'str', 'b']);
+    expect(calls[2][0]).toBe('err');
+    expect(calls[2][2].value).toBe(1n);
+    expect(calls[2][3]).toBeInstanceOf(PrintFormat);
+    expect(calls[2][3].format).toBe('json');
+    expect(calls).toHaveLength(3);
+  });
+
+  test('a stream the vat was given no port for is bound and cannot be printed to', () => {
+    const vat = new Vat({ stdout: null });
+
+    expect(evaluate(vat, 'stdout.iota.sequence').value).toBe(-2n);
+    expect(() => evaluate(vat, 'stdout.printStr("a")')).toThrow(
+      'In method call `.printStr("a")`: Cannot print to `stdout`: this '
+      + 'context has no such stream.');
+    expect(() => evaluate(vat, 'stderr.printValue(1)')).toThrow(
+      'Cannot print to `stderr`: this context has no such stream.');
+  });
+
+  test('checks its options', () => {
+    expect(() => new Vat(null)).toThrow(FabrivalArgumentError);
+    expect(() => new Vat({ stdin: null })).toThrow(FabrivalArgumentError);
+    expect(() => new Vat({ stdout: {} })).toThrow(FabrivalArgumentError);
   });
 
   test('`makeIota()` counts up from 0', () => {
@@ -79,5 +137,82 @@ describe('Vat', () => {
       .toBe(true);
     expect(evaluate(vat, 'iota()').equals(evaluate(vat, 'iota()')))
       .toBe(false);
+  });
+});
+
+describe('an expression which produces no value', () => {
+  const port = { printStr: () => null, printValue: () => null };
+  const env  = () => new Vat({ stdout: port }).globalEnvironment;
+
+  test('`evaluateOrNone()` yields `null`, and `evaluate()` throws', () => {
+    const expression = Expression.parse('stdout.printStr("a")');
+
+    expect(expression.evaluateOrNone(env())).toBeNull();
+    expect(() => expression.evaluate(env())).toThrow(
+      'Cannot use an expression which produces no value as a result.');
+    expect(Expression.parse('(stdout.printStr("a"))').evaluateOrNone(env()))
+      .toBeNull();
+    expect(Expression.parse('1').evaluateOrNone(env())).not.toBeNull();
+  });
+
+  test.each`
+    text                               | message
+    ${'stdout.printStr("a").type'}     | ${'In getter call `.type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
+    ${'(stdout.printStr("a"))[0]'}     | ${'In bracket form `[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
+    ${'iota(stdout.printStr("a"))'}    | ${'In call `(stdout.printStr("a"))`: In call argument `stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
+    ${'[stdout.printStr("a")]'}        | ${'In array element `stdout.printStr("a")`: Cannot use an expression which produces no value as an array element.'}
+    ${'{ a: stdout.printStr("a") }'}   | ${'In record value `stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
+    ${'[...stdout.printStr("a")]'}     | ${'In array spread `...stdout.printStr("a")`: Cannot use an expression which produces no value as the operand of an array spread.'}
+  `('is an error where a value is required: $text', ({ text, message }) => {
+    expect(() => Expression.parse(text).evaluateOrNone(env()))
+      .toThrow(message);
+  });
+
+  test('a function may produce no value', () => {
+    const quiet = new FabricFunction('quiet', new FabricIota(-9n), 0,
+      () => null);
+
+    expect(quiet.call([])).toBeNull();
+    expect(Expression.parse('quiet()')
+      .evaluateOrNone(env().with('quiet', quiet))).toBeNull();
+  });
+});
+
+describe('a method with an optional argument', () => {
+  const port = { printStr: () => null, printValue: () => null };
+  const run  = (text) => Expression.parse(text)
+    .evaluateOrNone(new Vat({ stdout: port }).globalEnvironment);
+
+  test('takes the required arguments alone, or with the optional one', () => {
+    expect(run('stdout.printValue(1)')).toBeNull();
+    expect(run('stdout.printValue(1, {})')).toBeNull();
+    expect(run('stdout.printValue(...[1, {}])')).toBeNull();
+  });
+
+  test.each`
+    text                               | count
+    ${'stdout.printValue()'}           | ${0}
+    ${'stdout.printValue(1, {}, 3)'}   | ${3}
+    ${'stdout.printValue(...[1, {}, 3, 4])'} | ${4}
+  `('refuses $count arguments', ({ text, count }) => {
+    expect(() => run(text)).toThrow(
+      `Method \`.printValue()\` takes 1 or 2 arguments; got ${count}.`);
+  });
+});
+
+describe('a method an object lacks', () => {
+  const run = (text) =>
+    Expression.parse(text).evaluate(new Vat().globalEnvironment);
+
+  test.each`
+    text               | message
+    ${'stdout.florp'}  | ${'In getter call `.florp`: Cannot get `.florp` of `stdout`: it has no such getter.'}
+    ${'stdout.f(1)'}   | ${'In method call `.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
+    ${'stdout[0]'}     | ${'In bracket form `[0]`: Cannot index `stdout`: it has no method `op []`.'}
+    ${'stdout()'}      | ${'In call `()`: Cannot call `stdout`: it has no method `op ()`.'}
+    ${'iota.sequence'} | ${'In getter call `.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
+    ${'(1)()'}         | ${'In call `()`: Cannot call a value of type `int`.'}
+  `('is reported of the object: $text', ({ text, message }) => {
+    expect(() => run(text)).toThrow(message);
   });
 });

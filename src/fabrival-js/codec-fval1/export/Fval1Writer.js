@@ -5,8 +5,8 @@ import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
 
-/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
 /**
@@ -45,7 +45,7 @@ export class Fval1Writer {
 
   /**
    * @type {boolean} Whether a value FVAL1 has no form for (an `iota` or a
-   * `function`) is written, in a form of the layout's own, or is a runtime
+   * `object`) is written, in a form of the layout's own, or is a runtime
    * error.
    */
   #writesIdentity;
@@ -68,8 +68,8 @@ export class Fval1Writer {
    *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
    *   `TagSyntax`), as itself, and throws a runtime error for any other.
    * @param {boolean} [writesIdentity] Whether to write a value FVAL1 has no
-   *   form for: an `iota` as `#iota(<sequence>)`, and a `function` as
-   *   `#function(<name>)`. Default `false`, FVAL1's, which throws a runtime
+   *   form for: an `iota` as `#iota(<sequence>)`, and an `object` as
+   *   `#object(<name>)`. Default `false`, FVAL1's, which throws a runtime
    *   error for one.
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
@@ -535,17 +535,17 @@ export class Fval1Writer {
         return;
       }
 
-      case 'function': {
-        const name = /** @type {FabricFunction} */ (value).name;
-
-        this.#identity(value, Fval1Writer.#keyText(name), SpanKind.SYMBOL);
-        return;
-      }
-
       case 'iota': {
         const sequence = /** @type {FabricIota} */ (value).sequence;
 
         this.#identity(value, sequence.toString(), SpanKind.INT);
+        return;
+      }
+
+      case 'object': {
+        const name = /** @type {FabricObject} */ (value).name;
+
+        this.#identity(value, Fval1Writer.#keyText(name), SpanKind.SYMBOL);
         return;
       }
     }
@@ -558,9 +558,9 @@ export class Fval1Writer {
    * and the type's name, and in parentheses what tells the value from others
    * of its type.
    *
-   * @param {BaseFabricValue} value The value, an `iota` or a `function`.
+   * @param {BaseFabricValue} value The value, an `iota` or an `object`.
    * @param {string} text The text in the parentheses: an `iota`'s sequence
-   *   number, or a function's name.
+   *   number, or an object's name.
    * @param {SpanKind} kind The span kind of that text.
    * @throws {FabrivalRuntimeError} Thrown if this writer does not write
    *   them.

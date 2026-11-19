@@ -419,7 +419,8 @@ plus the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
 input can. Expressions are evaluated in an environment of variable bindings:
 the [standard global
 environment](../runtime/README.md#the-standard-global-environment), which
-binds the built-in functions, and over it the two variables `fvi` binds. One
+binds the built-in objects (the function `iota` and the streams `stdout` and
+`stderr`), and over it the two variables `fvi` binds. One
 run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
 `fvi` binds:
 
@@ -512,7 +513,9 @@ Each result is written to the output (stdout, unless `--write-to` or
 `--append-to` names a file; see [below](#writing-to-a-file)) in the selected
 output form, followed by a newline. The output is canonical: it does not depend
 on how the input was written, so `fvi` with no expression works as a
-pretty-printer or a normalizer.
+pretty-printer or a normalizer. An expression which
+[produces no value](../flan/README.md#no-value) has no result, and nothing is
+written for it: no line, in any form.
 
 The form is selected with `--write-format=<format>[:<variants>]`:
 
@@ -762,6 +765,36 @@ still bounded as a string is.
 The atomicity concerns errors in making a result's text, not the writing of
 it: a write that fails partway, as when the reader of a pipe goes away or a
 disk fills up, can leave part of a result written under either setting.
+
+### Printing
+
+A program prints with the [streams](../runtime/streams.md) `stdout` and
+`stderr`, which are the standard output and the standard error of the
+process, whatever the output options are: with `--write-to` or `--append-to`,
+the results go to the file and what is printed to `stdout` still goes to the
+standard output.
+
+What is printed and the results come out in the order they are produced,
+under either `--atomic-writes` setting: text printed while an expression is
+evaluated is written before that expression's result, and everything printed
+or written before an error is written before its message. A value printed
+with `printValue` is made whole before any of it is written, whatever
+`--atomic-writes` is.
+
+When the results go to the standard output and are
+[colored](#terminal-output), a value printed to `stdout` with `printValue` is
+colored and laid out as a result is; a string printed with `printStr` never
+is, and neither is anything printed to `stderr`, or to `stdout` when the
+results go to a file. With `--write-format=jsonc:prefixed`, the mode line is
+written before the first thing written to the standard output, printed text
+included.
+
+```
+$ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printValue(it.length)' <<<'[1, 2]'
+before
+[1,2]
+2
+```
 
 ### Terminal output
 

@@ -50,7 +50,7 @@ chapter specifies them. The additions:
   names to values. The context running the evaluation decides what it binds,
   over the [standard global
   environment](../runtime/README.md#the-standard-global-environment), which
-  binds the built-in functions: `fvi` binds `it` to the value read and
+  binds the built-in objects: `fvi` binds `it` to the value read and
   `globals` to what the host provides.
 * **Parentheses.** `(` expression `)` is an expression, which a getter call
   or any of the other forms may follow: `(1).type`, `(it["a"]).length`.
@@ -63,7 +63,8 @@ chapter specifies them. The additions:
   and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
   the method so named (see
   [core syntax and transformations](#core-syntax-and-transformations)). A
-  [function](../runtime/function.md) is what has the method `op ()`.
+  [function](../runtime/function.md) is an object which has the method
+  `op ()`.
 * **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
@@ -324,8 +325,9 @@ receiver.
   calls the receiver, as the method `op ()` does, so `iota()` and
   `iota."op ()"()` are the same method call. The arguments are a method's:
   zero or more, each an expression or an argument spread, with no trailing
-  comma. A [function](../runtime/function.md) is what has the method
-  `op ()`, and calling a value of any other type is a runtime error. A call
+  comma. An [`object`](../runtime/object.md) can be called exactly when it
+  has the method `op ()`, and a [function](../runtime/function.md) is such
+  an object; calling anything else is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
   `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In an
   [expression list](#expression-lists), a `(` at the start of a line begins a
@@ -546,10 +548,13 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
   `int`, and so on. So any result can be the receiver of another:
   `it.tag.type` on an instance yields `@symbol`, and `it.blob.length`
-  on a hash yields the payload length in bytes.
-* Which methods a value has depends only on its type. For example,
-  `.length` applies to every array, string, and `blob`, and to nothing else,
-  and `.displayWidth` applies only to strings.
+  on a hash yields the payload length in bytes. (A method may instead produce
+  [no value](#no-value).)
+* Which methods a value has depends only on its type, except for a value of
+  type [`object`](../runtime/object.md), where it depends on the object. For
+  example, `.length` applies to every array, string, and `blob`, and to
+  nothing else, and `.displayWidth` applies only to strings; `()` applies to
+  the objects which are functions.
 * A method call's or a call's arguments (each argument spread's expression
   among them) and a bracket form's key are evaluated after the receiver,
   left to right as written, each once, in the environment the whole
@@ -565,9 +570,39 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   yields a value, and so does each of the other forms, being a method call.
   The methods Flan defines, and what each accepts, are listed on the type
   pages, and the ones every type has, `.type` and `.hash()`, among the
-  [universal methods](../data-model/README.md#universal-methods).
+  [universal methods](../data-model/README.md#universal-methods). A method
+  may take optional arguments after its required ones, as a stream's
+  `printValue` does; its page says so.
 * In an expression list, the expressions are evaluated in order, each in the
-  same environment, and each yields its own result.
+  same environment, and each yields its own result, or none.
+
+### No value
+
+A method, and so a call of a function, may **produce no value**: it is
+applied for what it does, as a [stream](../runtime/streams.md)'s `printStr`
+is applied for what it prints. An expression whose last getter call, method
+call, bracket form, or call produces no value produces none itself, and so
+does that expression in parentheses.
+
+* At the top level, an expression which produces no value yields no result:
+  a context which writes each result, as `fvi` does, writes nothing for it.
+* Anywhere a value is required, an expression which produces no value is a
+  runtime error: as the receiver of a getter call, a method call, a bracket
+  form, or a call; as an argument or a bracket key; as an array element, a
+  hole count, a record key or value, or an instance's tag or payload; and as
+  the operand of a spread entry or an argument spread. It does not make a
+  hole or an absent entry: those are what the `void` of a literal means, and
+  `void` is syntax, not an expression.
+
+```
+$ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
+a
+1
+b
+
+$ fvi --no-read '[1, stdout.printStr("")]'
+fvi: In array element `stdout.printStr("")`: Cannot use an expression which produces no value as an array element.
+```
 
 ## Errors
 
@@ -587,6 +622,8 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * A getter call whose getter the value's type does not have.
 * A call of a value which is not a function, or of a function with the wrong
   number of arguments, or with arguments which are not what it accepts.
+* An expression which [produces no value](#no-value), where a value is
+  required.
 * A method call's or a call's argument, or a bracket form's key, whose own
   evaluation fails, and an argument spread whose result is not an
   `array`, has a hole, or whose own evaluation fails. The error names the

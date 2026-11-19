@@ -1,0 +1,24 @@
+#
+# Programs for checking the change that makes a function a value of type
+# `object`, adds the built-in objects `stdout` and `stderr` with their
+# methods `printStr` and `printValue`, and lets a method produce no value.
+# The expected differences are in `objects.txt` beside this file. The first
+# is a control; then the function `iota` as an object (its type, its `debug`
+# form by way of a getter it lacks, and a method it lacks); then the streams
+# (bound, printing, and an expression which produces no value where one is
+# required).
+#
+
+[it, it.type]
+
+[it.type, iota.type]
+
+iota.florp
+
+iota.florp(it)
+
+stdout.type
+
+stdout.printValue(it, { layout: @compact })
+
+[it, stdout.printStr("")]
