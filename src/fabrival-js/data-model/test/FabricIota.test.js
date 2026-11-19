@@ -1,5 +1,5 @@
 import {
-  FabricInt, FabricIota, FabricNull, FabricString, FabricSymbol
+  FabricInt, FabricIota, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
@@ -19,11 +19,11 @@ describe('FabricIota', () => {
     const named = new FabricIota(-2n, 'stdout');
 
     expect(plain.name).toBeNull();
-    expect(plain['_model_get name']()).toBe(FabricNull.INSTANCE);
+    expect(plain['_model_get name']()).toBeNull();
     expect(new FabricIota(7n, null).name).toBeNull();
     expect(named.name).toBe('stdout');
-    expect(named['_model_get name']().equals(new FabricString('stdout')))
-      .toBe(true);
+    expect(named['_model_get name']())
+      .toStrictEqual(new FabricString('stdout'));
     expect(named.sequence).toBe(-2n);
     expect(new FabricIota(1n, '').name).toBe('');
   });

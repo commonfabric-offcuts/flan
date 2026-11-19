@@ -23,14 +23,16 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
   or more for an `iota` a program made, counting up in the order they were
   made in the [vat](./README.md#vats), and negative for the `iota` of a
   built-in object.
-* `.name` -- The name, a [`string`](../data-model/string.md), or `null` if
-  the `iota` has none.
+* `.name` -- The name, a [`string`](../data-model/string.md). For an `iota`
+  which has none, it [produces no value](../flan/README.md#no-value).
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
 "stdout"
 "iota"
-null
+
+$ fvi --no-read '[iota().name]'
+fvi: In array element `iota().name`: Cannot use an expression which produces no value as an array element.
 ```
 
 An `iota` has no `.iota`: it is its own identity.

@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInt } from '#x/FabricInt';
-import { FabricNull } from '#x/FabricNull';
 import { FabricString } from '#x/FabricString';
 
 /**
@@ -66,13 +65,11 @@ export class FabricIota extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricString|FabricNull} The model method `get name`: the
-   * name, or `null` if there is none.
+   * @returns {?FabricString} The model method `get name`: the name, or
+   * `null`, which is to say no value, if there is none.
    */
   ['_model_get name']() {
-    return (this.#name === null)
-      ? FabricNull.INSTANCE
-      : new FabricString(this.#name);
+    return (this.#name === null) ? null : new FabricString(this.#name);
   }
 
   /** @returns {FabricInt} The model method `get sequence`: the number. */

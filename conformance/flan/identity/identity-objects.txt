@@ -23,26 +23,37 @@ $ fvi --no-read --write-format=compact \
 
 #
 # The name is the `iota`'s: each built-in object's `iota` has one, and an
-# `iota` that a call makes has none, which `.name` yields as `null`. A name
-# says what an `iota` is of and is no part of its identity: the sequence
+# `iota` that a call makes has none, for which `.name` produces no value. A
+# name says what an `iota` is of and is no part of its identity: the sequence
 # number is as it would be, and the count is not affected.
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.iota.name; stderr.iota.name; iota().name; iota().name.type; [iota().name, iota().sequence]'
+  'stdout.iota.name; stderr.iota.name; iota().name; iota().sequence'
 "stdout"
 "stderr"
-null
-@null
-[null,3]
+1
 --
 
 $ fvi --no-read --write-format=compact \
   'iota.iota."get name"(); iota()."get name"(); iota.iota.name.length'
 "iota"
-null
 4
 --
+
+$ fvi --no-read 'iota().name.type'
+--
+stderr:
+fvi: In getter call `.type`: Cannot use an expression which produces no value as the receiver of a getter call.
+--
+exit 1
+
+$ fvi --no-read '[iota().name]'
+--
+stderr:
+fvi: In array element `iota().name`: Cannot use an expression which produces no value as an array element.
+--
+exit 1
 
 #
 # An `iota`: its type and its sequence number. The count goes on from one

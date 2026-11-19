@@ -236,7 +236,7 @@ describe('a method an object lacks', () => {
     const vat = new Vat();
 
     expect(vat.makeIota().name).toBeNull();
-    expect(Expression.parse('iota().name').evaluate(vat.globalEnvironment)
-      .typeName).toBe('null');
+    expect(Expression.parse('iota().name')
+      .evaluateElseNull(vat.globalEnvironment)).toBeNull();
   });
 });
