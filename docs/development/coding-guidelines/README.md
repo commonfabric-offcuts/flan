@@ -216,12 +216,14 @@ defaulting to the JSON or JavaScript answer.
   operator has a precedence with another by how the parser is written: a new
   binary operator is added to the parser's list of them, and an expression
   which mixes it with another is the syntax error it should be until a rule
-  for the pair is decided and stated in the manual. Operators with a
-  long-settled order among themselves take it by such a rule (the additive,
-  multiplicative, and exponentiation operators; boolean "and" and "or");
-  the `void` wrangler `??` has no precedence with any other. The manual's
-  error catalog lists the mixed-operators message only once some text can
-  have it.
+  for the pair is decided and stated in the manual. Operators come in
+  clusters: within a cluster they have precedence relationships, as
+  operators with a long-settled order among themselves do (the additive,
+  multiplicative, and exponentiation operators; boolean "and" and "or"),
+  and operators of different clusters are not mixed without parentheses.
+  The `void` wrangler `??` is a cluster by itself. The manual's error
+  catalog lists the mixed-operators message only once some text can have
+  it.
 * **Line breaks.** The manual's rule for a
   [line break](../../manual/formats/fval1/README.md#tokens-whitespace-and-comments)
   (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project
