@@ -27,17 +27,24 @@ object naming one key twice, and every reserved-form violation listed below.
 
 The JSON value becomes a `FabricValue` by this mapping:
 
-| JSON | `FabricValue` |
-|------|---------------|
-| `null`, `true`, `false` | `null`, `boolean` |
-| A number | `float`. JSON has one kind of number, and it is this one; `fvj1:42` reads as the float `42.`. |
-| A string | `string` |
-| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a positive integer written in digits alone: a count is checked as written, so zero, a negative count, and a count with a fraction or an exponent (`2.0`, `2e0`) are syntax errors. Adjacent runs merge. |
-| An object with no key beginning with `/` | `record`, with the keys as written. |
-| `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
-| `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |
-| `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding value, from its state; see the next table. |
-| `{"/<Tag>":<state>}`, any other type tag | `instance` with that tag and the state, read normally, as its payload. |
+* `null`, `true`, `false`: `null`, `boolean`.
+* A number: `float`. JSON has one kind of number, and it is this one; `fvj1:42`
+  reads as the float `42.`.
+* A string: `string`.
+* An array: `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a
+  positive integer written in digits alone: a count is checked as written, so
+  zero, a negative count, and a count with a fraction or an exponent (`2.0`,
+  `2e0`) are syntax errors. Adjacent runs merge.
+* An object with no key beginning with `/`: `record`, with the keys as written.
+* `{"/object":<object>}`: `record`, with the inner object's keys taken literally
+  (even ones beginning with `/`) and its values read normally.
+* `{"/quote":<value>}`: The value read literally: objects become records with
+  their keys as written, arrays become arrays, and nothing is a tagged form or a
+  hole marker.
+* `{"/<Tag>":<state>}`, `<Tag>` a standard type: The corresponding value, from
+  its state; see the list after this one.
+* `{"/<Tag>":<state>}`, any other type tag: `instance` with that tag and the
+  state, read normally, as its payload.
 
 The key of a tagged form is a [type tag](../data-model/README.md#tags) with `/`
 in front, in the syntax every interchange format shares: zero or more prefixes,
@@ -81,17 +88,30 @@ units](../data-model/quant.md#overview-and-semantics). The other two are the
 [standard instance tags](../data-model/standard-instance-tags.md), which read
 as an instance under the tag, its payload made from the state:
 
-| Tag | State | `FabricValue` |
-|-----|-------|---------------|
-| `Undefined@1` | `null`, and nothing else | `undefined` |
-| `Symbol@1` | a string | `symbol` |
-| `SpecialNumber@1` | one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"` | `float` |
-| `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `int` |
-| `Bytes@1` | base64url, possibly empty | `blob` |
-| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
-| `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | `quant` of the unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay` respectively, with the `int` as its value |
-| `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":{"/Bytes@1":<base64url>},"privateKey":{"/Bytes@1":<base64url>}}` | `instance` under the tag, with the state, read as any instance's, as its payload: a record of `algorithm` as a `string` and `publicKey` and `privateKey` as `blob`s |
-| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"message"` only then and optionally, each a string; the vocabularies are those of the [standard instance tag](../data-model/standard-instance-tags.md#unavailable1) | `instance` under the tag, with the state, read as any instance's, as its payload: a record of `string`s |
+* `Undefined@1`: The state is `null`, and nothing else. Read as `undefined`.
+* `Symbol@1`: The state is a string. Read as `symbol`.
+* `SpecialNumber@1`: The state is one of `"-0"`, `"NaN"`, `"+Infinity"`,
+  `"-Infinity"`. Read as `float`.
+* `BigInt@1`: The state is base64url of the minimal two's-complement big-endian
+  bytes. Read as `int`.
+* `Bytes@1`: The state is base64url, possibly empty. Read as `blob`.
+* `Hash@1`: The state is `{"tag":<string>,"hash":<base64url>}`, the tag in the
+  [tag syntax](../data-model/README.md#tags) and the hash possibly empty. Read
+  as `hash`.
+* `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1`: The state is
+  as `BigInt@1`. Read as `quant` of the unit `epochNsec`, `epochDay`,
+  `durationNsec`, or `durationDay` respectively, with the `int` as its value.
+* `KeyPair@1`: The state is `{"algorithm":<non-empty
+  string>,"publicKey":{"/Bytes@1":<base64url>},"privateKey":{"/Bytes@1":<base64url>}}`.
+  Read as `instance` under the tag, with the state, read as any instance's, as
+  its payload: a record of `algorithm` as a `string` and `publicKey` and
+  `privateKey` as `blob`s.
+* `Unavailable@1`: The state is `{"reason":<string>}`, with `"errorKind"`
+  exactly when the reason is `"error"` and `"message"` only then and optionally,
+  each a string; the vocabularies are those of the [standard instance
+  tag](../data-model/standard-instance-tags.md#unavailable1). Read as `instance`
+  under the tag, with the state, read as any instance's, as its payload: a
+  record of `string`s.
 
 The state of a standard type is no level of
 [nesting](../limits.md#nesting-depth), and neither is the value read from
@@ -172,24 +192,31 @@ then JSON with no whitespace, by this mapping. The choice between `/quote` and
 `/object` for a record with a key beginning with `/` is the one section 6 of
 that specification requires, not a preference.
 
-| `FabricValue` | JSON |
-|---------------|------|
-| `null`, `boolean` | `null`, `true`, `false` |
-| `string` | a JSON string; see below for the escaping |
-| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](../data-model/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
-| `float`, otherwise | `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or `"-Infinity"` |
-| `int` | `{"/BigInt@1":<base64url>}`, unpadded |
-| `undefined` | `{"/Undefined@1":null}` |
-| `symbol` | `{"/Symbol@1":<string>}` |
-| `blob` | `{"/Bytes@1":<base64url>}` |
-| `hash` | `{"/Hash@1":{"hash":<base64url>,"tag":<string>}}` |
-| `array` | a JSON array, each run of holes as one `{"/hole":<n>}` |
-| `record`, no key beginning with `/` | a JSON object |
-| `record`, some key beginning with `/`, and every value in it (recursively) a `null`, boolean, string, finite non-negative-zero float, record, or hole-free array | `{"/quote":<the record as plain JSON>}` |
-| `record`, some key beginning with `/`, otherwise | `{"/object":<the record as a JSON object, values written normally>}` |
-| `quant` of unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay`, with an `int` value | `{"/EpochNsec@1":<base64url>}` and so on, the unit's tag and the `int` value's integer state, unpadded |
-| `instance` under `KeyPair@1` or `Unavailable@1` | `{"/<tag>":<payload>}`, as for any other instance, so that each `blob` is a `Bytes@1` |
-| any other `instance` | `{"/<tag>":<payload>}` |
+* `null`, `boolean`: `null`, `true`, `false`.
+* `string`: a JSON string; see below for the escaping.
+* `float`, finite and not negative zero: a JSON number, in the same shortest
+  round-trip digits as [FVAL](../data-model/float.md) writes, without that
+  syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`.
+* `float`, otherwise: `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or
+  `"-Infinity"`.
+* `int`: `{"/BigInt@1":<base64url>}`, unpadded.
+* `undefined`: `{"/Undefined@1":null}`.
+* `symbol`: `{"/Symbol@1":<string>}`.
+* `blob`: `{"/Bytes@1":<base64url>}`.
+* `hash`: `{"/Hash@1":{"hash":<base64url>,"tag":<string>}}`.
+* `array`: a JSON array, each run of holes as one `{"/hole":<n>}`.
+* `record`, no key beginning with `/`: a JSON object.
+* `record`, some key beginning with `/`, and every value in it (recursively) a
+  `null`, boolean, string, finite non-negative-zero float, record, or hole-free
+  array: `{"/quote":<the record as plain JSON>}`.
+* `record`, some key beginning with `/`, otherwise: `{"/object":<the record as a
+  JSON object, values written normally>}`.
+* `quant` of unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay`,
+  with an `int` value: `{"/EpochNsec@1":<base64url>}` and so on, the unit's tag
+  and the `int` value's integer state, unpadded.
+* `instance` under `KeyPair@1` or `Unavailable@1`: `{"/<tag>":<payload>}`, as
+  for any other instance, so that each `blob` is a `Bytes@1`.
+* any other `instance`: `{"/<tag>":<payload>}`.
 
 Object keys are written in code point order, which is UTF-8 byte order. In a
 JSON string, `"` and `\` are escaped as `\"` and `\\`; the control characters
@@ -199,7 +226,7 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 U+2028, as itself.
 
 An instance can be written only if its tag is a type tag by the rule above and
-is not one of the ten standard types in the second table that stand for another
+is not one of the ten standard types in the second list that stand for another
 type, a hash only if its algorithm tag is in the tag syntax, and a `quant` only
 if its unit is one of the [standard quant
 units](../data-model/quant.md#overview-and-semantics) and its value is an

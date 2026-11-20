@@ -108,6 +108,14 @@ of its own.
   also reads as a condition.
 * Markdown, wrapped at 80 columns, with `*` for bullets, `_underscores_` for
   italics, and backticks for paths and code.
+* Lists, not tables, for definitions. The values of an option, the keys of
+  a record, the kinds or fields of a thing, and anything else that is a name
+  and what it means are written as a bulleted list, each item the name, in
+  backticks where it is code, then `:` and the description. A table is for
+  short values in columns that are compared with one another, such as figures
+  or the members of a small set with their numbers. A table cell is on one
+  line and never continues onto another row, and a table whose cells need
+  sentences is a list.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs: see "Command examples" in
   [building](./building.md#command-examples).

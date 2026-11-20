@@ -37,14 +37,12 @@ color modes, and the derivation of one color from another on this page are
 with or without the `fval1:` prefix). Every key is optional, and with no
 `--tty` at all every option has its default:
 
-| Key                | Value                                    | Default  |
-|--------------------|------------------------------------------|----------|
-| `color`            | `@auto`, `@none`, or a depth: `@ansi16`, | `@auto`  |
-|                    | `@xterm256`, or `@rgb`.                  |          |
-| `colorMode`        | `@auto`, `@light`, or `@dark`.           | `@auto`  |
-| `paletteOverrides` | A palette record or a per-mode record.   | None.    |
-| `width`            | `@auto`, `@none`, or an `int`, a number  | `@auto`  |
-|                    | of columns from 50 through 10000.        |          |
+* `color`: `@auto`, `@none`, or a depth: `@ansi16`, `@xterm256`, or `@rgb`.
+  Default: `@auto`.
+* `colorMode`: `@auto`, `@light`, or `@dark`. Default: `@auto`.
+* `paletteOverrides`: A palette record or a per-mode record. Default: none.
+* `width`: `@auto`, `@none`, or an `int`, a number of columns from 50 through
+  10000. Default: `@auto`.
 
 The sections below define each: [`color`](#color-and-depth),
 [`colorMode`](#the-color-mode-and-the-default-palettes),
@@ -162,14 +160,11 @@ written, and there can be no [border](#the-border).
 
 The `color` option says whether the results are colored, and at what depth:
 
-| `color`        | Meaning                                                    |
-|----------------|------------------------------------------------------------|
-| `@auto`        | Colored when the output is a terminal, `TERM` is not       |
-|                | `dumb`, and `NO_COLOR` is unset or empty, at the detected  |
-|                | depth. The default.                                        |
-| `@none`        | Never colored.                                             |
-| A depth        | Always colored, at that depth, even when the output is not |
-|                | a terminal.                                                |
+* `@auto`: Colored when the output is a terminal, `TERM` is not `dumb`, and
+  `NO_COLOR` is unset or empty, at the detected depth. The default.
+* `@none`: Never colored.
+* A depth: Always colored, at that depth, even when the output is not a
+  terminal.
 
 A depth is `@ansi16` (the sixteen standard colors), `@xterm256` (the 256-color
 palette xterm defined), or `@rgb` (24-bit color). The detected depth is `rgb`
@@ -188,45 +183,43 @@ $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
 
 The output is a sequence of spans, each of one kind:
 
-| Kind          | Text                                                         |
-|---------------|--------------------------------------------------------------|
-| `punctuation` | A separator: a comma, a colon (that of a hash or quant value |
-|               | among them), or the `*` of a `void * <N>` hole run; in FVJ1, |
-|               | a comma or a colon.                                          |
-| `delimiter`   | A bracket or brace (the brackets of a blob, hash, or quant   |
-|               | value among them), or the parentheses around the payload of  |
-|               | an instance; in FVJ1, a bracket or brace.                    |
-| `key`         | A record key, quoted or not; in FVJ1, an object key.         |
-| `string`      | A string, quotes included. Each line of a multi-line string  |
-|               | is a span of its own, after its indentation.                 |
-| `int`         | An `int`, including the count of a `void * <N>` hole run and |
-|               | the value of a quant.                                        |
-| `float`       | A float, including the value of a quant; in FVJ1, a JSON     |
-|               | number or a special-number state.                            |
-| `boolean`     | `true` and `false`; in FVJ1, the same.                       |
-| `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
-| `keyword`     | A keyword of FVAL: `void`; the `#` and base that begin a     |
-|               | blob or hash value, `#0x` and `#base64`; and the `#quant`    |
-|               | that begins a quant value. More will come.                   |
-| `type`        | An instance's `#` and tag, a hash algorithm tag, and a       |
-|               | quant's unit; in FVJ1, a tag or escape key such as           |
-|               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
-| `blob`        | The hex of a blob, a hash's base64url; in FVJ1, a            |
-|               | base64url state string.                                      |
-| `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
-| `whitespace`  | Internal whitespace: the spaces inside forms and between     |
-|               | tokens, and newlines, each newline a span of its own.        |
-| `indent`      | The leading whitespace of a line in indented output.         |
-| `rightMargin` | The spaces from the last character of a line through the     |
-|               | output width. No value has these: they are added when the    |
-|               | palette gives this kind a background, and only then.         |
-| `border`      | The spaces of a one-space border around the whole rendering. |
-|               | No value has these: they are drawn when the palette names    |
-|               | this kind, and only then.                                    |
-| `prefix`      | FVJ1's `fvj1:`, and FVAL's `fval1:` when a format writes it. |
-| `continuation`| The `\\` which ends a piece of a wrapped line that goes on   |
-|               | on the next. No value has these: they are written when       |
-|               | output is wrapped, and only then.                            |
+* `punctuation`: A separator: a comma, a colon (that of a hash or quant value
+  among them), or the `*` of a `void * <N>` hole run; in FVJ1, a comma or a
+  colon.
+* `delimiter`: A bracket or brace (the brackets of a blob, hash, or quant value
+  among them), or the parentheses around the payload of an instance; in FVJ1, a
+  bracket or brace.
+* `key`: A record key, quoted or not; in FVJ1, an object key.
+* `string`: A string, quotes included. Each line of a multi-line string is a
+  span of its own, after its indentation.
+* `int`: An `int`, including the count of a `void * <N>` hole run and the value
+  of a quant.
+* `float`: A float, including the value of a quant; in FVJ1, a JSON number or a
+  special-number state.
+* `boolean`: `true` and `false`; in FVJ1, the same.
+* `null`: `null` and `undefined`; in FVJ1, `null`.
+* `keyword`: A keyword of FVAL: `void`; the `#` and base that begin a blob or
+  hash value, `#0x` and `#base64`; and the `#quant` that begins a quant value.
+  More will come.
+* `type`: An instance's `#` and tag, a hash algorithm tag, and a quant's unit;
+  in FVJ1, a tag or escape key such as `"/Bytes@1"` or `"/hole"`, and a hash's
+  `tag` state.
+* `blob`: The hex of a blob, a hash's base64url; in FVJ1, a base64url state
+  string.
+* `symbol`: A symbol, `@` included; in FVJ1, a symbol's state.
+* `whitespace`: Internal whitespace: the spaces inside forms and between tokens,
+  and newlines, each newline a span of its own.
+* `indent`: The leading whitespace of a line in indented output.
+* `rightMargin`: The spaces from the last character of a line through the output
+  width. No value has these: they are added when the palette gives this kind a
+  background, and only then.
+* `border`: The spaces of a one-space border around the whole rendering. No
+  value has these: they are drawn when the palette names this kind, and only
+  then.
+* `prefix`: FVJ1's `fvj1:`, and FVAL's `fval1:` when a format writes it.
+* `continuation`: The `\\` which ends a piece of a wrapped line that goes on on
+  the next. No value has these: they are written when output is wrapped, and
+  only then.
 
 The [`debug` form](../formats/debug.md) is laid out as FVAL is, so its spans are
 FVAL's: a tag FVAL1 cannot carry, quoted or not, is a `type` span like any other

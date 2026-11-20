@@ -708,11 +708,10 @@ $ cat out.txt
 
 `--incremental-writes=<mode>` specifies how each result's text is written:
 
-| `<mode>` | Meaning                                                           |
-|----------|-------------------------------------------------------------------|
-| `on`     | Incremental: the result's text is written as it is made.          |
-| `off`    | Whole: the result's whole text is made, and then written.         |
-| `auto`   | `on` when the output is treated as a terminal, and `off` otherwise. Default. |
+* `on`: Incremental: the result's text is written as it is made.
+* `off`: Whole: the result's whole text is made, and then written.
+* `auto`: `on` when the output is treated as a terminal, and `off` otherwise.
+  Default.
 
 `auto` goes by [whether the output is treated as a
 terminal](./fvi-tty.md#whether-the-output-is-a-terminal), which is one
@@ -827,12 +826,10 @@ fvi <version>
 `fvi` reports every error on stderr, and its exit status indicates what kind
 it was:
 
-| Status | Meaning                                                           |
-|--------|-------------------------------------------------------------------|
-| `0`    | Success: every value was read and every result written.           |
-| `1`    | A value error: something about the input, or about evaluating the |
-|        | expression against a value.                                       |
-| `2`    | A usage error: something about the command line.                  |
+* `0`: Success: every value was read and every result written.
+* `1`: A value error: something about the input, or about evaluating the
+  expression against a value.
+* `2`: A usage error: something about the command line.
 
 A value error (status `1`) is any of:
 

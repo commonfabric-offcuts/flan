@@ -44,12 +44,16 @@ the `npm` trees from scratch.
 scopes that `scripts/dev-build` and `scripts/dev-conformance` take, as
 options, and with none, act on every scope:
 
-| Scope | System tools | Project-local items |
-|-------|--------------|---------------------|
-| `--js` | Node and `npm` | the `npm` trees (test tooling, library, linter, typechecker); Playwright's Chromium |
-| `--sea` | those of `--js` | those of `--js`; the Node for the standalone build |
-| `--rust` | the `rustup`-managed Rust toolchain, and no Homebrew `rust` formula | the Rust workspace's crates |
-| `--wasm` | those of `--rust`; the `wasm32-wasip2` target, `wasm-tools`, and `wasmtime` | those of `--rust` |
+* `--js`: The system tools are Node and `npm`. The project-local items are the
+  `npm` trees (test tooling, library, linter, typechecker); Playwright's
+  Chromium.
+* `--sea`: The system tools are those of `--js`. The project-local items are
+  those of `--js`; the Node for the standalone build.
+* `--rust`: The system tools are the `rustup`-managed Rust toolchain, and no
+  Homebrew `rust` formula. The project-local items are the Rust workspace's
+  crates.
+* `--wasm`: The system tools are those of `--rust`; the `wasm32-wasip2` target,
+  `wasm-tools`, and `wasmtime`. The project-local items are those of `--rust`.
 
 `scripts/lib/dev-common.sh` defines the scopes and the checks, and each
 script states exactly what it needs of them:

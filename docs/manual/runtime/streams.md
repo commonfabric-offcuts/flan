@@ -65,12 +65,16 @@ to the standard error
 The options of `printValue` are a [`record`](../data-model/record.md) with
 any of these keys, and of the [style options](#the-style-options):
 
-| Key        | Value                                                  | With no such key |
-|:-----------|:-------------------------------------------------------|:-----------------|
-| `format`   | A symbol: `@fval1`, `@fvj1`, `@json`, `@jsonc`, or `@debug` | `@debug`    |
-| `layout`   | A symbol: `@compact` or `@simpleIndented`              | `@simpleIndented` |
-| `prefixed` | A boolean: whether to write the format's prefix        | `false`          |
-| `incrementalWrites` | A boolean: whether to write the text as it is made | `false`     |
+* `format`: A symbol: `@fval1`, `@fvj1`, `@json`, `@jsonc`, or `@debug`. With no
+  such key: `@debug`.
+* `layout`: A symbol: `@compact` or `@simpleIndented`. With no such key:
+  `@simpleIndented`.
+* `prefixed`: A boolean: whether to write the format's prefix. With no such key:
+  `false`.
+* `incrementalWrites`: A boolean: whether to write the text as it is made. With
+  no such key: `false`.
+
+In detail:
 
 * **`format`** names the format: [FVAL1](../formats/fval1/README.md),
   [FVJ1](../formats/fvj1.md), [JSON](../formats/json.md), JSON with comments,
@@ -149,10 +153,11 @@ default palette; and no color is worked out from another.
 
 The style options are two more keys of the options record:
 
-| Key       | Value                                                     | With no such key |
-|:----------|:----------------------------------------------------------|:-----------------|
-| `palette` | A record: the palette                                     | (None: plain)    |
-| `width`   | An `int`, 50 through 10000; or the symbol `@none`         | `@none`          |
+* `palette`: A record: the palette. With no such key, the output is plain.
+* `width`: An `int`, 50 through 10000; or the symbol `@none`. With no such key:
+  `@none`.
+
+In detail:
 
 * **`palette`** is what turns styling on, and is the palette the value is
   styled by: a
@@ -244,9 +249,9 @@ value is printed.
 The options of `printStr` are a [`record`](../data-model/record.md) with one
 key, or none:
 
-| Key     | Value                                                | With no such key |
-|:--------|:-----------------------------------------------------|:-----------------|
-| `style` | A record: the style                                  | (None: plain)    |
+* `style`: A record: the style. With no such key, the output is plain.
+
+In detail:
 
 * **`style`** is a style record, as an entry of a
   [palette](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes) is:

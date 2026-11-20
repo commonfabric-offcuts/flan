@@ -17,63 +17,106 @@ and points to where it is defined or where it comes from.
 
 ### Identifiers and tags
 
-| Limit | Defined in |
-|-------|------------|
-| An identifier is 1 to 100 characters: an ASCII letter or `_`, then ASCII letters, digits, and `_`. | [Identifiers](./data-model/README.md#identifiers) |
-| A tag has at most 10 components, the prefixes and the name counted together. | [Tags](./data-model/README.md#tags) |
-| Each component of a tag is at most 100 characters, the identifier limit. | [Tags](./data-model/README.md#tags) |
-| A version is a whole number of at least 1, in minimal form, of at most 10 digits. | [Minimal whole numbers](./data-model/README.md#minimal-whole-numbers), [Tags](./data-model/README.md#tags) |
-| A tag with a prefix has a version; an instance's tag (a type tag) always does. | [Tags](./data-model/README.md#tags) |
-| An unquoted symbol is at most 10 identifiers and a version, under the tag limits. | [`symbol`](./data-model/symbol.md#fval1-syntax), [Tags](./data-model/README.md#tags) |
-| An unquoted record key is in the tag syntax, under its limits, or is a minimal whole number of any length. | [`record`](./data-model/record.md#fval1-syntax) |
-| FVAL1 and FVJ1 carry an instance only with a type tag, and a hash only with a tag in the tag syntax. | [Tags in interchange](./data-model/README.md#tags-in-interchange) |
+* An identifier is 1 to 100 characters: an ASCII letter or `_`, then ASCII
+  letters, digits, and `_`. Defined in:
+  [Identifiers](./data-model/README.md#identifiers).
+* A tag has at most 10 components, the prefixes and the name counted together.
+  Defined in: [Tags](./data-model/README.md#tags).
+* Each component of a tag is at most 100 characters, the identifier limit.
+  Defined in: [Tags](./data-model/README.md#tags).
+* A version is a whole number of at least 1, in minimal form, of at most 10
+  digits. Defined in: [Minimal whole
+  numbers](./data-model/README.md#minimal-whole-numbers),
+  [Tags](./data-model/README.md#tags).
+* A tag with a prefix has a version; an instance's tag (a type tag) always does.
+  Defined in: [Tags](./data-model/README.md#tags).
+* An unquoted symbol is at most 10 identifiers and a version, under the tag
+  limits. Defined in: [`symbol`](./data-model/symbol.md#fval1-syntax),
+  [Tags](./data-model/README.md#tags).
+* An unquoted record key is in the tag syntax, under its limits, or is a minimal
+  whole number of any length. Defined in:
+  [`record`](./data-model/record.md#fval1-syntax).
+* FVAL1 and FVJ1 carry an instance only with a type tag, and a hash only with a
+  tag in the tag syntax. Defined in: [Tags in
+  interchange](./data-model/README.md#tags-in-interchange).
 
 A symbol or record key past these limits is still a value, written quoted.
 The quoted forms have no length limit of their own.
 
 ### Numbers
 
-| Limit | Defined in |
-|-------|------------|
-| An `int` has arbitrary precision: no fixed width and no overflow. | [`int`](./data-model/int.md#overview-and-semantics) |
-| A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. | [`float`](./data-model/float.md#overview-and-semantics) |
-| An FVAL1 float literal that would round to an infinity, or a nonzero one that would round to zero, is a syntax error. | [`float`](./data-model/float.md#fval1-syntax) |
-| A hole run `void * <N>` has `<N>` of at least 1, with no maximum. | [`array`](./data-model/array.md#fval1-syntax) |
-| A JSON number too large in magnitude for a double is a syntax error, and one too small rounds to zero. | [JSON reading](./formats/json.md#reading) |
-| An FVJ1 number too large for a double is a syntax error, as is the number `-0`. | [FVJ1 reading](./formats/fvj1.md#reading) |
-| An FVJ1 integer state is the minimal two's-complement bytes: at least one byte, no needless sign byte. | [FVJ1 reading](./formats/fvj1.md#reading) |
-| An FVJ1 hole count is a positive integer written in digits alone, with no fraction or exponent. | [FVJ1 reading](./formats/fvj1.md#reading) |
+* An `int` has arbitrary precision: no fixed width and no overflow. Defined in:
+  [`int`](./data-model/int.md#overview-and-semantics).
+* A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to
+  `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. Defined in:
+  [`float`](./data-model/float.md#overview-and-semantics).
+* An FVAL1 float literal that would round to an infinity, or a nonzero one that
+  would round to zero, is a syntax error. Defined in:
+  [`float`](./data-model/float.md#fval1-syntax).
+* A hole run `void * <N>` has `<N>` of at least 1, with no maximum. Defined in:
+  [`array`](./data-model/array.md#fval1-syntax).
+* A JSON number too large in magnitude for a double is a syntax error, and one
+  too small rounds to zero. Defined in: [JSON
+  reading](./formats/json.md#reading).
+* An FVJ1 number too large for a double is a syntax error, as is the number
+  `-0`. Defined in: [FVJ1 reading](./formats/fvj1.md#reading).
+* An FVJ1 integer state is the minimal two's-complement bytes: at least one
+  byte, no needless sign byte. Defined in: [FVJ1
+  reading](./formats/fvj1.md#reading).
+* An FVJ1 hole count is a positive integer written in digits alone, with no
+  fraction or exponent. Defined in: [FVJ1 reading](./formats/fvj1.md#reading).
 
 ### Text, strings, and symbols
 
-| Limit | Defined in |
-|-------|------------|
-| Text carried as bytes is well-formed UTF-8, with no byte order mark. | [Text encoding](./formats/fval1/README.md#text-encoding) |
-| A `string` holds any code points from `0` through `10ffff`, unpaired surrogates included. | [`string`](./data-model/string.md#overview-and-semantics) |
-| A `\u{...}` escape has one or more hex digits, for a code point of at most `10ffff`. | [`string`](./data-model/string.md#fval1-syntax) |
-| In a string literal, no ASCII control character appears raw except tab, and the line breaks that end the lines of a multi-line string. | [`string`](./data-model/string.md#fval1-syntax) |
-| An unpaired surrogate appears in text only as a `\u{...}` escape. | [`string`](./data-model/string.md#fval1-syntax) |
-| A JSON `\u` escape has exactly four hex digits, and no character below U+0020 appears raw in a JSON string. | [JSON grammars](./formats/json.md#the-grammars) |
-| A `symbol`'s string is any string at all, the empty one included. | [`symbol`](./data-model/symbol.md#fval1-syntax) |
+* Text carried as bytes is well-formed UTF-8, with no byte order mark. Defined
+  in: [Text encoding](./formats/fval1/README.md#text-encoding).
+* A `string` holds any code points from `0` through `10ffff`, unpaired
+  surrogates included. Defined in:
+  [`string`](./data-model/string.md#overview-and-semantics).
+* A `\u{...}` escape has one or more hex digits, for a code point of at most
+  `10ffff`. Defined in: [`string`](./data-model/string.md#fval1-syntax).
+* In a string literal, no ASCII control character appears raw except tab, and
+  the line breaks that end the lines of a multi-line string. Defined in:
+  [`string`](./data-model/string.md#fval1-syntax).
+* An unpaired surrogate appears in text only as a `\u{...}` escape. Defined in:
+  [`string`](./data-model/string.md#fval1-syntax).
+* A JSON `\u` escape has exactly four hex digits, and no character below U+0020
+  appears raw in a JSON string. Defined in: [JSON
+  grammars](./formats/json.md#the-grammars).
+* A `symbol`'s string is any string at all, the empty one included. Defined in:
+  [`symbol`](./data-model/symbol.md#fval1-syntax).
 
 ### Blobs, hashes, and key pairs
 
-| Limit | Defined in |
-|-------|------------|
-| Each byte of a `blob` value is 0 through 255. | [`blob`](./data-model/blob.md#overview-and-semantics) |
-| Hex digits come in an even number. | [`blob`](./data-model/blob.md#fval1-syntax) |
-| Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits zero, never one more than a multiple of four. | [`blob`](./data-model/blob.md#fval1-syntax), [`hash`](./data-model/hash.md#fval1-syntax) |
-| An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes it, and is otherwise canonical. | [FVJ1 reading](./formats/fvj1.md#reading) |
-| A `hash` payload is at least one byte. | [`hash`](./data-model/hash.md#fval1-syntax) |
-| A `KeyPair@1` algorithm is a non-empty string, where FVJ1 takes one. | [Standard instance tags](./data-model/standard-instance-tags.md#keypair1) |
+* Each byte of a `blob` value is 0 through 255. Defined in:
+  [`blob`](./data-model/blob.md#overview-and-semantics).
+* Hex digits come in an even number. Defined in:
+  [`blob`](./data-model/blob.md#fval1-syntax).
+* Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits
+  zero, never one more than a multiple of four. Defined in:
+  [`blob`](./data-model/blob.md#fval1-syntax),
+  [`hash`](./data-model/hash.md#fval1-syntax).
+* An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes
+  it, and is otherwise canonical. Defined in: [FVJ1
+  reading](./formats/fvj1.md#reading).
+* A `hash` payload is at least one byte. Defined in:
+  [`hash`](./data-model/hash.md#fval1-syntax).
+* A `KeyPair@1` algorithm is a non-empty string, where FVJ1 takes one. Defined
+  in: [Standard instance tags](./data-model/standard-instance-tags.md#keypair1).
 
 ### Structures
 
-| Limit | Defined in |
-|-------|------------|
-| A value is a tree: nothing contains itself. | [Values](./data-model/README.md#values) |
-| A record has at most one property per key, and a record literal, JSON object, or FVJ1 object naming a key twice is a syntax error. | [`record`](./data-model/record.md#fval1-syntax) |
-| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512) containers, and (this project's addition) an integer's minimal two's-complement state of 2^21 bytes (2^24 bits). | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
+* A value is a tree: nothing contains itself. Defined in:
+  [Values](./data-model/README.md#values).
+* A record has at most one property per key, and a record literal, JSON object,
+  or FVJ1 object naming a key twice is a syntax error. Defined in:
+  [`record`](./data-model/record.md#fval1-syntax).
+* An FVJ1 implementation states the sizes it guarantees, each at or above a
+  floor: arrays of 2^24 elements, records of 2^14 members, strings and byte
+  sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512)
+  containers, and (this project's addition) an integer's minimal
+  two's-complement state of 2^21 bytes (2^24 bits). Defined in: [Implementation
+  guarantees](./formats/fvj1.md#implementation-guarantees).
 
 ## Limits of this implementation
 
@@ -185,14 +228,15 @@ value built through the library, on the same engine as the binary.
   in bytes, as measured on Node 26.12, each figure counting the 8 bytes by
   which the value's container refers to it:
 
-  | Value | Bytes |
-  |-------|-------|
-  | `true`, `false`, or `null` | 8: each is one shared object |
-  | A small `int` | 72 |
-  | A `float` | 64 |
-  | A `string` or `symbol` of up to 12 characters | 64, plus a byte per character if every character is in Latin-1 (`U+0000` through `U+00FF`), else two |
-  | An `array` | 56 when empty; else 104, plus its elements |
-  | A `record` | 48 when empty; else 230 up to four properties, plus its values, plus 30 to 70 per property past the fourth |
+  * `true`, `false`, or `null` -- 8: each is one shared object.
+  * A small `int` -- 72.
+  * A `float` -- 64.
+  * A `string` or `symbol` of up to 12 characters -- 64, plus a byte per
+    character if every character is in Latin-1 (`U+0000` through `U+00FF`), else
+    two.
+  * An `array` -- 56 when empty; else 104, plus its elements.
+  * A `record` -- 48 when empty; else 230 up to four properties, plus its
+    values, plus 30 to 70 per property past the fourth.
 
   So a value of many small parts takes about 100 to 150 bytes per value: an
   array of 35,000 small records (680,001 values in all) takes about 66 MiB.

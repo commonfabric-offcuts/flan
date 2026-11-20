@@ -45,14 +45,18 @@ in JSONC) between.
 
 A JSON value becomes a `FabricValue` by this mapping, and there is no other:
 
-| JSON | `FabricValue` |
-|------|---------------|
-| `null` | `null` |
-| `true`, `false` | `boolean` |
-| A number | `float`, always. `1` reads as the float `1.`, as does `1.0`, as does `1e0`. `-0` is the float negative zero. A number too large in magnitude for an IEEE 754 double (`1e400`) is a syntax error; one too small (`1e-400`) rounds to zero as a double does. |
-| A string | `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate pair written as two escapes is one character, and a lone surrogate is the [unpaired surrogate](../data-model/string.md) that FVAL writes as `\u{...}`. |
-| An array | `array`, with no holes (JSON has none). |
-| An object | `record`, with the keys as written. An object naming one key twice is a syntax error. |
+* `null`: `null`.
+* `true`, `false`: `boolean`.
+* A number: `float`, always. `1` reads as the float `1.`, as does `1.0`, as does
+  `1e0`. `-0` is the float negative zero. A number too large in magnitude for an
+  IEEE 754 double (`1e400`) is a syntax error; one too small (`1e-400`) rounds
+  to zero as a double does.
+* A string: `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate
+  pair written as two escapes is one character, and a lone surrogate is the
+  [unpaired surrogate](../data-model/string.md) that FVAL writes as `\u{...}`.
+* An array: `array`, with no holes (JSON has none).
+* An object: `record`, with the keys as written. An object naming one key twice
+  is a syntax error.
 
 Nothing is read as an `int`, `undefined`, `symbol`, `blob`, `hash`, `quant`,
 `instance`, or a hole, since JSON has no form for any of them. (The
@@ -80,21 +84,23 @@ messages are listed with the
 
 ## Writing
 
-A value is written as JSON by this mapping, and a value with no row here is
+A value is written as JSON by this mapping, and a value with no entry here is
 a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 
-| `FabricValue` | JSON |
-|---------------|------|
-| `null` | `null` |
-| `boolean` | `true`, `false` |
-| `float`, finite | a JSON number, in the same shortest round-trip digits as [FVAL](../data-model/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0` |
-| `float`, NaN or an infinity | a runtime error; JSON has no number for them |
-| `string` | a JSON string; see below for the escaping |
-| `array`, with no holes | a JSON array |
-| `array`, with a hole | a runtime error |
-| `record` | a JSON object, keys in the record's order (code point order) |
-| `int` | a runtime error: JSON has no integers, only floats, and `1` would read back as `1.` |
-| `undefined`, `symbol`, `blob`, `hash`, `quant`, and `instance` | a runtime error |
+* `null`: `null`.
+* `boolean`: `true`, `false`.
+* `float`, finite: a JSON number, in the same shortest round-trip digits as
+  [FVAL](../data-model/float.md) writes, without that syntax's trailing dot:
+  `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0`.
+* `float`, NaN or an infinity: a runtime error; JSON has no number for them.
+* `string`: a JSON string; see below for the escaping.
+* `array`, with no holes: a JSON array.
+* `array`, with a hole: a runtime error.
+* `record`: a JSON object, keys in the record's order (code point order).
+* `int`: a runtime error: JSON has no integers, only floats, and `1` would read
+  back as `1.`.
+* `undefined`, `symbol`, `blob`, `hash`, `quant`, and `instance`: a runtime
+  error.
 
 In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
 characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where
