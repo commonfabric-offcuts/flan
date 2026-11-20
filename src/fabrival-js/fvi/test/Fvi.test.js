@@ -1462,7 +1462,7 @@ describe('--load-from', () => {
   test('reports a program that does not parse at its place in the file', () => {
     expect(run(['--no-read', '--load-from=bad.flan'], { 'bad.flan': '1;\n[' }))
       .toStrictEqual(
-        usage('Invalid expression: bad.flan:2:2: Expected a value.'));
+        usage('bad.flan:2:2: Expected a value.'));
   });
 
   test('is a usage error without a readable file, or with stdin', () => {

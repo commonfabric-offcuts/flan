@@ -204,7 +204,7 @@ $ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@
 [#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
 
 $ fvi --no-read '#widget(1)'
-fvi: Invalid expression: 1:2: The instance tag `widget` must be quoted: write `#"widget"`.
+fvi: program:1:2: The instance tag `widget` must be quoted: write `#"widget"`.
 Try `fvi --help`.
 ```
 

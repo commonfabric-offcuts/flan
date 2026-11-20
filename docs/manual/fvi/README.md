@@ -509,8 +509,9 @@ $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
 Stdin is for values, so `--load-from=-` is a usage error, as are the option
 without a path, the option repeated, and a file that cannot be opened:
 ``fvi: --load-from: <path>: Cannot open file.`` A program that does not parse
-is the usage error an expression argument would give, located in the file:
-``fvi: Invalid expression: <path>:<line>:<column>: <message>``.
+is the usage error a program on the command line would give
+(``fvi: program:<line>:<column>: <message>``), located in the file instead:
+``fvi: <path>:<line>:<column>: <message>``.
 
 ## Output
 

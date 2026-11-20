@@ -10,7 +10,7 @@ null
 $ fvi '()' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Unexpected token `)`; expected a variable or a literal.
+fvi: program:1:2: Unexpected token `)`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2
@@ -18,7 +18,7 @@ exit 2
 $ fvi '(1; 2)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:3: Unexpected token `;`; expected `[`, `.`, `(`, `??`, or `)`.
+fvi: program:1:3: Unexpected token `;`; expected `[`, `.`, `(`, `??`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -26,7 +26,7 @@ exit 2
 $ fvi '(1' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:3: Expected `[`, `.`, `(`, `??`, or `)`.
+fvi: program:1:3: Expected `[`, `.`, `(`, `??`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -34,7 +34,7 @@ exit 2
 $ fvi '1)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Unexpected token `)`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:2: Unexpected token `)`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -42,7 +42,7 @@ exit 2
 $ fvi '(' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Expected a variable or a literal.
+fvi: program:1:2: Expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2
@@ -50,7 +50,7 @@ exit 2
 $ fvi '((1)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:5: Expected `[`, `.`, `(`, `??`, or `)`.
+fvi: program:1:5: Expected `[`, `.`, `(`, `??`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -58,7 +58,7 @@ exit 2
 $ fvi '(1))' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:4: Unexpected token `)`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:4: Unexpected token `)`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2

@@ -128,7 +128,7 @@ exit 2
 $ fvi 'a@b' < array.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Not an identifier: `a@b`.
+fvi: program:1:1: Not an identifier: `a@b`.
 Try `fvi --help`.
 --
 exit 2
@@ -136,7 +136,7 @@ exit 2
 $ fvi 'void' < array.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Unexpected word: `void`.
+fvi: program:1:1: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2

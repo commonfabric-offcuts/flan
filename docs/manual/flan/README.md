@@ -181,7 +181,7 @@ are those of the
   Try `fvi --help`.
 
   $ fvi --no-read '#ident(it)'
-  fvi: Invalid expression: 1:8: Unexpected token `it`; expected a string.
+  fvi: program:1:8: Unexpected token `it`; expected a string.
   Try `fvi --help`.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
@@ -580,11 +580,11 @@ fvi: Unbound variable: `x`.
 Try `fvi --help`.
 
 $ fvi --no-read 'const x = 1; const x = 2'
-fvi: Invalid expression: 1:20: Cannot declare `x` twice.
+fvi: program:1:20: Cannot declare `x` twice.
 Try `fvi --help`.
 
 $ fvi --no-read '[const x = 1]'
-fvi: Invalid expression: 1:2: Cannot use `const` except to begin a statement.
+fvi: program:1:2: Cannot use `const` except to begin a statement.
 Try `fvi --help`.
 ```
 

@@ -753,6 +753,6 @@ as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
 runtime error, `fvi: <source>: In <form> ...` (or `In <part> ...`, for one
 in an expression of a construction). A program that does not parse is
-a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
-`<path>:` before the line when the program is loaded from a file
+a usage error, `fvi: program:<line>:<column>: <message>`, with the
+file's path in place of `program` when the program is loaded from a file
 (`--load-from`). See the [`fvi` manual](../fvi/README.md).

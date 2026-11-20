@@ -33,7 +33,7 @@ $ fvi -- it.type < value.fval
 $ fvi -- --bogus < value.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Invalid number: `--bogus`.
+fvi: program:1:1: Invalid number: `--bogus`.
 Try `fvi --help`.
 --
 exit 2

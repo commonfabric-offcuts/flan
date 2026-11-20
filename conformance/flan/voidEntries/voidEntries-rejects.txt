@@ -15,7 +15,7 @@ null
 $ fvi '{ a: (void) }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Unexpected word: `void`.
+fvi: program:1:7: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -23,7 +23,7 @@ exit 2
 $ fvi 'void' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Unexpected word: `void`.
+fvi: program:1:1: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -31,7 +31,7 @@ exit 2
 $ fvi 'it; void' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:5: Unexpected word: `void`.
+fvi: program:1:5: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -39,7 +39,7 @@ exit 2
 $ fvi '[(void)]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:3: Unexpected word: `void`.
+fvi: program:1:3: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -47,7 +47,7 @@ exit 2
 $ fvi '#T@1(void)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:6: Unexpected word: `void`.
+fvi: program:1:6: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -55,7 +55,7 @@ exit 2
 $ fvi '[1].f(void)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Unexpected word: `void`.
+fvi: program:1:7: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -63,7 +63,7 @@ exit 2
 $ fvi '{ (void): 1 }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:4: Unexpected word: `void`.
+fvi: program:1:4: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -71,7 +71,7 @@ exit 2
 $ fvi '{ a: void * 2 }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:11: Unexpected token `*`; expected `,` or `}`.
+fvi: program:1:11: Unexpected token `*`; expected `,` or `}`.
 Try `fvi --help`.
 --
 exit 2
@@ -79,7 +79,7 @@ exit 2
 $ fvi '{ a: void.size }' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:10: Unexpected token `.`; expected `,` or `}`.
+fvi: program:1:10: Unexpected token `.`; expected `,` or `}`.
 Try `fvi --help`.
 --
 exit 2
@@ -87,7 +87,7 @@ exit 2
 $ fvi '[{ a: void }, { a: 1, a: 2 }]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:23: Duplicate key: `a`.
+fvi: program:1:23: Duplicate key: `a`.
 Try `fvi --help`.
 --
 exit 2

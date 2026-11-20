@@ -89,7 +89,7 @@ zeroVersionUnquoted.flan:
 $ fvi --no-read --load-from=zeroVersionUnquoted.flan
 --
 stderr:
-fvi: Invalid expression: zeroVersionUnquoted.flan:1:2: Invalid tag version: `Abc@0`.
+fvi: zeroVersionUnquoted.flan:1:2: Invalid tag version: `Abc@0`.
 Try `fvi --help`.
 --
 exit 2

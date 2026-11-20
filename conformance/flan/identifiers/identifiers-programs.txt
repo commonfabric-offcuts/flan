@@ -75,7 +75,7 @@ exit 2
 $ fvi --no-read 'a___________________________________________________________________________________________________z'
 --
 stderr:
-fvi: Invalid expression: 1:1: Not an identifier: `a___________________________________________________________________________________________________z`.
+fvi: program:1:1: Not an identifier: `a___________________________________________________________________________________________________z`.
 Try `fvi --help`.
 --
 exit 2
@@ -142,7 +142,7 @@ $ fvi --no-read --write-format=compact '#quant[a_b: 1].unit; #base64[_: AQ].tag'
 $ fvi --no-read '#_x(1)'
 --
 stderr:
-fvi: Invalid expression: 1:2: The instance tag `_x` must be quoted: write `#"_x"`.
+fvi: program:1:2: The instance tag `_x` must be quoted: write `#"_x"`.
 Try `fvi --help`.
 --
 exit 2
@@ -150,7 +150,7 @@ exit 2
 $ fvi --no-read '#_ [1]'
 --
 stderr:
-fvi: Invalid expression: 1:2: The instance tag `_` must be quoted: write `#"_"`.
+fvi: program:1:2: The instance tag `_` must be quoted: write `#"_"`.
 Try `fvi --help`.
 --
 exit 2
@@ -158,7 +158,7 @@ exit 2
 $ fvi --no-read '#a_b(1)'
 --
 stderr:
-fvi: Invalid expression: 1:2: The instance tag `a_b` must be quoted: write `#"a_b"`.
+fvi: program:1:2: The instance tag `a_b` must be quoted: write `#"a_b"`.
 Try `fvi --help`.
 --
 exit 2
@@ -166,7 +166,7 @@ exit 2
 $ fvi --no-read '#base64_x[AQ]'
 --
 stderr:
-fvi: Invalid expression: 1:2: The instance tag `base64_x` must be quoted: write `#"base64_x"`.
+fvi: program:1:2: The instance tag `base64_x` must be quoted: write `#"base64_x"`.
 Try `fvi --help`.
 --
 exit 2
@@ -174,7 +174,7 @@ exit 2
 $ fvi --no-read '#base64_[AQ]'
 --
 stderr:
-fvi: Invalid expression: 1:2: The instance tag `base64_` must be quoted: write `#"base64_"`.
+fvi: program:1:2: The instance tag `base64_` must be quoted: write `#"base64_"`.
 Try `fvi --help`.
 --
 exit 2
@@ -182,7 +182,7 @@ exit 2
 $ fvi --no-read '#quant_[si: 1]'
 --
 stderr:
-fvi: Invalid expression: 1:2: The instance tag `quant_` must be quoted: write `#"quant_"`.
+fvi: program:1:2: The instance tag `quant_` must be quoted: write `#"quant_"`.
 Try `fvi --help`.
 --
 exit 2

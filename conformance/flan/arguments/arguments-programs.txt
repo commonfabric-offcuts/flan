@@ -51,7 +51,7 @@ it["items"]."op []"(it["n"]
 $ fvi --load-from=broken.flan < input.fval
 --
 stderr:
-fvi: Invalid expression: broken.flan:2:3: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
+fvi: broken.flan:2:3: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2

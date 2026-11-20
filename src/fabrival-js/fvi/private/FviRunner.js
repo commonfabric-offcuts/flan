@@ -410,6 +410,12 @@ evaluated; 2 for a usage error.`;
   static #ITEM_VARIABLE = 'it';
 
   /**
+   * @type {string} What an error in a program given on the command line is
+   * located in, where a program from a file has its path.
+   */
+  static #PROGRAM_LABEL = 'program';
+
+  /**
    * @type {number} The place to print to which is where the results go
    * (the others being the vat's streams, `1` for `stdout` and `2` for
    * `stderr`): standard output, or the file which `--write-to` or
@@ -453,10 +459,13 @@ evaluated; 2 for a usage error.`;
     let   program;
 
     try {
-      program = Program.parse(options.expression, options.loadFrom);
+      // A program from the command line has no path, so its errors are
+      // located in `program`, as an input's are in its source.
+      program = Program.parse(
+        options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL);
     } catch (e) {
       if (e instanceof FabrivalError) {
-        FviRunner.#usageError(io, `Invalid expression: ${e.message}`);
+        FviRunner.#usageError(io, e.message);
       }
       throw e;
     }
@@ -907,7 +916,7 @@ evaluated; 2 for a usage error.`;
       if (e instanceof FabrivalRuntimeError) {
         return FviRunner.#usageError(io, `--load-from: ${path}: ${e.message}`);
       } else if (e instanceof FabrivalError) {
-        return FviRunner.#usageError(io, `Invalid expression: ${e.message}`);
+        return FviRunner.#usageError(io, e.message);
       }
       throw e;
     }
