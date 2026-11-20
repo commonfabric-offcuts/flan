@@ -479,17 +479,17 @@ describe('variables', () => {
 
   test.each`
     text                               | name
-    ${'#varRef("x")'}                  | ${'x'}
-    ${'#varRef("op ==")'}              | ${'op =='}
-    ${'#varRef("")'}                   | ${''}
-    ${'#varRef("const")'}              | ${'const'}
-    ${'#varRef("void")'}               | ${'void'}
-    ${'#varRef("a\\u{62}c")'}          | ${'abc'}
-    ${'#varRef ( "x" )'}               | ${'x'}
-    ${'#varRef(/* c */ "x" // d\n)'}   | ${'x'}
-    ${'#varRef("""\nx\n-""")'}         | ${'x'}
-    ${'#varRef("""\nx\n""")'}          | ${'x\n'}
-  `('`#varRef` names a variable by a string literal: $text', ({ text, name }) => {
+    ${'#ident("x")'}                  | ${'x'}
+    ${'#ident("op ==")'}              | ${'op =='}
+    ${'#ident("")'}                   | ${''}
+    ${'#ident("const")'}              | ${'const'}
+    ${'#ident("void")'}               | ${'void'}
+    ${'#ident("a\\u{62}c")'}          | ${'abc'}
+    ${'#ident ( "x" )'}               | ${'x'}
+    ${'#ident(/* c */ "x" // d\n)'}   | ${'x'}
+    ${'#ident("""\nx\n-""")'}         | ${'x'}
+    ${'#ident("""\nx\n""")'}          | ${'x\n'}
+  `('`#ident` names a variable by a string literal: $text', ({ text, name }) => {
     const value       = Fval1Parser.parseOne('[1, 2]');
     const expression  = Expression.parse(text);
     const environment = Environment.EMPTY.with(name, value);
@@ -499,7 +499,7 @@ describe('variables', () => {
     expect(expression.evaluate(environment)).toBe(value);
   });
 
-  test('a `#varRef` reference is the variable, with anything applied to it', () => {
+  test('a `#ident` reference is the variable, with anything applied to it', () => {
     const iota        = new FabricIota(7n);
     const environment = Environment.EMPTY
       .with('a b', Fval1Parser.parseOne('[10, 20]'))
@@ -510,62 +510,62 @@ describe('variables', () => {
       expect(got.equals(Fval1Parser.parseOne(want))).toBe(true);
     };
 
-    is('#varRef("a b")[1]', '20');
-    is('#varRef("a b").length', '2');
-    is('#varRef("a b")."get length"()', '2');
-    is('#varRef("f")(3)', '3');
-    is('(#varRef("a b"))[0]', '10');
-    is('[#varRef("a b")[0], #varRef("f")(4)]', '[10, 4]');
-    is('{ k: #varRef("a b") }["k"].length', '2');
-    is('[void * #varRef("a b").length].length', '2');
-    is('#"T"(#varRef("a b")).payload.length', '2');
-    is('#"T"[#varRef("f")(1)].payload.length', '1');
-    is('[...#varRef("a b")].length', '2');
-    is('#varRef("f")(#varRef("a b"))[1]', '20');
-    is('#varRef("f")(1) ?? #varRef("unbound")', '1');
-    expect(Expression.parse('[#varRef("p"), q, #varRef("p"), #varRef("r s")]')
+    is('#ident("a b")[1]', '20');
+    is('#ident("a b").length', '2');
+    is('#ident("a b")."get length"()', '2');
+    is('#ident("f")(3)', '3');
+    is('(#ident("a b"))[0]', '10');
+    is('[#ident("a b")[0], #ident("f")(4)]', '[10, 4]');
+    is('{ k: #ident("a b") }["k"].length', '2');
+    is('[void * #ident("a b").length].length', '2');
+    is('#"T"(#ident("a b")).payload.length', '2');
+    is('#"T"[#ident("f")(1)].payload.length', '1');
+    is('[...#ident("a b")].length', '2');
+    is('#ident("f")(#ident("a b"))[1]', '20');
+    is('#ident("f")(1) ?? #ident("unbound")', '1');
+    expect(Expression.parse('[#ident("p"), q, #ident("p"), #ident("r s")]')
       .freeVariables).toStrictEqual(['p', 'q', 'r s']);
   });
 
-  test('a `#varRef` reference is unbound as the variable is, shown as written', () => {
+  test('a `#ident` reference is unbound as the variable is, shown as written', () => {
     const run = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
-    expect(() => run('#varRef("b")')).toThrow('Unbound variable: `b`.');
-    expect(() => run('#varRef("b").type')).toThrow('Unbound variable: `b`.');
-    expect(() => run('#varRef("op ==")(1, 2)'))
-      .toThrow('Unbound variable: `#varRef("op ==")`.');
-    expect(() => run('[#varRef("const")]'))
-      .toThrow('Unbound variable: `#varRef("const")`.');
+    expect(() => run('#ident("b")')).toThrow('Unbound variable: `b`.');
+    expect(() => run('#ident("b").type')).toThrow('Unbound variable: `b`.');
+    expect(() => run('#ident("op ==")(1, 2)'))
+      .toThrow('Unbound variable: `#ident("op ==")`.');
+    expect(() => run('[#ident("const")]'))
+      .toThrow('Unbound variable: `#ident("const")`.');
   });
 
   test.each`
-    text                    | message
-    ${'#varRef'}            | ${'1:8: Expected `(`.'}
-    ${'#varRef x'}          | ${'1:9: Unexpected token `x`; expected `(`.'}
-    ${'#varRef["x"]'}       | ${'1:8: Unexpected token `[`; expected `(`.'}
-    ${'#varRef()'}          | ${'1:9: Unexpected token `)`; expected a string.'}
-    ${'#varRef(x)'}         | ${'1:9: Unexpected token `x`; expected a string.'}
-    ${'#varRef(1)'}         | ${'1:9: Unexpected token `1`; expected a string.'}
-    ${'#varRef(@"x")'}      | ${'1:9: Unexpected token `@"x"`; expected a string.'}
-    ${'#varRef(("x"))'}     | ${'1:9: Unexpected token `(`; expected a string.'}
-    ${'#varRef("x" "y")'}   | ${'1:13: Unexpected token `"y"`; expected `)`.'}
-    ${'#varRef("x", "y")'}  | ${'1:12: Unexpected token `,`; expected `)`.'}
-    ${'#varRef("x".type)'}  | ${'1:12: Unexpected token `.`; expected `)`.'}
-    ${'#varRef("x"'}        | ${'1:12: Expected `)`.'}
-    ${'[#varRef(1)]'}       | ${'1:10: Unexpected token `1`; expected a string.'}
-    ${'# varRef("x")'}      | ${'1:2: Expected a tag.'}
-    ${'#varRefs("x")'}      | ${'1:2: The instance tag `varRefs` must be quoted: write `#"varRefs"`.'}
-    ${'#varref("x")'}       | ${'1:2: The instance tag `varref` must be quoted: write `#"varref"`.'}
-  `('a malformed `#varRef` is a syntax error: $text', ({ text, message }) => {
+    text                   | message
+    ${'#ident'}            | ${'1:7: Expected `(`.'}
+    ${'#ident x'}          | ${'1:8: Unexpected token `x`; expected `(`.'}
+    ${'#ident["x"]'}       | ${'1:7: Unexpected token `[`; expected `(`.'}
+    ${'#ident()'}          | ${'1:8: Unexpected token `)`; expected a string.'}
+    ${'#ident(x)'}         | ${'1:8: Unexpected token `x`; expected a string.'}
+    ${'#ident(1)'}         | ${'1:8: Unexpected token `1`; expected a string.'}
+    ${'#ident(@"x")'}      | ${'1:8: Unexpected token `@"x"`; expected a string.'}
+    ${'#ident(("x"))'}     | ${'1:8: Unexpected token `(`; expected a string.'}
+    ${'#ident("x" "y")'}   | ${'1:12: Unexpected token `"y"`; expected `)`.'}
+    ${'#ident("x", "y")'}  | ${'1:11: Unexpected token `,`; expected `)`.'}
+    ${'#ident("x".type)'}  | ${'1:11: Unexpected token `.`; expected `)`.'}
+    ${'#ident("x"'}        | ${'1:11: Expected `)`.'}
+    ${'[#ident(1)]'}       | ${'1:9: Unexpected token `1`; expected a string.'}
+    ${'# ident("x")'}      | ${'1:2: Expected a tag.'}
+    ${'#idents("x")'}      | ${'1:2: The instance tag `idents` must be quoted: write `#"idents"`.'}
+    ${'#Ident("x")'}       | ${'1:2: The instance tag `Ident` must be quoted: write `#"Ident"`.'}
+  `('a malformed `#ident` is a syntax error: $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
     expect(() => Expression.parse(text)).toThrow(message);
   });
 
-  test('`#varRef` with more of a tag after it is an instance, as before', () => {
-    const value = Expression.parse('#varRef@1("x")').evaluate(Environment.EMPTY);
+  test('`#ident` with more of a tag after it is an instance, as before', () => {
+    const value = Expression.parse('#ident@1("x")').evaluate(Environment.EMPTY);
 
     expect(value.typeName).toBe('instance');
-    expect(Expression.parse('#varRef.x@1("x")').evaluate(Environment.EMPTY)
+    expect(Expression.parse('#ident.x@1("x")').evaluate(Environment.EMPTY)
       .typeName).toBe('instance');
   });
 

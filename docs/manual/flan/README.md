@@ -47,7 +47,7 @@ chapter specifies them. The additions:
   the value syntax reserves and the word `const`, is a variable: a reference
   to a binding, such as `it` or `globals`. In FVAL1, such a word is a syntax
   error. A variable of any name, an identifier or not, is also written
-  `#varRef("<name>")`.
+  `#ident("<name>")`.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The context running the evaluation decides what it binds,
   over the [standard global
@@ -149,15 +149,15 @@ are those of the
   expected, `void` is a syntax error. A word which is not an identifier
   (`Tag@1`, `a@b`) is a syntax error.
 
-  A variable is also written `#varRef("<name>")`: the word `varRef` directly
+  A variable is also written `#ident("<name>")`: the word `ident` directly
   after a `#`, then one string in parentheses, whose content is the name.
   This is the general way to write a variable, since a binding's name may be
   any string, and the identifier by itself is the common way, for a name
   which is an identifier and not a reserved word. The two mean the same:
-  `#varRef("it")` is `it`, and each is the reference to the binding of that
+  `#ident("it")` is `it`, and each is the reference to the binding of that
   name which is in scope where it is written, an environment's or a
-  [declaration](#const-declarations)'s. `#varRef("op ==")`,
-  `#varRef("const")`, and `#varRef("")` are references to variables which
+  [declaration](#const-declarations)'s. `#ident("op ==")`,
+  `#ident("const")`, and `#ident("")` are references to variables which
   have no other spelling.
 
   The string is a literal, in either of its
@@ -167,21 +167,21 @@ are those of the
   comments may stand before the `(` and on either side of the string, as
   they may within `#quant[...]`; none may stand between the `#` and the
   word. Anything but one string between the parentheses is a syntax error.
-  `varRef` is this form's word only when it is the whole of what follows the
-  `#`: `#varRef@1(...)` and `#varRef.x@1(...)` are instances, whose tags
+  `ident` is this form's word only when it is the whole of what follows the
+  `#`: `#ident@1(...)` and `#ident.x@1(...)` are instances, whose tags
   those are.
 
   ```
-  $ fvi --write-format=compact '#varRef("it").length; [#varRef("it")[0], it[0]]' <<<'[7, 8]'
+  $ fvi --write-format=compact '#ident("it").length; [#ident("it")[0], it[0]]' <<<'[7, 8]'
   2
   [7,7]
 
-  $ fvi --no-read '#varRef("op ==")'
-  fvi: Unbound variable: `#varRef("op ==")`.
+  $ fvi --no-read '#ident("op ==")'
+  fvi: Unbound variable: `#ident("op ==")`.
   Try `fvi --help`.
 
-  $ fvi --no-read '#varRef(it)'
-  fvi: Invalid expression: 1:9: Unexpected token `it`; expected a string.
+  $ fvi --no-read '#ident(it)'
+  fvi: Invalid expression: 1:8: Unexpected token `it`; expected a string.
   Try `fvi --help`.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
@@ -301,7 +301,7 @@ where `name` is an identifier or a string and each argument is an expression
 or an argument spread. (This section is about expressions. A
 [`const` declaration](#const-declarations) is a statement, and no form of
 expression is defined by it or defines it.) A variable's two spellings, the
-identifier and `#varRef("<name>")`, are one form written two ways: neither
+identifier and `#ident("<name>")`, are one form written two ways: neither
 is defined by the other, and neither is an operator form.
 A construction is core syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
@@ -879,7 +879,7 @@ operand        ::= primary
                  | operand "[" key "]"
                  | operand "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")"
-variable       ::= identifier | "#" "varRef" "(" string ")"
+variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)*
@@ -915,7 +915,7 @@ every comment ends the statement it follows and stands for a `;` (see
 [statement lists](#statement-lists)); every other line break is whitespace.
 A `variable` which is an `identifier` is not the word `const`, nor a word the
 value syntax reserves, and neither is a `declaration`'s `identifier`. In the
-other form of a `variable`, the `varRef` directly follows the `#`.
+other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References
 

@@ -772,7 +772,7 @@ export class Expression {
 
     /**
      * Parses the rest of a variable reference of the form
-     * `#varRef("<name>")`, after its `#`, with the form's word next in the
+     * `#ident("<name>")`, after its `#`, with the form's word next in the
      * stream: the word, then a string literal in parentheses, whose content
      * is the name. The string is a literal and nothing else: what is between
      * the parentheses is not an expression.

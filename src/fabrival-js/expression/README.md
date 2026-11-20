@@ -19,7 +19,7 @@ it their sequence numbers. `evaluate()` requires the expression to produce a
 value; `evaluateElseNull()` returns `null` for an expression which produces
 none, as the top level of a program allows. An
 expression is a variable (a name the environment must bind, written as an
-identifier or as `#varRef("<name>")`), a literal
+identifier or as `#ident("<name>")`), a literal
 (a value in Flan, which is FVAL1's plus the broad tag forms FVAL1 cannot carry,
 with no format prefix), a construction (a compound literal with expressions,
 `Part`s, at some of its positions, or with `void` entries or `Spread` entries,

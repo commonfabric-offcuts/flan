@@ -9,7 +9,7 @@ import { Declaration } from '#p/Declaration';
  * of a binding in the environment the expression is evaluated in. The name
  * is any string. A program writes a reference as the name itself where the
  * name is an identifier which is not a reserved word, and as
- * `#varRef("<name>")` for any name; the two mean the same.
+ * `#ident("<name>")` for any name; the two mean the same.
  */
 export class Variable {
   /** @type {string} The name. */
@@ -44,15 +44,15 @@ export class Variable {
 
   /**
    * @type {string} The word which, right after a `#`, begins the form of a
-   * reference which takes any name: `#varRef("<name>")`.
+   * reference which takes any name: `#ident("<name>")`.
    */
-  static FORM_WORD = 'varRef';
+  static FORM_WORD = 'ident';
 
   /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
    * identifier which is not a reserved word), and otherwise the
-   * `#varRef("<name>")` form.
+   * `#ident("<name>")` form.
    *
    * @param {string} name The name.
    * @returns {string} The text.

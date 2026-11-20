@@ -93,7 +93,7 @@ export class Environment {
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it and as an error message shows it: the name itself
    * where that is a reference to it (an identifier which is not a reserved
-   * word), and otherwise the `#varRef("<name>")` form.
+   * word), and otherwise the `#ident("<name>")` form.
    *
    * @param {string} name The name.
    * @returns {string} The text.

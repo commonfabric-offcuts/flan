@@ -706,7 +706,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * expression is evaluated in.
    *
    * @param {string} reference The reference, as a program writes it: the
-   *   name, or the `#varRef("<name>")` form for a name which is not written
+   *   name, or the `#ident("<name>")` form for a name which is not written
    *   as a variable by itself.
    * @returns {FabrivalRuntimeError} The error.
    */

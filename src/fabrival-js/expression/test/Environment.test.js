@@ -80,14 +80,14 @@ describe('Environment', () => {
     name             | text
     ${'a'}           | ${'a'}
     ${'_x1'}         | ${'_x1'}
-    ${'op =='}       | ${'#varRef("op ==")'}
-    ${''}            | ${'#varRef("")'}
-    ${'const'}       | ${'#varRef("const")'}
-    ${'void'}        | ${'#varRef("void")'}
-    ${'true'}        | ${'#varRef("true")'}
-    ${'a@1'}         | ${'#varRef("a@1")'}
-    ${'x"y'}         | ${'#varRef("x\\"y")'}
-    ${'two\nlines'}  | ${'#varRef("two\\nlines")'}
+    ${'op =='}       | ${'#ident("op ==")'}
+    ${''}            | ${'#ident("")'}
+    ${'const'}       | ${'#ident("const")'}
+    ${'void'}        | ${'#ident("void")'}
+    ${'true'}        | ${'#ident("true")'}
+    ${'a@1'}         | ${'#ident("a@1")'}
+    ${'x"y'}         | ${'#ident("x\\"y")'}
+    ${'two\nlines'}  | ${'#ident("two\\nlines")'}
   `('writes a reference to the variable $name as $text', ({ name, text }) => {
     expect(Environment.referenceTextOf(name)).toBe(text);
     expect(() => Environment.EMPTY.lookup(name))

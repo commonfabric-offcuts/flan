@@ -241,7 +241,7 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses a variable reference of the form `#varRef("<name>")` at a value
+   * Parses a variable reference of the form `#ident("<name>")` at a value
    * position, with what follows it, as the expression it begins: the `#`
    * begins that form, and not a value, when the form's word is right after
    * it.

@@ -477,7 +477,7 @@ unbound variable:
   before the one it is in, and none in the environment. (`fvi` finds this
   before evaluating anything and reports it as a usage error instead.)
   `<reference>` is the variable as a program writes it: the name, or
-  `#varRef("<name>")` for a name which is not an identifier or which is a
+  `#ident("<name>")` for a name which is not an identifier or which is a
   reserved word.
 
 An error in an expression of a [construction](./README.md#expressions) (at

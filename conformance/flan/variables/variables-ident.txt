@@ -1,0 +1,367 @@
+#
+# The `#ident("<name>")` form of a variable: a reference to the binding of
+# any name, by a string literal. It is the variable of that name, so
+# `#ident("it")` is `it`, whatever follows it applies to it, and a name
+# with no binding is the usage error an unbound variable is, shown as it is
+# written. The string is a literal and never an expression.
+#
+
+array.fval:
+[10, 20]
+--
+
+record.fval:
+{ a: [1, 2], b: "two" }
+--
+
+series.fval:
+[1] [2, 3]
+--
+
+ident.fval:
+#ident("it")
+--
+
+#
+# The same variable as the identifier names.
+#
+
+$ fvi --write-format=compact '#ident("it"); #ident("it").type; (#ident("it"))[1]' < array.fval
+[10,20]
+@array
+20
+--
+
+$ fvi --write-format=compact '[#ident("it")[0], it[0]]; #ident("it").length; #ident("it")."get length"()' < array.fval
+[10,10]
+2
+2
+--
+
+$ fvi --write-format=compact '#ident("it")' < series.fval
+[1]
+[2,3]
+--
+
+#
+# With each form applied to it, and in each position an expression has.
+#
+
+$ fvi --no-read --write-format=compact '#ident("iota")().sequence; #ident("iota").iota.name; #ident("stdout").iota.sequence'
+0
+"iota"
+-2
+--
+
+$ fvi --write-format=compact '[#ident("it")["a"], ...#ident("it")["a"]]; { k: #ident("it")["b"] }; [void * #ident("it")["a"].length]' < record.fval
+[[1,2],1,2]
+{k:"two"}
+[void*2]
+--
+
+$ fvi --write-format=debug:compact '#"T"(#ident("it")["b"]); #"T"[#ident("it")["b"]]; #"T"{ (#ident("it")["b"]): 1 }' < record.fval
+#"T"("two")
+#"T"["two"]
+#"T"{two:1}
+--
+
+$ fvi --write-format=compact 'it["a"][#ident("it")["a"][0]]; #ident("it")[#ident("it")["b"]]' < record.fval
+2
+--
+stderr:
+fvi: stdin: In bracket form `[#ident("it")["b"]]`: No such key: `two`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.printStr(#ident("stdout").iota.name)'
+stdout
+-- no-newline
+
+#
+# Whitespace and comments may stand before the `(` and around the string.
+#
+
+$ fvi --write-format=compact '#ident ( "it" ); #ident(/* which */ "it" /* that */).length' < array.fval
+[10,20]
+2
+--
+
+#
+# The string is a string literal in either form, and its content is the
+# name: an escape is the character it stands for.
+#
+
+spellings.flan:
+#ident("\u{69}t")
+#ident("""
+  it
+  -""")
+--
+
+$ fvi --write-format=compact --load-from=spellings.flan < array.fval
+[10,20]
+[10,20]
+--
+
+#
+# With the `void` wrangler, and with `const`: a declared name is reached by
+# either spelling, and a reference may be a declaration's value.
+#
+
+$ fvi --no-read --write-format=compact '#ident("iota")().name ?? #ident("stdout").iota.name'
+"stdout"
+--
+
+$ fvi --write-format=compact 'const n = it.length; #ident("n"); const m = #ident("n"); [m, n]' < array.fval
+2
+[2,2]
+--
+
+$ fvi --write-format=compact 'const it = #ident("it")[0]; it; #ident("it")' < array.fval
+10
+10
+--
+
+#
+# A name with no binding is unbound, as the variable of that name is: found
+# before anything is evaluated, and shown as a program writes it. A name
+# which is not an identifier, or is a reserved word, or is empty, has no
+# other spelling.
+#
+
+$ fvi --no-read '#ident("x")'
+--
+stderr:
+fvi: Unbound variable: `x`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'stdout.printStr("not printed"); #ident("op ==")(1, 2)'
+--
+stderr:
+fvi: Unbound variable: `#ident("op ==")`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("const")'
+--
+stderr:
+fvi: Unbound variable: `#ident("const")`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("void").type'
+--
+stderr:
+fvi: Unbound variable: `#ident("void")`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '[#ident("")]'
+--
+stderr:
+fvi: Unbound variable: `#ident("")`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("a\"b\n")'
+--
+stderr:
+fvi: Unbound variable: `#ident("a\"b\n")`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("it")'
+--
+stderr:
+fvi: Unbound variable: `it` (there is no input with `--no-read`).
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("n"); const n = 1'
+--
+stderr:
+fvi: Unbound variable: `n`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# Anything but one string literal between the parentheses is a syntax error:
+# the name is not an expression.
+#
+
+$ fvi --no-read '#ident()'
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `)`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '#ident(it)' < array.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `it`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident(1)'
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `1`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident(@"it")'
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `@"it"`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident(("it"))'
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `(`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("i" "t")'
+--
+stderr:
+fvi: Invalid expression: 1:12: Unexpected token `"t"`; expected `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("it", "it")'
+--
+stderr:
+fvi: Invalid expression: 1:12: Unexpected token `,`; expected `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("it".length)'
+--
+stderr:
+fvi: Invalid expression: 1:12: Unexpected token `.`; expected `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident("it"'
+--
+stderr:
+fvi: Invalid expression: 1:12: Expected `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '[#ident(1)]'
+--
+stderr:
+fvi: Invalid expression: 1:9: Unexpected token `1`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# The word is followed by its `(`.
+#
+
+$ fvi --no-read '#ident'
+--
+stderr:
+fvi: Invalid expression: 1:7: Expected `(`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident it'
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `it`; expected `(`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#ident["it"]'
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected token `[`; expected `(`.
+Try `fvi --help`.
+--
+exit 2
+
+noParenthesis.flan:
+#ident
+("it")
+--
+
+$ fvi --load-from=noParenthesis.flan < array.fval
+--
+stderr:
+fvi: Invalid expression: noParenthesis.flan:1:7: Expected `(`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# `ident` is the form's word only as the whole of what directly follows the
+# `#`: other words there are as they were, and with more of a tag after it,
+# `ident` is an instance's tag.
+#
+
+$ fvi --no-read '# ident("it")'
+--
+stderr:
+fvi: Invalid expression: 1:2: Expected a tag.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#idents("it")'
+--
+stderr:
+fvi: Invalid expression: 1:2: The instance tag `idents` must be quoted: write `#"idents"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#varref("it")'
+--
+stderr:
+fvi: Invalid expression: 1:2: The instance tag `varref` must be quoted: write `#"varref"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --write-format=debug:compact '#ident@1("it"); #ident.x@1("it")'
+#ident@1("it")
+#ident.x@1("it")
+--
+
+#
+# The form is Flan's: as a value read in FVAL1, it is an instance with an
+# unquoted tag which is not a type tag.
+#
+
+$ fvi < ident.fval
+--
+stderr:
+fvi: stdin:1:2: Cannot use the instance tag `ident` in FVAL1: it is not a valid type tag.
+--
+exit 1
