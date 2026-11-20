@@ -336,11 +336,6 @@ Each of these is located at the start of the offending token.
   bracket form's key (`it[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
-* ``Cannot mix `<operator>` with `<other>` without parentheses.`` -- A
-  binary operator in an expression whose operators are of another kind: `??`
-  has [no precedence](./README.md#the-void-wrangler) with any other binary
-  operator. `??` being Flan's one binary operator, no text has this error.
-  Located at the second operator.
 * `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). `<prefix>` is as
