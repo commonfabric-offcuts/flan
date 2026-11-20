@@ -1,6 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { IdentifierUtil } from '@this/util';
+
+import { Variable } from '#p/Variable';
 
 /**
  * An environment: the bindings of variable names to values that an
@@ -56,7 +57,8 @@ export class Environment {
     const result = this.#bindings.get(Environment.#checkName(name));
 
     if (result === undefined) {
-      throw FabrivalRuntimeError.unboundVariable(name);
+      throw FabrivalRuntimeError.unboundVariable(
+        Variable.referenceTextOf(name));
     }
 
     return result;
@@ -66,7 +68,7 @@ export class Environment {
    * Makes an environment like this one, with the given name bound to the
    * given value (replacing any existing binding of that name).
    *
-   * @param {string} name The name, an identifier.
+   * @param {string} name The name, any string.
    * @param {BaseFabricValue} value The value.
    * @returns {Environment} The new environment.
    */
@@ -88,14 +90,27 @@ export class Environment {
   static EMPTY = new Environment(new Map());
 
   /**
-   * Checks that a name is an identifier.
+   * Gets the text of a reference to the variable of the given name, as a
+   * program writes it and as an error message shows it: the name itself
+   * where that is a reference to it (an identifier which is not a reserved
+   * word), and otherwise the `#varRef("<name>")` form.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static referenceTextOf(name) {
+    return Variable.referenceTextOf(name);
+  }
+
+  /**
+   * Checks that a name is a string: any string is a name.
    *
    * @param {string} name The name.
    * @returns {string} `name`.
    */
   static #checkName(name) {
-    if ((typeof name !== 'string') || !IdentifierUtil.isIdentifier(name)) {
-      throw FabrivalArgumentError.mustBe('name', 'identifier');
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
     }
 
     return name;

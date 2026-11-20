@@ -705,11 +705,13 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A variable reference whose name is not bound in the environment the
    * expression is evaluated in.
    *
-   * @param {string} name The variable name.
+   * @param {string} reference The reference, as a program writes it: the
+   *   name, or the `#varRef("<name>")` form for a name which is not written
+   *   as a variable by itself.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unboundVariable(name) {
-    return new FabrivalRuntimeError(`Unbound variable: \`${name}\`.`);
+  static unboundVariable(reference) {
+    return new FabrivalRuntimeError(`Unbound variable: \`${reference}\`.`);
   }
 
   /**

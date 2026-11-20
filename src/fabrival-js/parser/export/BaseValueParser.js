@@ -206,6 +206,23 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses what a `#` begins at a value position, if the grammar has a form
+   * there which is not a value: asked before the `#` is read as the start of
+   * a value, with the stream right after the `#` and nothing of the form
+   * consumed. The base grammar has no such form.
+   *
+   * @param {Token} token_unused The `#` token.
+   * @param {string} position_unused The position: `element`, `recordValue`,
+   *   or `holeCount`.
+   * @returns {?object} What the grammar makes of it, which must not be a
+   *   value, consumed up to the `,` or closing bracket after it; or `null`
+   *   if the `#` begins a value, with nothing consumed.
+   */
+  _impl_parseHashFormAt(token_unused, position_unused) {
+    return null;
+  }
+
+  /**
    * Parses what the grammar admits, beyond FVAL1, between the parentheses
    * of the payload of an instance, `#<tag>(...)`, after the `(`, which has
    * just been read, through the `)`. A grammar which admits nothing more
@@ -340,6 +357,32 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Indicates whether the given word is next in the stream, as the word of a
+   * form which a `#` begins: with the stream right after the `#`, the word
+   * is there, and is the whole of the tag that would be read there (so
+   * neither a word character, nor a `@`, nor a `.` and a word character
+   * follows it). Consumes nothing. We look at the stream itself rather than
+   * at the next token, which a form other than an instance would never use.
+   *
+   * @param {string} word The word.
+   * @returns {boolean} `true` iff it is next.
+   */
+  _prot_wordFormAhead(word) {
+    const stream = this._prot_stream;
+
+    if (!stream.startsWith(word)) {
+      return false;
+    }
+
+    const after = stream.peek(word.length);
+
+    return !BaseValueParser.#WORD_CHAR_REGEX.test(after) && (after !== '@')
+      && ((after !== '.')
+        || !BaseValueParser.#WORD_CHAR_REGEX.test(
+          stream.peek(word.length + 1)));
+  }
+
+  /**
    * Parses one value whose first token has been read, consuming the rest of
    * its tokens. At a value position of a compound literal, a part (see
    * {@link #_impl_parsePart}) is admitted in its place.
@@ -419,6 +462,15 @@ export class BaseValueParser extends BaseParser {
         case '#': {
           if (BaseValueParser.#isDigit(this._prot_stream.peek())) {
             return this.#parseHexFormRest();
+          }
+
+          if (position !== null) {
+            const parsed = this._impl_parseHashFormAt(token, position);
+
+            if (parsed !== null) {
+              this.#nonValueCount++;
+              return parsed;
+            }
           }
 
           const parseRest = this.#wordFormHere();
@@ -1211,19 +1263,10 @@ export class BaseValueParser extends BaseParser {
    *   or `null` if the `#` begins no such form.
    */
   #wordFormHere() {
-    const stream = this._prot_stream;
-
     for (const [word, parseRest] of BaseValueParser.#WORD_FORMS) {
-      if (stream.startsWith(word)) {
-        const after = stream.peek(word.length);
-
-        if (!BaseValueParser.#WORD_CHAR_REGEX.test(after) && (after !== '@')
-            && ((after !== '.')
-              || !BaseValueParser.#WORD_CHAR_REGEX.test(
-                stream.peek(word.length + 1)))) {
-          stream.advance(word.length);
-          return parseRest;
-        }
+      if (this._prot_wordFormAhead(word)) {
+        this._prot_stream.advance(word.length);
+        return parseRest;
       }
     }
 

@@ -472,10 +472,13 @@ is one of the texts in the catalog below. The one runtime error that arises
 outside any of the four, and so is reported without that context, is an
 unbound variable:
 
-* `Unbound variable: `<name>`.` -- A variable with no binding in scope: no
-  [declaration](./README.md#const-declarations) of the name in a statement
+* `Unbound variable: `<reference>`.` -- A variable with no binding in scope:
+  no [declaration](./README.md#const-declarations) of the name in a statement
   before the one it is in, and none in the environment. (`fvi` finds this
   before evaluating anything and reports it as a usage error instead.)
+  `<reference>` is the variable as a program writes it: the name, or
+  `#varRef("<name>")` for a name which is not an identifier or which is a
+  reserved word.
 
 An error in an expression of a [construction](./README.md#expressions) (at
 a value position, in a part, or in a spread entry), or in an

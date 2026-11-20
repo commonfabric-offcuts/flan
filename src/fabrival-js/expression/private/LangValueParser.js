@@ -7,6 +7,7 @@ import { Construction } from '#p/Construction';
 import { Part } from '#p/Part';
 import { Spread } from '#p/Spread';
 import { StatementTokenizer } from '#p/StatementTokenizer';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
@@ -237,6 +238,24 @@ export class LangValueParser extends BaseValueParser {
       this._impl_parseEntryExpression(LangValueParser.#closerAt(position));
 
     return new Part(position, mark.textSince().trimEnd(), expression);
+  }
+
+  /**
+   * Parses a variable reference of the form `#varRef("<name>")` at a value
+   * position, with what follows it, as the expression it begins: the `#`
+   * begins that form, and not a value, when the form's word is right after
+   * it.
+   *
+   * @override
+   * @param {Token} token The `#` token.
+   * @param {string} position The position: `element`, `recordValue`, or
+   *   `holeCount`.
+   * @returns {?Part} The part, or `null` if the `#` begins a value.
+   */
+  _impl_parseHashFormAt(token, position) {
+    return this._prot_wordFormAhead(Variable.FORM_WORD)
+      ? this._impl_parseAtValuePosition(token, position)
+      : null;
   }
 
   /**

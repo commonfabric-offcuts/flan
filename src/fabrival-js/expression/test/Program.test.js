@@ -144,6 +144,9 @@ describe('Program', () => {
     expect(free('const a = a')).toStrictEqual(['a']);
     expect(free('const a = b; const b = a; [a, b, c]'))
       .toStrictEqual(['b', 'c']);
+    expect(free('const a = 1; #varRef("a"); #varRef("b c"); #varRef("b c")'))
+      .toStrictEqual(['b c']);
+    expect(free('#varRef("a"); const a = 1; a')).toStrictEqual(['a']);
     expect(Object.isFrozen(free('a'))).toBe(true);
   });
 

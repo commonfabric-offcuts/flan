@@ -494,7 +494,8 @@ evaluated; 2 for a usage error.`;
         const hint = (noRead && (name === FviRunner.#ITEM_VARIABLE))
           ? ' (there is no input with `--no-read`)'
           : '';
-        FviRunner.#usageError(io, `Unbound variable: \`${name}\`${hint}.`);
+        FviRunner.#usageError(io, 'Unbound variable: '
+          + `\`${Environment.referenceTextOf(name)}\`${hint}.`);
       }
     }
 

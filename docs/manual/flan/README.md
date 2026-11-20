@@ -46,7 +46,8 @@ chapter specifies them. The additions:
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves and the word `const`, is a variable: a reference
   to a binding, such as `it` or `globals`. In FVAL1, such a word is a syntax
-  error.
+  error. A variable of any name, an identifier or not, is also written
+  `#varRef("<name>")`.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The context running the evaluation decides what it binds,
   over the [standard global
@@ -147,6 +148,42 @@ are those of the
   [`void` entry](../data-model/record.md#flan-syntax). Anywhere a value is
   expected, `void` is a syntax error. A word which is not an identifier
   (`Tag@1`, `a@b`) is a syntax error.
+
+  A variable is also written `#varRef("<name>")`: the word `varRef` directly
+  after a `#`, then one string in parentheses, whose content is the name.
+  This is the general way to write a variable, since a binding's name may be
+  any string, and the identifier by itself is the common way, for a name
+  which is an identifier and not a reserved word. The two mean the same:
+  `#varRef("it")` is `it`, and each is the reference to the binding of that
+  name which is in scope where it is written, an environment's or a
+  [declaration](#const-declarations)'s. `#varRef("op ==")`,
+  `#varRef("const")`, and `#varRef("")` are references to variables which
+  have no other spelling.
+
+  The string is a literal, in either of its
+  [forms](../data-model/string.md#fval1-syntax), and nothing else: what is
+  between the parentheses is not an expression, so the name is fixed by the
+  text, as a quoted symbol's is, and is never computed. Whitespace and
+  comments may stand before the `(` and on either side of the string, as
+  they may within `#quant[...]`; none may stand between the `#` and the
+  word. Anything but one string between the parentheses is a syntax error.
+  `varRef` is this form's word only when it is the whole of what follows the
+  `#`: `#varRef@1(...)` and `#varRef.x@1(...)` are instances, whose tags
+  those are.
+
+  ```
+  $ fvi --write-format=compact '#varRef("it").length; [#varRef("it")[0], it[0]]' <<<'[7, 8]'
+  2
+  [7,7]
+
+  $ fvi --no-read '#varRef("op ==")'
+  fvi: Unbound variable: `#varRef("op ==")`.
+  Try `fvi --help`.
+
+  $ fvi --no-read '#varRef(it)'
+  fvi: Invalid expression: 1:9: Unexpected token `it`; expected a string.
+  Try `fvi --help`.
+  ```
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
@@ -263,7 +300,9 @@ expression, and the method call `.name(arguments)` applied to an expression,
 where `name` is an identifier or a string and each argument is an expression
 or an argument spread. (This section is about expressions. A
 [`const` declaration](#const-declarations) is a statement, and no form of
-expression is defined by it or defines it.)
+expression is defined by it or defines it.) A variable's two spellings, the
+identifier and `#varRef("<name>")`, are one form written two ways: neither
+is defined by the other, and neither is an operator form.
 A construction is core syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
@@ -840,7 +879,7 @@ operand        ::= primary
                  | operand "[" key "]"
                  | operand "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")"
-variable       ::= identifier
+variable       ::= identifier | "#" "varRef" "(" string ")"
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)*
@@ -874,8 +913,9 @@ constructions is as the [expressions](#expressions) section states.
 In a `statementList`, a line break outside every unclosed delimiter and
 every comment ends the statement it follows and stands for a `;` (see
 [statement lists](#statement-lists)); every other line break is whitespace.
-A `variable` is not the word `const`, nor a word the value syntax reserves,
-and neither is a `declaration`'s `identifier`.
+A `variable` which is an `identifier` is not the word `const`, nor a word the
+value syntax reserves, and neither is a `declaration`'s `identifier`. In the
+other form of a `variable`, the `varRef` directly follows the `#`.
 
 ## References
 

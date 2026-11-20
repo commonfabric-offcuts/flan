@@ -1,10 +1,15 @@
 import { FabrivalArgumentError } from '@this/error';
-import { IdentifierUtil } from '@this/util';
+import { BaseValueParser } from '@this/parser';
+import { IdentifierUtil, StringUtil } from '@this/util';
+
+import { Declaration } from '#p/Declaration';
 
 /**
- * A variable reference, as an expression or what one begins with: an
- * identifier which names a binding in the environment the expression is
- * evaluated in.
+ * A variable reference, as an expression or what one begins with: the name
+ * of a binding in the environment the expression is evaluated in. The name
+ * is any string. A program writes a reference as the name itself where the
+ * name is an identifier which is not a reserved word, and as
+ * `#varRef("<name>")` for any name; the two mean the same.
  */
 export class Variable {
   /** @type {string} The name. */
@@ -13,20 +18,58 @@ export class Variable {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The name, an identifier.
+   * @param {string} name The name.
    */
   constructor(name) {
-    if (!IdentifierUtil.isIdentifier(name)) {
-      throw FabrivalArgumentError.mustBe('name', 'identifier');
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
     }
 
     this.#name = name;
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The name. */
   get name() {
     return this.#name;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {string} The word which, right after a `#`, begins the form of a
+   * reference which takes any name: `#varRef("<name>")`.
+   */
+  static FORM_WORD = 'varRef';
+
+  /**
+   * Gets the text of a reference to the variable of the given name, as a
+   * program writes it: the name itself where that is a reference to it (an
+   * identifier which is not a reserved word), and otherwise the
+   * `#varRef("<name>")` form.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static referenceTextOf(name) {
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
+    }
+
+    const isBare = IdentifierUtil.isIdentifier(name)
+      && (name !== Declaration.KEYWORD)
+      && !BaseValueParser.RESERVED_WORDS.includes(name);
+
+    return isBare
+      ? name
+      : `#${Variable.FORM_WORD}(${
+        StringUtil.quoted(StringUtil.escapeContent(name))})`;
   }
 
   static {

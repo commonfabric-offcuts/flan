@@ -62,12 +62,48 @@ describe('Environment', () => {
     }
   });
 
-  test('throws an argument error for a name which is not an identifier, and a non-value', () => {
-    for (const name of ['', 'a$b', '1a', '1_', 'Tag@1', 'a-b', 7, null]) {
+  test('takes any string as a name', () => {
+    const one = new FabricInt(1n);
+
+    for (const name of ['', 'op ==', 'a$b', '1a', 'Tag@1', 'a-b', 'const',
+      'void', 'x"y', 'two\nlines']) {
+      const environment = Environment.EMPTY.with(name, one);
+
+      expect(environment.names).toStrictEqual([name]);
+      expect(environment.has(name)).toBe(true);
+      expect(environment.lookup(name)).toBe(one);
+      expect(Environment.EMPTY.has(name)).toBe(false);
+    }
+  });
+
+  test.each`
+    name             | text
+    ${'a'}           | ${'a'}
+    ${'_x1'}         | ${'_x1'}
+    ${'op =='}       | ${'#varRef("op ==")'}
+    ${''}            | ${'#varRef("")'}
+    ${'const'}       | ${'#varRef("const")'}
+    ${'void'}        | ${'#varRef("void")'}
+    ${'true'}        | ${'#varRef("true")'}
+    ${'a@1'}         | ${'#varRef("a@1")'}
+    ${'x"y'}         | ${'#varRef("x\\"y")'}
+    ${'two\nlines'}  | ${'#varRef("two\\nlines")'}
+  `('writes a reference to the variable $name as $text', ({ name, text }) => {
+    expect(Environment.referenceTextOf(name)).toBe(text);
+    expect(() => Environment.EMPTY.lookup(name))
+      .toThrow(`Unbound variable: \`${text}\`.`);
+  });
+
+  test('throws an argument error for a name which is not a string, and a non-value', () => {
+    for (const name of [7, null]) {
       expect(() => Environment.EMPTY.with(name, new FabricInt(1n)))
         .toThrow(FabrivalArgumentError);
       expect(() => Environment.EMPTY.has(name)).toThrow(FabrivalArgumentError);
       expect(() => Environment.EMPTY.lookup(name))
+        .toThrow(FabrivalArgumentError);
+    }
+    for (const name of /** @type {Array<*>} */ ([7, null, undefined, ['a']])) {
+      expect(() => Environment.referenceTextOf(name))
         .toThrow(FabrivalArgumentError);
     }
     expect(() => Environment.EMPTY.with('a', 1n)).toThrow(FabrivalArgumentError);

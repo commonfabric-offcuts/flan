@@ -771,6 +771,30 @@ export class Expression {
     }
 
     /**
+     * Parses the rest of a variable reference of the form
+     * `#varRef("<name>")`, after its `#`, with the form's word next in the
+     * stream: the word, then a string literal in parentheses, whose content
+     * is the name. The string is a literal and nothing else: what is between
+     * the parentheses is not an expression.
+     *
+     * @returns {Variable} The reference.
+     */
+    #parseVariableFormRest() {
+      this._prot_stream.advance(Variable.FORM_WORD.length);
+      this._prot_expectPunctuation('(');
+
+      const nameToken = this._prot_next();
+
+      if (nameToken.kind !== 'string') {
+        throw this._prot_mismatch(nameToken, 'a string');
+      }
+
+      this._prot_expectPunctuation(')');
+
+      return new Variable(nameToken.value);
+    }
+
+    /**
      * Parses the `primary` of an expression whose first token has been read,
      * as {@link #parsePrimary} does.
      *
@@ -809,6 +833,9 @@ export class Expression {
 
             this._prot_expectPunctuation(')');
             return inner;
+          } else if (token.isPunctuation('#')
+              && this._prot_wordFormAhead(Variable.FORM_WORD)) {
+            return this.#parseVariableFormRest();
           } else if (!Parser.#VALUE_OPENERS.includes(token.text)) {
             throw this._prot_mismatch(token, what);
           }
