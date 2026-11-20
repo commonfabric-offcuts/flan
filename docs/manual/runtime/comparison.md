@@ -64,8 +64,9 @@ false
 ```
 
 The values inside an array, a record, or an instance are compared the same
-way, to any depth: two of different types are not equal, so the values that
-contain them are not equal, and nothing about the comparison is an error.
+way: two of different types are not equal, so the values that contain them
+are not equal, and that is not an error; two of one type are compared by the
+method `op :==:` of the first.
 
 ```
 $ fvi --no-read --write-format=compact 'const eq = #ident("op :==:")
@@ -110,5 +111,12 @@ fvi: In call `(1)`: Function `op :==:` takes 2 arguments; got 1.
 $ fvi --no-read '#ident("op :!=:")(1, iota().name)'
 fvi: In call `(1, iota().name)`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
 ```
+
+Comparing values nested more than 512 levels (each array, record, and
+instance a level) is a runtime error, from the functions and the method
+alike, when the comparison gets that far down: `Cannot compare the values:
+nesting too deep: more than 512 levels.` A comparison settled before that
+(by a difference above that level, say) is not an error. This is one of the
+implementation's [limits](../limits.md#nesting-depth).
 
 Flan has no operator for either function: `1 :==: 1` is a syntax error.

@@ -94,6 +94,18 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * Values whose comparison for equality goes deeper than is compared: an
+   * implementation limit, not a rule of the data model.
+   *
+   * @param {number} max The most levels a comparison goes through.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareTooDeep(max) {
+    return new FabrivalRuntimeError(
+      `Cannot compare the values: nesting too deep: more than ${max} levels.`);
+  }
+
+  /**
    * A value nested deeper than the format being written is read: an
    * implementation limit on the formats, not a rule of the data model.
    *

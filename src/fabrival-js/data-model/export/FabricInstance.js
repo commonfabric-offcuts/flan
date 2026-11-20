@@ -51,13 +51,7 @@ export class FabricInstance extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    return this._prot_containerEquals(other);
-  }
-
-  /** @override */
-  _impl_equalsShallow(other, pending) {
-    return this.#tag.equals(other.tag)
-      && this._prot_equalsOrDefer(this.#payload, other.payload, pending);
+    return this.#tag.equals(other.tag) && this.#payload.equals(other.payload);
   }
 
   /** @returns {BaseFabricValue} The model method `get payload`: the payload. */

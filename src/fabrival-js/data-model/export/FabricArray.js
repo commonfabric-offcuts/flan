@@ -112,11 +112,6 @@ export class FabricArray extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    return this._prot_containerEquals(other);
-  }
-
-  /** @override */
-  _impl_equalsShallow(other, pending) {
     const that   = /** @type {FabricArray} */ (other);
     const theirs = that.#elements;
 
@@ -136,7 +131,7 @@ export class FabricArray extends BaseFabricValue {
         const theirElement = theirs[items.index];
 
         if ((theirElement === undefined)
-            || !this._prot_equalsOrDefer(element, theirElement, pending)) {
+            || !element.equals(theirElement)) {
           return false;
         }
       }

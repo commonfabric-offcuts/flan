@@ -143,14 +143,14 @@ export class Vat {
       name: 'op :==:',
       make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
         return new FabricFunction(
-          iota, 2, (a, b) => FabricBoolean.from(Vat.#interEquals(a, b)));
+          iota, 2, (a, b) => FabricBoolean.from(a.equals(b)));
       }
     }),
     Object.freeze({
       name: 'op :!=:',
       make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
         return new FabricFunction(
-          iota, 2, (a, b) => FabricBoolean.from(!Vat.#interEquals(a, b)));
+          iota, 2, (a, b) => FabricBoolean.from(!a.equals(b)));
       }
     })
   ]);
@@ -161,26 +161,6 @@ export class Vat {
    * their sequence numbers, `-1` first.
    */
   static BUILT_IN_NAMES = Object.freeze(Vat.#BUILT_INS.map(({ name }) => name));
-
-  /**
-   * Compares two values of any types for equality, as the built-in function
-   * `op :==:` does: values of different types are not equal, and for two of
-   * one type, the answer is that of the method `op :==:` of the first, given
-   * the second.
-   *
-   * @param {BaseFabricValue} a The one value.
-   * @param {BaseFabricValue} b The other value.
-   * @returns {boolean} `true` iff the two are equal.
-   */
-  static #interEquals(a, b) {
-    if (a.typeName !== b.typeName) {
-      return false;
-    }
-
-    const result = a['_model_op :==:'](b);
-
-    return /** @type {FabricBoolean} */ (result).value;
-  }
 
   static {
     Object.freeze(this);

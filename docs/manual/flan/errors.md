@@ -642,6 +642,11 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   Record key must be a value of type `string`; got `int`. ``, and
   `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
   value of type `record`; got `array`. ``
+* `Cannot compare the values: nesting too deep: more than 512 levels.` --
+  The function `op :==:` or `op :!=:`, or the method `op :==:`, on two
+  values whose comparison goes more than 512 levels down, each array,
+  record, and instance a level: an implementation
+  [limit](../limits.md#nesting-depth).
 * `Hole count must be a positive integer.` -- A construction's hole count
   which is an `int` less than 1. (The same text is the syntax error for a
   literal count.)

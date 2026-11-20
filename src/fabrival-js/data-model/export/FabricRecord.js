@@ -119,11 +119,6 @@ export class FabricRecord extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    return this._prot_containerEquals(other);
-  }
-
-  /** @override */
-  _impl_equalsShallow(other, pending) {
     const mine   = this.#properties;
     const theirs = /** @type {FabricRecord} */ (other).#properties;
 
@@ -138,8 +133,7 @@ export class FabricRecord extends BaseFabricValue {
       const [otherKey, otherValue] =
         /** @type {[string, BaseFabricValue]} */ (others.next().value);
 
-      if ((key !== otherKey)
-          || !this._prot_equalsOrDefer(value, otherValue, pending)) {
+      if ((key !== otherKey) || !value.equals(otherValue)) {
         return false;
       }
     }

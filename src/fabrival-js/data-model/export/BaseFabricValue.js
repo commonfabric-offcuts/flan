@@ -73,8 +73,11 @@ export class BaseFabricValue {
 
   /**
    * Subclass-specific equality check, called only when `other` is already
-   * known to be of the same type as this value. A container (see
-   * {@link #IS_CONTAINER}) implements it as {@link #_prot_containerEquals}.
+   * known to be of the same type as this value: what this type's method
+   * `op :==:` runs. A type whose equality involves other values (an array's
+   * elements, a record's values, an instance's tag and payload, a `quant`'s
+   * number and unit, a `hash`'s tag and payload) compares each pair of them
+   * with {@link #equals}, and so by that pair's own method.
    *
    * @abstract
    * @param {BaseFabricValue} other_unused The other value.
@@ -82,26 +85,6 @@ export class BaseFabricValue {
    */
   _impl_equals(other_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_equals');
-  }
-
-  /**
-   * Subclass-specific equality check for a container (an array, a record, or
-   * an instance; see {@link #IS_CONTAINER}), called only when `other` is
-   * already known to be of the same type: compares this value's own contents
-   * with the other's, one level down, comparing each pair of values it holds
-   * with {@link #_prot_equalsOrDefer}, which puts off a pair of containers by
-   * pushing it onto `pending`, for {@link #_prot_containerEquals} to compare
-   * later.
-   *
-   * @abstract
-   * @param {BaseFabricValue} other_unused The other value.
-   * @param {Array<BaseFabricValue>} pending_unused The pairs of containers
-   *   still to compare, flat (`[a1, b1, a2, b2, ...]`), to push onto.
-   * @returns {boolean} `false` if a difference was found at this level, and
-   *   otherwise `true`, with the deferred pairs still to compare.
-   */
-  _impl_equalsShallow(other_unused, pending_unused) {
-    throw FabrivalInternalError.abstractMethod('_impl_equalsShallow');
   }
 
   //
@@ -117,21 +100,42 @@ export class BaseFabricValue {
   }
 
   /**
-   * Indicates whether this value is structurally equal to another. Values of
-   * different types are never equal. Floats compare with `Object.is()`
-   * semantics (`nan` equals `nan`, and `-0.` does not equal `0.`), matching
-   * their written forms. Values of any depth compare: we compare the
-   * containers (arrays, records, and instances) in a loop over a stack of the
-   * pairs still to compare, so the depth is bounded by memory, not by the
-   * engine's call stack.
+   * Indicates whether this value is equal to another. This is the one
+   * implementation of "are these two values equal," which the built-in
+   * functions `op :==:` and `op :!=:` call, and which every type whose
+   * equality involves other values calls for each pair of them: values of
+   * different types are not equal, and for two of one type, the answer is that
+   * of this value's method `op :==:`, given the other.
+   *
+   * So the equality of a value with parts is its method's doing, which is
+   * each part's method's doing in turn: a recursion, one set of calls per
+   * level of nesting. That is sound because a value cannot hold itself, at any
+   * depth, so the recursion ends. The method counts the levels it is within
+   * and throws past {@link BaseFabricValue.MAX_EQUALS_DEPTH}, so the depth is
+   * bounded by that count and not by the engine's call stack. Were circular
+   * references to become possible, this arrangement would no longer do: a
+   * method would have to be told which pairs of values are already being
+   * compared (so as to take such a pair as equal, instead of comparing it
+   * again), which means either another argument to the method `op :==:` or
+   * state kept for the whole of one comparison, and the count of levels would
+   * no longer be what ends a comparison.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal.
+   * @throws {FabrivalRuntimeError} Thrown if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
    */
   equals(other) {
     BaseFabricValue.mustBeValue(other);
-    return (other === this)
-      || ((other.typeName === this.typeName) && this._impl_equals(other));
+
+    if (other.typeName !== this.typeName) {
+      return false;
+    }
+
+    // Every type's method yields a `boolean` value.
+    const result = /** @type {*} */ (this['_model_op :==:'](other));
+
+    return result.value;
   }
 
   /**
@@ -194,75 +198,51 @@ export class BaseFabricValue {
 
   /**
    * Applies the model method `op :==:`: whether this value and the argument
-   * are equal, which is what {@link #equals} says of them. A value of
-   * another type is not equal to this one. The built-in function `op :==:`
-   * calls this once it has found its two arguments to be of one type.
+   * are equal. A value of another type is not equal to this one, a value is
+   * equal to itself, and otherwise the answer is the type's own
+   * ({@link #_impl_equals}). {@link #equals} calls this once it has found
+   * the two to be of one type.
+   *
+   * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
+   * level of nesting: the method counts the containers whose comparisons are
+   * under way, each of them a part of the one before, and throws at one past
+   * {@link BaseFabricValue.MAX_EQUALS_DEPTH}, before comparing anything of
+   * it. (The count is one for the whole process, which has one thread of
+   * control; an error from inside a comparison leaves it as it was.)
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {BaseFabricValue} A `boolean` value: `true` iff the two are
    *   equal.
+   * @throws {FabrivalRuntimeError} Thrown if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
    */
   ['_model_op :==:'](other) {
-    return BaseFabricValue.#booleanValueFor(this.equals(other));
-  }
+    BaseFabricValue.mustBeValue(other);
 
-  /**
-   * Compares a pair of values held by two containers, for a container's
-   * {@link #_impl_equalsShallow}: pushes a pair of containers of the same
-   * type onto `pending`, for {@link #_prot_containerEquals} to compare later,
-   * and compares any other pair here.
-   *
-   * @param {BaseFabricValue} a The one value.
-   * @param {BaseFabricValue} b The other value.
-   * @param {Array<BaseFabricValue>} pending The pairs of containers still to
-   *   compare.
-   * @returns {boolean} `false` if the two are found to differ, and otherwise
-   *   `true` (including when they are put off).
-   */
-  _prot_equalsOrDefer(a, b, pending) {
-    if (a === b) {
-      return true;
+    if (other === this) {
+      return BaseFabricValue.#booleanValueFor(true);
+    } else if (other.typeName !== this.typeName) {
+      return BaseFabricValue.#booleanValueFor(false);
     }
 
-    const typeName = a.typeName;
+    const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
 
-    if (typeName !== b.typeName) {
-      return false;
-    } else if (BaseFabricValue.#containerTypeNames.has(typeName)) {
-      pending.push(a, b);
-      return true;
+    if (!cls.IS_CONTAINER) {
+      return BaseFabricValue.#booleanValueFor(this._impl_equals(other));
     }
 
-    return a.#equalsWhole(b);
-  }
-
-  /**
-   * Compares this container with another of the same type, for a container's
-   * {@link #_impl_equals}: their own contents first, and then each pair of
-   * containers found inside them, from a stack, until a difference or the
-   * end, so that values of any depth compare without recursion.
-   *
-   * @param {BaseFabricValue} other The other container.
-   * @returns {boolean} `true` iff the two are equal.
-   */
-  _prot_containerEquals(other) {
-    /** @type {Array<BaseFabricValue>} */
-    const pending = [];
-
-    if (!this._impl_equalsShallow(other, pending)) {
-      return false;
+    if (BaseFabricValue.#equalsDepth === BaseFabricValue.MAX_EQUALS_DEPTH) {
+      throw FabrivalRuntimeError.cannotCompareTooDeep(
+        BaseFabricValue.MAX_EQUALS_DEPTH);
     }
 
-    while (pending.length !== 0) {
-      const b = /** @type {BaseFabricValue} */ (pending.pop());
-      const a = /** @type {BaseFabricValue} */ (pending.pop());
+    BaseFabricValue.#equalsDepth++;
 
-      if (!a.#equalsShallow(b, pending)) {
-        return false;
-      }
+    try {
+      return BaseFabricValue.#booleanValueFor(this._impl_equals(other));
+    } finally {
+      BaseFabricValue.#equalsDepth--;
     }
-
-    return true;
   }
 
   /**
@@ -291,40 +271,26 @@ export class BaseFabricValue {
     return Number(index);
   }
 
-  /**
-   * Compares this container's own contents with another's, of the same type,
-   * for {@link #_prot_containerEquals}: its {@link #_impl_equalsShallow}.
-   *
-   * @param {BaseFabricValue} other The other container.
-   * @param {Array<BaseFabricValue>} pending The pairs of containers still to
-   *   compare.
-   * @returns {boolean} `false` if a difference was found at this level.
-   */
-  #equalsShallow(other, pending) {
-    return this._impl_equalsShallow(other, pending);
-  }
-
-  /**
-   * Compares this value, which is not a container, with another of the same
-   * type, for {@link #_prot_equalsOrDefer}: its {@link #_impl_equals}.
-   *
-   * @param {BaseFabricValue} other The other value.
-   * @returns {boolean} `true` iff the two are equal.
-   */
-  #equalsWhole(other) {
-    return this._impl_equals(other);
-  }
-
   //
   // Static members
   //
 
   /**
-   * @type {boolean} Whether this class's values are containers, which hold
-   * values of their own at any depth: arrays, records, and instances, each of
-   * which overrides this, and implements {@link #_impl_equalsShallow}.
+   * @type {boolean} Whether this class's values are containers, each of which
+   * is a level of nesting, as text is read: arrays, records, and instances,
+   * each of which overrides this.
    */
   static IS_CONTAINER = false;
+
+  /**
+   * @type {number} The most levels of nesting a comparison for equality goes
+   * through, each array, record, and instance a level, as text is read (the
+   * same count as `FormatLimits.MAX_DEPTH`, so that values which can be read
+   * and written can be compared). An implementation limit, not a rule of the
+   * data model; the manual's `limits.md` states it, with how much of the
+   * engine's call stack a comparison that deep takes.
+   */
+  static MAX_EQUALS_DEPTH = 512;
 
   /**
    * @type {?string} The type name of this class's instances. `null` here;
@@ -339,11 +305,10 @@ export class BaseFabricValue {
   static #classes = new Map();
 
   /**
-   * @type {Set<string>} The type names of the registered classes whose
-   * values are containers (see {@link #IS_CONTAINER}), for telling one by its
-   * type name alone.
+   * @type {number} How many containers' comparisons for equality are under
+   * way, each a part of the one before.
    */
-  static #containerTypeNames = new Set();
+  static #equalsDepth = 0;
 
   /**
    * @type {Map<string, { hash: (value: BaseFabricValue) => BaseFabricValue }>}
@@ -499,10 +464,6 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#classes.set(typeName, this);
-
-    if (this.IS_CONTAINER) {
-      BaseFabricValue.#containerTypeNames.add(typeName);
-    }
   }
 
   /**

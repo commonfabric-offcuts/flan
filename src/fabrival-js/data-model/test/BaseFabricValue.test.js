@@ -2,7 +2,7 @@ import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricNull,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
@@ -176,6 +176,132 @@ describe('BaseFabricValue', () => {
       .toBe(FabricBoolean.FALSE);
     expect(() => int(1)['_model_op :==:'](/** @type {*} */ (1n))).toThrow(
       FabrivalArgumentError);
+  });
+
+  describe('a value with parts compares each pair of them by the left one\'s method `op :==:`', () => {
+    /** @type {Array<Array<BaseFabricValue>>} */
+    let calls = [];
+
+    /** Integer whose method records its calls. */
+    class RecorderInt extends FabricInt {
+      /** @override */
+      ['_model_op :==:'](other) {
+        calls.push([this, other]);
+        return super['_model_op :==:'](other);
+      }
+    }
+
+    /** Symbol whose method records its calls. */
+    class RecorderSymbol extends FabricSymbol {
+      /** @override */
+      ['_model_op :==:'](other) {
+        calls.push([this, other]);
+        return super['_model_op :==:'](other);
+      }
+    }
+
+    /** Integer whose method says it equals any integer. */
+    class AgreeableInt extends FabricInt {
+      /** @override */
+      ['_model_op :==:'](other_unused) {
+        return FabricBoolean.TRUE;
+      }
+    }
+
+    const BLOB = new FabricBlob(new Uint8Array([1]));
+
+    /**
+     * Makes an array with a hole on each side of its one element.
+     *
+     * @param {BaseFabricValue} part The element.
+     * @returns {FabricArray} The array.
+     */
+    const holey = (part) => {
+      const elements = [];
+
+      elements[1]     = part;
+      elements.length = 3;
+
+      return new FabricArray(elements);
+    };
+
+    beforeEach(() => {
+      calls = [];
+    });
+
+    test.each`
+      label                    | make
+      ${'an array'}            | ${(part) => new FabricArray([int(0), part])}
+      ${'an array with holes'} | ${(part) => holey(part)}
+      ${'a record'}            | ${(part) => new FabricRecord([['a', int(0)], ['b', part]])}
+      ${'an instance'}         | ${(part) => new FabricInstance(sym('T@1'), part)}
+      ${'a quant'}             | ${(part) => new FabricQuant(sym('u'), part)}
+      ${'containers in turn'}  | ${(part) => new FabricArray([new FabricRecord([['a', new FabricInstance(sym('T@1'), part)]])])}
+    `('$label calls the method of its own part, with the other\'s', ({ make }) => {
+      const mine   = new RecorderInt(1n);
+      const theirs = int(1);
+      const differ = int(2);
+
+      expect(make(mine).equals(make(theirs))).toBe(true);
+      expect(calls).toStrictEqual([[mine, theirs]]);
+      expect(calls[0][0]).toBe(mine);
+      expect(calls[0][1]).toBe(theirs);
+
+      expect(make(mine).equals(make(differ))).toBe(false);
+      expect(calls).toHaveLength(2);
+      expect(calls[1][1]).toBe(differ);
+
+      // The other way round, the method called is the other's own.
+      expect(make(theirs).equals(make(mine))).toBe(true);
+      expect(calls).toHaveLength(2);
+
+      // Through the method and through `equals()` alike.
+      expect(make(mine)['_model_op :==:'](make(theirs)))
+        .toBe(FabricBoolean.TRUE);
+      expect(calls).toHaveLength(3);
+    });
+
+    test.each`
+      label            | make
+      ${'an instance'} | ${(tag) => new FabricInstance(tag, int(1))}
+      ${'a quant'}     | ${(tag) => new FabricQuant(tag, int(1))}
+      ${'a hash'}      | ${(tag) => new FabricHash(tag, BLOB)}
+    `('$label calls the method of its own tag or unit', ({ make }) => {
+      const mine   = new RecorderSymbol('t');
+      const theirs = sym('t');
+
+      expect(make(mine).equals(make(theirs))).toBe(true);
+      expect(calls).toHaveLength(1);
+      expect(calls[0][0]).toBe(mine);
+      expect(calls[0][1]).toBe(theirs);
+      expect(make(mine).equals(make(sym('u')))).toBe(false);
+      expect(calls).toHaveLength(2);
+    });
+
+    test('does not call the method for a part of another type', () => {
+      const mine = new RecorderInt(1n);
+
+      expect(new FabricArray([mine]).equals(new FabricArray([str('1')])))
+        .toBe(false);
+      expect(new FabricArray([mine])
+        .equals(new FabricArray([new FabricFloat(1)]))).toBe(false);
+      expect(new FabricQuant(sym('u'), mine)
+        .equals(new FabricQuant(sym('u'), new FabricFloat(1)))).toBe(false);
+      expect(calls).toStrictEqual([]);
+    });
+
+    test('takes the method\'s answer as the part\'s', () => {
+      const agreeable = new AgreeableInt(1n);
+
+      expect(new FabricArray([agreeable]).equals(new FabricArray([int(2)])))
+        .toBe(true);
+      expect(new FabricArray([int(2)]).equals(new FabricArray([agreeable])))
+        .toBe(false);
+      expect(new FabricRecord([['a', agreeable]])
+        .equals(new FabricRecord([['a', int(2)]]))).toBe(true);
+      expect(agreeable.equals(int(2))).toBe(true);
+      expect(agreeable.equals(str('2'))).toBe(false);
+    });
   });
 
   test('every model member is a method', () => {
@@ -375,7 +501,7 @@ describe('methods', () => {
 });
 
 describe('equals() of deeply nested values', () => {
-  const DEPTH = 100_000;
+  const DEPTH = BaseFabricValue.MAX_EQUALS_DEPTH;
   const TAG   = sym('T@1');
 
   /**
@@ -386,12 +512,13 @@ describe('equals() of deeply nested values', () => {
    *   `array`, `record`, `instance`, or `holes` (an array with a hole before
    *   its element).
    * @param {BaseFabricValue} inner The value at the bottom.
+   * @param {number} [depth] The depth; by default the limit, `DEPTH`.
    * @returns {BaseFabricValue} The value.
    */
-  const nest = (kinds, inner) => {
+  const nest = (kinds, inner, depth = DEPTH) => {
     let value = inner;
 
-    for (let i = 0; i < DEPTH; i++) {
+    for (let i = 0; i < depth; i++) {
       switch (kinds[i % kinds.length]) {
         case 'array': {
           value = new FabricArray([value]);
@@ -420,13 +547,94 @@ describe('equals() of deeply nested values', () => {
     return value;
   };
 
+  test('has a limit of 512 levels', () => {
+    expect(DEPTH).toBe(512);
+  });
+
   test.each`
     label          | kinds
     ${'arrays'}    | ${['array']}
     ${'records'}   | ${['record']}
     ${'instances'} | ${['instance']}
     ${'mixed'}     | ${['array', 'record', 'instance', 'holes']}
-  `('compares $label 100,000 levels deep: equal, and differing only at the bottom, either way round', ({ kinds }) => {
+  `('throws for $label one level past the limit, and not at it', ({ kinds }) => {
+    const MESSAGE =
+      'Cannot compare the values: nesting too deep: more than 512 levels.';
+    const one     = nest(kinds, int(1), DEPTH + 1);
+    const same    = nest(kinds, int(1), DEPTH + 1);
+    const other   = nest(kinds, int(2), DEPTH + 1);
+    const deeper  = nest(kinds, int(1), DEPTH + 100);
+    const deepest = nest(kinds, int(1), DEPTH + 100);
+
+    const pairs   =
+      [[one, same], [same, one], [one, other], [deeper, deepest]];
+
+    for (const [a, b] of pairs) {
+      expect(() => a.equals(b)).toThrow(FabrivalRuntimeError);
+      expect(() => a.equals(b)).toThrow(MESSAGE);
+      expect(() => a['_model_op :==:'](b)).toThrow(MESSAGE);
+    }
+
+    // The count of levels is as it was after an error: values at the limit
+    // still compare.
+    expect(nest(kinds, int(1)).equals(nest(kinds, int(1)))).toBe(true);
+    expect(nest(kinds, int(1)).equals(nest(kinds, int(2)))).toBe(false);
+  });
+
+  test('counts an empty container as a level, and nothing else', () => {
+    const empties = (depth) => nest(['array'], new FabricArray([]), depth - 1);
+    const quants  = (depth) => {
+      return nest(['record'], new FabricQuant(sym('u'), int(1)), depth);
+    };
+
+    expect(empties(DEPTH).equals(empties(DEPTH))).toBe(true);
+    expect(() => empties(DEPTH + 1).equals(empties(DEPTH + 1)))
+      .toThrow(FabrivalRuntimeError);
+    expect(quants(DEPTH).equals(quants(DEPTH))).toBe(true);
+  });
+
+  test('does not throw when the comparison is settled above the limit', () => {
+    const deep   = nest(['array'], int(1), DEPTH * 2);
+    const deeper = nest(['array'], int(1), DEPTH * 2);
+
+    // The two differ at the top.
+    expect(new FabricArray([deep, int(1)]).equals(new FabricArray([deeper])))
+      .toBe(false);
+    expect(new FabricArray([int(1), deep])
+      .equals(new FabricArray([int(2), deeper]))).toBe(false);
+    expect(new FabricRecord([['a', deep]])
+      .equals(new FabricRecord([['b', deeper]]))).toBe(false);
+    expect(new FabricInstance(TAG, deep)
+      .equals(new FabricInstance(sym('U@1'), deeper))).toBe(false);
+    expect(deep.equals(new FabricRecord([['a', deeper]]))).toBe(false);
+
+    // A value is equal to itself, whatever is in it.
+    expect(deep.equals(deep)).toBe(true);
+    expect(new FabricArray([deep]).equals(new FabricArray([deep]))).toBe(true);
+  });
+
+  test('counts the levels of each part separately', () => {
+    // Wide and deep: every element is at the limit, and none is past it.
+    const wide = () => {
+      const elements = [];
+
+      for (let i = 0; i < 20; i++) {
+        elements.push(nest(['array', 'record'], int(i), DEPTH - 1));
+      }
+
+      return new FabricArray(elements);
+    };
+
+    expect(wide().equals(wide())).toBe(true);
+  });
+
+  test.each`
+    label          | kinds
+    ${'arrays'}    | ${['array']}
+    ${'records'}   | ${['record']}
+    ${'instances'} | ${['instance']}
+    ${'mixed'}     | ${['array', 'record', 'instance', 'holes']}
+  `('compares $label at the limit: equal, and differing only at the bottom, either way round', ({ kinds }) => {
     const one   = nest(kinds, int(1));
     const same  = nest(kinds, int(1));
     const other = nest(kinds, int(2));
@@ -485,12 +693,12 @@ describe('equals() of deeply nested values', () => {
   });
 
   test('compares values that share parts', () => {
-    const shared = nest(['array'], int(1));
+    // Each is at the limit, with the record around it.
+    const inner  = (n) => nest(['array'], int(n), DEPTH - 1);
+    const shared = inner(1);
     const a      = new FabricRecord([['x', shared], ['y', shared]]);
-    const b      =
-      new FabricRecord([['x', shared], ['y', nest(['array'], int(1))]]);
-    const c      =
-      new FabricRecord([['x', shared], ['y', nest(['array'], int(3))]]);
+    const b      = new FabricRecord([['x', shared], ['y', inner(1)]]);
+    const c      = new FabricRecord([['x', shared], ['y', inner(3)]]);
 
     expect(a.equals(b)).toBe(true);
     expect(a.equals(c)).toBe(false);

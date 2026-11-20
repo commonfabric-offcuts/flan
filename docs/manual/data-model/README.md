@@ -69,10 +69,19 @@ What "the same content" means for each type:
   any other.
 * [`symbol`](symbol.md) -- The same string.
 
-The values inside an array, a record, or an instance are compared by this
-same definition, to any depth: where the two have values of different types
-at a position, those are not equal, and so neither are the values that
-contain them.
+A value's parts (an array's elements, a record's values, an instance's tag
+and payload, a `quant`'s unit and value, a `hash`'s tag and payload) are
+compared by this same definition, each with the part at its position in the
+other value: two parts of different types are not equal, and for two of one
+type, the answer is that of the first one's own method
+[`op :==:`](#universal-methods), given the second. So where two values have
+parts of different types at a position, those are not equal, and neither are
+the values that contain them.
+
+This implementation compares values nested up to 512 levels, each array,
+record, and instance a level. Past that, the comparison is a runtime error:
+`Cannot compare the values: nesting too deep: more than 512 levels.` See
+[limits](../limits.md#nesting-depth).
 
 The types of the [runtime library](../runtime/README.md) which are not data,
 [`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
@@ -334,7 +343,8 @@ Every type has these three:
   [equal](#equality) to `<other>`, as a [`boolean`](boolean.md). For an
   argument of another type, that is `false`. The function `op :==:`, one of
   the [comparison functions](../runtime/comparison.md), calls this method
-  when its two arguments are of one type.
+  when its two arguments are of one type, and the method of a value with
+  parts compares each pair of parts as that function does.
 
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.

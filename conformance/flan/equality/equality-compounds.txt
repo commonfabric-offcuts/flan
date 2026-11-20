@@ -1,8 +1,9 @@
 #
 # Inter-type equality of compound values: the values inside an array, a
 # record, or an instance compare as the function compares them, so two of
-# different types at a position make the values unequal, at any depth, and
-# are never an error. Each line is one pair, as
+# different types at a position make the values unequal, however far down,
+# and are never an error. (The limit on depth is in `equality-limit.txt`.)
+# Each line is one pair, as
 # `[eq(a, b), ne(a, b), eq(b, a), ne(b, a)]`.
 #
 

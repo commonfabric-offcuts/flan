@@ -130,7 +130,8 @@ only for such a host.
 What is guaranteed is that input and output within these bounds are handled.
 Past a bound, where the size is known before the work is done, the value or text
 is an error of its own, as each entry below states; so are text nested past the
-limit on nesting and a value nested too deep to write. Otherwise the engine's
+limit on nesting, a value nested too deep to write, and values nested too deep
+to compare. Otherwise the engine's
 own error may surface, as the engine reports it, and how it looks is not part of
 what is promised: past the other bounds on nesting depth, or where the engine
 reaches a bound of its own first (as the entries below say), `fvi` ends with the
@@ -194,10 +195,26 @@ alike (see [nesting depth](#nesting-depth)).
   spread's operand, a method call's or a call's arguments, a bracket form's
   key), is not counted; it
   recurses, and is bounded by the engine's call stack, as below.
-* **Comparing and hashing values.** The library's equality of values
-  (`equals()`) and hashing (`.hash()`) handle values of any
-  depth, bounded only by memory: each keeps what it has still to visit in
-  memory, not on the engine's call stack.
+* **Comparing values.** Equality (the functions `op :==:` and `op :!=:`, the
+  method `op :==:`, and the library's `equals()`, which are one
+  implementation) goes through 512 levels of nesting, counted as the readers
+  count them, so that values which can be read and written can be compared.
+  Comparing values nested deeper is a runtime error, thrown when the
+  comparison reaches the level past the limit: `Cannot compare the values:
+  nesting too deep: more than 512 levels.` (and `fvi` ends with status `1`,
+  after the results before it). A comparison that is settled above that level
+  is not an error, however deep the values: one that finds a difference
+  first, or one of a value with itself. The comparison is recursive, since a
+  value's parts are compared by their own methods: a comparison at the limit
+  takes up to about a third of the engine's default call stack (records;
+  arrays, about a fifth; instances, about a sixth), so the limit holds when
+  the comparison is called with at least that much of the stack free, as from
+  a program's top level. Without the limit, such a call would reach the end of
+  the stack at about 1,650 levels of records, 2,500 of arrays, or 2,850 of
+  instances.
+* **Hashing values.** Hashing (`.hash()`) handles values of any depth,
+  bounded only by memory: it keeps what it has still to visit in memory, not
+  on the engine's call stack.
 * **Everything else.** Writing the `debug` form and evaluation are
   recursive, so the depth they handle is bounded by the engine's call stack;
   so is a writer called with less of the stack free than it needs. Past the
