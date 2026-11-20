@@ -7,6 +7,9 @@ A `boolean` is one of the two truth values, `true` and `false`. It
 corresponds to the JavaScript `boolean` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
+Two `boolean`s are [equal](README.md#equality) when they are the same truth
+value.
+
 ## FVAL1 syntax
 
 ```

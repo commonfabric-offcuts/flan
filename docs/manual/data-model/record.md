@@ -13,6 +13,9 @@ Property keys are always strings, and a record has at most one property per
 key. Properties have no inherent order. (On output they are sorted, so that the
 text of a record is fully determined.)
 
+Two records are [equal](README.md#equality) when they have the same keys, and
+equal values under each key.
+
 ## FVAL1 syntax
 
 ```

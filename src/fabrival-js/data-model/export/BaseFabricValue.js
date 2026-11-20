@@ -38,9 +38,10 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   member `['_model_op ()']()`, which a call calls), which takes its
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
- *   defines only `['_model_get type']()` and `_model_hash()`, the methods
- *   every value has. The runtime is the one reader of these members on a
- *   value other than `this`, which the linter checks.
+ *   defines only `['_model_get type']()`, `_model_hash()`, and
+ *   `['_model_op :==:']()`, the methods every value has. The runtime is the
+ *   one reader of these members on a value other than `this`, which the
+ *   linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a JS
@@ -189,6 +190,20 @@ export class BaseFabricValue {
     }
 
     return this.hash(algorithm.string);
+  }
+
+  /**
+   * Applies the model method `op :==:`: whether this value and the argument
+   * are equal, which is what {@link #equals} says of them. A value of
+   * another type is not equal to this one. The built-in function `op :==:`
+   * calls this once it has found its two arguments to be of one type.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {BaseFabricValue} A `boolean` value: `true` iff the two are
+   *   equal.
+   */
+  ['_model_op :==:'](other) {
+    return BaseFabricValue.#booleanValueFor(this.equals(other));
   }
 
   /**
@@ -488,6 +503,20 @@ export class BaseFabricValue {
     if (this.IS_CONTAINER) {
       BaseFabricValue.#containerTypeNames.add(typeName);
     }
+  }
+
+  /**
+   * Gets the `boolean` value for a JS boolean, from the class registered for
+   * the type, so that this module need not import it.
+   *
+   * @param {boolean} flag The JS boolean.
+   * @returns {BaseFabricValue} The corresponding value.
+   */
+  static #booleanValueFor(flag) {
+    const FabricBoolean =
+      /** @type {*} */ (BaseFabricValue.classForTypeName('boolean'));
+
+    return flag ? FabricBoolean.TRUE : FabricBoolean.FALSE;
   }
 
   /**

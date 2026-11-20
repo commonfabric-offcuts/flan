@@ -9,6 +9,9 @@ addressed by zero-based index. It corresponds to JavaScript's `Uint8Array`, and
 to `FabricBytes` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
+Two `blob`s are [equal](README.md#equality) when they have the same bytes in the
+same order.
+
 ## FVAL1 syntax
 
 ```

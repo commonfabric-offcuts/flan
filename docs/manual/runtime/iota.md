@@ -8,8 +8,8 @@ one where it needs something that is equal to itself and to nothing else.
 
 ## The value
 
-An `iota` is equal only to itself: two `iota`s are never equal, whatever
-their numbers and names. `.type` yields `@iota`.
+An `iota` is [equal](../data-model/README.md#equality) only to itself: two
+`iota`s are never equal, whatever their numbers and names. `.type` yields `@iota`.
 
 The `iota` of a [built-in object](./README.md#the-standard-global-environment)
 has a name, which is the object's: the name the standard global environment

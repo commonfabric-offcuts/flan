@@ -462,6 +462,26 @@ $ fvi --no-read 'iota().name ?? [1][5]'
 fvi: In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
 ```
 
+A `void` wrangler's result does not say which operand it came from: when the
+first operand may produce a value equal to the alternative, the result is
+the same either way. A program which needs to know whether there was a value
+uses an alternative that no result can be equal to. An
+[`iota`](../runtime/iota.md) is such a thing, being equal only to itself: the
+program makes one, keeps it with a
+[`const` declaration](#const-declarations), gives it as the alternative, and
+then asks whether the result is equal to it, with the
+[comparison function](../runtime/comparison.md) `op :==:`.
+
+```
+$ fvi --no-read --write-format=compact 'const none = iota()
+const found = iota().name ?? none
+#ident("op :==:")(found, none)
+const other = stdout.iota.name ?? none
+#ident("op :==:")(other, none)'
+true
+false
+```
+
 ### Statement lists
 
 A `statementList` is one or more **statements**, each ended by a line break

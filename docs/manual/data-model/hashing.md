@@ -2,8 +2,9 @@ Hashing
 =======
 
 Every value has a hash: a [`hash`](./hash.md) value which identifies it by
-content. Two values that are equal have the same hash, whatever their source
-text looked like, and a hash depends on nothing but the value. Flan defines
+content. Two values that are [equal](./README.md#equality) have the same
+hash, whatever their source text looked like, and a hash depends on nothing
+but the value. Flan defines
 three hash algorithms: `fid1`, which hashes every value of the data model;
 `flan`, which hashes those and the
 [identity-bearing objects](../runtime/README.md#identity-bearing-objects) of

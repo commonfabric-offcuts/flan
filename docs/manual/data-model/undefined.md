@@ -7,7 +7,8 @@ Types: `undefined`
 it is written `undefined`. It corresponds to JavaScript's `undefined`, a
 first-class value in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, and is
-distinct from [`null`](null.md).
+distinct from [`null`](null.md). It is [equal](README.md#equality) to itself
+and to no other value.
 
 Note that `undefined` is a value in its own right. In particular, a record
 property whose value is `undefined` is still a property (it counts toward

@@ -608,7 +608,8 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `evaluate()`, `a result`.
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
-  `<name>` is the function's name, and the rest is as in the next entry.
+  `<name>` is the function's name, and the rest is as in the next entry:
+  `` Function `op :==:` takes 2 arguments; got 1. ``
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts

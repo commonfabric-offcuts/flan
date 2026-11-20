@@ -11,6 +11,10 @@ like the holes in a sparse JavaScript array. A hole is not a value (there is no
 "hole" type), and reading one is an error. Holes count toward an array's
 `.length` but not toward its `.size`.
 
+Two arrays are [equal](README.md#equality) when they have the same length, with
+holes at the same indices and equal elements at the others. A hole is equal to
+no element.
+
 An array corresponds to the plain array of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model
 (`FabricArray`), holes included.

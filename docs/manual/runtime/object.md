@@ -5,13 +5,15 @@ An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
 identity, and the object is whatever else it is besides. The objects there
 are today are the built-in ones, which the
 [standard global environment](./README.md#the-standard-global-environment)
-binds: the function `iota`, and the streams `stdout` and `stderr`.
+binds: the function `iota`, the streams `stdout` and `stderr`, and the
+[comparison functions](./comparison.md).
 
 ## The value
 
 An object is an
-[identity-bearing object](./README.md#identity-bearing-objects): it is equal
-only to itself. `.type` yields `@object`, for every object.
+[identity-bearing object](./README.md#identity-bearing-objects): it is
+[equal](../data-model/README.md#equality) only to itself, and in particular
+not to its `iota`. `.type` yields `@object`, for every object.
 
 Objects are of different kinds, and an object's kind is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type

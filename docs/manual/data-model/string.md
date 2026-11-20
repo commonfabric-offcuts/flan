@@ -11,6 +11,9 @@ representable. It corresponds to the JavaScript `string` of the Common Fabric
 Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
 code unit.
 
+Two strings are [equal](README.md#equality) when they have the same code points
+in the same order, with nothing normalized.
+
 ## FVAL1 syntax
 
 ```

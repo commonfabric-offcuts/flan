@@ -8,6 +8,8 @@ written `null`. It is the same `null` as in JSON and JavaScript, and is distinct
 from [`undefined`](undefined.md). It corresponds to the `null` of the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model.
 
+`null` is [equal](README.md#equality) to itself and to no other value.
+
 ## FVAL1 syntax
 
 ```

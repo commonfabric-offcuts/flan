@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricFunction, FabricIota, FabricStream, PrintFormat
+  FabricBoolean, FabricFunction, FabricIota, FabricStream, PrintFormat
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Expression, Vat } from '@this/expression';
@@ -20,8 +20,10 @@ describe('Vat', () => {
     const vat = new Vat();
     const env = vat.globalEnvironment;
 
-    expect(Vat.BUILT_IN_NAMES).toStrictEqual(['iota', 'stdout', 'stderr']);
-    expect(env.names).toStrictEqual(['iota', 'stderr', 'stdout']);
+    expect(Vat.BUILT_IN_NAMES).toStrictEqual(
+      ['iota', 'stdout', 'stderr', 'op :==:', 'op :!=:']);
+    expect(env.names).toStrictEqual(
+      ['iota', 'op :!=:', 'op :==:', 'stderr', 'stdout']);
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
     expect(env.lookup('stdout')).toBeInstanceOf(FabricStream);
     expect(env.lookup('stderr')).toBeInstanceOf(FabricStream);
@@ -53,6 +55,91 @@ describe('Vat', () => {
     expect(stderr.iota.name).toBe('stderr');
     expect(stdout.equals(stderr)).toBe(false);
     expect(stdout.equals(stdout)).toBe(true);
+  });
+
+  test('the equality functions are functions of two arguments numbered -4 and -5', () => {
+    const env   = new Vat().globalEnvironment;
+    const equal = /** @type {FabricFunction} */ (env.lookup('op :==:'));
+    const not   = /** @type {FabricFunction} */ (env.lookup('op :!=:'));
+
+    expect(equal).toBeInstanceOf(FabricFunction);
+    expect(equal.name).toBe('op :==:');
+    expect(equal.arity).toBe(2);
+    expect(equal.iota.sequence).toBe(-4n);
+    expect(equal.iota.name).toBe('op :==:');
+    expect(not).toBeInstanceOf(FabricFunction);
+    expect(not.name).toBe('op :!=:');
+    expect(not.arity).toBe(2);
+    expect(not.iota.sequence).toBe(-5n);
+    expect(not.iota.name).toBe('op :!=:');
+  });
+
+  test.each([
+    ['1', '1', true],
+    ['1', '2', false],
+    ['1', '1.', false],
+    ['1.', '1.0', true],
+    ['nan', 'nan', true],
+    ['-0.', '0.', false],
+    ['"a"', '"a"', true],
+    ['"1"', '1', false],
+    ['null', 'undefined', false],
+    ['[1, { a: nan }]', '[1, { a: nan }]', true],
+    ['[1, "x"]', '[1, 2]', false],
+    ['[1, [2]]', '[1, { a: 2 }]', false],
+    ['[void]', '[undefined]', false],
+    ['[void, 1]', '[void, 1]', true],
+    ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true],
+    ['iota', 'iota', true],
+    ['iota', 'iota.iota', false],
+    ['iota.iota', 'iota.iota', true],
+    ['iota()', 'iota()', false],
+    ['stdout', 'stderr', false],
+    ['stdout', 'stdout', true]
+  ])('`op :==:` of %s and %s is %p, and `op :!=:` the opposite', (a, b, expected) => {
+    const vat = new Vat();
+
+    expect(evaluate(vat, `#ident("op :==:")(${a}, ${b})`).value)
+      .toBe(expected);
+    expect(evaluate(vat, `#ident("op :!=:")(${a}, ${b})`).value)
+      .toBe(!expected);
+    expect(evaluate(vat, `#ident("op :==:")(${b}, ${a})`).value)
+      .toBe(expected);
+  });
+
+  test('the equality functions check their argument count', () => {
+    const vat = new Vat();
+
+    expect(() => evaluate(vat, '#ident("op :==:")(1)')).toThrow(
+      'Function `op :==:` takes 2 arguments; got 1.');
+    expect(() => evaluate(vat, '#ident("op :!=:")(1, 2, 3)')).toThrow(
+      'Function `op :!=:` takes 2 arguments; got 3.');
+  });
+
+  test('the function `op :==:` calls the method `op :==:` of the first argument', () => {
+    const vat  = new Vat();
+    const func = /** @type {FabricFunction} */ (
+      vat.globalEnvironment.lookup('op :==:'));
+    const calls = [];
+
+    /** Value whose method records its calls. */
+    class Recorder extends FabricIota {
+      /** @override */
+      ['_model_op :==:'](other) {
+        calls.push(other);
+        return super['_model_op :==:'](other);
+      }
+    }
+
+    const one = new Recorder(100n);
+    const two = new FabricIota(101n);
+
+    expect(func.call([one, two])).toBe(FabricBoolean.FALSE);
+    expect(calls).toStrictEqual([two]);
+    expect(func.call([one, evaluate(vat, '1')])).toBe(FabricBoolean.FALSE);
+    expect(calls).toHaveLength(1);
+    expect(func.call([two, one])).toBe(FabricBoolean.FALSE);
+    expect(calls).toHaveLength(1);
   });
 
   test('a stream prints through the port its vat was given', () => {

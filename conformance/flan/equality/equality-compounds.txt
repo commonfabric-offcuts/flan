@@ -1,0 +1,122 @@
+#
+# Inter-type equality of compound values: the values inside an array, a
+# record, or an instance compare as the function compares them, so two of
+# different types at a position make the values unequal, at any depth, and
+# are never an error. Each line is one pair, as
+# `[eq(a, b), ne(a, b), eq(b, a), ne(b, a)]`.
+#
+
+inner.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq([1, "x"], [1, 2]), ne([1, "x"], [1, 2]), eq([1, 2], [1, "x"]), ne([1, 2], [1, "x"])]
+[eq([1, 2.], [1, 2]), ne([1, 2.], [1, 2]), eq([1, 2], [1, 2.]), ne([1, 2], [1, 2.])]
+[eq([1, [2]], [1, { 0: 2 }]), ne([1, [2]], [1, { 0: 2 }]), eq([1, { 0: 2 }], [1, [2]]), ne([1, { 0: 2 }], [1, [2]])]
+[eq({ a: [1] }, { a: #T@1(1) }), ne({ a: [1] }, { a: #T@1(1) }), eq({ a: #T@1(1) }, { a: [1] }), ne({ a: #T@1(1) }, { a: [1] })]
+[eq(#T@1([1, 2.]), #T@1([1, 2])), ne(#T@1([1, 2.]), #T@1([1, 2])), eq(#T@1([1, 2]), #T@1([1, 2.])), ne(#T@1([1, 2]), #T@1([1, 2.]))]
+[eq({ a: "b" }, { a: @b }), ne({ a: "b" }, { a: @b }), eq({ a: @b }, { a: "b" }), ne({ a: @b }, { a: "b" })]
+[eq([null], [undefined]), ne([null], [undefined]), eq([undefined], [null]), ne([undefined], [null])]
+[eq([[]], [{}]), ne([[]], [{}]), eq([{}], [[]]), ne([{}], [[]])]
+[eq([#quant[u: 1]], [#quant[u: 1.]]), ne([#quant[u: 1]], [#quant[u: 1.]]), eq([#quant[u: 1.]], [#quant[u: 1]]), ne([#quant[u: 1.]], [#quant[u: 1]])]
+[eq([iota], [iota.iota]), ne([iota], [iota.iota]), eq([iota.iota], [iota]), ne([iota.iota], [iota])]
+[eq({ a: stdout }, { a: "stdout" }), ne({ a: stdout }, { a: "stdout" }), eq({ a: "stdout" }, { a: stdout }), ne({ a: "stdout" }, { a: stdout })]
+--
+
+$ fvi --no-read --write-format=compact --load-from=inner.flan
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+--
+
+#
+# Equal compound values, with every kind of part.
+#
+
+parts.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq([1, 2., "3", @four, null, undefined, true, #0x[05], void, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan]), ne([1, 2., "3", @four, null, undefined, true, #0x[05], void, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan]), eq([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], void, nan]), ne([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], void, nan])]
+[eq({ a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }), ne({ a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }), eq({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }, { a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] }), ne({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }, { a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] })]
+[eq({ a: [1, { b: #T@1 { c: [void, nan] } }] }, { a: [1, { b: #T@1 { c: [void, 0.] } }] }), ne({ a: [1, { b: #T@1 { c: [void, nan] } }] }, { a: [1, { b: #T@1 { c: [void, 0.] } }] }), eq({ a: [1, { b: #T@1 { c: [void, 0.] } }] }, { a: [1, { b: #T@1 { c: [void, nan] } }] }), ne({ a: [1, { b: #T@1 { c: [void, 0.] } }] }, { a: [1, { b: #T@1 { c: [void, nan] } }] })]
+[eq([iota, stdout, iota.iota], [iota, stdout, iota.iota]), ne([iota, stdout, iota.iota], [iota, stdout, iota.iota]), eq([iota, stdout, iota.iota], [iota, stdout, iota.iota]), ne([iota, stdout, iota.iota], [iota, stdout, iota.iota])]
+[eq([iota, stdout], [iota, stderr]), ne([iota, stdout], [iota, stderr]), eq([iota, stderr], [iota, stdout]), ne([iota, stderr], [iota, stdout])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=parts.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+--
+
+#
+# Deep values, sixty levels of arrays, records, and instances: equal ones,
+# ones which differ at the bottom, ones whose bottom values are of different
+# types, and ones of different depths.
+#
+
+deep.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+const one = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+const same = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+const two = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [2] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+const float = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1.] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+const less = { k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] }
+const nan1 = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [nan] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+const nan2 = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [nan] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+[eq(one, same), ne(one, same), eq(same, one), ne(same, one)]
+[eq(one, two), ne(one, two), eq(two, one), ne(two, one)]
+[eq(one, float), ne(one, float), eq(float, one), ne(float, one)]
+[eq(one, less), ne(one, less), eq(less, one), ne(less, one)]
+[eq(nan1, nan2), ne(nan1, nan2), eq(nan2, nan1), ne(nan2, nan1)]
+[eq(one, one), ne(one, one), eq(one, one), ne(one, one)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=deep.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+--
+
+#
+# A value which holds one value in many places is compared like any other,
+# and so is one read from input.
+#
+
+shared.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+const part = [1, { a: [2., "x", void] }]
+[eq([part, part, part], [part, part, part]), ne([part, part], [part, part, part])]
+[eq([part, part], [part, [1, { a: [2., "x", void] }]]), eq([part, part], [part, [1, { a: [2, "x", void] }]])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=shared.flan
+[true,true]
+[true,false]
+--
+
+nested.fval:
+[[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, -0.] }]
+--
+
+
+nested.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(it, [[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, -0.] }]), eq(it, [[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, 0.] }])]
+[eq(it, it), ne(it, it), eq(it[0], it[1]), eq(it[1]["b"].payload[0], nan)]
+--
+
+$ fvi --write-format=compact --load-from=nested.flan < nested.fval
+[true,false]
+[true,false,false,true]
+--

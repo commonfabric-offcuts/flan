@@ -11,6 +11,9 @@ carries as `bigint`.
 `int` and [`float`](float.md) are distinct types: `1` is an `int` and `1.`
 is a `float`.
 
+Two `int`s are [equal](README.md#equality) when they are the same integer. An
+`int` is never equal to a `float`.
+
 ## FVAL1 syntax
 
 ```

@@ -52,12 +52,12 @@ $ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.]'
 fvi: stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
 ```
 
-Two `quant`s are equal when their units are equal and their values are
-equal, by the rules for those types: a `quant` with an `int` value is never
-equal to one with a `float` value, so `#quant[epochDay: 7]` and
-`#quant[epochDay: 7.]` are different values, as `7` and `7.` are; and the
-values `nan` are equal to each other, and `-0.` is not equal to `0.`, as for
-any `float`. A `quant` is not equal to a value of any other type, the instance
+Two `quant`s are [equal](README.md#equality) when their units are equal and
+their values are equal, by the rules for those types: a `quant` with an `int`
+value is never equal to one with a `float` value, so `#quant[epochDay: 7]` and
+`#quant[epochDay: 7.]` are different values, as `7` and `7.` are; and the values
+`nan` are equal to each other, and `-0.` is not equal to `0.`, as for any
+`float`. A `quant` is not equal to a value of any other type, the instance
 `#EpochDay@1(7)` included. A `quant` contains no other value: like a
 [`hash`](hash.md), it is no level of [nesting](../limits.md#nesting-depth).
 

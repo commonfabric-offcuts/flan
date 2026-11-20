@@ -13,6 +13,10 @@ likewise includes `-0`, the infinities, and NaN.
 `float`. Every float is written in a way that cannot be mistaken for an `int`,
 and vice versa.
 
+Two `float`s are [equal](README.md#equality) when they are the same number, with
+`nan` equal to `nan`, and `-0.` not equal to `0.`. A `float` is never equal to
+an `int`.
+
 ## FVAL1 syntax
 
 ```

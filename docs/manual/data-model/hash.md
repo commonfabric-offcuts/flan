@@ -19,6 +19,9 @@ define (`fid1`, `sha256`) and the one Flan defines (`flan`). So any other
 algorithm's tag has a prefix, and with it a version (see [tags in
 interchange](README.md#tags-in-interchange)).
 
+Two hashes are [equal](README.md#equality) when their algorithm tags are equal
+and their payloads are equal.
+
 ## FVAL1 syntax
 
 ```

@@ -10,9 +10,9 @@ major contributors to the modern concept), and it corresponds to a registered
 the `symbol` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
-A symbol's identity is its string: two symbols with the same string are the
-same symbol. Symbols and strings are nonetheless distinct types: `@abc` and
-`"abc"` are different values.
+A symbol's identity is its string: two symbols with the same string are the same
+symbol, and [equal](README.md#equality). Symbols and strings are nonetheless
+distinct types: `@abc` and `"abc"` are different values.
 
 Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol

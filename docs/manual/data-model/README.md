@@ -34,10 +34,54 @@ Contents:
 * A value is its content, and nothing else. Two texts with the same content,
   such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, denote the
   same value, and the value keeps no trace of which text it came from. Values
-  that are equal have the same [hash](./hashing.md).
+  that are [equal](#equality) have the same [hash](./hashing.md).
 * Values of different types are never equal: the integer `1` is not the float
   `1.`, the symbol `@abc` is not the string `"abc"`, and an instance tagged
   `Bytes@1` is not a `blob`, whatever its payload.
+
+## Equality
+
+Two values are **equal** when they are of the same type and have the same
+content. Any two values can be compared, and the answer is never an error.
+What "the same content" means for each type:
+
+* [`array`](array.md) -- The same length, and at each index either both have
+  a hole, or both have an element and the two elements are equal. A hole is
+  equal to no element, `undefined` and `null` included.
+* [`blob`](blob.md) -- The same bytes, in the same order.
+* [`boolean`](boolean.md) -- The same truth value.
+* [`float`](float.md) -- The same number, where `nan` is equal to `nan`, and
+  `-0.` is not equal to `0.`. (IEEE 754's own comparison says the opposite
+  of both.) Two floats are equal exactly when FVAL1 writes them the same.
+* [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
+* [`instance`](instance.md) -- Equal tags, and equal payloads.
+* [`int`](int.md) -- The same integer.
+* [`null`](null.md) and [`undefined`](undefined.md) -- Each type's one value
+  is equal to itself.
+* [`quant`](quant.md) -- Equal units, and equal values. The values are equal
+  as an `int` or a `float` is, so a `quant` with an `int` value is not equal
+  to one with a `float` value.
+* [`record`](record.md) -- The same keys, and under each key, equal values.
+  Properties have no order, so the order they were written in has no bearing.
+* [`string`](string.md) -- The same code points, in the same order. Nothing
+  is normalized: a letter with an accent is not equal to the same letter
+  followed by a combining accent. An unpaired surrogate is a code point like
+  any other.
+* [`symbol`](symbol.md) -- The same string.
+
+The values inside an array, a record, or an instance are compared by this
+same definition, to any depth: where the two have values of different types
+at a position, those are not equal, and so neither are the values that
+contain them.
+
+The types of the [runtime library](../runtime/README.md) which are not data,
+[`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
+[identity-bearing](../runtime/README.md#identity-bearing-objects): a value of
+either is equal only to itself.
+
+In Flan, the [comparison functions](../runtime/comparison.md) `op :==:` and
+`op :!=:` say whether two values are equal, and so does the universal
+method [`op :==:`](#universal-methods).
 
 ## Types
 
@@ -274,7 +318,7 @@ Each of them yields a value, so one can always be followed by another.
 
 ### Universal methods
 
-Every type has these two:
+Every type has these three:
 
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
@@ -286,6 +330,11 @@ Every type has these two:
   (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
   Any other name, or an argument of another type (a string included), is an
   error.
+* `."op :==:"(<other>)` -- The method `op :==:`: whether the value is
+  [equal](#equality) to `<other>`, as a [`boolean`](boolean.md). For an
+  argument of another type, that is `false`. The function `op :==:`, one of
+  the [comparison functions](../runtime/comparison.md), calls this method
+  when its two arguments are of one type.
 
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.
@@ -308,7 +357,8 @@ hashes each type.
 | `symbol`       |         |           |         | `.string`             |
 | `undefined`    |         |           |         |                       |
 
-Every type additionally has the universal methods `.type` and `.hash()`.
+Every type additionally has the universal methods `.type`, `.hash()`, and
+`."op :==:"()`.
 
 ## Future types
 

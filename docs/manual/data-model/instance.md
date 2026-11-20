@@ -20,6 +20,9 @@ gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
 [`blob`](blob.md) value, whatever its payload, and an instance's `.type` is
 `@instance`, never its tag.
 
+Two instances are [equal](README.md#equality) when their tags are equal and
+their payloads are equal.
+
 Two tags of the `labs` data model, the [standard instance
 tags](standard-instance-tags.md) `KeyPair@1` and `Unavailable@1`, name kinds
 of value for which FVJ1 has forms of its own. An instance under one of them is

@@ -1,0 +1,20 @@
+#
+# Programs for checking the change that adds inter-type equality: the
+# built-in functions `op :==:` and `op :!=:`, and the universal method
+# `op :==:`. The expected differences are in `interEquality.txt` beside this
+# file. The first is a control; then a call of each function; then the method
+# called directly, with an argument of the receiver's type; then a text which
+# is a syntax error in both builds, there being no operator for either
+# function. (A program here cannot begin with `#`, which begins a comment, so
+# the first call is in an array.)
+#
+
+[it.type, iota().sequence]
+
+[#ident("op :==:")(it, it)]
+
+[#ident("op :!=:")(it, 1), #ident("op :!=:").iota.sequence]
+
+it."op :==:"(it)
+
+it :==: 1

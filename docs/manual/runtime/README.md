@@ -20,6 +20,8 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to.
+* [Comparison functions](./comparison.md): the functions `op :==:` and
+  `op :!=:`, which say whether two values are equal.
 
 ## Runtime values
 
@@ -79,11 +81,16 @@ binding, and the object itself is as it was.
 The built-in objects, each with the name and the sequence number of its
 `iota`:
 
-| Name     | Sequence number | What it is                                   |
-|:---------|----------------:|:---------------------------------------------|
-| `iota`   | `-1` | A function: [`iota`](./iota.md#the-function-iota)       |
-| `stdout` | `-2` | A stream: [the standard output](./streams.md)            |
-| `stderr` | `-3` | A stream: [the standard error](./streams.md)             |
+| Name      | Sequence number | What it is                                  |
+|:----------|----------------:|:--------------------------------------------|
+| `iota`    | `-1` | A function: [`iota`](./iota.md#the-function-iota)      |
+| `stdout`  | `-2` | A stream: [the standard output](./streams.md)           |
+| `stderr`  | `-3` | A stream: [the standard error](./streams.md)            |
+| `op :==:` | `-4` | A function: [equal](./comparison.md)                    |
+| `op :!=:` | `-5` | A function: [not equal](./comparison.md)                |
+
+A name which is not an identifier, such as `op :==:`, is referred to with
+[`#ident("<name>")`](../flan/README.md#expressions).
 
 The table is added to only at its end, each new object taking the next
 number down, so that an object's number never changes.
@@ -91,9 +98,10 @@ number down, so that an object's number never changes.
 ## Identity-bearing objects
 
 A value of the [data model](../data-model) is data: it is what it holds, two
-of them with the same content are equal, and there is nothing else to tell
-them apart. An **identity-bearing object** is a value that is not data: it is
-equal only to itself. There are two types of them:
+of them with the same content are [equal](../data-model/README.md#equality),
+and there is nothing else to tell them apart. An **identity-bearing object**
+is a value that is not data: it is equal only to itself. There are two types
+of them:
 
 * An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
   number**, an [`int`](../data-model/int.md), which `.sequence` yields, and

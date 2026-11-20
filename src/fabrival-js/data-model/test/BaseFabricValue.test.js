@@ -146,7 +146,36 @@ describe('BaseFabricValue', () => {
     const modelNames = Object.getOwnPropertyNames(BaseFabricValue.prototype)
       .filter((n) => n.startsWith('_model_'))
       .sort();
-    expect(modelNames).toStrictEqual(['_model_get type', '_model_hash']);
+    expect(modelNames).toStrictEqual(
+      ['_model_get type', '_model_hash', '_model_op :==:']);
+  });
+
+  test('the method `op :==:` says what `equals()` says, as a `boolean`', () => {
+    const pairs = [
+      ['1', '1', true], ['1', '2', false], ['nan', 'nan', true],
+      ['-0.', '0.', false], ['1.', '1.0', true], ['"a"', '"a"', true],
+      ['[1, { a: nan }]', '[1, { a: nan }]', true],
+      ['[1, "x"]', '[1, 2]', false], ['[void]', '[undefined]', false],
+      ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true], ['@a', '@b', false]
+    ];
+
+    for (const [one, two, expected] of pairs) {
+      const a      = parse(one);
+      const b      = parse(two);
+      const result = a['_model_op :==:'](b);
+
+      expect(result).toBe(expected ? FabricBoolean.TRUE : FabricBoolean.FALSE);
+      expect(a.equals(b)).toBe(expected);
+    }
+  });
+
+  test('the method `op :==:` takes one argument, a value of any type', () => {
+    expect(int(1)['_model_op :==:']).toHaveLength(1);
+    expect(int(1)['_model_op :==:'](str('x'))).toBe(FabricBoolean.FALSE);
+    expect(int(1)['_model_op :==:'](new FabricFloat(1)))
+      .toBe(FabricBoolean.FALSE);
+    expect(() => int(1)['_model_op :==:'](/** @type {*} */ (1n))).toThrow(
+      FabrivalArgumentError);
   });
 
   test('every model member is a method', () => {

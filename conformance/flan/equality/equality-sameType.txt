@@ -1,0 +1,330 @@
+#
+# Inter-type equality, for two values of one type: the functions `op :==:`
+# and `op :!=:`, each reached with `#ident("<name>")`. Each line is one pair,
+# as `[eq(a, b), ne(a, b), eq(b, a), ne(b, a)]`, so `op :!=:` is seen to be
+# the opposite of `op :==:` throughout, and the order of the arguments to make
+# no difference.
+#
+
+#
+# The types with one value or two: `null`, `undefined`, and `boolean`.
+#
+
+few.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(null, null), ne(null, null), eq(null, null), ne(null, null)]
+[eq(undefined, undefined), ne(undefined, undefined), eq(undefined, undefined), ne(undefined, undefined)]
+[eq(true, true), ne(true, true), eq(true, true), ne(true, true)]
+[eq(false, false), ne(false, false), eq(false, false), ne(false, false)]
+[eq(true, false), ne(true, false), eq(false, true), ne(false, true)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=few.flan
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+--
+
+#
+# `int`: the same integer, of any size, however it is written.
+#
+
+int.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(0, 0), ne(0, 0), eq(0, 0), ne(0, 0)]
+[eq(1, 2), ne(1, 2), eq(2, 1), ne(2, 1)]
+[eq(-1, 1), ne(-1, 1), eq(1, -1), ne(1, -1)]
+[eq(255, 0xff), ne(255, 0xff), eq(0xff, 255), ne(0xff, 255)]
+[eq(1_000, 1000), ne(1_000, 1000), eq(1000, 1_000), ne(1000, 1_000)]
+[eq(123456789012345678901234567890, 123456789012345678901234567890), ne(123456789012345678901234567890, 123456789012345678901234567890), eq(123456789012345678901234567890, 123456789012345678901234567890), ne(123456789012345678901234567890, 123456789012345678901234567890)]
+[eq(123456789012345678901234567890, 123456789012345678901234567891), ne(123456789012345678901234567890, 123456789012345678901234567891), eq(123456789012345678901234567891, 123456789012345678901234567890), ne(123456789012345678901234567891, 123456789012345678901234567890)]
+[eq(0, -0), ne(0, -0), eq(-0, 0), ne(-0, 0)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=int.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+#
+# `float`: the same number, with `nan` equal to `nan`, and `-0.` not equal to
+# `0.`. Different texts of one number are equal.
+#
+
+float.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(1.5, 1.5), ne(1.5, 1.5), eq(1.5, 1.5), ne(1.5, 1.5)]
+[eq(1.5, 2.5), ne(1.5, 2.5), eq(2.5, 1.5), ne(2.5, 1.5)]
+[eq(nan, nan), ne(nan, nan), eq(nan, nan), ne(nan, nan)]
+[eq(-0., 0.), ne(-0., 0.), eq(0., -0.), ne(0., -0.)]
+[eq(0., 0.), ne(0., 0.), eq(0., 0.), ne(0., 0.)]
+[eq(-0., -0.), ne(-0., -0.), eq(-0., -0.), ne(-0., -0.)]
+[eq(1., 1.0), ne(1., 1.0), eq(1.0, 1.), ne(1.0, 1.)]
+[eq(1e3, 1000.), ne(1e3, 1000.), eq(1000., 1e3), ne(1000., 1e3)]
+[eq(0.1, 0.10000000000000001), ne(0.1, 0.10000000000000001), eq(0.10000000000000001, 0.1), ne(0.10000000000000001, 0.1)]
+[eq(infinity, infinity), ne(infinity, infinity), eq(infinity, infinity), ne(infinity, infinity)]
+[eq(infinity, -infinity), ne(infinity, -infinity), eq(-infinity, infinity), ne(-infinity, infinity)]
+[eq(nan, infinity), ne(nan, infinity), eq(infinity, nan), ne(infinity, nan)]
+[eq(nan, 0.), ne(nan, 0.), eq(0., nan), ne(0., nan)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=float.flan
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+--
+
+#
+# `string`: the same code points in the same order, with nothing normalized: a
+# precomposed letter is not the letter and a combining mark. An unpaired
+# surrogate is a code point like any other.
+#
+
+string.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq("", ""), ne("", ""), eq("", ""), ne("", "")]
+[eq("abc", "abc"), ne("abc", "abc"), eq("abc", "abc"), ne("abc", "abc")]
+[eq("abc", "abd"), ne("abc", "abd"), eq("abd", "abc"), ne("abd", "abc")]
+[eq("abc", "ab"), ne("abc", "ab"), eq("ab", "abc"), ne("ab", "abc")]
+[eq("a", "A"), ne("a", "A"), eq("A", "a"), ne("A", "a")]
+[eq("\u{e9}", "e\u{301}"), ne("\u{e9}", "e\u{301}"), eq("e\u{301}", "\u{e9}"), ne("e\u{301}", "\u{e9}")]
+[eq("\u{e9}", "é"), ne("\u{e9}", "é"), eq("é", "\u{e9}"), ne("é", "\u{e9}")]
+[eq("\u{d800}", "\u{d800}"), ne("\u{d800}", "\u{d800}"), eq("\u{d800}", "\u{d800}"), ne("\u{d800}", "\u{d800}")]
+[eq("\u{d800}", "\u{d801}"), ne("\u{d800}", "\u{d801}"), eq("\u{d801}", "\u{d800}"), ne("\u{d801}", "\u{d800}")]
+[eq("\u{1f600}", "😀"), ne("\u{1f600}", "😀"), eq("😀", "\u{1f600}"), ne("😀", "\u{1f600}")]
+--
+
+$ fvi --no-read --write-format=compact --load-from=string.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+#
+# `symbol`: the same string, quoted or not.
+#
+
+symbol.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(@a, @a), ne(@a, @a), eq(@a, @a), ne(@a, @a)]
+[eq(@a, @b), ne(@a, @b), eq(@b, @a), ne(@b, @a)]
+[eq(@a, @"a"), ne(@a, @"a"), eq(@"a", @a), ne(@"a", @a)]
+[eq(@"", @""), ne(@"", @""), eq(@"", @""), ne(@"", @"")]
+[eq(@Donut@2, @"Donut@2"), ne(@Donut@2, @"Donut@2"), eq(@"Donut@2", @Donut@2), ne(@"Donut@2", @Donut@2)]
+[eq(@Donut@2, @Donut@3), ne(@Donut@2, @Donut@3), eq(@Donut@3, @Donut@2), ne(@Donut@3, @Donut@2)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=symbol.flan
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+--
+
+#
+# `blob`: the same bytes in the same order, whichever syntax wrote them.
+#
+
+blob.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(#0x[], #0x[]), ne(#0x[], #0x[]), eq(#0x[], #0x[]), ne(#0x[], #0x[])]
+[eq(#0x[00ff], #0x[00ff]), ne(#0x[00ff], #0x[00ff]), eq(#0x[00ff], #0x[00ff]), ne(#0x[00ff], #0x[00ff])]
+[eq(#0x[00ff], #0x[00fe]), ne(#0x[00ff], #0x[00fe]), eq(#0x[00fe], #0x[00ff]), ne(#0x[00fe], #0x[00ff])]
+[eq(#0x[00], #0x[0000]), ne(#0x[00], #0x[0000]), eq(#0x[0000], #0x[00]), ne(#0x[0000], #0x[00])]
+[eq(#0x[000102], #base64[AAEC]), ne(#0x[000102], #base64[AAEC]), eq(#base64[AAEC], #0x[000102]), ne(#base64[AAEC], #0x[000102])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=blob.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+#
+# `hash`: equal algorithm tags and equal payloads.
+#
+
+hash.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(#base64[md5: AAEC], #base64[md5: AAEC]), ne(#base64[md5: AAEC], #base64[md5: AAEC]), eq(#base64[md5: AAEC], #base64[md5: AAEC]), ne(#base64[md5: AAEC], #base64[md5: AAEC])]
+[eq(#base64[md5: AAEC], #base64[md4: AAEC]), ne(#base64[md5: AAEC], #base64[md4: AAEC]), eq(#base64[md4: AAEC], #base64[md5: AAEC]), ne(#base64[md4: AAEC], #base64[md5: AAEC])]
+[eq(#base64[md5: AAEC], #base64[md5: AAED]), ne(#base64[md5: AAEC], #base64[md5: AAED]), eq(#base64[md5: AAED], #base64[md5: AAEC]), ne(#base64[md5: AAED], #base64[md5: AAEC])]
+[eq((1).hash(@fid1), (1).hash(@fid1)), ne((1).hash(@fid1), (1).hash(@fid1)), eq((1).hash(@fid1), (1).hash(@fid1)), ne((1).hash(@fid1), (1).hash(@fid1))]
+[eq((1).hash(@fid1), (1).hash(@flan)), ne((1).hash(@fid1), (1).hash(@flan)), eq((1).hash(@flan), (1).hash(@fid1)), ne((1).hash(@flan), (1).hash(@fid1))]
+[eq((1).hash(@fid1), (2).hash(@fid1)), ne((1).hash(@fid1), (2).hash(@fid1)), eq((2).hash(@fid1), (1).hash(@fid1)), ne((2).hash(@fid1), (1).hash(@fid1))]
+--
+
+$ fvi --no-read --write-format=compact --load-from=hash.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+--
+
+#
+# `quant`: equal units and equal values, the values as an `int` or a `float`
+# is.
+#
+
+quant.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(#quant[epochDay: 7], #quant[epochDay: 7]), ne(#quant[epochDay: 7], #quant[epochDay: 7]), eq(#quant[epochDay: 7], #quant[epochDay: 7]), ne(#quant[epochDay: 7], #quant[epochDay: 7])]
+[eq(#quant[epochDay: 7], #quant[epochDay: 8]), ne(#quant[epochDay: 7], #quant[epochDay: 8]), eq(#quant[epochDay: 8], #quant[epochDay: 7]), ne(#quant[epochDay: 8], #quant[epochDay: 7])]
+[eq(#quant[epochDay: 7], #quant[durationDay: 7]), ne(#quant[epochDay: 7], #quant[durationDay: 7]), eq(#quant[durationDay: 7], #quant[epochDay: 7]), ne(#quant[durationDay: 7], #quant[epochDay: 7])]
+[eq(#quant[epochDay: 7], #quant[epochDay: 7.]), ne(#quant[epochDay: 7], #quant[epochDay: 7.]), eq(#quant[epochDay: 7.], #quant[epochDay: 7]), ne(#quant[epochDay: 7.], #quant[epochDay: 7])]
+[eq(#quant[u: nan], #quant[u: nan]), ne(#quant[u: nan], #quant[u: nan]), eq(#quant[u: nan], #quant[u: nan]), ne(#quant[u: nan], #quant[u: nan])]
+[eq(#quant[u: -0.], #quant[u: 0.]), ne(#quant[u: -0.], #quant[u: 0.]), eq(#quant[u: 0.], #quant[u: -0.]), ne(#quant[u: 0.], #quant[u: -0.])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=quant.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+--
+
+#
+# `array`: the same length, with holes at the same indices and equal elements
+# at the others. A hole is equal to no element, `undefined` and `null`
+# included.
+#
+
+array.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq([], []), ne([], []), eq([], []), ne([], [])]
+[eq([1, 2], [1, 2]), ne([1, 2], [1, 2]), eq([1, 2], [1, 2]), ne([1, 2], [1, 2])]
+[eq([1, 2], [2, 1]), ne([1, 2], [2, 1]), eq([2, 1], [1, 2]), ne([2, 1], [1, 2])]
+[eq([1, 2], [1, 2, 3]), ne([1, 2], [1, 2, 3]), eq([1, 2, 3], [1, 2]), ne([1, 2, 3], [1, 2])]
+[eq([void], [void]), ne([void], [void]), eq([void], [void]), ne([void], [void])]
+[eq([void], [undefined]), ne([void], [undefined]), eq([undefined], [void]), ne([undefined], [void])]
+[eq([void], [null]), ne([void], [null]), eq([null], [void]), ne([null], [void])]
+[eq([void, 1], [1, void]), ne([void, 1], [1, void]), eq([1, void], [void, 1]), ne([1, void], [void, 1])]
+[eq([void * 3], [void, void, void]), ne([void * 3], [void, void, void]), eq([void, void, void], [void * 3]), ne([void, void, void], [void * 3])]
+[eq([void * 3], [void * 2]), ne([void * 3], [void * 2]), eq([void * 2], [void * 3]), ne([void * 2], [void * 3])]
+[eq([1, void], [1]), ne([1, void], [1]), eq([1], [1, void]), ne([1], [1, void])]
+[eq([undefined], [null]), ne([undefined], [null]), eq([null], [undefined]), ne([null], [undefined])]
+[eq([...[1, 2], 3], [1, 2, 3]), ne([...[1, 2], 3], [1, 2, 3]), eq([1, 2, 3], [...[1, 2], 3]), ne([1, 2, 3], [...[1, 2], 3])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=array.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+#
+# `record`: the same keys, and equal values under each. The order the
+# properties were written in has no bearing.
+#
+
+record.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq({}, {}), ne({}, {}), eq({}, {}), ne({}, {})]
+[eq({ a: 1, b: 2 }, { b: 2, a: 1 }), ne({ a: 1, b: 2 }, { b: 2, a: 1 }), eq({ b: 2, a: 1 }, { a: 1, b: 2 }), ne({ b: 2, a: 1 }, { a: 1, b: 2 })]
+[eq({ a: 1 }, { "a": 1 }), ne({ a: 1 }, { "a": 1 }), eq({ "a": 1 }, { a: 1 }), ne({ "a": 1 }, { a: 1 })]
+[eq({ a: 1 }, { a: 2 }), ne({ a: 1 }, { a: 2 }), eq({ a: 2 }, { a: 1 }), ne({ a: 2 }, { a: 1 })]
+[eq({ a: 1 }, { b: 1 }), ne({ a: 1 }, { b: 1 }), eq({ b: 1 }, { a: 1 }), ne({ b: 1 }, { a: 1 })]
+[eq({ a: 1 }, { a: 1, b: 2 }), ne({ a: 1 }, { a: 1, b: 2 }), eq({ a: 1, b: 2 }, { a: 1 }), ne({ a: 1, b: 2 }, { a: 1 })]
+[eq({ a: undefined }, {}), ne({ a: undefined }, {}), eq({}, { a: undefined }), ne({}, { a: undefined })]
+[eq({ 1: "x" }, { "1": "x" }), ne({ 1: "x" }, { "1": "x" }), eq({ "1": "x" }, { 1: "x" }), ne({ "1": "x" }, { 1: "x" })]
+--
+
+$ fvi --no-read --write-format=compact --load-from=record.flan
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+#
+# `instance`: equal tags and equal payloads.
+#
+
+instance.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1)), eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1))]
+[eq(#T@1(1), #T@2(1)), ne(#T@1(1), #T@2(1)), eq(#T@2(1), #T@1(1)), ne(#T@2(1), #T@1(1))]
+[eq(#T@1(1), #T@1(2)), ne(#T@1(1), #T@1(2)), eq(#T@1(2), #T@1(1)), ne(#T@1(2), #T@1(1))]
+[eq(#T@1 [1, 2], #T@1([1, 2])), ne(#T@1 [1, 2], #T@1([1, 2])), eq(#T@1([1, 2]), #T@1 [1, 2]), ne(#T@1([1, 2]), #T@1 [1, 2])]
+[eq(#T@1 { a: 1 }, #U@1 { a: 1 }), ne(#T@1 { a: 1 }, #U@1 { a: 1 }), eq(#U@1 { a: 1 }, #T@1 { a: 1 }), ne(#U@1 { a: 1 }, #T@1 { a: 1 })]
+[eq(#a.T@1(1), #b.T@1(1)), ne(#a.T@1(1), #b.T@1(1)), eq(#b.T@1(1), #a.T@1(1)), ne(#b.T@1(1), #a.T@1(1))]
+--
+
+$ fvi --no-read --write-format=compact --load-from=instance.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+--
+
+#
+# Values that were read, not written in the program, compare the same way:
+# each value of the input against itself and against two literals.
+#
+
+values.fval:
+1 1. "1" [1, { a: nan }] { b: [void, 2], a: -0. }
+--
+
+
+read.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(it, it), ne(it, it), eq(it, [1, { a: nan }]), eq(it, { a: -0., b: [void, 2] })]
+--
+
+$ fvi --write-format=compact --load-from=read.flan < values.fval
+[true,false,false,false]
+[true,false,false,false]
+[true,false,false,false]
+[true,false,true,false]
+[true,false,false,true]
+--

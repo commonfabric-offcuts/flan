@@ -1,4 +1,6 @@
-import { FabricFunction, FabricIota, FabricStream } from '@this/data-model';
+import {
+  FabricBoolean, FabricFunction, FabricIota, FabricStream
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { Environment } from '#x/Environment';
@@ -26,8 +28,9 @@ import { Environment } from '#x/Environment';
  * objects are made, with one thread of control. It holds the count of the
  * objects made in it by evaluation, which is where each one's sequence number
  * comes from, and it makes the standard global environment, in which the
- * built-in objects are bound: the function `iota`, and the streams `stdout`
- * and `stderr`. Expressions that are to share identities are evaluated in
+ * built-in objects are bound: the function `iota`, the streams `stdout`
+ * and `stderr`, and the equality functions `op :==:` and `op :!=:`.
+ * Expressions that are to share identities are evaluated in
  * environments made from one vat's {@link Vat#globalEnvironment}; an object
  * of one vat means nothing in another.
  *
@@ -135,6 +138,20 @@ export class Vat {
           /** @type {TypePorts} */ ports) => {
         return new FabricStream(iota, ports.stderr);
       }
+    }),
+    Object.freeze({
+      name: 'op :==:',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(Vat.#interEquals(a, b)));
+      }
+    }),
+    Object.freeze({
+      name: 'op :!=:',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(!Vat.#interEquals(a, b)));
+      }
     })
   ]);
 
@@ -144,6 +161,26 @@ export class Vat {
    * their sequence numbers, `-1` first.
    */
   static BUILT_IN_NAMES = Object.freeze(Vat.#BUILT_INS.map(({ name }) => name));
+
+  /**
+   * Compares two values of any types for equality, as the built-in function
+   * `op :==:` does: values of different types are not equal, and for two of
+   * one type, the answer is that of the method `op :==:` of the first, given
+   * the second.
+   *
+   * @param {BaseFabricValue} a The one value.
+   * @param {BaseFabricValue} b The other value.
+   * @returns {boolean} `true` iff the two are equal.
+   */
+  static #interEquals(a, b) {
+    if (a.typeName !== b.typeName) {
+      return false;
+    }
+
+    const result = a['_model_op :==:'](b);
+
+    return /** @type {FabricBoolean} */ (result).value;
+  }
 
   static {
     Object.freeze(this);
