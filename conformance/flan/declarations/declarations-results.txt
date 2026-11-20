@@ -158,3 +158,27 @@ $ fvi --no-read --write-format=compact '{ const: 1 }["const"]; @const'
 1
 @const
 --
+
+#
+# A name written `#ident("<name>")` is any name at all: one which is not an
+# identifier, a reserved word, the empty string, or an ordinary identifier,
+# which is then the same name as the bare word.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const #ident("op ==") = 5; #ident("op =="); const #ident("void") = 6; #ident("void")'
+5
+6
+--
+
+$ fvi --no-read --write-format=compact \
+  'const #ident("") = 8; [#ident("")]; const #ident("n") = 7; n; const m = 9; #ident("m")'
+[8]
+7
+9
+--
+
+$ fvi --write-format=compact --read-value='[1, 2, 3]' \
+  'const #ident("it") = it.length; it'
+3
+--

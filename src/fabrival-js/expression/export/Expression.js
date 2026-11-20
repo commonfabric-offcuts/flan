@@ -549,8 +549,9 @@ export class Expression {
      * Parses the rest of a `const` declaration, after the word `const`: the
      * name, an `=`, and the expression whose value the name is bound to,
      * through what ends the statement, which is left unconsumed. The name is
-     * an identifier which the list has not declared already and which is not
-     * a reserved word. We keep the expression's source text for errors.
+     * an identifier which is not a reserved word, or any name at all written
+     * as `#ident("<name>")`, and one which the list has not declared already.
+     * We keep the expression's source text for errors.
      *
      * @returns {Declaration} The declaration.
      */
@@ -558,16 +559,23 @@ export class Expression {
       this._prot_endAtLineBreaks();
 
       const nameToken = this._prot_next();
-      const name      = nameToken.text;
+      let   name      = nameToken.text;
 
-      if (nameToken.kind !== 'word') {
+      if (nameToken.isPunctuation('#')
+          && this._prot_wordFormAhead(Variable.FORM_WORD)) {
+        // The name as `#ident("<name>")`, which may be any name.
+        name = this.#parseVariableFormRest().name;
+      } else if (nameToken.kind !== 'word') {
         throw this._prot_mismatch(nameToken, 'an identifier');
       } else if (Parser.#isReservedWord(name)) {
         throw FabrivalSyntaxError.reservedName(name, nameToken.location);
       } else if (!Parser.#isIdentifier(nameToken)) {
         throw FabrivalSyntaxError.notIdentifier(name, nameToken.location);
-      } else if (this.#declared.has(name)) {
-        throw FabrivalSyntaxError.redeclaration(name, nameToken.location);
+      }
+
+      if (this.#declared.has(name)) {
+        throw FabrivalSyntaxError.redeclaration(
+          Environment.referenceTextOf(name), nameToken.location);
       }
 
       this._prot_endAtLineBreaks();

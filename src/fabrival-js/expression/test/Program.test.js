@@ -78,6 +78,24 @@ describe('Program', () => {
       'In `const` value `y`: Unbound variable: `y`.');
   });
 
+  test('declares a name of any kind written `#ident("<name>")`', () => {
+    expect(run('const #ident("op ==") = 5; #ident("op ==")'))
+      .toStrictEqual([5n]);
+    expect(run('const #ident("void") = 6; #ident("void")'))
+      .toStrictEqual([6n]);
+    expect(run('const #ident("") = 8; #ident("")')).toStrictEqual([8n]);
+    expect(run('const #ident("n") = 7; n; const m = 9; #ident("m")'))
+      .toStrictEqual([7n, 9n]);
+    expect(Program.parse('const #ident("a b") = 1; #ident("a b"); c')
+      .freeVariables).toStrictEqual(['c']);
+    expect(() => run('const #ident("a b") = 1; const #ident("a b") = 2'))
+      .toThrow('Cannot declare `#ident("a b")` twice.');
+    expect(() => run('const x = 1; const #ident("x") = 2'))
+      .toThrow('Cannot declare `x` twice.');
+    expect(() => run('const #ident(x) = 2'))
+      .toThrow('Unexpected token `x`; expected a string.');
+  });
+
   test('lets a declaration shadow a name the environment binds', () => {
     expect(run('const iota = 3; iota')).toStrictEqual([3n]);
     expect(run('const x = 1; const stdout = x; stdout')).toStrictEqual([1n]);
@@ -219,8 +237,8 @@ describe('Declaration', () => {
     const one = Expression.parse('1');
     const bad = (/** @type {*} */ thing) => thing;
 
-    expect(() => new Declaration('1a', '1', one))
-      .toThrow(FabrivalArgumentError);
+    expect(new Declaration('1a', '1', one).name).toBe('1a');
+    expect(new Declaration('', '1', one).name).toBe('');
     expect(() => new Declaration(bad(1), '1', one))
       .toThrow(FabrivalArgumentError);
     expect(() => new Declaration('a', bad(1), one))

@@ -361,3 +361,56 @@ stderr:
 fvi: stdin: In `const` value `[it["nope"]]`: In array element `it["nope"]`: In bracket form `["nope"]`: No such key: `nope`.
 --
 exit 1
+
+#
+# A name written `#ident("<name>")`: declared twice, by either spelling; and
+# the form malformed.
+#
+
+$ fvi --no-read 'const #ident("a b") = 1; const #ident("a b") = 2'
+--
+stderr:
+fvi: program:1:32: Cannot declare `#ident("a b")` twice.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'const x = 1; const #ident("x") = 2'
+--
+stderr:
+fvi: program:1:20: Cannot declare `x` twice.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'const #ident("x") = 1; const x = 2'
+--
+stderr:
+fvi: program:1:30: Cannot declare `x` twice.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'const #ident(x) = 2'
+--
+stderr:
+fvi: program:1:14: Unexpected token `x`; expected a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'const #ident("y")'
+--
+stderr:
+fvi: program:1:18: Expected `=`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'const #idents("x") = 2'
+--
+stderr:
+fvi: program:1:7: Unexpected token `#`; expected an identifier.
+Try `fvi --help`.
+--
+exit 2

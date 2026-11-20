@@ -1,5 +1,4 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { IdentifierUtil } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -14,7 +13,7 @@ import { IdentifierUtil } from '@this/util';
  * binding is for the statements which follow this one and not for this one.
  */
 export class Declaration {
-  /** @type {string} The name, an identifier. */
+  /** @type {string} The name, which may be any string. */
   #name;
 
   /** @type {string} The source text of the expression. */
@@ -26,13 +25,13 @@ export class Declaration {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The name, an identifier.
+   * @param {string} name The name.
    * @param {string} text The source text of the expression.
    * @param {Expression} expression The expression.
    */
   constructor(name, text, expression) {
-    if (!IdentifierUtil.isIdentifier(name)) {
-      throw FabrivalArgumentError.mustBe('name', 'identifier');
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (typeof expression?.evaluateElseNull !== 'function') {
@@ -66,7 +65,7 @@ export class Declaration {
     return this.#expression.freeVariables;
   }
 
-  /** @returns {string} The name, an identifier. */
+  /** @returns {string} The name. */
   get name() {
     return this.#name;
   }

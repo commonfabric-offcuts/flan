@@ -151,7 +151,13 @@ are those of the
 
   A variable is also written `#ident("<name>")`: the word `ident` directly
   after a `#`, then one string in parentheses, whose content is the name.
-  This is the general way to write a variable, since a binding's name may be
+  `#ident("<name>")` writes an identifier of any name, and stands where an
+  identifier is written and nothing else there writes an arbitrary name: as a
+  variable, and as the name of a
+  [`const` declaration](#const-declarations). (The name after a `.`, a
+  record key, and a symbol each take a string for that, and an instance's
+  tag a quoted tag, so the form is not written there.) This is the general
+  way to write a variable, since a binding's name may be
   any string, and the identifier by itself is the common way, for a name
   which is an identifier and not a reserved word. The two mean the same:
   `#ident("it")` is `it`, and each is the reference to the binding of that
@@ -535,7 +541,10 @@ one expression is wanted.
 
 * **The name** is an identifier (not a string), and not a reserved word:
   `const`, `void`, and the keyword values (`true`, `false`, `null`,
-  `undefined`, `infinity`, `nan`) name no variable.
+  `undefined`, `infinity`, `nan`) name no variable. Or it is written
+  [`#ident("<name>")`](#expressions), which declares any name at all, those
+  included: `const #ident("op ==") = 1` and `const #ident("void") = 2`, each
+  then referred to by the same form.
 * **The expression** is any expression, to the end of the statement: in
   `const x = a ?? b`, the name is bound to what the whole `void` wrangler
   produces. It must produce a value: one which
@@ -871,7 +880,7 @@ parentheses.
 ```
 statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
-declaration    ::= "const" identifier "=" expression
+declaration    ::= "const" variable "=" expression
 expression     ::= operand | operand "??" expression
 operand        ::= primary
                  | operand "." name
@@ -914,8 +923,8 @@ In a `statementList`, a line break outside every unclosed delimiter and
 every comment ends the statement it follows and stands for a `;` (see
 [statement lists](#statement-lists)); every other line break is whitespace.
 A `variable` which is an `identifier` is not the word `const`, nor a word the
-value syntax reserves, and neither is a `declaration`'s `identifier`. In the
-other form of a `variable`, the `ident` directly follows the `#`.
+value syntax reserves, in an expression and as a `declaration`'s name alike.
+In the other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References
 
