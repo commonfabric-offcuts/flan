@@ -1,0 +1,196 @@
+import { BaseFabricValue, FabricInt } from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { Environment, Expression, Vat } from '@this/expression';
+
+import { VoidWrangler } from '#p/VoidWrangler';
+
+/**
+ * Evaluates an expression in a new vat's standard global environment, with
+ * `x` bound to `7`. There, `iota().name` produces no value.
+ *
+ * @param {string} text The expression.
+ * @returns {*} The result, or `null` for no value.
+ */
+const run = (text) => Expression.parse(text).evaluateElseNull(
+  new Vat().globalEnvironment.with('x', new FabricInt(7n)));
+
+/**
+ * Gets the `void` wrangler which an expression is.
+ *
+ * @param {string} text The expression.
+ * @returns {VoidWrangler} The `void` wrangler.
+ */
+const wranglerOf = (text) =>
+  /** @type {VoidWrangler} */ (Expression.parse(text).primary);
+
+describe('VoidWrangler', () => {
+  test('checks its arguments', () => {
+    const one = Expression.parse('1');
+    const two = Expression.parse('2');
+    const bad = (/** @type {*} */ thing) => thing;
+
+    expect(() => new VoidWrangler([one], []))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new VoidWrangler([one, bad(new FabricInt(2n))], ['2']))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new VoidWrangler(bad('12'), ['2']))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new VoidWrangler([one, two], []))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new VoidWrangler([one, two], [bad(2)]))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new VoidWrangler([one, two], ['2', '3']))
+      .toThrow(FabrivalArgumentError);
+
+    const wrangler = new VoidWrangler([one, two], ['2']);
+
+    expect(wrangler.operands).toStrictEqual([one, two]);
+    expect(wrangler.texts).toStrictEqual(['2']);
+    expect(wrangler).not.toBeInstanceOf(BaseFabricValue);
+    expect(Object.isFrozen(wrangler)).toBe(true);
+    expect(Object.isFrozen(wrangler.operands)).toBe(true);
+    expect(VoidWrangler.OPERATOR).toBe('??');
+  });
+
+  test('is what an expression with a `??` is, and nothing follows it', () => {
+    const expression = Expression.parse('x ?? y.z ?? [1][0]');
+    const wrangler   = wranglerOf('x ?? y.z ?? [1][0]');
+
+    expect(wrangler).toBeInstanceOf(VoidWrangler);
+    expect(expression.accessCount).toBe(0);
+    expect(wrangler.operands.map((o) => o.accessCount))
+      .toStrictEqual([0, 1, 1]);
+    expect(wrangler.texts).toStrictEqual(['y.z', '[1][0]']);
+    expect(expression.freeVariables).toStrictEqual(['x', 'y']);
+    expect(Object.isFrozen(expression.freeVariables)).toBe(true);
+    expect(() => new Expression(wrangler, [
+      /** @type {*} */ (Expression.parse('x.y')).primary
+    ])).toThrow(FabrivalArgumentError);
+  });
+
+  test('lists each variable once, in order of first appearance', () => {
+    expect(wranglerOf('b ?? a ?? b[c] ?? a').freeVariables)
+      .toStrictEqual(['b', 'a', 'c']);
+    expect(wranglerOf('1 ?? 2').freeVariables).toStrictEqual([]);
+  });
+
+  test('produces what the first operand to produce a value does', () => {
+    expect(run('x ?? 1')?.value).toBe(7n);
+    expect(run('iota().name ?? 1')?.value).toBe(1n);
+    expect(run('iota().name ?? iota().name ?? x')?.value).toBe(7n);
+    expect(run('iota().name ?? 2 ?? 3')?.value).toBe(2n);
+    expect(run('stdout.iota.name ?? "no"')?.value).toBe('stdout');
+  });
+
+  test('takes `null` and `undefined` as values', () => {
+    expect(run('null ?? 1')?.typeName).toBe('null');
+    expect(run('undefined ?? 1')?.typeName).toBe('undefined');
+    expect(run('false ?? 1')?.value).toBe(false);
+  });
+
+  test('produces no value when no operand does', () => {
+    expect(run('iota().name ?? iota().name')).toBeNull();
+    expect(run('iota().name ?? iota().name ?? iota().name')).toBeNull();
+    expect(() => Expression.parse('iota().name ?? iota().name')
+      .evaluate(new Vat().globalEnvironment))
+      .toThrow('Cannot use an expression which produces no value as a result.');
+  });
+
+  test('evaluates nothing after the operand which produces a value', () => {
+    // An `iota` takes the next sequence number as it is made, so the count
+    // shows which calls were evaluated.
+    expect(run('[1 ?? iota(), iota().sequence][1]')?.value).toBe(0n);
+    expect(run('[iota().name ?? iota().sequence, iota().sequence][1]')?.value)
+      .toBe(2n);
+    expect(run('1 ?? missing')?.value).toBe(1n);
+    expect(run('iota().name ?? 2 ?? missing.x')?.value).toBe(2n);
+  });
+
+  test('leaves an error in the first operand as it is', () => {
+    expect(() => run('[1][5] ?? 2'))
+      .toThrow('In bracket form `[5]`: Index 5 out of range (length 1).');
+    expect(() => run('[1][5] ?? 2')).not.toThrow(/alternative/);
+    expect(() => run('missing ?? 2')).toThrow(FabrivalRuntimeError);
+  });
+
+  test('names the alternative an error is in', () => {
+    expect(() => run('iota().name ?? [1][5]')).toThrow(
+      'In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).');
+    expect(() => run('iota().name ?? iota().name ?? x.y')).toThrow(
+      'In `??` alternative `x.y`: In getter call `.y`: Cannot get `.y` of a value of type `int`.');
+    expect(() => run('iota().name ?? x.y ?? 2')).toThrow(
+      /^In `\?\?` alternative `x\.y`: /);
+    expect(() => run('iota().name ??  /* c */ [1][5] ')).toThrow(
+      /^In `\?\?` alternative `\[1\]\[5\]`: /);
+  });
+
+  test('is evaluated in the environment it is given', () => {
+    expect(() => Expression.parse('x ?? 1').evaluate(Environment.EMPTY))
+      .toThrow(FabrivalRuntimeError);
+  });
+});
+
+describe('`??` in an expression', () => {
+  test('binds looser than what follows an expression', () => {
+    expect(run('iota().name ?? [1, 2].length')?.value).toBe(2n);
+    expect(run('(iota().name ?? [1, 2]).length')?.value).toBe(2n);
+    expect(run('1 ?? 2 .type')?.value).toBe(1n);
+    expect(run('(1 ?? 2).type')?.typeName).toBe('symbol');
+  });
+
+  test('is allowed wherever an expression is', () => {
+    const size = (source) => run(source)?.value;
+
+    expect(size('[iota().name ?? 1, 2 ?? 3].length')).toBe(2n);
+    expect(size('[iota().name ?? 1, 2 ?? 3][0]')).toBe(1n);
+    expect(size('{ a: iota().name ?? 4 }["a"]')).toBe(4n);
+    expect(size('[void * iota().name ?? 2].length')).toBe(2n);
+    expect(size('#T@1(iota().name ?? 5).payload')).toBe(5n);
+    expect(size('[1, 2][iota().name ?? 1]')).toBe(2n);
+    expect(size('[...iota().name ?? [1, 2], 3].length')).toBe(3n);
+    expect(size('{ ...iota().name ?? { a: 6 } }["a"]')).toBe(6n);
+    expect(size('{ (iota().name ?? "k"): 8 }["k"]')).toBe(8n);
+    expect(size('iota(...iota().name ?? []).sequence')).toBe(1n);
+    expect(size('((iota().name ?? 9))')).toBe(9n);
+  });
+
+  test.each`
+    source               | message
+    ${'1 ??'}            | ${'1:5: Expected a variable or a literal.'}
+    ${'?? 1'}            | ${'1:1: Unexpected token `??`; expected a variable or a literal.'}
+    ${'1 ?? ?? 2'}       | ${'1:6: Unexpected token `??`; expected a variable or a literal.'}
+    ${'[1 ??]'}          | ${'1:6: Unexpected token `]`; expected a variable or a literal.'}
+    ${'x(1 ??)'}         | ${'1:7: Unexpected token `)`; expected a variable or a literal.'}
+    ${'1 ?? 2 3'}        | ${'1:8: Unexpected token `3`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'(1 ?? 2'}         | ${'1:8: Expected `[`, `.`, `(`, `??`, or `)`.'}
+    ${'1 ? 2'}           | ${'1:3: Unexpected character: `?`.'}
+    ${'1 ? ? 2'}         | ${'1:3: Unexpected character: `?`.'}
+    ${'1 ??? 2'}         | ${'1:5: Unexpected character: `?`.'}
+    ${'void ?? 1'}       | ${'1:1: Unexpected word: `void`.'}
+    ${'1 ?? void'}       | ${'1:6: Unexpected word: `void`.'}
+    ${'{ "a" ?? "b": 1 }'} | ${'1:7: Unexpected token `??`; expected `:`.'}
+  `('reports $message for $source', ({ source, message }) => {
+    expect(() => Expression.parse(source)).toThrow(message);
+  });
+
+  test('ends at a line break in a list, like any expression', () => {
+    expect(() => Expression.parseList('1 ??\n2'))
+      .toThrow('1:5: Expected a variable or a literal.');
+    expect(() => Expression.parseList('1\n?? 2'))
+      .toThrow('2:1: Unexpected token `??`; expected a variable or a literal.');
+    expect(() => Expression.parseList('1 ?? // c\n2'))
+      .toThrow('1:10: Expected a variable or a literal.');
+    expect(Expression.parseList('(1 ??\n2)\n3 ?? 4; 5')).toHaveLength(3);
+    expect(Expression.parseList('[1 ??\n2]\nx ?? [\n3\n].length'))
+      .toHaveLength(2);
+    expect(Expression.parse('1 ??\n2').primary).toBeInstanceOf(VoidWrangler);
+  });
+
+  test('reads the same from text delivered a character at a time', () => {
+    const text   = 'x ?? y.z ?? [1, 2 ?? 3]';
+    const chunks = [...text][Symbol.iterator]();
+
+    expect(/** @type {VoidWrangler} */ (Expression.parse(chunks).primary).texts)
+      .toStrictEqual(['y.z', '[1, 2 ?? 3]']);
+  });
+});

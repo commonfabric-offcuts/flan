@@ -76,6 +76,21 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads two `?` together as one `??` token, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('a ?? b??c', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation:??@2', 'word:b@5', 'punctuation:??@6',
+        'word:c@8', 'end:@9'
+      ]);
+      expect(tokensOf('????', lineMode)).toStrictEqual(
+        ['punctuation:??@0', 'punctuation:??@2', 'end:@4']);
+      expect(() => tokensOf('a ? b', lineMode))
+        .toThrow('1:3: Unexpected character: `?`.');
+      expect(() => tokensOf('a ??? b', lineMode))
+        .toThrow('1:5: Unexpected character: `?`.');
+    }
+  });
+
   test('reads a `...` before any `.`, and a number or a symbol before a `...`', () => {
     expect(tokensOf('..x')).toStrictEqual(
       ['punctuation:.@0', 'punctuation:.@1', 'word:x@2', 'end:@3']);

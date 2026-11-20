@@ -20,7 +20,7 @@ exit 2
 $ fvi '[(1; 2)]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:4: Unexpected token `;`; expected `[`, `.`, `(`, or `)`.
+fvi: Invalid expression: 1:4: Unexpected token `;`; expected `[`, `.`, `(`, `??`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -28,7 +28,7 @@ exit 2
 $ fvi '[(1]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:4: Unexpected token `]`; expected `[`, `.`, `(`, or `)`.
+fvi: Invalid expression: 1:4: Unexpected token `]`; expected `[`, `.`, `(`, `??`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -36,7 +36,7 @@ exit 2
 $ fvi '[(1) 2]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:6: Unexpected token `2`; expected `[`, `.`, `(`, `,`, or `]`.
+fvi: Invalid expression: 1:6: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `,`, or `]`.
 Try `fvi --help`.
 --
 exit 2

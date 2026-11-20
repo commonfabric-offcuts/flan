@@ -4,7 +4,7 @@
 # begin neither is the error for the start of an expression: a missing argument,
 # a trailing comma, a spread with no expression. A bracket form holds one
 # expression, and a spread there is an error of its own. `void` is no value.
-# After an argument, only more of its expression (`[`, `.`, or `(`), or what
+# After an argument, only more of its expression (`[`, `.`, `(`, or `??`), or what
 # ends it (a `,` or the `)` among a method call's arguments, the `]` in
 # brackets), may follow.
 #
@@ -24,7 +24,7 @@ exit 2
 $ fvi 'it[1, ...it]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:5: Unexpected token `,`; expected `[`, `.`, `(`, or `]`.
+fvi: Invalid expression: 1:5: Unexpected token `,`; expected `[`, `.`, `(`, `??`, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -56,7 +56,7 @@ exit 2
 $ fvi 'it.f(...it it)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:12: Unexpected token `it`; expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:12: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -72,7 +72,7 @@ exit 2
 $ fvi 'it.f(...it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:11: Expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:11: Expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -136,7 +136,7 @@ exit 2
 $ fvi 'it.f(1 2)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Unexpected token `2`; expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:8: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -144,7 +144,7 @@ exit 2
 $ fvi 'it.f(it it)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:9: Unexpected token `it`; expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:9: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -152,7 +152,7 @@ exit 2
 $ fvi 'it.f(it; 1)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Unexpected token `;`; expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:8: Unexpected token `;`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -160,7 +160,7 @@ exit 2
 $ fvi 'it.f(it]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Unexpected token `]`; expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:8: Unexpected token `]`; expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -168,7 +168,7 @@ exit 2
 $ fvi 'it[1, 2]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:5: Unexpected token `,`; expected `[`, `.`, `(`, or `]`.
+fvi: Invalid expression: 1:5: Unexpected token `,`; expected `[`, `.`, `(`, `??`, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -176,7 +176,7 @@ exit 2
 $ fvi 'it[it it]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Unexpected token `it`; expected `[`, `.`, `(`, or `]`.
+fvi: Invalid expression: 1:7: Unexpected token `it`; expected `[`, `.`, `(`, `??`, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -184,7 +184,7 @@ exit 2
 $ fvi 'it[it)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:6: Unexpected token `)`; expected `[`, `.`, `(`, or `]`.
+fvi: Invalid expression: 1:6: Unexpected token `)`; expected `[`, `.`, `(`, `??`, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -216,7 +216,7 @@ exit 2
 $ fvi 'it.f(it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Expected `[`, `.`, `(`, `,`, or `)`.
+fvi: Invalid expression: 1:8: Expected `[`, `.`, `(`, `??`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -232,7 +232,7 @@ exit 2
 $ fvi 'it[it' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:6: Expected `[`, `.`, `(`, or `]`.
+fvi: Invalid expression: 1:6: Expected `[`, `.`, `(`, `??`, or `]`.
 Try `fvi --help`.
 --
 exit 2

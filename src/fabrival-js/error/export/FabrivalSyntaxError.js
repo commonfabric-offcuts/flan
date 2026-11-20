@@ -332,6 +332,22 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * Two different binary operators in one expression, with no parentheses
+   * to say which operands each takes: binary operators have no precedence
+   * among themselves.
+   *
+   * @param {string} first The expression's first operator, as written.
+   * @param {string} second The other operator, as written.
+   * @param {object} location Where the other operator is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static mixedOperators(first, second, location) {
+    return new FabrivalSyntaxError(
+      `Cannot mix \`${first}\` with \`${second}\` without parentheses.`,
+      location);
+  }
+
+  /**
    * A format prefix at the top level of a text which is not the one FVAL
    * recognizes.
    *

@@ -11,6 +11,7 @@ import { LangValueParser } from '#p/LangValueParser';
 import { Part } from '#p/Part';
 import { Spread } from '#p/Spread';
 import { Variable } from '#p/Variable';
+import { VoidWrangler } from '#p/VoidWrangler';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/lexer').Token} Token */
@@ -23,17 +24,23 @@ import { Environment } from '#x/Environment';
  * spread entries inside it), or a parenthesized expression; or an expression
  * followed by a getter call (`.<name>`), a method call
  * (`.<name>(<arguments>)`), a bracket form (`[<key>]`), or a call
- * (`(<arguments>)`), where the key and each argument are expressions. An
- * instance holds the first of those, the grammar's `primary`, and the
- * {@link Access}es which follow it, in order, each applying to the value of
- * the expression before it, its receiver.
+ * (`(<arguments>)`), where the key and each argument are expressions; or a
+ * `void` wrangler, two or more of those with a `??` between each and the
+ * next. An instance holds the first of those, the grammar's `primary`, and
+ * the {@link Access}es which follow it, in order, each applying to the value
+ * of the expression before it, its receiver; or it holds a
+ * {@link VoidWrangler} in the `primary`'s place, with nothing following it
+ * (what follows an expression binds tighter than `??`, so anything applied
+ * to a `void` wrangler is applied to it in parentheses, which makes it the
+ * `primary` of another instance).
  * Evaluate it in an {@link Environment} with {@link #evaluate};
  * {@link #freeVariables} gives the names that environment must bind.
  */
 export class Expression {
   /**
-   * @type {Variable|BaseFabricValue|Construction|Expression} The `primary`:
-   * a variable, a literal, a construction, or a parenthesized expression.
+   * @type {Variable|BaseFabricValue|Construction|Expression|VoidWrangler} The
+   * `primary`: a variable, a literal, a construction, or a parenthesized
+   * expression; or the `void` wrangler which this expression is.
    */
   #primary;
 
@@ -44,19 +51,25 @@ export class Expression {
    * Constructs an instance. Use {@link #parse} rather than calling this
    * directly.
    *
-   * @param {Variable|BaseFabricValue|Construction|Expression} primary The
-   *   `primary`: a variable, a literal, a construction, or a parenthesized
-   *   expression.
-   * @param {Array<Access>} accesses What follows it, in order.
+   * @param {Variable|BaseFabricValue|Construction|Expression|VoidWrangler}
+   *   primary The `primary`: a variable, a literal, a construction, or a
+   *   parenthesized expression; or the `void` wrangler which the expression
+   *   is.
+   * @param {Array<Access>} accesses What follows it, in order: nothing, for
+   *   a `void` wrangler.
    */
   constructor(primary, accesses) {
     if (!(primary instanceof Variable) && !(primary instanceof BaseFabricValue)
         && !(primary instanceof Construction)
-        && !(primary instanceof Expression)) {
-      throw FabrivalArgumentError.mustBe(
-        'primary', 'Variable, BaseFabricValue, Construction, or Expression');
+        && !(primary instanceof Expression)
+        && !(primary instanceof VoidWrangler)) {
+      throw FabrivalArgumentError.mustBe('primary',
+        'Variable, BaseFabricValue, Construction, Expression, or VoidWrangler');
     } else if (!accesses.every((access) => access instanceof Access)) {
       throw FabrivalArgumentError.mustBe('accesses', 'Array<Access>');
+    } else if ((primary instanceof VoidWrangler) && (accesses.length !== 0)) {
+      throw FabrivalArgumentError.mustBe(
+        'accesses', 'empty for a VoidWrangler');
     }
 
     this.#primary  = primary;
@@ -69,9 +82,9 @@ export class Expression {
   //
 
   /**
-   * @returns {Variable|BaseFabricValue|Construction|Expression} The
-   * `primary`: a variable, a literal, a construction, or a parenthesized
-   * expression.
+   * @returns {Variable|BaseFabricValue|Construction|Expression|VoidWrangler}
+   * The `primary`: a variable, a literal, a construction, or a parenthesized
+   * expression; or the `void` wrangler which this expression is.
    */
   get primary() {
     return this.#primary;
@@ -79,9 +92,10 @@ export class Expression {
 
   /**
    * @returns {ReadonlyArray<string>} The names of the variables this expression
-   * refers to, directly, inside parentheses, inside a construction, or in
+   * refers to, directly, inside parentheses, inside a construction, in
    * arguments (a method call's or a call's arguments, or a bracket form's
-   * key), each once, in order of first appearance; frozen. The environment
+   * key), or in a `void` wrangler, each once, in order of first appearance;
+   * frozen. The environment
    * it is evaluated in must bind them all.
    */
   get freeVariables() {
@@ -121,7 +135,9 @@ export class Expression {
    * literal), to the value it builds (a construction, whose parts are
    * evaluated in the same environment), or to its own result (a
    * parenthesized expression), and what follows it is applied to that in
-   * order, each to the result of the one before, its receiver. Each of
+   * order, each to the result of the one before, its receiver. (A `void`
+   * wrangler in the `primary`'s place evaluates as {@link VoidWrangler}
+   * says, and nothing follows it.) Each of
    * those is a call of a method of the receiver: a method call, of the
    * method it names, with its arguments; a getter call `.<name>`, of the
    * method `get <name>` with no arguments; a bracket form, of the method
@@ -164,10 +180,11 @@ export class Expression {
       current = primary;
     } else {
       // A construction always builds a value; a parenthesized expression
-      // produces what the expression in it does, which may be none.
-      current = (primary instanceof Expression)
-        ? primary.evaluateElseNull(env)
-        : primary.evaluate(env);
+      // produces what the expression in it does, which may be none, and so
+      // does a `void` wrangler.
+      current = (primary instanceof Construction)
+        ? primary.evaluate(env)
+        : primary.evaluateElseNull(env);
     }
 
     for (const access of this.#accesses) {
@@ -400,6 +417,10 @@ export class Expression {
      * method call's or a call's arguments). What ends it (the `;`, the line
      * break, the `,`, or the closing delimiter) is left unconsumed.
      *
+     * An expression is one operand ({@link #parseOperand}), or two or more
+     * with a binary operator between each and the next
+     * ({@link #parseOperatorChain}).
+     *
      * In a list, the tokenizer is in line mode (see `StatementTokenizer`)
      * wherever the expression is outside every delimiter, so that a line break
      * there (one outside a comment) reads as the end of the text: after a
@@ -419,63 +440,22 @@ export class Expression {
      *   it does among the entries of a compound literal and among a method
      *   call's or a call's arguments.
      * @param {?(Variable|BaseFabricValue|Construction|Expression)}
-     *   [givenPrimary] The `primary`, if it has been read already, in which
-     *   case what follows it is read from the next token.
-     * @returns {{ primary: Variable|BaseFabricValue|Construction|Expression,
-     *   accesses: Array<Access> }} The `primary` and what follows it.
+     *   [givenPrimary] The `primary` of the expression (of its first
+     *   operand), if it has been read already, in which case what follows it
+     *   is read from the next token.
+     * @returns {{ primary:
+     *   Variable|BaseFabricValue|Construction|Expression|VoidWrangler,
+     *   accesses: Array<Access> }} What `Expression`'s constructor takes: the
+     *   `primary` and what follows it, or a `void` wrangler and nothing.
      */
     parseExpression(inList, closer = null, commaEnds = false,
         givenPrimary = null) {
-      if (inList) {
-        this._prot_endAtLineBreaks();
-      }
+      const operand =
+        this.#parseOperand(inList, closer, commaEnds, givenPrimary);
 
-      const primary  = givenPrimary ?? this.#parsePrimary();
-      const accesses = [];
-
-      for (;;) {
-        if (inList) {
-          this._prot_endAtLineBreaks();
-        }
-
-        const next = this._prot_peek();
-
-        if ((inList && next.isPunctuation(';'))
-            || ((closer !== null) && next.isPunctuation(closer))
-            || (commaEnds && next.isPunctuation(','))) {
-          return { primary, accesses };
-        }
-
-        const mark  = this._prot_mark();
-        const token = this._prot_next();
-
-        if (token.kind === 'end') {
-          mark.release();
-          if (closer !== null) {
-            throw this._prot_mismatch(token,
-              Parser.#expressionEnds(inList, closer, commaEnds));
-          }
-          return { primary, accesses };
-        } else if (token.isPunctuation('[')) {
-          const key = this.#parseKey();
-          accesses.push(Access.bracket(mark.textSince().trim(), key));
-        } else if (token.isPunctuation('.')) {
-          const name = this.#parseName();
-          if (this._prot_consumePunctuation('(') !== null) {
-            const args = this.#parseArguments('methodArgument');
-            accesses.push(
-              Access.method(mark.textSince().trim(), name, args));
-          } else {
-            accesses.push(Access.getter(mark.textSince().trim(), name));
-          }
-        } else if (token.isPunctuation('(')) {
-          const args = this.#parseArguments('callArgument');
-          accesses.push(Access.call(mark.textSince().trim(), args));
-        } else {
-          throw this._prot_mismatch(token,
-            Parser.#expressionEnds(inList, closer, commaEnds));
-        }
-      }
+      return (operand.operator === null)
+        ? operand
+        : this.#parseOperatorChain(operand, inList, closer, commaEnds);
     }
 
     /**
@@ -529,6 +509,137 @@ export class Expression {
         this.parseExpression(false, closer, true, givenPrimary);
 
       return new Expression(primary, accesses);
+    }
+
+    /**
+     * Parses one operand, which is to say an expression with no binary
+     * operator of its own (one inside its parentheses, or inside an
+     * argument, is not its own): a `primary` and the getter calls, method
+     * calls, bracket forms, and calls which follow it. It ends where the
+     * expression does (see {@link #parseExpression}), or at a binary
+     * operator, which is left unconsumed like what ends the expression.
+     *
+     * @param {boolean} inList Whether the expression is one of a list.
+     * @param {?string} closer What closing delimiter ends the expression.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too.
+     * @param {?(Variable|BaseFabricValue|Construction|Expression)}
+     *   givenPrimary The `primary`, if it has been read already.
+     * @returns {{ primary: Variable|BaseFabricValue|Construction|Expression,
+     *   accesses: Array<Access>, operator: ?string }} The `primary`, what
+     *   follows it, and the binary operator the operand ended at, or `null`
+     *   if it ended with the expression.
+     */
+    #parseOperand(inList, closer, commaEnds, givenPrimary) {
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
+
+      const primary  = givenPrimary ?? this.#parsePrimary();
+      const accesses = [];
+
+      for (;;) {
+        if (inList) {
+          this._prot_endAtLineBreaks();
+        }
+
+        const next = this._prot_peek();
+
+        if ((inList && next.isPunctuation(';'))
+            || ((closer !== null) && next.isPunctuation(closer))
+            || (commaEnds && next.isPunctuation(','))) {
+          return { primary, accesses, operator: null };
+        }
+
+        const mark  = this._prot_mark();
+        const token = this._prot_next();
+
+        if (token.kind === 'end') {
+          mark.release();
+          if (closer !== null) {
+            throw this._prot_mismatch(token,
+              Parser.#expressionEnds(inList, closer, commaEnds));
+          }
+          return { primary, accesses, operator: null };
+        } else if (token.isPunctuation('[')) {
+          const key = this.#parseKey();
+          accesses.push(Access.bracket(mark.textSince().trim(), key));
+        } else if (token.isPunctuation('.')) {
+          const name = this.#parseName();
+          if (this._prot_consumePunctuation('(') !== null) {
+            const args = this.#parseArguments('methodArgument');
+            accesses.push(
+              Access.method(mark.textSince().trim(), name, args));
+          } else {
+            accesses.push(Access.getter(mark.textSince().trim(), name));
+          }
+        } else if (token.isPunctuation('(')) {
+          const args = this.#parseArguments('callArgument');
+          accesses.push(Access.call(mark.textSince().trim(), args));
+        } else if (Parser.#isBinaryOperator(token)) {
+          mark.release();
+          this._prot_stream.resetToken();
+          return { primary, accesses, operator: token.text };
+        } else {
+          throw this._prot_mismatch(token,
+            Parser.#expressionEnds(inList, closer, commaEnds));
+        }
+      }
+    }
+
+    /**
+     * Parses the rest of an expression whose first operand ended at a binary
+     * operator: the operator, another operand, and so on to the end of the
+     * expression. Every operator of the chain must be the first one: binary
+     * operators have no precedence among themselves, so an expression which
+     * mixes two is a syntax error, and the operands of one are joined to
+     * those of another only by parentheses. (An operand is read with no
+     * operator in it, never by reading an expression, so that no operator
+     * can come to bind tighter than another by how this is written.)
+     *
+     * The one binary operator is `??`, whose chain is a `void` wrangler
+     * ({@link VoidWrangler}); each operand after the first is one of its
+     * alternatives, and we keep its source text for errors.
+     *
+     * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
+     *   accesses: Array<Access>, operator: ?string }} first The first
+     *   operand, as {@link #parseOperand} returned it, with its operator.
+     * @param {boolean} inList Whether the expression is one of a list.
+     * @param {?string} closer What closing delimiter ends the expression.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too.
+     * @returns {{ primary: VoidWrangler, accesses: Array<Access> }} The
+     *   `void` wrangler, and nothing following it.
+     */
+    #parseOperatorChain(first, inList, closer, commaEnds) {
+      const operator = /** @type {string} */ (first.operator);
+      const operands = [new Expression(first.primary, first.accesses)];
+      const texts    = [];
+
+      for (let operand = first; operand.operator !== null; /*empty*/) {
+        const token = this._prot_next();
+
+        if (operand.operator !== operator) {
+          throw FabrivalSyntaxError.mixedOperators(
+            operator, operand.operator, token.location);
+        }
+
+        // We skip to the operand's first token, so that the text we keep
+        // for errors begins there; and we skip as the tokenizer does before
+        // a token (its `atEnd()` does just that), which in a list stops at
+        // a line break, where the text ends and the expression is
+        // incomplete.
+        if (inList) {
+          this._prot_endAtLineBreaks();
+        }
+        this._prot_tokenizer.atEnd();
+
+        const mark = this._prot_mark();
+
+        operand = this.#parseOperand(inList, closer, commaEnds, null);
+        operands.push(new Expression(operand.primary, operand.accesses));
+        texts.push(mark.textSince().trimEnd());
+      }
+
+      return { primary: new VoidWrangler(operands, texts), accesses: [] };
     }
 
     /**
@@ -697,16 +808,17 @@ export class Expression {
         this._prot_stream.resetToken();
       }
 
-      const { accesses } =
+      const parsed =
         this.parseExpression(false, closer, commaEnds, primary);
-      const text         = mark.textSince().trimEnd();
+      const text   = mark.textSince().trimEnd();
 
       // A parenthesized expression with nothing after it is the argument's
       // expression as it stands.
       const expression =
-        ((accesses.length === 0) && (primary instanceof Expression))
-          ? primary
-          : new Expression(primary, accesses);
+        ((parsed.accesses.length === 0)
+          && (parsed.primary instanceof Expression))
+          ? parsed.primary
+          : new Expression(parsed.primary, parsed.accesses);
 
       args.push(new Part(position, text, expression));
 
@@ -758,10 +870,27 @@ export class Expression {
     //
 
     /**
+     * @type {ReadonlyArray<string>} The binary operators. An expression has
+     * operators of one of these only (see {@link #parseOperatorChain}).
+     */
+    static #BINARY_OPERATORS = Object.freeze([VoidWrangler.OPERATOR]);
+
+    /**
      * @type {ReadonlyArray<string>} The punctuation tokens that open a
      * value.
      */
     static #VALUE_OPENERS = Object.freeze(['[', '{', '#']);
+
+    /**
+     * Indicates whether a token is a binary operator.
+     *
+     * @param {Token} token The token.
+     * @returns {boolean} `true` iff it is one.
+     */
+    static #isBinaryOperator(token) {
+      return (token.kind === 'punctuation')
+        && Parser.#BINARY_OPERATORS.includes(token.text);
+    }
 
     /**
      * Indicates whether a `word` token's text is an identifier. A token the
@@ -788,13 +917,13 @@ export class Expression {
      */
     static #expressionEnds(inList, closer, commaEnds) {
       if (commaEnds) {
-        return `\`[\`, \`.\`, \`(\`, \`,\`, or \`${closer}\``;
+        return `\`[\`, \`.\`, \`(\`, \`??\`, \`,\`, or \`${closer}\``;
       } else if (closer !== null) {
-        return `\`[\`, \`.\`, \`(\`, or \`${closer}\``;
+        return `\`[\`, \`.\`, \`(\`, \`??\`, or \`${closer}\``;
       } else if (inList) {
-        return '`[`, `.`, `(`, `;`, a line break, or end of expression';
+        return '`[`, `.`, `(`, `??`, `;`, a line break, or end of expression';
       } else {
-        return '`[`, `.`, `(`, or end of expression';
+        return '`[`, `.`, `(`, `??`, or end of expression';
       }
     }
 

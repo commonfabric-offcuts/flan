@@ -1,0 +1,24 @@
+#
+# Expected differences for adding the `void` wrangler, `a ?? b`. Run against
+# the build before the change, on the suite of either tree, with the programs
+# beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/voidWrangler-programs.txt \
+#     --expect=src/tester/diff/examples/voidWrangler.txt
+#
+# The control (program 1) and the modes with no program have no entry: they
+# are identical.
+#
+
+# `??` is an operator, where a `?` was an unexpected character of the
+# program. (The suite's own texts with a `??` in them are FVAL1 input, in
+# which a `?` is an unexpected character in both builds.)
+expect void-wrangler-is-read
+  modes: program-2, program-3, program-4
+  status: any
+  baseline stderr: /Invalid expression: 1:\d+: Unexpected character: `\?`\./
+  tree stderr: /^(?![\s\S]*Invalid expression)/
+
+# What may follow an expression now includes `??`.
+follows-an-expression: s/expected `\[`, `\.`, `\(`, `;`/expected `[`, `.`, `(`, `??`, `;`/g

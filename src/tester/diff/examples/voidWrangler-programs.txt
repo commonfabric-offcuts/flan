@@ -1,0 +1,18 @@
+#
+# Programs for checking the change that adds the `void` wrangler, `a ?? b`.
+# The expected differences are in `voidWrangler.txt` beside this file. The
+# first is a control; then a `void` wrangler whose first operand produces a
+# value, one whose first operand produces none, and one at a value position
+# of a literal; then a text which is a syntax error in both builds, whose
+# message now lists `??` among what may follow an expression.
+#
+
+[it.type, iota().sequence]
+
+it ?? 0
+
+iota().name ?? it
+
+[iota().name ?? it, it.type ?? 0]
+
+it 1
