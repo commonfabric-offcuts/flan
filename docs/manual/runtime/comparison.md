@@ -7,16 +7,24 @@ of the same type or of different types, and every pair has an answer: no
 pair of values is an error to compare.
 
 Both are [built-in functions](./README.md#the-standard-global-environment),
-and each is bound under a name which is not an identifier, so a program
-refers to one with [`#ident("<name>")`](../flan/README.md#expressions):
+and each is what a
+[comparison operator](../flan/README.md#comparison-operators) of Flan calls.
+Each is bound under a name which is not an identifier, so a program which
+refers to the function itself does so with
+[`#ident("<name>")`](../flan/README.md#expressions):
 
-* `#ident("op :==:")(<a>, <b>)` -- The function `op :==:`: `true` if the two
-  values are equal, and `false` if not.
-* `#ident("op :!=:")(<a>, <b>)` -- The function `op :!=:`: `false` if the
-  two values are equal, and `true` if not. It is the opposite of `op :==:`
-  for every pair.
+* `<a> :==: <b>`, which is `#ident("op :==:")(<a>, <b>)` -- The function
+  `op :==:`: `true` if the two values are equal, and `false` if not.
+* `<a> :!=: <b>`, which is `#ident("op :!=:")(<a>, <b>)` -- The function
+  `op :!=:`: `false` if the two values are equal, and `true` if not. It is
+  the opposite of `op :==:` for every pair.
 
 ```
+$ fvi --no-read --write-format=compact '[1, "a"] :==: [1, "a"]; 1 :==: 2; 1 :!=: 2'
+true
+false
+true
+
 $ fvi --no-read --write-format=compact '#ident("op :==:")([1, "a"], [1, "a"]); #ident("op :==:")(1, 2); #ident("op :!=:")(1, 2)'
 true
 false
@@ -105,6 +113,9 @@ false
 ## Errors
 
 ```
+$ fvi --no-read '1 :!=: iota().name'
+fvi: In call `:!=: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
+
 $ fvi --no-read '#ident("op :==:")(1)'
 fvi: In call `(1)`: Function `op :==:` takes 2 arguments; got 1.
 
@@ -118,5 +129,3 @@ alike, when the comparison gets that far down: `Cannot compare the values:
 nesting too deep: more than 512 levels.` A comparison settled before that
 (by a difference above that level, say) is not an error. This is one of the
 implementation's [limits](../limits.md#nesting-depth).
-
-Flan has no operator for either function: `1 :==: 1` is a syntax error.

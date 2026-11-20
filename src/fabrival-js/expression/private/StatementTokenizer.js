@@ -97,12 +97,14 @@ export class StatementTokenizer extends ValueTokenizer {
 
   /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`,
-   * which begins a spread entry; `??`, the operator of a `void` wrangler; and
-   * `=`, which follows the name in a `const` declaration. A `...` is tried
-   * before a `.`, so that three dots in a row are one token.
+   * which begins a spread entry; `??`, the operator of a `void` wrangler;
+   * the comparison operators `:==:` and `:!=:`; and `=`, which follows the
+   * name in a `const` declaration. A longer token is tried before one it
+   * begins with (a `...` before a `.`, a comparison operator before a `:`),
+   * so that it is one token.
    */
-  static PUNCTUATION_SET =
-    new PunctuationSet(['...', '??', '=', ...ValueTokenizer.PUNCTUATION]);
+  static PUNCTUATION_SET = new PunctuationSet(
+    [':==:', ':!=:', '...', '??', '=', ...ValueTokenizer.PUNCTUATION]);
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

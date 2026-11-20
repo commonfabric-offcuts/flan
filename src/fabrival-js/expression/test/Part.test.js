@@ -1,6 +1,6 @@
 import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Expression } from '@this/expression';
+import { Environment, Expression } from '@this/expression';
 
 import { Part } from '#p/Part';
 
@@ -20,5 +20,17 @@ describe('Part', () => {
     expect(part.position).toBe('element');
     expect(part.text).toBe('(1)');
     expect(part.expression).toBe(expression);
+  });
+
+  test('wraps an error from its expression only if it has its text', () => {
+    const failing = Expression.parse('[1][5]');
+    const env     = Environment.EMPTY;
+
+    expect(() => new Part('callArgument', '[1][5]', failing).evaluate(env))
+      .toThrow('In call argument `[1][5]`: In bracket form `[5]`: Index 5 '
+        + 'out of range (length 1).');
+    expect(new Part('callArgument', null, failing).text).toBeNull();
+    expect(() => new Part('callArgument', null, failing).evaluate(env))
+      .toThrow(/^In bracket form `\[5\]`: Index 5 out of range/);
   });
 });

@@ -1,0 +1,188 @@
+import { FabricBoolean, FabricInt } from '@this/data-model';
+import { FabrivalRuntimeError } from '@this/error';
+import { Environment, Expression, Program, Vat } from '@this/expression';
+
+import { Variable } from '#p/Variable';
+
+/**
+ * Evaluates an expression in a new vat's standard global environment, with
+ * `x` bound to `7`. There, `iota().name` produces no value.
+ *
+ * @param {string} text The expression.
+ * @returns {*} The result, or `null` for no value.
+ */
+const run = (text) => Expression.parse(text).evaluateElseNull(
+  new Vat().globalEnvironment.with('x', new FabricInt(7n)));
+
+/**
+ * Evaluates a program in a new vat's standard global environment.
+ *
+ * @param {string} text The program.
+ * @returns {Array<*>} The results' JS values.
+ */
+const runProgram = (text) =>
+  [...Program.parse(text).results(new Vat().globalEnvironment)]
+    .map((v) => /** @type {*} */ (v).value);
+
+describe('the comparison operators', () => {
+  test.each`
+    source                          | expected
+    ${'1 :==: 1'}                   | ${true}
+    ${'1 :==: 2'}                   | ${false}
+    ${'1 :!=: 2'}                   | ${true}
+    ${'1 :!=: 1'}                   | ${false}
+    ${'1 :==: 1.'}                  | ${false}
+    ${'1 :!=: 1.'}                  | ${true}
+    ${'nan :==: nan'}               | ${true}
+    ${'-0. :==: 0.'}                | ${false}
+    ${'"a" :==: "a"'}               | ${true}
+    ${'"a" :==: @a'}                | ${false}
+    ${'[1, [2]] :==: [1, [2]]'}     | ${true}
+    ${'{ a: 1 } :!=: { a: 2 }'}     | ${true}
+    ${'x :==: 7'}                   | ${true}
+    ${'7 :!=: x'}                   | ${false}
+    ${'iota :==: iota'}             | ${true}
+    ${'iota() :==: iota()'}         | ${false}
+    ${'1:==:1'}                     | ${true}
+    ${'x:!=:x'}                     | ${false}
+    ${'1\n:==:\n1'}                 | ${true}
+  `('evaluates $source to $expected', ({ source, expected }) => {
+    expect(run(source)).toBe(FabricBoolean.from(expected));
+  });
+
+  test('are the calls they are defined as', () => {
+    const sugared = Expression.parse('x.type :==: [1][0]');
+    const written = Expression.parse('#ident("op :==:")(x.type, [1][0])');
+
+    expect(sugared.primary).toBeInstanceOf(Variable);
+    expect(/** @type {Variable} */ (sugared.primary).name).toBe('op :==:');
+    expect(/** @type {Variable} */ (written.primary).name).toBe('op :==:');
+    expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
+    expect(sugared.freeVariables).toStrictEqual(['op :==:', 'x']);
+    expect(Expression.parse('1 :!=: 2').freeVariables)
+      .toStrictEqual(['op :!=:']);
+  });
+
+  test('call whatever the name is bound to, with the two operands', () => {
+    const env = new Vat().globalEnvironment;
+
+    expect(() => Expression.parse('1 :==: [2, 3].length')
+      .evaluate(env.with('op :==:', env.lookup('iota'))))
+      .toThrow('In call `:==: [2, 3].length`: Function `iota` takes 0 '
+        + 'arguments; got 2.');
+    expect(() => Expression.parse('1 :==: 2')
+      .evaluate(env.with('op :==:', new FabricInt(5n))))
+      .toThrow('In call `:==: 2`: Cannot call a value of type `int`.');
+  });
+
+  test('bind looser than what follows an expression', () => {
+    expect(run('[1, 2].length :==: 2')?.value).toBe(true);
+    expect(run('2 :==: [1, 2].length')?.value).toBe(true);
+    expect(run('x.type :==: (7).type')?.value).toBe(true);
+    expect(run('(1 :==: 1).type :==: @boolean')?.value).toBe(true);
+    expect(run('iota :==: iota.iota.sequence')?.value).toBe(false);
+    expect(run('#ident("op :==:")(1, 1) :==: true')?.value).toBe(true);
+  });
+
+  test('are allowed wherever an expression is', () => {
+    const value = (source) => run(source)?.value;
+
+    expect(value('[1 :==: 1, 2 :!=: 2][1]')).toBe(false);
+    expect(value('{ a: x :==: 7 }["a"]')).toBe(true);
+    expect(value('#T@1(1 :==: 1).payload')).toBe(true);
+    expect(value('[...[[1] :==: [1]], 3][0]')).toBe(true);
+    expect(value('{ ((x :==: 7).type.string): 8 }["boolean"]')).toBe(8n);
+    expect(value('[4, 5][[1 :==: 1].length]')).toBe(5n);
+    expect(value('iota(...[]).sequence :==: 0')).toBe(true);
+    expect(value('((1 :==: 1))')).toBe(true);
+    expect(value('(1 :==: 1) :==: (2 :==: 2)')).toBe(true);
+    expect(value('(1 :==: 2) :!=: true')).toBe(true);
+    expect(value('1 :==: (iota().name ?? 1)')).toBe(true);
+    expect(value('(iota().name ?? 1) :==: 1')).toBe(true);
+    expect(value('iota().name ?? (1 :==: 1)')).toBe(true);
+  });
+
+  test.each`
+    source                 | message
+    ${'1 :==:'}            | ${'1:7: Expected an expression.'}
+    ${':==: 1'}            | ${'1:1: Unexpected token `:==:`; expected an expression.'}
+    ${':!=: 1'}            | ${'1:1: Unexpected token `:!=:`; expected an expression.'}
+    ${'1 :==: :==: 2'}     | ${'1:8: Unexpected token `:==:`; expected an expression.'}
+    ${'[1 :==:]'}          | ${'1:8: Unexpected token `]`; expected an expression.'}
+    ${'x(1 :!=:)'}         | ${'1:9: Unexpected token `)`; expected an expression.'}
+    ${'1 :==: 2 3'}        | ${'1:10: Unexpected token `3` after the expression.'}
+    ${'(1 :==: 2'}         | ${'1:10: Expected `)`.'}
+    ${'1 :==: 2 :==: 3'}   | ${'1:10: Cannot chain `:==:` with `:==:` without parentheses.'}
+    ${'1 :==: 2 :!=: 3'}   | ${'1:10: Cannot chain `:==:` with `:!=:` without parentheses.'}
+    ${'1 :!=: 2 :==: 3'}   | ${'1:10: Cannot chain `:!=:` with `:==:` without parentheses.'}
+    ${'(1 :==: 2) :==: 3 :!=: 4'} | ${'1:19: Cannot chain `:==:` with `:!=:` without parentheses.'}
+    ${'1 ?? 2 :==: 3'}     | ${'1:8: Cannot mix `??` with `:==:` without parentheses.'}
+    ${'1 :==: 2 ?? 3'}     | ${'1:10: Cannot mix `:==:` with `??` without parentheses.'}
+    ${'1 ?? 2 ?? 3 :!=: 4'} | ${'1:13: Cannot mix `??` with `:!=:` without parentheses.'}
+    ${'[1 :!=: 2 ?? 3]'}   | ${'1:11: Cannot mix `:!=:` with `??` without parentheses.'}
+    ${'1 == 1'}            | ${'1:3: Unexpected token `=` after the expression.'}
+    ${'1 != 1'}            | ${'1:3: Unexpected character: `!`.'}
+    ${'1 :== 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'1 : ==: 1'}         | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'1 :=: 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'void :==: 1'}       | ${'1:1: Unexpected word: `void`.'}
+    ${'{ a:==: 1 }'}       | ${'1:4: Unexpected token `:==:`; expected `:`.'}
+    ${'{ "a" :==: "b": 1 }'} | ${'1:7: Unexpected token `:==:`; expected `:`.'}
+  `('reports $message for $source', ({ source, message }) => {
+    expect(() => Expression.parse(source)).toThrow(message);
+  });
+
+  test('leave a `:` what it was where no operator is written', () => {
+    expect(run('{ a: 1 }["a"]')?.value).toBe(1n);
+    expect(run('{ a:1, b:[2] }["b"][0]')?.value).toBe(2n);
+  });
+
+  test('end at a line break in a list, like any expression', () => {
+    expect(() => Program.parse('1 :==:\n2'))
+      .toThrow('1:7: Expected an expression.');
+    expect(() => Program.parse('1\n:==: 2'))
+      .toThrow('2:1: Unexpected token `:==:`; expected an expression.');
+    expect(() => Program.parse('1 :==: 2 3'))
+      .toThrow('1:10: Unexpected token `3`; expected an expression operator '
+        + 'or end of statement.');
+    expect(Program.parse('(1 :==:\n2)\n3 :!=: 4; 5').statements)
+      .toHaveLength(3);
+    expect(runProgram('[1 :==:\n1][0]\n2 :!=: [\n2\n].length'))
+      .toStrictEqual([true, true]);
+  });
+
+  test('refer to the variable in scope where they are written', () => {
+    expect(runProgram(
+      'const #ident("op :==:") = #ident("op :!=:")\n1 :==: 1; 1 :!=: 1'))
+      .toStrictEqual([false, false]);
+    expect(runProgram('1 :==: 1\nconst #ident("op :==:") = iota\n2'))
+      .toStrictEqual([true, 2n]);
+    expect(Program.parse('1 :==: 2; it :!=: 3').freeVariables)
+      .toStrictEqual(['op :==:', 'op :!=:', 'it']);
+    expect(() => Expression.parse('1 :==: 1').evaluate(Environment.EMPTY))
+      .toThrow('Unbound variable: `#ident("op :==:")`.');
+  });
+
+  test.each`
+    source                     | message
+    ${'1 :==: iota().name'}    | ${'In call `:==: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'iota().name :!=: 1'}    | ${'In call `:!=: 1`: Cannot use an expression which produces no value as a call argument.'}
+    ${'1 :==: [1][5]'}         | ${'In call `:==: [1][5]`: In call argument `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).'}
+    ${'[1][5] :==: 1'}         | ${'In call `:==: 1`: In bracket form `[5]`: Index 5 out of range (length 1).'}
+    ${'1 :==: (y)'}            | ${'In call `:==: (y)`: In call argument `(y)`: Unbound variable: `y`.'}
+  `('reports $message for $source', ({ source, message }) => {
+    expect(() => run(source)).toThrow(FabrivalRuntimeError);
+    expect(() => run(source)).toThrow(message);
+  });
+
+  test('read the same from text delivered a character at a time', () => {
+    const text   = 'x.type :==: [1, 2 :!=: 3]';
+    const chunks = [...text][Symbol.iterator]();
+    const parsed = Expression.parse(chunks);
+
+    expect(parsed.freeVariables).toStrictEqual(['op :==:', 'x', 'op :!=:']);
+    expect(parsed.evaluate(
+      new Vat().globalEnvironment.with('x', new FabricInt(7n))))
+      .toBe(FabricBoolean.from(false));
+  });
+});

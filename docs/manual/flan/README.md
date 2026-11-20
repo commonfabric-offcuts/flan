@@ -330,6 +330,11 @@ gives:
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
   `op ()` with the same arguments.
 
+A [comparison operator](#comparison-operators) is defined by a
+transformation too, as a call of a function and not of a method of an
+operand: `a :==: b` is defined as `#ident("op :==:")(a, b)`, and
+`a :!=: b` as `#ident("op :!=:")(a, b)`.
+
 The bracket form and the call are the **operator forms**: the forms whose
 method is named for the form's operator, where a getter call's and a method
 call's is named by the name written after the `.`. The method of an
@@ -347,8 +352,8 @@ method call `.length()` calls a method `length`, not the getter `get length`.
 The transformations apply to a form as it is written, whatever its name: the
 getter call `."get length"` calls a method `get get length`.
 
-Where a value's type lacks the method, each of the three forms reports that in
-its own words (see the
+Where a value's type lacks the method, each of the three forms defined as a
+method call reports that in its own words (see the
 [runtime error catalog](./errors.md#runtime-error-catalog)); every other
 error is the core form's.
 
@@ -358,9 +363,11 @@ Each of these four forms follows an expression and applies to its value, the
 receiver. What each is written with is an operator: the `.` of a method call
 or a getter call is the **method call operator**, the `[...]` of a bracket
 form is the **compound-value access operator**, and the `(...)` of a call is
-the **call operator**. These three and the binary operator `??` (see
-[the `void` wrangler](#the-void-wrangler)) are the **expression operators**:
-an expression operator is what may follow an expression to go on with it.
+the **call operator**. These three and the binary operators, which are `??`
+(see [the `void` wrangler](#the-void-wrangler)) and the
+[comparison operators](#comparison-operators) `:==:` and `:!=:`, are the
+**expression operators**: an expression operator is what may follow an
+expression to go on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument
@@ -433,9 +440,9 @@ expression after the `??` is the **alternative**.
   applies to the whole `void` wrangler follows it in parentheses:
   `(a ?? b).length`.
 * `??` has no precedence with any other binary operator: an expression which
-  has `??` and another binary operator together, with no parentheses to say
-  which operands each takes, is a syntax error. (Flan has no other binary
-  operator; the rule is here for when it does.)
+  has `??` and a [comparison operator](#comparison-operators) together, with
+  no parentheses to say which operands each takes, is a syntax error.
+  `(a ?? b) :==: c` and `a ?? (b :==: c)` each say which.
 * A `void` wrangler is an expression like any other, wherever an expression
   is: at the top level, as an array element, a record value, a hole count, or
   an instance's payload, as an argument or a bracket form's key, as the
@@ -470,17 +477,86 @@ uses an alternative that no result can be equal to. An
 program makes one, keeps it with a
 [`const` declaration](#const-declarations), gives it as the alternative, and
 then asks whether the result is equal to it, with the
-[comparison function](../runtime/comparison.md) `op :==:`.
+[comparison operator](#comparison-operators) `:==:`, which calls the
+function `op :==:`.
 
 ```
 $ fvi --no-read --write-format=compact 'const none = iota()
 const found = iota().name ?? none
-#ident("op :==:")(found, none)
+found :==: none
 const other = stdout.iota.name ?? none
-#ident("op :==:")(other, none)'
+other :==: none'
 true
 false
 ```
+
+### Comparison operators
+
+`a :==: b` and `a :!=: b` are the **comparison operators**. Each is defined
+as a call of the [comparison function](../runtime/comparison.md) named `op`,
+one space, and the operator, with the two operands as its arguments:
+
+* `a :==: b` is defined as `#ident("op :==:")(a, b)`: `true` if the two
+  values are [equal](../data-model/README.md#equality), and `false` if not.
+* `a :!=: b` is defined as `#ident("op :!=:")(a, b)`: the opposite.
+
+The two operands may be any two values, of one type or of two, and values of
+different types are not equal: `1 :==: 1.` is `false`. The functions' page
+says the rest of what they do.
+
+* The operator is a reference to the variable of that name, as the core form
+  is, and a variable means what is in scope where it is written. A program
+  which declares the name itself,
+  `const #ident("op :==:") = <expression>`, has given `:==:` that meaning in
+  the statements after the declaration. The name is one of the expression's
+  [variables](#evaluation), as any variable it refers to is.
+* The comparison operators are one cluster of operators, and they do not
+  chain: an expression has at most one of them outside parentheses, so
+  `a :==: b :==: c` and `a :==: b :!=: c` are syntax errors, and
+  `(a :==: b) :!=: c` says which comparison is an operand of the other.
+* A comparison operator has no precedence with `??`, the operator of the
+  [`void` wrangler](#the-void-wrangler), which is another cluster: the two
+  together need parentheses.
+* A getter call, a method call, a bracket form, or a call applies to the
+  operand it follows, and binds tighter than a comparison operator:
+  `a.b :==: c[0]` is `(a.b) :==: (c[0])`. One which applies to the result
+  follows the comparison in parentheses: `(a :==: b).type`.
+* Each operator is one token, with nothing between its characters; the
+  whitespace around it is optional, so `a:==:b` is `a :==: b`.
+* A comparison is an expression like any other, wherever an expression is,
+  as a [`void` wrangler](#the-void-wrangler) is.
+* An operand which [produces no value](#no-value) is a runtime error, the
+  one for an argument of a call, which it is.
+
+```
+$ fvi --no-read --write-format=compact '1 :==: 1; 1 :==: 1.; 1 :!=: 1.; [1, "a"] :==: [1, "a"]; nan :==: nan'
+true
+false
+true
+true
+true
+
+$ fvi --no-read --write-format=compact 'const a = { b: [1, 2] }
+a["b"].length :==: 2; (a["b"][0] :==: 1) :!=: false; [1 :==: 1, 2:!=:2]'
+true
+true
+[true,false]
+
+$ fvi --no-read '1 :==: 2 :==: false'
+fvi: program:1:10: Cannot chain `:==:` with `:==:` without parentheses.
+Try `fvi --help`.
+
+$ fvi --no-read 'iota().name ?? 1 :==: 1'
+fvi: program:1:18: Cannot mix `??` with `:==:` without parentheses.
+Try `fvi --help`.
+
+$ fvi --no-read '1 :==: [1][5]'
+fvi: In call `:==: [1][5]`: In call argument `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+```
+
+An error from the function, or from the second operand, names the call by
+the operator and the second operand, which follow the first operand as an
+argument list follows a function.
 
 ### Statement lists
 
@@ -909,7 +985,8 @@ parentheses.
 statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
-expression     ::= operand | operand "??" expression
+expression     ::= operand | operand "??" expression | comparison
+comparison     ::= operand (":==:" | ":!=:") operand
 operand        ::= primary
                  | operand "." name
                  | operand "." name "(" arguments? ")"
@@ -936,10 +1013,14 @@ tag            ::= (component ".")* component ("@" version)? | string
 a.name   is defined as  a."get name"()
 a[k]     is defined as  a."op []"(k)
 f(x, y)  is defined as  f."op ()"(x, y)
+a :==: b is defined as  #ident("op :==:")(a, b)
+a :!=: b is defined as  #ident("op :!=:")(a, b)
 ```
 
 An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
-which is core syntax and has no other form. A `key` ends at the `]` after it,
+which is core syntax and has no other form. A `comparison` has one
+[comparison operator](#comparison-operators), and none follows its second
+`operand`. `:==:` and `:!=:` are each one token. A `key` ends at the `]` after it,
 and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
 of the `element` and `property` above. As in FVAL1, an instance's tag, a

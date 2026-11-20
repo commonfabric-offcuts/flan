@@ -24,7 +24,10 @@ export class Part {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
   #position;
 
-  /** @type {string} The source text, any parentheses included. */
+  /**
+   * @type {?string} The source text, any parentheses included, or `null` if
+   * it was not kept.
+   */
   #text;
 
   /** @type {Expression} The expression. */
@@ -34,14 +37,16 @@ export class Part {
    * Constructs an instance.
    *
    * @param {string} position The position, one of {@link Part.POSITIONS}.
-   * @param {string} text The source text, any parentheses included.
+   * @param {?string} text The source text, any parentheses included; or
+   *   `null` if it was not kept, in which case an error from the expression
+   *   is not wrapped in one which names the part.
    * @param {Expression} expression The expression.
    */
   constructor(position, text, expression) {
     if (!Part.POSITIONS.includes(position)) {
       throw FabrivalArgumentError.mustBeOneOf('position', Part.POSITIONS);
-    } else if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+    } else if ((text !== null) && (typeof text !== 'string')) {
+      throw FabrivalArgumentError.mustBe('text', 'string or null');
     } else if (typeof expression?.evaluate !== 'function') {
       // Not `instanceof`, which would make an import cycle.
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
@@ -75,7 +80,10 @@ export class Part {
     return this.#position;
   }
 
-  /** @returns {string} The source text, any parentheses included. */
+  /**
+   * @returns {?string} The source text, any parentheses included, or `null`
+   * if it was not kept.
+   */
   get text() {
     return this.#text;
   }
@@ -83,7 +91,8 @@ export class Part {
   /**
    * Evaluates the expression in the given environment and checks the result's
    * type against the position. Wraps a runtime error, from the expression or
-   * the check, in one that names the part that failed.
+   * the check, in one that names the part that failed, if the part's text
+   * was kept.
    *
    * @param {Environment} env The environment.
    * @returns {BaseFabricValue} The result.
@@ -110,7 +119,7 @@ export class Part {
 
       return value;
     } catch (e) {
-      if (e instanceof FabrivalRuntimeError) {
+      if ((e instanceof FabrivalRuntimeError) && (this.#text !== null)) {
         throw FabrivalRuntimeError.inPart(
           Part.#nameOf(position), this.#text, e);
       }

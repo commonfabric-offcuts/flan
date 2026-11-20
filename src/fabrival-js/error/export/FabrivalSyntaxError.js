@@ -345,9 +345,25 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * Two different binary operators in one expression, with no parentheses
-   * to say which operands each takes: binary operators have no precedence
-   * among themselves.
+   * A second operator after the two operands of one which does not chain,
+   * both of one cluster (as the comparison operators are), with no
+   * parentheses to say which comparison is an operand of the other.
+   *
+   * @param {string} first The expression's first operator, as written.
+   * @param {string} second The other operator, as written.
+   * @param {object} location Where the other operator is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static chainedOperators(first, second, location) {
+    return new FabrivalSyntaxError(
+      `Cannot chain \`${first}\` with \`${second}\` without parentheses.`,
+      location);
+  }
+
+  /**
+   * Two binary operators of different clusters in one expression, with no
+   * parentheses to say which operands each takes: there is no precedence
+   * between clusters.
    *
    * @param {string} first The expression's first operator, as written.
    * @param {string} second The other operator, as written.

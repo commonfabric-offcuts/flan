@@ -1,0 +1,20 @@
+#
+# Programs for checking the change that adds the comparison operators `:==:`
+# and `:!=:`. The expected differences are in `comparisonOperators.txt` beside
+# this file. The first is a control; then each operator; then a comparison
+# among the elements of an array and in parentheses; then two texts which are
+# syntax errors in both builds, with a different message in each: comparisons
+# chained, and a comparison mixed with a `void` wrangler.
+#
+
+[it.type, iota().sequence]
+
+it :==: it
+
+it :!=: 1
+
+[it :==: 1, (it :!=: it).type]
+
+it :==: 1 :==: true
+
+it ?? 1 :!=: 2

@@ -221,9 +221,10 @@ defaulting to the JSON or JavaScript answer.
   operators with a long-settled order among themselves do (the additive,
   multiplicative, and exponentiation operators; boolean "and" and "or"),
   and operators of different clusters are not mixed without parentheses.
-  The `void` wrangler `??` is a cluster by itself. The manual's error
-  catalog lists the mixed-operators message only once some text can have
-  it.
+  The `void` wrangler `??` is a cluster by itself, and the comparison
+  operators are another, whose operators do not chain. The parser's table
+  of binary operators gives each its cluster, and for one defined as a call
+  of a function, the function's name.
 * **Lexical scoping.** Flan's variable scoping is lexical: a name refers to
   the binding in scope where the name is written. A new binding form, and
   the evaluator, are written to that: which binding a name has is decided by

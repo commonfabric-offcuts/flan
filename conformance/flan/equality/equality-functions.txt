@@ -228,25 +228,9 @@ fvi: In method call `."get op :==:"()`: Cannot call `."get op :==:"()` on a valu
 exit 1
 
 #
-# There is no operator syntax for either function, and the names are not
-# identifiers.
+# The names are not identifiers. (The operators which call the functions are
+# in `equality-operators.txt`, and `==` is not one of them.)
 #
-
-$ fvi --no-read '1 :==: 1'
---
-stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --no-read '1 :!=: 2'
---
-stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
-Try `fvi --help`.
---
-exit 2
 
 $ fvi --no-read '1 == 1'
 --
@@ -256,10 +240,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read 'op :==:(1, 1)'
+$ fvi --no-read 'op :==:(1)'
 --
 stderr:
-fvi: program:1:4: Unexpected token `:`; expected an expression operator or end of statement.
+fvi: Unbound variable: `op`.
 Try `fvi --help`.
 --
 exit 2

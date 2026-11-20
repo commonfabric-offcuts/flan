@@ -15,6 +15,7 @@ import { Variable } from '#p/Variable';
 import { VoidWrangler } from '#p/VoidWrangler';
 import { Environment } from '#x/Environment';
 
+/** @typedef {import('@this/lexer').Mark} Mark */
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
@@ -677,16 +678,16 @@ export class Expression {
     /**
      * Parses the rest of an expression whose first operand ended at a binary
      * operator: the operator, another operand, and so on to the end of the
-     * expression. Every operator of the chain must be the first one: binary
-     * operators have no precedence among themselves, so an expression which
-     * mixes two is a syntax error, and the operands of one are joined to
-     * those of another only by parentheses. (An operand is read with no
+     * expression. Binary operators come in clusters (see
+     * {@link #BINARY_OPERATORS}), and every operator of an expression must be
+     * of the first one's cluster: an expression which mixes clusters is a
+     * syntax error, and the operands of one cluster's operators are joined to
+     * those of another's only by parentheses. (An operand is read with no
      * operator in it, never by reading an expression, so that no operator
      * can come to bind tighter than another by how this is written.)
      *
-     * The one binary operator is `??`, whose chain is a `void` wrangler
-     * ({@link VoidWrangler}); each operand after the first is one of its
-     * alternatives, and we keep its source text for errors.
+     * A chain of `??` is a `void` wrangler ({@link VoidWrangler}); a
+     * comparison operator makes a call ({@link #parseComparison}).
      *
      * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
      *   accesses: Array<Access>, operator: ?string }} first The first
@@ -694,11 +695,17 @@ export class Expression {
      * @param {boolean} inList Whether the expression is one of a list.
      * @param {?string} closer What closing delimiter ends the expression.
      * @param {boolean} commaEnds Whether a `,` ends the expression too.
-     * @returns {{ primary: VoidWrangler, accesses: Array<Access> }} The
-     *   `void` wrangler, and nothing following it.
+     * @returns {{ primary: VoidWrangler|Variable, accesses: Array<Access> }}
+     *   What the operators make: a `void` wrangler and nothing following it,
+     *   or the comparison's function and the call of it.
      */
     #parseOperatorChain(first, inList, closer, commaEnds) {
       const operator = /** @type {string} */ (first.operator);
+
+      if (Parser.#functionOf(operator) !== null) {
+        return this.#parseComparison(first, inList, closer, commaEnds);
+      }
+
       const operands = [new Expression(first.primary, first.accesses)];
       const texts    = [];
 
@@ -710,17 +717,7 @@ export class Expression {
             operator, operand.operator, token.location);
         }
 
-        // We skip to the operand's first token, so that the text we keep
-        // for errors begins there; and we skip as the tokenizer does before
-        // a token (its `atEnd()` does just that), which in a list stops at
-        // a line break, where the text ends and the expression is
-        // incomplete.
-        if (inList) {
-          this._prot_endAtLineBreaks();
-        }
-        this._prot_tokenizer.atEnd();
-
-        const mark = this._prot_mark();
+        const mark = this.#markOperand(inList);
 
         operand = this.#parseOperand(inList, closer, commaEnds, null);
         operands.push(new Expression(operand.primary, operand.accesses));
@@ -728,6 +725,83 @@ export class Expression {
       }
 
       return { primary: new VoidWrangler(operands, texts), accesses: [] };
+    }
+
+    /**
+     * Parses the rest of an expression whose first operand ended at a
+     * comparison operator: the operator and the one other operand. The two
+     * make a call of the function the operator names, which is how the
+     * manual defines the form: `a :==: b` is `#ident("op :==:")(a, b)`, a
+     * reference to the variable of that name and a call with the operands as
+     * its arguments, and it is exactly that which we return. Comparison
+     * operators do not chain, so another operator after the second operand is
+     * a syntax error, whichever cluster it is of.
+     *
+     * The call's source text, for errors, is the operator and the second
+     * operand, which is what follows the first operand as an argument list
+     * follows a function. We have the text of the second operand and not of
+     * the first (which was read before there was an operator to say it was
+     * one), so an error from the first is reported as within the call and no
+     * more closely.
+     *
+     * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
+     *   accesses: Array<Access>, operator: ?string }} first The first
+     *   operand, as {@link #parseOperand} returned it, with its operator.
+     * @param {boolean} inList Whether the expression is one of a list.
+     * @param {?string} closer What closing delimiter ends the expression.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too.
+     * @returns {{ primary: Variable, accesses: Array<Access> }} The reference
+     *   to the function, and the call.
+     */
+    #parseComparison(first, inList, closer, commaEnds) {
+      const operator = /** @type {string} */ (first.operator);
+
+      // The operator.
+      this._prot_next();
+
+      const mark   = this.#markOperand(inList);
+      const second = this.#parseOperand(inList, closer, commaEnds, null);
+      const text   = mark.textSince().trimEnd();
+
+      if (second.operator !== null) {
+        const { location } = this._prot_next();
+
+        throw Parser.#sameCluster(operator, second.operator)
+          ? FabrivalSyntaxError.chainedOperators(
+            operator, second.operator, location)
+          : FabrivalSyntaxError.mixedOperators(
+            operator, second.operator, location);
+      }
+
+      const functionName = /** @type {string} */ (Parser.#functionOf(operator));
+      const args         = [
+        Parser.#operandArgument(first, null),
+        Parser.#operandArgument(second, text)
+      ];
+
+      return {
+        primary:  new Variable(functionName),
+        accesses: [Access.call(`${operator} ${text}`, args)]
+      };
+    }
+
+    /**
+     * Skips to the first token of an operand which follows a binary operator
+     * and takes a mark there, so that the text read back from the mark begins
+     * with the operand. We skip as the tokenizer does before a token (its
+     * `atEnd()` does just that), which in a list stops at a line break, where
+     * the text ends and the expression is incomplete.
+     *
+     * @param {boolean} inList Whether the expression is one of a list.
+     * @returns {Mark} The mark.
+     */
+    #markOperand(inList) {
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
+      this._prot_tokenizer.atEnd();
+
+      return this._prot_mark();
     }
 
     /**
@@ -996,10 +1070,19 @@ export class Expression {
     //
 
     /**
-     * @type {ReadonlyArray<string>} The binary operators. An expression has
-     * operators of one of these only (see {@link #parseOperatorChain}).
+     * @type {ReadonlyMap<string, { cluster: string, functionName: ?string }>}
+     * The binary operators: for each, the cluster it belongs to, and the name
+     * of the function it calls, or `null` if it is not defined as a call. An
+     * expression has operators of one cluster only (see
+     * {@link #parseOperatorChain}). The clusters are the `void` wrangler,
+     * which is `??` alone, and the comparison operators, each of which is
+     * defined as a call of the function named `op ` and then the operator.
      */
-    static #BINARY_OPERATORS = Object.freeze([VoidWrangler.OPERATOR]);
+    static #BINARY_OPERATORS = new Map([
+      [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', functionName: null }],
+      [':==:',                { cluster: 'comparison', functionName: 'op :==:' }],
+      [':!=:',                { cluster: 'comparison', functionName: 'op :!=:' }]
+    ]);
 
     /**
      * @type {ReadonlyArray<string>} The punctuation tokens that open a
@@ -1015,7 +1098,64 @@ export class Expression {
      */
     static #isBinaryOperator(token) {
       return (token.kind === 'punctuation')
-        && Parser.#BINARY_OPERATORS.includes(token.text);
+        && Parser.#BINARY_OPERATORS.has(token.text);
+    }
+
+    /**
+     * Gets the name of the function a binary operator calls.
+     *
+     * @param {string} operator The operator.
+     * @returns {?string} The name, or `null` if the operator is not defined
+     *   as a call.
+     */
+    static #functionOf(operator) {
+      return Parser.#BINARY_OPERATORS.get(operator)?.functionName ?? null;
+    }
+
+    /**
+     * Indicates whether two binary operators are of one cluster.
+     *
+     * @param {string} one An operator.
+     * @param {string} other Another.
+     * @returns {boolean} `true` iff they are.
+     */
+    static #sameCluster(one, other) {
+      const operators = Parser.#BINARY_OPERATORS;
+
+      return operators.get(one)?.cluster === operators.get(other)?.cluster;
+    }
+
+    /**
+     * Makes the argument which an operand of a comparison operator is, in the
+     * call the operator makes: as an argument written between parentheses is
+     * (see {@link #parseArgumentInto}), a literal by itself is the argument,
+     * and anything else is a part at the position `callArgument`.
+     *
+     * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
+     *   accesses: Array<Access> }} operand The operand, as
+     *   {@link #parseOperand} returned it.
+     * @param {?string} text The operand's source text, or `null` if it was not
+     *   kept.
+     * @returns {BaseFabricValue|Construction|Part} The argument.
+     */
+    static #operandArgument(operand, text) {
+      const { primary, accesses } = operand;
+
+      if (accesses.length !== 0) {
+        return new Part('callArgument', text,
+          new Expression(primary, accesses));
+      } else if ((primary instanceof BaseFabricValue)
+          || (primary instanceof Construction)) {
+        return primary;
+      }
+
+      // A parenthesized expression with nothing after it is the argument's
+      // expression as it stands.
+      const expression = (primary instanceof Expression)
+        ? primary
+        : new Expression(primary, []);
+
+      return new Part('callArgument', text, expression);
     }
 
     /**

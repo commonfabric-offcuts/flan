@@ -34,6 +34,14 @@ describe('FabrivalSyntaxError', () => {
       .toBe('1:8: Cannot mix `??` with `==` without parentheses.');
   });
 
+  test('`chainedOperators()` names both operators', () => {
+    const e = FabrivalSyntaxError.chainedOperators(
+      ':==:', ':!=:', { line: 1, column: 10, path: null });
+
+    expect(e.message)
+      .toBe('1:10: Cannot chain `:==:` with `:!=:` without parentheses.');
+  });
+
   test('`unexpectedTokenAfter()` names the token and what it follows', () => {
     const error = FabrivalSyntaxError.unexpectedTokenAfter(
       '2', 'the value', { line: 1, column: 3 });

@@ -1,0 +1,253 @@
+#
+# The comparison operators `:==:` and `:!=:`, each of which is a call of the
+# function `op :==:` or `op :!=:` with the operands as its arguments.
+#
+
+#
+# Each operator over a spread of types, with the call it is defined as
+# beside it: the two columns of each result are the same.
+#
+
+types.flan:
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[1 :==: 1, eq(1, 1), 1 :!=: 1, ne(1, 1)]
+[1 :==: 2, eq(1, 2), 1 :!=: 2, ne(1, 2)]
+[1 :==: 1., eq(1, 1.), 1 :!=: 1., ne(1, 1.)]
+[nan :==: nan, eq(nan, nan), -0. :==: 0., eq(-0., 0.)]
+["a" :==: "a", eq("a", "a"), "a" :==: @a, eq("a", @a)]
+[null :==: null, eq(null, null), null :!=: undefined, ne(null, undefined)]
+[true :==: true, eq(true, true), true :!=: false, ne(true, false)]
+[[1, [2]] :==: [1, [2]], eq([1, [2]], [1, [2]]), [1, void] :!=: [1], ne([1, void], [1])]
+[{ a: 1, b: 2 } :==: { b: 2, a: 1 }, eq({ a: 1, b: 2 }, { b: 2, a: 1 })]
+[#T@1[1] :==: #T@1[1], eq(#T@1[1], #T@1[1]), #T@1[1] :!=: #T@2[1], ne(#T@1[1], #T@2[1])]
+[#quant[m: 1] :==: #quant[m: 1], eq(#quant[m: 1], #quant[m: 1]), #quant[m: 1] :!=: #quant[m: 1.], ne(#quant[m: 1], #quant[m: 1.])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=types.flan
+[true,true,false,false]
+[false,false,true,true]
+[false,false,true,true]
+[true,true,false,false]
+[true,true,false,false]
+[true,true,true,true]
+[true,true,true,true]
+[true,true,true,true]
+[true,true]
+[true,true,true,true]
+[true,true,true,true]
+--
+
+#
+# The input value, and identity-bearing values.
+#
+
+$ fvi --read-value='[1, "a"]' --write-format=compact 'it :==: [1, "a"]; it[0] :!=: 1; it.length :==: 2'
+true
+false
+true
+--
+
+identity.flan:
+const mine = iota()
+[mine :==: mine, mine :==: iota(), iota :==: iota, iota :==: iota.iota]
+[stdout :==: stdout, stdout :!=: stderr, stdout.iota :==: stdout.iota]
+--
+
+$ fvi --no-read --write-format=compact --load-from=identity.flan
+[true,false,true,false]
+[true,true,true]
+--
+
+#
+# A getter call, a method call, a bracket form, or a call applies to the
+# operand it follows; in parentheses, one applies to the result. The result
+# is a `boolean`.
+#
+
+$ fvi --no-read --write-format=compact '[1, 2].length :==: 2; 2 :==: [1, 2].length; [1, 2][0] :!=: [3, 1][1]; (1).type :==: (2).type; iota().sequence :==: iota().sequence'
+true
+true
+false
+true
+false
+--
+
+$ fvi --no-read --write-format=compact '(1 :==: 1).type; (1 :!=: 1).type; (1 :==: 1)."op :==:"(true)'
+@boolean
+@boolean
+true
+--
+
+#
+# Parentheses make a comparison an operand of another.
+#
+
+$ fvi --no-read --write-format=compact '(1 :==: 1) :==: (2 :==: 2); (1 :==: 2) :!=: true; 1 :==: (1 :==: 1); ((1 :==: 1))'
+true
+true
+false
+true
+--
+
+#
+# With no spaces around the operator; and a `:` which is not part of one is
+# what it was.
+#
+
+$ fvi --no-read --write-format=compact '1:==:1; 1:!=:1; "a":==:"a"; @a:==:@a; [1]:==:[1]; { a:1 }["a"]:==:1; { a:1, b:[2] }'
+true
+false
+true
+true
+true
+true
+{a:1,b:[2]}
+--
+
+#
+# Wherever an expression is: an array element, a record value, an instance's
+# payload, an argument, a bracket form's key in parentheses or not, a
+# spread's operand, and a `const` declaration's value.
+#
+
+places.flan:
+const same = 1 :==: 1
+[1 :==: 1, 2 :!=: 2, same]
+{ a: 1 :==: 2, b: same :==: true }
+#T@1(1 :==: 1)
+[...[[1] :==: [1]], ...(iota().name ?? [2 :!=: 2])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=places.flan
+[true,false,true]
+{a:false,b:true}
+#T@1(true)
+[true,false]
+--
+
+$ fvi --no-read --write-format=compact '#ident("op :==:")(1 :==: 1, true); [4, 5][[1 :==: 1].length]'
+true
+5
+--
+
+#
+# A line break inside a delimiter is whitespace; outside one it ends the
+# statement, so the operator and both operands are on one line there.
+#
+
+lines.flan:
+(1 :==:
+  1)
+[2
+  :!=: 2]
+3 :==: [
+  3
+].length
+--
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+true
+[false]
+false
+--
+
+#
+# With the `void` wrangler, in parentheses.
+#
+
+$ fvi --no-read --write-format=compact '(iota().name ?? 1) :==: 1; 1 :==: (iota().name ?? 1); iota().name ?? (1 :==: 1); (1 :==: 1) ?? 2'
+true
+true
+true
+true
+--
+
+#
+# The sentinel pattern: whether a `void` wrangler's first operand produced a
+# value.
+#
+
+sentinel.flan:
+const none = iota()
+const found = iota().name ?? none
+found :==: none
+const other = stdout.iota.name ?? none
+other :==: none; other :!=: none
+--
+
+$ fvi --no-read --write-format=compact --load-from=sentinel.flan
+true
+false
+true
+--
+
+#
+# The operator refers to the variable in scope where it is written: a
+# declaration of the name changes what the statements after it mean by the
+# operator, and not the statements before it.
+#
+
+shadow.flan:
+1 :==: 1
+const #ident("op :==:") = #ident("op :!=:")
+1 :==: 1; 1 :!=: 1
+--
+
+$ fvi --no-read --write-format=compact --load-from=shadow.flan
+true
+false
+false
+--
+
+shadowNotFunction.flan:
+const #ident("op :!=:") = 5
+1 :!=: 2
+--
+
+$ fvi --no-read --load-from=shadowNotFunction.flan
+--
+stderr:
+fvi: In call `:!=: 2`: Cannot call a value of type `int`.
+--
+exit 1
+
+#
+# Runtime errors: an operand which produces no value, and an operand which
+# fails. The call is named by the operator and the second operand.
+#
+
+$ fvi --no-read '1 :==: iota().name'
+--
+stderr:
+fvi: In call `:==: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read 'iota().name :!=: 1'
+--
+stderr:
+fvi: In call `:!=: 1`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read '1 :==: [1][5]'
+--
+stderr:
+fvi: In call `:==: [1][5]`: In call argument `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi --no-read '[1][5] :==: 1'
+--
+stderr:
+fvi: In call `:==: 1`: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi --no-read 'nope :==: 1'
+--
+stderr:
+fvi: Unbound variable: `nope`.
+Try `fvi --help`.
+--
+exit 2

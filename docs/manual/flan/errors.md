@@ -178,7 +178,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     [statement list](./README.md#statement-lists), when what follows neither
     goes on with its expression, as an
     [expression operator](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
-    does (`.`, `[`, `(`, or `??`), nor ends the statement, as a `;` or a line
+    does (`.`, `[`, `(`, `??`, `:==:`, or `:!=:`), nor ends the statement, as a `;` or a line
     break does: two statements with nothing between them (`1 2`), a `,`
     between them, a stray `=`. Always the `Unexpected token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
@@ -363,6 +363,17 @@ Each of these is located at the start of the offending token.
   bracket form's key (`it[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
+* ``Cannot mix `<operator>` with `<operator>` without parentheses.`` -- An
+  expression with binary operators of two clusters and no parentheses to say
+  which operands each takes: `??` and a
+  [comparison operator](./README.md#comparison-operators), in either order
+  (`a ?? b :==: c`, `a :==: b ?? c`). The operators are named in the order
+  written. Located at the second.
+* ``Cannot chain `<operator>` with `<operator>` without parentheses.`` -- A
+  second [comparison operator](./README.md#comparison-operators) after the
+  two operands of a first (`a :==: b :==: c`, `a :==: b :!=: c`): a
+  comparison has two operands, and one which is itself a comparison is
+  written in parentheses. Located at the second operator.
 * ``Cannot declare `<name>` twice.`` -- A
   [`const` declaration](./README.md#const-declarations) of a name which an
   earlier statement of the same list declares. Located at the second
