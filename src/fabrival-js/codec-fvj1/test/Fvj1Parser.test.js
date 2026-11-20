@@ -167,7 +167,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a@12345678901"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
-    ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}
+    ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2` after the value.'}
     ${'fvj1:'}                                 | ${'1:6: Expected a value.'}
   `('throws a syntax error for $text', ({ text, message }) => {
     const unescaped = text.replace('\\t', '\t');

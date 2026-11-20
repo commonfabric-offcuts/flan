@@ -119,7 +119,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     text                      | message
     ${''}                     | ${'1:1: Expected a value; found none.'}
     ${'   '}                  | ${'1:4: Expected a value; found none.'}
-    ${'1 2'}                  | ${'1:3: Unexpected token `2`; expected end of input after the value.'}
+    ${'1 2'}                  | ${'1:3: Unexpected token `2` after the value.'}
     ${'[1,]'}                 | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[1 2]'}                | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${'{"a":1,}'}             | ${'1:8: Unexpected token `}`; expected a string key.'}
@@ -230,7 +230,7 @@ describe.each(PARSERS)('$name with the `errors` read option', ({ Parser }) => {
     expect([caught.line, caught.column, caught.valueIndex])
       .toStrictEqual([null, null, 1]);
     expect(() => Parser.parseOne(text, null, { errors: 'located' }))
-      .toThrow('2:1: Unexpected token `{`; expected end of input after the value.');
+      .toThrow('2:1: Unexpected token `{` after the value.');
   });
 });
 

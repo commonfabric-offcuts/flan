@@ -34,6 +34,20 @@ describe('FabrivalSyntaxError', () => {
       .toBe('1:8: Cannot mix `??` with `==` without parentheses.');
   });
 
+  test('`unexpectedTokenAfter()` names the token and what it follows', () => {
+    const error = FabrivalSyntaxError.unexpectedTokenAfter(
+      '2', 'the value', { line: 1, column: 3 });
+
+    expect(error.message).toBe('1:3: Unexpected token `2` after the value.');
+  });
+
+  test('`unmatchedCloser()` names the closing delimiter', () => {
+    const error =
+      FabrivalSyntaxError.unmatchedCloser(')', { line: 2, column: 5 });
+
+    expect(error.message).toBe('2:5: Unmatched `)`.');
+  });
+
   test('`unexpectedToken()` names the token and what was expected', () => {
     const error = FabrivalSyntaxError.unexpectedToken(']', '`:`', { line: 1, column: 8 });
 
@@ -42,7 +56,7 @@ describe('FabrivalSyntaxError', () => {
     expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
     expect(() => Fval1Parser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
     expect(() => Fval1Parser.parseOne('{a')).toThrow('1:3: Expected `:`.');
-    expect(() => Fval1Parser.parseOne('1 2')).toThrow('1:3: Unexpected token `2`; expected end of input after the value.');
+    expect(() => Fval1Parser.parseOne('1 2')).toThrow('1:3: Unexpected token `2` after the value.');
   });
 
   test('the parser reports where the problem is', () => {

@@ -245,7 +245,7 @@ describe('--read-format', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      'fvi: in.fval:1:3: Unexpected token `2`; expected end of input after the value.\n');
+      'fvi: in.fval:1:3: Unexpected token `2` after the value.\n');
   });
 
   test('applies `whole-file` to the other formats', () => {
@@ -1338,7 +1338,7 @@ describe('globals', () => {
   test('is a usage error for an argument that does not parse, naming its position', () => {
     for (const [args, message] of [
       [['--arg-format=fval1', 'globals.args', '1', 'x'], 'argument #2:1:1: Unexpected word: `x`.'],
-      [['--arg-format=fval1', 'globals.args', '1 2'], 'argument #1:1:3: Unexpected token `2`; expected end of input after the value.'],
+      [['--arg-format=fval1', 'globals.args', '1 2'], 'argument #1:1:3: Unexpected token `2` after the value.'],
       [['--arg-format=json', 'globals.args', '[1,]'], 'argument #1:1:4: Unexpected token `]`; expected a value.'],
       [['--arg-format=json', 'globals.args', '1 // c'], 'argument #1:1:3: Unexpected character: `/`.']
     ]) {

@@ -63,7 +63,7 @@ exit 2
 $ fvi --no-read 'const a ='
 --
 stderr:
-fvi: program:1:10: Expected a variable or a literal.
+fvi: program:1:10: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -71,7 +71,7 @@ exit 2
 $ fvi --no-read 'const a = ;'
 --
 stderr:
-fvi: program:1:11: Unexpected token `;`; expected a variable or a literal.
+fvi: program:1:11: Unexpected token `;`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -84,7 +84,7 @@ exit 2
 $ fvi --no-read 'const a == 1'
 --
 stderr:
-fvi: program:1:10: Unexpected token `=`; expected a variable or a literal.
+fvi: program:1:10: Unexpected token `=`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -92,7 +92,7 @@ exit 2
 $ fvi --no-read '1 = 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:3: Unexpected token `=`; expected `;` or a line break.
 Try `fvi --help`.
 --
 exit 2
@@ -100,7 +100,7 @@ exit 2
 $ fvi --no-read '1 == 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:3: Unexpected token `=`; expected `;` or a line break.
 Try `fvi --help`.
 --
 exit 2
@@ -108,7 +108,7 @@ exit 2
 $ fvi --no-read 'a = 1'
 --
 stderr:
-fvi: program:1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:3: Unexpected token `=`; expected `;` or a line break.
 Try `fvi --help`.
 --
 exit 2
@@ -240,7 +240,7 @@ exit 2
 $ fvi --no-read 'const a = 1 const b = 2'
 --
 stderr:
-fvi: program:1:13: Unexpected token `const`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:13: Unexpected token `const`; expected `;` or a line break.
 Try `fvi --help`.
 --
 exit 2
@@ -284,7 +284,7 @@ const a =
 $ fvi --no-read --load-from=value.flan
 --
 stderr:
-fvi: value.flan:1:10: Expected a variable or a literal.
+fvi: value.flan:1:10: Expected an expression.
 Try `fvi --help`.
 --
 exit 2

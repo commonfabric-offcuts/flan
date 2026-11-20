@@ -12,7 +12,7 @@ value.fval:
 $ fvi 'it[' < value.fval
 --
 stderr:
-fvi: program:1:4: Expected a variable or a literal.
+fvi: program:1:4: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -102,7 +102,7 @@ exit 1
 $ fvi 'it.type; it[' < value.fval
 --
 stderr:
-fvi: program:1:13: Expected a variable or a literal.
+fvi: program:1:13: Expected an expression.
 Try `fvi --help`.
 --
 exit 2

@@ -229,7 +229,7 @@ fvj1:1 2
 $ fvi --read-format=fvj1:whole-file < reject-21.fvj1
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `2`; expected end of input after the value.
+fvi: stdin:1:8: Unexpected token `2` after the value.
 --
 exit 1
 

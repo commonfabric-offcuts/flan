@@ -117,8 +117,8 @@ export class BaseJsonParser {
     const next   = tokenizer.next();
 
     if (next.kind !== 'end') {
-      throw FabrivalSyntaxError.unexpectedToken(
-        next.text, 'end of input after the value', next.location);
+      throw FabrivalSyntaxError.unexpectedTokenAfter(
+        next.text, 'the value', next.location);
     }
 
     return result;

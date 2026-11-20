@@ -57,8 +57,8 @@ describe('parse()', () => {
 
   test.each`
     text          | message
-    ${''}         | ${'1:1: Expected a variable or a literal.'}
-    ${';'}        | ${'1:1: Unexpected token `;`; expected a variable or a literal.'}
+    ${''}         | ${'1:1: Expected an expression.'}
+    ${';'}        | ${'1:1: Unexpected token `;`; expected an expression.'}
     ${'fval1: 1'} | ${'1:1: Cannot use the format prefix `fval1:` in an expression.'}
     ${'fval1:1'}  | ${'1:1: Cannot use the format prefix `fval1:` in an expression.'}
     ${'fval2: 1'} | ${'1:1: Cannot use the format prefix `fval2:` in an expression.'}
@@ -69,12 +69,12 @@ describe('parse()', () => {
     ${'1e-400'}   | ${'1:1: Number out of range: `1e-400`.'}
     ${'[1,'}      | ${'1:4: Expected a value.'}
     ${'value.'}   | ${'1:7: Expected an identifier or a string.'}
-    ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, `(`, `??`, or end of expression.'}
-    ${'value[]'}  | ${'1:7: Unexpected token `]`; expected a variable or a literal.'}
-    ${'value['}   | ${'1:7: Expected a variable or a literal.'}
-    ${'value[a'}  | ${'1:8: Expected `[`, `.`, `(`, `??`, or `]`.'}
-    ${'value[1 2]'} | ${'1:9: Unexpected token `2`; expected `[`, `.`, `(`, `??`, or `]`.'}
-    ${'value 1'}  | ${'1:7: Unexpected token `1`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'value.1'}  | ${'1:6: Unexpected token `.1` after the expression.'}
+    ${'value[]'}  | ${'1:7: Unexpected token `]`; expected an expression.'}
+    ${'value['}   | ${'1:7: Expected an expression.'}
+    ${'value[a'}  | ${'1:8: Expected `]`.'}
+    ${'value[1 2]'} | ${'1:9: Unexpected token `2`; expected `]`.'}
+    ${'value 1'}  | ${'1:7: Unexpected token `1` after the expression.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(message);
   });
@@ -101,22 +101,22 @@ describe('a statement list (`Program.parse()`)', () => {
 
   test('throws a syntax error for an empty list or an empty element, with a location', () => {
     expect(() => expressionsOf(''))
-      .toThrow('1:1: Expected a variable or a literal.');
+      .toThrow('1:1: Expected an expression.');
     expect(() => expressionsOf(';value'))
-      .toThrow('1:1: Unexpected token `;`; expected a variable or a literal.');
+      .toThrow('1:1: Unexpected token `;`; expected an expression.');
     expect(() => expressionsOf('value;;value'))
-      .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
+      .toThrow('1:7: Unexpected token `;`; expected an expression.');
     expect(() => expressionsOf('value;;'))
-      .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
+      .toThrow('1:7: Unexpected token `;`; expected an expression.');
     expect(() => expressionsOf('value.type; value['))
-      .toThrow('1:19: Expected a variable or a literal.');
+      .toThrow('1:19: Expected an expression.');
     expect(() => expressionsOf('value value'))
-      .toThrow('1:7: Unexpected token `value`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.');
+      .toThrow('1:7: Unexpected token `value`; expected `;` or a line break.');
   });
 
   test('`parse()` takes exactly one expression', () => {
     expect(() => Expression.parse('value; value'))
-      .toThrow('Unexpected token `;`; expected `[`, `.`, `(`, `??`, or end of expression.');
+      .toThrow('Unexpected token `;` after the expression.');
   });
 });
 
@@ -188,39 +188,39 @@ describe('line breaks in a statement list', () => {
 
   test.each`
     text                      | message
-    ${'value\n.size'}         | ${'2:1: Unexpected token `.`; expected a variable or a literal.'}
-    ${'[1, 2]\n.length'}      | ${'2:1: Unexpected token `.`; expected a variable or a literal.'}
+    ${'value\n.size'}         | ${'2:1: Unexpected token `.`; expected an expression.'}
+    ${'[1, 2]\n.length'}      | ${'2:1: Unexpected token `.`; expected an expression.'}
     ${'value.\nsize'}         | ${'1:7: Expected an identifier or a string.'}
     ${'value. // c\nsize'}    | ${'1:12: Expected an identifier or a string.'}
     ${'#T@1\n(1)'}            | ${'1:5: Expected `(`, `[`, or `{`.'}
     ${'#(@T@1)\n(1)'}         | ${'1:8: Expected `(`, `[`, or `{`.'}
     ${'#0x\n[00]'}            | ${'1:4: Expected `[`.'}
-    ${'value\n)'}             | ${'2:1: Unexpected token `)`; expected a variable or a literal.'}
-    ${'...value'}             | ${'1:1: Unexpected token `...`; expected a variable or a literal.'}
-    ${'value\n...value'}      | ${'2:1: Unexpected token `...`; expected a variable or a literal.'}
+    ${'value\n)'}             | ${'2:1: Unexpected token `)`; expected an expression.'}
+    ${'...value'}             | ${'1:1: Unexpected token `...`; expected an expression.'}
+    ${'value\n...value'}      | ${'2:1: Unexpected token `...`; expected an expression.'}
   `('an expression incomplete at a line break is an error there: $text', ({ text, message }) => {
     expect(() => expressionsOf(text)).toThrow(message);
   });
 
   test.each`
     text                   | message
-    ${'value;\n;value'}    | ${'2:1: Unexpected token `;`; expected a variable or a literal.'}
-    ${'value\n;value'}     | ${'2:1: Unexpected token `;`; expected a variable or a literal.'}
-    ${'value\n;'}          | ${'2:1: Unexpected token `;`; expected a variable or a literal.'}
-    ${';\nvalue'}          | ${'1:1: Unexpected token `;`; expected a variable or a literal.'}
-    ${'\n\n'}              | ${'3:1: Expected a variable or a literal.'}
-    ${'// c\n'}            | ${'2:1: Expected a variable or a literal.'}
+    ${'value;\n;value'}    | ${'2:1: Unexpected token `;`; expected an expression.'}
+    ${'value\n;value'}     | ${'2:1: Unexpected token `;`; expected an expression.'}
+    ${'value\n;'}          | ${'2:1: Unexpected token `;`; expected an expression.'}
+    ${';\nvalue'}          | ${'1:1: Unexpected token `;`; expected an expression.'}
+    ${'\n\n'}              | ${'3:1: Expected an expression.'}
+    ${'// c\n'}            | ${'2:1: Expected an expression.'}
   `('a `;` must follow an expression on its line: $text', ({ text, message }) => {
     expect(() => expressionsOf(text)).toThrow(message);
   });
 
   test.each`
     text                         | message
-    ${'value value'}             | ${'1:7: Unexpected token `value`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
-    ${'value /* c */ value'}     | ${'1:15: Unexpected token `value`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
-    ${'(value\nvalue)'}          | ${'2:1: Unexpected token `value`; expected `[`, `.`, `(`, `??`, or `)`.'}
-    ${'value.f(value\nvalue)'}   | ${'2:1: Unexpected token `value`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value[value\nvalue]'}     | ${'2:1: Unexpected token `value`; expected `[`, `.`, `(`, `??`, or `]`.'}
+    ${'value value'}             | ${'1:7: Unexpected token `value`; expected `;` or a line break.'}
+    ${'value /* c */ value'}     | ${'1:15: Unexpected token `value`; expected `;` or a line break.'}
+    ${'(value\nvalue)'}          | ${'2:1: Unexpected token `value`; expected `)`.'}
+    ${'value.f(value\nvalue)'}   | ${'2:1: Unexpected token `value`; expected `,` or `)`.'}
+    ${'value[value\nvalue]'}     | ${'2:1: Unexpected token `value`; expected `]`.'}
   `('two expressions on one line need a `;`: $text', ({ text, message }) => {
     expect(() => expressionsOf(text)).toThrow(message);
   });
@@ -300,14 +300,19 @@ describe('literals', () => {
 
   test.each`
     text          | message
-    ${'()'}       | ${'1:2: Unexpected token `)`; expected a variable or a literal.'}
-    ${'(1; 2)'}   | ${'1:3: Unexpected token `;`; expected `[`, `.`, `(`, `??`, or `)`.'}
-    ${'(1'}       | ${'1:3: Expected `[`, `.`, `(`, `??`, or `)`.'}
-    ${'1)'}       | ${'1:2: Unexpected token `)`; expected `[`, `.`, `(`, `??`, or end of expression.'}
-    ${'('}        | ${'1:2: Expected a variable or a literal.'}
+    ${'()'}       | ${'1:2: Unexpected token `)`; expected an expression.'}
+    ${'(1; 2)'}   | ${'1:3: Unexpected token `;`; expected `)`.'}
+    ${'(1'}       | ${'1:3: Expected `)`.'}
+    ${'1)'}       | ${'1:2: Unmatched `)`.'}
+    ${'('}        | ${'1:2: Expected an expression.'}
     ${'(1).'}     | ${'1:5: Expected an identifier or a string.'}
-    ${'((1)'}     | ${'1:5: Expected `[`, `.`, `(`, `??`, or `)`.'}
-    ${'(1))'}     | ${'1:4: Unexpected token `)`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'((1)'}     | ${'1:5: Expected `)`.'}
+    ${'(1))'}     | ${'1:4: Unmatched `)`.'}
+    ${'1]'}       | ${'1:2: Unmatched `]`.'}
+    ${'[1]]'}     | ${'1:4: Unmatched `]`.'}
+    ${'{ a: 1 }}'} | ${'1:9: Unmatched `}`.'}
+    ${'(1]'}      | ${'1:3: Unexpected token `]`; expected `)`.'}
+    ${'[1)'}      | ${'1:3: Unexpected token `)`; expected `,` or `]`.'}
   `('throws a syntax error for $text: $message', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
     expect(() => Expression.parse(text)).toThrow(message);
@@ -641,26 +646,26 @@ describe('method calls', () => {
 
   test.each`
     text                  | message
-    ${'value.f('}         | ${'1:9: Expected a variable or a literal.'}
-    ${'value.f(1'}        | ${'1:10: Expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value.f(1,'}       | ${'1:11: Expected a variable or a literal.'}
-    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected a variable or a literal.'}
-    ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected a variable or a literal.'}
-    ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value.f(a b)'}     | ${'1:11: Unexpected token `b`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value.f(a;)'}      | ${'1:10: Unexpected token `;`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value.f(a]'}       | ${'1:10: Unexpected token `]`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'value.f('}         | ${'1:9: Expected an expression.'}
+    ${'value.f(1'}        | ${'1:10: Expected `,` or `)`.'}
+    ${'value.f(1,'}       | ${'1:11: Expected an expression.'}
+    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected an expression.'}
+    ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected an expression.'}
+    ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `,` or `)`.'}
+    ${'value.f(a b)'}     | ${'1:11: Unexpected token `b`; expected `,` or `)`.'}
+    ${'value.f(a;)'}      | ${'1:10: Unexpected token `;`; expected `,` or `)`.'}
+    ${'value.f(a]'}       | ${'1:10: Unexpected token `]`; expected `,` or `)`.'}
+    ${'value.f(1)x'}      | ${'1:11: Unexpected token `x` after the expression.'}
     ${'value.f(void)'}    | ${'1:9: Unexpected word: `void`.'}
-    ${'value.f(...)'}     | ${'1:12: Unexpected token `)`; expected a variable or a literal.'}
-    ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected a variable or a literal.'}
-    ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'value.f(...a'}     | ${'1:13: Expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
+    ${'value.f(...)'}     | ${'1:12: Unexpected token `)`; expected an expression.'}
+    ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected an expression.'}
+    ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `,` or `)`.'}
+    ${'value.f(...a'}     | ${'1:13: Expected `,` or `)`.'}
     ${'value[...a]'}      | ${'1:7: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
     ${'value[ ... a]'}    | ${'1:8: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
     ${'value.f(a.)'}      | ${'1:11: Unexpected token `)`; expected an identifier or a string.'}
     ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
-    ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'value.f(1)x'}      | ${'1:11: Unexpected token `x` after the expression.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
     expect(() => Expression.parse(text)).toThrow(message);
@@ -883,15 +888,15 @@ describe('calls', () => {
 
   test.each`
     text              | message
-    ${'f('}           | ${'1:3: Expected a variable or a literal.'}
-    ${'f(1'}          | ${'1:4: Expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'f(1,)'}        | ${'1:5: Unexpected token `)`; expected a variable or a literal.'}
-    ${'f(,)'}         | ${'1:3: Unexpected token `,`; expected a variable or a literal.'}
-    ${'f(1 2)'}       | ${'1:5: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'f(;)'}         | ${'1:3: Unexpected token `;`; expected a variable or a literal.'}
-    ${'f(...)'}       | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
-    ${'f(1]'}         | ${'1:4: Unexpected token `]`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'f()x'}         | ${'1:4: Unexpected token `x`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'f('}           | ${'1:3: Expected an expression.'}
+    ${'f(1'}          | ${'1:4: Expected `,` or `)`.'}
+    ${'f(1,)'}        | ${'1:5: Unexpected token `)`; expected an expression.'}
+    ${'f(,)'}         | ${'1:3: Unexpected token `,`; expected an expression.'}
+    ${'f(1 2)'}       | ${'1:5: Unexpected token `2`; expected `,` or `)`.'}
+    ${'f(;)'}         | ${'1:3: Unexpected token `;`; expected an expression.'}
+    ${'f(...)'}       | ${'1:6: Unexpected token `)`; expected an expression.'}
+    ${'f(1]'}         | ${'1:4: Unexpected token `]`; expected `,` or `)`.'}
+    ${'f()x'}         | ${'1:4: Unexpected token `x` after the expression.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
     expect(() => Expression.parse(text)).toThrow(message);

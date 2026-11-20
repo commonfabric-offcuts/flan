@@ -1,0 +1,30 @@
+#
+# Programs for checking the change to the syntax messages which listed the
+# tokens the grammar would take next. The expected differences are in
+# `expectedLists.txt` beside this file. The first is a control; each of the
+# rest is one mistake: two statements with nothing between them; a `,`
+# between them; a closing delimiter with nothing open; an unclosed
+# parenthesis; two array elements with no `,`; two arguments with no `,`; an
+# unclosed argument list; a bracket form's key followed by more; and an
+# operator with nothing after it.
+#
+
+it.type
+
+it 1
+
+it, 1
+
+it )
+
+(it
+
+[it 2]
+
+it.hash(@fid1 2)
+
+it.hash(@fid1
+
+it[0 1]
+
+it ??

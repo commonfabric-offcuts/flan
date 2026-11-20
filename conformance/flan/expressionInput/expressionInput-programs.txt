@@ -50,7 +50,7 @@ $ fvi --no-read --load-from=text-3.flan
 $ fvi --read-format=fval1:whole-file < text-3.flan
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `.`; expected end of input after the value.
+fvi: stdin:1:7: Unexpected token `.` after the value.
 --
 exit 1
 
@@ -81,7 +81,7 @@ $ fvi --no-read --load-from=text-5.flan
 $ fvi --read-format=fval1:whole-file < text-5.flan
 --
 stderr:
-fvi: stdin:1:2: Unexpected token `;`; expected end of input after the value.
+fvi: stdin:1:2: Unexpected token `;` after the value.
 --
 exit 1
 

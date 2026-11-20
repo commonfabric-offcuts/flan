@@ -180,9 +180,9 @@ describe('Program', () => {
     ${'const a'}                      | ${'1:8: Expected `=`.'}
     ${'const a\n= 1'}                 | ${'1:8: Expected `=`.'}
     ${'const a 1'}                    | ${'1:9: Unexpected token `1`; expected `=`.'}
-    ${'const a ='}                    | ${'1:10: Expected a variable or a literal.'}
-    ${'const a =\n1'}                 | ${'1:10: Expected a variable or a literal.'}
-    ${'const a == 1'}                 | ${'1:10: Unexpected token `=`; expected a variable or a literal.'}
+    ${'const a ='}                    | ${'1:10: Expected an expression.'}
+    ${'const a =\n1'}                 | ${'1:10: Expected an expression.'}
+    ${'const a == 1'}                 | ${'1:10: Unexpected token `=`; expected an expression.'}
     ${'const true = 1'}               | ${'1:7: Cannot declare `true`: it is a reserved word.'}
     ${'const void = 1'}               | ${'1:7: Cannot declare `void`: it is a reserved word.'}
     ${'const const = 1'}              | ${'1:7: Cannot declare `const`: it is a reserved word.'}
@@ -193,10 +193,10 @@ describe('Program', () => {
     ${'1 ?? const a = 1'}             | ${'1:6: Cannot use `const` except to begin a statement.'}
     ${'const'}                        | ${'1:6: Expected an identifier.'}
     ${'x; const'}                     | ${'1:9: Expected an identifier.'}
-    ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
-    ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
-    ${'1 == 2'}                       | ${'1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
-    ${''}                             | ${'1:1: Expected a variable or a literal.'}
+    ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected `;` or a line break.'}
+    ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected `;` or a line break.'}
+    ${'1 == 2'}                       | ${'1:3: Unexpected token `=`; expected `;` or a line break.'}
+    ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => Program.parse(text)).toThrow(message);
     expect(() => Program.parse(text)).toThrow(FabrivalSyntaxError);
@@ -212,7 +212,7 @@ describe('Program', () => {
   test('notes a declared name only once its declaration is complete', () => {
     // The first declaration fails, so nothing is declared twice.
     expect(() => Program.parse('const a = ; const a = 1'))
-      .toThrow('Unexpected token `;`; expected a variable or a literal.');
+      .toThrow('Unexpected token `;`; expected an expression.');
   });
 
   test('takes `const` as a name after a `.`, as a key, and in a symbol', () => {

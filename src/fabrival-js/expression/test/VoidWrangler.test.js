@@ -165,13 +165,13 @@ describe('`??` in an expression', () => {
 
   test.each`
     source               | message
-    ${'1 ??'}            | ${'1:5: Expected a variable or a literal.'}
-    ${'?? 1'}            | ${'1:1: Unexpected token `??`; expected a variable or a literal.'}
-    ${'1 ?? ?? 2'}       | ${'1:6: Unexpected token `??`; expected a variable or a literal.'}
-    ${'[1 ??]'}          | ${'1:6: Unexpected token `]`; expected a variable or a literal.'}
-    ${'x(1 ??)'}         | ${'1:7: Unexpected token `)`; expected a variable or a literal.'}
-    ${'1 ?? 2 3'}        | ${'1:8: Unexpected token `3`; expected `[`, `.`, `(`, `??`, or end of expression.'}
-    ${'(1 ?? 2'}         | ${'1:8: Expected `[`, `.`, `(`, `??`, or `)`.'}
+    ${'1 ??'}            | ${'1:5: Expected an expression.'}
+    ${'?? 1'}            | ${'1:1: Unexpected token `??`; expected an expression.'}
+    ${'1 ?? ?? 2'}       | ${'1:6: Unexpected token `??`; expected an expression.'}
+    ${'[1 ??]'}          | ${'1:6: Unexpected token `]`; expected an expression.'}
+    ${'x(1 ??)'}         | ${'1:7: Unexpected token `)`; expected an expression.'}
+    ${'1 ?? 2 3'}        | ${'1:8: Unexpected token `3` after the expression.'}
+    ${'(1 ?? 2'}         | ${'1:8: Expected `)`.'}
     ${'1 ? 2'}           | ${'1:3: Unexpected character: `?`.'}
     ${'1 ? ? 2'}         | ${'1:3: Unexpected character: `?`.'}
     ${'1 ??? 2'}         | ${'1:5: Unexpected character: `?`.'}
@@ -184,11 +184,11 @@ describe('`??` in an expression', () => {
 
   test('ends at a line break in a list, like any expression', () => {
     expect(() => expressionsOf('1 ??\n2'))
-      .toThrow('1:5: Expected a variable or a literal.');
+      .toThrow('1:5: Expected an expression.');
     expect(() => expressionsOf('1\n?? 2'))
-      .toThrow('2:1: Unexpected token `??`; expected a variable or a literal.');
+      .toThrow('2:1: Unexpected token `??`; expected an expression.');
     expect(() => expressionsOf('1 ?? // c\n2'))
-      .toThrow('1:10: Expected a variable or a literal.');
+      .toThrow('1:10: Expected an expression.');
     expect(expressionsOf('(1 ??\n2)\n3 ?? 4; 5')).toHaveLength(3);
     expect(expressionsOf('[1 ??\n2]\nx ?? [\n3\n].length'))
       .toHaveLength(2);

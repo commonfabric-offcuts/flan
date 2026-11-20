@@ -67,7 +67,7 @@ exit 2
 $ fvi '' < null.fval
 --
 stderr:
-fvi: program:1:1: Expected a variable or a literal.
+fvi: program:1:1: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -75,7 +75,7 @@ exit 2
 $ fvi ';it' < null.fval
 --
 stderr:
-fvi: program:1:1: Unexpected token `;`; expected a variable or a literal.
+fvi: program:1:1: Unexpected token `;`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -83,7 +83,7 @@ exit 2
 $ fvi '1 2' < null.fval
 --
 stderr:
-fvi: program:1:3: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:3: Unexpected token `2`; expected `;` or a line break.
 Try `fvi --help`.
 --
 exit 2

@@ -88,7 +88,8 @@ export class Fval1Parser extends BaseValueParser {
     const next   = this._prot_next();
 
     if (next.kind !== 'end') {
-      throw this._prot_mismatch(next, 'end of input after the value');
+      throw FabrivalSyntaxError.unexpectedTokenAfter(
+        next.text, 'the value', next.location);
     }
 
     return result;

@@ -23,7 +23,7 @@ element.fval:
 $ fvi --no-read '1 ??'
 --
 stderr:
-fvi: program:1:5: Expected a variable or a literal.
+fvi: program:1:5: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -31,7 +31,7 @@ exit 2
 $ fvi --no-read '?? 1'
 --
 stderr:
-fvi: program:1:1: Unexpected token `??`; expected a variable or a literal.
+fvi: program:1:1: Unexpected token `??`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -39,7 +39,7 @@ exit 2
 $ fvi --no-read '1 ?? ?? 2'
 --
 stderr:
-fvi: program:1:6: Unexpected token `??`; expected a variable or a literal.
+fvi: program:1:6: Unexpected token `??`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -47,7 +47,7 @@ exit 2
 $ fvi --no-read '[1 ??]'
 --
 stderr:
-fvi: program:1:6: Unexpected token `]`; expected a variable or a literal.
+fvi: program:1:6: Unexpected token `]`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -63,7 +63,7 @@ exit 2
 $ fvi --no-read 'iota(1 ??)'
 --
 stderr:
-fvi: program:1:10: Unexpected token `)`; expected a variable or a literal.
+fvi: program:1:10: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -71,7 +71,7 @@ exit 2
 $ fvi --no-read '(1 ?? )'
 --
 stderr:
-fvi: program:1:7: Unexpected token `)`; expected a variable or a literal.
+fvi: program:1:7: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -91,7 +91,7 @@ exit 2
 $ fvi --no-read '1 ?? 2 3'
 --
 stderr:
-fvi: program:1:8: Unexpected token `3`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
+fvi: program:1:8: Unexpected token `3`; expected `;` or a line break.
 Try `fvi --help`.
 --
 exit 2
@@ -99,7 +99,7 @@ exit 2
 $ fvi --no-read '[1 ?? 2 3]'
 --
 stderr:
-fvi: program:1:9: Unexpected token `3`; expected `[`, `.`, `(`, `??`, `,`, or `]`.
+fvi: program:1:9: Unexpected token `3`; expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -107,7 +107,7 @@ exit 2
 $ fvi --no-read '(1 ?? 2'
 --
 stderr:
-fvi: program:1:8: Expected `[`, `.`, `(`, `??`, or `)`.
+fvi: program:1:8: Expected `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -199,7 +199,7 @@ commentEndsLine.flan:
 $ fvi --no-read --load-from=endsLine.flan
 --
 stderr:
-fvi: endsLine.flan:1:5: Expected a variable or a literal.
+fvi: endsLine.flan:1:5: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -207,7 +207,7 @@ exit 2
 $ fvi --no-read --load-from=beginsLine.flan
 --
 stderr:
-fvi: beginsLine.flan:2:1: Unexpected token `??`; expected a variable or a literal.
+fvi: beginsLine.flan:2:1: Unexpected token `??`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -215,7 +215,7 @@ exit 2
 $ fvi --no-read --load-from=commentEndsLine.flan
 --
 stderr:
-fvi: commentEndsLine.flan:1:44: Expected a variable or a literal.
+fvi: commentEndsLine.flan:1:44: Expected an expression.
 Try `fvi --help`.
 --
 exit 2

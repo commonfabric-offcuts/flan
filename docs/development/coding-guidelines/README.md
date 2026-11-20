@@ -272,14 +272,26 @@ kind of problem it reports:
   it also says what it got: "<what> must be ...; got ...", or "... takes <n>
   arguments; got <m>."
 * **Something other than what the reader was looking for,** at a point in
-  the text: "Expected ...", "Unexpected ...", or "Unterminated ...", naming
-  what was required or what was met.
+  the text: "Expected ...", "Unexpected ...", "Unterminated ...", or
+  "Unmatched ...", naming what was required or what was met. An expectation
+  is stated where one thing is required (``Expected `=`.``, `Expected an
+  expression.`) or where the ways to go on are a short closed choice which a
+  writer would know as such (after an array element, `` `,` or `]` ``). A
+  message does not list the tokens the grammar would take next: where
+  nothing in particular is required and a token is just out of place, it
+  says that (``Unexpected token `2` after the value.``, ``Unmatched `)`.``),
+  and where the mistake can be told apart from others at no cost on the
+  no-error path, it says which mistake it is.
 * **A name that names nothing:** "Unknown ...", "No such ...", or "Unbound
   variable ...", with the name.
 * **A token that is not a well-formed one of its kind:** "Invalid <kind>:"
   and the token.
 * **A size or a number past a limit or outside a range:** "<thing> too long"
   or "too large" with the limit, or "out of range".
+
+Adding a form to a language adds its own messages and edits no other: if a
+new form would have to be added to the wording of existing messages, those
+messages are lists of the grammar, and are reworded first.
 
 A new message takes the form of its kind. Many a problem can be said as
 either of the first two (a thing done wrongly is also the right thing not

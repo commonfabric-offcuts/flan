@@ -29,7 +29,7 @@ exit 2
 $ fvi '[it it]' < null.fval
 --
 stderr:
-fvi: program:1:5: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `,`, or `]`.
+fvi: program:1:5: Unexpected token `it`; expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -37,7 +37,7 @@ exit 2
 $ fvi '[1 2]' < null.fval
 --
 stderr:
-fvi: program:1:4: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `,`, or `]`.
+fvi: program:1:4: Unexpected token `2`; expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -45,7 +45,7 @@ exit 2
 $ fvi '{ a: 1 b: 2 }' < null.fval
 --
 stderr:
-fvi: program:1:8: Unexpected token `b`; expected `[`, `.`, `(`, `??`, `,`, or `}`.
+fvi: program:1:8: Unexpected token `b`; expected `,` or `}`.
 Try `fvi --help`.
 --
 exit 2
@@ -61,7 +61,7 @@ exit 2
 $ fvi '[it' < null.fval
 --
 stderr:
-fvi: program:1:4: Expected `[`, `.`, `(`, `??`, `,`, or `]`.
+fvi: program:1:4: Expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -69,7 +69,7 @@ exit 2
 $ fvi '[it; 1]' < null.fval
 --
 stderr:
-fvi: program:1:4: Unexpected token `;`; expected `[`, `.`, `(`, `??`, `,`, or `]`.
+fvi: program:1:4: Unexpected token `;`; expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2

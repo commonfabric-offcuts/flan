@@ -645,7 +645,7 @@ export class Expression {
           mark.release();
           if (closer !== null) {
             throw this._prot_mismatch(token,
-              Parser.#expressionEnds(inList, closer, commaEnds));
+              Parser.#expressionEnds(closer, commaEnds));
           }
           return { primary, accesses, operator: null };
         } else if (token.isPunctuation('[')) {
@@ -668,8 +668,7 @@ export class Expression {
           this._prot_stream.resetToken();
           return { primary, accesses, operator: token.text };
         } else {
-          throw this._prot_mismatch(token,
-            Parser.#expressionEnds(inList, closer, commaEnds));
+          throw Parser.#afterOperandError(token, inList, closer, commaEnds);
         }
       }
     }
@@ -811,7 +810,7 @@ export class Expression {
      *   `primary`.
      */
     #primaryFrom(token) {
-      const what = 'a variable or a literal';
+      const what = 'an expression';
 
       switch (token.kind) {
         case 'end': {
@@ -993,6 +992,12 @@ export class Expression {
     static #BINARY_OPERATORS = Object.freeze([VoidWrangler.OPERATOR]);
 
     /**
+     * @type {ReadonlyArray<string>} The punctuation tokens that close a
+     * delimiter.
+     */
+    static #CLOSERS = Object.freeze([')', ']', '}']);
+
+    /**
      * @type {ReadonlyArray<string>} The punctuation tokens that open a
      * value.
      */
@@ -1037,24 +1042,51 @@ export class Expression {
     }
 
     /**
-     * Describes what may follow an expression, for error messages.
+     * Makes the error for a token which follows a complete operand and which
+     * neither goes on with the expression nor ends it. The message says what
+     * the mistake is by where the expression is, and never lists the forms
+     * which could have gone on with it: a closing delimiter with nothing
+     * open; a token inside a delimiter, where the delimiter's own ways to go
+     * on are a short closed choice; a token after a statement of a list,
+     * which a `;` or a line break must end first; and a token after the one
+     * expression which was wanted.
      *
-     * @param {boolean} inList Whether a `;` may end the expression.
+     * @param {Token} token The token.
+     * @param {boolean} inList Whether the expression is one of a list.
      * @param {?string} closer What closing delimiter ends the expression, as
+     *   {@link #parseExpression} takes it.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too.
+     * @returns {FabrivalSyntaxError} The error, ready to throw.
+     */
+    static #afterOperandError(token, inList, closer, commaEnds) {
+      const { text, location } = token;
+
+      if (closer !== null) {
+        return FabrivalSyntaxError.unexpectedToken(
+          text, Parser.#expressionEnds(closer, commaEnds), location);
+      } else if (Parser.#CLOSERS.includes(text)
+          && (token.kind === 'punctuation')) {
+        return FabrivalSyntaxError.unmatchedCloser(text, location);
+      } else if (inList) {
+        return FabrivalSyntaxError.unexpectedToken(
+          text, '`;` or a line break', location);
+      } else {
+        return FabrivalSyntaxError.unexpectedTokenAfter(
+          text, 'the expression', location);
+      }
+    }
+
+    /**
+     * Describes what ends an expression inside a delimiter, for error
+     * messages: the delimiter's closer, and a `,` where one separates.
+     *
+     * @param {string} closer What closing delimiter ends the expression, as
      *   {@link #parseExpression} takes it.
      * @param {boolean} commaEnds Whether a `,` ends the expression too.
      * @returns {string} The description.
      */
-    static #expressionEnds(inList, closer, commaEnds) {
-      if (commaEnds) {
-        return `\`[\`, \`.\`, \`(\`, \`??\`, \`,\`, or \`${closer}\``;
-      } else if (closer !== null) {
-        return `\`[\`, \`.\`, \`(\`, \`??\`, or \`${closer}\``;
-      } else if (inList) {
-        return '`[`, `.`, `(`, `??`, `;`, a line break, or end of expression';
-      } else {
-        return '`[`, `.`, `(`, `??`, or end of expression';
-      }
+    static #expressionEnds(closer, commaEnds) {
+      return commaEnds ? `\`,\` or \`${closer}\`` : `\`${closer}\``;
     }
 
     static {

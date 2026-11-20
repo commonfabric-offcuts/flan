@@ -157,7 +157,7 @@ exit 1
 $ fvi --read-format=json --read-value='1 2'
 --
 stderr:
-fvi: --read-value #1:1:3: Unexpected token `2`; expected end of input after the value.
+fvi: --read-value #1:1:3: Unexpected token `2` after the value.
 --
 exit 1
 

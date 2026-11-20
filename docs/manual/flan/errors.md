@@ -129,7 +129,12 @@ it reports depends on whether a token is present in its place:
   where the text that follows is not what the marker needs.
 
 `<what>` is drawn from one list of phrases, given in the catalog, so that the
-two messages name the same things in the same words.
+two messages name the same things in the same words. It is one required
+thing, or the two or three ways there are to go on where the token is (after
+an array element, `` `,` or `]` ``): it does not list everything the grammar
+would take next. Where nothing is required and a token is simply out of
+place, the message says so by itself: a token after the one value which was
+wanted, or a closing delimiter with nothing open (see the catalog).
 
 ### Syntax error catalog
 
@@ -164,21 +169,24 @@ between the backticks instead, so a string shows with its double quotes, as in
     begins.
   * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
     (In a program, those parentheses hold an expression, which ends as a
-    parenthesized expression does, with `` `[`, `.`, `(`, `??`, or `)` ``.)
-  * `` a variable or a literal `` -- at the start of an expression, when the
+    parenthesized expression does, with `` `)` ``.)
+  * `` an expression `` -- at the start of an expression, when the
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
     such as `;` or `)`).
-  * `` `[`, `.`, `(`, `??`, or end of expression `` -- after an expression, when
-    what follows neither continues it nor ends it; in a statement
-    list, `` `[`, `.`, `(`, `??`, `;`, a line break, or end of expression ``; inside
-    parentheses, `` `[`, `.`, `(`, `??`, or `)` ``; after a bracket form's key,
-    `` `[`, `.`, `(`, `??`, or `]` ``; after a method call's or a call's argument,
-    `` `[`, `.`, `(`, `??`, `,`, or `)` ``; and after an expression among the
-    entries of a compound literal (an array element, a hole count, a record
-    value, or a spread entry's expression), `` `[`, `.`, `(`, `??`, `,`, or `]` ``
-    in an array and `` `[`, `.`, `(`, `??`, `,`, or `}` `` in a record (where, in
-    all but the first two, the end of the text is the `Expected` form).
+  * `` `;` or a line break `` -- after a statement of a
+    [statement list](./README.md#statement-lists), when what follows neither
+    goes on with its expression nor ends the statement: two statements with
+    nothing between them (`1 2`), a `,` between them, a stray `=`. Always
+    the `Unexpected token` form.
+  * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
+    `` `,` or `}` `` -- after an expression inside a delimiter, when what
+    follows neither goes on with the expression nor is one of those: `` `)` ``
+    inside parentheses; `` `]` `` after a bracket form's key;
+    `` `,` or `)` `` after a method call's or a call's argument; and, after an
+    expression among the entries of a compound literal (an array element, a
+    hole count, a record value, or a spread entry's expression),
+    `` `,` or `]` `` in an array and `` `,` or `}` `` in a record.
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier or a string` -- after `.` in an expression, where the
@@ -216,8 +224,15 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `a line break after the opening quotes of a multi-line string` -- when
     anything else follows the opening run on its line. Always the `Expected`
     form, located just past the run.
-  * `end of input after the value` -- when exactly one value is required and a
-    token follows it. Always the `Unexpected token` form.
+* `Unexpected token `<token>` after the value.` -- A token after the one
+  value, where exactly one value is required. Located at the start of the
+  token.
+* `Unexpected token `<token>` after the expression.` -- The same, after the
+  one expression, where a single expression is required and not a statement
+  list (in the library; `fvi` takes a statement list).
+* `Unmatched `<closer>`.` -- A `)`, `]`, or `}` after a statement of a
+  statement list, where nothing which it could close is open. Located at the
+  closer.
 * `Expected a value; found none.` -- When exactly one value is required and the
   text holds only whitespace and comments. Located at the end of the text.
 * `Unterminated string.` -- A single-line string with no closing `"` on its

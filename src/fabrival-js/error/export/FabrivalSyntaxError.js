@@ -654,6 +654,32 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A token which follows something complete, where nothing may follow it:
+   * text after the one value or the one expression which was wanted.
+   *
+   * @param {string} tokenText The token's source text.
+   * @param {string} what What is complete, with its article: `the value` or
+   *   `the expression`.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unexpectedTokenAfter(tokenText, what, location) {
+    return new FabrivalSyntaxError(
+      `Unexpected token \`${tokenText}\` after ${what}.`, location);
+  }
+
+  /**
+   * A closing delimiter where nothing which it could close is open.
+   *
+   * @param {string} closer The delimiter: `)`, `]`, or `}`.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unmatchedCloser(closer, location) {
+    return new FabrivalSyntaxError(`Unmatched \`${closer}\`.`, location);
+  }
+
+  /**
    * A word where a keyword value (`true`, `null`, and so on) was expected.
    *
    * @param {string} word The word as written.

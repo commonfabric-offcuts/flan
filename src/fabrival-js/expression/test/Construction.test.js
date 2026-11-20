@@ -101,18 +101,18 @@ describe('parsing', () => {
 
   test.each`
     text                         | message
-    ${'[()]'}                    | ${'1:3: Unexpected token `)`; expected a variable or a literal.'}
-    ${'[(1; 2)]'}                | ${'1:4: Unexpected token `;`; expected `[`, `.`, `(`, `??`, or `)`.'}
-    ${'[(1]'}                    | ${'1:4: Unexpected token `]`; expected `[`, `.`, `(`, `??`, or `)`.'}
-    ${'[(x) y]'}                 | ${'1:6: Unexpected token `y`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
+    ${'[()]'}                    | ${'1:3: Unexpected token `)`; expected an expression.'}
+    ${'[(1; 2)]'}                | ${'1:4: Unexpected token `;`; expected `)`.'}
+    ${'[(1]'}                    | ${'1:4: Unexpected token `]`; expected `)`.'}
+    ${'[(x) y]'}                 | ${'1:6: Unexpected token `y`; expected `,` or `]`.'}
     ${'(1)'}                     | ${null}
-    ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected a variable or a literal.'}
+    ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected an expression.'}
     ${'#base64 [fid1: (e)]'}     | ${'1:16: Unexpected token `(`; expected base64 digits or `]`.'}
     ${'#0x [fid1: 01 (e)]'}      | ${'1:15: Unexpected token `(`; expected hex digits or `]`.'}
     ${'#0x [(t): 01]'}           | ${'1:6: Unexpected token `(`; expected hex digits, a tag, or `]`.'}
     ${'#base64[(t):]'}           | ${'1:9: Unexpected token `(`; expected base64 digits, a tag, or `]`.'}
-    ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
-    ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `[`, `.`, `(`, `??`, or `)`.'}
+    ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected an expression.'}
+    ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `)`.'}
     ${'#T@1 [x]'}                | ${null}
     ${'#KeyPair@1(#T@1(x))'}     | ${null}
     ${'#EpochDay@1((1))'}        | ${null}
@@ -389,28 +389,28 @@ describe('expressions written as they stand at value positions', () => {
     text                    | message
     ${'[a@b]'}              | ${'1:2: Not an identifier: `a@b`.'}
     ${'{ a: Tag@1 }'}       | ${'1:6: Not an identifier: `Tag@1`.'}
-    ${'[x y]'}              | ${'1:4: Unexpected token `y`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
-    ${'[1 2]'}              | ${'1:4: Unexpected token `2`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
-    ${'{ a: 1 b: 2 }'}      | ${'1:8: Unexpected token `b`; expected `[`, `.`, `(`, `??`, `,`, or `}`.'}
-    ${'{ a: x ]'}           | ${'1:8: Unexpected token `]`; expected `[`, `.`, `(`, `??`, `,`, or `}`.'}
+    ${'[x y]'}              | ${'1:4: Unexpected token `y`; expected `,` or `]`.'}
+    ${'[1 2]'}              | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
+    ${'{ a: 1 b: 2 }'}      | ${'1:8: Unexpected token `b`; expected `,` or `}`.'}
+    ${'{ a: x ]'}           | ${'1:8: Unexpected token `]`; expected `,` or `}`.'}
     ${'[x.]'}               | ${'1:4: Unexpected token `]`; expected an identifier or a string.'}
-    ${'[x'}                 | ${'1:3: Expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
-    ${'[1'}                 | ${'1:3: Expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
+    ${'[x'}                 | ${'1:3: Expected `,` or `]`.'}
+    ${'[1'}                 | ${'1:3: Expected `,` or `]`.'}
     ${'[x,]'}               | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[x[a]]'}             | ${null}
-    ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
+    ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `,` or `]`.'}
     ${'[void * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
     ${'[void * 3 .x]'}      | ${'1:11: Unexpected token `.`; expected `,` or `]`.'}
     ${'[void .x]'}          | ${'1:7: Unexpected token `.`; expected `,` or `]`.'}
     ${'{ a: void.x }'}      | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
     ${'[void * 0]'}         | ${'1:9: Hole count must be a positive integer.'}
-    ${'[void * x y]'}       | ${'1:11: Unexpected token `y`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
+    ${'[void * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
     ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
     ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
     ${'#x [1]'}             | ${'1:2: The instance tag `x` must be quoted: write `#"x"`.'}
     ${'[x.f(y)]'}           | ${null}
-    ${'[x.f(y z)]'}         | ${'1:8: Unexpected token `z`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
-    ${'[x[y,]]'}            | ${'1:5: Unexpected token `,`; expected `[`, `.`, `(`, `??`, or `]`.'}
+    ${'[x.f(y z)]'}         | ${'1:8: Unexpected token `z`; expected `,` or `)`.'}
+    ${'[x[y,]]'}            | ${'1:5: Unexpected token `,`; expected `]`.'}
     ${'[x]'}                | ${null}
     ${'[x\n,\nx\n]'}        | ${null}
     ${'[x /* c */ .length]'} | ${null}
@@ -534,41 +534,41 @@ describe('spread entries', () => {
 
   test.each`
     text                    | message
-    ${'[...]'}              | ${'1:5: Unexpected token `]`; expected a variable or a literal.'}
-    ${'[..., 1]'}           | ${'1:5: Unexpected token `,`; expected a variable or a literal.'}
-    ${'{ ... }'}            | ${'1:7: Unexpected token `}`; expected a variable or a literal.'}
-    ${'{ ..., a: 1 }'}      | ${'1:6: Unexpected token `,`; expected a variable or a literal.'}
-    ${'[...'}               | ${'1:5: Expected a variable or a literal.'}
-    ${'[...a'}              | ${'1:6: Expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
-    ${'{ ...r'}             | ${'1:7: Expected `[`, `.`, `(`, `??`, `,`, or `}`.'}
-    ${'[...a b]'}           | ${'1:7: Unexpected token `b`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
-    ${'[...a }'}            | ${'1:7: Unexpected token `}`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
-    ${'{ ...r ]'}           | ${'1:8: Unexpected token `]`; expected `[`, `.`, `(`, `??`, `,`, or `}`.'}
-    ${'[...a; 1]'}          | ${'1:6: Unexpected token `;`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
+    ${'[...]'}              | ${'1:5: Unexpected token `]`; expected an expression.'}
+    ${'[..., 1]'}           | ${'1:5: Unexpected token `,`; expected an expression.'}
+    ${'{ ... }'}            | ${'1:7: Unexpected token `}`; expected an expression.'}
+    ${'{ ..., a: 1 }'}      | ${'1:6: Unexpected token `,`; expected an expression.'}
+    ${'[...'}               | ${'1:5: Expected an expression.'}
+    ${'[...a'}              | ${'1:6: Expected `,` or `]`.'}
+    ${'{ ...r'}             | ${'1:7: Expected `,` or `}`.'}
+    ${'[...a b]'}           | ${'1:7: Unexpected token `b`; expected `,` or `]`.'}
+    ${'[...a }'}            | ${'1:7: Unexpected token `}`; expected `,` or `]`.'}
+    ${'{ ...r ]'}           | ${'1:8: Unexpected token `]`; expected `,` or `}`.'}
+    ${'[...a; 1]'}          | ${'1:6: Unexpected token `;`; expected `,` or `]`.'}
     ${'[...a,]'}            | ${'1:7: Unexpected token `]`; expected a value.'}
     ${'{ ...r, }'}          | ${'1:9: Unexpected token `}`; expected a record key.'}
     ${'[..a]'}              | ${'1:2: Unexpected token `.`; expected a value.'}
     ${'{ ..r }'}            | ${'1:3: Unexpected token `.`; expected a record key.'}
-    ${'[....a]'}            | ${'1:5: Unexpected token `.`; expected a variable or a literal.'}
-    ${'[... ...a]'}         | ${'1:6: Unexpected token `...`; expected a variable or a literal.'}
-    ${'[1 ...a]'}           | ${'1:4: Unexpected token `...`; expected `[`, `.`, `(`, `??`, `,`, or `]`.'}
+    ${'[....a]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
+    ${'[... ...a]'}         | ${'1:6: Unexpected token `...`; expected an expression.'}
+    ${'[1 ...a]'}           | ${'1:4: Unexpected token `...`; expected `,` or `]`.'}
     ${'{ a: ...r }'}        | ${'1:6: Unexpected token `...`; expected a value.'}
-    ${'{ ...r : 1 }'}       | ${'1:8: Unexpected token `:`; expected `[`, `.`, `(`, `??`, `,`, or `}`.'}
+    ${'{ ...r : 1 }'}       | ${'1:8: Unexpected token `:`; expected `,` or `}`.'}
     ${'{ ...r: 1 }'}        | ${'1:6: Cannot use the format prefix `r:` in an expression.'}
-    ${'{ (...r): 1 }'}      | ${'1:4: Unexpected token `...`; expected a variable or a literal.'}
+    ${'{ (...r): 1 }'}      | ${'1:4: Unexpected token `...`; expected an expression.'}
     ${'[void * ...a]'}      | ${'1:9: Unexpected token `...`; expected a number.'}
-    ${'#Abc@1(...a)'}       | ${'1:8: Unexpected token `...`; expected a variable or a literal.'}
+    ${'#Abc@1(...a)'}       | ${'1:8: Unexpected token `...`; expected an expression.'}
     ${'#...a [1]'}          | ${'1:2: Unexpected token `...`; expected a tag.'}
     ${'#0x[...]'}           | ${'1:5: Unexpected token `.`; expected hex digits, a tag, or `]`.'}
     ${'#base64[...]'}       | ${'1:9: Unexpected token `.`; expected base64 digits, a tag, or `]`.'}
     ${'#quant[...: 1]'}     | ${'1:8: Unexpected token `...`; expected a unit.'}
-    ${'...a'}               | ${'1:1: Unexpected token `...`; expected a variable or a literal.'}
-    ${'(...a)'}             | ${'1:2: Unexpected token `...`; expected a variable or a literal.'}
-    ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected a variable or a literal.'}
+    ${'...a'}               | ${'1:1: Unexpected token `...`; expected an expression.'}
+    ${'(...a)'}             | ${'1:2: Unexpected token `...`; expected an expression.'}
+    ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected an expression.'}
     ${'a.f(...b)'}          | ${null}
     ${'a.f(1, ...b)'}       | ${null}
     ${'a[...b]'}            | ${'1:3: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
-    ${'a...b'}              | ${'1:2: Unexpected token `...`; expected `[`, `.`, `(`, `??`, or end of expression.'}
+    ${'a...b'}              | ${'1:2: Unexpected token `...` after the expression.'}
     ${'[...value]'}         | ${null}
     ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
     ${'[...a, ...a]'}       | ${null}
