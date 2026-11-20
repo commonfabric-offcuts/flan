@@ -21,7 +21,8 @@ Contents:
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to.
 * [Comparison functions](./comparison.md): the functions `op :==:` and
-  `op :!=:`, which say whether two values are equal.
+  `op :!=:`, which say whether two values are equal, and `op ==` and
+  `op !=`, which say it of two values of one type.
 
 ## Runtime values
 
@@ -88,6 +89,8 @@ The built-in objects, each with the name and the sequence number of its
 | `stderr`  | `-3` | A stream: [the standard error](./streams.md)            |
 | `op :==:` | `-4` | A function: [equal](./comparison.md)                    |
 | `op :!=:` | `-5` | A function: [not equal](./comparison.md)                |
+| `op ==`   | `-6` | A function: [equal within a type](./comparison.md#the-intra-type-functions) |
+| `op !=`   | `-7` | A function: [not equal within a type](./comparison.md#the-intra-type-functions) |
 
 A name which is not an identifier, such as `op :==:`, is referred to with
 [`#ident("<name>")`](../flan/README.md#expressions).

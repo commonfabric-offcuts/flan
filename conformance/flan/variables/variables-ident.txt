@@ -137,10 +137,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read 'stdout.printStr("not printed"); #ident("op ==")(1, 2)'
+$ fvi --no-read 'stdout.printStr("not printed"); #ident("two words")(1, 2)'
 --
 stderr:
-fvi: Unbound variable: `#ident("op ==")`.
+fvi: Unbound variable: `#ident("two words")`.
 Try `fvi --help`.
 --
 exit 2

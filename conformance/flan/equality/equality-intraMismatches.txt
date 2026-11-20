@@ -1,0 +1,175 @@
+#
+# Intra-type equality for two values of different types: an error from each
+# function, which names the type of the first value and then that of the
+# second. The results before the error are written, and nothing after it is
+# evaluated.
+#
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")("abc", @abc); "after"'
+"before"
+--
+stderr:
+fvi: In call `("abc", @abc)`: Cannot compare values of different types: `string`, `symbol`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(@abc, "abc"); "after"'
+"before"
+--
+stderr:
+fvi: In call `(@abc, "abc")`: Cannot compare values of different types: `symbol`, `string`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")("1", 1); "after"'
+"before"
+--
+stderr:
+fvi: In call `("1", 1)`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(null, undefined); "after"'
+"before"
+--
+stderr:
+fvi: In call `(null, undefined)`: Cannot compare values of different types: `null`, `undefined`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(null, false); "after"'
+"before"
+--
+stderr:
+fvi: In call `(null, false)`: Cannot compare values of different types: `null`, `boolean`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(0, false); "after"'
+"before"
+--
+stderr:
+fvi: In call `(0, false)`: Cannot compare values of different types: `int`, `boolean`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")("", []); "after"'
+"before"
+--
+stderr:
+fvi: In call `("", [])`: Cannot compare values of different types: `string`, `array`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")([], {}); "after"'
+"before"
+--
+stderr:
+fvi: In call `([], {})`: Cannot compare values of different types: `array`, `record`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")({ a: 1 }, #T@1 { a: 1 }); "after"'
+"before"
+--
+stderr:
+fvi: In call `({ a: 1 }, #T@1 { a: 1 })`: Cannot compare values of different types: `record`, `instance`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[u: 1], 1); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#quant[u: 1], 1)`: Cannot compare values of different types: `quant`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#0x[01], #base64 [h: AQ]); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#0x[01], #base64 [h: AQ])`: Cannot compare values of different types: `blob`, `hash`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[epochDay: 7], #EpochDay@1(7)); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#quant[epochDay: 7], #EpochDay@1(7))`: Cannot compare values of different types: `quant`, `instance`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(iota(), 0); "after"'
+"before"
+--
+stderr:
+fvi: In call `(iota(), 0)`: Cannot compare values of different types: `iota`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(stdout, "stdout"); "after"'
+"before"
+--
+stderr:
+fvi: In call `(stdout, "stdout")`: Cannot compare values of different types: `object`, `string`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#ident("op =="), iota.iota); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#ident("op =="), iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+--
+exit 1
+
+#
+# The inter-type functions answer for the same pairs.
+#
+
+interType.flan:
+const same = #ident("op :==:"); const differ = #ident("op :!=:")
+[same("abc", @abc), differ("abc", @abc)]
+[same(@abc, "abc"), differ(@abc, "abc")]
+[same("1", 1), differ("1", 1)]
+[same(null, undefined), differ(null, undefined)]
+[same(null, false), differ(null, false)]
+[same(0, false), differ(0, false)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=interType.flan
+[false,true]
+[false,true]
+[false,true]
+[false,true]
+[false,true]
+[false,true]
+--
+
+#
+# A mismatch of types inside two values of one type is not an error: the parts
+# are unequal, as the inter-type functions have them, and so are the values.
+#
+
+inside.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq([1], ["x"]), ne([1], ["x"]), eq(["x"], [1]), ne(["x"], [1])]
+[eq([1], [1.]), ne([1], [1.]), eq([1.], [1]), ne([1.], [1])]
+[eq({ a: 1 }, { a: "1" }), ne({ a: 1 }, { a: "1" }), eq({ a: "1" }, { a: 1 }), ne({ a: "1" }, { a: 1 })]
+[eq(#T@1(1), #T@1([1])), ne(#T@1(1), #T@1([1])), eq(#T@1([1]), #T@1(1)), ne(#T@1([1]), #T@1(1))]
+[eq([1, [2, { a: null }]], [1, [2, { a: undefined }]]), ne([1, [2, { a: null }]], [1, [2, { a: undefined }]]), eq([1, [2, { a: undefined }]], [1, [2, { a: null }]]), ne([1, [2, { a: undefined }]], [1, [2, { a: null }]])]
+[eq([iota], [iota.iota]), ne([iota], [iota.iota]), eq([iota.iota], [iota]), ne([iota.iota], [iota])]
+[eq([void], [1]), ne([void], [1]), eq([1], [void]), ne([1], [void])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=inside.flan
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+--

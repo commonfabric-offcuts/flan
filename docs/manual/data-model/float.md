@@ -17,6 +17,12 @@ Two `float`s are [equal](README.md#equality) when they are the same number, with
 `nan` equal to `nan`, and `-0.` not equal to `0.`. A `float` is never equal to
 an `int`.
 
+Two `float`s are [equal within the type](README.md#equality-within-a-type)
+as IEEE 754 compares them, which differs for exactly those cases: `nan` is
+equal to no `float`, itself included, and `-0.` is equal to `0.`. The two
+notions differ only for `float`, and for a [`quant`](quant.md) whose value
+is a `float`. A `float` cannot be compared that way with an `int`.
+
 ## FVAL1 syntax
 
 ```

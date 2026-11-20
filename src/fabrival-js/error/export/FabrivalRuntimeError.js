@@ -94,6 +94,18 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An intra-type comparison of values of two types.
+   *
+   * @param {string} first The type name of the first value.
+   * @param {string} second The type name of the second value.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareTypes(first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot compare values of different types: \`${first}\`, \`${second}\`.`);
+  }
+
+  /**
    * Values whose comparison for equality goes deeper than is compared: an
    * implementation limit, not a rule of the data model.
    *

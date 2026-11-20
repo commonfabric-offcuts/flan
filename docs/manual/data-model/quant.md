@@ -61,6 +61,15 @@ value is never equal to one with a `float` value, so `#quant[epochDay: 7]` and
 `#EpochDay@1(7)` included. A `quant` contains no other value: like a
 [`hash`](hash.md), it is no level of [nesting](../limits.md#nesting-depth).
 
+Two `quant`s are [equal within the type](README.md#equality-within-a-type)
+when their units are equal, their values are of one type, and the values are
+equal within that type. For `int` values that is the same as being equal. For
+`float` values it is as IEEE 754 compares them: `#quant[m: nan]` is equal
+within the type to no `quant`, itself included, and `#quant[m: -0.]` is to
+`#quant[m: 0.]`. Two `quant`s whose units differ, or of which one has an
+`int` value and the other a `float`, are not equal within the type, which is
+not an error.
+
 ## FVAL1 syntax
 
 ```

@@ -92,6 +92,37 @@ In Flan, the [comparison functions](../runtime/comparison.md) `op :==:` and
 `op :!=:` say whether two values are equal, and so does the universal
 method [`op :==:`](#universal-methods).
 
+### Equality within a type
+
+There is a second notion, defined only for two values of one type: two
+values of a type are **equal within the type** as that type compares its own
+values. It differs from equality in two ways:
+
+* Two values of different types cannot be compared at all: there is no
+  answer for them, and asking is an error.
+* Two [`float`](float.md)s are compared as IEEE 754 compares them: `nan` is
+  equal to no `float`, itself included, and `-0.` is equal to `0.`. So a
+  `float` which is `nan` is not equal within the type to itself, and two
+  `float`s which FVAL1 writes differently (`-0.` and `0.`) are.
+* Two [`quant`](quant.md)s are equal within the type when their units are
+  equal, their values are of one type, and the values are equal within that
+  type. So two `quant`s of one unit whose values are `float`s are compared
+  as those `float`s are. Two whose units differ, or whose values are an
+  `int` and a `float`, are not equal, and that is no error, both being
+  `quant`s.
+
+For every other type, two values of the type are equal within it exactly
+when they are equal. That holds for a value with parts as well: an array's,
+a record's, and an instance's parts are compared by equality, as above, and
+not by this notion, so two arrays which each hold `nan` at an index are
+equal within the type `array`, two which hold `-0.` and `0.` are not, and
+parts of different types are unequal and no error. A `quant` which is such a
+part is compared by equality too.
+
+In Flan, the [comparison functions](../runtime/comparison.md) `op ==` and
+`op !=` say whether two values of one type are equal within it, and so do
+the universal methods [`op ==` and `op !=`](#universal-methods).
+
 ## Types
 
 * [`array`](array.md) -- `[1, "x", null]`
@@ -327,7 +358,7 @@ Each of them yields a value, so one can always be followed by another.
 
 ### Universal methods
 
-Every type has these three:
+Every type has these five:
 
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
@@ -345,6 +376,15 @@ Every type has these three:
   the [comparison functions](../runtime/comparison.md), calls this method
   when its two arguments are of one type, and the method of a value with
   parts compares each pair of parts as that function does.
+* `."op =="(<other>)` -- The method `op ==`: whether the value is
+  [equal within its type](#equality-within-a-type) to `<other>`, as a
+  `boolean`. `<other>` must be of the value's type: an argument of another
+  type is an error. The function `op ==` calls this method when its two
+  arguments are of one type.
+* `."op !="(<other>)` -- The method `op !=`: the opposite of what the
+  value's method `op ==` yields for `<other>`, which likewise must be of the
+  value's type. The function `op !=` calls this method when its two
+  arguments are of one type.
 
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.
@@ -367,8 +407,8 @@ hashes each type.
 | `symbol`       |         |           |         | `.string`             |
 | `undefined`    |         |           |         |                       |
 
-Every type additionally has the universal methods `.type`, `.hash()`, and
-`."op :==:"()`.
+Every type additionally has the universal methods `.type`, `.hash()`,
+`."op :==:"()`, `."op =="()`, and `."op !="()`.
 
 ## Future types
 

@@ -653,8 +653,17 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   Record key must be a value of type `string`; got `int`. ``, and
   `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
   value of type `record`; got `array`. ``
+* ``Cannot compare values of different types: `<type>`, `<type>`.`` -- The
+  function or the method `op ==` or `op !=` on two values of different
+  types, the first value's (the method's receiver's) type named first: those
+  compare only two values of one type. So `#ident("op ==")(1, 1.)` reports
+  ``Cannot compare values of different types: `int`, `float`.`` (The
+  functions `op :==:` and `op :!=:` compare values of any two types.) See
+  the
+  [comparison functions](../runtime/comparison.md#the-intra-type-functions).
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
-  The function `op :==:` or `op :!=:`, or the method `op :==:`, on two
+  A comparison function (`op :==:`, `op :!=:`, `op ==`, or `op !=`) or
+  method (`op :==:`, `op ==`, or `op !=`), on two
   values whose comparison goes more than 512 levels down, each array,
   record, and instance a level: an implementation
   [limit](../limits.md#nesting-depth).

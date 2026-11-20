@@ -21,9 +21,9 @@ describe('Vat', () => {
     const env = vat.globalEnvironment;
 
     expect(Vat.BUILT_IN_NAMES).toStrictEqual(
-      ['iota', 'stdout', 'stderr', 'op :==:', 'op :!=:']);
+      ['iota', 'stdout', 'stderr', 'op :==:', 'op :!=:', 'op ==', 'op !=']);
     expect(env.names).toStrictEqual(
-      ['iota', 'op :!=:', 'op :==:', 'stderr', 'stdout']);
+      ['iota', 'op !=', 'op :!=:', 'op :==:', 'op ==', 'stderr', 'stdout']);
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
     expect(env.lookup('stdout')).toBeInstanceOf(FabricStream);
     expect(env.lookup('stderr')).toBeInstanceOf(FabricStream);
@@ -114,6 +114,120 @@ describe('Vat', () => {
       'Function `op :==:` takes 2 arguments; got 1.');
     expect(() => evaluate(vat, '#ident("op :!=:")(1, 2, 3)')).toThrow(
       'Function `op :!=:` takes 2 arguments; got 3.');
+  });
+
+  test('the intra-type equality functions are functions of two arguments numbered -6 and -7', () => {
+    const env   = new Vat().globalEnvironment;
+    const equal = /** @type {FabricFunction} */ (env.lookup('op =='));
+    const not   = /** @type {FabricFunction} */ (env.lookup('op !='));
+
+    expect(equal).toBeInstanceOf(FabricFunction);
+    expect(equal.name).toBe('op ==');
+    expect(equal.arity).toBe(2);
+    expect(equal.iota.sequence).toBe(-6n);
+    expect(equal.iota.name).toBe('op ==');
+    expect(not).toBeInstanceOf(FabricFunction);
+    expect(not.name).toBe('op !=');
+    expect(not.arity).toBe(2);
+    expect(not.iota.sequence).toBe(-7n);
+    expect(not.iota.name).toBe('op !=');
+  });
+
+  test.each([
+    ['1', '1', true],
+    ['1', '2', false],
+    ['1.', '1.0', true],
+    ['nan', 'nan', false],
+    ['nan', '1.', false],
+    ['-0.', '0.', true],
+    ['infinity', 'infinity', true],
+    ['"a"', '"a"', true],
+    ['null', 'null', true],
+    ['[1, { a: nan }]', '[1, { a: nan }]', true],
+    ['[-0.]', '[0.]', false],
+    ['[1, "x"]', '[1, 2]', false],
+    ['[1, [2]]', '[1, { a: 2 }]', false],
+    ['[void]', '[undefined]', false],
+    ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true],
+    ['#quant[m: nan]', '#quant[m: nan]', false],
+    ['#quant[m: -0.]', '#quant[m: 0.]', true],
+    ['#quant[m: 1]', '#quant[m: 1.]', false],
+    ['#quant[m: 1.]', '#quant[s: 1.]', false],
+    ['[#quant[m: nan]]', '[#quant[m: nan]]', true],
+    ['iota', 'iota', true],
+    ['iota.iota', 'iota.iota', true],
+    ['iota()', 'iota()', false],
+    ['stdout', 'stderr', false],
+    ['stdout', 'stdout', true]
+  ])('`op ==` of %s and %s is %p, and `op !=` the opposite', (a, b, expected) => {
+    const vat = new Vat();
+
+    expect(evaluate(vat, `#ident("op ==")(${a}, ${b})`).value)
+      .toBe(expected);
+    expect(evaluate(vat, `#ident("op !=")(${a}, ${b})`).value)
+      .toBe(!expected);
+    expect(evaluate(vat, `#ident("op ==")(${b}, ${a})`).value)
+      .toBe(expected);
+  });
+
+  test.each([
+    ['1', '1.', 'int', 'float'],
+    ['1.', '1', 'float', 'int'],
+    ['"1"', '1', 'string', 'int'],
+    ['null', 'undefined', 'null', 'undefined'],
+    ['[1]', '{ a: 1 }', 'array', 'record'],
+    ['iota', 'iota.iota', 'object', 'iota'],
+    ['@a', '"a"', 'symbol', 'string']
+  ])('`op ==` and `op !=` of %s and %s are errors', (a, b, first, second) => {
+    const vat     = new Vat();
+    const message =
+      `Cannot compare values of different types: \`${first}\`, \`${second}\`.`;
+
+    expect(() => evaluate(vat, `#ident("op ==")(${a}, ${b})`))
+      .toThrow(message);
+    expect(() => evaluate(vat, `#ident("op !=")(${a}, ${b})`))
+      .toThrow(message);
+  });
+
+  test('the intra-type equality functions check their argument count', () => {
+    const vat = new Vat();
+
+    expect(() => evaluate(vat, '#ident("op ==")(1)')).toThrow(
+      'Function `op ==` takes 2 arguments; got 1.');
+    expect(() => evaluate(vat, '#ident("op !=")(1, 2, 3)')).toThrow(
+      'Function `op !=` takes 2 arguments; got 3.');
+  });
+
+  test('the functions `op ==` and `op !=` call the method of that name of the first argument', () => {
+    const env   = new Vat().globalEnvironment;
+    const equal = /** @type {FabricFunction} */ (env.lookup('op =='));
+    const not   = /** @type {FabricFunction} */ (env.lookup('op !='));
+    const calls = [];
+
+    /** Value whose methods record their calls. */
+    class Recorder extends FabricIota {
+      /** @override */
+      ['_model_op =='](other) {
+        calls.push(['==', other]);
+        return super['_model_op =='](other);
+      }
+
+      /** @override */
+      ['_model_op !='](other) {
+        calls.push(['!=', other]);
+        return FabricBoolean.TRUE;
+      }
+    }
+
+    const one = new Recorder(100n);
+    const two = new FabricIota(101n);
+
+    expect(equal.call([one, two])).toBe(FabricBoolean.FALSE);
+    expect(calls).toStrictEqual([['==', two]]);
+    expect(not.call([one, two])).toBe(FabricBoolean.TRUE);
+    expect(calls).toStrictEqual([['==', two], ['!=', two]]);
+    expect(equal.call([two, one])).toBe(FabricBoolean.FALSE);
+    expect(calls).toHaveLength(2);
   });
 
   test('the function `op :==:` calls the method `op :==:` of the first argument', () => {

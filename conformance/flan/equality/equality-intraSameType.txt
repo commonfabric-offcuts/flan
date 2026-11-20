@@ -1,0 +1,203 @@
+#
+# Intra-type equality for two values of one type, type by type: for every
+# type but `float`, what inter-type equality says. Each line is one pair, as
+# `[eq(a, b), ne(a, b), eq(b, a), ne(b, a)]`.
+#
+
+scalars.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq(1, 1), ne(1, 1), eq(1, 1), ne(1, 1)]
+[eq(1, 2), ne(1, 2), eq(2, 1), ne(2, 1)]
+[eq(0, -0), ne(0, -0), eq(-0, 0), ne(-0, 0)]
+[eq(123456789012345678901234567890, 123456789012345678901234567890), ne(123456789012345678901234567890, 123456789012345678901234567890), eq(123456789012345678901234567890, 123456789012345678901234567890), ne(123456789012345678901234567890, 123456789012345678901234567890)]
+[eq(123456789012345678901234567890, 123456789012345678901234567891), ne(123456789012345678901234567890, 123456789012345678901234567891), eq(123456789012345678901234567891, 123456789012345678901234567890), ne(123456789012345678901234567891, 123456789012345678901234567890)]
+[eq(true, true), ne(true, true), eq(true, true), ne(true, true)]
+[eq(true, false), ne(true, false), eq(false, true), ne(false, true)]
+[eq(null, null), ne(null, null), eq(null, null), ne(null, null)]
+[eq(undefined, undefined), ne(undefined, undefined), eq(undefined, undefined), ne(undefined, undefined)]
+[eq(@a, @a), ne(@a, @a), eq(@a, @a), ne(@a, @a)]
+[eq(@a, @b), ne(@a, @b), eq(@b, @a), ne(@b, @a)]
+[eq(@"a b", @"a b"), ne(@"a b", @"a b"), eq(@"a b", @"a b"), ne(@"a b", @"a b")]
+--
+
+$ fvi --no-read --write-format=compact --load-from=scalars.flan
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+strings.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq("", ""), ne("", ""), eq("", ""), ne("", "")]
+[eq("a", "a"), ne("a", "a"), eq("a", "a"), ne("a", "a")]
+[eq("a", "A"), ne("a", "A"), eq("A", "a"), ne("A", "a")]
+[eq("a", "ab"), ne("a", "ab"), eq("ab", "a"), ne("ab", "a")]
+[eq("\u{e9}", "e\u{301}"), ne("\u{e9}", "e\u{301}"), eq("e\u{301}", "\u{e9}"), ne("e\u{301}", "\u{e9}")]
+[eq("\u{1f600}", "\u{1f600}"), ne("\u{1f600}", "\u{1f600}"), eq("\u{1f600}", "\u{1f600}"), ne("\u{1f600}", "\u{1f600}")]
+--
+
+$ fvi --no-read --write-format=compact --load-from=strings.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+blobsAndHashes.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq(#0x[], #0x[]), ne(#0x[], #0x[]), eq(#0x[], #0x[]), ne(#0x[], #0x[])]
+[eq(#0x[01 02], #0x[01 02]), ne(#0x[01 02], #0x[01 02]), eq(#0x[01 02], #0x[01 02]), ne(#0x[01 02], #0x[01 02])]
+[eq(#0x[01 02], #0x[02 01]), ne(#0x[01 02], #0x[02 01]), eq(#0x[02 01], #0x[01 02]), ne(#0x[02 01], #0x[01 02])]
+[eq(#base64 [h: AA], #base64 [h: AA]), ne(#base64 [h: AA], #base64 [h: AA]), eq(#base64 [h: AA], #base64 [h: AA]), ne(#base64 [h: AA], #base64 [h: AA])]
+[eq(#base64 [h: AA], #base64 [g: AA]), ne(#base64 [h: AA], #base64 [g: AA]), eq(#base64 [g: AA], #base64 [h: AA]), ne(#base64 [g: AA], #base64 [h: AA])]
+[eq(#base64 [h: AA], #base64 [h: AQ]), ne(#base64 [h: AA], #base64 [h: AQ]), eq(#base64 [h: AQ], #base64 [h: AA]), ne(#base64 [h: AQ], #base64 [h: AA])]
+[eq(#0x[01].hash(@sha256), #0x[01].hash(@sha256)), ne(#0x[01].hash(@sha256), #0x[01].hash(@sha256)), eq(#0x[01].hash(@sha256), #0x[01].hash(@sha256)), ne(#0x[01].hash(@sha256), #0x[01].hash(@sha256))]
+--
+
+$ fvi --no-read --write-format=compact --load-from=blobsAndHashes.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+quants.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1]), eq(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1])]
+[eq(#quant[u: 1], #quant[v: 1]), ne(#quant[u: 1], #quant[v: 1]), eq(#quant[v: 1], #quant[u: 1]), ne(#quant[v: 1], #quant[u: 1])]
+[eq(#quant[u: 1], #quant[u: 2]), ne(#quant[u: 1], #quant[u: 2]), eq(#quant[u: 2], #quant[u: 1]), ne(#quant[u: 2], #quant[u: 1])]
+[eq(#quant[u: 1.5], #quant[u: 1.5]), ne(#quant[u: 1.5], #quant[u: 1.5]), eq(#quant[u: 1.5], #quant[u: 1.5]), ne(#quant[u: 1.5], #quant[u: 1.5])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=quants.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+arrays.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq([], []), ne([], []), eq([], []), ne([], [])]
+[eq([1, 2], [1, 2]), ne([1, 2], [1, 2]), eq([1, 2], [1, 2]), ne([1, 2], [1, 2])]
+[eq([1, 2], [2, 1]), ne([1, 2], [2, 1]), eq([2, 1], [1, 2]), ne([2, 1], [1, 2])]
+[eq([1, 2], [1, 2, 3]), ne([1, 2], [1, 2, 3]), eq([1, 2, 3], [1, 2]), ne([1, 2, 3], [1, 2])]
+[eq([void], [void]), ne([void], [void]), eq([void], [void]), ne([void], [void])]
+[eq([void], [undefined]), ne([void], [undefined]), eq([undefined], [void]), ne([undefined], [void])]
+[eq([void], [null]), ne([void], [null]), eq([null], [void]), ne([null], [void])]
+[eq([1, void], [1]), ne([1, void], [1]), eq([1], [1, void]), ne([1], [1, void])]
+[eq([[1, [2]]], [[1, [2]]]), ne([[1, [2]]], [[1, [2]]]), eq([[1, [2]]], [[1, [2]]]), ne([[1, [2]]], [[1, [2]]])]
+[eq([[1, [2]]], [[1, [3]]]), ne([[1, [2]]], [[1, [3]]]), eq([[1, [3]]], [[1, [2]]]), ne([[1, [3]]], [[1, [2]]])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=arrays.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+--
+
+records.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq({}, {}), ne({}, {}), eq({}, {}), ne({}, {})]
+[eq({ a: 1, b: 2 }, { b: 2, a: 1 }), ne({ a: 1, b: 2 }, { b: 2, a: 1 }), eq({ b: 2, a: 1 }, { a: 1, b: 2 }), ne({ b: 2, a: 1 }, { a: 1, b: 2 })]
+[eq({ a: 1 }, { a: 2 }), ne({ a: 1 }, { a: 2 }), eq({ a: 2 }, { a: 1 }), ne({ a: 2 }, { a: 1 })]
+[eq({ a: 1 }, { b: 1 }), ne({ a: 1 }, { b: 1 }), eq({ b: 1 }, { a: 1 }), ne({ b: 1 }, { a: 1 })]
+[eq({ a: 1 }, { a: 1, b: 2 }), ne({ a: 1 }, { a: 1, b: 2 }), eq({ a: 1, b: 2 }, { a: 1 }), ne({ a: 1, b: 2 }, { a: 1 })]
+[eq({ a: { b: [1] } }, { a: { b: [1] } }), ne({ a: { b: [1] } }, { a: { b: [1] } }), eq({ a: { b: [1] } }, { a: { b: [1] } }), ne({ a: { b: [1] } }, { a: { b: [1] } })]
+--
+
+$ fvi --no-read --write-format=compact --load-from=records.flan
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+instances.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1)), eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1))]
+[eq(#T@1(1), #T@2(1)), ne(#T@1(1), #T@2(1)), eq(#T@2(1), #T@1(1)), ne(#T@2(1), #T@1(1))]
+[eq(#T@1(1), #U@1(1)), ne(#T@1(1), #U@1(1)), eq(#U@1(1), #T@1(1)), ne(#U@1(1), #T@1(1))]
+[eq(#T@1(1), #T@1(2)), ne(#T@1(1), #T@1(2)), eq(#T@1(2), #T@1(1)), ne(#T@1(2), #T@1(1))]
+[eq(#T@1 { a: [1] }, #T@1 { a: [1] }), ne(#T@1 { a: [1] }, #T@1 { a: [1] }), eq(#T@1 { a: [1] }, #T@1 { a: [1] }), ne(#T@1 { a: [1] }, #T@1 { a: [1] })]
+--
+
+$ fvi --no-read --write-format=compact --load-from=instances.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+--
+
+#
+# An identity-bearing object is equal only to itself.
+#
+
+identity.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+const one = iota(); const two = iota()
+[eq(one, one), ne(one, one), eq(one, one), ne(one, one)]
+[eq(one, two), ne(one, two), eq(two, one), ne(two, one)]
+[eq(iota(), iota()), ne(iota(), iota()), eq(iota(), iota()), ne(iota(), iota())]
+[eq(iota.iota, iota.iota), ne(iota.iota, iota.iota), eq(iota.iota, iota.iota), ne(iota.iota, iota.iota)]
+[eq(iota, iota), ne(iota, iota), eq(iota, iota), ne(iota, iota)]
+[eq(stdout, stdout), ne(stdout, stdout), eq(stdout, stdout), ne(stdout, stdout)]
+[eq(stdout, stderr), ne(stdout, stderr), eq(stderr, stdout), ne(stderr, stdout)]
+[eq(eq, eq), ne(eq, eq), eq(eq, eq), ne(eq, eq)]
+[eq(eq, ne), ne(eq, ne), eq(ne, eq), ne(ne, eq)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=identity.flan
+[true,false,true,false]
+[false,true,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false]
+[true,false,true,false]
+[false,true,false,true]
+[true,false,true,false]
+[false,true,false,true]
+--
+
+#
+# An object and its own `iota` are of different types, so they cannot be
+# compared this way.
+#
+
+$ fvi --no-read '#ident("op ==")(iota, iota.iota)'
+--
+stderr:
+fvi: In call `(iota, iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+--
+exit 1
+
+$ fvi --no-read '#ident("op !=")(stdout.iota, stdout)'
+--
+stderr:
+fvi: In call `(stdout.iota, stdout)`: Cannot compare values of different types: `iota`, `object`.
+--
+exit 1

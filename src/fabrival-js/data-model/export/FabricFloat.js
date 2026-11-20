@@ -39,6 +39,18 @@ export class FabricFloat extends BaseFabricValue {
     return Object.is(this.#value, other.value);
   }
 
+  /**
+   * @override
+   * @param {BaseFabricValue} other The value to compare with, a `float`.
+   * @returns {boolean} `true` iff the two are equal per IEEE 754: `nan` is
+   *   equal to nothing, itself included, and `-0.` is equal to `0.`.
+   */
+  _impl_equalsIntraType(other) {
+    const { value } = /** @type {FabricFloat} */ (other);
+
+    return this.#value === value;
+  }
+
   //
   // Static members
   //

@@ -29,7 +29,8 @@ import { Environment } from '#x/Environment';
  * objects made in it by evaluation, which is where each one's sequence number
  * comes from, and it makes the standard global environment, in which the
  * built-in objects are bound: the function `iota`, the streams `stdout`
- * and `stderr`, and the equality functions `op :==:` and `op :!=:`.
+ * and `stderr`, and the equality functions `op :==:`, `op :!=:`, `op ==`,
+ * and `op !=`.
  * Expressions that are to share identities are evaluated in
  * environments made from one vat's {@link Vat#globalEnvironment}; an object
  * of one vat means nothing in another.
@@ -151,6 +152,20 @@ export class Vat {
       make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
         return new FabricFunction(
           iota, 2, (a, b) => FabricBoolean.from(!a.equals(b)));
+      }
+    }),
+    Object.freeze({
+      name: 'op ==',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(a.equalsIntraType(b)));
+      }
+    }),
+    Object.freeze({
+      name: 'op !=',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(a.notEqualsIntraType(b)));
       }
     })
   ]);

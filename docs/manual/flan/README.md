@@ -182,8 +182,8 @@ are those of the
   2
   [7,7]
 
-  $ fvi --no-read '#ident("op ==")'
-  fvi: Unbound variable: `#ident("op ==")`.
+  $ fvi --no-read '#ident("two words")'
+  fvi: Unbound variable: `#ident("two words")`.
   Try `fvi --help`.
 
   $ fvi --no-read '#ident(it)'

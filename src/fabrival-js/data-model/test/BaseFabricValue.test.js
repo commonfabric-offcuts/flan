@@ -146,8 +146,10 @@ describe('BaseFabricValue', () => {
     const modelNames = Object.getOwnPropertyNames(BaseFabricValue.prototype)
       .filter((n) => n.startsWith('_model_'))
       .sort();
-    expect(modelNames).toStrictEqual(
-      ['_model_get type', '_model_hash', '_model_op :==:']);
+    expect(modelNames).toStrictEqual([
+      '_model_get type', '_model_hash', '_model_op !=', '_model_op :==:',
+      '_model_op =='
+    ]);
   });
 
   test('the method `op :==:` says what `equals()` says, as a `boolean`', () => {
@@ -176,6 +178,147 @@ describe('BaseFabricValue', () => {
       .toBe(FabricBoolean.FALSE);
     expect(() => int(1)['_model_op :==:'](/** @type {*} */ (1n))).toThrow(
       FabrivalArgumentError);
+  });
+
+  test('the methods `op ==` and `op !=` say what `op :==:` says, but for `float` and `quant`', () => {
+    const pairs = [
+      ['1', '1', true], ['1', '2', false], ['"a"', '"a"', true],
+      ['1.', '1.0', true], ['1.', '2.', false],
+      ['[1, { a: nan }]', '[1, { a: nan }]', true],
+      ['[1, "x"]', '[1, 2]', false], ['[-0.]', '[0.]', false],
+      ['[void]', '[undefined]', false],
+      ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true], ['@a', '@b', false],
+      ['#quant[m: 1]', '#quant[m: 1]', true],
+      ['#quant[m: 1]', '#quant[m: 1.]', false],
+      ['#quant[m: 1.5]', '#quant[s: 1.5]', false],
+      ['[#quant[m: -0.]]', '[#quant[m: 0.]]', false],
+      ['[#quant[m: nan]]', '[#quant[m: nan]]', true]
+    ];
+
+    for (const [one, two, expected] of pairs) {
+      const a = parse(one);
+      const b = parse(two);
+
+      expect(a.equals(b)).toBe(expected);
+      expect(a['_model_op =='](b)).toBe(
+        expected ? FabricBoolean.TRUE : FabricBoolean.FALSE);
+      expect(a['_model_op !='](b)).toBe(
+        expected ? FabricBoolean.FALSE : FabricBoolean.TRUE);
+      expect(a.equalsIntraType(b)).toBe(expected);
+      expect(a.notEqualsIntraType(b)).toBe(!expected);
+    }
+  });
+
+  test('a `float` is equal by `op ==` as IEEE 754 has it', () => {
+    const nan      = new FabricFloat(NaN);
+    const zero     = new FabricFloat(0);
+    const negative = new FabricFloat(-0);
+
+    expect(nan['_model_op =='](nan)).toBe(FabricBoolean.FALSE);
+    expect(nan['_model_op !='](nan)).toBe(FabricBoolean.TRUE);
+    expect(nan['_model_op =='](new FabricFloat(NaN))).toBe(FabricBoolean.FALSE);
+    expect(nan['_model_op =='](zero)).toBe(FabricBoolean.FALSE);
+    expect(zero['_model_op !='](nan)).toBe(FabricBoolean.TRUE);
+    expect(negative['_model_op =='](zero)).toBe(FabricBoolean.TRUE);
+    expect(zero['_model_op !='](negative)).toBe(FabricBoolean.FALSE);
+    expect(zero['_model_op =='](zero)).toBe(FabricBoolean.TRUE);
+    expect(nan.equalsIntraType(nan)).toBe(false);
+    expect(nan.notEqualsIntraType(nan)).toBe(true);
+
+    // The other rule, for comparison.
+    expect(nan.equals(nan)).toBe(true);
+    expect(negative.equals(zero)).toBe(false);
+  });
+
+  test('a `quant` is equal by `op ==` as its unit and, by `op ==`, its number are', () => {
+    const quant = (text) => parse(`#quant[${text}]`);
+    const rows  = [
+      // [one, two, `equals()`, `op ==`]
+      ['m: nan', 'm: nan', true, false],
+      ['m: -0.', 'm: 0.', false, true],
+      ['m: 0.', 'm: 0.', true, true],
+      ['m: 1.5', 'm: 1.5', true, true],
+      ['m: 1.5', 'm: 2.5', false, false],
+      ['m: 1', 'm: 1', true, true],
+      ['m: 1', 'm: 1.', false, false],
+      ['m: 1.', 'm: 1', false, false],
+      ['m: nan', 'm: 1', false, false],
+      ['m: 1.', 's: 1.', false, false],
+      ['m: -0.', 's: 0.', false, false],
+      ['m: nan', 's: nan', false, false]
+    ];
+
+    for (const [one, two, equal, intra] of rows) {
+      const a = quant(one);
+      const b = quant(two);
+
+      expect(a.equals(b)).toBe(equal);
+      expect(a.equalsIntraType(b)).toBe(intra);
+      expect(a.notEqualsIntraType(b)).toBe(!intra);
+      expect(b.equalsIntraType(a)).toBe(intra);
+    }
+
+    const nan = quant('m: nan');
+
+    expect(nan.equalsIntraType(nan)).toBe(false);
+    expect(nan.equals(nan)).toBe(true);
+    expect(() => quant('m: 1.').equalsIntraType(new FabricFloat(1))).toThrow(
+      'Cannot compare values of different types: `quant`, `float`.');
+  });
+
+  test('the methods `op ==` and `op !=` take one argument, of the receiver\'s type', () => {
+    const message =
+      'Cannot compare values of different types: `int`, `string`.';
+
+    expect(int(1)['_model_op ==']).toHaveLength(1);
+    expect(int(1)['_model_op !=']).toHaveLength(1);
+    expect(() => int(1)['_model_op =='](str('x'))).toThrow(message);
+    expect(() => int(1)['_model_op !='](str('x'))).toThrow(message);
+    expect(() => int(1)['_model_op =='](str('x')))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => int(1).equalsIntraType(new FabricFloat(1))).toThrow(
+      'Cannot compare values of different types: `int`, `float`.');
+    expect(() => new FabricFloat(1).notEqualsIntraType(int(1))).toThrow(
+      'Cannot compare values of different types: `float`, `int`.');
+    expect(() => int(1)['_model_op =='](/** @type {*} */ (1n))).toThrow(
+      FabrivalArgumentError);
+    expect(() => int(1)['_model_op !='](/** @type {*} */ (1n))).toThrow(
+      FabrivalArgumentError);
+  });
+
+  test('the method `op !=` answers the opposite of the receiver\'s method `op ==`', () => {
+    /** Integer whose method says it equals any integer. */
+    class AgreeableInt extends FabricInt {
+      /** @override */
+      ['_model_op =='](other_unused) {
+        return FabricBoolean.TRUE;
+      }
+    }
+
+    expect(new AgreeableInt(1n)['_model_op !='](int(2)))
+      .toBe(FabricBoolean.FALSE);
+    expect(int(1)['_model_op !='](new AgreeableInt(2n)))
+      .toBe(FabricBoolean.TRUE);
+  });
+
+  test('a comparison by `op ==` has the depth limit of one by `op :==:`', () => {
+    const nest = (depth) => {
+      let result = /** @type {BaseFabricValue} */ (int(1));
+
+      for (let i = 0; i < depth; i++) {
+        result = new FabricArray([result]);
+      }
+
+      return result;
+    };
+    const max = BaseFabricValue.MAX_EQUALS_DEPTH;
+
+    expect(nest(max)['_model_op =='](nest(max))).toBe(FabricBoolean.TRUE);
+    expect(nest(max)['_model_op !='](nest(max))).toBe(FabricBoolean.FALSE);
+    expect(() => nest(max + 1)['_model_op =='](nest(max + 1))).toThrow(
+      `Cannot compare the values: nesting too deep: more than ${max} levels.`);
+    expect(() => nest(max + 1)['_model_op !='](nest(max + 1))).toThrow(
+      `Cannot compare the values: nesting too deep: more than ${max} levels.`);
   });
 
   describe('a value with parts compares each pair of them by the left one\'s method `op :==:`', () => {

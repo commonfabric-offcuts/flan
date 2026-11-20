@@ -1,10 +1,38 @@
 Runtime library: comparison functions
 =====================================
 
-The comparison functions say whether two values are
-[equal](../data-model/README.md#equality). They take any two values at all,
-of the same type or of different types, and every pair has an answer: no
-pair of values is an error to compare.
+The comparison functions say whether two values are equal. There are two
+sets of them, for the two notions of equality the
+[data model](../data-model/README.md#equality) defines:
+
+* **The inter-type functions**, `op :==:` and `op :!=:`, say whether two
+  values are [equal](../data-model/README.md#equality). They take any two
+  values at all, of the same type or of different types, and every pair has
+  an answer: no pair of values is an error to compare.
+* **The intra-type functions**, `op ==` and `op !=`, say whether two values
+  of one type are
+  [equal within the type](../data-model/README.md#equality-within-a-type).
+  Two values of different types are an error to compare. For every type but
+  `float` and `quant`, two values of the type are equal within it exactly
+  when they are equal; two `float`s are compared as IEEE 754 compares them,
+  so `nan` is equal to nothing, itself included, and `-0.` is equal to `0.`,
+  and two `quant`s of one unit whose values are `float`s, as those `float`s
+  are.
+
+```
+$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
+[same(nan, nan), eq(nan, nan)]; [same(-0., 0.), eq(-0., 0.)]; [same(1., 1.0), eq(1., 1.0)]'
+[true,false]
+[false,true]
+[true,true]
+
+$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
+same(1, 1.); eq(1, 1.)'
+false
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+```
+
+## The inter-type functions
 
 Both are [built-in functions](./README.md#the-standard-global-environment),
 and each is what a
@@ -42,7 +70,7 @@ true
 false
 ```
 
-## What the functions do
+### What the inter-type functions do
 
 Each function takes two arguments, each of which must be a value: a call
 with any other number of arguments is a
@@ -95,7 +123,7 @@ true
 false
 ```
 
-## The method `op :==:`
+### The method `op :==:`
 
 Every type has the method `op :==:`, one of the
 [universal methods](../data-model/README.md#universal-methods). It takes one
@@ -108,6 +136,135 @@ $ fvi --no-read --write-format=compact '[1, 2]."op :==:"([1, 2]); "a"."op :==:"(
 true
 false
 false
+```
+
+## The intra-type functions
+
+Both are [built-in functions](./README.md#the-standard-global-environment),
+bound under names which are not identifiers, and no operator of Flan calls
+either: a program calls one by its name, written
+[`#ident("<name>")`](../flan/README.md#expressions).
+
+* `#ident("op ==")(<a>, <b>)` -- The function `op ==`: `true` if the two
+  values, which must be of one type, are equal within the type, and `false`
+  if not.
+* `#ident("op !=")(<a>, <b>)` -- The function `op !=`: `true` if the two
+  values, which must be of one type, are not equal within the type, and
+  `false` if they are.
+
+```
+$ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const ne = #ident("op !=")
+eq([1, "a"], [1, "a"]); eq(1, 2); ne(1, 2)'
+true
+false
+true
+```
+
+### What the intra-type functions do
+
+Each function takes two arguments, each of which must be a value, as the
+inter-type functions do, and the result is a
+[`boolean`](../data-model/boolean.md). Each looks first at the types of the
+two values:
+
+* If the types differ, the call is a
+  [runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
+  values of different types: `<type>`, `<type>`.``, which names the type of
+  the first value and then that of the second. So an `int` cannot be
+  compared with a `float`, a string with a symbol, or an
+  [object](./object.md) with its own `iota`.
+* If the types are the same, the answer is what the method of the function's
+  name (`op ==` or `op !=`) of the first value yields when given the second.
+
+```
+$ fvi --no-read '#ident("op !=")("abc", @abc)'
+fvi: In call `("abc", @abc)`: Cannot compare values of different types: `string`, `symbol`.
+
+$ fvi --no-read '#ident("op ==")(iota, iota.iota)'
+fvi: In call `(iota, iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+```
+
+Two `float`s are compared as IEEE 754 compares them. `op !=` is the opposite
+of `op ==` for every pair, so `nan` is unequal to every `float`, itself
+included:
+
+```
+$ fvi --no-read --write-format=compact 'const ne = #ident("op !=")
+ne(nan, nan); ne(nan, 1.); ne(-0., 0.)'
+true
+true
+false
+```
+
+Two [`quant`](../data-model/quant.md)s are compared by their units and
+then by their values: two of different units are not equal; two of one unit
+whose values are of different types (an `int` and a `float`) are not equal,
+which is no error, both being `quant`s; and two of one unit whose values are
+of one type are equal exactly when the values are equal within that type. So
+for two `quant`s of one unit with `float` values, `nan` is equal to nothing
+and `-0.` is equal to `0.`:
+
+```
+$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
+[same(#quant[m: nan], #quant[m: nan]), eq(#quant[m: nan], #quant[m: nan])]
+[same(#quant[m: -0.], #quant[m: 0.]), eq(#quant[m: -0.], #quant[m: 0.])]
+[eq(#quant[m: 1], #quant[m: 1.]), eq(#quant[m: 1.], #quant[s: 1.]), eq(#quant[m: -0.], #quant[s: 0.])]'
+[true,false]
+[false,true]
+[false,false,false]
+```
+
+Only two `float`s, or two `quant`s, which are themselves the arguments are
+compared that way. The values inside an array, a record, or an instance are
+compared as the inter-type functions compare them, since two arrays, two
+records, or two instances are equal within the type exactly when they are
+[equal](../data-model/README.md#equality). So inside a value, `nan` is equal
+to `nan`, `-0.` is not equal to `0.`, a `quant` is compared likewise, and
+two values of different types are not equal, which is not an error:
+
+```
+$ fvi --no-read --write-format=compact 'const eq = #ident("op ==")
+eq([nan], [nan]); eq([-0.], [0.]); eq([1, 2.], [1, 2]); eq({ a: nan }, { a: nan }); eq([#quant[m: nan]], [#quant[m: nan]]); eq([#quant[m: -0.]], [#quant[m: 0.]])'
+true
+false
+false
+true
+true
+false
+```
+
+An [identity-bearing object](./README.md#identity-bearing-objects) is equal
+only to itself:
+
+```
+$ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const mine = iota()
+eq(mine, mine); eq(mine, iota()); eq(stdout, stdout); eq(stdout, stderr)'
+true
+false
+true
+false
+```
+
+### The methods `op ==` and `op !=`
+
+Every type has the methods `op ==` and `op !=`, two of the
+[universal methods](../data-model/README.md#universal-methods). Each takes
+one argument, which must be of the receiver's type, and yields a `boolean`:
+`op ==`, whether the receiver and the argument are
+[equal within the type](../data-model/README.md#equality-within-a-type), and
+`op !=`, the opposite of what the receiver's `op ==` yields. An argument of
+another type is the runtime error the functions give.
+
+```
+$ fvi --no-read --write-format=compact '[1, 2]."op =="([1, 2]); "a"."op =="("b"); "a"."op !="("b"); nan."op =="(nan); nan."op !="(nan)'
+true
+false
+true
+false
+true
+
+$ fvi --no-read '"a"."op =="(1)'
+fvi: In method call `."op =="(1)`: Cannot compare values of different types: `string`, `int`.
 ```
 
 ## Errors
@@ -123,9 +280,17 @@ $ fvi --no-read '#ident("op :!=:")(1, iota().name)'
 fvi: In call `(1, iota().name)`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
 ```
 
+The intra-type functions report the argument count and an argument which
+produces no value the same way:
+
+```
+$ fvi --no-read '#ident("op ==")(1)'
+fvi: In call `(1)`: Function `op ==` takes 2 arguments; got 1.
+```
+
 Comparing values nested more than 512 levels (each array, record, and
-instance a level) is a runtime error, from the functions and the method
-alike, when the comparison gets that far down: `Cannot compare the values:
+instance a level) is a runtime error, from the functions and the methods of
+both sets alike, when the comparison gets that far down: `Cannot compare the values:
 nesting too deep: more than 512 levels.` A comparison settled before that
 (by a difference above that level, say) is not an error. This is one of the
 implementation's [limits](../limits.md#nesting-depth).

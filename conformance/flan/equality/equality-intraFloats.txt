@@ -1,0 +1,193 @@
+#
+# Two `float`s under the two sets of comparison functions, side by side:
+# the inter-type functions have `nan` equal to `nan` and `-0.` unequal to `0.`,
+# and the intra-type ones follow IEEE 754, which has the opposite of both. Each
+# line is one pair, as `[same(a, b), eq(a, b), differ(a, b), ne(a, b)]`, the
+# first and third from `op :==:` and `op :!=:`, the others from `op ==` and
+# `op !=`.
+#
+
+floats.flan:
+const same = #ident("op :==:"); const differ = #ident("op :!=:")
+const eq = #ident("op =="); const ne = #ident("op !=")
+[same(nan, nan), eq(nan, nan), differ(nan, nan), ne(nan, nan)]
+[same(nan, 1.), eq(nan, 1.), differ(nan, 1.), ne(nan, 1.)]
+[same(1., nan), eq(1., nan), differ(1., nan), ne(1., nan)]
+[same(nan, infinity), eq(nan, infinity), differ(nan, infinity), ne(nan, infinity)]
+[same(nan, -infinity), eq(nan, -infinity), differ(nan, -infinity), ne(nan, -infinity)]
+[same(-0., 0.), eq(-0., 0.), differ(-0., 0.), ne(-0., 0.)]
+[same(0., -0.), eq(0., -0.), differ(0., -0.), ne(0., -0.)]
+[same(0., 0.), eq(0., 0.), differ(0., 0.), ne(0., 0.)]
+[same(-0., -0.), eq(-0., -0.), differ(-0., -0.), ne(-0., -0.)]
+[same(1., 1.0), eq(1., 1.0), differ(1., 1.0), ne(1., 1.0)]
+[same(1e3, 1000.), eq(1e3, 1000.), differ(1e3, 1000.), ne(1e3, 1000.)]
+[same(0.1, 0.10000000000000001), eq(0.1, 0.10000000000000001), differ(0.1, 0.10000000000000001), ne(0.1, 0.10000000000000001)]
+[same(1., 2.), eq(1., 2.), differ(1., 2.), ne(1., 2.)]
+[same(infinity, infinity), eq(infinity, infinity), differ(infinity, infinity), ne(infinity, infinity)]
+[same(-infinity, infinity), eq(-infinity, infinity), differ(-infinity, infinity), ne(-infinity, infinity)]
+[same(5e-324, 5e-324), eq(5e-324, 5e-324), differ(5e-324, 5e-324), ne(5e-324, 5e-324)]
+[same(5e-324, 0.), eq(5e-324, 0.), differ(5e-324, 0.), ne(5e-324, 0.)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=floats.flan
+[true,false,false,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,true,true,false]
+[false,true,true,false]
+[true,true,false,false]
+[true,true,false,false]
+[true,true,false,false]
+[true,true,false,false]
+[true,true,false,false]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+--
+
+#
+# A `nan` kept in a variable is not equal to itself: the same value on both
+# sides.
+#
+
+sameValue.flan:
+const same = #ident("op :==:"); const differ = #ident("op :!=:")
+const eq = #ident("op =="); const ne = #ident("op !=")
+const n = nan; const z = -0.
+[same(n, n), eq(n, n), differ(n, n), ne(n, n)]
+[same(z, z), eq(z, z), differ(z, z), ne(z, z)]
+[n."op :==:"(n), n."op =="(n), n."op !="(n)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=sameValue.flan
+[true,false,false,true]
+[true,true,false,false]
+[true,false,true]
+--
+
+#
+# Only two `float`s which are themselves compared follow IEEE 754 (and two
+# `quant`s, below). A `float` inside an array, a record, or an instance is
+# compared as the inter-type functions compare it.
+#
+
+inside.flan:
+const same = #ident("op :==:"); const differ = #ident("op :!=:")
+const eq = #ident("op =="); const ne = #ident("op !=")
+[same([nan], [nan]), eq([nan], [nan]), differ([nan], [nan]), ne([nan], [nan])]
+[same([-0.], [0.]), eq([-0.], [0.]), differ([-0.], [0.]), ne([-0.], [0.])]
+[same({ a: nan }, { a: nan }), eq({ a: nan }, { a: nan }), differ({ a: nan }, { a: nan }), ne({ a: nan }, { a: nan })]
+[same({ a: -0. }, { a: 0. }), eq({ a: -0. }, { a: 0. }), differ({ a: -0. }, { a: 0. }), ne({ a: -0. }, { a: 0. })]
+[same(#T@1(nan), #T@1(nan)), eq(#T@1(nan), #T@1(nan)), differ(#T@1(nan), #T@1(nan)), ne(#T@1(nan), #T@1(nan))]
+[same(#T@1(-0.), #T@1(0.)), eq(#T@1(-0.), #T@1(0.)), differ(#T@1(-0.), #T@1(0.)), ne(#T@1(-0.), #T@1(0.))]
+[same([[1, { a: [nan] }]], [[1, { a: [nan] }]]), eq([[1, { a: [nan] }]], [[1, { a: [nan] }]]), differ([[1, { a: [nan] }]], [[1, { a: [nan] }]]), ne([[1, { a: [nan] }]], [[1, { a: [nan] }]])]
+[same([1.], [1.0]), eq([1.], [1.0]), differ([1.], [1.0]), ne([1.], [1.0])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=inside.flan
+[true,true,false,false]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+[true,true,false,false]
+[true,true,false,false]
+--
+
+#
+# Two `quant`s are compared by the intra-type functions as their units and,
+# within the type of the two values, their values are: for two of one unit
+# with `float` values, as the `float`s are. Two of one unit with an `int` and
+# a `float`, and two of different units, are unequal and no error. A `quant`
+# inside an array, a record, or an instance is compared as the inter-type
+# functions compare it.
+#
+
+quants.flan:
+const same = #ident("op :==:"); const differ = #ident("op :!=:")
+const eq = #ident("op =="); const ne = #ident("op !=")
+[same(#quant[u: nan], #quant[u: nan]), eq(#quant[u: nan], #quant[u: nan]), differ(#quant[u: nan], #quant[u: nan]), ne(#quant[u: nan], #quant[u: nan])]
+[same(#quant[u: -0.], #quant[u: 0.]), eq(#quant[u: -0.], #quant[u: 0.]), differ(#quant[u: -0.], #quant[u: 0.]), ne(#quant[u: -0.], #quant[u: 0.])]
+[same(#quant[u: 0.], #quant[u: 0.]), eq(#quant[u: 0.], #quant[u: 0.]), differ(#quant[u: 0.], #quant[u: 0.]), ne(#quant[u: 0.], #quant[u: 0.])]
+[same(#quant[u: 1.5], #quant[u: 1.5]), eq(#quant[u: 1.5], #quant[u: 1.5]), differ(#quant[u: 1.5], #quant[u: 1.5]), ne(#quant[u: 1.5], #quant[u: 1.5])]
+[same(#quant[u: 1.5], #quant[u: 2.5]), eq(#quant[u: 1.5], #quant[u: 2.5]), differ(#quant[u: 1.5], #quant[u: 2.5]), ne(#quant[u: 1.5], #quant[u: 2.5])]
+[same(#quant[u: nan], #quant[u: 1.]), eq(#quant[u: nan], #quant[u: 1.]), differ(#quant[u: nan], #quant[u: 1.]), ne(#quant[u: nan], #quant[u: 1.])]
+[same(#quant[u: 1], #quant[u: 1]), eq(#quant[u: 1], #quant[u: 1]), differ(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1])]
+[same(#quant[u: 1], #quant[u: 2]), eq(#quant[u: 1], #quant[u: 2]), differ(#quant[u: 1], #quant[u: 2]), ne(#quant[u: 1], #quant[u: 2])]
+[same(#quant[u: 1], #quant[u: 1.]), eq(#quant[u: 1], #quant[u: 1.]), differ(#quant[u: 1], #quant[u: 1.]), ne(#quant[u: 1], #quant[u: 1.])]
+[same(#quant[u: 1.], #quant[u: 1]), eq(#quant[u: 1.], #quant[u: 1]), differ(#quant[u: 1.], #quant[u: 1]), ne(#quant[u: 1.], #quant[u: 1])]
+[same(#quant[u: nan], #quant[u: 0]), eq(#quant[u: nan], #quant[u: 0]), differ(#quant[u: nan], #quant[u: 0]), ne(#quant[u: nan], #quant[u: 0])]
+[same(#quant[u: 1.], #quant[v: 1.]), eq(#quant[u: 1.], #quant[v: 1.]), differ(#quant[u: 1.], #quant[v: 1.]), ne(#quant[u: 1.], #quant[v: 1.])]
+[same(#quant[u: -0.], #quant[v: 0.]), eq(#quant[u: -0.], #quant[v: 0.]), differ(#quant[u: -0.], #quant[v: 0.]), ne(#quant[u: -0.], #quant[v: 0.])]
+[same(#quant[u: nan], #quant[v: nan]), eq(#quant[u: nan], #quant[v: nan]), differ(#quant[u: nan], #quant[v: nan]), ne(#quant[u: nan], #quant[v: nan])]
+[same([#quant[u: nan]], [#quant[u: nan]]), eq([#quant[u: nan]], [#quant[u: nan]]), differ([#quant[u: nan]], [#quant[u: nan]]), ne([#quant[u: nan]], [#quant[u: nan]])]
+[same([#quant[u: -0.]], [#quant[u: 0.]]), eq([#quant[u: -0.]], [#quant[u: 0.]]), differ([#quant[u: -0.]], [#quant[u: 0.]]), ne([#quant[u: -0.]], [#quant[u: 0.]])]
+[same({ a: #quant[u: nan] }, { a: #quant[u: nan] }), eq({ a: #quant[u: nan] }, { a: #quant[u: nan] }), differ({ a: #quant[u: nan] }, { a: #quant[u: nan] }), ne({ a: #quant[u: nan] }, { a: #quant[u: nan] })]
+[same(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.])), eq(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.])), differ(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.])), ne(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.]))]
+const q = #quant[u: nan]
+[same(q, q), eq(q, q), differ(q, q), ne(q, q), q."op =="(q), q."op !="(q)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=quants.flan
+[true,false,false,true]
+[false,true,true,false]
+[true,true,false,false]
+[true,true,false,false]
+[false,false,true,true]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+[true,true,false,false]
+[false,false,true,true]
+[true,false,false,true,false,true]
+--
+
+#
+# An `int` and a `float` are of different types: unequal to the inter-type
+# functions, and an error to the intra-type ones, whatever their numbers.
+#
+
+$ fvi --no-read --write-format=compact '[#ident("op :==:")(1, 1.), #ident("op :!=:")(1, 1.)]'
+[false,true]
+--
+
+$ fvi --no-read '#ident("op ==")(1, 1.)'
+--
+stderr:
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '#ident("op !=")(1., 1)'
+--
+stderr:
+fvi: In call `(1., 1)`: Cannot compare values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '#ident("op ==")(0, -0.)'
+--
+stderr:
+fvi: In call `(0, -0.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '#ident("op ==")(nan, 0)'
+--
+stderr:
+fvi: In call `(nan, 0)`: Cannot compare values of different types: `float`, `int`.
+--
+exit 1

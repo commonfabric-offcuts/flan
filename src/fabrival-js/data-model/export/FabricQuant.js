@@ -62,6 +62,24 @@ export class FabricQuant extends BaseFabricValue {
     return this.#unit.equals(other.unit) && this.#value.equals(other.value);
   }
 
+  /**
+   * @override
+   * @param {BaseFabricValue} other The value to compare with, a `quant`.
+   * @returns {boolean} `true` iff the two units are equal, the two numbers
+   *   are of one type, and the numbers are equal by the intra-type rule of
+   *   that type. So two quants of one unit whose numbers are `float`s compare
+   *   as the `float`s do (`nan` is equal to nothing, and `-0.` to `0.`), and
+   *   one with an `int` is not equal to one with a `float`, which is no
+   *   error: the two are both quants.
+   */
+  _impl_equalsIntraType(other) {
+    const { unit, value } = /** @type {FabricQuant} */ (other);
+
+    return this.#unit.equals(unit)
+      && (this.#value.typeName === value.typeName)
+      && this.#value.equalsIntraType(value);
+  }
+
   /** @returns {FabricSymbol} The model method `get unit`: the unit. */
   ['_model_get unit']() {
     return this.#unit;
