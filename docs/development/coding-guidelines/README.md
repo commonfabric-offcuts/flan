@@ -203,11 +203,20 @@ by itself a reason for a change; and where the manual does not cover a
 point or contradicts itself, the question is settled on its own terms, not by
 defaulting to the JSON or JavaScript answer.
 
-* **New Flan syntax.** Flan has an operator-free core syntax, and every other
-  form is defined by a transformation into it (see
+* **New Flan syntax.** Flan has a small core syntax, and every other form is
+  defined by a transformation into it (see
   [core syntax and transformations](../../manual/flan/README.md#core-syntax-and-transformations)).
   New syntax is added the same way: as a stated rewrite into the core syntax,
-  documented as that rewrite, not as a new primitive.
+  documented as that rewrite, not as a new primitive. A form is core syntax
+  only where no rewrite can say what it means, as the `void` wrangler `??`
+  cannot be a call of a method of an operand which produces no value.
+* **Binary operators.** An expression's operands are read with no binary
+  operator in them, and joined by one kind of operator (see
+  `#parseOperatorChain()` in `@this/expression`'s `Expression`), so that no
+  operator has a precedence with another by how the parser is written: a new
+  binary operator is added to the parser's list of them, and an expression
+  which mixes it with another is the syntax error it should be until a rule
+  for the pair is decided and stated in the manual.
 * **Line breaks.** The manual's rule for a
   [line break](../../manual/formats/fval1/README.md#tokens-whitespace-and-comments)
   (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project

@@ -31,7 +31,8 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the streams and their
   printing (`flan/streams/`), expressions which produce no value
-  (`flan/noValue/`), the `flan` hash algorithm (`flan/hashFlan/`), and
+  (`flan/noValue/`), the `void` wrangler (`flan/voidWrangler/`), the `flan`
+  hash algorithm (`flan/hashFlan/`), and
   constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
   such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`,

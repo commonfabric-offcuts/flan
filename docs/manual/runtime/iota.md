@@ -33,7 +33,13 @@ $ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota()
 
 $ fvi --no-read '[iota().name]'
 fvi: In array element `iota().name`: Cannot use an expression which produces no value as an array element.
+
+$ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
+["(unnamed)"]
 ```
+
+A [`void` wrangler](../flan/README.md#the-void-wrangler) gives the name an
+alternative, as in the last of those.
 
 An `iota` has no `.iota`: it is its own identity.
 

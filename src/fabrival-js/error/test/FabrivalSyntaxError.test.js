@@ -26,6 +26,14 @@ describe('FabrivalSyntaxError', () => {
     expect(error.message).toBe('3:7: Expected `]`.');
   });
 
+  test('`mixedOperators()` names both operators', () => {
+    const e = FabrivalSyntaxError.mixedOperators(
+      '??', '==', { line: 1, column: 8, path: null });
+
+    expect(e.message)
+      .toBe('1:8: Cannot mix `??` with `==` without parentheses.');
+  });
+
   test('`unexpectedToken()` names the token and what was expected', () => {
     const error = FabrivalSyntaxError.unexpectedToken(']', '`:`', { line: 1, column: 8 });
 

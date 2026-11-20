@@ -104,6 +104,10 @@ chapter specifies them. The additions:
   arguments, the elements of an array may be spread the same way:
   `it.f(...args)`. In
   FVAL1, `...` is a syntax error.
+* **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
+  produces if `a` [produces no value](#no-value): `iota().name ??
+  "(unnamed)"`. It is Flan's one binary operator. In FVAL1, a `?` is a syntax
+  error.
 * **Expression lists.** Several expressions, one per line or separated by
   `;`, are evaluated in order, in one environment, each yielding its own
   result: `it.type; it.length`. In a list, a line break outside every
@@ -119,7 +123,9 @@ FVAL1 rather than a part of a program.
 An expression is a variable, a literal, or a parenthesized expression; or it
 is an expression followed by a getter call, a method call, a bracket form, or a
 call, which applies to the value of the expression before it, its
-**receiver**. The names in backticks below are those of the
+**receiver**; or it is a [`void` wrangler](#the-void-wrangler), two or more
+of those with a `??` between each and the next. The names in backticks below
+are those of the
 [grammar](#grammar) at the end of this page.
 
 * A `variable` is an [identifier](../data-model/README.md#identifiers) (a
@@ -255,6 +261,10 @@ A construction is core syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
 the value it builds, as the [evaluation](#evaluation) rules say.
+The [`void` wrangler](#the-void-wrangler), `a ?? b`, is core syntax as well,
+and is an operator: it is what `a` produces if that is a value, and
+otherwise what `b` produces, and it cannot be a call of a method of `a`,
+since where `a` produces no value there is no receiver to call one on.
 Every other form is defined by a transformation into the core syntax rather
 than by a meaning of its own, as a call of a method whose name the form
 gives:
@@ -341,6 +351,57 @@ receiver.
   reaches only Flan's methods, never anything of the implementation's:
   `it."constructor"` is as much an error as `it.constructor`.
 
+### The `void` wrangler
+
+`a ?? b` is a **`void` wrangler**: it gives a program a value where an
+expression may [produce none](#no-value). `a` is evaluated first. If it
+produces a value, that value is the result, and `b` is not evaluated.
+Otherwise the result is what `b` produces, which may itself be no value. The
+expression after the `??` is the **alternative**.
+
+* Only an expression which produces no value yields to its alternative.
+  `null` and `undefined` are values, as `false`, `0`, and an empty string
+  are: `null ?? 1` is `null`.
+* An error in `a` is an error of the whole expression, as anywhere: the
+  alternative does not stand in for an expression which fails.
+* A `void` wrangler may have several alternatives, `a ?? b ?? c`, which means
+  `a ?? (b ?? c)`: the operands are evaluated left to right up to the first
+  which produces a value, and none after it.
+* A getter call, a method call, a bracket form, or a call applies to the
+  operand it follows, and binds tighter than `??`: `a.b ?? c.d` is
+  `(a.b) ?? (c.d)`, and `a ?? b.length` is `a ?? (b.length)`. One which
+  applies to the whole `void` wrangler follows it in parentheses:
+  `(a ?? b).length`.
+* `??` has no precedence with any other binary operator: an expression which
+  has `??` and another binary operator together, with no parentheses to say
+  which operands each takes, is a syntax error. (Flan has no other binary
+  operator; the rule is here for when it does.)
+* A `void` wrangler is an expression like any other, wherever an expression
+  is: at the top level, as an array element, a record value, a hole count, or
+  an instance's payload, as an argument or a bracket form's key, as the
+  operand of a spread (`...a ?? b` spreads `a ?? b`), and in parentheses,
+  which is where a key position of a literal takes it, as it takes any
+  expression.
+* `void` is not an expression (it is syntax of a literal, for a hole or an
+  absent entry), so it is not an operand: `void ?? 1` is a syntax error.
+
+```
+$ fvi --no-read --write-format=compact 'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
+"stdout"
+"(unnamed)"
+
+$ fvi --no-read --write-format=compact 'null ?? 1; iota().name ?? iota().name ?? 3; (iota().name ?? [1, 2]).length'
+null
+3
+2
+
+$ fvi --no-read --write-format=compact '"a" ?? stdout.printStr("not printed\n")'
+"a"
+
+$ fvi --no-read 'iota().name ?? [1][5]'
+fvi: In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+```
+
 ### Expression lists
 
 An `expressionList` is one or more expressions, each ended by a line break or
@@ -364,7 +425,10 @@ parentheses. So:
   arguments of a method named on the line before.
 * An expression that is incomplete at the line break is a syntax error there,
   as it would be at the end of the text: `it.` at the end of a line has no
-  name after its `.`, and `#Tag@1` no payload.
+  name after its `.`, `#Tag@1` no payload, and `it ??` no alternative.
+* A line that begins with `??` does not continue the expression before it,
+  which has ended: the `??` is a syntax error, as it is at the start of any
+  expression. `(it ??` and then `0)` on the next line is one expression.
 * Inside a delimiter, which takes in a parenthesized expression, a part, a
   bracket form's key, a method call's or a call's arguments, a form's payload,
   and every array
@@ -544,6 +608,10 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   call evaluates the expression first, and the form applies to its result,
   the receiver. So a chain is applied left to right: `it[1]["x"][2]` gets
   element 1 of `it`, then property `"x"` of that, then element 2 of that.
+* A [`void` wrangler](#the-void-wrangler) evaluates its operands left to
+  right, in the environment it is evaluated in, up to the first which
+  produces a value, which is its result; the operands after that one are not
+  evaluated. If none produces a value, it produces none.
 * The result of each of the four forms is itself an ordinary value: `.length`
   yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
   `int`, and so on. So any result can be the receiver of another:
@@ -582,7 +650,9 @@ A method, and so a call of a function, may **produce no value**: it is
 applied for what it does, as a [stream](../runtime/streams.md)'s `printStr`
 is applied for what it prints. An expression whose last getter call, method
 call, bracket form, or call produces no value produces none itself, and so
-does that expression in parentheses.
+does that expression in parentheses. A getter may produce no value too,
+where what it gets is not there, as the `.name` of an
+[`iota`](../runtime/iota.md) which has no name does.
 
 * At the top level, an expression which produces no value yields no result:
   a context which writes each result, as `fvi` does, writes nothing for it.
@@ -593,6 +663,9 @@ does that expression in parentheses.
   the operand of a spread entry or an argument spread. It does not make a
   hole or an absent entry: those are what the `void` of a literal means, and
   `void` is syntax, not an expression.
+* A [`void` wrangler](#the-void-wrangler) gives an expression which may
+  produce no value an alternative: `a ?? b` is what `a` produces, or else
+  what `b` does. It is how a program has a value either way.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -602,6 +675,9 @@ b
 
 $ fvi --no-read '[1, stdout.printStr("")]'
 fvi: In array element `stdout.printStr("")`: Cannot use an expression which produces no value as an array element.
+
+$ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
+[1,"(unnamed)"]
 ```
 
 ## Errors
@@ -624,6 +700,8 @@ to `undefined` or `null`. The system reports a runtime error due to:
   number of arguments, or with arguments which are not what it accepts.
 * An expression which [produces no value](#no-value), where a value is
   required.
+* An alternative of a [`void` wrangler](#the-void-wrangler) whose own
+  evaluation fails, when it is evaluated. The error names the alternative.
 * A method call's or a call's argument, or a bracket form's key, whose own
   evaluation fails, and an argument spread whose result is not an
   `array`, has a hole, or whose own evaluation fails. The error names the
@@ -637,9 +715,9 @@ to `undefined` or `null`. The system reports a runtime error due to:
   whose own evaluation fails. The error names the spread entry.
 
 An error anywhere in an expression (in a variable, in any expression or
-spread entry of a construction, or in any getter call, method call, bracket
-form, or call) is an error for the whole expression; nothing after it is
-evaluated.
+spread entry of a construction, in any getter call, method call, bracket
+form, or call, or in an operand of a `void` wrangler which is evaluated) is
+an error for the whole expression; nothing after it is evaluated.
 In an expression list, evaluation stops at the failing expression: the
 results of the expressions before it stand, and none after it is evaluated.
 The exact text of every runtime error is specified in the
@@ -664,11 +742,12 @@ parentheses.
 
 ```
 expressionList ::= expression (";" expression)* ";"?
-expression     ::= primary
-                 | expression "." name
-                 | expression "." name "(" arguments? ")"
-                 | expression "[" key "]"
-                 | expression "(" arguments? ")"
+expression     ::= operand | operand "??" expression
+operand        ::= primary
+                 | operand "." name
+                 | operand "." name "(" arguments? ")"
+                 | operand "[" key "]"
+                 | operand "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")"
 variable       ::= identifier
 key            ::= expression
@@ -692,8 +771,9 @@ a[k]     is defined as  a."op []"(k)
 f(x, y)  is defined as  f."op ()"(x, y)
 ```
 
-A `key` ends at the `]` after it, and each `argument` at the `,` or the `)`
-after it. Here `recordKey`, `component`, `version`, `base`,
+An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
+which is core syntax and has no other form. A `key` ends at the `]` after it,
+and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
 of the `element` and `property` above. As in FVAL1, an instance's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which

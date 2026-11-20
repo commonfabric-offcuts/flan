@@ -164,20 +164,20 @@ between the backticks instead, so a string shows with its double quotes, as in
     begins.
   * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
     (In a program, those parentheses hold an expression, which ends as a
-    parenthesized expression does, with `` `[`, `.`, `(`, or `)` ``.)
+    parenthesized expression does, with `` `[`, `.`, `(`, `??`, or `)` ``.)
   * `` a variable or a literal `` -- at the start of an expression, when the
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
     such as `;` or `)`).
-  * `` `[`, `.`, `(`, or end of expression `` -- after an expression, when
+  * `` `[`, `.`, `(`, `??`, or end of expression `` -- after an expression, when
     what follows neither continues it nor ends it; in an expression
-    list, `` `[`, `.`, `(`, `;`, a line break, or end of expression ``; inside
-    parentheses, `` `[`, `.`, `(`, or `)` ``; after a bracket form's key,
-    `` `[`, `.`, `(`, or `]` ``; after a method call's or a call's argument,
-    `` `[`, `.`, `(`, `,`, or `)` ``; and after an expression among the
+    list, `` `[`, `.`, `(`, `??`, `;`, a line break, or end of expression ``; inside
+    parentheses, `` `[`, `.`, `(`, `??`, or `)` ``; after a bracket form's key,
+    `` `[`, `.`, `(`, `??`, or `]` ``; after a method call's or a call's argument,
+    `` `[`, `.`, `(`, `??`, `,`, or `)` ``; and after an expression among the
     entries of a compound literal (an array element, a hole count, a record
-    value, or a spread entry's expression), `` `[`, `.`, `(`, `,`, or `]` ``
-    in an array and `` `[`, `.`, `(`, `,`, or `}` `` in a record (where, in
+    value, or a spread entry's expression), `` `[`, `.`, `(`, `??`, `,`, or `]` ``
+    in an array and `` `[`, `.`, `(`, `??`, `,`, or `}` `` in a record (where, in
     all but the first two, the end of the text is the `Expected` form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
@@ -336,6 +336,11 @@ Each of these is located at the start of the offending token.
   bracket form's key (`it[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
+* ``Cannot mix `<operator>` with `<other>` without parentheses.`` -- A
+  binary operator in an expression whose operators are of another kind: `??`
+  has [no precedence](./README.md#the-void-wrangler) with any other binary
+  operator. `??` being Flan's one binary operator, no text has this error.
+  Located at the second operator.
 * `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). `<prefix>` is as
@@ -477,7 +482,16 @@ In <part> `<text>`: <message>
 `array spread` or `record spread`; and for an argument or a key,
 `method argument`, `call argument`, `argument spread`, or `bracket key`.
 `<text>` is the expression's source text as written, through its end: for a
-part, from its `(`, and for a spread entry, from its `...`. `<message>` is
+part, from its `(`, and for a spread entry, from its `...`.
+
+An error in an alternative of a
+[`void` wrangler](./README.md#the-void-wrangler) is named likewise, with
+`` `??` alternative `` as its `<part>` and the alternative's source text:
+`iota().name ?? it[5]` against `[1]` reports ``In `??` alternative `it[5]`:
+In bracket form `[5]`: Index 5 out of range (length 1).`` An error in the
+first operand has no such context, being the error of that expression
+itself; and of several alternatives, the one the error is in is named, and
+no other. `<message>` is
 the error in the expression, with its own `In <form>` or `In <part>` context
 if it has one, or one of the part entries in the catalog below. So
 `[it[5]]` against `[1]` reports `` In array element `it[5]`: In bracket

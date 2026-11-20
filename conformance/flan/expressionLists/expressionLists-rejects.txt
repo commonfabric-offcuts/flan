@@ -137,7 +137,7 @@ it.size it.type
 $ fvi --load-from=sameLine.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: sameLine.flan:1:9: Unexpected token `it`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+fvi: Invalid expression: sameLine.flan:1:9: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -149,7 +149,7 @@ it.size /* c */ it.type
 $ fvi --load-from=blockComment.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: blockComment.flan:1:17: Unexpected token `it`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+fvi: Invalid expression: blockComment.flan:1:17: Unexpected token `it`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -242,7 +242,7 @@ it.type)
 $ fvi --load-from=parenList.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: parenList.flan:2:1: Unexpected token `it`; expected `[`, `.`, `(`, or `)`.
+fvi: Invalid expression: parenList.flan:2:1: Unexpected token `it`; expected `[`, `.`, `(`, `??`, or `)`.
 Try `fvi --help`.
 --
 exit 2

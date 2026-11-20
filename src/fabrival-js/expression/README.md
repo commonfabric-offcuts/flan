@@ -15,7 +15,10 @@ with no format prefix), a construction (a compound literal with expressions,
 `Part`s, at some of its positions, or with `void` entries or `Spread` entries,
 built anew by each evaluation), or a parenthesized expression; or an
 expression followed by a getter call, a method call, a bracket form, or a call
-(each an `Access`, private), which applies to that expression's value;
+(each an `Access`, private), which applies to that expression's value; or a
+`void` wrangler (a `VoidWrangler`, private), two or more of those with a `??`
+between each and the next, which produces what the first of them to produce a
+value does;
 `freeVariables` lists the names an expression refers to. The syntax is the
 method call (`.name(args)`, with `name` an identifier or a string and each
 argument an expression) plus the forms defined by rewriting into it, which the
