@@ -1,6 +1,6 @@
 import { BaseFabricValue, FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, Expression, Vat } from '@this/expression';
+import { Environment, Expression, Program, Vat } from '@this/expression';
 
 import { VoidWrangler } from '#p/VoidWrangler';
 
@@ -22,6 +22,15 @@ const run = (text) => Expression.parse(text).evaluateElseNull(
  */
 const wranglerOf = (text) =>
   /** @type {VoidWrangler} */ (Expression.parse(text).primary);
+
+/**
+ * Parses a statement list whose statements are all expressions.
+ *
+ * @param {string|Iterator<string>} text The statement list.
+ * @returns {Array<Expression>} The expressions.
+ */
+const expressionsOf = (text) =>
+  /** @type {Array<Expression>} */ (Program.parse(text).statements);
 
 describe('VoidWrangler', () => {
   test('checks its arguments', () => {
@@ -174,14 +183,14 @@ describe('`??` in an expression', () => {
   });
 
   test('ends at a line break in a list, like any expression', () => {
-    expect(() => Expression.parseList('1 ??\n2'))
+    expect(() => expressionsOf('1 ??\n2'))
       .toThrow('1:5: Expected a variable or a literal.');
-    expect(() => Expression.parseList('1\n?? 2'))
+    expect(() => expressionsOf('1\n?? 2'))
       .toThrow('2:1: Unexpected token `??`; expected a variable or a literal.');
-    expect(() => Expression.parseList('1 ?? // c\n2'))
+    expect(() => expressionsOf('1 ?? // c\n2'))
       .toThrow('1:10: Expected a variable or a literal.');
-    expect(Expression.parseList('(1 ??\n2)\n3 ?? 4; 5')).toHaveLength(3);
-    expect(Expression.parseList('[1 ??\n2]\nx ?? [\n3\n].length'))
+    expect(expressionsOf('(1 ??\n2)\n3 ?? 4; 5')).toHaveLength(3);
+    expect(expressionsOf('[1 ??\n2]\nx ?? [\n3\n].length'))
       .toHaveLength(2);
     expect(Expression.parse('1 ??\n2').primary).toBeInstanceOf(VoidWrangler);
   });

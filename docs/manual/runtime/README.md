@@ -70,8 +70,11 @@ one durably, is the business of whatever runs them.
 
 Every vat has a **standard global environment**: the bindings of the built-in
 [objects](./object.md), each under its name. An evaluating context binds its
-own names over that environment, as `fvi` binds `it` and `globals`. Flan has
-no way to bind a name, so a program cannot replace a binding.
+own names over that environment, as `fvi` binds `it` and `globals`. A
+program binds names of its own with
+[`const` declarations](../flan/README.md#const-declarations), and one may give
+a name which is bound here: the statements after it then see the program's
+binding, and the object itself is as it was.
 
 The built-in objects, each with the name and the sequence number of its
 `iota`:

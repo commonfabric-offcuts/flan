@@ -1,0 +1,21 @@
+#
+# Programs for checking the change that adds `const` declarations, `const
+# <name> = <expression>`. The expected differences are in
+# `constDeclarations.txt` beside this file. The first is a control; then a
+# declaration and a use of its name, a declaration which shadows `it`, and a
+# declaration of an object; then `const` used as a variable, which it was
+# and is no longer; then an `=` in an expression, a syntax error in both
+# builds whose message changes.
+#
+
+[it.type, it ?? 0]
+
+const kind = it.type; [kind, kind]
+
+const it = [it]; it
+
+const make = iota; make().sequence
+
+const
+
+it = 1

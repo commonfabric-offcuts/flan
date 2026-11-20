@@ -95,7 +95,10 @@ order, each depending only on those before it:
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
   (`Fvj1Decoder`) of the format's reserved forms.
 * `expression/` (`@this/expression`): `Expression`, expression parsing and
-  evaluation, in an `Environment`; and `Vat`, which makes the standard
+  evaluation, in an `Environment`; `Program`, a parsed statement list
+  (expressions and `const` declarations), whose `results()` evaluates the
+  statements in order and yields each expression's result; and `Vat`, which
+  makes the standard
   global environment and numbers the identity-bearing objects made in it. A
   program evaluates in environments made from `new Vat().globalEnvironment`.
   `new Vat({ stdout, stderr })` gives the vat's streams their ports, where

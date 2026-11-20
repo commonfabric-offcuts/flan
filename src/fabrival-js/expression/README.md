@@ -2,7 +2,16 @@
 ================
 
 `Expression`: parsing and evaluation of expressions in an `Environment`, an
-immutable set of bindings of variable names to values; and `Vat`, which makes
+immutable set of bindings of variable names to values; `Program`, a parsed
+statement list, each statement an `Expression` or a `const` declaration (a
+`Declaration`, private, with a `name` and the `expression` whose value the
+name is bound to): `Program.parse()` reads one, `freeVariables` lists the
+names its environment must bind (those a statement refers to with no
+declaration before it, scoping being lexical), and `results(env)` evaluates
+the statements in order, yielding each expression's result (`null` for one
+which produces no value) and nothing for a declaration, whose name is bound
+for the statements after it by threading the environment from statement to
+statement; and `Vat`, which makes
 the standard global environment (the bindings of the built-in objects: the
 function `iota`, and the streams `stdout` and `stderr`, whose ports its
 constructor takes as options) and gives the identity-bearing objects made in
@@ -38,9 +47,10 @@ key
 or tag position, the `void` entry, and the spread entry, and makes a
 `Construction` (private) of a literal with any of them. A literal with none is
 a value, as the base makes it. Its tokenizer is `StatementTokenizer` (private),
-`@this/parser`'s `ValueTokenizer` with Flan's `...` and a line mode, in which a
-line break outside every delimiter and comment ends the text, as it ends an
-expression of a list; the FVAL1 reader's tokenizer has neither.
+`@this/parser`'s `ValueTokenizer` with Flan's `...`, `??`, and `=`, and a line
+mode, in which a
+line break outside every delimiter and comment ends the text, as it ends a
+statement of a list; the FVAL1 reader's tokenizer has none of those.
 
 ## References
 

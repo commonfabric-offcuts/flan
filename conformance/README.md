@@ -31,7 +31,9 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the streams and their
   printing (`flan/streams/`), expressions which produce no value
-  (`flan/noValue/`), the `void` wrangler (`flan/voidWrangler/`), the `flan`
+  (`flan/noValue/`), the `void` wrangler (`flan/voidWrangler/`), statement
+  lists and their line breaks (`flan/statementLists/`), `const` declarations
+  (`flan/declarations/`), the `flan`
   hash algorithm (`flan/hashFlan/`), and
   constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
@@ -115,7 +117,7 @@ one, for a file which does not end with a newline. The content is exactly
 those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
 `stderr`. A name may be given only once in a file. A section holding FVAL1
 text takes the standard suffix `.fval`, one holding a program (a Flan
-expression list, for `--load-from`) takes `.flan`, one
+statement list, for `--load-from`) takes `.flan`, one
 holding FVJ1 text takes `.fvj1`, one holding JSON or JSONC takes `.json` or
 `.jsonc`, and one holding anything else (the bytes of a `values` section)
 takes `.txt`. A `.flan` section may also be fed as FVAL1 input, to show that
@@ -168,8 +170,8 @@ $ fvi --read-format=fvj1 --write-format=compact \
 
 This joining is the harness's and the shell's, not Flan's: it leaves no line
 break in the command's arguments, so it never ends an expression of a program
-the way a line break in Flan text does (see "Expression lists" in the
-manual's [Flan](../docs/manual/flan/README.md#expression-lists) page). A
+the way a line break in Flan text does (see "Statement lists" in the
+manual's [Flan](../docs/manual/flan/README.md#statement-lists) page). A
 program written one expression per line is a `.flan` file section, given with
 `--load-from`.
 

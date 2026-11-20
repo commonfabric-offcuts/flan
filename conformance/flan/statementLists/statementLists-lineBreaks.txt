@@ -1,5 +1,5 @@
 #
-# Line breaks in an expression list: outside every delimiter, a line break
+# Line breaks in a statement list: outside every delimiter, a line break
 # that is not inside a comment ends the expression. Inside a delimiter, or
 # inside a block comment, a line break is whitespace, so an expression is
 # continued across lines by putting it in parentheses. Most programs here

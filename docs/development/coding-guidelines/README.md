@@ -224,6 +224,13 @@ defaulting to the JSON or JavaScript answer.
   The `void` wrangler `??` is a cluster by itself. The manual's error
   catalog lists the mixed-operators message only once some text can have
   it.
+* **Lexical scoping.** Flan's variable scoping is lexical: a name refers to
+  the binding in scope where the name is written. A new binding form, and
+  the evaluator, are written to that: which binding a name has is decided by
+  the text (as the check of a program's unbound variables is, before anything
+  is evaluated), and an implementation which looks a name up in the
+  environment current at evaluation does so only where that environment
+  holds exactly the bindings in scope at that place in the text.
 * **Line breaks.** The manual's rule for a
   [line break](../../manual/formats/fval1/README.md#tokens-whitespace-and-comments)
   (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project

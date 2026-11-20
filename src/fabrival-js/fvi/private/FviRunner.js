@@ -1,8 +1,9 @@
 import {
-  AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
-  FabricString, FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
+  AnsiRenderer, BaseFabricValue, Environment, FabricGlobals, FabricString,
+  FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
   FabrivalSyntaxError, Fval1Parser, Fvj1Parser, JsonParser, JsoncParser,
-  PrintFormat, StringUtil, Utf8Decoder, ValueFormatter, ValuePrinter, Vat
+  PrintFormat, Program, StringUtil, Utf8Decoder, ValueFormatter, ValuePrinter,
+  Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -42,8 +43,8 @@ export class FviRunner {
   /** @type {Options} The options. */
   #options;
 
-  /** @type {Array<Expression>} The expressions. */
-  #expressions;
+  /** @type {Program} The program: the statements to evaluate. */
+  #program;
 
   /**
    * @type {ValuePrinter} What prints the results: the printer for the format
@@ -100,22 +101,22 @@ export class FviRunner {
    * @param {Destination} output Where the results go.
    * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
-   * @param {Array<Expression>} expressions The expressions.
+   * @param {Program} program The program.
    * @param {ValuePrinter} printer What prints the results.
    * @param {boolean} isTerminal Whether the output is treated as a
    *   terminal.
    * @param {Environment} baseEnv The environment each evaluation starts from.
    */
-  constructor(io, output, buffer, options, expressions, printer, isTerminal,
+  constructor(io, output, buffer, options, program, printer, isTerminal,
       baseEnv) {
-    this.#io          = io;
-    this.#output      = output;
-    this.#buffer      = buffer;
-    this.#options     = options;
-    this.#expressions = expressions;
-    this.#printer     = printer;
-    this.#isTerminal  = isTerminal;
-    this.#baseEnv     = baseEnv;
+    this.#io         = io;
+    this.#output     = output;
+    this.#buffer     = buffer;
+    this.#options    = options;
+    this.#program    = program;
+    this.#printer    = printer;
+    this.#isTerminal = isTerminal;
+    this.#baseEnv    = baseEnv;
 
     this.#resultsToStdout = (options.outputPath === '-');
   }
@@ -198,15 +199,12 @@ export class FviRunner {
     const printer = this.#printer;
 
     try {
-      for (const expression of this.#expressions) {
-        const result = expression.evaluateElseNull(env);
-
-        if (result === null) {
-          // The expression produced no value, so there is nothing to write.
-          continue;
+      // A declaration yields nothing, and an expression which produces no
+      // value yields `null`: either way there is nothing to write.
+      for (const result of this.#program.results(env)) {
+        if (result !== null) {
+          this.#printValue(FviRunner.#RESULTS, printer, result);
         }
-
-        this.#printValue(FviRunner.#RESULTS, printer, result);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
@@ -341,15 +339,15 @@ export class FviRunner {
   /** @type {string} Usage summary, for `--help`. */
   static #USAGE = `fvi: Fabric Value Inspector
 
-Usage: fvi [<option> ...] [--] [<expressions> [<arg> ...]]
+Usage: fvi [<option> ...] [--] [<statements> [<arg> ...]]
        fvi [<option> ...] --load-from=<path> [<option> ...] [--] [<arg> ...]
        fvi --help
        fvi --version
 
-Reads FabricValue text, evaluates an expression list (default: \`it\`, the
-value itself) against each value, and writes each result. The arguments after
-the expressions (with \`--load-from\`, all the non-option arguments) are
-\`globals.args\`.
+Reads FabricValue text, evaluates a statement list (default: \`it\`, the
+value itself) against each value, and writes each expression's result. The
+arguments after the statements (with \`--load-from\`, all the non-option
+arguments) are \`globals.args\`.
 
 Input:
   --read-format=<format>[:<variants>]
@@ -362,12 +360,12 @@ Input:
   --read-from=<path>        Read this file instead of stdin (\`-\`). Repeatable
                             with \`multi\`.
   --read-value=<value>      Take this value instead of reading. Repeatable.
-  --no-read                 Read no input; evaluate the expressions once.
+  --no-read                 Read no input; evaluate the statements once.
   --arg-format=<format>     How each <arg> becomes a value: \`string\` (default),
                             \`fval1\`, \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
-  --load-from=<path>        Load the expression list from this file instead
+  --load-from=<path>        Load the statement list from this file instead
                             of taking it from the arguments.
 
 Output:
@@ -407,7 +405,7 @@ evaluated; 2 for a usage error.`;
 
   /**
    * @type {string} The name of the variable bound to each value read, which
-   * is also the expression list when none is given.
+   * is also the statement list when none is given.
    */
   static #ITEM_VARIABLE = 'it';
 
@@ -423,7 +421,7 @@ evaluated; 2 for a usage error.`;
    * Makes the run a command line asks for, settling everything that comes
    * before reading any input: writes the usage for `--help` or the version
    * for `--version`, to stdout; and otherwise parses the options (reading the
-   * files they name), parses the expressions and checks the variables they
+   * files they name), parses the statements and checks the variables they
    * mention, makes the arguments after the expression into values, and then
    * opens the output and, by what it is, resolves how the results are
    * printed and decides whether they are written whole or as they are made.
@@ -452,10 +450,10 @@ evaluated; 2 for a usage error.`;
     }
 
     const options = FviRunner.#parseArgs(args, io);
-    let   expressions;
+    let   program;
 
     try {
-      expressions = Expression.parseList(options.expression, options.loadFrom);
+      program = Program.parse(options.expression, options.loadFrom);
     } catch (e) {
       if (e instanceof FabrivalError) {
         FviRunner.#usageError(io, `Invalid expression: ${e.message}`);
@@ -491,7 +489,7 @@ evaluated; 2 for a usage error.`;
       ...(noRead ? [] : [FviRunner.#ITEM_VARIABLE])
     ];
 
-    for (const name of FviRunner.#freeVariablesOf(expressions)) {
+    for (const name of program.freeVariables) {
       if (!bound.includes(name)) {
         const hint = (noRead && (name === FviRunner.#ITEM_VARIABLE))
           ? ' (there is no input with `--no-read`)'
@@ -521,7 +519,7 @@ evaluated; 2 for a usage error.`;
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
     const runner = new FviRunner(FviRunner.#bufferedIo(io, buffer), output,
-      buffer, options, expressions, printer, isTerminal, baseEnv);
+      buffer, options, program, printer, isTerminal, baseEnv);
 
     late.runner = runner;
 
@@ -1249,27 +1247,6 @@ evaluated; 2 for a usage error.`;
         return Fval1Parser;
       }
     }
-  }
-
-  /**
-   * Gets the variables an expression list refers to, each once, in order of
-   * first appearance across the list.
-   *
-   * @param {Array<Expression>} expressions The expressions.
-   * @returns {Array<string>} The names.
-   */
-  static #freeVariablesOf(expressions) {
-    const result = [];
-
-    for (const expression of expressions) {
-      for (const name of expression.freeVariables) {
-        if (!result.includes(name)) {
-          result.push(name);
-        }
-      }
-    }
-
-    return result;
   }
 
   /**

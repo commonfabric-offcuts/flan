@@ -3,13 +3,22 @@ import {
   BaseFabricValue, FabricArray, FabricFunction, FabricIota
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, Expression, Program } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 
 const env = (text) => Environment.EMPTY.with('value', Fval1Parser.parseOne(text));
 
 const evaluate = (expr, text) => Expression.parse(expr).evaluate(env(text));
+
+/**
+ * Parses a statement list whose statements are all expressions.
+ *
+ * @param {string|Iterator<string>} text The statement list.
+ * @returns {Array<Expression>} The expressions.
+ */
+const expressionsOf = (text) =>
+  /** @type {Array<Expression>} */ (Program.parse(text).statements);
 
 /**
  * Gets the name of the variable an expression begins with.
@@ -71,19 +80,19 @@ describe('parse()', () => {
   });
 });
 
-describe('parseList()', () => {
+describe('a statement list (`Program.parse()`)', () => {
   test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
-    expect(Expression.parseList('value').map((e) => e.accessCount))
+    expect(expressionsOf('value').map((e) => e.accessCount))
       .toStrictEqual([0]);
-    expect(Expression.parseList('value.type; value[1]').map((e) => e.accessCount))
+    expect(expressionsOf('value.type; value[1]').map((e) => e.accessCount))
       .toStrictEqual([1, 1]);
-    expect(Expression.parseList('value.type;value[1][2];').map((e) => e.accessCount))
+    expect(expressionsOf('value.type;value[1][2];').map((e) => e.accessCount))
       .toStrictEqual([1, 2]);
-    expect(Expression.parseList(' value ; value ; ').length).toBe(2);
+    expect(expressionsOf(' value ; value ; ').length).toBe(2);
   });
 
   test('does not split on a `;` inside a string literal', () => {
-    const list = Expression.parseList('value["a;b"]; value.type');
+    const list = expressionsOf('value["a;b"]; value.type');
 
     expect(list.length).toBe(2);
     expect(list[0].evaluate(env('{ "a;b": 5 }')).value)
@@ -91,17 +100,17 @@ describe('parseList()', () => {
   });
 
   test('throws a syntax error for an empty list or an empty element, with a location', () => {
-    expect(() => Expression.parseList(''))
+    expect(() => expressionsOf(''))
       .toThrow('1:1: Expected a variable or a literal.');
-    expect(() => Expression.parseList(';value'))
+    expect(() => expressionsOf(';value'))
       .toThrow('1:1: Unexpected token `;`; expected a variable or a literal.');
-    expect(() => Expression.parseList('value;;value'))
+    expect(() => expressionsOf('value;;value'))
       .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
-    expect(() => Expression.parseList('value;;'))
+    expect(() => expressionsOf('value;;'))
       .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
-    expect(() => Expression.parseList('value.type; value['))
+    expect(() => expressionsOf('value.type; value['))
       .toThrow('1:19: Expected a variable or a literal.');
-    expect(() => Expression.parseList('value value'))
+    expect(() => expressionsOf('value value'))
       .toThrow('1:7: Unexpected token `value`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.');
   });
 
@@ -111,14 +120,14 @@ describe('parseList()', () => {
   });
 });
 
-describe('line breaks in an expression list', () => {
+describe('line breaks in a statement list', () => {
   /**
    * Parses a list and gets the text of each expression's result, compact.
    *
    * @param {string} text The list.
    * @returns {Array<string>} The results.
    */
-  const results = (text) => Expression.parseList(text).map((e) =>
+  const results = (text) => expressionsOf(text).map((e) =>
     Fval1Stringifier.stringify(e.evaluate(env('{ a: [1, 2], b: "xy" }')),
       Fval1Stringifier.COMPACT));
 
@@ -147,7 +156,7 @@ describe('line breaks in an expression list', () => {
   });
 
   test('a `(` on the line after a method name is not its call', () => {
-    expect(Expression.parseList('value.hash\n(@fid1)').length).toBe(2);
+    expect(expressionsOf('value.hash\n(@fid1)').length).toBe(2);
     expect(() => results('value.hash // c\n(@fid1)'))
       .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `record`.');
   });
@@ -190,7 +199,7 @@ describe('line breaks in an expression list', () => {
     ${'...value'}             | ${'1:1: Unexpected token `...`; expected a variable or a literal.'}
     ${'value\n...value'}      | ${'2:1: Unexpected token `...`; expected a variable or a literal.'}
   `('an expression incomplete at a line break is an error there: $text', ({ text, message }) => {
-    expect(() => Expression.parseList(text)).toThrow(message);
+    expect(() => expressionsOf(text)).toThrow(message);
   });
 
   test.each`
@@ -202,7 +211,7 @@ describe('line breaks in an expression list', () => {
     ${'\n\n'}              | ${'3:1: Expected a variable or a literal.'}
     ${'// c\n'}            | ${'2:1: Expected a variable or a literal.'}
   `('a `;` must follow an expression on its line: $text', ({ text, message }) => {
-    expect(() => Expression.parseList(text)).toThrow(message);
+    expect(() => expressionsOf(text)).toThrow(message);
   });
 
   test.each`
@@ -213,12 +222,12 @@ describe('line breaks in an expression list', () => {
     ${'value.f(value\nvalue)'}   | ${'2:1: Unexpected token `value`; expected `[`, `.`, `(`, `??`, `,`, or `)`.'}
     ${'value[value\nvalue]'}     | ${'2:1: Unexpected token `value`; expected `[`, `.`, `(`, `??`, or `]`.'}
   `('two expressions on one line need a `;`: $text', ({ text, message }) => {
-    expect(() => Expression.parseList(text)).toThrow(message);
+    expect(() => expressionsOf(text)).toThrow(message);
   });
 
   test('reads the same from text delivered a character at a time', () => {
     const text = 'value["a"]\r\n( value\n.size ) /* c\r */ .type\n["b"]\n(1);2';
-    const list = Expression.parseList(text[Symbol.iterator]());
+    const list = expressionsOf(text[Symbol.iterator]());
 
     expect(list.map((e) => e.accessCount)).toStrictEqual([1, 1, 0, 0, 0]);
   });
@@ -354,7 +363,7 @@ describe('literals', () => {
   });
 
   test('lists mix literals and variables', () => {
-    const list = Expression.parseList('"a;b".length; value');
+    const list = expressionsOf('"a;b".length; value');
 
     expect(list.length).toBe(2);
     expect(list[0].primary).toBeInstanceOf(BaseFabricValue);
@@ -434,7 +443,7 @@ describe('variables', () => {
     ${'(_1@b)'}     | ${'1:2: Not an identifier: `_1@b`.'}
     ${'value; a@1'} | ${'1:8: Not an identifier: `a@1`.'}
   `('a word almost an identifier is a syntax error where it is written: $text', ({ text, message }) => {
-    expect(() => Expression.parseList(text)).toThrow(message);
+    expect(() => expressionsOf(text)).toThrow(message);
   });
 
   test('a variable name is an identifier of up to 100 characters', () => {
@@ -451,7 +460,7 @@ describe('variables', () => {
   });
 
   test('lists free variables once each, in order of first appearance', () => {
-    const list = Expression.parseList('b; (a)[0]; b.type; [1]; ((c))');
+    const list = expressionsOf('b; (a)[0]; b.type; [1]; ((c))');
     const names = list.flatMap((e) => e.freeVariables);
 
     expect(names).toStrictEqual(['b', 'a', 'b', 'c']);
@@ -796,12 +805,12 @@ describe('calls', () => {
     expect(() => Expression.parse(text)).toThrow(message);
   });
 
-  test('in an expression list, a `(` on a new line begins an expression', () => {
-    expect(Expression.parseList('f\n(1)').map((e) => e.accessCount))
+  test('in a statement list, a `(` on a new line begins an expression', () => {
+    expect(expressionsOf('f\n(1)').map((e) => e.accessCount))
       .toStrictEqual([0, 0]);
-    expect(Expression.parseList('f (1)').map((e) => e.accessCount))
+    expect(expressionsOf('f (1)').map((e) => e.accessCount))
       .toStrictEqual([1]);
-    expect(Expression.parseList('f(\n1\n)\n(2)').map((e) => e.accessCount))
+    expect(expressionsOf('f(\n1\n)\n(2)').map((e) => e.accessCount))
       .toStrictEqual([1, 0]);
   });
 

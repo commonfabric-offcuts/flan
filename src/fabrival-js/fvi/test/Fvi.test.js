@@ -151,7 +151,7 @@ describe('variables', () => {
 });
 
 describe('--no-read', () => {
-  test('evaluates the expression list once, opening no source', () => {
+  test('evaluates the statement list once, opening no source', () => {
     const result =
       run(['--no-read', '--write-format=compact', '[1, 2, 3].length; "a"']);
 

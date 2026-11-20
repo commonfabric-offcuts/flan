@@ -1,0 +1,250 @@
+import { FabricInt, FabricIota } from '@this/data-model';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+} from '@this/error';
+import { Environment, Expression, Program, Vat } from '@this/expression';
+
+import { Declaration } from '#p/Declaration';
+
+/**
+ * Makes an environment which binds `x` to `7`, over a new vat's standard
+ * global environment.
+ *
+ * @returns {Environment} The environment.
+ */
+const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
+
+/**
+ * Evaluates a statement list, and gives each result as its JS value, or
+ * `null` for no value.
+ *
+ * @param {string} text The statement list.
+ * @returns {Array<*>} The results.
+ */
+const run = (text) => [...Program.parse(text).results(env())].map(
+  (result) => ((result === null) ? null : /** @type {*} */ (result).value));
+
+describe('Program', () => {
+  test('checks its arguments', () => {
+    const one  = Expression.parse('1');
+    const decl = new Declaration('a', '1', one);
+    const bad  = (/** @type {*} */ thing) => thing;
+
+    expect(() => new Program([])).toThrow(FabrivalArgumentError);
+    expect(() => new Program(bad('1'))).toThrow(FabrivalArgumentError);
+    expect(() => new Program([bad(new FabricInt(1n))]))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Program([decl, new Declaration('a', '2', one)]))
+      .toThrow(FabrivalArgumentError);
+
+    const program = new Program([decl, one]);
+
+    expect(program.statements).toStrictEqual([decl, one]);
+    expect(Object.isFrozen(program)).toBe(true);
+    expect(Object.isFrozen(program.statements)).toBe(true);
+    expect(() => [...program.results(bad({}))])
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('parses expressions and declarations, in order', () => {
+    const { statements } = Program.parse('const a = x.type; a; const b = 2\nb');
+
+    expect(statements).toHaveLength(4);
+    expect(statements[0]).toBeInstanceOf(Declaration);
+    expect(statements[1]).toBeInstanceOf(Expression);
+    expect(statements[2]).toBeInstanceOf(Declaration);
+    expect(statements[3]).toBeInstanceOf(Expression);
+
+    const first = /** @type {Declaration} */ (statements[0]);
+
+    expect(first.name).toBe('a');
+    expect(first.text).toBe('x.type');
+    expect(first.expression.accessCount).toBe(1);
+  });
+
+  test('yields each expression\'s result, and nothing for a declaration', () => {
+    expect(run('1; 2')).toStrictEqual([1n, 2n]);
+    expect(run('const a = 1; a; const b = 2; b; a')).toStrictEqual([1n, 2n, 1n]);
+    expect(run('const a = 1')).toStrictEqual([]);
+    expect(run('iota().name; const a = 5; iota().name ?? a'))
+      .toStrictEqual([null, 5n]);
+  });
+
+  test('binds a name for the statements after its declaration only', () => {
+    expect(run('x; const x = 1; x')).toStrictEqual([7n, 1n]);
+    expect(run('const x = [x, x].length; x')).toStrictEqual([2n]);
+    expect(() => run('y; const y = 1')).toThrow('Unbound variable: `y`.');
+    expect(() => run('const y = y')).toThrow(
+      'In `const` value `y`: Unbound variable: `y`.');
+  });
+
+  test('lets a declaration shadow a name the environment binds', () => {
+    expect(run('const iota = 3; iota')).toStrictEqual([3n]);
+    expect(run('const x = 1; const stdout = x; stdout')).toStrictEqual([1n]);
+  });
+
+  test('binds a value of any type, an object included', () => {
+    const results = [...Program.parse(
+      'const make = iota; const a = make(); const b = make(); a; b; a'
+    ).results(env())];
+
+    expect(results).toHaveLength(3);
+    expect(results[0]).toBeInstanceOf(FabricIota);
+    expect(results[0]).toBe(results[2]);
+    expect(results[1]).not.toBe(results[0]);
+  });
+
+  test('takes the whole expression as a declaration\'s value', () => {
+    expect(run('const a = iota().name ?? iota().name ?? 3; a'))
+      .toStrictEqual([3n]);
+    expect(run('const a = (\n[1, 2]\n).length; a')).toStrictEqual([2n]);
+  });
+
+  test('evaluates a statement when its turn comes, and each once', () => {
+    const vat     = new Vat();
+    const program = Program.parse('const a = iota(); a.sequence; iota().sequence');
+    const results = program.results(vat.globalEnvironment);
+
+    expect(vat.makeIota().sequence).toBe(0n);
+    expect(/** @type {*} */ (results.next().value).value).toBe(1n);
+    expect(vat.makeIota().sequence).toBe(2n);
+    expect(/** @type {*} */ (results.next().value).value).toBe(3n);
+    expect(results.next().done).toBe(true);
+
+    // Each evaluation of the program evaluates its declarations again.
+    expect([...program.results(vat.globalEnvironment)]
+      .map((r) => /** @type {*} */ (r).value)).toStrictEqual([4n, 5n]);
+  });
+
+  test('requires a declaration\'s expression to produce a value', () => {
+    expect(() => run('const a = iota().name')).toThrow(
+      'In `const` value `iota().name`: Cannot use an expression which '
+        + 'produces no value as the value of a `const`.');
+    expect(() => run('const a = iota().name')).toThrow(FabrivalRuntimeError);
+    expect(() => run('1; const a = [1][5]; 2')).toThrow(
+      'In `const` value `[1][5]`: In bracket form `[5]`: '
+        + 'Index 5 out of range (length 1).');
+  });
+
+  test('stops at the statement which fails', () => {
+    const results = Program.parse('1; x[0]; 3').results(env());
+
+    expect(/** @type {*} */ (results.next().value).value).toBe(1n);
+    expect(() => results.next()).toThrow(FabrivalRuntimeError);
+  });
+
+  test('gives the names the environment must bind, by scope', () => {
+    const free = (/** @type {string} */ text) =>
+      Program.parse(text).freeVariables;
+
+    expect(free('1')).toStrictEqual([]);
+    expect(free('b; a; b')).toStrictEqual(['b', 'a']);
+    expect(free('const a = 1; a; b')).toStrictEqual(['b']);
+    expect(free('a; const a = 1; a')).toStrictEqual(['a']);
+    expect(free('const a = a')).toStrictEqual(['a']);
+    expect(free('const a = b; const b = a; [a, b, c]'))
+      .toStrictEqual(['b', 'c']);
+    expect(Object.isFrozen(free('a'))).toBe(true);
+  });
+
+  test.each`
+    text                              | message
+    ${'const a = 1; const a = 2'}     | ${'1:20: Cannot declare `a` twice.'}
+    ${'const a = 1\nconst a = 2'}     | ${'2:7: Cannot declare `a` twice.'}
+    ${'const'}                        | ${'1:6: Expected an identifier.'}
+    ${'const\na = 1'}                 | ${'1:6: Expected an identifier.'}
+    ${'const = 1'}                    | ${'1:7: Unexpected token `=`; expected an identifier.'}
+    ${'const "a" = 1'}                | ${'1:7: Unexpected token `"a"`; expected an identifier.'}
+    ${'const 1 = 1'}                  | ${'1:7: Unexpected token `1`; expected an identifier.'}
+    ${'const a'}                      | ${'1:8: Expected `=`.'}
+    ${'const a\n= 1'}                 | ${'1:8: Expected `=`.'}
+    ${'const a 1'}                    | ${'1:9: Unexpected token `1`; expected `=`.'}
+    ${'const a ='}                    | ${'1:10: Expected a variable or a literal.'}
+    ${'const a =\n1'}                 | ${'1:10: Expected a variable or a literal.'}
+    ${'const a == 1'}                 | ${'1:10: Unexpected token `=`; expected a variable or a literal.'}
+    ${'const true = 1'}               | ${'1:7: Cannot declare `true`: it is a reserved word.'}
+    ${'const void = 1'}               | ${'1:7: Cannot declare `void`: it is a reserved word.'}
+    ${'const const = 1'}              | ${'1:7: Cannot declare `const`: it is a reserved word.'}
+    ${'const a = const'}              | ${'1:11: Cannot use `const` except to begin a statement.'}
+    ${'(const a = 1)'}                | ${'1:2: Cannot use `const` except to begin a statement.'}
+    ${'[const a = 1]'}                | ${'1:2: Cannot use `const` except to begin a statement.'}
+    ${'x.f(const a = 1)'}             | ${'1:5: Cannot use `const` except to begin a statement.'}
+    ${'1 ?? const a = 1'}             | ${'1:6: Cannot use `const` except to begin a statement.'}
+    ${'const'}                        | ${'1:6: Expected an identifier.'}
+    ${'x; const'}                     | ${'1:9: Expected an identifier.'}
+    ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
+    ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
+    ${'1 == 2'}                       | ${'1:3: Unexpected token `=`; expected `[`, `.`, `(`, `??`, `;`, a line break, or end of expression.'}
+    ${''}                             | ${'1:1: Expected a variable or a literal.'}
+  `('rejects $text', ({ text, message }) => {
+    expect(() => Program.parse(text)).toThrow(message);
+    expect(() => Program.parse(text)).toThrow(FabrivalSyntaxError);
+  });
+
+  test('rejects a name which is a word but not an identifier', () => {
+    const long = 'a'.repeat(101);
+
+    expect(() => Program.parse(`const ${long} = 1`))
+      .toThrow(`1:7: Not an identifier: \`${long}\`.`);
+  });
+
+  test('notes a declared name only once its declaration is complete', () => {
+    // The first declaration fails, so nothing is declared twice.
+    expect(() => Program.parse('const a = ; const a = 1'))
+      .toThrow('Unexpected token `;`; expected a variable or a literal.');
+  });
+
+  test('takes `const` as a name after a `.`, as a key, and in a symbol', () => {
+    expect(run('{ const: 1 }["const"]')).toStrictEqual([1n]);
+    expect(/** @type {*} */ ([...Program.parse('@const')
+      .results(env())][0]).string).toBe('const');
+    expect(() => run('x.const')).toThrow('Cannot get `.const`');
+  });
+});
+
+describe('Expression.parse() and a declaration', () => {
+  test('is a syntax error, a declaration being a statement', () => {
+    expect(() => Expression.parse('const a = 1'))
+      .toThrow('1:1: Cannot use `const` except to begin a statement.');
+    expect(() => Expression.parse('const'))
+      .toThrow('1:1: Cannot use `const` except to begin a statement.');
+  });
+});
+
+describe('Declaration', () => {
+  test('checks its arguments', () => {
+    const one = Expression.parse('1');
+    const bad = (/** @type {*} */ thing) => thing;
+
+    expect(() => new Declaration('1a', '1', one))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Declaration(bad(1), '1', one))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Declaration('a', bad(1), one))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Declaration('a', '1', bad(new FabricInt(1n))))
+      .toThrow(FabrivalArgumentError);
+
+    const declaration = new Declaration('a_1', '1', one);
+
+    expect(declaration.name).toBe('a_1');
+    expect(declaration.text).toBe('1');
+    expect(declaration.expression).toBe(one);
+    expect(Object.isFrozen(declaration)).toBe(true);
+    expect(Declaration.KEYWORD).toBe('const');
+    expect(Declaration.VALUE_NAME).toBe('`const` value');
+  });
+
+  test('evaluates its expression, and binds nothing itself', () => {
+    const declaration =
+      new Declaration('a', 'x.type', Expression.parse('x.type'));
+    const environment = env();
+
+    expect(/** @type {*} */ (declaration.evaluate(environment)).string)
+      .toBe('int');
+    expect(environment.has('a')).toBe(false);
+    expect(declaration.freeVariables).toStrictEqual(['x']);
+    expect(() => declaration.evaluate(Environment.EMPTY))
+      .toThrow('In `const` value `x.type`: Unbound variable: `x`.');
+  });
+});

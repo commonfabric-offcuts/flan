@@ -1,0 +1,35 @@
+#
+# Expected differences for adding `const` declarations. Run against the
+# build before the change, on the suite of either tree, with the programs
+# beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/constDeclarations-programs.txt \
+#     --expect=src/tester/diff/examples/constDeclarations.txt
+#
+# The control (program 1) and the modes with no program have no entry: they
+# are identical.
+#
+
+# A declaration is read, where `const` was a variable (unbound, so a usage
+# error) followed by a word the expression could not continue with.
+expect declaration-is-read
+  modes: program-2, program-3, program-4
+  status: any
+  baseline stderr: /Invalid expression: 1:\d+: Unexpected token `\w+`; expected /
+  tree stderr: /^(?![\s\S]*Invalid expression)/
+
+# `const` by itself was an unbound variable, and now begins a declaration
+# which has no name.
+expect const-is-reserved
+  modes: program-5
+  status: both fail
+  baseline stderr: /Unbound variable: `const`\./
+  tree stderr: /Invalid expression: 1:6: Expected an identifier\./
+
+# `=` is a token, where it was an unexpected character.
+expect equals-is-a-token
+  modes: program-6
+  status: both fail
+  baseline stderr: /Invalid expression: 1:4: Unexpected character: `=`\./
+  tree stderr: /Invalid expression: 1:4: Unexpected token `=`; expected /

@@ -5,7 +5,7 @@ import { ValueTokenizer } from '@this/parser';
 import { LineEndTokenizer } from '#p/LineEndTokenizer';
 
 /**
- * Tokenizer for a program's expression list, whose expressions a line break can
+ * Tokenizer for a program's statement list, whose expressions a line break can
  * end: the ordinary tokenizer ({@link ValueTokenizer}), with a **line mode**
  * that the parser turns on ({@link #endAtLineBreaks}) where the expression is
  * outside every delimiter. In line mode the tokenizer skips the whitespace and
@@ -21,7 +21,7 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * outside every delimiter ({@link #resumeAtLineBreaks} after a closing `)` that
  * `LangValueParser` reads, and {@link #endAtLineBreaks} after anything else).
  * Outside line mode it reads exactly as the ordinary tokenizer does, except
- * that its punctuation includes Flan's `...` and `??`
+ * that its punctuation includes Flan's `...`, `??`, and `=`
  * ({@link #PUNCTUATION_SET}).
  */
 export class StatementTokenizer extends ValueTokenizer {
@@ -97,12 +97,12 @@ export class StatementTokenizer extends ValueTokenizer {
 
   /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`,
-   * which begins a spread entry; and `??`, the operator of a `void`
-   * wrangler. A `...` is tried before a `.`, so that three dots in a row are
-   * one token.
+   * which begins a spread entry; `??`, the operator of a `void` wrangler; and
+   * `=`, which follows the name in a `const` declaration. A `...` is tried
+   * before a `.`, so that three dots in a row are one token.
    */
   static PUNCTUATION_SET =
-    new PunctuationSet(['...', '??', ...ValueTokenizer.PUNCTUATION]);
+    new PunctuationSet(['...', '??', '=', ...ValueTokenizer.PUNCTUATION]);
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

@@ -21,7 +21,7 @@ page; this page covers how the tool is driven from a shell.
 ## Synopsis
 
 ```
-fvi [<option> ...] [--] [<expressions> [<arg> ...]]
+fvi [<option> ...] [--] [<statements> [<arg> ...]]
 fvi [<option> ...] --load-from=<path> [<option> ...] [--] [<arg> ...]
 fvi --help
 fvi --version
@@ -46,7 +46,7 @@ Input:
   reading any input. May be repeated. Cannot be combined with `--read-from`,
   `--no-read`, or any `--read-format` variant (the variants describe input, and
   this reads none).
-* `--no-read`: Read no input at all; the expression list is evaluated once,
+* `--no-read`: Read no input at all; the statement list is evaluated once,
   with `it` not bound. `--read-format` is still accepted alongside
   `--no-read`.
 * `--arg-format=<format>`: How each argument after the expression becomes a
@@ -57,9 +57,9 @@ Input:
 
 Evaluation:
 
-* `--load-from=<path>`: Load the expression list from this file instead of
+* `--load-from=<path>`: Load the statement list from this file instead of
   taking it from the command line; every non-option argument is then an
-  argument for the expressions. Not `-`: stdin is for values. Satisfies
+  argument for the statements. Not `-`: stdin is for values. Satisfies
   `--no-read`'s need for an expression. See
   [Loading the program from a file](#loading-the-program-from-a-file).
 
@@ -92,7 +92,8 @@ Terminal output (see [terminal output](./fvi-tty.md)):
   `width` (the output width that results are laid out to). See
   [the `--tty` option](./fvi-tty.md#the---tty-option).
 
-The first non-option argument is an expression list (one or more expressions,
+The first non-option argument is a statement list (one or more statements,
+each an expression or a `const` declaration,
 one per line or separated by `;`) to evaluate against each value, unless
 `--load-from` names a file holding it. Passing no expression is the same as passing `it`.
 
@@ -334,7 +335,7 @@ like options.
 
 ### Reading nothing
 
-`--no-read` reads no input at all: stdin is not opened, and the expression list
+`--no-read` reads no input at all: stdin is not opened, and the statement list
 is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `it`: every expression must stand on a
 literal or on [`globals`](../runtime/globals.md) (see the
@@ -405,15 +406,19 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 ## Expressions
 
-The first non-option command-line argument is an expression list, one or more
-expressions, one per line or separated by `;` (as the Flan page's [expression
-lists](../flan/README.md#expression-lists) section describes), to evaluate
+The first non-option command-line argument is a statement list, one or more
+statements, one per line or separated by `;` (as the Flan page's [statement
+lists](../flan/README.md#statement-lists) section describes), to evaluate
 against each value that was read; the arguments after it are the expression's
 [arguments](#arguments). (With `--load-from`, the list comes from a file
-instead; see [below](#loading-the-program-from-a-file).) The expression list is
+instead; see [below](#loading-the-program-from-a-file).) The statement list is
 the program, written in [Flan](../flan/README.md): its literals are FVAL1's,
 plus the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
-input can. Expressions are evaluated in an environment of variable bindings:
+input can. Each expression of the list yields a result, which is written,
+and a [`const` declaration](../flan/README.md#const-declarations) yields
+none; the list is evaluated afresh for each value read, so a declaration is
+evaluated once per value and nothing it binds carries over to the next.
+Expressions are evaluated in an environment of variable bindings:
 the [standard global
 environment](../runtime/README.md#the-standard-global-environment), which
 binds the built-in objects (the function `iota` and the streams `stdout` and
@@ -432,9 +437,12 @@ run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
   writing it as FVAL1 is an error, for its tag, and `--write-format=debug`
   writes it as the instance it is.
 
-Any other variable in the expression list is a usage error, ``Unbound variable:
+A variable in the statement list which neither of those nor the standard
+global environment binds, and which no declaration before it in the list
+declares, is a usage error, ``Unbound variable:
 `<name>`.``, naming the first such variable in the order written and found
-before any input is read. Passing no expression argument is the same as just
+before any input is read. (A declaration may give a name which is bound
+already, `it` included, for the statements after it.) Passing no expression argument is the same as just
 passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
 bracket forms, and calls, and what each yields) is specified in the
@@ -463,9 +471,9 @@ arguments beginning with `--` are options, so a negative number such as
 
 An expression that fails on a value (a missing key, an index out of range, a
 getter the value's type doesn't have) is an error for that value, and
-processing stops there: with a list, the results of the expressions before it in the list
-are written, and nothing after. An expression list that does not parse, in any
-of its expressions, is a usage error, found before any input is read.
+processing stops there: with a list, the results of the statements before it in the list
+are written, and nothing after. A statement list that does not parse, in any
+of its statements, is a usage error, found before any input is read.
 
 ```
 $ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
@@ -476,11 +484,11 @@ fvi: stdin: In bracket form `[0]`: Index 0 out of range (length 0).
 
 ### Loading the program from a file
 
-`--load-from=<path>` names a file to load the expression list from, in place
-of the expression argument: no argument is taken as the expressions, and
+`--load-from=<path>` names a file to load the statement list from, in place
+of the statements argument: no argument is taken as the statements, and
 every non-option argument is one of [`globals.args`](#arguments), the first
 of them included. The file is read as UTF-8, and its text is a Flan
-expression list exactly as an expression argument would be, with comments and
+statement list exactly as an expression argument would be, with comments and
 line breaks as Flan allows; with `--no-read`, it satisfies the need for an
 expression. It combines with `--read-value`, `--read-from`, and
 `--arg-format` as an expression argument does. A program file takes the

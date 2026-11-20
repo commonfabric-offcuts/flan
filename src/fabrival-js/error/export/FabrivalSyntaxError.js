@@ -332,6 +332,19 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * The word `const` anywhere but at the start of a statement: it begins a
+   * declaration, which is a statement and not an expression, and it is no
+   * variable's name.
+   *
+   * @param {object} location Where the word is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static constNotStatement(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use `const` except to begin a statement.', location);
+  }
+
+  /**
    * Two different binary operators in one expression, with no parentheses
    * to say which operands each takes: binary operators have no precedence
    * among themselves.
@@ -522,6 +535,31 @@ export class FabrivalSyntaxError extends FabrivalError {
     return new FabrivalSyntaxError(
       `Cannot begin a line of a multi-line string with ${begins}; the string opens with ${opening}.`,
       location);
+  }
+
+  /**
+   * A declaration of a name which an earlier statement of the same list
+   * declares.
+   *
+   * @param {string} name The name.
+   * @param {object} location Where the second declaration's name is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static redeclaration(name, location) {
+    return new FabrivalSyntaxError(
+      `Cannot declare \`${name}\` twice.`, location);
+  }
+
+  /**
+   * A declaration whose name is a reserved word.
+   *
+   * @param {string} word The word.
+   * @param {object} location Where it is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static reservedName(word, location) {
+    return new FabrivalSyntaxError(
+      `Cannot declare \`${word}\`: it is a reserved word.`, location);
   }
 
   /**

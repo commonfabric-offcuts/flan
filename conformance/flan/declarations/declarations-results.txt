@@ -1,0 +1,160 @@
+#
+# `const` declarations: `const <name> = <expression>` is a statement which
+# binds the name to the expression's value for the statements after it, and
+# yields no result of its own.
+#
+
+series.fval:
+[1, 2]
+"xy"
+{ a: 1 }
+--
+
+record.fval:
+{ a: [1, 2], b: "xy" }
+--
+
+#
+# A declaration yields nothing; the name is the value in the statements
+# after it.
+#
+
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length; n; [n, n]'
+3
+[3,3]
+--
+
+$ fvi --no-read --write-format=compact 'const n = 1'
+--
+
+$ fvi --no-read --write-format=compact \
+  'const a = 1; const b = [a, a]; const c = { a: a, b: b }; c; b; a'
+{a:1,b:[1,1]}
+[1,1]
+1
+--
+
+#
+# Scope: the statements after the declaration, in order. A later declaration
+# sees the earlier ones.
+#
+
+scope.flan:
+const first = it["a"]
+const second = first.length
+[first, second]
+const third = [second, it["b"]]; third
+--
+
+$ fvi --write-format=compact --load-from=scope.flan < record.fval
+[[1,2],2]
+[2,"xy"]
+--
+
+#
+# The value is the whole expression after the `=`, a `void` wrangler
+# included, and may run over lines inside a delimiter.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const a = iota().name ?? iota().name ?? "none"; a'
+"none"
+--
+
+multiLine.flan:
+const a = [
+  1,
+  2
+].length; a
+const b = (
+  it["a"]
+)
+b
+--
+
+$ fvi --write-format=compact --load-from=multiLine.flan < record.fval
+2
+[1,2]
+--
+
+#
+# The list is evaluated afresh for each value read: a declaration is
+# evaluated once per value, and nothing carries over. The vat's count of
+# `iota`s goes on from one value to the next.
+#
+
+$ fvi --write-format=compact 'const size = it.size; const mine = iota(); [size, mine.sequence]' \
+  < series.fval
+[2,0]
+[2,1]
+[1,2]
+--
+
+#
+# Shadowing: a declaration may give a name which the environment binds. Its
+# own expression sees the environment's binding; the statements after it,
+# the declaration's.
+#
+
+$ fvi --write-format=compact 'it; const it = it["a"]; it; it.length' < record.fval
+{a:[1,2],b:"xy"}
+[1,2]
+2
+--
+
+$ fvi --no-read --write-format=debug:compact \
+  'iota; const iota = 3; iota; stdout; const stdout = stderr; stdout'
+#object(iota)
+3
+#object(stdout)
+#object(stderr)
+--
+
+$ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < record.fval
+[1,2]
+--
+
+#
+# A value of any type is bound, an object included: a function kept under
+# another name is called by it, and an `iota` is the same one each time.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const make = iota; const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
+[0,1,0]
+--
+
+$ fvi --no-read --write-format=compact \
+  'const out = stdout; out.printStr("printed\n"); const f = out.iota; f.name'
+printed
+"stdout"
+--
+
+#
+# A declaration evaluates its expression when its turn comes: what the
+# expression does happens between the results on either side.
+#
+
+$ fvi --no-read --write-format=compact \
+  '1; const a = [stdout.printStr("between\n") ?? 2]; 3; a'
+1
+between
+3
+[2]
+--
+
+#
+# Names: any identifier, `_` included, of any case; `const` and the other
+# reserved words are names after a `.`, as keys, and in symbols, as they
+# were.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const _a_1 = 1; const Const = 2; const constant = 3; [_a_1, Const, constant]'
+[1,2,3]
+--
+
+$ fvi --no-read --write-format=compact '{ const: 1 }["const"]; @const'
+1
+@const
+--

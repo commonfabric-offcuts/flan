@@ -97,8 +97,8 @@ The location is a 1-based line and column within the text being parsed.
     follows: an `Expected ...` message at the end of the text, or an
     unterminated string. This is the position past the last character,
     including any trailing whitespace and comments.
-    In an expression list, a line break that ends an expression (see
-    [expression lists](./README.md#expression-lists)) is the end of that
+    In a statement list, a line break that ends an expression (see
+    [statement lists](./README.md#statement-lists)) is the end of that
     expression's text: something required and missing there is reported in
     the `Expected` form, located at the line break, past any whitespace and
     comments before it on its line.
@@ -123,7 +123,7 @@ it reports depends on whether a token is present in its place:
   the report when a wrong token is present, even when what was required is a
   single specific token (`{a}` reports ``Unexpected token `}`; expected `:`.``).
 * `Expected <what>.` -- Nothing is present: the text ends where something is
-  required (or, in an expression list, a line break ends the expression
+  required (or, in a statement list, a line break ends the expression
   there). Also used for the cases of something missing right after a
   marker (after `@` in a symbol, after `#` in an instance, and after `\u`),
   where the text that follows is not what the marker needs.
@@ -170,7 +170,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     reserved word, so this arises only for punctuation that opens no value,
     such as `;` or `)`).
   * `` `[`, `.`, `(`, `??`, or end of expression `` -- after an expression, when
-    what follows neither continues it nor ends it; in an expression
+    what follows neither continues it nor ends it; in a statement
     list, `` `[`, `.`, `(`, `??`, `;`, a line break, or end of expression ``; inside
     parentheses, `` `[`, `.`, `(`, `??`, or `)` ``; after a bracket form's key,
     `` `[`, `.`, `(`, `??`, or `]` ``; after a method call's or a call's argument,
@@ -187,7 +187,10 @@ between the backticks instead, so a string shows with its double quotes, as in
     symbol, when no word character or `"` follows. The symbol case is
     `Expected an identifier.` located just past the `@`, whatever follows,
     since the name must immediately follow the `@` to be part of the
-    symbol.
+    symbol. Also after `const`, where a
+    [declaration](./README.md#const-declarations)'s name is required and
+    what is there is not a word.
+  * `` `=` `` -- after the name in a declaration.
   * `a number` -- where a number is required: the count in `void * <N>` (in
     a program, where what follows the `*` can begin no expression), and
     the value of a `quant` (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`).
@@ -336,6 +339,17 @@ Each of these is located at the start of the offending token.
   bracket form's key (`it[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
+* ``Cannot declare `<name>` twice.`` -- A
+  [`const` declaration](./README.md#const-declarations) of a name which an
+  earlier statement of the same list declares. Located at the second
+  declaration's name.
+* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
+  name is `const`, `void`, or a keyword value. Located at the word.
+* ``Cannot use `const` except to begin a statement.`` -- The word `const`
+  anywhere an expression is read: inside an expression, where a declaration
+  cannot be; as a variable, which it cannot name; and where one expression
+  alone is wanted, as from the library's `Expression.parse()`. Located at
+  the word.
 * `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). `<prefix>` is as
@@ -458,9 +472,10 @@ is one of the texts in the catalog below. The one runtime error that arises
 outside any of the four, and so is reported without that context, is an
 unbound variable:
 
-* `Unbound variable: `<name>`.` -- A variable which the environment does not
-  bind. (`fvi` finds this before evaluating anything and reports it as a
-  usage error instead.)
+* `Unbound variable: `<name>`.` -- A variable with no binding in scope: no
+  [declaration](./README.md#const-declarations) of the name in a statement
+  before the one it is in, and none in the environment. (`fvi` finds this
+  before evaluating anything and reports it as a usage error instead.)
 
 An error in an expression of a [construction](./README.md#expressions) (at
 a value position, in a part, or in a spread entry), or in an
@@ -486,7 +501,11 @@ An error in an alternative of a
 In bracket form `[5]`: Index 5 out of range (length 1).`` An error in the
 first operand has no such context, being the error of that expression
 itself; and of several alternatives, the one the error is in is named, and
-no other. `<message>` is
+no other. An error in the expression of a
+[`const` declaration](./README.md#const-declarations) is named likewise, with
+`` `const` value `` as its `<part>` and the expression's source text: `const
+x = it[5]` against `[1]` reports ``In `const` value `it[5]`: In bracket form
+`[5]`: Index 5 out of range (length 1).`` `<message>` is
 the error in the expression, with its own `In <form>` or `In <part>` context
 if it has one, or one of the part entries in the catalog below. So
 `[it[5]]` against `[1]` reports `` In array element `it[5]`: In bracket
@@ -558,7 +577,8 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   argument`, `a call argument`, `a bracket key`; `an array element`, `a hole
   count`, `a record key`, `a record value`, `an instance tag`, `an instance
   payload`; `the operand of an array spread` (or of `a record spread`, `an
-  argument spread`); and, from the library's `evaluate()`, `a result`.
+  argument spread`); ``the value of a `const` ``; and, from the library's
+  `evaluate()`, `a result`.
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry.

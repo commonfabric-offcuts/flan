@@ -7,6 +7,7 @@ import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Access } from '#p/Access';
 import { Construction } from '#p/Construction';
+import { Declaration } from '#p/Declaration';
 import { LangValueParser } from '#p/LangValueParser';
 import { Part } from '#p/Part';
 import { Spread } from '#p/Spread';
@@ -238,8 +239,9 @@ export class Expression {
 
   /**
    * Parses the text of one expression. A line break in it is whitespace like
-   * any other, since only an expression list ends an expression at one (see
-   * {@link #parseList}).
+   * any other, since only a statement list ends an expression at one (see
+   * {@link #parseStatements}). A `const` declaration is a statement and not
+   * an expression, so its text is a syntax error here.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -258,30 +260,31 @@ export class Expression {
   }
 
   /**
-   * Parses expression-list text, per the manual's Flan page: one or more
-   * expressions, each ended by a `;` or by a line break outside every
-   * delimiter and comment, with a single `;` allowed at the end. Line breaks
-   * between expressions are whitespace. An empty list, or an empty element,
-   * is a syntax error.
+   * Parses statement-list text, per the manual's Flan page, into its
+   * statements: one or more, each an expression or a `const` declaration,
+   * each ended by a `;` or by a line break outside every delimiter and
+   * comment, with a single `;` allowed at the end. Line breaks between
+   * statements are whitespace. An empty list, an empty element, and a second
+   * declaration of a name are syntax errors. This is what `Program.parse()`
+   * is made of, and a `Program` is what evaluates the statements; the parser
+   * is this class's, since a statement's expression is read by it.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @returns {Array<Expression>} The parsed expressions, in order.
+   * @returns {Array<Expression|Declaration>} The parsed statements, in order.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
-   *   valid expression list.
+   *   valid statement list.
    */
-  static parseList(source, path = null) {
+  static parseStatements(source, path = null) {
     const parser = new Expression.#Parser(source, path);
     const result = [];
 
-    parser.skipToExpression();
+    parser.skipToStatement();
 
     for (;;) {
-      const { primary, accesses } = parser.parseExpression(true);
-
-      result.push(new Expression(primary, accesses));
+      result.push(parser.parseStatement());
 
       if (!parser.consumeSeparator()) {
         return result;
@@ -400,11 +403,42 @@ export class Expression {
    * construction, and those among arguments.
    */
   static #Parser = class Parser extends LangValueParser {
+    /**
+     * @type {Set<string>} The names declared so far by the statements of the
+     * list being parsed.
+     */
+    #declared = new Set();
+
     // @defaultConstructor
 
     //
     // Instance members
     //
+
+    /**
+     * Parses one statement of a list: a `const` declaration, if the statement
+     * begins with that word, and otherwise an expression, through the `;`,
+     * line break, or end of text that ends it, which is left unconsumed.
+     *
+     * @returns {Expression|Declaration} The statement.
+     */
+    parseStatement() {
+      this._prot_endAtLineBreaks();
+
+      // We read the statement's first token once, and hand an expression's
+      // `primary` on, so that telling a declaration from an expression
+      // costs an expression nothing.
+      const first = this._prot_next();
+
+      if ((first.kind === 'word') && (first.text === Declaration.KEYWORD)) {
+        return this.#parseDeclaration();
+      }
+
+      const { primary, accesses } =
+        this.parseExpression(true, null, false, this.#primaryFrom(first));
+
+      return new Expression(primary, accesses);
+    }
 
     /**
      * Parses one expression: through the end of the text; or, when in a
@@ -459,25 +493,25 @@ export class Expression {
     }
 
     /**
-     * Consumes what ends an expression in a list, a `;` or a line break, and
+     * Consumes what ends a statement in a list, a `;` or a line break, and
      * the whitespace and comments after it, telling whether another
-     * expression follows: `false` at the end of the text (with or without a
+     * statement follows: `false` at the end of the text (with or without a
      * trailing `;`), `true` when more text follows.
      *
-     * @returns {boolean} Whether another expression follows.
+     * @returns {boolean} Whether another statement follows.
      */
     consumeSeparator() {
       this._prot_consumePunctuation(';');
-      this.skipToExpression();
+      this.skipToStatement();
 
       return this._prot_peek().kind !== 'end';
     }
 
     /**
-     * Skips the whitespace and comments before an expression of a list, line
+     * Skips the whitespace and comments before a statement of a list, line
      * breaks included, which there end nothing.
      */
-    skipToExpression() {
+    skipToStatement() {
       this._prot_skipWhitespace();
     }
 
@@ -509,6 +543,52 @@ export class Expression {
         this.parseExpression(false, closer, true, givenPrimary);
 
       return new Expression(primary, accesses);
+    }
+
+    /**
+     * Parses the rest of a `const` declaration, after the word `const`: the
+     * name, an `=`, and the expression whose value the name is bound to,
+     * through what ends the statement, which is left unconsumed. The name is
+     * an identifier which the list has not declared already and which is not
+     * a reserved word. We keep the expression's source text for errors.
+     *
+     * @returns {Declaration} The declaration.
+     */
+    #parseDeclaration() {
+      this._prot_endAtLineBreaks();
+
+      const nameToken = this._prot_next();
+      const name      = nameToken.text;
+
+      if (nameToken.kind !== 'word') {
+        throw this._prot_mismatch(nameToken, 'an identifier');
+      } else if (Parser.#isReservedWord(name)) {
+        throw FabrivalSyntaxError.reservedName(name, nameToken.location);
+      } else if (!Parser.#isIdentifier(nameToken)) {
+        throw FabrivalSyntaxError.notIdentifier(name, nameToken.location);
+      } else if (this.#declared.has(name)) {
+        throw FabrivalSyntaxError.redeclaration(name, nameToken.location);
+      }
+
+      this._prot_endAtLineBreaks();
+      this._prot_expectPunctuation('=');
+
+      // We skip to the expression's first token, so that the text we keep
+      // for errors begins there, stopping at a line break as the tokenizer
+      // does before a token (see `#parseOperatorChain()`).
+      this._prot_endAtLineBreaks();
+      this._prot_tokenizer.atEnd();
+
+      const mark = this._prot_mark();
+
+      const { primary, accesses } = this.parseExpression(true);
+      const text = mark.textSince().trimEnd();
+
+      // The name is in scope from the statement after this one, so we note
+      // it only now.
+      this.#declared.add(name);
+
+      return new Declaration(name, text, new Expression(primary, accesses));
     }
 
     /**
@@ -712,6 +792,8 @@ export class Expression {
           if (prefix !== null) {
             throw FabrivalSyntaxError.formatPrefixInExpression(
               prefix, token.location);
+          } else if (token.text === Declaration.KEYWORD) {
+            throw FabrivalSyntaxError.constNotStatement(token.location);
           } else if (LangValueParser.RESERVED_WORDS.includes(token.text)) {
             break;
           } else if (!Parser.#isIdentifier(token)) {
@@ -904,6 +986,19 @@ export class Expression {
      */
     static #isIdentifier(token) {
       return token.isIdentifier || IdentifierUtil.isIdentifier(token.text);
+    }
+
+    /**
+     * Indicates whether a word is reserved, and so cannot be a variable's
+     * name: one the value syntax reserves, or the word which begins a
+     * declaration.
+     *
+     * @param {string} word The word.
+     * @returns {boolean} `true` iff it is reserved.
+     */
+    static #isReservedWord(word) {
+      return (word === Declaration.KEYWORD)
+        || LangValueParser.RESERVED_WORDS.includes(word);
     }
 
     /**

@@ -39,7 +39,15 @@ $ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
 ```
 
 A [`void` wrangler](../flan/README.md#the-void-wrangler) gives the name an
-alternative, as in the last of those.
+alternative, as in the last of those. With a
+[`const` declaration](../flan/README.md#const-declarations), an `iota` can be
+kept and used more than once:
+
+```
+$ fvi --no-read --write-format=compact 'const mine = iota()
+[mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
+[0,"(unnamed)",0]
+```
 
 An `iota` has no `.iota`: it is its own identity.
 

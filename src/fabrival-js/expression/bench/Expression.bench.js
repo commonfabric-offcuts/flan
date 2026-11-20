@@ -1,6 +1,6 @@
 /**
  * Benchmark cases for `Expression`, reading a document as a program: an
- * expression list, one expression per value, each ending with `;`, parsed
+ * statement list, one expression per value, each ending with `;`, parsed
  * and then evaluated in the empty environment. `lang-literal-read` writes
  * each value as its literal, which is parsed once into the value (the fast
  * path: evaluating it does nothing more); `lang-construction-read` writes
@@ -23,7 +23,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricRecord, FabricString
 } from '@this/data-model';
-import { Environment, Expression } from '@this/expression';
+import { Environment, Expression, Program } from '@this/expression';
 
 /**
  * Writes a value as compact FVAL1.
@@ -75,7 +75,16 @@ function constructionOf(value) {
 }
 
 /**
- * Parses an expression list and evaluates each expression.
+ * Parses a statement list whose statements are all expressions.
+ *
+ * @param {string} text The statement list.
+ * @returns {Array<Expression>} The expressions.
+ */
+const expressionsOf = (text) =>
+  /** @type {Array<Expression>} */ (Program.parse(text).statements);
+
+/**
+ * Parses a statement list and evaluates each expression.
  *
  * @param {string} text The text.
  * @returns {number} How many expressions were evaluated.
@@ -83,7 +92,7 @@ function constructionOf(value) {
 function readAll(text) {
   let count = 0;
 
-  for (const expression of Expression.parseList(text)) {
+  for (const expression of expressionsOf(text)) {
     expression.evaluate(Environment.EMPTY);
     count++;
   }
@@ -92,7 +101,7 @@ function readAll(text) {
 }
 
 /**
- * Writes an identifier-dense program: an expression list of 100
+ * Writes an identifier-dense program: a statement list of 100
  * expressions, each a variable followed by getter calls and method calls, every
  * name taken in turn from the given ones.
  *
@@ -203,7 +212,7 @@ export const CASES = Object.freeze([
     run:         (text, count) => {
       let result = 0;
       for (let i = 0; i < count; i++) {
-        result += Expression.parseList(text).length;
+        result += expressionsOf(text).length;
       }
       return result;
     }

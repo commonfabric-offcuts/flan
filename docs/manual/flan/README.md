@@ -44,8 +44,9 @@ chapter specifies them. The additions:
   expressions: `it["items"][it["n"]]`. FVAL1 has none of these; the
   methods are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
-  the value syntax reserves, is a variable: a reference to a binding, such as
-  `it` or `globals`. In FVAL1, such a word is a syntax error.
+  the value syntax reserves and the word `const`, is a variable: a reference
+  to a binding, such as `it` or `globals`. In FVAL1, such a word is a syntax
+  error.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The context running the evaluation decides what it binds,
   over the [standard global
@@ -108,12 +109,16 @@ chapter specifies them. The additions:
   produces if `a` [produces no value](#no-value): `iota().name ??
   "(unnamed)"`. It is Flan's one binary operator. In FVAL1, a `?` is a syntax
   error.
-* **Expression lists.** Several expressions, one per line or separated by
-  `;`, are evaluated in order, in one environment, each yielding its own
-  result: `it.type; it.length`. In a list, a line break outside every
-  delimiter and comment ends an expression, as the
-  [expression lists](#expression-lists) section describes; everywhere else,
+* **Statement lists.** Several statements, one per line or separated by
+  `;`, are evaluated in order: `it.type; it.length`. A statement is an
+  expression, which yields its own result, or a declaration. In a list, a
+  line break outside every delimiter and comment ends a statement, as the
+  [statement lists](#statement-lists) section describes; everywhere else,
   it is whitespace, as in FVAL1.
+* **Declarations.** `const <name> = <expression>` is a statement which binds
+  a name to a value for the statements after it, as the
+  [`const` declarations](#const-declarations) section describes: `const n =
+  it.length; [n, n]`. The word `const` is reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -256,7 +261,9 @@ Flan is designed around a small **core syntax** which is as free of
 operators as can be managed: a variable, a literal, or a parenthesized
 expression, and the method call `.name(arguments)` applied to an expression,
 where `name` is an identifier or a string and each argument is an expression
-or an argument spread.
+or an argument spread. (This section is about expressions. A
+[`const` declaration](#const-declarations) is a statement, and no form of
+expression is defined by it or defines it.)
 A construction is core syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
@@ -340,7 +347,7 @@ receiver.
   an object; calling anything else is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
   `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In an
-  [expression list](#expression-lists), a `(` at the start of a line begins a
+  [statement list](#statement-lists), a `(` at the start of a line begins a
   new expression, as anything at the start of a line does, so a call's `(`
   is on the line of what it calls.
 * In a method call and in a getter call, the `name` after the `.` is an
@@ -402,15 +409,17 @@ $ fvi --no-read 'iota().name ?? [1][5]'
 fvi: In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
 ```
 
-### Expression lists
+### Statement lists
 
-An `expressionList` is one or more expressions, each ended by a line break or
-by a `;`; it is what a context that evaluates several expressions in one
-environment (such as `fvi`'s command line) accepts, and its expressions are
-evaluated in order.
+A `statementList` is one or more **statements**, each ended by a line break
+or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
+command line) accepts, and its statements are evaluated in order. A statement
+is an expression or a [`const` declaration](#const-declarations). The rules
+of this section are the same for both; they are stated for an expression, and
+a declaration ends where its expression does.
 
 Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
-inside a comment or a string ends the expression, and stands for a `;`. Nothing else is
+inside a comment or a string ends the statement, and stands for a `;`. Nothing else is
 considered: not what comes before the line break, and not what comes after it.
 Inside a delimiter, and inside a comment, a line break is whitespace, as it is
 everywhere else in Flan, and inside a string it is part of the string's token. To continue an expression across lines, put it in
@@ -429,6 +438,9 @@ parentheses. So:
 * A line that begins with `??` does not continue the expression before it,
   which has ended: the `??` is a syntax error, as it is at the start of any
   expression. `(it ??` and then `0)` on the next line is one expression.
+* A declaration is incomplete at a line break in the same way: `const n` at
+  the end of a line has no `=`, and `const n =` no expression. `const n = (`
+  and then `it.length)` on the next line is one declaration.
 * Inside a delimiter, which takes in a parenthesized expression, a part, a
   bracket form's key, a method call's or a call's arguments, a form's payload,
   and every array
@@ -441,15 +453,15 @@ parentheses. So:
   break](../formats/fval1/README.md#tokens-whitespace-and-comments): `\n`,
   `\r`, or `\r\n`.
 
-A `;` ends the expression before it, so that expressions can share a line, and
-a single `;` may end the list. Line breaks between expressions (before the
-first, after a `;`, and after the line break that ended an expression) are
-whitespace, as are blank lines and comments. A `;` must follow an expression
+A `;` ends the statement before it, so that statements can share a line, and
+a single `;` may end the list. Line breaks between statements (before the
+first, after a `;`, and after the line break that ended a statement) are
+whitespace, as are blank lines and comments. A `;` must follow a statement
 on its line: an empty list, and an empty element (`;;`, a leading `;`, or a
-`;` that begins a line after an expression a line break ended, which is `;;`
+`;` that begins a line after a statement a line break ended, which is `;;`
 by the rule above), are syntax errors.
 
-Write a line break between expressions, and `;` only between expressions that
+Write a line break between statements, and `;` only between statements that
 share a line.
 
 ```
@@ -465,6 +477,76 @@ it["a"]; it["b"]
   "c"
 ]
 @int
+```
+
+### `const` declarations
+
+A **`const` declaration** is a statement, not an expression: the word
+`const`, a name, an `=`, and an expression.
+
+```
+const <name> = <expression>
+```
+
+It evaluates the expression and binds the name to its value, and it yields no
+result of its own. It stands only where a statement does, in a statement
+list: `const` inside an expression (in parentheses, in an array, among
+arguments, and so on) is a syntax error, and so is a declaration given where
+one expression is wanted.
+
+* **The name** is an identifier (not a string), and not a reserved word:
+  `const`, `void`, and the keyword values (`true`, `false`, `null`,
+  `undefined`, `infinity`, `nan`) name no variable.
+* **The expression** is any expression, to the end of the statement: in
+  `const x = a ?? b`, the name is bound to what the whole `void` wrangler
+  produces. It must produce a value: one which
+  [produces no value](#no-value) is a runtime error.
+* **Scope.** The name is in scope in the statements after the declaration,
+  through the end of the list, and nowhere else. It is not in scope in the
+  declaration's own expression, nor in the statements before it: a variable
+  of that name there refers to whatever binding is in scope there, and with
+  none it is an unbound variable.
+* **One declaration of a name per list.** A second declaration of a name in
+  the same list is a syntax error.
+* **Shadowing.** A declaration may give a name which the environment already
+  binds, such as `it` or `iota`. From the next statement on, the name refers
+  to the declaration's value; the declaration's own expression still sees the
+  environment's binding, so `const it = it["a"]` narrows `it` for the rest
+  of the list.
+
+Flan's scoping is **lexical**: a variable refers to the binding which is in
+scope at the place in the text where the variable is written, which is the
+nearest declaration of its name before the statement it is in, or else the
+environment's binding of the name. Which binding that is depends only on
+where the name is written.
+
+A value of any type can be bound, an object included:
+
+```
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length; [n, n]
+const make = iota
+const first = make(); const second = make()
+[first.sequence, second.sequence]
+const shown = first.name ?? "(unnamed)"; shown'
+[3,3]
+[0,1]
+"(unnamed)"
+
+$ fvi --write-format=compact 'const it = it["a"]; it; it.length' <<<'{ a: [1, 2] }'
+[1,2]
+2
+
+$ fvi --no-read 'x; const x = 1'
+fvi: Unbound variable: `x`.
+Try `fvi --help`.
+
+$ fvi --no-read 'const x = 1; const x = 2'
+fvi: Invalid expression: 1:20: Cannot declare `x` twice.
+Try `fvi --help`.
+
+$ fvi --no-read '[const x = 1]'
+fvi: Invalid expression: 1:2: Cannot use `const` except to begin a statement.
+Try `fvi --help`.
 ```
 
 ### Examples
@@ -641,8 +723,13 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   [universal methods](../data-model/README.md#universal-methods). A method
   may take optional arguments after its required ones, as a stream's
   `printValue` does; its page says so.
-* In an expression list, the expressions are evaluated in order, each in the
-  same environment, and each yields its own result, or none.
+* In a statement list, the statements are evaluated in order, each once. An
+  expression is evaluated in the list's environment as it then stands, and
+  yields its own result, or none. A
+  [`const` declaration](#const-declarations) evaluates its expression in that
+  environment, and the statements after it are evaluated in an environment
+  which is that one with the declaration's name bound to the value, in place
+  of any binding the name had. A declaration yields no result.
 
 ### No value
 
@@ -718,8 +805,10 @@ An error anywhere in an expression (in a variable, in any expression or
 spread entry of a construction, in any getter call, method call, bracket
 form, or call, or in an operand of a `void` wrangler which is evaluated) is
 an error for the whole expression; nothing after it is evaluated.
-In an expression list, evaluation stops at the failing expression: the
-results of the expressions before it stand, and none after it is evaluated.
+In a statement list, evaluation stops at the failing statement: the
+results of the statements before it stand, and none after it is evaluated.
+An error in a declaration's expression names the declaration's value, as
+``In `const` value `<text>`: ...``.
 The exact text of every runtime error is specified in the
 [errors](./errors.md#runtime-errors) page.
 
@@ -741,7 +830,9 @@ parenthesized expression; `property` also takes `"void"` as its value, a
 parentheses.
 
 ```
-expressionList ::= expression (";" expression)* ";"?
+statementList  ::= statement (";" statement)* ";"?
+statement      ::= declaration | expression
+declaration    ::= "const" identifier "=" expression
 expression     ::= operand | operand "??" expression
 operand        ::= primary
                  | operand "." name
@@ -780,9 +871,11 @@ of the `element` and `property` above. As in FVAL1, an instance's tag, a
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.
 
-In an `expressionList`, a line break outside every unclosed delimiter and
-every comment ends the expression it follows and stands for a `;` (see
-[expression lists](#expression-lists)); every other line break is whitespace.
+In a `statementList`, a line break outside every unclosed delimiter and
+every comment ends the statement it follows and stands for a `;` (see
+[statement lists](#statement-lists)); every other line break is whitespace.
+A `variable` is not the word `const`, nor a word the value syntax reserves,
+and neither is a `declaration`'s `identifier`.
 
 ## References
 

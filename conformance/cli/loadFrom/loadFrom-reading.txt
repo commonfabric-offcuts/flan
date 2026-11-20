@@ -1,5 +1,5 @@
 #
-# `--load-from=<path>`: the program (the expression list) comes from a file,
+# `--load-from=<path>`: the program (the statement list) comes from a file,
 # so no argument is taken as the expressions, and every non-option argument is
 # one of `globals.args`.
 #
