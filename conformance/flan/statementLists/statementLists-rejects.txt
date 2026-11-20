@@ -120,7 +120,7 @@ it
 $ fvi --load-from=closeParen.flan < value.fval
 --
 stderr:
-fvi: closeParen.flan:2:1: Unexpected token `)`; expected an expression.
+fvi: closeParen.flan:2:1: Unmatched `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -137,7 +137,7 @@ it.size it.type
 $ fvi --load-from=sameLine.flan < value.fval
 --
 stderr:
-fvi: sameLine.flan:1:9: Unexpected token `it`; expected `;` or a line break.
+fvi: sameLine.flan:1:9: Unexpected token `it`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -149,7 +149,7 @@ it.size /* c */ it.type
 $ fvi --load-from=blockComment.flan < value.fval
 --
 stderr:
-fvi: blockComment.flan:1:17: Unexpected token `it`; expected `;` or a line break.
+fvi: blockComment.flan:1:17: Unexpected token `it`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2

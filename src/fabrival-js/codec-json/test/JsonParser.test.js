@@ -120,6 +120,10 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${''}                     | ${'1:1: Expected a value; found none.'}
     ${'   '}                  | ${'1:4: Expected a value; found none.'}
     ${'1 2'}                  | ${'1:3: Unexpected token `2` after the value.'}
+    ${']'}                    | ${'1:1: Unmatched `]`.'}
+    ${'1 }'}                  | ${'1:3: Unmatched `}`.'}
+    ${'[1]]'}                 | ${'1:4: Unmatched `]`.'}
+    ${'[1}'}                  | ${'1:3: Unexpected token `}`; expected `,` or `]`.'}
     ${'[1,]'}                 | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[1 2]'}                | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${'{"a":1,}'}             | ${'1:8: Unexpected token `}`; expected a string key.'}

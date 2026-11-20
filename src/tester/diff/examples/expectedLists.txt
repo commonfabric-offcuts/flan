@@ -1,10 +1,11 @@
 #
 # Expected differences for syntax messages which no longer list the tokens
-# the grammar would take next: after an expression, a message names only the
-# ways its place ends (`;` or a line break; the delimiter's closer, with `,`
-# where one separates), a closing delimiter with nothing open is "Unmatched",
-# a token after the one value wanted is "after the value", and where an
-# expression must begin the message says "an expression". Run against the
+# the grammar would take next: after a statement, a message names an
+# expression operator or the end of the statement; after an expression inside
+# a delimiter, the delimiter's closer, with `,` where one separates; a closing
+# delimiter with nothing open is "Unmatched"; a token after the one value
+# wanted is "after the value"; and where an expression must begin the message
+# says "an expression". Run against the
 # build before the change, on the suite of either tree:
 #
 #   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
@@ -12,17 +13,31 @@
 #     --expect=src/tester/diff/examples/expectedLists.txt
 #
 # Nothing else differs: every run is identical once these rules have
-# rewritten the baseline's messages. The rules apply in order, so the one for
-# a closing delimiter comes before the one for the end of a statement, whose
-# text it would otherwise leave half rewritten. Only a program provokes these
-# messages, so the programs beside this file are what use the rules; the
-# `after-value` rule is for a reader told to take exactly one value, which
-# no mode of the comparison does, so it is reported unused.
+# rewritten the baseline's messages. The rules apply in order, so the ones for
+# a closing delimiter come before the ones for the end of a statement and for
+# the start of an expression, whose texts they would otherwise leave half
+# rewritten. Only a program provokes these messages, so the programs beside
+# this file are what use the rules; the `after-value` rule is for a reader
+# told to take exactly one value, which no mode of the comparison does, so it
+# is reported unused.
 #
+# One difference is beyond a rule, which sees only the baseline's message: a
+# closing delimiter where an expression or a value would begin, or after the
+# one value, is "Unmatched" only outside every delimiter, in a program and in
+# FVAL1, JSON, JSONC, and FVJ1 alike, and inside one the message is as it was
+# (`()` still expects an expression, and `[1,]` a value). So that one is a
+# block, which rewrites the baseline's message only where the tree's is
+# "Unmatched"; it is first, ahead of the rules whose texts it reads. The
+# suite's malformed texts are what use it for the readers.
+#
+
+expect unmatched-outside-every-delimiter
+  tree stderr: /Unmatched `[)\]}]`\./
+  rewrite: s/Unexpected token `([)\]}])`; expected (a value|a variable or a literal|end of input after the value)\./Unmatched `$1`./
 
 after-value: s/(Unexpected token `.*`); expected end of input after the value\./$1 after the value./g
 an-expression: s/a variable or a literal/an expression/g
 unmatched: s/Unexpected token `([)\]}])`; expected `\[`, `\.`, `\(`, `\?\?`, `;`, a line break, or end of expression\./Unmatched `$1`./g
-statement-end: s/`\[`, `\.`, `\(`, `\?\?`, `;`, a line break, or end of expression/`;` or a line break/g
+statement-end: s/`\[`, `\.`, `\(`, `\?\?`, `;`, a line break, or end of expression/an expression operator or end of statement/g
 comma-or-closer: s/`\[`, `\.`, `\(`, `\?\?`, `,`, or (`[)\]}]`)/`,` or $1/g
 closer: s/`\[`, `\.`, `\(`, `\?\?`, or (`[)\]}]`)/$1/g

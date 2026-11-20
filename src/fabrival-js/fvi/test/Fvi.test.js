@@ -374,7 +374,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           'read 14', '1: [1]\n[2]\n',
-          '2: fvi: in.txt:3:1: Unexpected token `]`; expected a value.\n'
+          '2: fvi: in.txt:3:1: Unmatched `]`.\n'
         ]
       });
 
@@ -1928,7 +1928,7 @@ describe('--write-to and --append-to', () => {
     expect(result.events.filter((e) => !e.startsWith('read'))).toStrictEqual([
       'open out write',
       'out: [1]\n',
-      '2: fvi: in:1:5: Unexpected token `]`; expected a value.\n',
+      '2: fvi: in:1:5: Unmatched `]`.\n',
       'close out'
     ]);
   });

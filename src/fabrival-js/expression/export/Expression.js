@@ -435,7 +435,8 @@ export class Expression {
       }
 
       const { primary, accesses } =
-        this.parseExpression(true, null, false, this.#primaryFrom(first));
+        this.parseExpression(true, null, false,
+          this.#primaryFrom(first, null));
 
       return new Expression(primary, accesses);
     }
@@ -622,7 +623,7 @@ export class Expression {
         this._prot_endAtLineBreaks();
       }
 
-      const primary  = givenPrimary ?? this.#parsePrimary();
+      const primary  = givenPrimary ?? this.#parsePrimary(closer);
       const accesses = [];
 
       for (;;) {
@@ -770,11 +771,13 @@ export class Expression {
      * which is a construction if it has expressions inside it. A
      * format prefix is not allowed on a literal here.
      *
+     * @param {?string} closer What closing delimiter ends the expression, as
+     *   {@link #parseExpression} takes it.
      * @returns {Variable|BaseFabricValue|Construction|Expression} The
      *   `primary`.
      */
-    #parsePrimary() {
-      return this.#primaryFrom(this._prot_next());
+    #parsePrimary(closer) {
+      return this.#primaryFrom(this._prot_next(), closer);
     }
 
     /**
@@ -806,10 +809,14 @@ export class Expression {
      * as {@link #parsePrimary} does.
      *
      * @param {Token} token The first token.
+     * @param {?string} closer What closing delimiter ends the expression, as
+     *   {@link #parseExpression} takes it. It is used for errors only: a
+     *   closing delimiter where the expression would begin is unmatched if
+     *   the expression is inside no delimiter.
      * @returns {Variable|BaseFabricValue|Construction|Expression} The
      *   `primary`.
      */
-    #primaryFrom(token) {
+    #primaryFrom(token, closer) {
       const what = 'an expression';
 
       switch (token.kind) {
@@ -844,7 +851,10 @@ export class Expression {
               && this._prot_wordFormAhead(Variable.FORM_WORD)) {
             return this.#parseVariableFormRest();
           } else if (!Parser.#VALUE_OPENERS.includes(token.text)) {
-            throw this._prot_mismatch(token, what);
+            throw ((closer === null) && token.isCloser())
+              ? FabrivalSyntaxError.unmatchedCloser(
+                token.text, token.location)
+              : this._prot_mismatch(token, what);
           }
 
           break;
@@ -901,7 +911,7 @@ export class Expression {
         return this._prot_next().isPunctuation(closer);
       }
 
-      const primary = this.#primaryFrom(token);
+      const primary = this.#primaryFrom(token, closer);
 
       if ((primary instanceof BaseFabricValue)
           || (primary instanceof Construction)) {
@@ -992,12 +1002,6 @@ export class Expression {
     static #BINARY_OPERATORS = Object.freeze([VoidWrangler.OPERATOR]);
 
     /**
-     * @type {ReadonlyArray<string>} The punctuation tokens that close a
-     * delimiter.
-     */
-    static #CLOSERS = Object.freeze([')', ']', '}']);
-
-    /**
      * @type {ReadonlyArray<string>} The punctuation tokens that open a
      * value.
      */
@@ -1048,8 +1052,8 @@ export class Expression {
      * which could have gone on with it: a closing delimiter with nothing
      * open; a token inside a delimiter, where the delimiter's own ways to go
      * on are a short closed choice; a token after a statement of a list,
-     * which a `;` or a line break must end first; and a token after the one
-     * expression which was wanted.
+     * where an expression operator or the end of the statement is all that
+     * could follow; and a token after the one expression which was wanted.
      *
      * @param {Token} token The token.
      * @param {boolean} inList Whether the expression is one of a list.
@@ -1064,12 +1068,11 @@ export class Expression {
       if (closer !== null) {
         return FabrivalSyntaxError.unexpectedToken(
           text, Parser.#expressionEnds(closer, commaEnds), location);
-      } else if (Parser.#CLOSERS.includes(text)
-          && (token.kind === 'punctuation')) {
+      } else if (token.isCloser()) {
         return FabrivalSyntaxError.unmatchedCloser(text, location);
       } else if (inList) {
         return FabrivalSyntaxError.unexpectedToken(
-          text, '`;` or a line break', location);
+          text, 'an expression operator or end of statement', location);
       } else {
         return FabrivalSyntaxError.unexpectedTokenAfter(
           text, 'the expression', location);

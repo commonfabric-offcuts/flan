@@ -300,8 +300,9 @@ are those of the
 
 ### Core syntax and transformations
 
-Flan is designed around a small **core syntax** which is as free of
-operators as can be managed: a variable, a literal, or a parenthesized
+Flan is designed around a small **core syntax** which has as few
+[operators](#getter-calls-method-calls-bracket-forms-and-calls) as can be
+managed: a variable, a literal, or a parenthesized
 expression, and the method call `.name(arguments)` applied to an expression,
 where `name` is an identifier or a string and each argument is an expression
 or an argument spread. (This section is about expressions. A
@@ -329,10 +330,12 @@ gives:
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
   `op ()` with the same arguments.
 
-The bracket form and the call are the **operator forms**. The method of an
-operator form is named `op`, one space, and the operator, which is how such
-methods are named and not a rule that derives a name from a form: the name of
-each operator form's method is the one stated here.
+The bracket form and the call are the **operator forms**: the forms whose
+method is named for the form's operator, where a getter call's and a method
+call's is named by the name written after the `.`. The method of an
+operator form is named `op`, one space, and the operator with nothing inside
+it, which is how such methods are named and not a rule that derives a name
+from a form: the name of each operator form's method is the one stated here.
 
 A form means what its core form means, and the core form may always be
 written out instead: `it.length` and `it."get length"()` are the same
@@ -352,7 +355,12 @@ error is the core form's.
 ### Getter calls, method calls, bracket forms, and calls
 
 Each of these four forms follows an expression and applies to its value, the
-receiver.
+receiver. What each is written with is an operator: the `.` of a method call
+or a getter call is the **method call operator**, the `[...]` of a bracket
+form is the **compound-value access operator**, and the `(...)` of a call is
+the **call operator**. These three and the binary operator `??` (see
+[the `void` wrangler](#the-void-wrangler)) are the **expression operators**:
+an expression operator is what may follow an expression to go on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument

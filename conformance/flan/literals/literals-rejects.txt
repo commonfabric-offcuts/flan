@@ -83,7 +83,7 @@ exit 2
 $ fvi '1 2' < null.fval
 --
 stderr:
-fvi: program:1:3: Unexpected token `2`; expected `;` or a line break.
+fvi: program:1:3: Unexpected token `2`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2

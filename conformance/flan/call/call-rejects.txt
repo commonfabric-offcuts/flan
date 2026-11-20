@@ -90,7 +90,7 @@ exit 2
 $ fvi 'it()it' < null.fval
 --
 stderr:
-fvi: program:1:5: Unexpected token `it`; expected `;` or a line break.
+fvi: program:1:5: Unexpected token `it`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2

@@ -173,12 +173,14 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` an expression `` -- at the start of an expression, when the
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
-    such as `;` or `)`).
-  * `` `;` or a line break `` -- after a statement of a
+    such as `;`, or the `)` of `()`).
+  * `an expression operator or end of statement` -- after a statement of a
     [statement list](./README.md#statement-lists), when what follows neither
-    goes on with its expression nor ends the statement: two statements with
-    nothing between them (`1 2`), a `,` between them, a stray `=`. Always
-    the `Unexpected token` form.
+    goes on with its expression, as an
+    [expression operator](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
+    does (`.`, `[`, `(`, or `??`), nor ends the statement, as a `;` or a line
+    break does: two statements with nothing between them (`1 2`), a `,`
+    between them, a stray `=`. Always the `Unexpected token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
     follows neither goes on with the expression nor is one of those: `` `)` ``
@@ -225,14 +227,21 @@ between the backticks instead, so a string shows with its double quotes, as in
     anything else follows the opening run on its line. Always the `Expected`
     form, located just past the run.
 * `Unexpected token `<token>` after the value.` -- A token after the one
-  value, where exactly one value is required. Located at the start of the
-  token.
+  value, where exactly one value is required, in FVAL1, JSON, JSONC, and
+  FVJ1 alike. Located at the start of the token. (A closing delimiter there
+  is `Unmatched`, below.)
 * `Unexpected token `<token>` after the expression.` -- The same, after the
   one expression, where a single expression is required and not a statement
   list (in the library; `fvi` takes a statement list).
-* `Unmatched `<closer>`.` -- A `)`, `]`, or `}` after a statement of a
-  statement list, where nothing which it could close is open. Located at the
-  closer.
+* `Unmatched `<closer>`.` -- A `)`, `]`, or `}` outside every delimiter,
+  where nothing is open for it to close: where a statement, an expression, or
+  a value would begin (`)`, `1 ?? ]`), or after a complete one (`1 )`,
+  `[1]]`, `{ a: 1 }}`). It is the same in a program and in FVAL1, JSON,
+  JSONC, and FVJ1 (where `)` is not a token of JSON, and is an
+  `Unexpected character`). Located at the closer. Inside a delimiter, a
+  closer which is not that delimiter's is reported by what is required where
+  it is: `(1]` is ``Unexpected token `]`; expected `)`.``, and `[1, )` is
+  ``Unexpected token `)`; expected a value.``
 * `Expected a value; found none.` -- When exactly one value is required and the
   text holds only whitespace and comments. Located at the end of the text.
 * `Unterminated string.` -- A single-line string with no closing `"` on its

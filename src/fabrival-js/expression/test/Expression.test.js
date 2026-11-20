@@ -111,7 +111,7 @@ describe('a statement list (`Program.parse()`)', () => {
     expect(() => expressionsOf('value.type; value['))
       .toThrow('1:19: Expected an expression.');
     expect(() => expressionsOf('value value'))
-      .toThrow('1:7: Unexpected token `value`; expected `;` or a line break.');
+      .toThrow('1:7: Unexpected token `value`; expected an expression operator or end of statement.');
   });
 
   test('`parse()` takes exactly one expression', () => {
@@ -195,7 +195,7 @@ describe('line breaks in a statement list', () => {
     ${'#T@1\n(1)'}            | ${'1:5: Expected `(`, `[`, or `{`.'}
     ${'#(@T@1)\n(1)'}         | ${'1:8: Expected `(`, `[`, or `{`.'}
     ${'#0x\n[00]'}            | ${'1:4: Expected `[`.'}
-    ${'value\n)'}             | ${'2:1: Unexpected token `)`; expected an expression.'}
+    ${'value\n)'}             | ${'2:1: Unmatched `)`.'}
     ${'...value'}             | ${'1:1: Unexpected token `...`; expected an expression.'}
     ${'value\n...value'}      | ${'2:1: Unexpected token `...`; expected an expression.'}
   `('an expression incomplete at a line break is an error there: $text', ({ text, message }) => {
@@ -216,8 +216,8 @@ describe('line breaks in a statement list', () => {
 
   test.each`
     text                         | message
-    ${'value value'}             | ${'1:7: Unexpected token `value`; expected `;` or a line break.'}
-    ${'value /* c */ value'}     | ${'1:15: Unexpected token `value`; expected `;` or a line break.'}
+    ${'value value'}             | ${'1:7: Unexpected token `value`; expected an expression operator or end of statement.'}
+    ${'value /* c */ value'}     | ${'1:15: Unexpected token `value`; expected an expression operator or end of statement.'}
     ${'(value\nvalue)'}          | ${'2:1: Unexpected token `value`; expected `)`.'}
     ${'value.f(value\nvalue)'}   | ${'2:1: Unexpected token `value`; expected `,` or `)`.'}
     ${'value[value\nvalue]'}     | ${'2:1: Unexpected token `value`; expected `]`.'}
@@ -313,6 +313,9 @@ describe('literals', () => {
     ${'{ a: 1 }}'} | ${'1:9: Unmatched `}`.'}
     ${'(1]'}      | ${'1:3: Unexpected token `]`; expected `)`.'}
     ${'[1)'}      | ${'1:3: Unexpected token `)`; expected `,` or `]`.'}
+    ${')'}        | ${'1:1: Unmatched `)`.'}
+    ${'1 ?? ]'}   | ${'1:6: Unmatched `]`.'}
+    ${'[1, )'}    | ${'1:5: Unexpected token `)`; expected a value.'}
   `('throws a syntax error for $text: $message', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
     expect(() => Expression.parse(text)).toThrow(message);

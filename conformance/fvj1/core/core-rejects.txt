@@ -533,3 +533,30 @@ stderr:
 fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
 --
 exit 1
+
+#
+# A closing bracket or brace with nothing open is unmatched, where the value
+# would begin and after the one value.
+#
+
+unmatched-1.fvj1:
+fvj1:]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < unmatched-1.fvj1
+--
+stderr:
+fvi: stdin:1:6: Unmatched `]`.
+--
+exit 1
+
+unmatched-2.fvj1:
+fvj1:{"a":1}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < unmatched-2.fvj1
+--
+stderr:
+fvi: stdin:1:13: Unmatched `}`.
+--
+exit 1

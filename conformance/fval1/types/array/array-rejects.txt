@@ -53,7 +53,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:2: Unexpected token `]` after the value.
+fvi: stdin:1:2: Unmatched `]`.
 --
 exit 1
 

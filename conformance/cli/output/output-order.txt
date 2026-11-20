@@ -10,7 +10,7 @@
 $ printf '[1]\n[2]\n]\n[3]\n' | fvi --write-format=compact 2>&1
 [1]
 [2]
-fvi: stdin:3:1: Unexpected token `]`; expected a value.
+fvi: stdin:3:1: Unmatched `]`.
 --
 exit 1
 

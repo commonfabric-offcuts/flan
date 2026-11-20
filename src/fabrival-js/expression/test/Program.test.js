@@ -193,9 +193,9 @@ describe('Program', () => {
     ${'1 ?? const a = 1'}             | ${'1:6: Cannot use `const` except to begin a statement.'}
     ${'const'}                        | ${'1:6: Expected an identifier.'}
     ${'x; const'}                     | ${'1:9: Expected an identifier.'}
-    ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected `;` or a line break.'}
-    ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected `;` or a line break.'}
-    ${'1 == 2'}                       | ${'1:3: Unexpected token `=`; expected `;` or a line break.'}
+    ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected an expression operator or end of statement.'}
+    ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
+    ${'1 == 2'}                       | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
     ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => Program.parse(text)).toThrow(message);

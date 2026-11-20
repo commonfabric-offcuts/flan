@@ -23,6 +23,21 @@ describe('Token', () => {
     expect(ValueTokenizer.PUNCTUATION).toContain('#');
   });
 
+  test.each`
+    kind             | text    | expected
+    ${'punctuation'} | ${')'}  | ${true}
+    ${'punctuation'} | ${']'}  | ${true}
+    ${'punctuation'} | ${'}'}  | ${true}
+    ${'punctuation'} | ${'('}  | ${false}
+    ${'punctuation'} | ${','}  | ${false}
+    ${'string'}      | ${']'}  | ${false}
+    ${'end'}         | ${''}   | ${false}
+  `('isCloser() is $expected for a $kind token `$text`', ({ kind, text, expected }) => {
+    const token = new Token(kind, text, null, 0, new CharStream(text));
+
+    expect(token.isCloser()).toBe(expected);
+  });
+
   test('is as-if frozen: getters only, with a frozen location', () => {
     const token = new ValueTokenizer(new CharStream('1')).next();
 

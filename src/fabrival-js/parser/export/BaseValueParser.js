@@ -347,7 +347,11 @@ export class BaseValueParser extends BaseParser {
   /**
    * Parses one value whose first token has been read, consuming the rest of
    * its tokens. This is {@link #parseValue} for a subclass which has already
-   * read the first token to decide what it is looking at.
+   * read the first token to decide what it is looking at. Like
+   * {@link #parseValue}, it takes the value to be outside every delimiter:
+   * a first token which is a closing delimiter is reported as unmatched. A
+   * subclass which reads a value inside a delimiter of its own reports a
+   * closing delimiter there itself.
    *
    * @param {object} token The first token.
    * @returns {BaseFabricValue|object} The value, or the construction.
@@ -501,6 +505,12 @@ export class BaseValueParser extends BaseParser {
       }
 
       return parsed;
+    }
+
+    if ((stack.length === 0) && (position === null) && token.isCloser()) {
+      // A closing delimiter where a value would begin, outside every
+      // container and every value position: nothing is open.
+      throw FabrivalSyntaxError.unmatchedCloser(token.text, token.location);
     }
 
     throw this._prot_mismatch(token, 'a value');

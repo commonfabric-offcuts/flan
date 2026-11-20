@@ -131,6 +131,20 @@ export class Token {
     return (this.#kind === 'punctuation') && (this.#text === text);
   }
 
+  /**
+   * Indicates whether this is a closing delimiter: the punctuation `)`, `]`,
+   * or `}`. This is for error reporting, which words a closing delimiter with
+   * nothing open as its own mistake.
+   *
+   * @returns {boolean} `true` iff so.
+   */
+  isCloser() {
+    const text = this.#text;
+
+    return (this.#kind === 'punctuation')
+      && ((text === ')') || (text === ']') || (text === '}'));
+  }
+
   static {
     Object.freeze(this);
   }

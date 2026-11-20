@@ -98,6 +98,11 @@ export class JsonReader {
       return this.#beginObject(token);
     }
 
+    if ((this.#stack.length === 0) && token.isCloser()) {
+      // A closing delimiter where a value would begin, with nothing open.
+      throw FabrivalSyntaxError.unmatchedCloser(token.text, token.location);
+    }
+
     throw this.#mismatch(token, 'a value');
   }
 

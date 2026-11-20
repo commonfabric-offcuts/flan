@@ -304,6 +304,12 @@ describe('parseOne()', () => {
     ${'#0x [01 #]'}             | ${'1:9: Unexpected token `#`; expected hex digits or `]`.'}
     ${'[1,]'}                   | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
+    ${')'}                      | ${'1:1: Unmatched `)`.'}
+    ${'1 ]'}                    | ${'1:3: Unmatched `]`.'}
+    ${'[1]]'}                   | ${'1:4: Unmatched `]`.'}
+    ${'{ a: 1 }}'}              | ${'1:9: Unmatched `}`.'}
+    ${'[1)'}                    | ${'1:3: Unexpected token `)`; expected `,` or `]`.'}
+    ${'[1, )'}                  | ${'1:5: Unexpected token `)`; expected a value.'}
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
     ${'{a@0: 1}'}               | ${'1:2: Invalid record key: `a@0`.'}
     ${'#1abc(1)'}               | ${'1:2: Invalid tag: `1abc`.'}
