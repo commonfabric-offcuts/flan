@@ -543,7 +543,7 @@ true
 [true,false]
 
 $ fvi --no-read '1 :==: 2 :==: false'
-fvi: program:1:10: Cannot chain `:==:` with `:==:` without parentheses.
+fvi: program:1:10: Cannot chain comparison operators.
 Try `fvi --help`.
 
 $ fvi --no-read 'iota().name ?? 1 :==: 1'

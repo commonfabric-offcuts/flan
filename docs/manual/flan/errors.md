@@ -369,11 +369,11 @@ Each of these is located at the start of the offending token.
   [comparison operator](./README.md#comparison-operators), in either order
   (`a ?? b :==: c`, `a :==: b ?? c`). The operators are named in the order
   written. Located at the second.
-* ``Cannot chain `<operator>` with `<operator>` without parentheses.`` -- A
-  second [comparison operator](./README.md#comparison-operators) after the
-  two operands of a first (`a :==: b :==: c`, `a :==: b :!=: c`): a
-  comparison has two operands, and one which is itself a comparison is
-  written in parentheses. Located at the second operator.
+* `Cannot chain comparison operators.` -- A second
+  [comparison operator](./README.md#comparison-operators) after the two
+  operands of a first (`a :==: b :==: c`, `a :==: b :!=: c`): a comparison
+  has two operands, and one which is itself a comparison is written in
+  parentheses. Located at the second operator.
 * ``Cannot declare `<name>` twice.`` -- A
   [`const` declaration](./README.md#const-declarations) of a name which an
   earlier statement of the same list declares. Located at the second

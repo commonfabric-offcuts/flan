@@ -767,8 +767,7 @@ export class Expression {
         const { location } = this._prot_next();
 
         throw Parser.#sameCluster(operator, second.operator)
-          ? FabrivalSyntaxError.chainedOperators(
-            operator, second.operator, location)
+          ? FabrivalSyntaxError.chainedComparisons(location)
           : FabrivalSyntaxError.mixedOperators(
             operator, second.operator, location);
       }

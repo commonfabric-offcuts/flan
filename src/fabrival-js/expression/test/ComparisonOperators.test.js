@@ -112,10 +112,10 @@ describe('the comparison operators', () => {
     ${'x(1 :!=:)'}         | ${'1:9: Unexpected token `)`; expected an expression.'}
     ${'1 :==: 2 3'}        | ${'1:10: Unexpected token `3` after the expression.'}
     ${'(1 :==: 2'}         | ${'1:10: Expected `)`.'}
-    ${'1 :==: 2 :==: 3'}   | ${'1:10: Cannot chain `:==:` with `:==:` without parentheses.'}
-    ${'1 :==: 2 :!=: 3'}   | ${'1:10: Cannot chain `:==:` with `:!=:` without parentheses.'}
-    ${'1 :!=: 2 :==: 3'}   | ${'1:10: Cannot chain `:!=:` with `:==:` without parentheses.'}
-    ${'(1 :==: 2) :==: 3 :!=: 4'} | ${'1:19: Cannot chain `:==:` with `:!=:` without parentheses.'}
+    ${'1 :==: 2 :==: 3'}   | ${'1:10: Cannot chain comparison operators.'}
+    ${'1 :==: 2 :!=: 3'}   | ${'1:10: Cannot chain comparison operators.'}
+    ${'1 :!=: 2 :==: 3'}   | ${'1:10: Cannot chain comparison operators.'}
+    ${'(1 :==: 2) :==: 3 :!=: 4'} | ${'1:19: Cannot chain comparison operators.'}
     ${'1 ?? 2 :==: 3'}     | ${'1:8: Cannot mix `??` with `:==:` without parentheses.'}
     ${'1 :==: 2 ?? 3'}     | ${'1:10: Cannot mix `:==:` with `??` without parentheses.'}
     ${'1 ?? 2 ?? 3 :!=: 4'} | ${'1:13: Cannot mix `??` with `:!=:` without parentheses.'}

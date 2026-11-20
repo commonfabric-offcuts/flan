@@ -34,12 +34,12 @@ describe('FabrivalSyntaxError', () => {
       .toBe('1:8: Cannot mix `??` with `==` without parentheses.');
   });
 
-  test('`chainedOperators()` names both operators', () => {
-    const e = FabrivalSyntaxError.chainedOperators(
-      ':==:', ':!=:', { line: 1, column: 10, path: null });
+  test('`chainedComparisons()` gives the message', () => {
+    const e = FabrivalSyntaxError.chainedComparisons(
+      { line: 1, column: 10, path: null });
 
     expect(e.message)
-      .toBe('1:10: Cannot chain `:==:` with `:!=:` without parentheses.');
+      .toBe('1:10: Cannot chain comparison operators.');
   });
 
   test('`unexpectedTokenAfter()` names the token and what it follows', () => {

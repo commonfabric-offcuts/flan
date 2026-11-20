@@ -345,19 +345,15 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A second operator after the two operands of one which does not chain,
-   * both of one cluster (as the comparison operators are), with no
-   * parentheses to say which comparison is an operand of the other.
+   * A second comparison operator after the two operands of a first: the
+   * comparison operators do not chain.
    *
-   * @param {string} first The expression's first operator, as written.
-   * @param {string} second The other operator, as written.
-   * @param {object} location Where the other operator is.
+   * @param {object} location Where the second operator is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static chainedOperators(first, second, location) {
+  static chainedComparisons(location) {
     return new FabrivalSyntaxError(
-      `Cannot chain \`${first}\` with \`${second}\` without parentheses.`,
-      location);
+      'Cannot chain comparison operators.', location);
   }
 
   /**
