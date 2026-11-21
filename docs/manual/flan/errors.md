@@ -654,10 +654,11 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
   value of type `record`; got `array`. ``
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- The
-  function or the method `op ==` or `op !=` on two values of different
-  types, the first value's (the method's receiver's) type named first: those
-  compare only two values of one type. So `#ident("op ==")(1, 1.)` reports
-  ``Cannot compare values of different types: `int`, `float`.`` (The
+  function `op ==` or `op !=` (which the operators `==` and `!=` call) or
+  the method `op ==` on two values of different types, the first value's
+  (the method's receiver's) type named first: those compare only two values
+  of one type. So `1 == 1.` reports `` In call `== 1.`: Cannot compare
+  values of different types: `int`, `float`. `` (The
   functions `op :==:` and `op :!=:` compare values of any two types.) See
   the
   [comparison functions](../runtime/comparison.md#the-intra-type-functions).
@@ -665,18 +666,18 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering functions order
   values of any two types.)
 * ``Cannot compare quants of different units: `<unit>`, `<unit>`.`` -- The
-  function or the method `op ==` or `op !=` on two
+  function `op ==` or `op !=` or the method `op ==` on two
   [`quant`](../data-model/quant.md)s whose units differ, the first value's
   unit named first. So `#ident("op ==")(#quant[m: 1.], #quant[s: 1.])`
   reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one
   unit whose values are an `int` and a `float` report the error of two
   types, above, for those values.
 * ``Cannot compare hashes of different algorithms: `<tag>`, `<tag>`.`` -- The
-  function or the method `op ==` or `op !=` on two
+  function `op ==` or `op !=` or the method `op ==` on two
   [`hash`](../data-model/hash.md)es whose algorithm tags differ, the first
   value's tag named first.
 * ``Cannot compare values of type `<type>` within the type.`` -- The function
-  or the method `op ==` or `op !=` on two arrays, two records, or two
+  `op ==` or `op !=` or the method `op ==` on two arrays, two records, or two
   instances, whatever they hold: those types have no
   [equality within the type](../data-model/README.md#equality-within-a-type).
   So `#ident("op ==")([1], [1])` reports ``Cannot compare values of type

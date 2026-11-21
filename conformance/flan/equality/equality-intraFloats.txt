@@ -60,13 +60,13 @@ const eq = #ident("op =="); const ne = #ident("op !=")
 const n = nan; const z = -0.
 [same(n, n), eq(n, n), differ(n, n), ne(n, n)]
 [same(z, z), eq(z, z), differ(z, z), ne(z, z)]
-[n."op :==:"(n), n."op =="(n), n."op !="(n)]
+[n."op :==:"(n), n."op =="(n)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=sameValue.flan
 [true,false,false,true]
 [true,true,false,false]
-[true,false,true]
+[true,false]
 --
 
 #
@@ -87,7 +87,7 @@ const eq = #ident("op =="); const ne = #ident("op !=")
 [same(#quant[u: 1], #quant[u: 1]), eq(#quant[u: 1], #quant[u: 1]), differ(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1])]
 [same(#quant[u: 1], #quant[u: 2]), eq(#quant[u: 1], #quant[u: 2]), differ(#quant[u: 1], #quant[u: 2]), ne(#quant[u: 1], #quant[u: 2])]
 const q = #quant[u: nan]
-[same(q, q), eq(q, q), differ(q, q), ne(q, q), q."op =="(q), q."op !="(q)]
+[same(q, q), eq(q, q), differ(q, q), ne(q, q), q."op =="(q)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=quants.flan
@@ -99,7 +99,7 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 [false,false,true,true]
 [true,true,false,false]
 [false,false,true,true]
-[true,false,false,true,false,true]
+[true,false,false,true,false]
 --
 
 #

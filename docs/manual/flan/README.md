@@ -109,8 +109,8 @@ chapter specifies them. The additions:
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces no value](#no-value): `iota().name ??
   "(unnamed)"`. In FVAL1, a `?` is a syntax error.
-* **Comparison operators.** `a :==: b`, `a :<: b`, and five more say whether
-  two values are equal and how they are ordered, as the
+* **Comparison operators.** `a :==: b`, `a :<: b`, `a == b`, and six more
+  say whether two values are equal and how they are ordered, as the
   [comparison operators](#comparison-operators) section describes:
   `it.length :>: 3`. In FVAL1, none is a token.
 * **Statement lists.** Several statements, one per line or separated by
@@ -336,7 +336,7 @@ gives:
 A [comparison operator](#comparison-operators) is defined by a
 transformation too, as a call of a function and not of a method of an
 operand: `a :==: b` is defined as `#ident("op :==:")(a, b)`, and each of
-the other six likewise, with its own name.
+the other eight likewise, with its own name.
 
 The bracket form and the call are the **operator forms**: the forms whose
 method is named for the form's operator, where a getter call's and a method
@@ -368,7 +368,8 @@ or a getter call is the **method call operator**, the `[...]` of a bracket
 form is the **compound-value access operator**, and the `(...)` of a call is
 the **call operator**. These three and the binary operators, which are `??`
 (see [the `void` wrangler](#the-void-wrangler)) and the
-[comparison operators](#comparison-operators) (`:==:`, `:<:`, and the rest),
+[comparison operators](#comparison-operators) (`:==:`, `:<:`, `==`, and the
+rest),
 are the **expression operators**: an expression operator is what may follow an
 expression to go on with it.
 
@@ -495,9 +496,17 @@ false
 
 ### Comparison operators
 
-There are seven **comparison operators**. Each is defined as a call of the
-[comparison function](../runtime/comparison.md) named `op`, one space, and
-the operator, with the two operands as its arguments:
+There are nine **comparison operators**, in two groups. Each is defined as a
+call of the [comparison function](../runtime/comparison.md) named `op`, one
+space, and the operator, with the two operands as its arguments. The seven
+**inter-type** operators, each written between two colons, compare any two
+values, of one type or of two, and are never an error for the types of their
+operands; the two **intra-type** operators, `==` and `!=`, compare two values
+of one type, and two values of different types are an error. The two groups
+also differ in which `float`s are equal, as
+[the functions' page](../runtime/comparison.md) says.
+
+The inter-type operators:
 
 * `a :==: b` is defined as `#ident("op :==:")(a, b)`: `true` if the two
   values are [equal](../data-model/README.md#equality), and `false` if not.
@@ -521,17 +530,32 @@ different types are not equal, and are ordered by the names of their types:
 `1 :==: 1.` is `false`, and `1. :<: 1` is `true`, `float` being before
 `int`. The functions' page says the rest of what they do.
 
+The intra-type operators:
+
+* `a == b` is defined as `#ident("op ==")(a, b)`: `true` if the two values,
+  which must be of one type, are
+  [equal within the type](../data-model/README.md#equality-within-a-type),
+  and `false` if not.
+* `a != b` is defined as `#ident("op !=")(a, b)`: the opposite.
+
+So `1 == 1` is `true`, `1 == 1.` is a runtime error, and `nan == nan` is
+`false`, where `nan :==: nan` is `true`. There is no ordering operator in
+this group: `<` and the like are not tokens of Flan.
+
+What follows holds for all nine:
+
 * The operator is a reference to the variable of that name, as the core form
   is, and a variable means what is in scope where it is written. A program
   which declares the name itself,
   `const #ident("op :==:") = <expression>`, has given `:==:` that meaning in
   the statements after the declaration. The name is one of the expression's
   [variables](#evaluation), as any variable it refers to is.
-* The comparison operators are one cluster of operators, the trinary
-  compare operator among them, and they do not chain: an expression has at
-  most one of them outside parentheses, so `a :==: b :==: c`,
-  `a :<: b :<: c`, and `a :<=>: b :==: c` are syntax errors, and
-  `(a :==: b) :!=: c` says which comparison is an operand of the other.
+* The comparison operators are one cluster of operators, those of both
+  groups and the trinary compare operator among them, and they do not
+  chain: an expression has at most one of them outside parentheses, so
+  `a :==: b :==: c`, `a :<: b :<: c`, `a :<=>: b :==: c`, and
+  `a == b :==: c` are syntax errors, and `(a :==: b) :!=: c` says which
+  comparison is an operand of the other.
 * A comparison operator has no precedence with `??`, the operator of the
   [`void` wrangler](#the-void-wrangler), which is another cluster: the two
   together need parentheses.
@@ -540,8 +564,10 @@ different types are not equal, and are ordered by the names of their types:
   `a.b :==: c[0]` is `(a.b) :==: (c[0])`. One which applies to the result
   follows the comparison in parentheses: `(a :==: b).type`.
 * Each operator is one token, with nothing between its characters; the
-  whitespace around it is optional, so `a:==:b` is `a :==: b`, and
-  `a:<=>:b` is `a :<=>: b`.
+  whitespace around it is optional, so `a:==:b` is `a :==: b`,
+  `a:<=>:b` is `a :<=>: b`, and `a==b` is `a == b`. The `=` of a
+  [`const` declaration](#const-declarations) is a token of its own, so
+  `const a = b == c` declares `a` as whether `b` and `c` are equal.
 * A comparison is an expression like any other, wherever an expression is,
   as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces no value](#no-value) is a runtime error, the
@@ -570,6 +596,14 @@ true
 true
 @"=="
 @"<"
+
+$ fvi --no-read --write-format=compact '[1 == 1, 1 != 1, "a" == "b", nan == nan, nan != nan, -0. == 0.]
+const yes = 1 == 1; yes'
+[true,false,false,false,true,true]
+true
+
+$ fvi --no-read '1 == 1.'
+fvi: In call `== 1.`: Cannot compare values of different types: `int`, `float`.
 
 $ fvi --no-read '1 :==: 2 :==: false'
 fvi: program:1:10: Cannot chain comparison operators.
@@ -1017,6 +1051,7 @@ declaration    ::= "const" variable "=" expression
 expression     ::= operand | operand "??" expression | comparison
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
+                 | "==" | "!="
 operand        ::= primary
                  | operand "." name
                  | operand "." name "(" arguments? ")"
@@ -1050,6 +1085,8 @@ a :<=: b is defined as  #ident("op :<=:")(a, b)
 a :>: b  is defined as  #ident("op :>:")(a, b)
 a :>=: b is defined as  #ident("op :>=:")(a, b)
 a :<=>: b is defined as  #ident("op :<=>:")(a, b)
+a == b   is defined as  #ident("op ==")(a, b)
+a != b   is defined as  #ident("op !=")(a, b)
 ```
 
 An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),

@@ -1085,7 +1085,9 @@ export class Expression {
       [':<=:',                { cluster: 'comparison', functionName: 'op :<=:' }],
       [':>:',                 { cluster: 'comparison', functionName: 'op :>:' }],
       [':>=:',                { cluster: 'comparison', functionName: 'op :>=:' }],
-      [':<=>:',               { cluster: 'comparison', functionName: 'op :<=>:' }]
+      [':<=>:',               { cluster: 'comparison', functionName: 'op :<=>:' }],
+      ['==',                  { cluster: 'comparison', functionName: 'op ==' }],
+      ['!=',                  { cluster: 'comparison', functionName: 'op !=' }]
     ]);
 
     /**

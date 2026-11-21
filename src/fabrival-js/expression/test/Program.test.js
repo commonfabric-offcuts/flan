@@ -182,7 +182,8 @@ describe('Program', () => {
     ${'const a 1'}                    | ${'1:9: Unexpected token `1`; expected `=`.'}
     ${'const a ='}                    | ${'1:10: Expected an expression.'}
     ${'const a =\n1'}                 | ${'1:10: Expected an expression.'}
-    ${'const a == 1'}                 | ${'1:10: Unexpected token `=`; expected an expression.'}
+    ${'const a == 1'}                 | ${'1:9: Unexpected token `==`; expected `=`.'}
+    ${'const a = = 1'}                | ${'1:11: Unexpected token `=`; expected an expression.'}
     ${'const true = 1'}               | ${'1:7: Cannot declare `true`: it is a reserved word.'}
     ${'const void = 1'}               | ${'1:7: Cannot declare `void`: it is a reserved word.'}
     ${'const const = 1'}              | ${'1:7: Cannot declare `const`: it is a reserved word.'}
@@ -195,7 +196,7 @@ describe('Program', () => {
     ${'x; const'}                     | ${'1:9: Expected an identifier.'}
     ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected an expression operator or end of statement.'}
     ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
-    ${'1 == 2'}                       | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
+    ${'1 =< 2'}                       | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
     ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => Program.parse(text)).toThrow(message);

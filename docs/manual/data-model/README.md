@@ -126,9 +126,11 @@ This definition is a placeholder partial implementation. What is partial
 about it is the last item above: arrays, records, and instances have no
 comparison within the type yet, so comparing two of them is an error.
 
-In Flan, the [comparison functions](../runtime/comparison.md) `op ==` and
-`op !=` say whether two values of one type are equal within it, and so do
-the universal methods [`op ==` and `op !=`](#universal-methods).
+In Flan, the [comparison operators](../flan/README.md#comparison-operators)
+`==` and `!=`, which call the
+[comparison functions](../runtime/comparison.md) `op ==` and `op !=`, say
+whether two values of one type are equal within it, and so does the
+universal method [`op ==`](#universal-methods).
 
 ## Order
 
@@ -430,7 +432,7 @@ Each of them yields a value, so one can always be followed by another.
 
 ### Universal methods
 
-Every type has these six:
+Every type has these five:
 
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
@@ -464,12 +466,9 @@ Every type has these six:
   type is an error, and so is an argument which the type does not compare
   with the value (a `quant` of another unit, a `hash` of another algorithm
   tag, and any argument at all for an array, a record, or an instance). The
-  function `op ==` calls this method when its two arguments are of one
-  type.
-* `."op !="(<other>)` -- The method `op !=`: the opposite of what the
-  value's method `op ==` yields for `<other>`, which likewise must be of the
-  value's type. The function `op !=` calls this method when its two
-  arguments are of one type.
+  functions `op ==` and `op !=` call this method when their two arguments
+  are of one type, the second for the opposite of what it yields. (There is
+  no method `op !=`.)
 
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.
@@ -493,7 +492,7 @@ hashes each type.
 | `undefined`    |         |           |         |                       |
 
 Every type additionally has the universal methods `.type`, `.hash()`,
-`."op :==:"()`, `."op =="()`, and `."op !="()`.
+`."op :==:"()`, `."op :<=>:"()`, and `."op =="()`.
 
 ## Future types
 
