@@ -39,10 +39,10 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
  *   defines only `['_model_get type']()`, `_model_hash()`,
- *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
- *   and `['_model_op !=']()`, the methods every value has. The runtime is the
- *   one reader of these members on a value other than `this`, which the
- *   linter checks.
+ *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, and
+ *   `['_model_op ==']()`, the methods every value has. The runtime is the one
+ *   reader of these members on a value other than `this`, which the linter
+ *   checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a JS
@@ -220,7 +220,8 @@ export class BaseFabricValue {
   /**
    * Indicates whether this value is equal to another of its type by the
    * intra-type rule: the answer of this value's method `op ==`, given the
-   * other. The built-in function `op ==` calls this.
+   * other. The built-in functions `op ==` and `op !=` call this, the second
+   * for the opposite of its answer.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal by the intra-type rule.
@@ -230,23 +231,6 @@ export class BaseFabricValue {
   equalsIntraType(other) {
     // Every type's method yields a `boolean` value.
     const result = /** @type {*} */ (this['_model_op =='](other));
-
-    return result.value;
-  }
-
-  /**
-   * Indicates whether this value is unequal to another of its type by the
-   * intra-type rule: the answer of this value's method `op !=`, given the
-   * other. The built-in function `op !=` calls this.
-   *
-   * @param {BaseFabricValue} other The value to compare with.
-   * @returns {boolean} `true` iff the two are unequal by the intra-type rule.
-   * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the type does not compare the two.
-   */
-  notEqualsIntraType(other) {
-    // Every type's method yields a `boolean` value.
-    const result = /** @type {*} */ (this['_model_op !='](other));
 
     return result.value;
   }
@@ -434,20 +418,6 @@ export class BaseFabricValue {
     }
 
     return BaseFabricValue.#booleanValueFor(this._impl_equalsIntraType(other));
-  }
-
-  /**
-   * Applies the model method `op !=`: the opposite of what this value's
-   * method `op ==` answers, given the same argument.
-   *
-   * @param {BaseFabricValue} other The value to compare with.
-   * @returns {BaseFabricValue} A `boolean` value: `true` iff the two are
-   *   unequal by the intra-type rule.
-   * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the type does not compare the two.
-   */
-  ['_model_op !='](other) {
-    return BaseFabricValue.#booleanValueFor(!this.equalsIntraType(other));
   }
 
   /**

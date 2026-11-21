@@ -155,8 +155,7 @@ Try `fvi --help`.
 exit 2
 
 #
-# An operator is one token, and these are not it; nor are the operators of
-# the other set, which Flan does not have.
+# An operator is one token, and these are not it.
 #
 
 $ fvi --no-read '1 :== 1'
@@ -186,12 +185,12 @@ exit 2
 $ fvi --no-read '1 ==: 1'
 --
 stderr:
-fvi: program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+fvi: program:1:5: Unexpected token `:`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read '1 == 1'
+$ fvi --no-read '1 = 1'
 --
 stderr:
 fvi: program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
@@ -199,7 +198,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read '1 != 1'
+$ fvi --no-read '1 ! 1'
 --
 stderr:
 fvi: program:1:3: Unexpected character: `!`.

@@ -1,0 +1,32 @@
+#
+# Programs for checking the change that adds the comparison operators `==`
+# and `!=` and removes the method `op !=`. The expected differences are in
+# `intraOperators.txt` beside this file. The first two are controls (the
+# second has the functions the operators call, and the method `op ==`);
+# then each operator, on values of one type; then the two among the elements
+# of an array and in a `const` declaration; then a comparison of two types,
+# which is read and is a runtime error; then two texts which are syntax
+# errors in both builds, with a different message in each: comparisons
+# chained, and a comparison mixed with a `void` wrangler; then the method
+# `op !=`, which is no longer one.
+#
+
+[it.type, iota().sequence]
+
+[#ident("op ==")(it.type, @int), #ident("op !=")(it.type, @int), it.type."op =="(@int)]
+
+it.type == it.type
+
+it.type != @int
+
+[it.type == @int, (it.type != @int).type, 1==1, "a" != "b"]
+
+const same = it.type == it.type; same
+
+it.type == 1
+
+it.type == @int != true
+
+it.type ?? 1 == 2
+
+it.type."op !="(@int)

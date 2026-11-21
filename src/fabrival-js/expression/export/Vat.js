@@ -166,7 +166,7 @@ export class Vat {
       name: 'op !=',
       make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
         return new FabricFunction(
-          iota, 2, (a, b) => FabricBoolean.from(a.notEqualsIntraType(b)));
+          iota, 2, (a, b) => FabricBoolean.from(!a.equalsIntraType(b)));
       }
     }),
     Object.freeze({

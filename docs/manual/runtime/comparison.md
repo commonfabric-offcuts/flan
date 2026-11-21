@@ -278,18 +278,27 @@ fvi: In method call `."op :<:"(2)`: Cannot call `."op :<:"()` on a value of type
 ## The intra-type functions
 
 Both are [built-in functions](./README.md#the-standard-global-environment),
-bound under names which are not identifiers, and no operator of Flan calls
-either: a program calls one by its name, written
-[`#ident("<name>")`](../flan/README.md#expressions).
+and each is what a
+[comparison operator](../flan/README.md#comparison-operators) of Flan calls.
+Each is bound under a name which is not an identifier, so a program which
+refers to the function itself does so with
+[`#ident("<name>")`](../flan/README.md#expressions):
 
-* `#ident("op ==")(<a>, <b>)` -- The function `op ==`: `true` if the two
-  values, which must be of one type, are equal within the type, and `false`
-  if not.
-* `#ident("op !=")(<a>, <b>)` -- The function `op !=`: `true` if the two
-  values, which must be of one type, are not equal within the type, and
-  `false` if they are.
+* `<a> == <b>`, which is `#ident("op ==")(<a>, <b>)` -- The function
+  `op ==`: `true` if the two values, which must be of one type, are equal
+  within the type, and `false` if not.
+* `<a> != <b>`, which is `#ident("op !=")(<a>, <b>)` -- The function
+  `op !=`: `true` if the two values, which must be of one type, are not
+  equal within the type, and `false` if they are. It is the opposite of
+  `op ==` for every pair which `op ==` compares, and the error `op ==` is
+  for every other pair.
 
 ```
+$ fvi --no-read --write-format=compact '"a" == "a"; 1 == 2; 1 != 2'
+true
+false
+true
+
 $ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const ne = #ident("op !=")
 eq("a", "a"); eq(1, 2); ne(1, 2)'
 true
@@ -310,8 +319,10 @@ two values:
   the first value and then that of the second. So an `int` cannot be
   compared with a `float`, a string with a symbol, or an
   [object](./object.md) with its own `iota`.
-* If the types are the same, the answer is what the method of the function's
-  name (`op ==` or `op !=`) of the first value yields when given the second.
+* If the types are the same, the answer of `op ==` is what the method
+  `op ==` of the first value yields when given the second, and the answer of
+  `op !=` is the opposite of that. (An error from the method is the error of
+  either function.)
 
 ```
 $ fvi --no-read '#ident("op !=")("abc", @abc)'
@@ -395,30 +406,34 @@ true
 false
 ```
 
-### The methods `op ==` and `op !=`
+### The method `op ==`
 
-Every type has the methods `op ==` and `op !=`, two of the
-[universal methods](../data-model/README.md#universal-methods). Each takes
+Every type has the method `op ==`, one of the
+[universal methods](../data-model/README.md#universal-methods). It takes
 one argument, which must be of the receiver's type, and yields a `boolean`:
-`op ==`, whether the receiver and the argument are
-[equal within the type](../data-model/README.md#equality-within-a-type), and
-`op !=`, the opposite of what the receiver's `op ==` yields. An argument of
-another type, and an argument which the type does not compare with the
-receiver, are the runtime errors the functions give.
+whether the receiver and the argument are
+[equal within the type](../data-model/README.md#equality-within-a-type). An
+argument of another type, and an argument which the type does not compare
+with the receiver, are the runtime errors the functions give.
 
 ```
-$ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op =="("b"); "a"."op !="("b"); nan."op =="(nan); nan."op !="(nan)'
+$ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op =="("b"); nan."op =="(nan)'
 true
 false
-true
 false
-true
 
 $ fvi --no-read '"a"."op =="(1)'
 fvi: In method call `."op =="(1)`: Cannot compare values of different types: `string`, `int`.
 
-$ fvi --no-read '[1]."op !="([2])'
-fvi: In method call `."op !="([2])`: Cannot compare values of type `array` within the type.
+$ fvi --no-read '[1]."op =="([2])'
+fvi: In method call `."op =="([2])`: Cannot compare values of type `array` within the type.
+```
+
+`op !=` is a function and not a method, as `op :!=:` is.
+
+```
+$ fvi --no-read '(1)."op !="(2)'
+fvi: In method call `."op !="(2)`: Cannot call `."op !="()` on a value of type `int`.
 ```
 
 ## Errors

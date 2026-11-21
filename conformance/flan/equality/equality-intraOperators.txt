@@ -1,0 +1,354 @@
+#
+# The comparison operators `==` and `!=`, each of which is a call of the
+# function `op ==` or `op !=` with the operands as its arguments.
+#
+
+#
+# Each operator over the types whose values the functions compare, with the
+# call it is defined as beside it: the two columns of each result are the
+# same.
+#
+
+types.flan:
+const eq = #ident("op =="); const ne = #ident("op !=")
+[1 == 1, eq(1, 1), 1 != 1, ne(1, 1)]
+[1 == 2, eq(1, 2), 1 != 2, ne(1, 2)]
+[1.5 == 1.5, eq(1.5, 1.5), 1.5 != 2.5, ne(1.5, 2.5)]
+["a" == "a", eq("a", "a"), "a" != "b", ne("a", "b")]
+[@a == @a, eq(@a, @a), @a != @b, ne(@a, @b)]
+[null == null, eq(null, null), undefined != undefined, ne(undefined, undefined)]
+[true == true, eq(true, true), true != false, ne(true, false)]
+[#0x[01 02] == #0x[01 02], eq(#0x[01 02], #0x[01 02]), #0x[01] != #0x[02], ne(#0x[01], #0x[02])]
+[#0x[h: 01] == #0x[h: 01], eq(#0x[h: 01], #0x[h: 01]), #0x[h: 01] != #0x[h: 02], ne(#0x[h: 01], #0x[h: 02])]
+[#quant[m: 1] == #quant[m: 1], eq(#quant[m: 1], #quant[m: 1]), #quant[m: 1.] != #quant[m: 2.], ne(#quant[m: 1.], #quant[m: 2.])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=types.flan
+[true,true,false,false]
+[false,false,true,true]
+[true,true,true,true]
+[true,true,true,true]
+[true,true,true,true]
+[true,true,false,false]
+[true,true,true,true]
+[true,true,true,true]
+[true,true,true,true]
+[true,true,true,true]
+--
+
+#
+# A `float` as IEEE 754 has it, alone and as a `quant`'s value, with the
+# inter-type operators beside them.
+#
+
+floats.flan:
+[nan == nan, nan != nan, nan :==: nan, nan :!=: nan]
+[-0. == 0., -0. != 0., -0. :==: 0., -0. :!=: 0.]
+[nan == 1., nan != 1., infinity == infinity, -infinity != infinity]
+[#quant[m: nan] == #quant[m: nan], #quant[m: nan] != #quant[m: nan], #quant[m: nan] :==: #quant[m: nan]]
+[#quant[m: -0.] == #quant[m: 0.], #quant[m: -0.] != #quant[m: 0.], #quant[m: -0.] :==: #quant[m: 0.]]
+const n = nan
+[n == n, n != n]
+--
+
+$ fvi --no-read --write-format=compact --load-from=floats.flan
+[false,true,true,false]
+[true,false,false,true]
+[false,true,true,true]
+[false,true,true]
+[true,false,false]
+[false,true]
+--
+
+#
+# The input value, and identity-bearing values.
+#
+
+$ fvi --read-value='[1, "a"]' --write-format=compact 'it[0] == 1; it[1] != "a"; it.length == 2'
+true
+false
+true
+--
+
+identity.flan:
+const mine = iota()
+[mine == mine, mine == iota(), mine != iota(), iota == iota]
+[stdout == stdout, stdout != stderr, stdout.iota == stdout.iota]
+--
+
+$ fvi --no-read --write-format=compact --load-from=identity.flan
+[true,false,true,true]
+[true,true,true]
+--
+
+#
+# A getter call, a method call, a bracket form, or a call applies to the
+# operand it follows; in parentheses, one applies to the result. The result
+# is a `boolean`.
+#
+
+$ fvi --no-read --write-format=compact '[1, 2].length == 2; 2 == [1, 2].length; [1, 2][0] != [3, 1][1]; (1).type == (2).type; iota().sequence != iota().sequence'
+true
+true
+false
+true
+true
+--
+
+$ fvi --no-read --write-format=compact '(1 == 1).type; (1 != 1).type; (1 == 1)."op =="(true)'
+@boolean
+@boolean
+true
+--
+
+#
+# Parentheses make a comparison an operand of another.
+#
+
+$ fvi --no-read --write-format=compact '(1 == 1) == (2 == 2); (1 == 2) != true; true == (1 == 1); ((1 == 1)); (1 == 1) :==: (1 :==: 1)'
+true
+true
+true
+true
+true
+--
+
+#
+# With no spaces around the operator.
+#
+
+$ fvi --no-read --write-format=compact '1==1; 1!=1; "a"=="a"; @a!=@b; [1][0]==1; { a:1 }["a"]!=1'
+true
+false
+true
+true
+true
+false
+--
+
+#
+# Wherever an expression is: an array element, a record value, an instance's
+# payload, an argument, a bracket form's key in parentheses or not, and a
+# `const` declaration's value, whose `=` is not part of the operator.
+#
+
+places.flan:
+[1 == 1, 1 != 1]
+{ a: 1 == 1, b: 1 != 1 }
+#T@1(1 == 1)
+const a = 1 == 1; const b =1!=1
+[a, b]
+[4, 5][[1 == 1].length]
+#ident("op ==")(1 == 1, true)
+--
+
+$ fvi --no-read --write-format=compact --load-from=places.flan
+[true,false]
+{a:true,b:false}
+#T@1(true)
+[true,false]
+5
+true
+--
+
+#
+# A line break inside a delimiter is whitespace; outside one it ends the
+# statement, so the operator and both operands are on one line there.
+#
+
+lines.flan:
+[1
+  ==
+  1]
+(1
+  != 1)
+--
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+[true]
+false
+--
+
+#
+# With the `void` wrangler, in parentheses.
+#
+
+$ fvi --no-read --write-format=compact '(iota().name ?? 1) == 1; 1 == (iota().name ?? 1); iota().name ?? (1 != 1); (1 == 1) ?? 2'
+true
+true
+false
+true
+--
+
+#
+# The operator refers to the variable in scope where it is written: a
+# declaration of the name changes what the operator calls from there on.
+#
+
+shadow.flan:
+1 == 2
+const #ident("op ==") = #ident("op !=")
+1 == 2
+1 != 2
+--
+
+$ fvi --no-read --write-format=compact --load-from=shadow.flan
+false
+true
+true
+--
+
+$ fvi --no-read --write-format=compact 'const #ident("op !=") = iota; (1 != 2).sequence'
+--
+stderr:
+fvi: In call `!= 2`: Function `iota` takes 0 arguments; got 2.
+--
+exit 1
+
+#
+# The errors of the functions, as the operators give them: two types; two
+# `quant`s of different units, or of one unit with an `int` and a `float`;
+# two hashes of different algorithm tags; and two arrays, two records, or
+# two instances.
+#
+
+$ fvi --no-read --write-format=compact '"before"; 1 == 1.; "after"'
+"before"
+--
+stderr:
+fvi: In call `== 1.`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '1. != 1'
+--
+stderr:
+fvi: In call `!= 1`: Cannot compare values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '"1" == 1'
+--
+stderr:
+fvi: In call `== 1`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read 'null != undefined'
+--
+stderr:
+fvi: In call `!= undefined`: Cannot compare values of different types: `null`, `undefined`.
+--
+exit 1
+
+$ fvi --no-read 'iota == iota.iota'
+--
+stderr:
+fvi: In call `== iota.iota`: Cannot compare values of different types: `object`, `iota`.
+--
+exit 1
+
+$ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
+--
+stderr:
+fvi: In call `== #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read '#quant[m: 1] != #quant[m: 1.]'
+--
+stderr:
+fvi: In call `!= #quant[m: 1.]`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '#0x[h: 01] == #0x[g: 01]'
+--
+stderr:
+fvi: In call `== #0x[g: 01]`: Cannot compare hashes of different algorithms: `h`, `g`.
+--
+exit 1
+
+$ fvi --no-read '[1] == [1]'
+--
+stderr:
+fvi: In call `== [1]`: Cannot compare values of type `array` within the type.
+--
+exit 1
+
+$ fvi --no-read '[nan] != [nan]'
+--
+stderr:
+fvi: In call `!= [nan]`: Cannot compare values of type `array` within the type.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 } == { a: 1 }'
+--
+stderr:
+fvi: In call `== { a: 1 }`: Cannot compare values of type `record` within the type.
+--
+exit 1
+
+$ fvi --no-read '#T@1(1) != #T@1(1)'
+--
+stderr:
+fvi: In call `!= #T@1(1)`: Cannot compare values of type `instance` within the type.
+--
+exit 1
+
+$ fvi --no-read '[1] == 1'
+--
+stderr:
+fvi: In call `== 1`: Cannot compare values of different types: `array`, `int`.
+--
+exit 1
+
+#
+# An operand which produces no value, and an error inside an operand.
+#
+
+$ fvi --no-read '1 == iota().name'
+--
+stderr:
+fvi: In call `== iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read 'iota().name != 1'
+--
+stderr:
+fvi: In call `!= 1`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read '[1][5] == 1'
+--
+stderr:
+fvi: In call `== 1`: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi --no-read '1 != [1][5]'
+--
+stderr:
+fvi: In call `!= [1][5]`: In call argument `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# `op !=` is the function the operator `!=` calls, and is not a method.
+#
+
+$ fvi --no-read --write-format=compact '(1 != 2); #ident("op !=")(1, 2); (1)."op =="(2)'
+true
+true
+false
+--
+
+$ fvi --no-read '(1)."op !="(2)'
+--
+stderr:
+fvi: In method call `."op !="(2)`: Cannot call `."op !="()` on a value of type `int`.
+--
+exit 1

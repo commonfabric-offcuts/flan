@@ -225,7 +225,6 @@ describe('Vat', () => {
     expect(() => evaluate(vat, `#ident("op !=")(${a}, ${b})`))
       .toThrow(message);
     expect(() => evaluate(vat, `(${a})."op =="(${b})`)).toThrow(message);
-    expect(() => evaluate(vat, `(${a})."op !="(${b})`)).toThrow(message);
   });
 
   test('the intra-type equality functions check their argument count', () => {
@@ -237,24 +236,18 @@ describe('Vat', () => {
       'Function `op !=` takes 2 arguments; got 3.');
   });
 
-  test('the functions `op ==` and `op !=` call the method of that name of the first argument', () => {
+  test('the functions `op ==` and `op !=` call the method `op ==` of the first argument', () => {
     const env   = new Vat().globalEnvironment;
     const equal = /** @type {FabricFunction} */ (env.lookup('op =='));
     const not   = /** @type {FabricFunction} */ (env.lookup('op !='));
     const calls = [];
 
-    /** Value whose methods record their calls. */
+    /** Value whose method records its calls. */
     class Recorder extends FabricIota {
       /** @override */
       ['_model_op =='](other) {
-        calls.push(['==', other]);
+        calls.push(other);
         return super['_model_op =='](other);
-      }
-
-      /** @override */
-      ['_model_op !='](other) {
-        calls.push(['!=', other]);
-        return FabricBoolean.TRUE;
       }
     }
 
@@ -262,11 +255,18 @@ describe('Vat', () => {
     const two = new FabricIota(101n);
 
     expect(equal.call([one, two])).toBe(FabricBoolean.FALSE);
-    expect(calls).toStrictEqual([['==', two]]);
+    expect(calls).toStrictEqual([two]);
     expect(not.call([one, two])).toBe(FabricBoolean.TRUE);
-    expect(calls).toStrictEqual([['==', two], ['!=', two]]);
+    expect(calls).toStrictEqual([two, two]);
+    expect(not.call([one, one])).toBe(FabricBoolean.FALSE);
+    expect(calls).toStrictEqual([two, two, one]);
     expect(equal.call([two, one])).toBe(FabricBoolean.FALSE);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
+  });
+
+  test('`op !=` is not a method', () => {
+    expect(() => evaluate(new Vat(), '(1)."op !="(2)')).toThrow(
+      'Cannot call `."op !="()` on a value of type `int`.');
   });
 
   test('the function `op :==:` calls the method `op :==:` of the first argument', () => {

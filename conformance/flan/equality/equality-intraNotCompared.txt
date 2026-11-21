@@ -1,5 +1,6 @@
 #
-# What the intra-type functions and methods do not compare, each an error:
+# What the intra-type functions and the method `op ==` do not compare, each an
+# error:
 # two arrays, two records, or two instances, whatever they hold; two `quant`s
 # of different units, or of one unit with an `int` value and a `float` value;
 # and two hashes of different algorithm tags. The inter-type functions
@@ -32,14 +33,6 @@ $ fvi --no-read --write-format=compact '"before"; [1, 2]."op =="([1, 2]); "after
 --
 stderr:
 fvi: In method call `."op =="([1, 2])`: Cannot compare values of type `array` within the type.
---
-exit 1
-
-$ fvi --no-read --write-format=compact '"before"; [1, 2]."op !="([1, 2]); "after"'
-"before"
---
-stderr:
-fvi: In method call `."op !="([1, 2])`: Cannot compare values of type `array` within the type.
 --
 exit 1
 
@@ -103,14 +96,6 @@ fvi: In method call `."op =="({ a: 1 })`: Cannot compare values of type `record`
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; { a: 1 }."op !="({ a: 1 }); "after"'
-"before"
---
-stderr:
-fvi: In method call `."op !="({ a: 1 })`: Cannot compare values of type `record` within the type.
---
-exit 1
-
 $ fvi --no-read --write-format=compact '"before"; #ident("op ==")({}, { a: 1 }); "after"'
 "before"
 --
@@ -144,14 +129,6 @@ $ fvi --no-read --write-format=compact '"before"; #T@1(1)."op =="(#T@1(1)); "aft
 --
 stderr:
 fvi: In method call `."op =="(#T@1(1))`: Cannot compare values of type `instance` within the type.
---
-exit 1
-
-$ fvi --no-read --write-format=compact '"before"; #T@1(1)."op !="(#T@1(1)); "after"'
-"before"
---
-stderr:
-fvi: In method call `."op !="(#T@1(1))`: Cannot compare values of type `instance` within the type.
 --
 exit 1
 
@@ -189,14 +166,6 @@ $ fvi --no-read --write-format=compact '"before"; #quant[m: 1.]."op =="(#quant[s
 --
 stderr:
 fvi: In method call `."op =="(#quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
---
-exit 1
-
-$ fvi --no-read --write-format=compact '"before"; #quant[m: 1.]."op !="(#quant[s: 1.]); "after"'
-"before"
---
-stderr:
-fvi: In method call `."op !="(#quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
@@ -245,14 +214,6 @@ fvi: In method call `."op =="(#quant[m: 1.])`: Cannot compare values of differen
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #quant[m: 1]."op !="(#quant[m: 1.]); "after"'
-"before"
---
-stderr:
-fvi: In method call `."op !="(#quant[m: 1.])`: Cannot compare values of different types: `int`, `float`.
---
-exit 1
-
 $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#quant[m: nan], #quant[m: 0]); "after"'
 "before"
 --
@@ -286,14 +247,6 @@ $ fvi --no-read --write-format=compact '"before"; #0x[h: 01]."op =="(#0x[g: 01])
 --
 stderr:
 fvi: In method call `."op =="(#0x[g: 01])`: Cannot compare hashes of different algorithms: `h`, `g`.
---
-exit 1
-
-$ fvi --no-read --write-format=compact '"before"; #0x[h: 01]."op !="(#0x[g: 01]); "after"'
-"before"
---
-stderr:
-fvi: In method call `."op !="(#0x[g: 01])`: Cannot compare hashes of different algorithms: `h`, `g`.
 --
 exit 1
 
