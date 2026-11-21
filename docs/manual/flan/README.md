@@ -108,8 +108,11 @@ chapter specifies them. The additions:
   FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces no value](#no-value): `iota().name ??
-  "(unnamed)"`. It is Flan's one binary operator. In FVAL1, a `?` is a syntax
-  error.
+  "(unnamed)"`. In FVAL1, a `?` is a syntax error.
+* **Comparison operators.** `a :==: b`, `a :<: b`, and five more say whether
+  two values are equal and how they are ordered, as the
+  [comparison operators](#comparison-operators) section describes:
+  `it.length :>: 3`. In FVAL1, none is a token.
 * **Statement lists.** Several statements, one per line or separated by
   `;`, are evaluated in order: `it.type; it.length`. A statement is an
   expression, which yields its own result, or a declaration. In a list, a
@@ -332,8 +335,8 @@ gives:
 
 A [comparison operator](#comparison-operators) is defined by a
 transformation too, as a call of a function and not of a method of an
-operand: `a :==: b` is defined as `#ident("op :==:")(a, b)`, and
-`a :!=: b` as `#ident("op :!=:")(a, b)`.
+operand: `a :==: b` is defined as `#ident("op :==:")(a, b)`, and each of
+the other six likewise, with its own name.
 
 The bracket form and the call are the **operator forms**: the forms whose
 method is named for the form's operator, where a getter call's and a method
@@ -365,8 +368,8 @@ or a getter call is the **method call operator**, the `[...]` of a bracket
 form is the **compound-value access operator**, and the `(...)` of a call is
 the **call operator**. These three and the binary operators, which are `??`
 (see [the `void` wrangler](#the-void-wrangler)) and the
-[comparison operators](#comparison-operators) `:==:` and `:!=:`, are the
-**expression operators**: an expression operator is what may follow an
+[comparison operators](#comparison-operators) (`:==:`, `:<:`, and the rest),
+are the **expression operators**: an expression operator is what may follow an
 expression to go on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
@@ -492,17 +495,31 @@ false
 
 ### Comparison operators
 
-`a :==: b` and `a :!=: b` are the **comparison operators**. Each is defined
-as a call of the [comparison function](../runtime/comparison.md) named `op`,
-one space, and the operator, with the two operands as its arguments:
+There are seven **comparison operators**. Each is defined as a call of the
+[comparison function](../runtime/comparison.md) named `op`, one space, and
+the operator, with the two operands as its arguments:
 
 * `a :==: b` is defined as `#ident("op :==:")(a, b)`: `true` if the two
   values are [equal](../data-model/README.md#equality), and `false` if not.
 * `a :!=: b` is defined as `#ident("op :!=:")(a, b)`: the opposite.
+* `a :<: b` is defined as `#ident("op :<:")(a, b)`: `true` if `a` is before
+  `b` in the [order](../data-model/README.md#order) of all values, and
+  `false` if not.
+* `a :<=: b` is defined as `#ident("op :<=:")(a, b)`: `true` if `a` is
+  before `b` or equal to it.
+* `a :>: b` is defined as `#ident("op :>:")(a, b)`: `true` if `a` is after
+  `b`.
+* `a :>=: b` is defined as `#ident("op :>=:")(a, b)`: `true` if `a` is after
+  `b` or equal to it.
+* `a :<=>: b` is defined as `#ident("op :<=>:")(a, b)`. This is the
+  **trinary compare operator**, which says which of the three holds, as a
+  symbol: `@"<"` if `a` is before `b`, `@"=="` if the two are equal, and
+  `@">"` if `a` is after `b`.
 
-The two operands may be any two values, of one type or of two, and values of
-different types are not equal: `1 :==: 1.` is `false`. The functions' page
-says the rest of what they do.
+The two operands may be any two values, of one type or of two. Values of
+different types are not equal, and are ordered by the names of their types:
+`1 :==: 1.` is `false`, and `1. :<: 1` is `true`, `float` being before
+`int`. The functions' page says the rest of what they do.
 
 * The operator is a reference to the variable of that name, as the core form
   is, and a variable means what is in scope where it is written. A program
@@ -510,9 +527,10 @@ says the rest of what they do.
   `const #ident("op :==:") = <expression>`, has given `:==:` that meaning in
   the statements after the declaration. The name is one of the expression's
   [variables](#evaluation), as any variable it refers to is.
-* The comparison operators are one cluster of operators, and they do not
-  chain: an expression has at most one of them outside parentheses, so
-  `a :==: b :==: c` and `a :==: b :!=: c` are syntax errors, and
+* The comparison operators are one cluster of operators, the trinary
+  compare operator among them, and they do not chain: an expression has at
+  most one of them outside parentheses, so `a :==: b :==: c`,
+  `a :<: b :<: c`, and `a :<=>: b :==: c` are syntax errors, and
   `(a :==: b) :!=: c` says which comparison is an operand of the other.
 * A comparison operator has no precedence with `??`, the operator of the
   [`void` wrangler](#the-void-wrangler), which is another cluster: the two
@@ -522,7 +540,8 @@ says the rest of what they do.
   `a.b :==: c[0]` is `(a.b) :==: (c[0])`. One which applies to the result
   follows the comparison in parentheses: `(a :==: b).type`.
 * Each operator is one token, with nothing between its characters; the
-  whitespace around it is optional, so `a:==:b` is `a :==: b`.
+  whitespace around it is optional, so `a:==:b` is `a :==: b`, and
+  `a:<=>:b` is `a :<=>: b`.
 * A comparison is an expression like any other, wherever an expression is,
   as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces no value](#no-value) is a runtime error, the
@@ -541,6 +560,16 @@ a["b"].length :==: 2; (a["b"][0] :==: 1) :!=: false; [1 :==: 1, 2:!=:2]'
 true
 true
 [true,false]
+
+$ fvi --no-read --write-format=compact '[1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2]; [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]
+"a" :<: "b"; [1] :<: [1, 0]; 1. :<: 1; nan :<=>: nan; -0. :<=>: 0.'
+[true,true,false,false]
+[@"<",@"==",@">"]
+true
+true
+true
+@"=="
+@"<"
 
 $ fvi --no-read '1 :==: 2 :==: false'
 fvi: program:1:10: Cannot chain comparison operators.
@@ -986,7 +1015,8 @@ statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
 expression     ::= operand | operand "??" expression | comparison
-comparison     ::= operand (":==:" | ":!=:") operand
+comparison     ::= operand comparisonOp operand
+comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
 operand        ::= primary
                  | operand "." name
                  | operand "." name "(" arguments? ")"
@@ -1015,12 +1045,17 @@ a[k]     is defined as  a."op []"(k)
 f(x, y)  is defined as  f."op ()"(x, y)
 a :==: b is defined as  #ident("op :==:")(a, b)
 a :!=: b is defined as  #ident("op :!=:")(a, b)
+a :<: b  is defined as  #ident("op :<:")(a, b)
+a :<=: b is defined as  #ident("op :<=:")(a, b)
+a :>: b  is defined as  #ident("op :>:")(a, b)
+a :>=: b is defined as  #ident("op :>=:")(a, b)
+a :<=>: b is defined as  #ident("op :<=>:")(a, b)
 ```
 
 An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
 which is core syntax and has no other form. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
-`operand`. `:==:` and `:!=:` are each one token. A `key` ends at the `]` after it,
+`operand`. Each `comparisonOp` is one token. A `key` ends at the `]` after it,
 and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
 of the `element` and `property` above. As in FVAL1, an instance's tag, a

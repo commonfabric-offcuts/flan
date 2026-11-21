@@ -178,8 +178,8 @@ between the backticks instead, so a string shows with its double quotes, as in
     [statement list](./README.md#statement-lists), when what follows neither
     goes on with its expression, as an
     [expression operator](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
-    does (`.`, `[`, `(`, `??`, `:==:`, or `:!=:`), nor ends the statement, as a `;` or a line
-    break does: two statements with nothing between them (`1 2`), a `,`
+    does (`.`, `[`, `(`, `??`, or a comparison operator such as `:==:`), nor
+    ends the statement, as a `;` or a line break does: two statements with nothing between them (`1 2`), a `,`
     between them, a stray `=`. Always the `Unexpected token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
@@ -371,7 +371,7 @@ Each of these is located at the start of the offending token.
   written. Located at the second.
 * `Cannot chain comparison operators.` -- A second
   [comparison operator](./README.md#comparison-operators) after the two
-  operands of a first (`a :==: b :==: c`, `a :==: b :!=: c`): a comparison
+  operands of a first (`a :==: b :==: c`, `a :<: b :<: c`): a comparison
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
 * ``Cannot declare `<name>` twice.`` -- A

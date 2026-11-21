@@ -96,15 +96,32 @@ export class StatementTokenizer extends ValueTokenizer {
   //
 
   /**
+   * @type {ReadonlyMap<string, ReadonlyArray<string>>} For a punctuation
+   * token of FVAL which begins tokens of Flan, those tokens.
+   */
+  static #LONGER_TOKENS = new Map([
+    [':', [':<=>:', ':==:', ':!=:', ':<=:', ':>=:', ':<:', ':>:']],
+    ['.', ['...']]
+  ]);
+
+  /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`,
    * which begins a spread entry; `??`, the operator of a `void` wrangler;
-   * the comparison operators `:==:` and `:!=:`; and `=`, which follows the
-   * name in a `const` declaration. A longer token is tried before one it
-   * begins with (a `...` before a `.`, a comparison operator before a `:`),
-   * so that it is one token.
+   * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
+   * and `:<=>:`); and `=`, which follows the name in a `const` declaration.
+   * A longer token is tried before one it begins with (a `...` before a `.`,
+   * a comparison operator before a `:`), so that it is one token. No
+   * comparison operator begins another, so their order among themselves
+   * does not matter. Flan's own tokens are tried just before the FVAL token
+   * each begins with, and so after the tokens that come before that one,
+   * which are the ones most often read (the delimiters and the comma).
    */
   static PUNCTUATION_SET = new PunctuationSet(
-    [':==:', ':!=:', '...', '??', '=', ...ValueTokenizer.PUNCTUATION]);
+    ValueTokenizer.PUNCTUATION.flatMap((text) => {
+      const longer = StatementTokenizer.#LONGER_TOKENS.get(text) ?? [];
+
+      return [...longer, text];
+    }).concat(['??', '=']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

@@ -121,8 +121,8 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 --
 
 #
-# The argument count; an argument which produces no value; and no operator
-# of Flan calls the function, so these are syntax errors.
+# The argument count; an argument which produces no value; and the operator
+# which calls the function has colons, without which it is a syntax error.
 #
 
 $ fvi --no-read '#ident("op :<=>:")(1)'
@@ -145,14 +145,6 @@ stderr:
 fvi: In call `(1, iota().name)`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
-
-$ fvi --no-read '1 :<=>: 2'
---
-stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
-Try `fvi --help`.
---
-exit 2
 
 $ fvi --no-read '1 <=> 2'
 --

@@ -1080,7 +1080,12 @@ export class Expression {
     static #BINARY_OPERATORS = new Map([
       [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', functionName: null }],
       [':==:',                { cluster: 'comparison', functionName: 'op :==:' }],
-      [':!=:',                { cluster: 'comparison', functionName: 'op :!=:' }]
+      [':!=:',                { cluster: 'comparison', functionName: 'op :!=:' }],
+      [':<:',                 { cluster: 'comparison', functionName: 'op :<:' }],
+      [':<=:',                { cluster: 'comparison', functionName: 'op :<=:' }],
+      [':>:',                 { cluster: 'comparison', functionName: 'op :>:' }],
+      [':>=:',                { cluster: 'comparison', functionName: 'op :>=:' }],
+      [':<=>:',               { cluster: 'comparison', functionName: 'op :<=>:' }]
     ]);
 
     /**
