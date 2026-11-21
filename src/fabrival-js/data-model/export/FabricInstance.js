@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricSymbol } from '#x/FabricSymbol';
@@ -47,6 +47,16 @@ export class FabricInstance extends BaseFabricValue {
    */
   get tag() {
     return this.#tag;
+  }
+
+  /**
+   * @override
+   * @param {BaseFabricValue} other_unused The value to compare with.
+   * @returns {never} Never returns.
+   * @throws {FabrivalRuntimeError} Always: this type has no intra-type rule.
+   */
+  _impl_equalsIntraType(other_unused) {
+    throw FabrivalRuntimeError.cannotCompareWithinType(this.typeName);
   }
 
   /** @override */

@@ -70,42 +70,9 @@ $ fvi --no-read --write-format=compact --load-from=sameValue.flan
 --
 
 #
-# Only two `float`s which are themselves compared follow IEEE 754 (and two
-# `quant`s, below). A `float` inside an array, a record, or an instance is
-# compared as the inter-type functions compare it.
-#
-
-inside.flan:
-const same = #ident("op :==:"); const differ = #ident("op :!=:")
-const eq = #ident("op =="); const ne = #ident("op !=")
-[same([nan], [nan]), eq([nan], [nan]), differ([nan], [nan]), ne([nan], [nan])]
-[same([-0.], [0.]), eq([-0.], [0.]), differ([-0.], [0.]), ne([-0.], [0.])]
-[same({ a: nan }, { a: nan }), eq({ a: nan }, { a: nan }), differ({ a: nan }, { a: nan }), ne({ a: nan }, { a: nan })]
-[same({ a: -0. }, { a: 0. }), eq({ a: -0. }, { a: 0. }), differ({ a: -0. }, { a: 0. }), ne({ a: -0. }, { a: 0. })]
-[same(#T@1(nan), #T@1(nan)), eq(#T@1(nan), #T@1(nan)), differ(#T@1(nan), #T@1(nan)), ne(#T@1(nan), #T@1(nan))]
-[same(#T@1(-0.), #T@1(0.)), eq(#T@1(-0.), #T@1(0.)), differ(#T@1(-0.), #T@1(0.)), ne(#T@1(-0.), #T@1(0.))]
-[same([[1, { a: [nan] }]], [[1, { a: [nan] }]]), eq([[1, { a: [nan] }]], [[1, { a: [nan] }]]), differ([[1, { a: [nan] }]], [[1, { a: [nan] }]]), ne([[1, { a: [nan] }]], [[1, { a: [nan] }]])]
-[same([1.], [1.0]), eq([1.], [1.0]), differ([1.], [1.0]), ne([1.], [1.0])]
---
-
-$ fvi --no-read --write-format=compact --load-from=inside.flan
-[true,true,false,false]
-[false,false,true,true]
-[true,true,false,false]
-[false,false,true,true]
-[true,true,false,false]
-[false,false,true,true]
-[true,true,false,false]
-[true,true,false,false]
---
-
-#
-# Two `quant`s are compared by the intra-type functions as their units and,
-# within the type of the two values, their values are: for two of one unit
-# with `float` values, as the `float`s are. Two of one unit with an `int` and
-# a `float`, and two of different units, are unequal and no error. A `quant`
-# inside an array, a record, or an instance is compared as the inter-type
-# functions compare it.
+# Two `quant`s of one unit are compared by the intra-type functions as their
+# values are within the type of the two values: so two with `float` values,
+# as the `float`s are. One and the same `quant` is compared like any two.
 #
 
 quants.flan:
@@ -119,16 +86,6 @@ const eq = #ident("op =="); const ne = #ident("op !=")
 [same(#quant[u: nan], #quant[u: 1.]), eq(#quant[u: nan], #quant[u: 1.]), differ(#quant[u: nan], #quant[u: 1.]), ne(#quant[u: nan], #quant[u: 1.])]
 [same(#quant[u: 1], #quant[u: 1]), eq(#quant[u: 1], #quant[u: 1]), differ(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1])]
 [same(#quant[u: 1], #quant[u: 2]), eq(#quant[u: 1], #quant[u: 2]), differ(#quant[u: 1], #quant[u: 2]), ne(#quant[u: 1], #quant[u: 2])]
-[same(#quant[u: 1], #quant[u: 1.]), eq(#quant[u: 1], #quant[u: 1.]), differ(#quant[u: 1], #quant[u: 1.]), ne(#quant[u: 1], #quant[u: 1.])]
-[same(#quant[u: 1.], #quant[u: 1]), eq(#quant[u: 1.], #quant[u: 1]), differ(#quant[u: 1.], #quant[u: 1]), ne(#quant[u: 1.], #quant[u: 1])]
-[same(#quant[u: nan], #quant[u: 0]), eq(#quant[u: nan], #quant[u: 0]), differ(#quant[u: nan], #quant[u: 0]), ne(#quant[u: nan], #quant[u: 0])]
-[same(#quant[u: 1.], #quant[v: 1.]), eq(#quant[u: 1.], #quant[v: 1.]), differ(#quant[u: 1.], #quant[v: 1.]), ne(#quant[u: 1.], #quant[v: 1.])]
-[same(#quant[u: -0.], #quant[v: 0.]), eq(#quant[u: -0.], #quant[v: 0.]), differ(#quant[u: -0.], #quant[v: 0.]), ne(#quant[u: -0.], #quant[v: 0.])]
-[same(#quant[u: nan], #quant[v: nan]), eq(#quant[u: nan], #quant[v: nan]), differ(#quant[u: nan], #quant[v: nan]), ne(#quant[u: nan], #quant[v: nan])]
-[same([#quant[u: nan]], [#quant[u: nan]]), eq([#quant[u: nan]], [#quant[u: nan]]), differ([#quant[u: nan]], [#quant[u: nan]]), ne([#quant[u: nan]], [#quant[u: nan]])]
-[same([#quant[u: -0.]], [#quant[u: 0.]]), eq([#quant[u: -0.]], [#quant[u: 0.]]), differ([#quant[u: -0.]], [#quant[u: 0.]]), ne([#quant[u: -0.]], [#quant[u: 0.]])]
-[same({ a: #quant[u: nan] }, { a: #quant[u: nan] }), eq({ a: #quant[u: nan] }, { a: #quant[u: nan] }), differ({ a: #quant[u: nan] }, { a: #quant[u: nan] }), ne({ a: #quant[u: nan] }, { a: #quant[u: nan] })]
-[same(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.])), eq(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.])), differ(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.])), ne(#T@1(#quant[u: -0.]), #T@1(#quant[u: 0.]))]
 const q = #quant[u: nan]
 [same(q, q), eq(q, q), differ(q, q), ne(q, q), q."op =="(q), q."op !="(q)]
 --
@@ -139,16 +96,6 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 [true,true,false,false]
 [true,true,false,false]
 [false,false,true,true]
-[false,false,true,true]
-[true,true,false,false]
-[false,false,true,true]
-[false,false,true,true]
-[false,false,true,true]
-[false,false,true,true]
-[false,false,true,true]
-[false,false,true,true]
-[false,false,true,true]
-[true,true,false,false]
 [false,false,true,true]
 [true,true,false,false]
 [false,false,true,true]

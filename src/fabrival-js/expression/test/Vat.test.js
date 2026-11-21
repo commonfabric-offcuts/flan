@@ -143,17 +143,11 @@ describe('Vat', () => {
     ['infinity', 'infinity', true],
     ['"a"', '"a"', true],
     ['null', 'null', true],
-    ['[1, { a: nan }]', '[1, { a: nan }]', true],
-    ['[-0.]', '[0.]', false],
-    ['[1, "x"]', '[1, 2]', false],
-    ['[1, [2]]', '[1, { a: 2 }]', false],
-    ['[void]', '[undefined]', false],
-    ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true],
+    ['#0x[01]', '#0x[01]', true],
+    ['#0x[h: 01]', '#0x[h: 02]', false],
     ['#quant[m: nan]', '#quant[m: nan]', false],
     ['#quant[m: -0.]', '#quant[m: 0.]', true],
-    ['#quant[m: 1]', '#quant[m: 1.]', false],
-    ['#quant[m: 1.]', '#quant[s: 1.]', false],
-    ['[#quant[m: nan]]', '[#quant[m: nan]]', true],
+    ['#quant[m: 1]', '#quant[m: 2]', false],
     ['iota', 'iota', true],
     ['iota.iota', 'iota.iota', true],
     ['iota()', 'iota()', false],
@@ -187,6 +181,30 @@ describe('Vat', () => {
       .toThrow(message);
     expect(() => evaluate(vat, `#ident("op !=")(${a}, ${b})`))
       .toThrow(message);
+  });
+
+  test.each([
+    ['[1]', '[1]', 'Cannot compare values of type `array` within the type.'],
+    ['[nan]', '[]', 'Cannot compare values of type `array` within the type.'],
+    ['{ a: 1 }', '{ a: 1 }',
+      'Cannot compare values of type `record` within the type.'],
+    ['#T@1(1)', '#T@1(1)',
+      'Cannot compare values of type `instance` within the type.'],
+    ['#quant[m: 1.]', '#quant[s: 1.]',
+      'Cannot compare quants of different units: `m`, `s`.'],
+    ['#quant[m: 1]', '#quant[m: 1.]',
+      'Cannot compare values of different types: `int`, `float`.'],
+    ['#0x[h: 01]', '#0x[g: 01]',
+      'Cannot compare hashes of different algorithms: `h`, `g`.']
+  ])('`op ==` and `op !=` of %s and %s are the error %p', (a, b, message) => {
+    const vat = new Vat();
+
+    expect(() => evaluate(vat, `#ident("op ==")(${a}, ${b})`))
+      .toThrow(message);
+    expect(() => evaluate(vat, `#ident("op !=")(${a}, ${b})`))
+      .toThrow(message);
+    expect(() => evaluate(vat, `(${a})."op =="(${b})`)).toThrow(message);
+    expect(() => evaluate(vat, `(${a})."op !="(${b})`)).toThrow(message);
   });
 
   test('the intra-type equality functions check their argument count', () => {

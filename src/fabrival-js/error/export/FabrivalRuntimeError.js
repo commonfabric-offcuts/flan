@@ -106,6 +106,42 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An intra-type comparison of two hashes of different algorithm tags.
+   *
+   * @param {string} first The first hash's algorithm tag.
+   * @param {string} second The second hash's algorithm tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareHashTags(first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot compare hashes of different algorithms: \`${first}\`, \`${second}\`.`);
+  }
+
+  /**
+   * An intra-type comparison of two quants of different units.
+   *
+   * @param {string} first The first quant's unit.
+   * @param {string} second The second quant's unit.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareUnits(first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot compare quants of different units: \`${first}\`, \`${second}\`.`);
+  }
+
+  /**
+   * An intra-type comparison of two values of a type which has no intra-type
+   * rule (array, record, instance).
+   *
+   * @param {string} type The type name of the two values.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareWithinType(type) {
+    return new FabrivalRuntimeError(
+      `Cannot compare values of type \`${type}\` within the type.`);
+  }
+
+  /**
    * Values whose comparison for equality goes deeper than is compared: an
    * implementation limit, not a rule of the data model.
    *

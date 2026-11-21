@@ -110,6 +110,16 @@ export class FabricArray extends BaseFabricValue {
     return new FabricArray.ItemCursor(this);
   }
 
+  /**
+   * @override
+   * @param {BaseFabricValue} other_unused The value to compare with.
+   * @returns {never} Never returns.
+   * @throws {FabrivalRuntimeError} Always: this type has no intra-type rule.
+   */
+  _impl_equalsIntraType(other_unused) {
+    throw FabrivalRuntimeError.cannotCompareWithinType(this.typeName);
+  }
+
   /** @override */
   _impl_equals(other) {
     const that   = /** @type {FabricArray} */ (other);

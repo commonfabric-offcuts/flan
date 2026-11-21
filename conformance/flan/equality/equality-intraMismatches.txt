@@ -148,28 +148,3 @@ $ fvi --no-read --write-format=compact --load-from=interType.flan
 [false,true]
 --
 
-#
-# A mismatch of types inside two values of one type is not an error: the parts
-# are unequal, as the inter-type functions have them, and so are the values.
-#
-
-inside.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq([1], ["x"]), ne([1], ["x"]), eq(["x"], [1]), ne(["x"], [1])]
-[eq([1], [1.]), ne([1], [1.]), eq([1.], [1]), ne([1.], [1])]
-[eq({ a: 1 }, { a: "1" }), ne({ a: 1 }, { a: "1" }), eq({ a: "1" }, { a: 1 }), ne({ a: "1" }, { a: 1 })]
-[eq(#T@1(1), #T@1([1])), ne(#T@1(1), #T@1([1])), eq(#T@1([1]), #T@1(1)), ne(#T@1([1]), #T@1(1))]
-[eq([1, [2, { a: null }]], [1, [2, { a: undefined }]]), ne([1, [2, { a: null }]], [1, [2, { a: undefined }]]), eq([1, [2, { a: undefined }]], [1, [2, { a: null }]]), ne([1, [2, { a: undefined }]], [1, [2, { a: null }]])]
-[eq([iota], [iota.iota]), ne([iota], [iota.iota]), eq([iota.iota], [iota]), ne([iota.iota], [iota])]
-[eq([void], [1]), ne([void], [1]), eq([1], [void]), ne([1], [void])]
---
-
-$ fvi --no-read --write-format=compact --load-from=inside.flan
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
---

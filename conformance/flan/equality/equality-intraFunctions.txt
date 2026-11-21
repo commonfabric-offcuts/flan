@@ -38,7 +38,7 @@ false
 @boolean
 --
 
-$ fvi --no-read --write-format=compact '#ident("op ==")."op ()"([1], [1]); #ident("op ==")(...[2, 2]); #ident("op !=")(...[2], 3)'
+$ fvi --no-read --write-format=compact '#ident("op ==")."op ()"("a", "a"); #ident("op ==")(...[2, 2]); #ident("op !=")(...[2], 3)'
 true
 true
 true
@@ -141,17 +141,17 @@ exit 1
 
 methods.flan:
 [(1)."op =="(1), (1)."op =="(2), (1)."op !="(1), (1)."op !="(2)]
-["a"."op =="("a"), "a"."op !="("a"), [1, 2]."op =="([1, 2]), { a: 1 }."op !="({ a: 2 })]
+["a"."op =="("a"), "a"."op !="("a"), "a"."op =="("b"), "a"."op !="("b")]
 [null."op =="(null), undefined."op !="(undefined), true."op =="(false), @a."op =="(@a)]
 [nan."op =="(nan), nan."op !="(nan), (-0.)."op =="(0.), (-0.)."op !="(0.)]
-[#0x[01]."op =="(#0x[01]), #T@1(1)."op =="(#T@1(1)), #quant[u: 1]."op !="(#quant[u: 1])]
+[#0x[01]."op =="(#0x[01]), #0x[h: 01]."op =="(#0x[h: 01]), #quant[u: 1]."op !="(#quant[u: 1])]
 [iota."op =="(iota), iota."op !="(iota), iota.iota."op =="(iota.iota), stdout."op =="(stderr)]
 [(1)."op =="(1).type, (1)."op !="(1).type]
 --
 
 $ fvi --no-read --write-format=compact --load-from=methods.flan
 [true,false,false,true]
-[true,false,true,true]
+[true,false,false,true]
 [true,false,false,true]
 [false,true,true,false]
 [true,true,false]

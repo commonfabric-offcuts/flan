@@ -1,0 +1,43 @@
+#
+# Expected differences for narrowing intra-type equality (the functions and
+# methods `op ==` and `op !=`): two arrays, two records, and two instances
+# are an error to compare; so are two `quant`s of different units, two of one
+# unit with an `int` value and a `float` value, and two hashes of different
+# algorithm tags. Run against the build before the change, on the suite of
+# either tree, with the programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/intraInterim-programs.txt \
+#     --expect=src/tester/diff/examples/intraInterim.txt
+#
+# The control (program 1), the inter-type function (program 8), and the
+# modes with no program have no entry: they are identical. Programs 2 to 4
+# are identical for an input which is not an array, a record, or an instance.
+#
+
+# An array, a record, and an instance are not compared, where each was
+# compared as the inter-type functions compare it.
+expect compounds-are-not-compared
+  modes: program-2, program-3, program-4
+  status: any
+  tree stderr: /Cannot compare values of type `(array|record|instance)` within the type\./
+
+# Two `quant`s of different units are an error, where they were unequal.
+expect units-must-match
+  modes: program-5
+  status: any
+  tree stderr: /Cannot compare quants of different units: `m`, `s`\./
+
+# Two `quant`s of one unit with an `int` and a `float` are the error of the
+# two values, where they were unequal.
+expect quant-values-must-be-of-one-type
+  modes: program-6
+  status: any
+  tree stderr: /Cannot compare values of different types: `int`, `float`\./
+
+# Two hashes of different algorithm tags are an error, where they were
+# unequal.
+expect algorithm-tags-must-match
+  modes: program-7
+  status: any
+  tree stderr: /Cannot compare hashes of different algorithms: `h`, `g`\./

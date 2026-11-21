@@ -96,7 +96,7 @@ method [`op :==:`](#universal-methods).
 
 There is a second notion, defined only for two values of one type: two
 values of a type are **equal within the type** as that type compares its own
-values. It differs from equality in two ways:
+values. It differs from equality in these ways:
 
 * Two values of different types cannot be compared at all: there is no
   answer for them, and asking is an error.
@@ -104,20 +104,27 @@ values. It differs from equality in two ways:
   equal to no `float`, itself included, and `-0.` is equal to `0.`. So a
   `float` which is `nan` is not equal within the type to itself, and two
   `float`s which FVAL1 writes differently (`-0.` and `0.`) are.
-* Two [`quant`](quant.md)s are equal within the type when their units are
-  equal, their values are of one type, and the values are equal within that
-  type. So two `quant`s of one unit whose values are `float`s are compared
-  as those `float`s are. Two whose units differ, or whose values are an
-  `int` and a `float`, are not equal, and that is no error, both being
-  `quant`s.
+* Two [`quant`](quant.md)s can be compared only if their units are equal,
+  and then they are equal within the type when their values are equal
+  within the type of the values. So two `quant`s of one unit whose values
+  are `float`s are compared as those `float`s are, and two of one unit
+  whose values are an `int` and a `float` cannot be compared, those being
+  values of different types. Two `quant`s of different units cannot be
+  compared either: asking is an error.
+* Two [`hash`](hash.md)es can be compared only if their algorithm tags are
+  equal, and then they are equal within the type when their payloads are
+  equal. Asking about two of different algorithm tags is an error.
+* The types [`array`](array.md), [`record`](record.md), and
+  [`instance`](instance.md) have no equality within the type: asking about
+  two arrays, two records, or two instances is an error, whatever they
+  hold.
 
 For every other type, two values of the type are equal within it exactly
-when they are equal. That holds for a value with parts as well: an array's,
-a record's, and an instance's parts are compared by equality, as above, and
-not by this notion, so two arrays which each hold `nan` at an index are
-equal within the type `array`, two which hold `-0.` and `0.` are not, and
-parts of different types are unequal and no error. A `quant` which is such a
-part is compared by equality too.
+when they are equal.
+
+This definition is a placeholder partial implementation. What is partial
+about it is the last item above: arrays, records, and instances have no
+comparison within the type yet, so comparing two of them is an error.
 
 In Flan, the [comparison functions](../runtime/comparison.md) `op ==` and
 `op !=` say whether two values of one type are equal within it, and so do
@@ -379,8 +386,11 @@ Every type has these five:
 * `."op =="(<other>)` -- The method `op ==`: whether the value is
   [equal within its type](#equality-within-a-type) to `<other>`, as a
   `boolean`. `<other>` must be of the value's type: an argument of another
-  type is an error. The function `op ==` calls this method when its two
-  arguments are of one type.
+  type is an error, and so is an argument which the type does not compare
+  with the value (a `quant` of another unit, a `hash` of another algorithm
+  tag, and any argument at all for an array, a record, or an instance). The
+  function `op ==` calls this method when its two arguments are of one
+  type.
 * `."op !="(<other>)` -- The method `op !=`: the opposite of what the
   value's method `op ==` yields for `<other>`, which likewise must be of the
   value's type. The function `op !=` calls this method when its two

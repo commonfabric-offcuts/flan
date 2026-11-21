@@ -22,6 +22,11 @@ interchange](README.md#tags-in-interchange)).
 Two hashes are [equal](README.md#equality) when their algorithm tags are equal
 and their payloads are equal.
 
+Two hashes of one algorithm tag are
+[equal within the type](README.md#equality-within-a-type) when their payloads
+are equal. Two whose algorithm tags differ cannot be compared that way: asking
+is an error.
+
 ## FVAL1 syntax
 
 ```

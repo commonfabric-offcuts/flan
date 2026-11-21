@@ -91,13 +91,15 @@ export class BaseFabricValue {
   /**
    * Indicates whether this value is equal by the intra-type rule to another
    * which is known to be of the same type as this value: what this type's
-   * method `op ==` runs. The intra-type rule is the rule of {@link #equals}
-   * for every type but `float` and `quant`, so this default is that, and
-   * only those two override it. (So an array, a record, and an instance
-   * compare their parts as {@link #equals} does, whatever their types.)
+   * method `op ==` runs. This default is the rule of {@link #equals}, which
+   * is the intra-type rule of the types whose values have no parts but
+   * `float`. The others override it: `float` (IEEE 754); `quant` and `hash`,
+   * each of which compares only two of one unit or algorithm tag; and array,
+   * record, and instance, which have no intra-type rule, so theirs throw.
    *
    * @param {BaseFabricValue} other The value to compare with, of this type.
    * @returns {boolean} `true` iff the two are equal by the intra-type rule.
+   * @throws {FabrivalRuntimeError} Thrown if the two cannot be compared.
    */
   _impl_equalsIntraType(other) {
     return this.equals(other);
@@ -162,8 +164,7 @@ export class BaseFabricValue {
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal by the intra-type rule.
    * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the comparison goes more than
-   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   *   if the type does not compare the two.
    */
   equalsIntraType(other) {
     // Every type's method yields a `boolean` value.
@@ -180,8 +181,7 @@ export class BaseFabricValue {
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are unequal by the intra-type rule.
    * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the comparison goes more than
-   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   *   if the type does not compare the two.
    */
   notEqualsIntraType(other) {
     // Every type's method yields a `boolean` value.
@@ -306,8 +306,7 @@ export class BaseFabricValue {
    * @returns {BaseFabricValue} A `boolean` value: `true` iff the two are
    *   equal by the intra-type rule.
    * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the comparison goes more than
-   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   *   if the type does not compare the two.
    */
   ['_model_op =='](other) {
     BaseFabricValue.mustBeValue(other);
@@ -332,8 +331,7 @@ export class BaseFabricValue {
    * @returns {BaseFabricValue} A `boolean` value: `true` iff the two are
    *   unequal by the intra-type rule.
    * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the comparison goes more than
-   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   *   if the type does not compare the two.
    */
   ['_model_op !='](other) {
     return BaseFabricValue.#booleanValueFor(!this.equalsIntraType(other));

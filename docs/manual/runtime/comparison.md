@@ -12,12 +12,13 @@ sets of them, for the two notions of equality the
 * **The intra-type functions**, `op ==` and `op !=`, say whether two values
   of one type are
   [equal within the type](../data-model/README.md#equality-within-a-type).
-  Two values of different types are an error to compare. For every type but
-  `float` and `quant`, two values of the type are equal within it exactly
-  when they are equal; two `float`s are compared as IEEE 754 compares them,
-  so `nan` is equal to nothing, itself included, and `-0.` is equal to `0.`,
-  and two `quant`s of one unit whose values are `float`s, as those `float`s
-  are.
+  Two values of different types are an error to compare, and so are some
+  pairs of one type: two arrays, two records, or two instances; two `quant`s
+  of different units; and two hashes of different algorithm tags. Two
+  `float`s are compared as IEEE 754 compares them, so `nan` is equal to
+  nothing, itself included, and `-0.` is equal to `0.`, and two `quant`s of
+  one unit whose values are `float`s, as those `float`s are. Any other two
+  values of one type are equal within it exactly when they are equal.
 
 ```
 $ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
@@ -154,7 +155,7 @@ either: a program calls one by its name, written
 
 ```
 $ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const ne = #ident("op !=")
-eq([1, "a"], [1, "a"]); eq(1, 2); ne(1, 2)'
+eq("a", "a"); eq(1, 2); ne(1, 2)'
 true
 false
 true
@@ -196,41 +197,54 @@ true
 false
 ```
 
-Two [`quant`](../data-model/quant.md)s are compared by their units and
-then by their values: two of different units are not equal; two of one unit
-whose values are of different types (an `int` and a `float`) are not equal,
-which is no error, both being `quant`s; and two of one unit whose values are
-of one type are equal exactly when the values are equal within that type. So
-for two `quant`s of one unit with `float` values, `nan` is equal to nothing
-and `-0.` is equal to `0.`:
+Two [`quant`](../data-model/quant.md)s must be of one unit, and are then
+compared as their values are by this same function: so two with `float`
+values, as those `float`s are, with `nan` equal to nothing and `-0.` equal
+to `0.`.
 
 ```
 $ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
 [same(#quant[m: nan], #quant[m: nan]), eq(#quant[m: nan], #quant[m: nan])]
 [same(#quant[m: -0.], #quant[m: 0.]), eq(#quant[m: -0.], #quant[m: 0.])]
-[eq(#quant[m: 1], #quant[m: 1.]), eq(#quant[m: 1.], #quant[s: 1.]), eq(#quant[m: -0.], #quant[s: 0.])]'
+[eq(#quant[m: 1], #quant[m: 1]), eq(#quant[m: 1], #quant[m: 2])]'
 [true,false]
 [false,true]
-[false,false,false]
+[true,false]
 ```
 
-Only two `float`s, or two `quant`s, which are themselves the arguments are
-compared that way. The values inside an array, a record, or an instance are
-compared as the inter-type functions compare them, since two arrays, two
-records, or two instances are equal within the type exactly when they are
-[equal](../data-model/README.md#equality). So inside a value, `nan` is equal
-to `nan`, `-0.` is not equal to `0.`, a `quant` is compared likewise, and
-two values of different types are not equal, which is not an error:
+Two `quant`s of different units are a runtime error, ``Cannot compare quants
+of different units: `<unit>`, `<unit>`.``, and two of one unit whose values
+are an `int` and a `float` are the error of two types, for those values:
 
 ```
-$ fvi --no-read --write-format=compact 'const eq = #ident("op ==")
-eq([nan], [nan]); eq([-0.], [0.]); eq([1, 2.], [1, 2]); eq({ a: nan }, { a: nan }); eq([#quant[m: nan]], [#quant[m: nan]]); eq([#quant[m: -0.]], [#quant[m: 0.]])'
-true
-false
-false
-true
-true
-false
+$ fvi --no-read '#ident("op ==")(#quant[m: 1.], #quant[s: 1.])'
+fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+
+$ fvi --no-read '#ident("op ==")(#quant[m: 1], #quant[m: 1.])'
+fvi: In call `(#quant[m: 1], #quant[m: 1.])`: Cannot compare values of different types: `int`, `float`.
+```
+
+Two [hashes](../data-model/hash.md) must be of one algorithm tag, and are
+then equal exactly when their payloads are. Two of different algorithm tags
+are a runtime error:
+
+```
+$ fvi --no-read '#ident("op ==")(#0x[01].hash(@sha256), #0x[01].hash(@flan))'
+fvi: In call `(#0x[01].hash(@sha256), #0x[01].hash(@flan))`: Cannot compare hashes of different algorithms: `sha256`, `flan`.
+```
+
+Two arrays, two records, and two instances are a runtime error, whatever
+they hold: those types have no equality within the type. (The inter-type
+functions compare them.) In this the intra-type functions are a placeholder
+partial implementation: arrays, records, and instances have no comparison
+within the type yet.
+
+```
+$ fvi --no-read '#ident("op ==")([1, 2], [1, 2])'
+fvi: In call `([1, 2], [1, 2])`: Cannot compare values of type `array` within the type.
+
+$ fvi --no-read '#ident("op !=")({ a: 1 }, { a: 2 })'
+fvi: In call `({ a: 1 }, { a: 2 })`: Cannot compare values of type `record` within the type.
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
@@ -253,10 +267,11 @@ one argument, which must be of the receiver's type, and yields a `boolean`:
 `op ==`, whether the receiver and the argument are
 [equal within the type](../data-model/README.md#equality-within-a-type), and
 `op !=`, the opposite of what the receiver's `op ==` yields. An argument of
-another type is the runtime error the functions give.
+another type, and an argument which the type does not compare with the
+receiver, are the runtime errors the functions give.
 
 ```
-$ fvi --no-read --write-format=compact '[1, 2]."op =="([1, 2]); "a"."op =="("b"); "a"."op !="("b"); nan."op =="(nan); nan."op !="(nan)'
+$ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op =="("b"); "a"."op !="("b"); nan."op =="(nan); nan."op !="(nan)'
 true
 false
 true
@@ -265,6 +280,9 @@ true
 
 $ fvi --no-read '"a"."op =="(1)'
 fvi: In method call `."op =="(1)`: Cannot compare values of different types: `string`, `int`.
+
+$ fvi --no-read '[1]."op !="([2])'
+fvi: In method call `."op !="([2])`: Cannot compare values of type `array` within the type.
 ```
 
 ## Errors
@@ -289,8 +307,8 @@ fvi: In call `(1)`: Function `op ==` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and
-instance a level) is a runtime error, from the functions and the methods of
-both sets alike, when the comparison gets that far down: `Cannot compare the values:
+instance a level) by the inter-type functions or the method `op :==:` is a
+runtime error, when the comparison gets that far down: `Cannot compare the values:
 nesting too deep: more than 512 levels.` A comparison settled before that
 (by a difference above that level, say) is not an error. This is one of the
 implementation's [limits](../limits.md#nesting-depth).

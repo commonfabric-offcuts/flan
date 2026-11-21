@@ -19,9 +19,9 @@ an `int`.
 
 Two `float`s are [equal within the type](README.md#equality-within-a-type)
 as IEEE 754 compares them, which differs for exactly those cases: `nan` is
-equal to no `float`, itself included, and `-0.` is equal to `0.`. The two
-notions differ only for `float`, and for a [`quant`](quant.md) whose value
-is a `float`. A `float` cannot be compared that way with an `int`.
+equal to no `float`, itself included, and `-0.` is equal to `0.`. A
+[`quant`](quant.md) whose value is a `float` is compared within its type by
+the same rule. A `float` cannot be compared that way with an `int`.
 
 ## FVAL1 syntax
 

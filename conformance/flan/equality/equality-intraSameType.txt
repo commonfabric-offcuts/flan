@@ -1,6 +1,7 @@
 #
-# Intra-type equality for two values of one type, type by type: for every
-# type but `float`, what inter-type equality says. Each line is one pair, as
+# Intra-type equality for two values of one type, type by type, for the
+# types which have it (`float` and `quant` are in
+# `equality-intraFloats.txt`). Each line is one pair, as
 # `[eq(a, b), ne(a, b), eq(b, a), ne(b, a)]`.
 #
 
@@ -60,7 +61,6 @@ const eq = #ident("op =="); const ne = #ident("op !=")
 [eq(#0x[01 02], #0x[01 02]), ne(#0x[01 02], #0x[01 02]), eq(#0x[01 02], #0x[01 02]), ne(#0x[01 02], #0x[01 02])]
 [eq(#0x[01 02], #0x[02 01]), ne(#0x[01 02], #0x[02 01]), eq(#0x[02 01], #0x[01 02]), ne(#0x[02 01], #0x[01 02])]
 [eq(#base64 [h: AA], #base64 [h: AA]), ne(#base64 [h: AA], #base64 [h: AA]), eq(#base64 [h: AA], #base64 [h: AA]), ne(#base64 [h: AA], #base64 [h: AA])]
-[eq(#base64 [h: AA], #base64 [g: AA]), ne(#base64 [h: AA], #base64 [g: AA]), eq(#base64 [g: AA], #base64 [h: AA]), ne(#base64 [g: AA], #base64 [h: AA])]
 [eq(#base64 [h: AA], #base64 [h: AQ]), ne(#base64 [h: AA], #base64 [h: AQ]), eq(#base64 [h: AQ], #base64 [h: AA]), ne(#base64 [h: AQ], #base64 [h: AA])]
 [eq(#0x[01].hash(@sha256), #0x[01].hash(@sha256)), ne(#0x[01].hash(@sha256), #0x[01].hash(@sha256)), eq(#0x[01].hash(@sha256), #0x[01].hash(@sha256)), ne(#0x[01].hash(@sha256), #0x[01].hash(@sha256))]
 --
@@ -71,84 +71,18 @@ $ fvi --no-read --write-format=compact --load-from=blobsAndHashes.flan
 [false,true,false,true]
 [true,false,true,false]
 [false,true,false,true]
-[false,true,false,true]
 [true,false,true,false]
 --
 
 quants.flan:
 const eq = #ident("op =="); const ne = #ident("op !=")
 [eq(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1]), eq(#quant[u: 1], #quant[u: 1]), ne(#quant[u: 1], #quant[u: 1])]
-[eq(#quant[u: 1], #quant[v: 1]), ne(#quant[u: 1], #quant[v: 1]), eq(#quant[v: 1], #quant[u: 1]), ne(#quant[v: 1], #quant[u: 1])]
 [eq(#quant[u: 1], #quant[u: 2]), ne(#quant[u: 1], #quant[u: 2]), eq(#quant[u: 2], #quant[u: 1]), ne(#quant[u: 2], #quant[u: 1])]
 [eq(#quant[u: 1.5], #quant[u: 1.5]), ne(#quant[u: 1.5], #quant[u: 1.5]), eq(#quant[u: 1.5], #quant[u: 1.5]), ne(#quant[u: 1.5], #quant[u: 1.5])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=quants.flan
 [true,false,true,false]
-[false,true,false,true]
-[false,true,false,true]
-[true,false,true,false]
---
-
-arrays.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq([], []), ne([], []), eq([], []), ne([], [])]
-[eq([1, 2], [1, 2]), ne([1, 2], [1, 2]), eq([1, 2], [1, 2]), ne([1, 2], [1, 2])]
-[eq([1, 2], [2, 1]), ne([1, 2], [2, 1]), eq([2, 1], [1, 2]), ne([2, 1], [1, 2])]
-[eq([1, 2], [1, 2, 3]), ne([1, 2], [1, 2, 3]), eq([1, 2, 3], [1, 2]), ne([1, 2, 3], [1, 2])]
-[eq([void], [void]), ne([void], [void]), eq([void], [void]), ne([void], [void])]
-[eq([void], [undefined]), ne([void], [undefined]), eq([undefined], [void]), ne([undefined], [void])]
-[eq([void], [null]), ne([void], [null]), eq([null], [void]), ne([null], [void])]
-[eq([1, void], [1]), ne([1, void], [1]), eq([1], [1, void]), ne([1], [1, void])]
-[eq([[1, [2]]], [[1, [2]]]), ne([[1, [2]]], [[1, [2]]]), eq([[1, [2]]], [[1, [2]]]), ne([[1, [2]]], [[1, [2]]])]
-[eq([[1, [2]]], [[1, [3]]]), ne([[1, [2]]], [[1, [3]]]), eq([[1, [3]]], [[1, [2]]]), ne([[1, [3]]], [[1, [2]]])]
---
-
-$ fvi --no-read --write-format=compact --load-from=arrays.flan
-[true,false,true,false]
-[true,false,true,false]
-[false,true,false,true]
-[false,true,false,true]
-[true,false,true,false]
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
-[true,false,true,false]
-[false,true,false,true]
---
-
-records.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq({}, {}), ne({}, {}), eq({}, {}), ne({}, {})]
-[eq({ a: 1, b: 2 }, { b: 2, a: 1 }), ne({ a: 1, b: 2 }, { b: 2, a: 1 }), eq({ b: 2, a: 1 }, { a: 1, b: 2 }), ne({ b: 2, a: 1 }, { a: 1, b: 2 })]
-[eq({ a: 1 }, { a: 2 }), ne({ a: 1 }, { a: 2 }), eq({ a: 2 }, { a: 1 }), ne({ a: 2 }, { a: 1 })]
-[eq({ a: 1 }, { b: 1 }), ne({ a: 1 }, { b: 1 }), eq({ b: 1 }, { a: 1 }), ne({ b: 1 }, { a: 1 })]
-[eq({ a: 1 }, { a: 1, b: 2 }), ne({ a: 1 }, { a: 1, b: 2 }), eq({ a: 1, b: 2 }, { a: 1 }), ne({ a: 1, b: 2 }, { a: 1 })]
-[eq({ a: { b: [1] } }, { a: { b: [1] } }), ne({ a: { b: [1] } }, { a: { b: [1] } }), eq({ a: { b: [1] } }, { a: { b: [1] } }), ne({ a: { b: [1] } }, { a: { b: [1] } })]
---
-
-$ fvi --no-read --write-format=compact --load-from=records.flan
-[true,false,true,false]
-[true,false,true,false]
-[false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
-[true,false,true,false]
---
-
-instances.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1)), eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1))]
-[eq(#T@1(1), #T@2(1)), ne(#T@1(1), #T@2(1)), eq(#T@2(1), #T@1(1)), ne(#T@2(1), #T@1(1))]
-[eq(#T@1(1), #U@1(1)), ne(#T@1(1), #U@1(1)), eq(#U@1(1), #T@1(1)), ne(#U@1(1), #T@1(1))]
-[eq(#T@1(1), #T@1(2)), ne(#T@1(1), #T@1(2)), eq(#T@1(2), #T@1(1)), ne(#T@1(2), #T@1(1))]
-[eq(#T@1 { a: [1] }, #T@1 { a: [1] }), ne(#T@1 { a: [1] }, #T@1 { a: [1] }), eq(#T@1 { a: [1] }, #T@1 { a: [1] }), ne(#T@1 { a: [1] }, #T@1 { a: [1] })]
---
-
-$ fvi --no-read --write-format=compact --load-from=instances.flan
-[true,false,true,false]
-[false,true,false,true]
-[false,true,false,true]
 [false,true,false,true]
 [true,false,true,false]
 --

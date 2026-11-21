@@ -1,0 +1,25 @@
+#
+# Programs for checking the change that narrows intra-type equality. The
+# expected differences are in `intraInterim.txt` beside this file. The first
+# is a control; then each function and a method on the input and itself;
+# then two `quant`s of different units, two of one unit with an `int` and a
+# `float`, and two hashes of different algorithm tags; then the inter-type
+# function on the same pairs, which does not change. (A program here cannot
+# begin with `#`, which begins a comment, so such calls are in arrays.)
+#
+
+[it.type, iota().sequence]
+
+[#ident("op ==")(it, it)]
+
+[#ident("op !=")(it, it)]
+
+it."op =="(it)
+
+[#ident("op ==")(#quant[m: 1.], #quant[s: 1.])]
+
+[#ident("op !=")(#quant[m: 1], #quant[m: 1.])]
+
+[#ident("op ==")(#0x[h: 01], #0x[g: 01])]
+
+[#ident("op :==:")(it, it), #ident("op :==:")(#quant[m: 1.], #quant[s: 1.]), #ident("op :==:")(#0x[h: 01], #0x[g: 01])]
