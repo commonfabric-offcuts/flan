@@ -13,7 +13,7 @@ umbrella on their own registers it the same way, through
 prefix before the value's stream, and can feed an identity-bearing object (an
 `iota` as the tag byte `80` and its sequence number as an integer payload, an
 `object` as `81` and then its `iota`), where `Fid1` throws a runtime error
-for one. `@this/hash-flan`'s `Flan` is made of it.
+for one. `@this/hash-flan`'s `FlanHash` is made of it.
 
 The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes
 which goes to the hasher each time it fills, so no array of the whole stream

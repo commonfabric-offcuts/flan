@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
-import { Flan } from '@this/hash-flan';
+import { FlanHash } from '@this/hash-flan';
 import { HashSha256 } from '@this/hash-sha256';
 import { Sha256 } from '@this/sha256';
 
@@ -28,7 +28,7 @@ export class Fabrival {
    * @param {Array<{ NAME: string, hash: (value: BaseFabricValue) =>
    *   BaseFabricValue }>} [options.hashAlgorithms] The hash algorithm
    *   classes to register, each as `BaseFabricValue.registerHashAlgorithm()`
-   *   takes it. The default is Flan's own, `[Fid1, Flan, HashSha256]`. A
+   *   takes it. The default is Flan's own, `[Fid1, FlanHash, HashSha256]`. A
    *   program with an algorithm of its own lists it along with those, since
    *   the list replaces the default.
    * @returns {Promise<void>} Fulfilled once hashing is possible: at once
@@ -43,7 +43,7 @@ export class Fabrival {
       throw FabrivalArgumentError.mustBe('options', 'object');
     }
 
-    const { hashAlgorithms = [Fid1, Flan, HashSha256], ...rest } = options;
+    const { hashAlgorithms = [Fid1, FlanHash, HashSha256], ...rest } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {

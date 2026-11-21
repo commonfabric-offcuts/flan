@@ -11,7 +11,7 @@ import { StreamCollector } from '#p/StreamCollector';
  * with the two things such an algorithm adds to it: a prefix, bytes fed
  * before the value's stream, which sets the algorithm's digests apart from
  * those of `fid1`; and identity, the encoding of an identity-bearing object,
- * which the `fid1` stream does not have. `@this/hash-flan`'s `Flan` is made
+ * which the `fid1` stream does not have. `@this/hash-flan`'s `FlanHash` is made
  * of this. With no prefix and without identity, the stream and the digest
  * are `Fid1`'s own.
  *

@@ -5,13 +5,13 @@ import {
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fid1, Fid1Stream } from '@this/hash-fid1';
-import { Flan } from '@this/hash-flan';
+import { FlanHash } from '@this/hash-flan';
 import { Sha256 } from '@this/sha256';
 import { Utf8 } from '@this/util';
 
 const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const spaced = (b) => hex(b).replace(/(..)/g, '$1 ').trim();
-const stream = (value) => spaced(Flan.streamOf(value));
+const stream = (value) => spaced(FlanHash.streamOf(value));
 const iota   = (n) => new FabricIota(n);
 const func   = (n) =>
   new FabricFunction(iota(n), 0, () => new FabricInt(0n));
@@ -23,11 +23,11 @@ beforeAll(async () => {
   await Sha256.init();
 });
 
-describe('Flan', () => {
+describe('FlanHash', () => {
   test('is named `flan`, and tags its hashes so', () => {
-    const hash = Flan.hash(new FabricInt(1n));
+    const hash = FlanHash.hash(new FabricInt(1n));
 
-    expect(Flan.NAME).toBe('flan');
+    expect(FlanHash.NAME).toBe('flan');
     expect(hash.typeName).toBe('hash');
     expect(hash.tag.equals(new FabricSymbol('flan'))).toBe(true);
     expect(hash.blob.length).toBe(32);
@@ -40,12 +40,13 @@ describe('Flan', () => {
   ])('the stream of the data %s is `flan:` and then its `fid1` stream', (text) => {
     const value = Fval1Parser.parseOne(text);
 
-    expect(hex(Flan.streamOf(value)))
+    expect(hex(FlanHash.streamOf(value)))
       .toBe(`${PREFIX.replaceAll(' ', '')}${hex(Fid1.streamOf(value))}`);
-    expect(hex(Flan.digestOf(value)))
-      .toBe(hex(Sha256.digest(Flan.streamOf(value))));
-    expect(hex(Flan.digestOf(value))).not.toBe(hex(Fid1.digestOf(value)));
-    expect(hex(Flan.hash(value).blob.value)).toBe(hex(Flan.digestOf(value)));
+    expect(hex(FlanHash.digestOf(value)))
+      .toBe(hex(Sha256.digest(FlanHash.streamOf(value))));
+    expect(hex(FlanHash.digestOf(value))).not.toBe(hex(Fid1.digestOf(value)));
+    expect(hex(FlanHash.hash(value).blob.value))
+      .toBe(hex(FlanHash.digestOf(value)));
   });
 
   test('a string longer than 64 bytes is fed as its own SHA-256, as in `fid1`', () => {
@@ -91,14 +92,16 @@ describe('Flan', () => {
     const digests = [
       iota(0n), iota(1n), iota(-1n), func(-1n), func(0n), new FabricInt(0n),
       new FabricArray([iota(0n)])
-    ].map((value) => hex(Flan.digestOf(value)));
+    ].map((value) => hex(FlanHash.digestOf(value)));
 
     expect(new Set(digests).size).toBe(digests.length);
   });
 
   test('gives the same hash for the same number, whatever made the object', () => {
-    expect(hex(Flan.digestOf(iota(3n)))).toBe(hex(Flan.digestOf(iota(3n))));
-    expect(Flan.hash(func(-1n)).equals(Flan.hash(func(-1n)))).toBe(true);
+    expect(hex(FlanHash.digestOf(iota(3n))))
+      .toBe(hex(FlanHash.digestOf(iota(3n))));
+    expect(FlanHash.hash(func(-1n)).equals(FlanHash.hash(func(-1n))))
+      .toBe(true);
   });
 
   test('hashes a value deep enough to exhaust a recursive walk', () => {
@@ -108,13 +111,13 @@ describe('Flan', () => {
       value = new FabricArray([value]);
     }
 
-    expect(Flan.digestOf(value).length).toBe(32);
+    expect(FlanHash.digestOf(value).length).toBe(32);
   });
 
   test('throws an argument error for something other than a value', () => {
-    expect(() => Flan.hash(/** @type {*} */ (1)))
+    expect(() => FlanHash.hash(/** @type {*} */ (1)))
       .toThrow(FabrivalArgumentError);
-    expect(() => Flan.streamOf(/** @type {*} */ (null)))
+    expect(() => FlanHash.streamOf(/** @type {*} */ (null)))
       .toThrow(FabrivalArgumentError);
   });
 });

@@ -1,1 +1,1 @@
-export { Flan } from '#x/Flan';
+export { FlanHash } from '#x/FlanHash';

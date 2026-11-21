@@ -1,14 +1,14 @@
 @this/hash-flan
 ===============
 
-The `flan` hash algorithm: `Flan`, which hashes any value Flan has, an
+The `flan` hash algorithm: `FlanHash`, which hashes any value Flan has, an
 identity-bearing object (an `iota` or an `object`) and a value holding one
 included, where `fid1` hashes only data. It is SHA-256 over the ASCII bytes
 `flan:` followed by the value's `fid1` byte stream extended with an encoding
 of identity, which `@this/hash-fid1`'s `Fid1Stream` produces; the result is a
 `hash` tagged `flan`, and its digest differs from the `fid1` digest of every
 value. Importing this package registers nothing; `Fabrival.init()` (in
-`@this/fabrival`) registers `Flan` with `BaseFabricValue`, beside `Fid1` and
+`@this/fabrival`) registers `FlanHash` with `BaseFabricValue`, beside `Fid1` and
 `HashSha256`, which is what makes `.hash(@flan)` work. A program using the
 packages below the umbrella on their own registers it the same way, through
 `BaseFabricValue.registerHashAlgorithm(Flan)`.

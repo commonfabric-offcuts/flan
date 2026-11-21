@@ -1,5 +1,5 @@
 /**
- * Benchmark cases for `Flan`, the `flan` hash algorithm (`.hash(@flan)`):
+ * Benchmark cases for `FlanHash`, the `flan` hash algorithm (`.hash(@flan)`):
  * hashing each generated document's value, read back from its compact FVAL1
  * text, and reported in megabytes of that text per second, as `hash-fid1`
  * reports the `fid1` algorithm, so that the two sit side by side; a stream
@@ -11,7 +11,7 @@
  */
 
 import {
-  Fabrival, FabricBlob, Flan, Fval1Parser, Fval1Stringifier
+  Fabrival, FabricBlob, FlanHash, Fval1Parser, Fval1Stringifier
 } from '@this/fabrival';
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
@@ -30,7 +30,7 @@ Fabrival.init();
  */
 function hashOf(value) {
   const hash = /** @type {import('@this/fabrival').FabricHash} */
-    (value.hash(Flan.NAME));
+    (value.hash(FlanHash.NAME));
 
   return hash.blob.value[0];
 }

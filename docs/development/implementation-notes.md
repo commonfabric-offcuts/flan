@@ -49,7 +49,7 @@ classes by name, and `hash()` looks the implementation up there.
 Registration is explicit, as the
 [JavaScript guidelines](./coding-guidelines/javascript.md#packages) require:
 `Fabrival.init()`, in the umbrella package, registers Flan's `Fid1`
-(from `@this/hash-fid1`), `Flan` (from `@this/hash-flan`), and `HashSha256`
+(from `@this/hash-fid1`), `FlanHash` (from `@this/hash-flan`), and `HashSha256`
 (from `@this/hash-sha256`), and is
 also where a program hooks up an algorithm of its own, by listing it in the
 `hashAlgorithms` option. `HASH_ALGORITHMS`

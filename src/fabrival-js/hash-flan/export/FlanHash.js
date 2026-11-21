@@ -9,11 +9,11 @@ import { Fid1Stream } from '@this/hash-fid1';
  * one included. It is SHA-256 over the ASCII bytes `flan:` followed by the
  * value's `fid1` byte stream, extended with an encoding of identity
  * (`@this/hash-fid1`'s `Fid1Stream`), so that it differs from the `fid1`
- * digest of every value. {@link Flan.hash} is the operation Flan's
- * `.hash(@flan)` performs; {@link Flan.streamOf} exposes the bytes digested,
- * for checking an implementation.
+ * digest of every value. {@link FlanHash.hash} is the operation Flan's
+ * `.hash(@flan)` performs; {@link FlanHash.streamOf} exposes the bytes
+ * digested, for checking an implementation.
  */
-export class Flan {
+export class FlanHash {
   //
   // Static members
   //
@@ -25,7 +25,7 @@ export class Flan {
   static NAME = 'flan';
 
   /** @type {FabricSymbol} The resulting hash's tag. */
-  static #HASH_TAG = new FabricSymbol(Flan.NAME);
+  static #HASH_TAG = new FabricSymbol(FlanHash.NAME);
 
   /**
    * @type {Uint8Array} The bytes fed before a value's stream: ASCII `flan:`.
@@ -41,18 +41,18 @@ export class Flan {
    */
   static hash(value) {
     return new FabricHash(
-      Flan.#HASH_TAG, new FabricBlob(Flan.digestOf(value)));
+      FlanHash.#HASH_TAG, new FabricBlob(FlanHash.digestOf(value)));
   }
 
   /**
    * Computes the digest of a value: the SHA-256 of what
-   * {@link Flan.streamOf} produces.
+   * {@link FlanHash.streamOf} produces.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Uint8Array} The 32-byte digest.
    */
   static digestOf(value) {
-    return Fid1Stream.digestOf(value, Flan.#PREFIX, true);
+    return Fid1Stream.digestOf(value, FlanHash.#PREFIX, true);
   }
 
   /**
@@ -63,7 +63,7 @@ export class Flan {
    * @returns {Uint8Array} The bytes.
    */
   static streamOf(value) {
-    return Fid1Stream.streamOf(value, Flan.#PREFIX, true);
+    return Fid1Stream.streamOf(value, FlanHash.#PREFIX, true);
   }
 
   static {

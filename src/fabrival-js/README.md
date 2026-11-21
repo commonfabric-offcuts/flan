@@ -116,7 +116,7 @@ order, each depending only on those before it:
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and
   an encoding of identity, for an algorithm built on it. Nothing registers it on import; `Fabrival.init()`
   does.
-* `hash-flan/` (`@this/hash-flan`): `Flan`, the `flan` hash algorithm, which
+* `hash-flan/` (`@this/hash-flan`): `FlanHash`, the `flan` hash algorithm, which
   hashes identity-bearing objects too: SHA-256 over `flan:` and then the
   stream `@this/hash-fid1`'s `Fid1Stream` makes, the `fid1` stream with an
   encoding of identity. Nothing registers it on import; `Fabrival.init()`
@@ -128,7 +128,7 @@ order, each depending only on those before it:
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every
   package above, plus `Fabrival`, whose `init()` a program calls once, and
   whose promise it awaits, before hashing: it registers the hash algorithms,
-  `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
+  `Fid1`, `FlanHash`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation; `ValueFormatter`, which writes a value
   in a format given as data (a `PrintFormat`); `ValuePrinter`, which prints
   values in one such format, whole or as the text is made (as the format

@@ -4,7 +4,7 @@ import {
 import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
-import { Flan } from '@this/hash-flan';
+import { FlanHash } from '@this/hash-flan';
 import { HashSha256 } from '@this/hash-sha256';
 import { Sha256 } from '@this/sha256';
 
@@ -20,7 +20,7 @@ describe('Fabrival.init()', () => {
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('flan');
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('sha256');
     expect(one.hash('fid1').equals(Fid1.hash(one))).toBe(true);
-    expect(one.hash('flan').equals(Flan.hash(one))).toBe(true);
+    expect(one.hash('flan').equals(FlanHash.hash(one))).toBe(true);
     expect(blob.hash('sha256').equals(HashSha256.hash(blob)))
       .toBe(true);
   });
