@@ -1,0 +1,239 @@
+#
+# The ordering operators `:<:`, `:<=:`, `:>:`, `:>=:`, and the trinary
+# compare operator `:<=>:`, each of which is a call of the function named
+# `op ` and then the operator, with the operands as its arguments.
+#
+
+#
+# Each operator over a spread of types, with the call it is defined as
+# beside it: the two halves of each result are the same.
+#
+
+types.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:")
+const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+const cmp = #ident("op :<=>:")
+[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2, 1 :<=>: 2, lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2), cmp(1, 2)]
+[2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2, 2 :<=>: 2, lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2), cmp(2, 2)]
+[3 :<: 2, 3 :<=: 2, 3 :>: 2, 3 :>=: 2, 3 :<=>: 2, lt(3, 2), le(3, 2), gt(3, 2), ge(3, 2), cmp(3, 2)]
+[1 :<: 1., 1 :>=: 1., 1 :<=>: 1., lt(1, 1.), ge(1, 1.), cmp(1, 1.)]
+[nan :<=>: nan, nan :>: infinity, -0. :<: 0., -0. :<=>: 0., cmp(nan, nan), gt(nan, infinity), lt(-0., 0.), cmp(-0., 0.)]
+["a" :<: "b", "b" :<=>: "a", "a" :<: @a, "\u{ffff}" :<: "\u{10000}", lt("a", "b"), cmp("b", "a"), lt("a", @a), lt("\u{ffff}", "\u{10000}")]
+[null :<=>: null, null :<: undefined, false :<: true, true :>=: true, cmp(null, null), lt(null, undefined), lt(false, true), ge(true, true)]
+[[1] :<: [1, 0], [void, 1] :<: [0, 1], [1, "a"] :<=>: [1, 2], lt([1], [1, 0]), lt([void, 1], [0, 1]), cmp([1, "a"], [1, 2])]
+[{ a: 1, b: 2 } :<: { a: 1, c: 0 }, { b: 2, a: 1 } :<=>: { a: 1, b: 2 }, lt({ a: 1, b: 2 }, { a: 1, c: 0 }), cmp({ b: 2, a: 1 }, { a: 1, b: 2 })]
+[#T@1[1] :<: #T@2[0], #T@1[1] :>: #T@1[0], lt(#T@1[1], #T@2[0]), gt(#T@1[1], #T@1[0])]
+[#quant[m: 1] :<: #quant[m: 2], #quant[m: 1.] :<: #quant[m: 1], #quant[m: 9] :<: #quant[s: 1], lt(#quant[m: 1], #quant[m: 2]), lt(#quant[m: 1.], #quant[m: 1]), lt(#quant[m: 9], #quant[s: 1])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=types.flan
+[true,true,false,false,@"<",true,true,false,false,@"<"]
+[false,true,false,true,@"==",false,true,false,true,@"=="]
+[false,false,true,true,@">",false,false,true,true,@">"]
+[false,true,@">",false,true,@">"]
+[@"==",true,true,@"<",@"==",true,true,@"<"]
+[true,@">",true,true,true,@">",true,true]
+[@"==",true,true,true,@"==",true,true,true]
+[true,true,@">",true,true,@">"]
+[true,@"==",true,@"=="]
+[true,true,true,true]
+[true,true,true,true,true,true]
+--
+
+#
+# The input value, and identity-bearing values, which are ordered by
+# sequence number.
+#
+
+$ fvi --read-value='[1, "a"]' --write-format=compact 'it :<: [1, "b"]; it[0] :>=: 1; it.length :<=>: 2; it :<=>: it'
+true
+true
+@"=="
+@"=="
+--
+
+identity.flan:
+const one = iota(); const two = iota()
+[one :<: two, two :<: one, one :<=>: one, one :<=>: two, two :<=>: one]
+[iota :>: stdout, stdout :>: stderr, stdout :<=>: stdout, stdout.iota :<=>: stderr.iota, iota :<: one]
+--
+
+$ fvi --no-read --write-format=compact --load-from=identity.flan
+[true,false,@"==",@"<",@">"]
+[true,true,@"==",@">",false]
+--
+
+#
+# A getter call, a method call, a bracket form, or a call applies to the
+# operand it follows; in parentheses, one applies to the result. The result
+# of the trinary compare operator is a `symbol`, and of the others a
+# `boolean`.
+#
+
+$ fvi --no-read --write-format=compact '[1, 2].length :<: 3; 3 :>: [1, 2].length; [1, 2][0] :<=: [3, 1][1]; (1).type :<=>: (2).type; iota().sequence :<: iota().sequence'
+true
+true
+true
+@"=="
+true
+--
+
+$ fvi --no-read --write-format=compact '(1 :<: 2).type; (1 :>=: 2).type; (1 :<=>: 2).type; (1 :<=>: 2).string; (1 :<=>: 2)."op :==:"(@"<")'
+@boolean
+@boolean
+@symbol
+"<"
+true
+--
+
+#
+# Parentheses make a comparison an operand of another.
+#
+
+$ fvi --no-read --write-format=compact '(1 :<: 2) :==: (2 :>: 1); (1 :<=>: 2) :==: @"<"; (2 :<=>: 1) :!=: @"<"; (1 :<: 2) :<: (2 :<: 1); 1 :<=>: (1 :<=>: 1); ((1 :<: 2))'
+true
+true
+true
+false
+@"<"
+true
+--
+
+#
+# With no spaces around the operator; and a `:` which is not part of one is
+# what it was, in a record and after a symbol.
+#
+
+$ fvi --no-read --write-format=compact '1:<:2; 1:<=:1; 1:>:2; 2:>=:2; 1:<=>:2; "a":<:"b"; @a:<=>:@a; [1]:<:[2]; { a:1 }["a"]:<:2; { a:1, b:[2] }; [@a, { "<":1, ">":2 }]'
+true
+true
+false
+true
+@"<"
+true
+@"=="
+true
+true
+{a:1,b:[2]}
+[@a,{"<":1,">":2}]
+--
+
+#
+# Wherever an expression is: an array element, a record value, an instance's
+# payload, an argument, a bracket form's key, a spread's operand, the
+# alternative of a `void` wrangler in parentheses, and a `const`
+# declaration's value.
+#
+
+places.flan:
+const less = 1 :<: 2
+[1 :<: 2, 2 :>=: 3, less, 1 :<=>: 2]
+{ a: 1 :>: 2, b: less :<=>: true }
+#T@1(1 :<=>: 1)
+[...[[1] :<: [2]], ...(iota().name ?? [2 :>: 2])]
+[4, 5][[1 :<: 2].length]
+#ident("op :==:")(1 :<=>: 2, @"<")
+(iota().name ?? 1) :<: 2
+iota().name ?? (1 :>=: 2)
+--
+
+$ fvi --no-read --write-format=compact --load-from=places.flan
+[true,false,true,@"<"]
+{a:false,b:@"=="}
+#T@1(@"==")
+[true,false]
+5
+true
+true
+false
+--
+
+#
+# A line break inside a delimiter is whitespace.
+#
+
+lines.flan:
+(1 :<:
+  2)
+[1
+  :<=>:
+  2]
+1 :>=: [
+  2
+].length
+--
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+true
+[@"<"]
+true
+--
+
+#
+# An operator is a reference to the variable of its name, in scope where it
+# is written: a program's own declaration of the name changes what the
+# operator calls in the statements after it, and not before.
+#
+
+shadow.flan:
+1 :<: 2
+const #ident("op :<:") = #ident("op :>:")
+1 :<: 2
+const #ident("op :<=>:") = #ident("op :==:")
+[1 :<=>: 1, 1 :<=>: 2, 1 :<=: 2]
+--
+
+$ fvi --no-read --write-format=compact --load-from=shadow.flan
+true
+false
+[true,false,true]
+--
+
+$ fvi --no-read 'const #ident("op :>=:") = iota; 1 :>=: 2'
+--
+stderr:
+fvi: In call `:>=: 2`: Function `iota` takes 0 arguments; got 2.
+--
+exit 1
+
+#
+# An operand which produces no value, and an error in an operand: the call
+# is named by the operator and the second operand.
+#
+
+$ fvi --no-read '1 :<: iota().name'
+--
+stderr:
+fvi: In call `:<: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read 'iota().name :<=>: 1'
+--
+stderr:
+fvi: In call `:<=>: 1`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read '1 :>=: [1][5]'
+--
+stderr:
+fvi: In call `:>=: [1][5]`: In call argument `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi --no-read '[1][5] :>: 1'
+--
+stderr:
+fvi: In call `:>: 1`: In bracket form `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# Compound operands are compared as the functions compare them.
+#
+
+$ fvi --no-read --write-format=compact '[[[1]]] :<: [[[2]]]; [[[1]]] :<=>: [[[1]]]'
+true
+@"=="
+--

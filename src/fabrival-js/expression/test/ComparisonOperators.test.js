@@ -186,3 +186,136 @@ describe('the comparison operators', () => {
       .toBe(FabricBoolean.from(false));
   });
 });
+
+describe('the ordering operators', () => {
+  test.each`
+    source                          | expected
+    ${'1 :<: 2'}                    | ${true}
+    ${'2 :<: 2'}                    | ${false}
+    ${'2 :<=: 2'}                   | ${true}
+    ${'3 :<=: 2'}                   | ${false}
+    ${'3 :>: 2'}                    | ${true}
+    ${'2 :>: 2'}                    | ${false}
+    ${'2 :>=: 2'}                   | ${true}
+    ${'1 :>=: 2'}                   | ${false}
+    ${'1. :<: 1'}                   | ${true}
+    ${'-0. :<: 0.'}                 | ${true}
+    ${'nan :>: infinity'}           | ${true}
+    ${'"a" :<: "b"'}                | ${true}
+    ${'[1] :<: [1, 0]'}             | ${true}
+    ${'{ a: 1 } :>=: { a: 1 }'}     | ${true}
+    ${'x :>: 6'}                    | ${true}
+    ${'1:<:2'}                      | ${true}
+    ${'2:>=:x'}                     | ${false}
+    ${'1\n:<=:\n1'}                 | ${true}
+  `('evaluates $source to $expected', ({ source, expected }) => {
+    expect(run(source)).toBe(FabricBoolean.from(expected));
+  });
+
+  test.each`
+    source                 | expected
+    ${'1 :<=>: 2'}         | ${'<'}
+    ${'2 :<=>: 2'}         | ${'=='}
+    ${'3 :<=>: 2'}         | ${'>'}
+    ${'1 :<=>: 1.'}        | ${'>'}
+    ${'nan :<=>: nan'}     | ${'=='}
+    ${'-0. :<=>: 0.'}      | ${'<'}
+    ${'x:<=>:7'}           | ${'=='}
+    ${'[1, 2] :<=>: [1]'}  | ${'>'}
+  `('evaluates $source to the symbol $expected', ({ source, expected }) => {
+    const result = run(source);
+
+    expect(result?.typeName).toBe('symbol');
+    expect(/** @type {*} */ (result).string).toBe(expected);
+  });
+
+  test.each([':<:', ':<=:', ':>:', ':>=:', ':<=>:'])(
+    '`%s` is the call it is defined as', (operator) => {
+      const name    = `op ${operator}`;
+      const sugared = Expression.parse(`x.type ${operator} [1][0]`);
+      const written = Expression.parse(`#ident("${name}")(x.type, [1][0])`);
+
+      expect(sugared.primary).toBeInstanceOf(Variable);
+      expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
+      expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
+      expect(sugared.freeVariables).toStrictEqual([name, 'x']);
+
+      const env = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+
+      expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
+      expect(() => Expression.parse(`1 ${operator} 2`)
+        .evaluate(env.with(name, new FabricInt(5n))))
+        .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
+          + '`int`.');
+    });
+
+  test('bind looser than what follows an expression', () => {
+    expect(run('[1, 2].length :<: 3')?.value).toBe(true);
+    expect(run('3 :>: [1, 2].length')?.value).toBe(true);
+    expect(run('(1 :<=>: 2).type :==: @symbol')?.value).toBe(true);
+    expect(run('(1 :<: 2).type :==: @boolean')?.value).toBe(true);
+    expect(run('(1 :<=>: 2) :==: @"<"')?.value).toBe(true);
+    expect(run('1 :<: (iota().name ?? 2)')?.value).toBe(true);
+    expect(run('iota().name ?? (1 :>: 2)')?.value).toBe(false);
+  });
+
+  test.each`
+    source                 | message
+    ${'1 :<:'}             | ${'1:6: Expected an expression.'}
+    ${':<: 1'}             | ${'1:1: Unexpected token `:<:`; expected an expression.'}
+    ${':<=>: 1'}           | ${'1:1: Unexpected token `:<=>:`; expected an expression.'}
+    ${'1 :>=: :>=: 2'}     | ${'1:8: Unexpected token `:>=:`; expected an expression.'}
+    ${'1 :<: 2 :<: 3'}     | ${'1:9: Cannot chain comparison operators.'}
+    ${'1 :<=: 2 :>: 3'}    | ${'1:10: Cannot chain comparison operators.'}
+    ${'1 :<=>: 2 :==: 3'}  | ${'1:11: Cannot chain comparison operators.'}
+    ${'1 :!=: 2 :>=: 3'}   | ${'1:10: Cannot chain comparison operators.'}
+    ${'1 :<=>: 2 :<=>: 3'} | ${'1:11: Cannot chain comparison operators.'}
+    ${'1 ?? 2 :<: 3'}      | ${'1:8: Cannot mix `??` with `:<:` without parentheses.'}
+    ${'1 :>=: 2 ?? 3'}     | ${'1:10: Cannot mix `:>=:` with `??` without parentheses.'}
+    ${'1 ?? 2 :<=>: 3'}    | ${'1:8: Cannot mix `??` with `:<=>:` without parentheses.'}
+    ${'1 :<=> 2'}          | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'1 :< 2'}            | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'1 :<>: 2'}          | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'1 :=>: 2'}          | ${'1:3: Unexpected token `:` after the expression.'}
+    ${'1 < 2'}             | ${'1:3: Unexpected character: `<`.'}
+    ${'1 >= 2'}            | ${'1:3: Unexpected character: `>`.'}
+    ${'1 <=> 2'}           | ${'1:3: Unexpected character: `<`.'}
+    ${'{ a:<: 1 }'}        | ${'1:4: Unexpected token `:<:`; expected `:`.'}
+    ${'{ a:<=>:1 }'}       | ${'1:4: Unexpected token `:<=>:`; expected `:`.'}
+  `('reports $message for $source', ({ source, message }) => {
+    expect(() => Expression.parse(source)).toThrow(message);
+  });
+
+  test('refer to the variable in scope where they are written', () => {
+    expect(runProgram(
+      'const #ident("op :<:") = #ident("op :>:")\n1 :<: 2; 1 :>: 2'))
+      .toStrictEqual([false, false]);
+    expect(runProgram('1 :<: 2\nconst #ident("op :<:") = iota\n2'))
+      .toStrictEqual([true, 2n]);
+    expect(Program.parse('1 :<: 2; it :<=>: 3; 4 :>=: 5').freeVariables)
+      .toStrictEqual(['op :<:', 'op :<=>:', 'it', 'op :>=:']);
+    expect(() => Expression.parse('1 :<=>: 1').evaluate(Environment.EMPTY))
+      .toThrow('Unbound variable: `#ident("op :<=>:")`.');
+  });
+
+  test.each`
+    source                     | message
+    ${'1 :<: iota().name'}     | ${'In call `:<: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'iota().name :<=>: 1'}   | ${'In call `:<=>: 1`: Cannot use an expression which produces no value as a call argument.'}
+    ${'[1][5] :>: 1'}          | ${'In call `:>: 1`: In bracket form `[5]`: Index 5 out of range (length 1).'}
+  `('reports $message for $source', ({ source, message }) => {
+    expect(() => run(source)).toThrow(FabrivalRuntimeError);
+    expect(() => run(source)).toThrow(message);
+  });
+
+  test('read the same from text delivered a character at a time', () => {
+    const text   = '[x :<=>: 7, x:<:8, x :>=: 8, x :<=: 7, x :>: 7]';
+    const chunks = [...text][Symbol.iterator]();
+    const env    = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+    const result = Expression.parse(chunks).evaluate(env);
+
+    expect(result.equals(
+      Expression.parse('[@"==", true, false, true, false]').evaluate(env)))
+      .toBe(true);
+  });
+});

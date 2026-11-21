@@ -145,8 +145,10 @@ false
 ## The ordering functions
 
 The five are [built-in functions](./README.md#the-standard-global-environment),
-bound under names which are not identifiers, and no operator of Flan calls
-any of them: a program calls one by its name, written
+and each is what a
+[comparison operator](../flan/README.md#comparison-operators) of Flan calls.
+Each is bound under a name which is not an identifier, so a program which
+refers to the function itself does so with
 [`#ident("<name>")`](../flan/README.md#expressions). Each says how its two
 arguments stand in the [order](../data-model/README.md#order) of all values:
 
