@@ -16,6 +16,11 @@ text of a record is fully determined.)
 Two records are [equal](README.md#equality) when they have the same keys, and
 equal values under each key.
 
+Two records are [ordered](README.md#order) by the first property at which
+they differ, taking each one's properties in the order of their keys: by the
+two keys if those differ, and otherwise by the two values. A record whose
+properties are the first ones of another is before it.
+
 ## FVAL1 syntax
 
 ```

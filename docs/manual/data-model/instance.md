@@ -23,6 +23,9 @@ gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
 Two instances are [equal](README.md#equality) when their tags are equal and
 their payloads are equal.
 
+Two instances are [ordered](README.md#order) by tag, and two of one tag by
+payload.
+
 Two tags of the `labs` data model, the [standard instance
 tags](standard-instance-tags.md) `KeyPair@1` and `Unavailable@1`, name kinds
 of value for which FVJ1 has forms of its own. An instance under one of them is

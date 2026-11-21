@@ -65,6 +65,23 @@ export class FabricIota extends BaseFabricValue {
   }
 
   /**
+   * Order by sequence number. The `iota`s of one vat each have a number of
+   * their own, and those are the ones a program can compare; two made
+   * directly with one number are unequal and yet neither before the other.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { sequence } = /** @type {FabricIota} */ (other);
+
+    if (this.#sequence === sequence) {
+      return 0;
+    }
+
+    return (this.#sequence < sequence) ? -1 : 1;
+  }
+
+  /**
    * @returns {?FabricString} The model method `get name`: the name, or
    * `null`, which is to say no value, if there is none.
    */

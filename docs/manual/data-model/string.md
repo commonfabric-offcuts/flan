@@ -14,6 +14,9 @@ code unit.
 Two strings are [equal](README.md#equality) when they have the same code points
 in the same order, with nothing normalized.
 
+Two strings are [ordered](README.md#order) by the first code point at which
+they differ, and a string which is the beginning of another is before it.
+
 ## FVAL1 syntax
 
 ```

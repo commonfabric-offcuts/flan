@@ -40,6 +40,31 @@ export class FabricFloat extends BaseFabricValue {
   }
 
   /**
+   * Numeric order, with `-0.` before `0.`, and `nan` after every other
+   * value, positive infinity included (and equal to itself, as in
+   * {@link #_impl_equals}).
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const mine      = this.#value;
+    const { value } = /** @type {FabricFloat} */ (other);
+
+    if (Object.is(mine, value)) {
+      return 0;
+    } else if (Number.isNaN(mine)) {
+      return 1;
+    } else if (Number.isNaN(value)) {
+      return -1;
+    } else if (mine !== value) {
+      return (mine < value) ? -1 : 1;
+    }
+
+    // The two zeros.
+    return Object.is(mine, -0) ? -1 : 1;
+  }
+
+  /**
    * @override
    * @param {BaseFabricValue} other The value to compare with, a `float`.
    * @returns {boolean} `true` iff the two are equal per IEEE 754: `nan` is

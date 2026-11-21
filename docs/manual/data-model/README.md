@@ -130,6 +130,71 @@ In Flan, the [comparison functions](../runtime/comparison.md) `op ==` and
 `op !=` say whether two values of one type are equal within it, and so do
 the universal methods [`op ==` and `op !=`](#universal-methods).
 
+## Order
+
+All values are in one **order**: of any two values, either they are
+[equal](#equality), or one is **before** the other, which is then **after**
+it. Any two values can be compared, and the answer is never an error. The
+order is total: if one value is before a second and that is before a third,
+the first is before the third; and two values are equal exactly when neither
+is before the other.
+
+Two values of different types are in the order of the names of their types,
+whatever the values. The names in order: `array`, `blob`, `boolean`, `float`,
+`hash`, `instance`, `int`, `iota`, `null`, `object`, `quant`, `record`,
+`string`, `symbol`, `undefined`. So every `float` is before every `int`, and
+every string before every symbol.
+
+Two values of one type are in the order the type defines:
+
+* [`array`](array.md) -- By the first index at which the two differ: a hole
+  is before any element, and two elements are in their own order. An array
+  which is the beginning of another is before it.
+* [`blob`](blob.md) -- By the first byte at which the two differ, the lesser
+  byte first. A `blob` which is the beginning of another is before it.
+* [`boolean`](boolean.md) -- `false` is before `true`.
+* [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
+  `-0.` before `0.`, and with `nan` after every other `float`.
+* [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
+* [`instance`](instance.md) -- By tag, and for two of one tag, by payload.
+* [`int`](int.md) -- By number.
+* [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
+  value, which is equal to itself.
+* [`quant`](quant.md) -- By unit, and for two of one unit, by value. The
+  values are in the order of any two values, so of two `quant`s of one unit,
+  one with a `float` value is before one with an `int` value.
+* [`record`](record.md) -- By the first property at which the two differ,
+  taking each record's properties in the order of their keys: if the two
+  keys differ, the record with the key which is before the other's is before
+  the other, and if the keys are the same, the two values are in their own
+  order. A record whose properties are the first ones of another is before
+  it.
+* [`string`](string.md) -- By the first code point at which the two differ,
+  the lesser code point first, an unpaired surrogate being a code point like
+  any other. A string which is the beginning of another is before it. This
+  is the order a record's keys are in.
+* [`symbol`](symbol.md) -- As the two symbols' strings are.
+
+A value's parts are compared by this same definition, each with the part at
+its position in the other value: two parts of different types are in the
+order of their types' names, and for two of one type, the answer is that of
+the first one's own method [`op :<=>:`](#universal-methods), given the
+second.
+
+The types of the [runtime library](../runtime/README.md) which are not data
+are in the order of their sequence numbers: an
+[`iota`](../runtime/iota.md) by its own, and an
+[`object`](../runtime/object.md) by its `iota`'s.
+
+The limit on nesting which [equality](#equality) has applies to the order
+too: values nested more than 512 levels are a runtime error to compare, if
+the comparison gets that far down.
+
+In Flan, the [comparison functions](../runtime/comparison.md) `op :<=>:`
+(the trinary compare), `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` say how
+two values are ordered, and so does the universal method
+[`op :<=>:`](#universal-methods) for two values of one type.
+
 ## Types
 
 * [`array`](array.md) -- `[1, "x", null]`
@@ -365,7 +430,7 @@ Each of them yields a value, so one can always be followed by another.
 
 ### Universal methods
 
-Every type has these five:
+Every type has these six:
 
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
@@ -383,6 +448,16 @@ Every type has these five:
   the [comparison functions](../runtime/comparison.md), calls this method
   when its two arguments are of one type, and the method of a value with
   parts compares each pair of parts as that function does.
+* `."op :<=>:"(<other>)` -- The method `op :<=>:`, the trinary compare: how
+  the value and `<other>` stand in the [order](#order), as a
+  [`symbol`](symbol.md): `@"<"` if the value is before `<other>`, `@"=="` if
+  the two are equal, and `@">"` if the value is after it. `<other>` must be
+  of the value's type: an argument of another type is an error. (The
+  functions are what order values of two types.) The answer is `@"=="`
+  exactly when the method `op :==:` yields `true`. The ordering functions,
+  among the [comparison functions](../runtime/comparison.md), call this
+  method when their two arguments are of one type, and the method of a value
+  with parts orders each pair of parts as those functions do.
 * `."op =="(<other>)` -- The method `op ==`: whether the value is
   [equal within its type](#equality-within-a-type) to `<other>`, as a
   `boolean`. `<other>` must be of the value's type: an argument of another

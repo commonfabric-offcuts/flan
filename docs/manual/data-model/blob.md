@@ -12,6 +12,9 @@ to `FabricBytes` in the Common Fabric
 Two `blob`s are [equal](README.md#equality) when they have the same bytes in the
 same order.
 
+Two `blob`s are [ordered](README.md#order) by the first byte at which they
+differ, and a `blob` which is the beginning of another is before it.
+
 ## FVAL1 syntax
 
 ```

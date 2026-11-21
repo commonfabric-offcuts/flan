@@ -63,6 +63,15 @@ export class FabricObject extends BaseFabricValue {
     return false;
   }
 
+  /**
+   * The order of the two objects' `iota`s, which is by sequence number.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    return this.#iota.compare(/** @type {FabricObject} */ (other).iota);
+  }
+
   /** @returns {FabricIota} The model method `get iota`: the object's. */
   ['_model_get iota']() {
     return this.#iota;

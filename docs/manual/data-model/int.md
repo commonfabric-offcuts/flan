@@ -14,6 +14,9 @@ is a `float`.
 Two `int`s are [equal](README.md#equality) when they are the same integer. An
 `int` is never equal to a `float`.
 
+Two `int`s are [ordered](README.md#order) by number. Every `float` is before
+every `int`, those being values of two types.
+
 ## FVAL1 syntax
 
 ```

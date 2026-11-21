@@ -197,9 +197,10 @@ alike (see [nesting depth](#nesting-depth)).
   recurses, and is bounded by the engine's call stack, as below.
 * **Comparing values.** Equality (the functions `op :==:` and `op :!=:`, the
   method `op :==:`, and the library's `equals()`, which are one
-  implementation) goes through 512 levels of nesting, counted
-  as the readers
-  count them, so that values which can be read and written can be compared.
+  implementation) and the order (the functions `op :<=>:`, `op :<:`,
+  `op :<=:`, `op :>:`, and `op :>=:`, the method `op :<=>:`, and the
+  library's `compare()`, likewise one) each go through 512 levels of nesting, counted
+  as the readers count them, so that values which can be read and written can be compared.
   Comparing values nested deeper is a runtime error, thrown when the
   comparison reaches the level past the limit: `Cannot compare the values:
   nesting too deep: more than 512 levels.` (and `fvi` ends with status `1`,

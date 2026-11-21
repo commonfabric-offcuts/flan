@@ -27,6 +27,9 @@ Two hashes of one algorithm tag are
 are equal. Two whose algorithm tags differ cannot be compared that way: asking
 is an error.
 
+Two hashes are [ordered](README.md#order) by algorithm tag, and two of one
+tag by payload.
+
 ## FVAL1 syntax
 
 ```

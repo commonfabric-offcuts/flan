@@ -1,0 +1,175 @@
+#
+# The universal method `op :<=>:`, the trinary compare, which takes an
+# argument of the receiver's type and yields `@"<"`, `@"=="`, or `@">"`. It
+# is the one method of the ordering functions: there are no methods `op :<:`,
+# `op :<=:`, `op :>:`, and `op :>=:`.
+#
+
+$ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1)."op :<=>:"(1); (1)."op :<=>:"(2).type; (1)."op :<=>:"(2).string'
+@"<"
+@">"
+@"=="
+@symbol
+"<"
+--
+
+#
+# On values of every type. The values inside an array, a record, or an
+# instance may be of different types.
+#
+
+types.flan:
+[[1]."op :<=>:"([1, 0]), { a: 1 }."op :<=>:"({ a: 1 }), #T@1(1)."op :<=>:"(#T@1(2)), "b"."op :<=>:"("a"), @a."op :<=>:"(@a)]
+[nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.)."op :<=>:"(0.), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
+[null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.]."op :<=>:"(#quant[m: 1])]
+[stdout."op :<=>:"(iota), iota."op :<=>:"(stdout), stdout."op :<=>:"(stdout), stdout.iota."op :<=>:"(iota.iota), iota()."op :<=>:"(iota())]
+[[1, "a"]."op :<=>:"([1, 2]), [1, 2]."op :<=>:"([1, "a"]), { a: 1 }."op :<=>:"({ a: 1. })]
+--
+
+$ fvi --no-read --write-format=compact --load-from=types.flan
+[@"<",@"==",@"<",@">",@"=="]
+[@"==",@">",@"<",@"<",@">"]
+[@"==",@"==",@"<",@"<"]
+[@"<",@">",@"==",@"<",@"<"]
+[@">",@"<",@">"]
+--
+
+#
+# The answer is `@"=="` exactly when the method `op :==:` yields `true`.
+#
+
+agrees.flan:
+const eq = #ident("op :==:")
+[eq((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), eq(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
+[eq((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), eq([1, void]."op :<=>:"([1, void]), @"=="), [1, void]."op :==:"([1, void])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=agrees.flan
+[true,true,true,true]
+[false,false,true,true]
+--
+
+#
+# An argument of another type is an error: the functions are what order
+# values of two types.
+#
+
+$ fvi --no-read '(1)."op :<=>:"(2.)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(2.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '(1.)."op :<=>:"(2)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(2)`: Cannot compare values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '"a"."op :<=>:"(@a)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(@a)`: Cannot compare values of different types: `string`, `symbol`.
+--
+exit 1
+
+$ fvi --no-read '[1]."op :<=>:"(1)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(1)`: Cannot compare values of different types: `array`, `int`.
+--
+exit 1
+
+$ fvi --no-read 'null."op :<=>:"(undefined)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(undefined)`: Cannot compare values of different types: `null`, `undefined`.
+--
+exit 1
+
+$ fvi --no-read 'iota."op :<=>:"(iota.iota)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+--
+exit 1
+
+$ fvi --no-read 'iota.iota."op :<=>:"(iota)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(iota)`: Cannot compare values of different types: `iota`, `object`.
+--
+exit 1
+
+$ fvi --no-read '{}."op :<=>:"([])'
+--
+stderr:
+fvi: In method call `."op :<=>:"([])`: Cannot compare values of different types: `record`, `array`.
+--
+exit 1
+
+#
+# The four boolean functions are not methods.
+#
+
+$ fvi --no-read '(1)."op :<:"(2)'
+--
+stderr:
+fvi: In method call `."op :<:"(2)`: Cannot call `."op :<:"()` on a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '(1)."op :<=:"(2)'
+--
+stderr:
+fvi: In method call `."op :<=:"(2)`: Cannot call `."op :<=:"()` on a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '(1)."op :>:"(2)'
+--
+stderr:
+fvi: In method call `."op :>:"(2)`: Cannot call `."op :>:"()` on a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '(1)."op :>=:"(2)'
+--
+stderr:
+fvi: In method call `."op :>=:"(2)`: Cannot call `."op :>=:"()` on a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '[1]."op :<:"([2])'
+--
+stderr:
+fvi: In method call `."op :<:"([2])`: Cannot call `."op :<:"()` on a value of type `array`.
+--
+exit 1
+
+#
+# The argument count, and an argument which produces no value.
+#
+
+$ fvi --no-read '(1)."op :<=>:"()'
+--
+stderr:
+fvi: In method call `."op :<=>:"()`: Method `."op :<=>:"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read '(1)."op :<=>:"(1, 2)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(1, 2)`: Method `."op :<=>:"()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '(1)."op :<=>:"(iota().name)'
+--
+stderr:
+fvi: In method call `."op :<=>:"(iota().name)`: In method argument `iota().name`: Cannot use an expression which produces no value as a method argument.
+--
+exit 1

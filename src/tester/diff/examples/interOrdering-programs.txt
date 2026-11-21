@@ -1,0 +1,20 @@
+#
+# Programs for checking the change that adds the inter-type ordering
+# functions (`op :<:`, `op :<=:`, `op :>:`, `op :>=:`, and the trinary
+# compare `op :<=>:`) and the method `op :<=>:`. The expected differences are
+# in `interOrdering.txt` beside this file. The first is a control; then the
+# four boolean functions on the input and itself, and on the input and a
+# fixed value; then the trinary compare on the same; then the method on the
+# input and itself. (A program here cannot begin with `#`, which begins a
+# comment, so such calls are in arrays.)
+#
+
+[it.type, iota().sequence, #ident("op :==:")(it, it)]
+
+[#ident("op :<:")(it, it), #ident("op :<=:")(it, it), #ident("op :>:")(it, it), #ident("op :>=:")(it, it)]
+
+[#ident("op :<:")(it, "m"), #ident("op :<=:")("m", it), #ident("op :>:")([it], [0]), #ident("op :>=:")({ a: it }, { a: 0. })]
+
+[#ident("op :<=>:")(it, it), #ident("op :<=>:")(it, "m"), #ident("op :<=>:")([0], [it])]
+
+[it."op :<=>:"(it)]

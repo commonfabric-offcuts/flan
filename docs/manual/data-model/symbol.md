@@ -14,6 +14,8 @@ A symbol's identity is its string: two symbols with the same string are the same
 symbol, and [equal](README.md#equality). Symbols and strings are nonetheless
 distinct types: `@abc` and `"abc"` are different values.
 
+Two symbols are [ordered](README.md#order) as their strings are.
+
 Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
 whose string is the tag's text, the `.type` of every value is a symbol whose

@@ -1,0 +1,184 @@
+#
+# The order of two values of one type, for the types whose values have no
+# parts: each row is `op :<:` of each value and the one after it in a list
+# which is in order (all `true`), and then of each pair reversed (all
+# `false`).
+#
+
+#
+# `false` is before `true`.
+#
+
+booleans.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(false, true)]
+[lt(true, false)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=booleans.flan
+[true]
+[false]
+--
+
+#
+# `int`s, by number.
+#
+
+ints.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(-1180591620717411303424, -9007199254740993), lt(-9007199254740993, -5), lt(-5, -1), lt(-1, 0), lt(0, 1), lt(1, 2), lt(2, 10), lt(10, 9007199254740993), lt(9007199254740993, 1180591620717411303424)]
+[lt(-9007199254740993, -1180591620717411303424), lt(-5, -9007199254740993), lt(-1, -5), lt(0, -1), lt(1, 0), lt(2, 1), lt(10, 2), lt(9007199254740993, 10), lt(1180591620717411303424, 9007199254740993)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=ints.flan
+[true,true,true,true,true,true,true,true,true]
+[false,false,false,false,false,false,false,false,false]
+--
+
+#
+# `float`s, by number, with `-0.` before `0.` and `nan` after `infinity`.
+#
+
+floats.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(-infinity, -1e300), lt(-1e300, -1.5), lt(-1.5, -5e-324), lt(-5e-324, -0.), lt(-0., 0.), lt(0., 5e-324), lt(5e-324, 0.1), lt(0.1, 1.), lt(1., 1e300), lt(1e300, infinity), lt(infinity, nan)]
+[lt(-1e300, -infinity), lt(-1.5, -1e300), lt(-5e-324, -1.5), lt(-0., -5e-324), lt(0., -0.), lt(5e-324, 0.), lt(0.1, 5e-324), lt(1., 0.1), lt(1e300, 1.), lt(infinity, 1e300), lt(nan, infinity)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=floats.flan
+[true,true,true,true,true,true,true,true,true,true,true]
+[false,false,false,false,false,false,false,false,false,false,false]
+--
+
+#
+# The four functions on `nan`, the zeros, and two texts of one `float`.
+#
+
+floatsEqual.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(nan, nan), le(nan, nan), gt(nan, nan), ge(nan, nan)]
+[lt(0., 0.0), le(0., 0.0), gt(0., 0.0), ge(0., 0.0)]
+[lt(-0., 0.), le(-0., 0.), gt(-0., 0.), ge(-0., 0.)]
+[lt(0., -0.), le(0., -0.), gt(0., -0.), ge(0., -0.)]
+[lt(nan, infinity), le(nan, infinity), gt(nan, infinity), ge(nan, infinity)]
+[lt(nan, -infinity), le(nan, -infinity), gt(nan, -infinity), ge(nan, -infinity)]
+[lt(1., 1e0), le(1., 1e0), gt(1., 1e0), ge(1., 1e0)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=floatsEqual.flan
+[false,true,false,true]
+[false,true,false,true]
+[true,true,false,false]
+[false,false,true,true]
+[false,false,true,true]
+[false,false,true,true]
+[false,true,false,true]
+--
+
+#
+# Strings, by code point: a string which begins another is before it; an
+# unpaired surrogate is its own code point, after `U+D7FF` and before
+# `U+E000`; and a code point past `U+FFFF` is after `U+FFFF` (which it is
+# not by UTF-16 code unit).
+#
+
+strings.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt("", "A"), lt("A", "a"), lt("a", "ab"), lt("ab", "abc"), lt("abc", "b"), lt("b", "\u{7f}"), lt("\u{7f}", "\u{e9}"), lt("\u{e9}", "\u{d800}"), lt("\u{d800}", "\u{d800}a"), lt("\u{d800}a", "\u{dbff}"), lt("\u{dbff}", "\u{dfff}"), lt("\u{dfff}", "\u{e000}"), lt("\u{e000}", "\u{ffff}"), lt("\u{ffff}", "\u{10000}"), lt("\u{10000}", "\u{1f600}"), lt("\u{1f600}", "\u{1f600}a"), lt("\u{1f600}a", "\u{10ffff}")]
+[lt("A", ""), lt("a", "A"), lt("ab", "a"), lt("abc", "ab"), lt("b", "abc"), lt("\u{7f}", "b"), lt("\u{e9}", "\u{7f}"), lt("\u{d800}", "\u{e9}"), lt("\u{d800}a", "\u{d800}"), lt("\u{dbff}", "\u{d800}a"), lt("\u{dfff}", "\u{dbff}"), lt("\u{e000}", "\u{dfff}"), lt("\u{ffff}", "\u{e000}"), lt("\u{10000}", "\u{ffff}"), lt("\u{1f600}", "\u{10000}"), lt("\u{1f600}a", "\u{1f600}"), lt("\u{10ffff}", "\u{1f600}a")]
+--
+
+$ fvi --no-read --write-format=compact --load-from=strings.flan
+[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]
+[false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
+--
+
+#
+# Nothing is normalized, and the code points decide wherever they are.
+#
+
+stringsNotNormalized.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt("e\u{301}", "\u{e9}"), lt("\u{e9}", "e\u{301}"), le("\u{e9}", "\u{e9}"), lt("a\u{1f600}", "a\u{ffff}"), lt("a\u{ffff}", "a\u{1f600}")]
+--
+
+$ fvi --no-read --write-format=compact --load-from=stringsNotNormalized.flan
+[true,false,true,false,true]
+--
+
+#
+# Symbols, as their strings.
+#
+
+symbols.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(@A, @a), lt(@a, @ab), lt(@ab, @b), lt(@b, @"\u{ffff}"), lt(@"\u{ffff}", @"\u{1f600}")]
+[lt(@a, @A), lt(@ab, @a), lt(@b, @ab), lt(@"\u{ffff}", @b), lt(@"\u{1f600}", @"\u{ffff}")]
+--
+
+$ fvi --no-read --write-format=compact --load-from=symbols.flan
+[true,true,true,true,true]
+[false,false,false,false,false]
+--
+
+#
+# `blob`s, byte by byte, each byte as a number from 0 to 255; a `blob` which
+# begins another is before it.
+#
+
+blobs.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(#0x[], #0x[00]), lt(#0x[00], #0x[0000]), lt(#0x[0000], #0x[0001]), lt(#0x[0001], #0x[01]), lt(#0x[01], #0x[7f]), lt(#0x[7f], #0x[80]), lt(#0x[80], #0x[ff]), lt(#0x[ff], #0x[ff00])]
+[lt(#0x[00], #0x[]), lt(#0x[0000], #0x[00]), lt(#0x[0001], #0x[0000]), lt(#0x[01], #0x[0001]), lt(#0x[7f], #0x[01]), lt(#0x[80], #0x[7f]), lt(#0x[ff], #0x[80]), lt(#0x[ff00], #0x[ff])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=blobs.flan
+[true,true,true,true,true,true,true,true]
+[false,false,false,false,false,false,false,false]
+--
+
+#
+# Hashes, by algorithm tag and then by payload.
+#
+
+hashes.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(#0x[a: ff], #0x[b: 00]), lt(#0x[b: 00], #0x[b: 0000]), lt(#0x[b: 0000], #0x[b: 01]), lt(#0x[b: 01], #0x[c: 00])]
+[lt(#0x[b: 00], #0x[a: ff]), lt(#0x[b: 0000], #0x[b: 00]), lt(#0x[b: 01], #0x[b: 0000]), lt(#0x[c: 00], #0x[b: 01])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=hashes.flan
+[true,true,true,true]
+[false,false,false,false]
+--
+
+#
+# `quant`s, by unit and then by value: of two of one unit, one with a
+# `float` value is before one with an `int` value.
+#
+
+quants.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(#quant[a: 5.], #quant[a: nan]), lt(#quant[a: nan], #quant[a: -1]), lt(#quant[a: -1], #quant[a: 5]), lt(#quant[a: 5], #quant[ab: 0]), lt(#quant[ab: 0], #quant[b: -infinity]), lt(#quant[b: -infinity], #quant[b: 0])]
+[lt(#quant[a: nan], #quant[a: 5.]), lt(#quant[a: -1], #quant[a: nan]), lt(#quant[a: 5], #quant[a: -1]), lt(#quant[ab: 0], #quant[a: 5]), lt(#quant[b: -infinity], #quant[ab: 0]), lt(#quant[b: 0], #quant[b: -infinity])]
+--
+
+$ fvi --no-read --write-format=compact --load-from=quants.flan
+[true,true,true,true,true,true]
+[false,false,false,false,false,false]
+--
+
+#
+# `null` and `undefined`, each equal to itself.
+#
+
+ones.flan:
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(null, null), le(null, null), gt(null, null), ge(null, null)]
+[lt(undefined, undefined), le(undefined, undefined), gt(undefined, undefined), ge(undefined, undefined)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=ones.flan
+[false,true,false,true]
+[false,true,false,true]
+--

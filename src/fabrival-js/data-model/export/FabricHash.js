@@ -57,6 +57,17 @@ export class FabricHash extends BaseFabricValue {
   }
 
   /**
+   * Order by tag, and then by payload.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { blob, tag } = /** @type {FabricHash} */ (other);
+
+    return this.#tag.compare(tag) || this.#blob.compare(blob);
+  }
+
+  /**
    * @override
    * @param {BaseFabricValue} other The value to compare with, a `hash`.
    * @returns {boolean} `true` iff the two payloads are equal.

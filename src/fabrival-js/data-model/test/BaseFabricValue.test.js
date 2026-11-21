@@ -147,8 +147,8 @@ describe('BaseFabricValue', () => {
       .filter((n) => n.startsWith('_model_'))
       .sort();
     expect(modelNames).toStrictEqual([
-      '_model_get type', '_model_hash', '_model_op !=', '_model_op :==:',
-      '_model_op =='
+      '_model_get type', '_model_hash', '_model_op !=', '_model_op :<=>:',
+      '_model_op :==:', '_model_op =='
     ]);
   });
 

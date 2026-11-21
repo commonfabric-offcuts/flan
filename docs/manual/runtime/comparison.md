@@ -1,14 +1,17 @@
 Runtime library: comparison functions
 =====================================
 
-The comparison functions say whether two values are equal. There are two
-sets of them, for the two notions of equality the
-[data model](../data-model/README.md#equality) defines:
+The comparison functions say whether two values are equal, and how two
+values are ordered. There are two sets of them, for the two notions of
+equality the [data model](../data-model/README.md#equality) defines:
 
-* **The inter-type functions**, `op :==:` and `op :!=:`, say whether two
-  values are [equal](../data-model/README.md#equality). They take any two
-  values at all, of the same type or of different types, and every pair has
-  an answer: no pair of values is an error to compare.
+* **The inter-type functions** take any two values at all, of the same type
+  or of different types, and every pair has an answer: no pair of values is
+  an error to compare. `op :==:` and `op :!=:` say whether two values are
+  [equal](../data-model/README.md#equality), and
+  [the ordering functions](#the-ordering-functions) `op :<=>:`, `op :<:`,
+  `op :<=:`, `op :>:`, and `op :>=:` say how two values stand in the
+  [order](../data-model/README.md#order) of all values.
 * **The intra-type functions**, `op ==` and `op !=`, say whether two values
   of one type are
   [equal within the type](../data-model/README.md#equality-within-a-type).
@@ -33,7 +36,7 @@ false
 fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
 ```
 
-## The inter-type functions
+## The inter-type equality functions
 
 Both are [built-in functions](./README.md#the-standard-global-environment),
 and each is what a
@@ -71,7 +74,7 @@ true
 false
 ```
 
-### What the inter-type functions do
+### What the inter-type equality functions do
 
 Each function takes two arguments, each of which must be a value: a call
 with any other number of arguments is a
@@ -137,6 +140,137 @@ $ fvi --no-read --write-format=compact '[1, 2]."op :==:"([1, 2]); "a"."op :==:"(
 true
 false
 false
+```
+
+## The ordering functions
+
+The five are [built-in functions](./README.md#the-standard-global-environment),
+bound under names which are not identifiers, and no operator of Flan calls
+any of them: a program calls one by its name, written
+[`#ident("<name>")`](../flan/README.md#expressions). Each says how its two
+arguments stand in the [order](../data-model/README.md#order) of all values:
+
+* `#ident("op :<=>:")(<a>, <b>)` -- The function `op :<=>:`, the **trinary
+  compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="` if the two
+  are equal, and `@">"` if `<a>` is after `<b>`.
+* `#ident("op :<:")(<a>, <b>)` -- The function `op :<:`: `true` if `<a>` is
+  before `<b>`, and `false` if not.
+* `#ident("op :<=:")(<a>, <b>)` -- The function `op :<=:`: `true` if `<a>` is
+  before `<b>` or equal to it, and `false` if not.
+* `#ident("op :>:")(<a>, <b>)` -- The function `op :>:`: `true` if `<a>` is
+  after `<b>`, and `false` if not.
+* `#ident("op :>=:")(<a>, <b>)` -- The function `op :>=:`: `true` if `<a>` is
+  after `<b>` or equal to it, and `false` if not.
+
+```
+$ fvi --no-read --write-format=compact 'const cmp = #ident("op :<=>:")
+cmp(1, 2); cmp(2, 2); cmp(3, 2)'
+@"<"
+@"=="
+@">"
+
+$ fvi --no-read --write-format=compact 'const lt = #ident("op :<:"); const le = #ident("op :<=:")
+const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+[lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2)]; [lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2)]'
+[true,true,false,false]
+[false,true,false,true]
+```
+
+The order is total, so the trinary compare has an answer for every two
+values, and the answer is `@"=="` exactly when `op :==:` says the two are
+equal. `nan` is equal to itself and after every other `float`, and `-0.` is
+before `0.`:
+
+```
+$ fvi --no-read --write-format=compact 'const cmp = #ident("op :<=>:")
+[cmp(-0., 0.), cmp(0., -0.), cmp(+infinity, nan), cmp(nan, nan)]'
+[@"<",@">",@"<",@"=="]
+```
+
+### What the ordering functions do
+
+Each function takes two arguments, each of which must be a value, as the
+equality functions do. The result of `op :<=>:` is a
+[`symbol`](../data-model/symbol.md), and that of each of the others is a
+[`boolean`](../data-model/boolean.md). Each looks first at the types of the
+two values:
+
+* If the types differ, the two values are in the order of the names of
+  their types, and that decides the answer. The names in order: `array`,
+  `blob`, `boolean`, `float`, `hash`, `instance`, `int`, `iota`, `null`,
+  `object`, `quant`, `record`, `string`, `symbol`, `undefined`. So every
+  `float` is before every `int`, whatever the two numbers.
+* If the types are the same, the answer is from what the method `op :<=>:`
+  of the first value yields when given the second: `op :<=>:` yields that
+  itself, `op :<:` yields `true` for `@"<"`, `op :<=:` for `@"<"` and
+  `@"=="`, `op :>:` for `@">"`, and `op :>=:` for `@">"` and `@"=="`.
+
+```
+$ fvi --no-read --write-format=compact 'const cmp = #ident("op :<=>:"); const lt = #ident("op :<:")
+[cmp(2., 1), cmp(1, 2.), cmp([9], "a"), cmp("z", @a), cmp(null, undefined)]
+[lt(2., 1), lt(1, 2.), lt([9], "a"), lt("z", @a), lt(null, undefined)]'
+[@"<",@">",@"<",@"<",@"<"]
+[true,false,true,true,true]
+```
+
+The [data model](../data-model/README.md#order) states the order within
+each type. The values inside an array, a record, an instance, a `quant`, or
+a `hash` are ordered the same way as any two values: two of different types
+are in the order of their types' names, which is not an error, and two of
+one type are ordered by the method `op :<=>:` of the first.
+
+```
+$ fvi --no-read --write-format=compact 'const lt = #ident("op :<:")
+[lt([1, 2], [1, 3]), lt([1], [1, 0]), lt([void, 5], [0, 5]), lt([1, "a"], [1, 2])]
+[lt({ a: 1 }, { a: 2 }), lt({ a: 9 }, { b: 0 }), lt({ a: 1 }, { a: 1, b: 0 })]
+[lt("abc", "abd"), lt("ab", "abc"), lt(#quant[m: 2.], #quant[m: 1])]'
+[true,true,true,false]
+[true,true,true]
+[true,true,true]
+```
+
+An [identity-bearing object](./README.md#identity-bearing-objects) is
+ordered by sequence number, an object by that of its `iota`. Those made by a
+program count up, and the built-in ones count down from `-1`:
+
+```
+$ fvi --no-read --write-format=compact 'const lt = #ident("op :<:"); const one = iota(); const two = iota()
+[lt(one, two), lt(two, one), lt(stderr, stdout), lt(stdout, iota)]'
+[true,false,true,true]
+```
+
+### The method `op :<=>:`
+
+Every type has the method `op :<=>:`, the trinary compare, one of the
+[universal methods](../data-model/README.md#universal-methods). It takes one
+argument, which must be of the receiver's type, and yields how the receiver
+and the argument stand in the [order](../data-model/README.md#order), as a
+symbol: `@"<"` if the receiver is before the argument, `@"=="` if the two
+are equal, and `@">"` if the receiver is after it. It yields `@"=="` exactly
+when the receiver's method `op :==:` yields `true` for the same argument.
+
+An argument of another type is a
+[runtime error](../flan/errors.md#runtime-error-catalog): ordering values of
+two types is what the functions do, and the method does not do it over.
+
+```
+$ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); "b"."op :<=>:"("a"); nan."op :<=>:"(nan); [1]."op :<=>:"([1, 0])'
+@"<"
+@">"
+@"=="
+@"<"
+
+$ fvi --no-read '(1)."op :<=>:"(2.)'
+fvi: In method call `."op :<=>:"(2.)`: Cannot compare values of different types: `int`, `float`.
+```
+
+`op :==:` and `op :<=>:` are the only methods of the inter-type functions:
+`op :!=:`, `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` are functions and
+not methods.
+
+```
+$ fvi --no-read '(1)."op :<:"(2)'
+fvi: In method call `."op :<:"(2)`: Cannot call `."op :<:"()` on a value of type `int`.
 ```
 
 ## The intra-type functions
@@ -307,8 +441,8 @@ fvi: In call `(1)`: Function `op ==` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and
-instance a level) by the inter-type functions or the method `op :==:` is a
-runtime error, when the comparison gets that far down: `Cannot compare the values:
+instance a level) by the inter-type functions or the methods `op :==:`
+and `op :<=>:` is a runtime error, when the comparison gets that far down: `Cannot compare the values:
 nesting too deep: more than 512 levels.` A comparison settled before that
 (by a difference above that level, say) is not an error. This is one of the
 implementation's [limits](../limits.md#nesting-depth).

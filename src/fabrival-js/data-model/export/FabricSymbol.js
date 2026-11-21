@@ -1,4 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricString } from '#x/FabricString';
@@ -41,6 +42,17 @@ export class FabricSymbol extends BaseFabricValue {
   /** @override */
   _impl_equals(other) {
     return this.string === other.string;
+  }
+
+  /**
+   * The order of the two symbols' strings.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { string } = /** @type {FabricSymbol} */ (other);
+
+    return StringUtil.compareStrings(this.string, string);
   }
 
   /** @returns {FabricString} The model method `get string`: the string. */

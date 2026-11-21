@@ -10,6 +10,8 @@ corresponds to the JavaScript `boolean` of the Common Fabric
 Two `boolean`s are [equal](README.md#equality) when they are the same truth
 value.
 
+In the [order](README.md#order) of values, `false` is before `true`.
+
 ## FVAL1 syntax
 
 ```

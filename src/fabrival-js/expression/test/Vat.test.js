@@ -20,10 +20,14 @@ describe('Vat', () => {
     const vat = new Vat();
     const env = vat.globalEnvironment;
 
-    expect(Vat.BUILT_IN_NAMES).toStrictEqual(
-      ['iota', 'stdout', 'stderr', 'op :==:', 'op :!=:', 'op ==', 'op !=']);
-    expect(env.names).toStrictEqual(
-      ['iota', 'op !=', 'op :!=:', 'op :==:', 'op ==', 'stderr', 'stdout']);
+    expect(Vat.BUILT_IN_NAMES).toStrictEqual([
+      'iota', 'stdout', 'stderr', 'op :==:', 'op :!=:', 'op ==', 'op !=',
+      'op :<:', 'op :<=:', 'op :>:', 'op :>=:', 'op :<=>:'
+    ]);
+    expect(env.names).toStrictEqual([
+      'iota', 'op !=', 'op :!=:', 'op :<:', 'op :<=:', 'op :<=>:', 'op :==:',
+      'op :>:', 'op :>=:', 'op ==', 'stderr', 'stdout'
+    ]);
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
     expect(env.lookup('stdout')).toBeInstanceOf(FabricStream);
     expect(env.lookup('stderr')).toBeInstanceOf(FabricStream);
@@ -114,6 +118,23 @@ describe('Vat', () => {
       'Function `op :==:` takes 2 arguments; got 1.');
     expect(() => evaluate(vat, '#ident("op :!=:")(1, 2, 3)')).toThrow(
       'Function `op :!=:` takes 2 arguments; got 3.');
+  });
+
+  test.each([
+    ['op :<:', -8n],
+    ['op :<=:', -9n],
+    ['op :>:', -10n],
+    ['op :>=:', -11n],
+    ['op :<=>:', -12n]
+  ])('the ordering function `%s` is a function of two arguments numbered %p', (name, sequence) => {
+    const func = /** @type {FabricFunction} */ (
+      new Vat().globalEnvironment.lookup(name));
+
+    expect(func).toBeInstanceOf(FabricFunction);
+    expect(func.name).toBe(name);
+    expect(func.arity).toBe(2);
+    expect(func.iota.sequence).toBe(sequence);
+    expect(func.iota.name).toBe(name);
   });
 
   test('the intra-type equality functions are functions of two arguments numbered -6 and -7', () => {

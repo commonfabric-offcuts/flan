@@ -39,8 +39,8 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
  *   defines only `['_model_get type']()`, `_model_hash()`,
- *   `['_model_op :==:']()`, `['_model_op ==']()`, and `['_model_op !=']()`,
- *   the methods every value has. The runtime is the
+ *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
+ *   and `['_model_op !=']()`, the methods every value has. The runtime is the
  *   one reader of these members on a value other than `this`, which the
  *   linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
@@ -86,6 +86,26 @@ export class BaseFabricValue {
    */
   _impl_equals(other_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_equals');
+  }
+
+  /**
+   * Subclass-specific three-way comparison in the total order, called only
+   * when `other` is already known to be of the same type as this value and
+   * not to be this value: what this type's method `op :<=>:` runs. A type
+   * whose order involves other values (an array's elements, a record's
+   * values, an instance's tag and payload, a `quant`'s unit and number, a
+   * `hash`'s tag and payload) compares each pair of them with
+   * {@link #compare}, and so by that pair's own method. The answer is `0`
+   * exactly when {@link #_impl_equals} answers `true` for the same two
+   * values.
+   *
+   * @abstract
+   * @param {BaseFabricValue} other_unused The other value.
+   * @returns {number} Negative if this value is before the other, positive if
+   *   it is after, and `0` if the two are equal.
+   */
+  _impl_compare(other_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_compare');
   }
 
   /**
@@ -154,6 +174,47 @@ export class BaseFabricValue {
     const result = /** @type {*} */ (this['_model_op :==:'](other));
 
     return result.value;
+  }
+
+  /**
+   * Compares this value with another in the total order over all values, the
+   * one whose equality is {@link #equals}. This is the one implementation of
+   * "how are these two values ordered," which the built-in functions
+   * `op :<=>:`, `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` call, and which
+   * every type whose order involves other values calls for each pair of them:
+   * values of different types are in the order of their type names, and for
+   * two of one type, the answer is that of this value's method `op :<=>:`,
+   * given the other.
+   *
+   * So, like equality, the order of a value with parts is its method's
+   * doing, which is each part's method's doing in turn: a recursion, one
+   * call of a method per part and one set of calls per level of nesting,
+   * which ends because a value cannot hold itself. The method counts the
+   * levels it is within, in the one count equality keeps, and throws past
+   * {@link BaseFabricValue.MAX_EQUALS_DEPTH}. What {@link #equals} says of
+   * circular references holds here too.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {number} `-1` if this value is before the other, `1` if it is
+   *   after, and `0` if the two are equal.
+   * @throws {FabrivalRuntimeError} Thrown if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   */
+  compare(other) {
+    BaseFabricValue.mustBeValue(other);
+
+    const typeName  = this.typeName;
+    const otherName = other.typeName;
+
+    if (otherName !== typeName) {
+      // Type names are ASCII, so this is their order by code point.
+      return (typeName < otherName) ? -1 : 1;
+    }
+
+    // Every type's method yields one of the three symbols.
+    const result = /** @type {*} */ (this['_model_op :<=>:'](other));
+
+    return BaseFabricValue.ORDER_NAMES.indexOf(result.string) - 1;
   }
 
   /**
@@ -298,6 +359,58 @@ export class BaseFabricValue {
   }
 
   /**
+   * Applies the model method `op :<=>:`, the trinary compare: how this value
+   * and the argument, which must be of this value's type, stand in the total
+   * order, as the symbol `@"<"` (this value is before the argument), `@"=="`
+   * (the two are equal), or `@">"` (this value is after it). A value is
+   * equal to itself, and otherwise the answer is the type's own
+   * ({@link #_impl_compare}). {@link #compare} calls this once it has found
+   * the two to be of one type; deciding between values of two types is its
+   * doing, and the built-in functions', not this method's.
+   *
+   * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
+   * level of nesting, counted and limited as the method `op :==:` does, in
+   * the same count.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {BaseFabricValue} A `symbol` value: `@"<"`, `@"=="`, or `@">"`.
+   * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
+   *   if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   */
+  ['_model_op :<=>:'](other) {
+    BaseFabricValue.mustBeValue(other);
+
+    const symbols = BaseFabricValue.#orderSymbols();
+
+    if (other === this) {
+      return symbols[1];
+    } else if (other.typeName !== this.typeName) {
+      throw FabrivalRuntimeError.cannotCompareTypes(
+        this.typeName, other.typeName);
+    }
+
+    const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
+
+    if (!cls.IS_CONTAINER) {
+      return symbols[Math.sign(this._impl_compare(other)) + 1];
+    }
+
+    if (BaseFabricValue.#equalsDepth === BaseFabricValue.MAX_EQUALS_DEPTH) {
+      throw FabrivalRuntimeError.cannotCompareTooDeep(
+        BaseFabricValue.MAX_EQUALS_DEPTH);
+    }
+
+    BaseFabricValue.#equalsDepth++;
+
+    try {
+      return symbols[Math.sign(this._impl_compare(other)) + 1];
+    } finally {
+      BaseFabricValue.#equalsDepth--;
+    }
+  }
+
+  /**
    * Applies the model method `op ==`: whether this value and the argument,
    * which must be of this value's type, are equal by the intra-type rule,
    * which is the type's own ({@link #_impl_equalsIntraType}).
@@ -375,14 +488,21 @@ export class BaseFabricValue {
   static IS_CONTAINER = false;
 
   /**
-   * @type {number} The most levels of nesting a comparison for equality goes
-   * through, each array, record, and instance a level, as text is read (the
-   * same count as `FormatLimits.MAX_DEPTH`, so that values which can be read
-   * and written can be compared). An implementation limit, not a rule of the
-   * data model; the manual's `limits.md` states it, with how much of the
-   * engine's call stack a comparison that deep takes.
+   * @type {number} The most levels of nesting a comparison for equality or
+   * for order goes through, each array, record, and instance a level, as
+   * text is read (the same count as `FormatLimits.MAX_DEPTH`, so that values
+   * which can be read and written can be compared). An implementation
+   * limit, not a rule of the data model; the manual's `limits.md` states it,
+   * with how much of the engine's call stack a comparison that deep takes.
    */
   static MAX_EQUALS_DEPTH = 512;
+
+  /**
+   * @type {ReadonlyArray<string>} The strings of the three symbols the
+   * method `op :<=>:` answers with, for a value which is before the other,
+   * equal to it, and after it, in that order.
+   */
+  static ORDER_NAMES = Object.freeze(['<', '==', '>']);
 
   /**
    * @type {?string} The type name of this class's instances. `null` here;
@@ -397,8 +517,8 @@ export class BaseFabricValue {
   static #classes = new Map();
 
   /**
-   * @type {number} How many containers' comparisons for equality are under
-   * way, each a part of the one before.
+   * @type {number} How many containers' comparisons for equality or for
+   * order are under way, each a part of the one before.
    */
   static #equalsDepth = 0;
 
@@ -419,6 +539,13 @@ export class BaseFabricValue {
    * member of the model protocol that has any takes.
    */
   static #optionalCounts = new WeakMap();
+
+  /**
+   * @type {?ReadonlyArray<BaseFabricValue>} The three answers of the method
+   * `op :<=>:`, in order: the symbols `@"<"`, `@"=="`, and `@">"`. Made on
+   * first use.
+   */
+  static #orderValues = null;
 
   /**
    * @type {Map<string, BaseFabricValue>} Cache of `type` values (symbols), by
@@ -570,6 +697,27 @@ export class BaseFabricValue {
       /** @type {*} */ (BaseFabricValue.classForTypeName('boolean'));
 
     return flag ? FabricBoolean.TRUE : FabricBoolean.FALSE;
+  }
+
+  /**
+   * Gets the three answers of the method `op :<=>:`, constructing them on
+   * first use (from the class registered for `symbol`, so that this module
+   * need not import it), so that each is one value, told from the others by
+   * identity.
+   *
+   * @returns {ReadonlyArray<BaseFabricValue>} The symbols `@"<"`, `@"=="`,
+   *   and `@">"`, in that order: the one for a comparison whose sign is `s`
+   *   is at index `s + 1`.
+   */
+  static #orderSymbols() {
+    if (BaseFabricValue.#orderValues === null) {
+      const FabricSymbol = BaseFabricValue.classForTypeName('symbol');
+
+      BaseFabricValue.#orderValues = Object.freeze(
+        BaseFabricValue.ORDER_NAMES.map((name) => new FabricSymbol(name)));
+    }
+
+    return BaseFabricValue.#orderValues;
   }
 
   /**

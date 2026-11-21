@@ -15,6 +15,9 @@ An object is an
 [equal](../data-model/README.md#equality) only to itself, and in particular
 not to its `iota`. `.type` yields `@object`, for every object.
 
+Two objects are [ordered](../data-model/README.md#order) as their `iota`s
+are, which is by sequence number.
+
 Objects are of different kinds, and an object's kind is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type
 `object`, and `.type` does not tell them apart. What tells them apart is what

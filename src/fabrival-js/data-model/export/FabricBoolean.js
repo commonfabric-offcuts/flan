@@ -43,6 +43,17 @@ export class FabricBoolean extends BaseFabricValue {
     return this.#value === other.value;
   }
 
+  /**
+   * `false` is before `true`.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { value } = /** @type {FabricBoolean} */ (other);
+
+    return Number(this.#value) - Number(value);
+  }
+
   //
   // Static members
   //

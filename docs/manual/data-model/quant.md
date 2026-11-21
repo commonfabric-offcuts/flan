@@ -70,6 +70,10 @@ being equal. For `float` values it is as IEEE 754 compares them:
 cannot be compared that way, and neither can two of one unit of which one has
 an `int` value and the other a `float`: asking about either pair is an error.
 
+Two `quant`s are [ordered](README.md#order) by unit, and two of one unit by
+value: of those, one with a `float` value is before one with an `int` value,
+as any `float` is before any `int`.
+
 ## FVAL1 syntax
 
 ```

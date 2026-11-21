@@ -150,6 +150,60 @@ export class FabricArray extends BaseFabricValue {
     return true;
   }
 
+  /**
+   * Order index by index: the first index at which the two differ decides,
+   * a hole being before any element and two elements being in their own
+   * order, and an array which begins another is before it. This visits the
+   * two arrays' items in step, so a run of holes costs one step however long
+   * it is.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const that   = /** @type {FabricArray} */ (other);
+    const mine   = this.items();
+    const theirs = that.items();
+    const length = Math.min(this.length, that.length);
+    let   at     = 0;
+
+    mine.next();
+    theirs.next();
+
+    while (at < length) {
+      // Move each cursor to the item which covers the index `at`.
+      while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
+        mine.next();
+      }
+
+      while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
+        theirs.next();
+      }
+
+      const element      = mine.element;
+      const theirElement = theirs.element;
+
+      if ((element === null) && (theirElement === null)) {
+        // Holes in both, to the end of the shorter run.
+        at = Math.min(
+          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
+      } else if (element === null) {
+        return -1;
+      } else if (theirElement === null) {
+        return 1;
+      } else {
+        const result = element.compare(theirElement);
+
+        if (result !== 0) {
+          return result;
+        }
+
+        at++;
+      }
+    }
+
+    return this.length - that.length;
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);

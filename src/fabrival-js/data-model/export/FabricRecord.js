@@ -151,6 +151,39 @@ export class FabricRecord extends BaseFabricValue {
     return true;
   }
 
+  /**
+   * Order as the two sequences of properties in key order: the first pair of
+   * properties that differ decides, by their keys if those differ and
+   * otherwise by their values, and a record whose properties begin another's
+   * is before it.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const mine   = this.#properties;
+    const theirs = /** @type {FabricRecord} */ (other).#properties;
+    const others = theirs.entries();
+
+    for (const [key, value] of mine) {
+      const next = others.next();
+
+      if (next.done) {
+        return 1;
+      }
+
+      const [otherKey, otherValue] =
+        /** @type {[string, BaseFabricValue]} */ (next.value);
+      const result = StringUtil.compareStrings(key, otherKey)
+        || value.compare(otherValue);
+
+      if (result !== 0) {
+        return result;
+      }
+    }
+
+    return mine.size - theirs.size;
+  }
+
   /** @returns {FabricInt} The model method `get size`: the size. */
   ['_model_get size']() {
     return FabricInt.from(this.#properties.size);

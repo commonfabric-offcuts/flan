@@ -661,6 +661,9 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   functions `op :==:` and `op :!=:` compare values of any two types.) See
   the
   [comparison functions](../runtime/comparison.md#the-intra-type-functions).
+  The method `op :<=>:` reports the same for an argument which is not of
+  the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering functions order
+  values of any two types.)
 * ``Cannot compare quants of different units: `<unit>`, `<unit>`.`` -- The
   function or the method `op ==` or `op !=` on two
   [`quant`](../data-model/quant.md)s whose units differ, the first value's
@@ -680,7 +683,8 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   `array` within the type.`` (The functions `op :==:` and `op :!=:` compare
   them.)
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
-  A comparison function (`op :==:` or `op :!=:`) or the method `op :==:`, on
+  A comparison function (`op :==:`, `op :!=:`, `op :<=>:`, `op :<:`,
+  `op :<=:`, `op :>:`, or `op :>=:`) or the method `op :==:` or `op :<=>:`, on
   two values whose comparison goes more than 512 levels down, each array,
   record, and instance a level: an implementation
   [limit](../limits.md#nesting-depth).

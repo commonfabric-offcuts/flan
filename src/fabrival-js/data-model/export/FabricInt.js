@@ -39,6 +39,21 @@ export class FabricInt extends BaseFabricValue {
     return this.#value === other.value;
   }
 
+  /**
+   * Numeric order.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { value } = /** @type {FabricInt} */ (other);
+
+    if (this.#value === value) {
+      return 0;
+    }
+
+    return (this.#value < value) ? -1 : 1;
+  }
+
   //
   // Static members
   //

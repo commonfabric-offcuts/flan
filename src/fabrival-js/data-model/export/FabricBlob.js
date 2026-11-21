@@ -127,6 +127,25 @@ export class FabricBlob extends BaseFabricValue {
     return true;
   }
 
+  /**
+   * Order byte by byte, a blob which begins another being before it.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const a     = this.#bytes;
+    const b     = /** @type {FabricBlob} */ (other).#bytes;
+    const count = Math.min(a.length, b.length);
+
+    for (let i = 0; i < count; i++) {
+      if (a[i] !== b[i]) {
+        return a[i] - b[i];
+      }
+    }
+
+    return a.length - b.length;
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.#bytes.length);

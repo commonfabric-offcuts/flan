@@ -1,5 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 import { TextWidth } from '@this/text-width';
+import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInt } from '#x/FabricInt';
@@ -77,6 +78,18 @@ export class FabricString extends BaseFabricValue {
   /** @override */
   _impl_equals(other) {
     return this.#value === other.value;
+  }
+
+  /**
+   * Order by code point, an unpaired surrogate counting as its own code
+   * point: the order record keys are kept in.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { value } = /** @type {FabricString} */ (other);
+
+    return StringUtil.compareStrings(this.#value, value);
   }
 
   /**

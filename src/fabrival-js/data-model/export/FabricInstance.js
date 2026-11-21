@@ -64,6 +64,17 @@ export class FabricInstance extends BaseFabricValue {
     return this.#tag.equals(other.tag) && this.#payload.equals(other.payload);
   }
 
+  /**
+   * Order by tag, and then by payload.
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { payload, tag } = /** @type {FabricInstance} */ (other);
+
+    return this.#tag.compare(tag) || this.#payload.compare(payload);
+  }
+
   /** @returns {BaseFabricValue} The model method `get payload`: the payload. */
   ['_model_get payload']() {
     return this.#payload;

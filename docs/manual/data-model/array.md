@@ -15,6 +15,10 @@ Two arrays are [equal](README.md#equality) when they have the same length, with
 holes at the same indices and equal elements at the others. A hole is equal to
 no element.
 
+Two arrays are [ordered](README.md#order) by the first index at which they
+differ: a hole is before any element, two elements are in their own order,
+and an array which is the beginning of another is before it.
+
 An array corresponds to the plain array of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model
 (`FabricArray`), holes included.

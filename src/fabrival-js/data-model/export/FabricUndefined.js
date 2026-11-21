@@ -28,6 +28,11 @@ export class FabricUndefined extends BaseFabricValue {
     return true;
   }
 
+  /** @override */
+  _impl_compare(other_unused) {
+    return 0;
+  }
+
   //
   // Static members
   //

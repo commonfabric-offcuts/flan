@@ -23,6 +23,10 @@ equal to no `float`, itself included, and `-0.` is equal to `0.`. A
 [`quant`](quant.md) whose value is a `float` is compared within its type by
 the same rule. A `float` cannot be compared that way with an `int`.
 
+Two `float`s are [ordered](README.md#order) by number, with `-0.` before
+`0.`, and with `nan` after every other `float`, `+infinity` included. Every
+`float` is before every `int`, those being values of two types.
+
 ## FVAL1 syntax
 
 ```

@@ -21,8 +21,10 @@ Contents:
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to.
 * [Comparison functions](./comparison.md): the functions `op :==:` and
-  `op :!=:`, which say whether two values are equal, and `op ==` and
-  `op !=`, which say it of two values of one type.
+  `op :!=:`, which say whether two values are equal; `op :<=>:`, `op :<:`,
+  `op :<=:`, `op :>:`, and `op :>=:`, which say how two values are ordered;
+  and `op ==` and `op !=`, which say whether two values of one type are
+  equal within it.
 
 ## Runtime values
 
@@ -91,6 +93,11 @@ The built-in objects, each with the name and the sequence number of its
 | `op :!=:` | `-5` | A function: [not equal](./comparison.md)                |
 | `op ==`   | `-6` | A function: [equal within a type](./comparison.md#the-intra-type-functions) |
 | `op !=`   | `-7` | A function: [not equal within a type](./comparison.md#the-intra-type-functions) |
+| `op :<:`  | `-8` | A function: [before](./comparison.md#the-ordering-functions) |
+| `op :<=:` | `-9` | A function: [before or equal](./comparison.md#the-ordering-functions) |
+| `op :>:`  | `-10` | A function: [after](./comparison.md#the-ordering-functions) |
+| `op :>=:` | `-11` | A function: [after or equal](./comparison.md#the-ordering-functions) |
+| `op :<=>:` | `-12` | A function: [the trinary compare](./comparison.md#the-ordering-functions) |
 
 A name which is not an identifier, such as `op :==:`, is referred to with
 [`#ident("<name>")`](../flan/README.md#expressions).

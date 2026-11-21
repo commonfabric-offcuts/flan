@@ -63,6 +63,18 @@ export class FabricQuant extends BaseFabricValue {
   }
 
   /**
+   * Order by unit, and then by number (an `int` before a `float`, as any
+   * two values of those types are).
+   *
+   * @override
+   */
+  _impl_compare(other) {
+    const { unit, value } = /** @type {FabricQuant} */ (other);
+
+    return this.#unit.compare(unit) || this.#value.compare(value);
+  }
+
+  /**
    * @override
    * @param {BaseFabricValue} other The value to compare with, a `quant`.
    * @returns {boolean} `true` iff the two numbers are equal by the intra-type

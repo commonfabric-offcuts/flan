@@ -1,0 +1,163 @@
+#
+# The trinary compare, the function `op :<=>:`: `@"<"` for a first value
+# which is before the second, `@"=="` for two which are equal, and `@">"` for
+# a first value which is after the second.
+#
+
+#
+# The function is an object bound in the standard global environment, with
+# the sequence number -12, named for itself. A result is a `symbol`.
+#
+
+object.flan:
+const cmp = #ident("op :<=>:")
+[cmp.type, cmp.iota.type, cmp.iota.name, cmp.iota.sequence]
+[cmp(1, 2), cmp(2, 2), cmp(3, 2)]
+[cmp(1, 2).type, cmp(1, 2).string, cmp(2, 2).string, cmp(3, 2).string]
+--
+
+$ fvi --no-read --write-format=compact --load-from=object.flan
+[@object,@iota,"op :<=>:",-12]
+[@"<",@"==",@">"]
+[@symbol,"<","==",">"]
+--
+
+#
+# A call written out, through the method `op ()`, and with spread
+# arguments.
+#
+
+$ fvi --no-read --write-format=compact '#ident("op :<=>:")(1, 2); #ident("op :<=>:")."op ()"("b", "a"); #ident("op :<=>:")(...[2, 2]); #ident("op :<=>:")(...[2], 3)'
+@"<"
+@">"
+@"=="
+@"<"
+--
+
+#
+# A value of each type but `iota`, in the order of the types' names,
+# against one of every type: a row for each first value, `@">"` before the
+# column of its own type, `@"=="` at it, and `@"<"` after it.
+#
+
+types.flan:
+const cmp = #ident("op :<=>:")
+[cmp([9], [9]), cmp([9], #0x[ff]), cmp([9], true), cmp([9], 1e300), cmp([9], #0x[z: ff]), cmp([9], #Z@9(9)), cmp([9], -5), cmp([9], null), cmp([9], iota), cmp([9], #quant[a: 0]), cmp([9], {}), cmp([9], ""), cmp([9], @a), cmp([9], undefined)]
+[cmp(#0x[ff], [9]), cmp(#0x[ff], #0x[ff]), cmp(#0x[ff], true), cmp(#0x[ff], 1e300), cmp(#0x[ff], #0x[z: ff]), cmp(#0x[ff], #Z@9(9)), cmp(#0x[ff], -5), cmp(#0x[ff], null), cmp(#0x[ff], iota), cmp(#0x[ff], #quant[a: 0]), cmp(#0x[ff], {}), cmp(#0x[ff], ""), cmp(#0x[ff], @a), cmp(#0x[ff], undefined)]
+[cmp(true, [9]), cmp(true, #0x[ff]), cmp(true, true), cmp(true, 1e300), cmp(true, #0x[z: ff]), cmp(true, #Z@9(9)), cmp(true, -5), cmp(true, null), cmp(true, iota), cmp(true, #quant[a: 0]), cmp(true, {}), cmp(true, ""), cmp(true, @a), cmp(true, undefined)]
+[cmp(1e300, [9]), cmp(1e300, #0x[ff]), cmp(1e300, true), cmp(1e300, 1e300), cmp(1e300, #0x[z: ff]), cmp(1e300, #Z@9(9)), cmp(1e300, -5), cmp(1e300, null), cmp(1e300, iota), cmp(1e300, #quant[a: 0]), cmp(1e300, {}), cmp(1e300, ""), cmp(1e300, @a), cmp(1e300, undefined)]
+[cmp(#0x[z: ff], [9]), cmp(#0x[z: ff], #0x[ff]), cmp(#0x[z: ff], true), cmp(#0x[z: ff], 1e300), cmp(#0x[z: ff], #0x[z: ff]), cmp(#0x[z: ff], #Z@9(9)), cmp(#0x[z: ff], -5), cmp(#0x[z: ff], null), cmp(#0x[z: ff], iota), cmp(#0x[z: ff], #quant[a: 0]), cmp(#0x[z: ff], {}), cmp(#0x[z: ff], ""), cmp(#0x[z: ff], @a), cmp(#0x[z: ff], undefined)]
+[cmp(#Z@9(9), [9]), cmp(#Z@9(9), #0x[ff]), cmp(#Z@9(9), true), cmp(#Z@9(9), 1e300), cmp(#Z@9(9), #0x[z: ff]), cmp(#Z@9(9), #Z@9(9)), cmp(#Z@9(9), -5), cmp(#Z@9(9), null), cmp(#Z@9(9), iota), cmp(#Z@9(9), #quant[a: 0]), cmp(#Z@9(9), {}), cmp(#Z@9(9), ""), cmp(#Z@9(9), @a), cmp(#Z@9(9), undefined)]
+[cmp(-5, [9]), cmp(-5, #0x[ff]), cmp(-5, true), cmp(-5, 1e300), cmp(-5, #0x[z: ff]), cmp(-5, #Z@9(9)), cmp(-5, -5), cmp(-5, null), cmp(-5, iota), cmp(-5, #quant[a: 0]), cmp(-5, {}), cmp(-5, ""), cmp(-5, @a), cmp(-5, undefined)]
+[cmp(null, [9]), cmp(null, #0x[ff]), cmp(null, true), cmp(null, 1e300), cmp(null, #0x[z: ff]), cmp(null, #Z@9(9)), cmp(null, -5), cmp(null, null), cmp(null, iota), cmp(null, #quant[a: 0]), cmp(null, {}), cmp(null, ""), cmp(null, @a), cmp(null, undefined)]
+[cmp(iota, [9]), cmp(iota, #0x[ff]), cmp(iota, true), cmp(iota, 1e300), cmp(iota, #0x[z: ff]), cmp(iota, #Z@9(9)), cmp(iota, -5), cmp(iota, null), cmp(iota, iota), cmp(iota, #quant[a: 0]), cmp(iota, {}), cmp(iota, ""), cmp(iota, @a), cmp(iota, undefined)]
+[cmp(#quant[a: 0], [9]), cmp(#quant[a: 0], #0x[ff]), cmp(#quant[a: 0], true), cmp(#quant[a: 0], 1e300), cmp(#quant[a: 0], #0x[z: ff]), cmp(#quant[a: 0], #Z@9(9)), cmp(#quant[a: 0], -5), cmp(#quant[a: 0], null), cmp(#quant[a: 0], iota), cmp(#quant[a: 0], #quant[a: 0]), cmp(#quant[a: 0], {}), cmp(#quant[a: 0], ""), cmp(#quant[a: 0], @a), cmp(#quant[a: 0], undefined)]
+[cmp({}, [9]), cmp({}, #0x[ff]), cmp({}, true), cmp({}, 1e300), cmp({}, #0x[z: ff]), cmp({}, #Z@9(9)), cmp({}, -5), cmp({}, null), cmp({}, iota), cmp({}, #quant[a: 0]), cmp({}, {}), cmp({}, ""), cmp({}, @a), cmp({}, undefined)]
+[cmp("", [9]), cmp("", #0x[ff]), cmp("", true), cmp("", 1e300), cmp("", #0x[z: ff]), cmp("", #Z@9(9)), cmp("", -5), cmp("", null), cmp("", iota), cmp("", #quant[a: 0]), cmp("", {}), cmp("", ""), cmp("", @a), cmp("", undefined)]
+[cmp(@a, [9]), cmp(@a, #0x[ff]), cmp(@a, true), cmp(@a, 1e300), cmp(@a, #0x[z: ff]), cmp(@a, #Z@9(9)), cmp(@a, -5), cmp(@a, null), cmp(@a, iota), cmp(@a, #quant[a: 0]), cmp(@a, {}), cmp(@a, ""), cmp(@a, @a), cmp(@a, undefined)]
+[cmp(undefined, [9]), cmp(undefined, #0x[ff]), cmp(undefined, true), cmp(undefined, 1e300), cmp(undefined, #0x[z: ff]), cmp(undefined, #Z@9(9)), cmp(undefined, -5), cmp(undefined, null), cmp(undefined, iota), cmp(undefined, #quant[a: 0]), cmp(undefined, {}), cmp(undefined, ""), cmp(undefined, @a), cmp(undefined, undefined)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=types.flan
+[@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@"==",@"<",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@">",@"==",@"<",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@">",@">",@"==",@"<",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@"==",@"<",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@"==",@"<",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@"==",@"<"]
+[@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@">",@"=="]
+--
+
+#
+# Two values of one type, by the order of the type.
+#
+
+sameType.flan:
+const cmp = #ident("op :<=>:")
+[cmp(false, true), cmp(-5, 5), cmp(1180591620717411303424, 5), cmp(-0., 0.), cmp(0., 0.0), cmp(infinity, nan), cmp(nan, nan), cmp(nan, 1.)]
+[cmp("a", "ab"), cmp("\u{ffff}", "\u{1f600}"), cmp("\u{d800}", "\u{e000}"), cmp("b", "a"), cmp(@a, @b), cmp(#0x[00], #0x[0000]), cmp(#0x[ff], #0x[00ff])]
+[cmp(#0x[a: ff], #0x[b: 00]), cmp(#quant[a: 5.], #quant[a: -1]), cmp(#quant[b: 0], #quant[a: 9]), cmp(#A@1(9), #B@1(0)), cmp(#B@1(1), #B@1(1))]
+[cmp([], [void]), cmp([void], [0]), cmp([1], [1, 0]), cmp([1, "a"], [1, 2]), cmp([1, void, 2], [1, void, 2]), cmp([void * 1000000000, 1], [void * 1000000000, 0])]
+[cmp({}, { a: 1 }), cmp({ a: 1, b: 2 }, { b: 2, a: 1 }), cmp({ a: 9 }, { b: 0 }), cmp({ a: 1. }, { a: 1 }), cmp({ b: 0 }, { a: 1, c: 1 })]
+[cmp(iota(), iota()), cmp(stdout, stderr), cmp(stderr, stdout), cmp(stdout, stdout), cmp(iota.iota, iota().sequence), cmp(iota.iota, stdout.iota)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=sameType.flan
+[@"<",@"<",@">",@"<",@"==",@"<",@"==",@">"]
+[@"<",@"<",@"<",@">",@"<",@"<",@">"]
+[@"<",@"<",@">",@"<",@"=="]
+[@"<",@"<",@"<",@">",@"==",@">"]
+[@"<",@"==",@"<",@"<",@">"]
+[@"<",@">",@"<",@"==",@">",@">"]
+--
+
+#
+# The trinary compare agrees with the four boolean functions and with
+# `op :==:`: it answers `@"=="` exactly when `op :==:` answers `true`.
+#
+
+agrees.flan:
+const cmp = #ident("op :<=>:")
+const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
+const eq = #ident("op :==:"); const ne = #ident("op :!=:")
+[eq(cmp(1, 2), @"<"), lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2), eq(1, 2), ne(1, 2)]
+[eq(cmp(2, 2), @"=="), lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2), eq(2, 2), ne(2, 2)]
+[eq(cmp(3, 2), @">"), lt(3, 2), le(3, 2), gt(3, 2), ge(3, 2), eq(3, 2), ne(3, 2)]
+[eq(cmp(nan, nan), @"=="), eq(nan, nan), eq(cmp(-0., 0.), @"<"), eq(-0., 0.), eq(cmp(1, 1.), @">"), eq(1, 1.)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=agrees.flan
+[true,true,true,false,false,false,true]
+[true,false,true,false,true,true,false]
+[true,false,false,true,true,false,true]
+[true,true,true,false,true,false]
+--
+
+#
+# The argument count; an argument which produces no value; and no operator
+# of Flan calls the function, so these are syntax errors.
+#
+
+$ fvi --no-read '#ident("op :<=>:")(1)'
+--
+stderr:
+fvi: In call `(1)`: Function `op :<=>:` takes 2 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read '#ident("op :<=>:")(1, 2, 3)'
+--
+stderr:
+fvi: In call `(1, 2, 3)`: Function `op :<=>:` takes 2 arguments; got 3.
+--
+exit 1
+
+$ fvi --no-read '#ident("op :<=>:")(1, iota().name)'
+--
+stderr:
+fvi: In call `(1, iota().name)`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.
+--
+exit 1
+
+$ fvi --no-read '1 :<=>: 2'
+--
+stderr:
+fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '1 <=> 2'
+--
+stderr:
+fvi: program:1:3: Unexpected character: `<`.
+Try `fvi --help`.
+--
+exit 2

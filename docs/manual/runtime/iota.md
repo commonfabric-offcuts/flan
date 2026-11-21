@@ -11,6 +11,8 @@ one where it needs something that is equal to itself and to nothing else.
 An `iota` is [equal](../data-model/README.md#equality) only to itself: two
 `iota`s are never equal, whatever their numbers and names. `.type` yields `@iota`.
 
+Two `iota`s are [ordered](../data-model/README.md#order) by sequence number.
+
 The `iota` of a [built-in object](./README.md#the-standard-global-environment)
 has a name, which is the object's: the name the standard global environment
 binds the object under. An `iota` that a program makes has none. A name says
