@@ -14,7 +14,7 @@ import { FabricObject } from '#x/FabricObject';
 
 /**
  * A function, per the manual's runtime chapter: an object that can be
- * called, which is to say a value of type `object` of the kind which has the
+ * called, which is to say a value of type `object` of the class which has the
  * method `op ()`. Besides the `iota` every object has, it has an arity, the
  * number of arguments a call must give. What a call does is a JS function,
  * the body.

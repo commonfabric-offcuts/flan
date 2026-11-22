@@ -24,7 +24,7 @@ import { PrintTextStyle } from '#x/PrintTextStyle';
 /**
  * A stream, per the manual's runtime chapter: an object which is a place to
  * print to, such as the standard output. It is a value of type `object`, of
- * the kind which has the methods `printStr` and `printValue`. Where the
+ * the class which has the methods `printStr` and `printValue`. Where the
  * output goes is its port, which whatever made the stream supplied; a stream
  * with no port is one the evaluating context does not have, and printing to
  * it is an error.

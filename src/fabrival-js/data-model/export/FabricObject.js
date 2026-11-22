@@ -8,15 +8,16 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * A value of type `object`, per the manual's runtime chapter: a thing
  * associated with an `iota`, which is its identity (an object is equal only
  * to itself). Every object has the getters `iota` and `class`; what else one
- * responds to is a matter of what kind of object it is, and each kind is a
- * subclass of this class, which defines that kind's methods as the members of
- * its model protocol and names the kind as its static `CLASS_NAME`, the name
- * of the symbol which `get class` yields. All of them have the one type: a
- * kind is not a type, and `get type` does not tell kinds apart. An object's
- * name, for the `debug` form and for messages, is its `iota`'s, if that has
- * one.
+ * responds to is a matter of its class (in the manual's sense), and each
+ * such class is a subclass of this one, which defines the class's methods as
+ * the members of its model protocol and names it as its static `CLASS_NAME`,
+ * the name of the symbol which `get class` yields. All of them have the one
+ * type: a class is not a type, and `get type` does not tell classes apart. An
+ * object's name, for the `debug` form and for messages, is its `iota`'s, if
+ * that has one.
  *
- * This class is abstract: an object is always of some kind.
+ * This class is abstract: an object is always of some class which is a
+ * subclass of it.
  */
 export class FabricObject extends BaseFabricValue {
   /** @type {FabricIota} The object's `iota`. */

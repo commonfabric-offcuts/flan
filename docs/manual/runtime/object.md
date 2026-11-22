@@ -18,17 +18,17 @@ not to its `iota`. `.type` yields `@object`, for every object.
 Two objects are [ordered](../data-model/README.md#order) as their `iota`s
 are, which is by sequence number.
 
-Objects are of different kinds, and an object's kind is not its type: a
+Every object is of a **class**, and an object's class is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type
-`object`, and `.type` does not tell them apart. An object's kind is its
-**class**, which [`.class`](#methods) yields. The classes there are:
+`object`, and `.type` does not tell them apart; [`.class`](#methods) does.
+The classes there are:
 
 * `@function` -- A [function](./function.md).
 * `@stream` -- A [stream](./streams.md).
 
-Every object has a class. That a class is a
-[`symbol`](../data-model/symbol.md) is a placeholder implementation: what is
-settled is that every object has a class and that `.class` yields it.
+That a class is a [`symbol`](../data-model/symbol.md) is a placeholder
+implementation: what is settled is that every object has a class and that
+`.class` yields it.
 
 What an object does is a matter of its class, which is to say its methods.
 Every object has the methods below and the

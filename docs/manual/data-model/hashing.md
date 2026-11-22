@@ -259,7 +259,7 @@ What follows from the definition:
   same hash, to an unrelated object.
 * **An object and its `iota` hash differently,** as the two are different
   values. Every object is encoded the same way, a function like any other:
-  the stream does not say what kind of object one is.
+  the stream does not say what class an object is of.
 * **The algorithm has no version, and no promise across versions.** The
   stream may change from one release to the next: the bytes `80` and `81`
   are ones the hash byte format leaves unassigned, and they change if it
