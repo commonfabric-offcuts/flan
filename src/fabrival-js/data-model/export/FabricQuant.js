@@ -75,13 +75,12 @@ export class FabricQuant extends BaseFabricValue {
   }
 
   /**
+   * As the two numbers are equal by the intra-type rule, so that two
+   * `float`s compare as `float`s do. The unit is the `quant`'s shape: two of
+   * different units are an error, as are two whose numbers are an `int` and
+   * a `float`.
+   *
    * @override
-   * @param {BaseFabricValue} other The value to compare with, a `quant`.
-   * @returns {boolean} `true` iff the two numbers are equal by the intra-type
-   *   rule: so two `float`s compare as `float`s do (`nan` is equal to
-   *   nothing, and `-0.` to `0.`).
-   * @throws {FabrivalRuntimeError} Thrown if the two units differ, or if one
-   *   number is an `int` and the other a `float`.
    */
   _impl_equalsIntraType(other) {
     const { unit, value } = /** @type {FabricQuant} */ (other);
@@ -92,6 +91,23 @@ export class FabricQuant extends BaseFabricValue {
     }
 
     return this.#value.equalsIntraType(value);
+  }
+
+  /**
+   * As the two numbers are ordered by the intra-type rule, with the errors
+   * of {@link #_impl_equalsIntraType}.
+   *
+   * @override
+   */
+  _impl_compareIntraType(other) {
+    const { unit, value } = /** @type {FabricQuant} */ (other);
+
+    if (!this.#unit.equals(unit)) {
+      throw FabrivalRuntimeError.cannotCompareUnits(
+        this.#unit.string, unit.string);
+    }
+
+    return this.#value.compareIntraType(value);
   }
 
   /** @returns {FabricSymbol} The model method `get unit`: the unit. */

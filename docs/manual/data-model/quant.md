@@ -61,14 +61,15 @@ value is never equal to one with a `float` value, so `#quant[epochDay: 7]` and
 `#EpochDay@1(7)` included. A `quant` contains no other value: like a
 [`hash`](hash.md), it is no level of [nesting](../limits.md#nesting-depth).
 
-Two `quant`s of one unit are
-[equal within the type](README.md#equality-within-a-type) when their values
-are equal within the type of the values. For `int` values that is the same as
-being equal. For `float` values it is as IEEE 754 compares them:
-`#quant[m: nan]` is equal within the type to no `quant`, itself included, and
-`#quant[m: -0.]` is to `#quant[m: 0.]`. Two `quant`s whose units differ
-cannot be compared that way, and neither can two of one unit of which one has
-an `int` value and the other a `float`: asking about either pair is an error.
+A `quant`'s unit is its [shape](README.md#shape) for the
+[intra-type comparisons](README.md#the-intra-type-comparisons), which compare
+two `quant`s of one unit as they compare the two values. For `int` values
+that is as the values are equal and ordered. For `float` values it is as
+IEEE 754 compares them: `#quant[m: nan]` is equal to no `quant`, itself
+included, and unordered with every one of its unit, and `#quant[m: -0.]` is
+equal to `#quant[m: 0.]`. Two `quant`s whose units differ are of different
+shapes, and so are two of one unit of which one has an `int` value and the
+other a `float`: comparing either pair that way is an error.
 
 Two `quant`s are [ordered](README.md#order) by unit, and two of one unit by
 value: of those, one with a `float` value is before one with an `int` value,

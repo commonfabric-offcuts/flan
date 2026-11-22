@@ -50,13 +50,37 @@ export class FabricInstance extends BaseFabricValue {
   }
 
   /**
+   * As the two payloads are equal by the intra-type rule. The tag is the
+   * instance's shape: two of different tags are an error.
+   *
    * @override
-   * @param {BaseFabricValue} other_unused The value to compare with.
-   * @returns {never} Never returns.
-   * @throws {FabrivalRuntimeError} Always: this type has no intra-type rule.
    */
-  _impl_equalsIntraType(other_unused) {
-    throw FabrivalRuntimeError.cannotCompareWithinType(this.typeName);
+  _impl_equalsIntraType(other) {
+    const { payload, tag } = /** @type {FabricInstance} */ (other);
+
+    if (!this.#tag.equals(tag)) {
+      throw FabrivalRuntimeError.cannotCompareTags(
+        this.#tag.string, tag.string);
+    }
+
+    return this.#payload.equalsIntraType(payload);
+  }
+
+  /**
+   * As the two payloads are ordered by the intra-type rule, with the error
+   * of {@link #_impl_equalsIntraType}.
+   *
+   * @override
+   */
+  _impl_compareIntraType(other) {
+    const { payload, tag } = /** @type {FabricInstance} */ (other);
+
+    if (!this.#tag.equals(tag)) {
+      throw FabrivalRuntimeError.cannotCompareTags(
+        this.#tag.string, tag.string);
+    }
+
+    return this.#payload.compareIntraType(payload);
   }
 
   /** @override */

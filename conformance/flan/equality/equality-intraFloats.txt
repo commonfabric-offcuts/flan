@@ -71,8 +71,8 @@ $ fvi --no-read --write-format=compact --load-from=sameValue.flan
 
 #
 # Two `quant`s of one unit are compared by the intra-type functions as their
-# values are within the type of the two values: so two with `float` values,
-# as the `float`s are. One and the same `quant` is compared like any two.
+# numbers are by those functions: so two with `float` numbers, as the
+# `float`s are. One and the same `quant` is compared like any two.
 #
 
 quants.flan:

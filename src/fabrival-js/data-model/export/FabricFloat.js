@@ -65,15 +65,34 @@ export class FabricFloat extends BaseFabricValue {
   }
 
   /**
+   * Equality per IEEE 754: `nan` is equal to nothing, itself included, and
+   * `-0.` is equal to `0.`.
+   *
    * @override
-   * @param {BaseFabricValue} other The value to compare with, a `float`.
-   * @returns {boolean} `true` iff the two are equal per IEEE 754: `nan` is
-   *   equal to nothing, itself included, and `-0.` is equal to `0.`.
    */
   _impl_equalsIntraType(other) {
     const { value } = /** @type {FabricFloat} */ (other);
 
     return this.#value === value;
+  }
+
+  /**
+   * The order of IEEE 754: `nan` is unordered with every `float`,
+   * itself included, and `-0.` is equal to `0.`.
+   *
+   * @override
+   */
+  _impl_compareIntraType(other) {
+    const mine      = this.#value;
+    const { value } = /** @type {FabricFloat} */ (other);
+
+    if (mine < value) {
+      return -1;
+    } else if (mine > value) {
+      return 1;
+    }
+
+    return (mine === value) ? 0 : NaN;
   }
 
   //

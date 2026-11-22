@@ -22,11 +22,13 @@ describe('Vat', () => {
 
     expect(Vat.BUILT_IN_NAMES).toStrictEqual([
       'iota', 'stdout', 'stderr', 'op :==:', 'op :!=:', 'op ==', 'op !=',
-      'op :<:', 'op :<=:', 'op :>:', 'op :>=:', 'op :<=>:'
+      'op :<:', 'op :<=:', 'op :>:', 'op :>=:', 'op :<=>:', 'op <', 'op <=',
+      'op >', 'op >=', 'op <=>'
     ]);
     expect(env.names).toStrictEqual([
       'iota', 'op !=', 'op :!=:', 'op :<:', 'op :<=:', 'op :<=>:', 'op :==:',
-      'op :>:', 'op :>=:', 'op ==', 'stderr', 'stdout'
+      'op :>:', 'op :>=:', 'op <', 'op <=', 'op <=>', 'op ==', 'op >', 'op >=',
+      'stderr', 'stdout'
     ]);
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
     expect(env.lookup('stdout')).toBeInstanceOf(FabricStream);
@@ -166,6 +168,16 @@ describe('Vat', () => {
     ['null', 'null', true],
     ['#0x[01]', '#0x[01]', true],
     ['#0x[h: 01]', '#0x[h: 02]', false],
+    ['#0x[h: 01]', '#0x[g: 01]', false],
+    ['[1, 2]', '[1, 2]', true],
+    ['[1, 2]', '[1, 3]', false],
+    ['[nan]', '[nan]', false],
+    ['[void, 1]', '[void, 1]', true],
+    ['[void, 1]', '[0, 1]', false],
+    ['{ a: 1, b: [2.] }', '{ b: [2.0], a: 1 }', true],
+    ['{ a: 1 }', '{ a: 2 }', false],
+    ['#T@1(1)', '#T@1(1)', true],
+    ['#T@1(1)', '#T@1(2)', false],
     ['#quant[m: nan]', '#quant[m: nan]', false],
     ['#quant[m: -0.]', '#quant[m: 0.]', true],
     ['#quant[m: 1]', '#quant[m: 2]', false],
@@ -205,20 +217,31 @@ describe('Vat', () => {
   });
 
   test.each([
-    ['[1]', '[1]', 'Cannot compare values of type `array` within the type.'],
-    ['[nan]', '[]', 'Cannot compare values of type `array` within the type.'],
-    ['{ a: 1 }', '{ a: 1 }',
-      'Cannot compare values of type `record` within the type.'],
-    ['#T@1(1)', '#T@1(1)',
-      'Cannot compare values of type `instance` within the type.'],
+    ['[nan]', '[]',
+      'Cannot compare arrays of different lengths: 1, 0.'],
+    ['[1, "x"]', '[2, 5]',
+      'Cannot compare values of different types: `string`, `int`.'],
+    ['{ a: 1 }', '{ a: 1, b: 2 }',
+      'Cannot compare records of different keys: only one has `b`.'],
+    ['#T@1(1)', '#U@1(1)',
+      'Cannot compare instances of different tags: `T@1`, `U@1`.'],
+    ['stdout', 'iota',
+      'Cannot compare objects of different classes: `stream`, `function`.'],
     ['#quant[m: 1.]', '#quant[s: 1.]',
       'Cannot compare quants of different units: `m`, `s`.'],
     ['#quant[m: 1]', '#quant[m: 1.]',
       'Cannot compare values of different types: `int`, `float`.'],
-    ['#0x[h: 01]', '#0x[g: 01]',
-      'Cannot compare hashes of different algorithms: `h`, `g`.']
+    ['{ a: [1] }', '{ a: [1.] }',
+      'Cannot compare values of different types: `int`, `float`.']
   ])('`op ==` and `op !=` of %s and %s are the error %p', (a, b, message) => {
     const vat = new Vat();
+
+    for (const name of ['<', '<=', '>', '>=', '<=>']) {
+      expect(() => evaluate(vat, `#ident("op ${name}")(${a}, ${b})`))
+        .toThrow(message);
+    }
+
+    expect(() => evaluate(vat, `(${a})."op <=>"(${b})`)).toThrow(message);
 
     expect(() => evaluate(vat, `#ident("op ==")(${a}, ${b})`))
       .toThrow(message);
@@ -262,6 +285,139 @@ describe('Vat', () => {
     expect(calls).toStrictEqual([two, two, one]);
     expect(equal.call([two, one])).toBe(FabricBoolean.FALSE);
     expect(calls).toHaveLength(3);
+  });
+
+  test.each([
+    ['op <', -13n], ['op <=', -14n], ['op >', -15n], ['op >=', -16n],
+    ['op <=>', -17n]
+  ])('the function `%s` is a function of two arguments numbered %p', (name, sequence) => {
+    const vat  = new Vat();
+    const func = /** @type {FabricFunction} */ (
+      vat.globalEnvironment.lookup(name));
+
+    expect(func).toBeInstanceOf(FabricFunction);
+    expect(func.name).toBe(name);
+    expect(func.arity).toBe(2);
+    expect(func.iota.sequence).toBe(sequence);
+    expect(func.iota.name).toBe(name);
+    expect(() => evaluate(vat, `#ident("${name}")(1)`)).toThrow(
+      `Function \`${name}\` takes 2 arguments; got 1.`);
+  });
+
+  test.each([
+    // [a, b, `<`, `<=`, `>`, `>=`]
+    ['1', '2', true, true, false, false],
+    ['2', '2', false, true, false, true],
+    ['3', '2', false, false, true, true],
+    ['1.5', '2.5', true, true, false, false],
+    ['-0.', '0.', false, true, false, true],
+    ['nan', 'nan', false, false, false, false],
+    ['nan', '1.', false, false, false, false],
+    ['1.', 'nan', false, false, false, false],
+    ['"a"', '"b"', true, true, false, false],
+    ['false', 'true', true, true, false, false],
+    ['null', 'null', false, true, false, true],
+    ['[1, 2]', '[1, 3]', true, true, false, false],
+    ['[1, 2]', '[1, 2]', false, true, false, true],
+    ['[2, 0]', '[1, 9]', false, false, true, true],
+    ['[nan]', '[nan]', false, false, false, false],
+    ['[1, nan]', '[2, nan]', true, true, false, false],
+    ['[1, nan]', '[1, nan]', false, false, false, false],
+    ['[nan, 1]', '[nan, 2]', false, false, false, false],
+    ['[void, 1]', '[0, 1]', true, true, false, false],
+    ['[void, 2]', '[void, 1]', false, false, true, true],
+    ['{ a: 1, b: 2 }', '{ b: 3, a: 1 }', true, true, false, false],
+    ['{ a: 1, b: nan }', '{ a: 0, b: 1. }', false, false, true, true],
+    ['{ a: 1, b: nan }', '{ a: 1, b: 1. }', false, false, false, false],
+    ['#T@1(1)', '#T@1(2)', true, true, false, false],
+    ['#quant[m: 1.]', '#quant[m: 2.]', true, true, false, false],
+    ['#quant[m: nan]', '#quant[m: 2.]', false, false, false, false],
+    ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
+    ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
+    ['iota', '#ident("op :==:")', false, false, true, true],
+    ['stdout', 'stderr', false, false, true, true],
+    ['iota.iota', 'stdout.iota', false, false, true, true]
+  ])('the ordering functions of %s and %s are %p, %p, %p, %p', (a, b, ...expected) => {
+    const vat = new Vat();
+
+    ['<', '<=', '>', '>='].forEach((name, i) => {
+      expect(evaluate(vat, `#ident("op ${name}")(${a}, ${b})`).value)
+        .toBe(expected[i]);
+    });
+
+    // The quaternary compare says the same: a symbol, or no value.
+    const [lt, le, gt, ge] = expected;
+    let   want     = null;
+
+    if (lt) {
+      want = '<';
+    } else if (gt) {
+      want = '>';
+    } else if (le && ge) {
+      want = '==';
+    }
+
+    const func = /** @type {*} */ (
+      Expression.parse(`#ident("op <=>")(${a}, ${b})`)
+        .evaluateElseNull(vat.globalEnvironment));
+    const meth = /** @type {*} */ (
+      Expression.parse(`(${a})."op <=>"(${b})`)
+        .evaluateElseNull(vat.globalEnvironment));
+
+    expect((func === null) ? null : func.string).toBe(want);
+    expect((meth === null) ? null : meth.string).toBe(want);
+    expect(evaluate(vat, `#ident("op ==")(${a}, ${b})`).value)
+      .toBe(want === '==');
+  });
+
+  test('the quaternary compare produces no value for an unordered pair', () => {
+    const vat = new Vat();
+
+    expect(evaluate(vat, '#ident("op <=>")(nan, 1.) ?? @unordered').string)
+      .toBe('unordered');
+    expect(evaluate(vat, '#ident("op <=>")(2., 1.) ?? @unordered').string)
+      .toBe('>');
+    expect(evaluate(vat, '[nan]."op <=>"([nan]) ?? @unordered').string)
+      .toBe('unordered');
+    expect(() => evaluate(vat, '#ident("op <=>")(nan, 1.)')).toThrow(
+      'produces no value');
+  });
+
+  test.each(['<', '<=', '>', '>='])('`op %s` is not a method', (name) => {
+    expect(() => evaluate(new Vat(), `(1)."op ${name}"(2)`)).toThrow(
+      `Cannot call \`."op ${name}"()\` on a value of type \`int\`.`);
+  });
+
+  test('the ordering functions and `op <=>` call the method `op <=>` of the first argument', () => {
+    const env   = new Vat().globalEnvironment;
+    const calls = [];
+
+    /** Value whose method records its calls. */
+    class Recorder extends FabricIota {
+      /** @override */
+      ['_model_op <=>'](other) {
+        calls.push(other);
+        return super['_model_op <=>'](other);
+      }
+    }
+
+    const one = new Recorder(100n);
+    const two = new FabricIota(101n);
+
+    for (const name of ['<', '<=', '>', '>=']) {
+      const func = /** @type {FabricFunction} */ (env.lookup(`op ${name}`));
+
+      expect(func.call([one, two]))
+        .toBe(FabricBoolean.from(name.startsWith('<')));
+      expect(calls.pop()).toBe(two);
+      func.call([two, one]);
+      expect(calls).toHaveLength(0);
+    }
+
+    const quaternary = /** @type {FabricFunction} */ (env.lookup('op <=>'));
+
+    expect(/** @type {*} */ (quaternary.call([one, two])).string).toBe('<');
+    expect(calls.pop()).toBe(two);
   });
 
   test('`op !=` is not a method', () => {

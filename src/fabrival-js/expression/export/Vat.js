@@ -31,7 +31,7 @@ import { Environment } from '#x/Environment';
  * built-in objects are bound: the function `iota`, the streams `stdout`
  * and `stderr`, the equality functions `op :==:`, `op :!=:`, `op ==`, and
  * `op !=`, and the ordering functions `op :<:`, `op :<=:`, `op :>:`,
- * `op :>=:`, and `op :<=>:`.
+ * `op :>=:`, `op :<=>:`, `op <`, `op <=`, `op >`, `op >=`, and `op <=>`.
  * Expressions that are to share identities are evaluated in
  * environments made from one vat's {@link Vat#globalEnvironment}; an object
  * of one vat means nothing in another.
@@ -204,6 +204,40 @@ export class Vat {
           return new FabricSymbol(
             BaseFabricValue.ORDER_NAMES[a.compare(b) + 1]);
         });
+      }
+    }),
+    Object.freeze({
+      name: 'op <',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(a.compareIntraType(b) < 0));
+      }
+    }),
+    Object.freeze({
+      name: 'op <=',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(a.compareIntraType(b) <= 0));
+      }
+    }),
+    Object.freeze({
+      name: 'op >',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(a.compareIntraType(b) > 0));
+      }
+    }),
+    Object.freeze({
+      name: 'op >=',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(
+          iota, 2, (a, b) => FabricBoolean.from(a.compareIntraType(b) >= 0));
+      }
+    }),
+    Object.freeze({
+      name: 'op <=>',
+      make: (/** @type {Vat} */ vat_unused, /** @type {FabricIota} */ iota) => {
+        return new FabricFunction(iota, 2, (a, b) => a['_model_op <=>'](b));
       }
     })
   ]);

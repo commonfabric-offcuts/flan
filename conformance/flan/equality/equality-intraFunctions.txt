@@ -136,7 +136,7 @@ exit 1
 
 #
 # The method `op ==`, which every type has: one argument, of the receiver's
-# type, and a `boolean`.
+# shape, and a `boolean`.
 #
 
 methods.flan:

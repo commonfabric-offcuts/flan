@@ -21,6 +21,11 @@ they differ, taking each one's properties in the order of their keys: by the
 two keys if those differ, and otherwise by the two values. A record whose
 properties are the first ones of another is before it.
 
+A record's keys are its [shape](README.md#shape) for the
+[intra-type comparisons](README.md#the-intra-type-comparisons), which compare two records of the same
+keys value by value, in the order of the keys. Comparing two records of
+different keys that way is an error.
+
 ## FVAL1 syntax
 
 ```

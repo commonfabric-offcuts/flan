@@ -2,8 +2,9 @@ Runtime library: comparison functions
 =====================================
 
 The comparison functions say whether two values are equal, and how two
-values are ordered. There are two sets of them, for the two notions of
-equality the [data model](../data-model/README.md#equality) defines:
+values are ordered. There are two sets of them, for the two ways of
+comparing values which the [data model](../data-model/README.md#equality)
+defines:
 
 * **The inter-type functions** take any two values at all, of the same type
   or of different types, and every pair has an answer: no pair of values is
@@ -12,16 +13,18 @@ equality the [data model](../data-model/README.md#equality) defines:
   [the ordering functions](#the-ordering-functions) `op :<=>:`, `op :<:`,
   `op :<=:`, `op :>:`, and `op :>=:` say how two values stand in the
   [order](../data-model/README.md#order) of all values.
-* **The intra-type functions**, `op ==` and `op !=`, say whether two values
-  of one type are
-  [equal within the type](../data-model/README.md#equality-within-a-type).
-  Two values of different types are an error to compare, and so are some
-  pairs of one type: two arrays, two records, or two instances; two `quant`s
-  of different units; and two hashes of different algorithm tags. Two
-  `float`s are compared as IEEE 754 compares them, so `nan` is equal to
-  nothing, itself included, and `-0.` is equal to `0.`, and two `quant`s of
-  one unit whose values are `float`s, as those `float`s are. Any other two
-  values of one type are equal within it exactly when they are equal.
+* **The intra-type functions**, `op ==`, `op !=`, `op <`, `op <=`, `op >`,
+  `op >=`, and `op <=>`, are the
+  [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons):
+  they compare two values of one
+  [shape](../data-model/README.md#shape), like with like, and two values of
+  different shapes are an error to compare. Two values of different types
+  are of different shapes, and so are two arrays of different lengths, two
+  records of different keys, two instances of different tags, two `quant`s
+  of different units, two objects of different classes, and two values with
+  such a pair among their parts. `float`s are compared as IEEE 754 compares
+  them, so `nan` is equal to nothing, itself included, and is neither
+  before nor after anything, and `-0.` is equal to `0.`.
 
 ```
 $ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
@@ -268,7 +271,8 @@ fvi: In method call `."op :<=>:"(2.)`: Cannot compare values of different types:
 
 `op :==:` and `op :<=>:` are the only methods of the inter-type functions:
 `op :!=:`, `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` are functions and
-not methods.
+not methods, and so are `op !=`, `op <`, `op <=`, `op >`, and `op >=`: the
+methods are `op :==:` and `op :<=>:`, and `op ==` and `op <=>`.
 
 ```
 $ fvi --no-read '(1)."op :<:"(2)'
@@ -277,163 +281,227 @@ fvi: In method call `."op :<:"(2)`: Cannot call `."op :<:"()` on a value of type
 
 ## The intra-type functions
 
-Both are [built-in functions](./README.md#the-standard-global-environment),
-and each is what a
-[comparison operator](../flan/README.md#comparison-operators) of Flan calls.
-Each is bound under a name which is not an identifier, so a program which
-refers to the function itself does so with
-[`#ident("<name>")`](../flan/README.md#expressions):
+All seven are
+[built-in functions](./README.md#the-standard-global-environment). Each is
+bound under a name which is not an identifier, so a program refers to one
+with [`#ident("<name>")`](../flan/README.md#expressions). Two of them are
+what a [comparison operator](../flan/README.md#comparison-operators) of
+Flan calls:
 
 * `<a> == <b>`, which is `#ident("op ==")(<a>, <b>)` -- The function
-  `op ==`: `true` if the two values, which must be of one type, are equal
-  within the type, and `false` if not.
+  `op ==`: `true` if the two values, which must be of one shape, are
+  [equal by the intra-type comparison](../data-model/README.md#equality-within-a-shape),
+  and `false` if not.
 * `<a> != <b>`, which is `#ident("op !=")(<a>, <b>)` -- The function
-  `op !=`: `true` if the two values, which must be of one type, are not
-  equal within the type, and `false` if they are. It is the opposite of
-  `op ==` for every pair which `op ==` compares, and the error `op ==` is
-  for every other pair.
+  `op !=`: the opposite of `op ==` for two values of one shape, and the
+  error `op ==` is for two of different shapes.
+
+The other five say how two values of one shape stand in the
+[intra-type order](../data-model/README.md#order-within-a-shape), in which
+two values are equal, or one is before the other, or the two are unordered:
+
+* `#ident("op <=>")(<a>, <b>)` -- The function `op <=>`, **the quaternary
+  compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="` if the two
+  are equal, and `@">"` if `<a>` is after `<b>`; and
+  [no value](../flan/README.md#the-void-wrangler) if the two are unordered.
+* `#ident("op <")(<a>, <b>)` -- The function `op <`: `true` if `<a>` is
+  before `<b>`, and `false` if not.
+* `#ident("op <=")(<a>, <b>)` -- The function `op <=`: `true` if `<a>` is
+  before `<b>` or the two are equal, and `false` if not.
+* `#ident("op >")(<a>, <b>)` -- The function `op >`: `true` if `<a>` is
+  after `<b>`, and `false` if not.
+* `#ident("op >=")(<a>, <b>)` -- The function `op >=`: `true` if `<a>` is
+  after `<b>` or the two are equal, and `false` if not.
+
+The trinary compare `op :<=>:` has three answers because the order of all
+values is total: of any two values, one is before the other or they are
+equal. The quaternary compare has a fourth, because the intra-type order is
+partial: a `nan` is neither before, nor equal to, nor after any `float`. So
+all four of `op <`, `op <=`, `op >`, and `op >=` are `false` for an
+unordered pair, and "not before" does not mean "equal or after."
 
 ```
-$ fvi --no-read --write-format=compact '"a" == "a"; 1 == 2; 1 != 2'
+$ fvi --no-read --write-format=compact '"a" == "a"; 1 == 2; 1 != 2; [1, 2] == [1, 2]'
 true
 false
+true
 true
 
-$ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const ne = #ident("op !=")
-eq("a", "a"); eq(1, 2); ne(1, 2)'
-true
-false
-true
+$ fvi --no-read --write-format=compact 'const lt = #ident("op <"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+[lt(1, 2), ge(1, 2), cmp(1, 2), cmp(2, 2), cmp(3, 2)]
+[lt(nan, 1.), ge(nan, 1.), cmp(nan, 1.) ?? @unordered]'
+[true,false,@"<",@"==",@">"]
+[false,false,@unordered]
 ```
 
 ### What the intra-type functions do
 
 Each function takes two arguments, each of which must be a value, as the
-inter-type functions do, and the result is a
-[`boolean`](../data-model/boolean.md). Each looks first at the types of the
-two values:
+inter-type functions do. The answer of `op ==` is what the method `op ==`
+of the first value yields when given the second, and the answer of `op !=`
+is the opposite of that. The answer of `op <=>` is what the method `op <=>`
+of the first value yields when given the second, and the other four answer
+from that method too: `op <` is `true` for `@"<"`; `op <=` for `@"<"` or
+`@"=="`; `op >` for `@">"`; `op >=` for `@">"` or `@"=="`; and each is
+`false` otherwise, no value included. An error from the method is the error
+of the function.
 
-* If the types differ, the call is a
-  [runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
-  values of different types: `<type>`, `<type>`.``, which names the type of
-  the first value and then that of the second. So an `int` cannot be
-  compared with a `float`, a string with a symbol, or an
-  [object](./object.md) with its own `iota`.
-* If the types are the same, the answer of `op ==` is what the method
-  `op ==` of the first value yields when given the second, and the answer of
-  `op !=` is the opposite of that. (An error from the method is the error of
-  either function.)
+Two values of different types are a
+[runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
+values of different types: `<type>`, `<type>`.``, which names the type of
+the first value and then that of the second. So an `int` cannot be compared
+with a `float`, a string with a symbol, or an [object](./object.md) with
+its own `iota`.
 
 ```
 $ fvi --no-read '#ident("op !=")("abc", @abc)'
 fvi: In call `("abc", @abc)`: Cannot compare values of different types: `string`, `symbol`.
 
-$ fvi --no-read '#ident("op ==")(iota, iota.iota)'
-fvi: In call `(iota, iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+$ fvi --no-read '#ident("op <")(1, 1.)'
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
 ```
 
-Two `float`s are compared as IEEE 754 compares them. `op !=` is the opposite
-of `op ==` for every pair, so `nan` is unequal to every `float`, itself
-included:
+Two values of one type, type by type:
+
+* [`null`](../data-model/null.md), [`undefined`](../data-model/undefined.md),
+  [`boolean`](../data-model/boolean.md), [`int`](../data-model/int.md),
+  [`string`](../data-model/string.md), [`symbol`](../data-model/symbol.md),
+  [`blob`](../data-model/blob.md), [`hash`](../data-model/hash.md), and
+  [`iota`](./iota.md) -- As the inter-type functions compare them. Any two
+  values of one of these types are of one shape: two strings or two `blob`s
+  of different lengths, and two hashes of different algorithm tags.
+* [`float`](../data-model/float.md) -- As IEEE 754 compares them.
+* [`quant`](../data-model/quant.md) -- The two must be of one unit, and are
+  compared as their values are by these functions: so two with `float`
+  values, as those `float`s are. Two of different units are a runtime
+  error, ``Cannot compare quants of different units: `<unit>`, `<unit>`.``,
+  and two of one unit whose values are an `int` and a `float` are the error
+  of two types, for those values.
+* [`array`](../data-model/array.md) -- The two must be of one length, and
+  are compared index by index. A hole is equal to a hole, and is before any
+  element. Two of different lengths are a runtime error: ``Cannot compare
+  arrays of different lengths: <length>, <length>.``
+* [`record`](../data-model/record.md) -- The two must have the same keys,
+  and are compared value by value, in the order of the keys. Two of
+  different keys are a runtime error, ``Cannot compare records of different
+  keys: only one has `<key>`.``, which names the first key, in the order of
+  keys, which only one of the two has.
+* [`instance`](../data-model/instance.md) -- The two must be of one tag, and
+  are compared as their payloads are. Two of different tags are a runtime
+  error: ``Cannot compare instances of different tags: `<tag>`, `<tag>`.``
+* [`object`](./object.md) -- The two must be of one
+  [class](./object.md#the-value). An object is equal only to itself, and two
+  are ordered as their `iota`s are. Two of different classes are a runtime
+  error: ``Cannot compare objects of different classes: `<class>`,
+  `<class>`.``
+
+The parts of two values are compared by these same functions' rule, each by
+the method of the part of the first value. So a difference of shape between
+two parts is the error it would be for the parts alone, wherever the parts
+are; and it is the error whatever else is so of the two values, an earlier
+part which already differs included.
 
 ```
-$ fvi --no-read --write-format=compact 'const ne = #ident("op !=")
-ne(nan, nan); ne(nan, 1.); ne(-0., 0.)'
-true
-true
-false
-```
+$ fvi --no-read '[1, 2] == [1, 2, 3]'
+fvi: In call `== [1, 2, 3]`: Cannot compare arrays of different lengths: 2, 3.
 
-Two [`quant`](../data-model/quant.md)s must be of one unit, and are then
-compared as their values are by this same function: so two with `float`
-values, as those `float`s are, with `nan` equal to nothing and `-0.` equal
-to `0.`.
+$ fvi --no-read '{ a: 1, c: 2 } == { a: 1, b: 2, c: 3 }'
+fvi: In call `== { a: 1, b: 2, c: 3 }`: Cannot compare records of different keys: only one has `b`.
 
-```
-$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
-[same(#quant[m: nan], #quant[m: nan]), eq(#quant[m: nan], #quant[m: nan])]
-[same(#quant[m: -0.], #quant[m: 0.]), eq(#quant[m: -0.], #quant[m: 0.])]
-[eq(#quant[m: 1], #quant[m: 1]), eq(#quant[m: 1], #quant[m: 2])]'
-[true,false]
-[false,true]
-[true,false]
-```
+$ fvi --no-read '[1, "x"] == [2, 5]'
+fvi: In call `== [2, 5]`: Cannot compare values of different types: `string`, `int`.
 
-Two `quant`s of different units are a runtime error, ``Cannot compare quants
-of different units: `<unit>`, `<unit>`.``, and two of one unit whose values
-are an `int` and a `float` are the error of two types, for those values:
-
-```
 $ fvi --no-read '#ident("op ==")(#quant[m: 1.], #quant[s: 1.])'
 fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
 
-$ fvi --no-read '#ident("op ==")(#quant[m: 1], #quant[m: 1.])'
-fvi: In call `(#quant[m: 1], #quant[m: 1.])`: Cannot compare values of different types: `int`, `float`.
+$ fvi --no-read 'stdout == iota'
+fvi: In call `== iota`: Cannot compare objects of different classes: `stream`, `function`.
 ```
 
-Two [hashes](../data-model/hash.md) must be of one algorithm tag, and are
-then equal exactly when their payloads are. Two of different algorithm tags
-are a runtime error:
+Two values of one shape are equal if every pair of their corresponding parts
+is, and are ordered by the first pair which is not equal: so a `nan` makes
+two values unordered only where it is in that pair.
 
 ```
-$ fvi --no-read '#ident("op ==")(#0x[01].hash(@sha256), #0x[01].hash(@flan))'
-fvi: In call `(#0x[01].hash(@sha256), #0x[01].hash(@flan))`: Cannot compare hashes of different algorithms: `sha256`, `flan`.
+$ fvi --no-read --write-format=compact 'const lt = #ident("op <"); const cmp = #ident("op <=>")
+[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]]
+[lt([1, 2], [1, 3]), lt({ a: 1, b: 9 }, { a: 2, b: 0 }), lt([void, 2], [0, 1]), cmp(#T@1(2), #T@1(1))]
+[[nan] == [nan], lt([1, nan], [2, nan]), lt([nan, 1], [nan, 2]), cmp([nan, 1], [nan, 2]) ?? @unordered]'
+[true,true,true,false]
+[true,true,true,@">"]
+[false,true,false,@unordered]
 ```
 
-Two arrays, two records, and two instances are a runtime error, whatever
-they hold: those types have no equality within the type. (The inter-type
-functions compare them.) In this the intra-type functions are a placeholder
-partial implementation: arrays, records, and instances have no comparison
-within the type yet.
+`float`s, and `quant`s whose values are `float`s, beside what the inter-type
+functions say of them:
 
 ```
-$ fvi --no-read '#ident("op ==")([1, 2], [1, 2])'
-fvi: In call `([1, 2], [1, 2])`: Cannot compare values of type `array` within the type.
+$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
+[same(nan, nan), eq(nan, nan), nan != nan]
+[same(-0., 0.), eq(-0., 0.)]
+[same(#quant[m: nan], #quant[m: nan]), eq(#quant[m: nan], #quant[m: nan])]
+[same(#quant[m: -0.], #quant[m: 0.]), eq(#quant[m: -0.], #quant[m: 0.])]'
+[true,false,true]
+[false,true]
+[true,false]
+[false,true]
+```
 
-$ fvi --no-read '#ident("op !=")({ a: 1 }, { a: 2 })'
-fvi: In call `({ a: 1 }, { a: 2 })`: Cannot compare values of type `record` within the type.
+Two [hashes](../data-model/hash.md) of different algorithm tags are of one
+shape: they are unequal, and ordered by their tags.
+
+```
+$ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256); const two = #0x[01].hash(@flan)
+[one == two, #ident("op <")(two, one)]'
+[false,true]
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
-only to itself:
+only to itself, and is ordered by its sequence number:
 
 ```
 $ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const mine = iota()
-eq(mine, mine); eq(mine, iota()); eq(stdout, stdout); eq(stdout, stderr)'
+eq(mine, mine); eq(mine, iota()); eq(stdout, stdout); eq(stdout, stderr); #ident("op <")(stderr, stdout)'
 true
 false
 true
 false
+true
 ```
 
-### The method `op ==`
+### The methods `op ==` and `op <=>`
 
-Every type has the method `op ==`, one of the
-[universal methods](../data-model/README.md#universal-methods). It takes
-one argument, which must be of the receiver's type, and yields a `boolean`:
-whether the receiver and the argument are
-[equal within the type](../data-model/README.md#equality-within-a-type). An
-argument of another type, and an argument which the type does not compare
-with the receiver, are the runtime errors the functions give.
+Every type has the methods `op ==` and `op <=>`, two of the
+[universal methods](../data-model/README.md#universal-methods). Each takes
+one argument, which must be of the receiver's shape. `op ==` yields a
+`boolean`, whether the receiver and the argument are equal by the intra-type
+comparison; and `op <=>`, the quaternary compare, yields `@"<"`, `@"=="`, or
+`@">"`, or no value if the two are unordered. `op <=>` yields `@"=="`
+exactly when `op ==` yields `true`. An argument of another shape is the
+runtime error the functions give.
 
 ```
-$ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op =="("b"); nan."op =="(nan)'
+$ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op <=>"("b"); nan."op =="(nan); nan."op <=>"(nan) ?? @unordered'
 true
+@"<"
 false
-false
+@unordered
 
 $ fvi --no-read '"a"."op =="(1)'
 fvi: In method call `."op =="(1)`: Cannot compare values of different types: `string`, `int`.
 
-$ fvi --no-read '[1]."op =="([2])'
-fvi: In method call `."op =="([2])`: Cannot compare values of type `array` within the type.
+$ fvi --no-read '[1]."op <=>"([2, 3])'
+fvi: In method call `."op <=>"([2, 3])`: Cannot compare arrays of different lengths: 1, 2.
 ```
 
-`op !=` is a function and not a method, as `op :!=:` is.
+`op !=`, `op <`, `op <=`, `op >`, and `op >=` are functions and not methods.
 
 ```
 $ fvi --no-read '(1)."op !="(2)'
 fvi: In method call `."op !="(2)`: Cannot call `."op !="()` on a value of type `int`.
+
+$ fvi --no-read '(1)."op <"(2)'
+fvi: In method call `."op <"(2)`: Cannot call `."op <"()` on a value of type `int`.
 ```
 
 ## Errors
@@ -458,8 +526,10 @@ fvi: In call `(1)`: Function `op ==` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and
-instance a level) by the inter-type functions or the methods `op :==:`
-and `op :<=>:` is a runtime error, when the comparison gets that far down: `Cannot compare the values:
-nesting too deep: more than 512 levels.` A comparison settled before that
-(by a difference above that level, say) is not an error. This is one of the
+instance a level) by any of the comparison functions or methods is a
+runtime error, when the comparison gets that far down: `Cannot compare the
+values: nesting too deep: more than 512 levels.` A comparison by the
+inter-type functions which is settled before that (by a difference above
+that level, say) is not an error; one by the intra-type functions goes
+through the whole of both values. This is one of the
 implementation's [limits](../limits.md#nesting-depth).

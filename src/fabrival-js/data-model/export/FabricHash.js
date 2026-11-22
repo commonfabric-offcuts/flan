@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBlob } from '#x/FabricBlob';
@@ -65,23 +65,6 @@ export class FabricHash extends BaseFabricValue {
     const { blob, tag } = /** @type {FabricHash} */ (other);
 
     return this.#tag.compare(tag) || this.#blob.compare(blob);
-  }
-
-  /**
-   * @override
-   * @param {BaseFabricValue} other The value to compare with, a `hash`.
-   * @returns {boolean} `true` iff the two payloads are equal.
-   * @throws {FabrivalRuntimeError} Thrown if the two algorithm tags differ.
-   */
-  _impl_equalsIntraType(other) {
-    const { blob, tag } = /** @type {FabricHash} */ (other);
-
-    if (!this.#tag.equals(tag)) {
-      throw FabrivalRuntimeError.cannotCompareHashTags(
-        this.#tag.string, tag.string);
-    }
-
-    return this.#blob.equals(blob);
   }
 
   /** @returns {FabricBlob} The model method `get blob`: the payload. */

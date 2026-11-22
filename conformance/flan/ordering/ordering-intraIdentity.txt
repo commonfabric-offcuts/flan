@@ -1,0 +1,98 @@
+#
+# Intra-type order for `iota`s and objects: an `iota` by its sequence number,
+# and an object as its `iota` is, given another of its class. Two objects of
+# different classes are of different shapes. Each line is one pair, as
+# `[lt(a, b), le(a, b), gt(a, b), ge(a, b), cmp(a, b), cmp(b, a)]`.
+#
+
+iotas.flan:
+const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+const one = iota(); const two = iota()
+[lt(one, two), le(one, two), gt(one, two), ge(one, two), cmp(one, two) ?? @unordered, cmp(two, one) ?? @unordered]
+[lt(two, one), le(two, one), gt(two, one), ge(two, one), cmp(two, one) ?? @unordered, cmp(one, two) ?? @unordered]
+[lt(one, one), le(one, one), gt(one, one), ge(one, one), cmp(one, one) ?? @unordered, cmp(one, one) ?? @unordered]
+[lt(iota.iota, stdout.iota), le(iota.iota, stdout.iota), gt(iota.iota, stdout.iota), ge(iota.iota, stdout.iota), cmp(iota.iota, stdout.iota) ?? @unordered, cmp(stdout.iota, iota.iota) ?? @unordered]
+[lt(stderr.iota, one), le(stderr.iota, one), gt(stderr.iota, one), ge(stderr.iota, one), cmp(stderr.iota, one) ?? @unordered, cmp(one, stderr.iota) ?? @unordered]
+[lt(iota.iota, iota.iota), le(iota.iota, iota.iota), gt(iota.iota, iota.iota), ge(iota.iota, iota.iota), cmp(iota.iota, iota.iota) ?? @unordered, cmp(iota.iota, iota.iota) ?? @unordered]
+--
+
+$ fvi --no-read --write-format=compact --load-from=iotas.flan
+[true,true,false,false,@"<",@">"]
+[false,false,true,true,@">",@"<"]
+[false,true,false,true,@"==",@"=="]
+[false,false,true,true,@">",@"<"]
+[true,true,false,false,@"<",@">"]
+[false,true,false,true,@"==",@"=="]
+--
+
+objects.flan:
+const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+[lt(stdout, stderr), le(stdout, stderr), gt(stdout, stderr), ge(stdout, stderr), cmp(stdout, stderr) ?? @unordered, cmp(stderr, stdout) ?? @unordered]
+[lt(stdout, stdout), le(stdout, stdout), gt(stdout, stdout), ge(stdout, stdout), cmp(stdout, stdout) ?? @unordered, cmp(stdout, stdout) ?? @unordered]
+[lt(iota, #ident("op :==:")), le(iota, #ident("op :==:")), gt(iota, #ident("op :==:")), ge(iota, #ident("op :==:")), cmp(iota, #ident("op :==:")) ?? @unordered, cmp(#ident("op :==:"), iota) ?? @unordered]
+[lt(lt, cmp), le(lt, cmp), gt(lt, cmp), ge(lt, cmp), cmp(lt, cmp) ?? @unordered, cmp(cmp, lt) ?? @unordered]
+[lt(iota, iota), le(iota, iota), gt(iota, iota), ge(iota, iota), cmp(iota, iota) ?? @unordered, cmp(iota, iota) ?? @unordered]
+[#ident("op ==")(stdout, stdout), #ident("op ==")(stdout, stderr), #ident("op !=")(iota, lt), stdout."op =="(stdout)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=objects.flan
+[false,false,true,true,@">",@"<"]
+[false,true,false,true,@"==",@"=="]
+[false,false,true,true,@">",@"<"]
+[false,false,true,true,@">",@"<"]
+[false,true,false,true,@"==",@"=="]
+[true,false,true,true]
+--
+
+$ fvi --no-read --write-format=compact '#ident("op ==")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op ==")(iota, stderr)'
+--
+stderr:
+fvi: In call `(iota, stderr)`: Cannot compare objects of different classes: `function`, `stream`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")(iota, stderr)'
+--
+stderr:
+fvi: In call `(iota, stderr)`: Cannot compare objects of different classes: `function`, `stream`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(iota, stderr)'
+--
+stderr:
+fvi: In call `(iota, stderr)`: Cannot compare objects of different classes: `function`, `stream`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'stdout."op <=>"(iota)'
+--
+stderr:
+fvi: In method call `."op <=>"(iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '[stdout.class, iota.class, stdout :<=>: iota, stdout :==: iota]'
+[@stream,@function,@"<",false]
+--

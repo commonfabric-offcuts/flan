@@ -111,13 +111,131 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Equal by the intra-type rule if the two are at every index: a hole is
+   * equal to a hole and to no element, and two elements are as their own
+   * comparison has it. See {@link #_impl_compareIntraType}, which this is the
+   * like of, for the shape and the walk.
+   *
    * @override
-   * @param {BaseFabricValue} other_unused The value to compare with.
-   * @returns {never} Never returns.
-   * @throws {FabrivalRuntimeError} Always: this type has no intra-type rule.
    */
-  _impl_equalsIntraType(other_unused) {
-    throw FabrivalRuntimeError.cannotCompareWithinType(this.typeName);
+  _impl_equalsIntraType(other) {
+    const that   = /** @type {FabricArray} */ (other);
+    const length = this.length;
+
+    if (that.length !== length) {
+      throw FabrivalRuntimeError.cannotCompareLengths(length, that.length);
+    }
+
+    const mine   = this.items();
+    const theirs = that.items();
+    let   at     = 0;
+    let   result = true;
+
+    mine.next();
+    theirs.next();
+
+    while (at < length) {
+      // Move each cursor to the item which covers the index `at`.
+      while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
+        mine.next();
+      }
+
+      while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
+        theirs.next();
+      }
+
+      const element      = mine.element;
+      const theirElement = theirs.element;
+
+      if ((element === null) && (theirElement === null)) {
+        // Holes in both, to the end of the shorter run.
+        at = Math.min(
+          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
+        continue;
+      }
+
+      if ((element === null) || (theirElement === null)) {
+        result = false;
+      } else if (!element.equalsIntraType(theirElement)) {
+        // Not `result &&= ...`: the elements are compared whatever an
+        // earlier index's answer, for their shapes.
+        result = false;
+      }
+
+      at++;
+    }
+
+    return result;
+  }
+
+  /**
+   * Index by index, by the intra-type rule: the first index at which the two
+   * are not equal decides, a hole being before any element and two elements
+   * being as their own comparison has it, so that the arrays are unordered
+   * if those two elements are. The length is the array's shape: two of
+   * different lengths are an error, as are two with elements of different
+   * shapes at an index, so every index is visited, whatever an earlier one
+   * decided. Like {@link #_impl_compare}, this visits the two arrays' items
+   * in step, so a run of holes in both costs one step however long it is.
+   *
+   * @override
+   */
+  _impl_compareIntraType(other) {
+    const that   = /** @type {FabricArray} */ (other);
+    const length = this.length;
+
+    if (that.length !== length) {
+      throw FabrivalRuntimeError.cannotCompareLengths(length, that.length);
+    }
+
+    const mine   = this.items();
+    const theirs = that.items();
+    let   at     = 0;
+    let   result = 0;
+
+    mine.next();
+    theirs.next();
+
+    while (at < length) {
+      // Move each cursor to the item which covers the index `at`.
+      while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
+        mine.next();
+      }
+
+      while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
+        theirs.next();
+      }
+
+      const element      = mine.element;
+      const theirElement = theirs.element;
+
+      if ((element === null) && (theirElement === null)) {
+        // Holes in both, to the end of the shorter run.
+        at = Math.min(
+          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
+        continue;
+      }
+
+      let one;
+
+      if (element === null) {
+        one = -1;
+      } else if (theirElement === null) {
+        one = 1;
+      } else {
+        one = element.compareIntraType(theirElement);
+      }
+
+      // The first answer which is not "equal" is the arrays', `NaN`
+      // (unordered) included.
+      if (result === 0) {
+        result = one;
+      }
+
+      at++;
+    }
+
+    return result;
   }
 
   /** @override */

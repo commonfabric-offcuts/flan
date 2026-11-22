@@ -502,8 +502,9 @@ space, and the operator, with the two operands as its arguments. The seven
 **inter-type** operators, each written between two colons, compare any two
 values, of one type or of two, and are never an error for the types of their
 operands; the two **intra-type** operators, `==` and `!=`, compare two values
-of one type, and two values of different types are an error. The two groups
-also differ in which `float`s are equal, as
+of one [shape](../data-model/README.md#shape), and two values of different
+shapes (of different types, or arrays of different lengths, say) are an
+error. The two groups also differ in which `float`s are equal, as
 [the functions' page](../runtime/comparison.md) says.
 
 The inter-type operators:
@@ -533,14 +534,16 @@ different types are not equal, and are ordered by the names of their types:
 The intra-type operators:
 
 * `a == b` is defined as `#ident("op ==")(a, b)`: `true` if the two values,
-  which must be of one type, are
-  [equal within the type](../data-model/README.md#equality-within-a-type),
+  which must be of one shape, are
+  [equal by the intra-type comparison](../data-model/README.md#equality-within-a-shape),
   and `false` if not.
 * `a != b` is defined as `#ident("op !=")(a, b)`: the opposite.
 
-So `1 == 1` is `true`, `1 == 1.` is a runtime error, and `nan == nan` is
-`false`, where `nan :==: nan` is `true`. There is no ordering operator in
-this group: `<` and the like are not tokens of Flan.
+So `1 == 1` is `true`, `1 == 1.` and `[1] == [1, 2]` are runtime errors, and
+`nan == nan` is `false`, where `nan :==: nan` is `true`. There is no ordering
+operator in this group: `<` and the like are not tokens of Flan, and the
+intra-type order is had from the functions `op <`, `op <=`, `op >`, `op >=`,
+and `op <=>`.
 
 What follows holds for all nine:
 

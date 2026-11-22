@@ -94,6 +94,53 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An intra-type comparison of two objects of different classes.
+   *
+   * @param {string} first The first object's class name.
+   * @param {string} second The second object's class name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareClasses(first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot compare objects of different classes: \`${first}\`, \`${second}\`.`);
+  }
+
+  /**
+   * An intra-type comparison of two records of different key sets.
+   *
+   * @param {string} key A key which only one of the two records has.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareKeySets(key) {
+    return new FabrivalRuntimeError(
+      `Cannot compare records of different keys: only one has \`${key}\`.`);
+  }
+
+  /**
+   * An intra-type comparison of two arrays of different lengths.
+   *
+   * @param {number} first The first array's length.
+   * @param {number} second The second array's length.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareLengths(first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot compare arrays of different lengths: ${first}, ${second}.`);
+  }
+
+  /**
+   * An intra-type comparison of two instances of different tags.
+   *
+   * @param {string} first The first instance's tag.
+   * @param {string} second The second instance's tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCompareTags(first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot compare instances of different tags: \`${first}\`, \`${second}\`.`);
+  }
+
+  /**
    * An intra-type comparison of values of two types.
    *
    * @param {string} first The type name of the first value.
@@ -106,18 +153,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An intra-type comparison of two hashes of different algorithm tags.
-   *
-   * @param {string} first The first hash's algorithm tag.
-   * @param {string} second The second hash's algorithm tag.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotCompareHashTags(first, second) {
-    return new FabrivalRuntimeError(
-      `Cannot compare hashes of different algorithms: \`${first}\`, \`${second}\`.`);
-  }
-
-  /**
    * An intra-type comparison of two quants of different units.
    *
    * @param {string} first The first quant's unit.
@@ -127,18 +162,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   static cannotCompareUnits(first, second) {
     return new FabrivalRuntimeError(
       `Cannot compare quants of different units: \`${first}\`, \`${second}\`.`);
-  }
-
-  /**
-   * An intra-type comparison of two values of a type which has no intra-type
-   * rule (array, record, instance).
-   *
-   * @param {string} type The type name of the two values.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotCompareWithinType(type) {
-    return new FabrivalRuntimeError(
-      `Cannot compare values of type \`${type}\` within the type.`);
   }
 
   /**

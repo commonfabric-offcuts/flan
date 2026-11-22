@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
@@ -86,6 +86,40 @@ export class FabricObject extends BaseFabricValue {
    */
   _impl_compare(other) {
     return this.#iota.compare(/** @type {FabricObject} */ (other).iota);
+  }
+
+  /**
+   * An object is equal only to itself. The class is the object's shape: two
+   * of different classes are an error.
+   *
+   * @override
+   */
+  _impl_equalsIntraType(other) {
+    const that = /** @type {FabricObject} */ (other);
+
+    if (that.className !== this.className) {
+      throw FabrivalRuntimeError.cannotCompareClasses(
+        this.className, that.className);
+    }
+
+    return this.equals(that);
+  }
+
+  /**
+   * The order of the two objects' `iota`s, with the error of
+   * {@link #_impl_equalsIntraType}.
+   *
+   * @override
+   */
+  _impl_compareIntraType(other) {
+    const that = /** @type {FabricObject} */ (other);
+
+    if (that.className !== this.className) {
+      throw FabrivalRuntimeError.cannotCompareClasses(
+        this.className, that.className);
+    }
+
+    return this.compare(that);
   }
 
   /**

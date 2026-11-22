@@ -17,6 +17,10 @@ in the same order, with nothing normalized.
 Two strings are [ordered](README.md#order) by the first code point at which
 they differ, and a string which is the beginning of another is before it.
 
+A string's length is not part of its [shape](README.md#shape): the
+[intra-type comparisons](README.md#the-intra-type-comparisons) compare any two strings, as they are equal
+and ordered.
+
 ## FVAL1 syntax
 
 ```

@@ -23,8 +23,8 @@ Contents:
 * [Comparison functions](./comparison.md): the functions `op :==:` and
   `op :!=:`, which say whether two values are equal; `op :<=>:`, `op :<:`,
   `op :<=:`, `op :>:`, and `op :>=:`, which say how two values are ordered;
-  and `op ==` and `op !=`, which say whether two values of one type are
-  equal within it.
+  and `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, and `op <=>`,
+  which compare two values of one shape.
 
 ## Runtime values
 
@@ -91,13 +91,18 @@ The built-in objects, each with the name and the sequence number of its
 | `stderr`  | `-3` | A stream: [the standard error](./streams.md)            |
 | `op :==:` | `-4` | A function: [equal](./comparison.md)                    |
 | `op :!=:` | `-5` | A function: [not equal](./comparison.md)                |
-| `op ==`   | `-6` | A function: [equal within a type](./comparison.md#the-intra-type-functions) |
-| `op !=`   | `-7` | A function: [not equal within a type](./comparison.md#the-intra-type-functions) |
+| `op ==`   | `-6` | A function: [equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op !=`   | `-7` | A function: [not equal, of two of one shape](./comparison.md#the-intra-type-functions) |
 | `op :<:`  | `-8` | A function: [before](./comparison.md#the-ordering-functions) |
 | `op :<=:` | `-9` | A function: [before or equal](./comparison.md#the-ordering-functions) |
 | `op :>:`  | `-10` | A function: [after](./comparison.md#the-ordering-functions) |
 | `op :>=:` | `-11` | A function: [after or equal](./comparison.md#the-ordering-functions) |
 | `op :<=>:` | `-12` | A function: [the trinary compare](./comparison.md#the-ordering-functions) |
+| `op <`    | `-13` | A function: [before, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op <=`   | `-14` | A function: [before or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op >`    | `-15` | A function: [after, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op >=`   | `-16` | A function: [after or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op <=>`  | `-17` | A function: [the quaternary compare](./comparison.md#the-intra-type-functions) |
 
 A name which is not an identifier, such as `op :==:`, is referred to with
 [`#ident("<name>")`](../flan/README.md#expressions).

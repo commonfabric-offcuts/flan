@@ -1,0 +1,613 @@
+#
+# Intra-type order for two values of different shapes: an error, from each of
+# the five functions and from the method `op <=>` alike, wherever the
+# difference is and whatever else differs. The results before the error are
+# written, and nothing after it is evaluated.
+#
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(1, 1.); "after"'
+"before"
+--
+stderr:
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")("1", 1); "after"'
+"before"
+--
+stderr:
+fvi: In call `("1", 1)`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(null, undefined); "after"'
+"before"
+--
+stderr:
+fvi: In call `(null, undefined)`: Cannot compare values of different types: `null`, `undefined`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")([1], { a: 1 }); "after"'
+"before"
+--
+stderr:
+fvi: In call `([1], { a: 1 })`: Cannot compare values of different types: `array`, `record`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(@a, "a"); "after"'
+"before"
+--
+stderr:
+fvi: In call `(@a, "a")`: Cannot compare values of different types: `symbol`, `string`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(iota, iota.iota); "after"'
+"before"
+--
+stderr:
+fvi: In call `(iota, iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")([1], [1, 2]); "after"'
+"before"
+--
+stderr:
+fvi: In call `([1], [1, 2])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")([], [void]); "after"'
+"before"
+--
+stderr:
+fvi: In call `([], [void])`: Cannot compare arrays of different lengths: 0, 1.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")([1, 2, 3], [1, 2]); "after"'
+"before"
+--
+stderr:
+fvi: In call `([1, 2, 3], [1, 2])`: Cannot compare arrays of different lengths: 3, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")({}, { a: 1 }); "after"'
+"before"
+--
+stderr:
+fvi: In call `({}, { a: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")({ a: 1 }, { b: 1 }); "after"'
+"before"
+--
+stderr:
+fvi: In call `({ a: 1 }, { b: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")({ a: 1, c: 2 }, { a: 1, b: 2, c: 3 }); "after"'
+"before"
+--
+stderr:
+fvi: In call `({ a: 1, c: 2 }, { a: 1, b: 2, c: 3 })`: Cannot compare records of different keys: only one has `b`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(#T@1(1), #U@1(1)); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#T@1(1), #U@1(1))`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(#T@1(1), #T@2(1)); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#T@1(1), #T@2(1))`: Cannot compare instances of different tags: `T@1`, `T@2`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(#quant[m: 1.], #quant[s: 1.]); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(#quant[m: 1], #quant[m: 1.]); "after"'
+"before"
+--
+stderr:
+fvi: In call `(#quant[m: 1], #quant[m: 1.])`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(stdout, iota); "after"'
+"before"
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '"before"; #ident("op <")(iota, stderr); "after"'
+"before"
+--
+stderr:
+fvi: In call `(iota, stderr)`: Cannot compare objects of different classes: `function`, `stream`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=")(1, 1.)'
+--
+stderr:
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >")(1, 1.)'
+--
+stderr:
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >=")(1, 1.)'
+--
+stderr:
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(1, 1.)'
+--
+stderr:
+fvi: In call `(1, 1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '(1)."op <=>"(1.)'
+--
+stderr:
+fvi: In method call `."op <=>"(1.)`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(1., 1) ?? @unordered'
+--
+stderr:
+fvi: In call `(1., 1)`: Cannot compare values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=")([1], [1, 2])'
+--
+stderr:
+fvi: In call `([1], [1, 2])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >")([1], [1, 2])'
+--
+stderr:
+fvi: In call `([1], [1, 2])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >=")([1], [1, 2])'
+--
+stderr:
+fvi: In call `([1], [1, 2])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")([1], [1, 2])'
+--
+stderr:
+fvi: In call `([1], [1, 2])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '([1])."op <=>"([1, 2])'
+--
+stderr:
+fvi: In method call `."op <=>"([1, 2])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")([1, 2], [1]) ?? @unordered'
+--
+stderr:
+fvi: In call `([1, 2], [1])`: Cannot compare arrays of different lengths: 2, 1.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=")({}, { a: 1 })'
+--
+stderr:
+fvi: In call `({}, { a: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >")({}, { a: 1 })'
+--
+stderr:
+fvi: In call `({}, { a: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >=")({}, { a: 1 })'
+--
+stderr:
+fvi: In call `({}, { a: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")({}, { a: 1 })'
+--
+stderr:
+fvi: In call `({}, { a: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '({})."op <=>"({ a: 1 })'
+--
+stderr:
+fvi: In method call `."op <=>"({ a: 1 })`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")({ a: 1 }, {}) ?? @unordered'
+--
+stderr:
+fvi: In call `({ a: 1 }, {})`: Cannot compare records of different keys: only one has `a`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=")(#T@1(1), #U@1(1))'
+--
+stderr:
+fvi: In call `(#T@1(1), #U@1(1))`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >")(#T@1(1), #U@1(1))'
+--
+stderr:
+fvi: In call `(#T@1(1), #U@1(1))`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >=")(#T@1(1), #U@1(1))'
+--
+stderr:
+fvi: In call `(#T@1(1), #U@1(1))`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(#T@1(1), #U@1(1))'
+--
+stderr:
+fvi: In call `(#T@1(1), #U@1(1))`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '(#T@1(1))."op <=>"(#U@1(1))'
+--
+stderr:
+fvi: In method call `."op <=>"(#U@1(1))`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(#U@1(1), #T@1(1)) ?? @unordered'
+--
+stderr:
+fvi: In call `(#U@1(1), #T@1(1))`: Cannot compare instances of different tags: `U@1`, `T@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=")(#quant[m: 1.], #quant[s: 1.])'
+--
+stderr:
+fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >")(#quant[m: 1.], #quant[s: 1.])'
+--
+stderr:
+fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >=")(#quant[m: 1.], #quant[s: 1.])'
+--
+stderr:
+fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(#quant[m: 1.], #quant[s: 1.])'
+--
+stderr:
+fvi: In call `(#quant[m: 1.], #quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '(#quant[m: 1.])."op <=>"(#quant[s: 1.])'
+--
+stderr:
+fvi: In method call `."op <=>"(#quant[s: 1.])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(#quant[s: 1.], #quant[m: 1.]) ?? @unordered'
+--
+stderr:
+fvi: In call `(#quant[s: 1.], #quant[m: 1.])`: Cannot compare quants of different units: `s`, `m`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op >=")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(stdout, iota)'
+--
+stderr:
+fvi: In call `(stdout, iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '(stdout)."op <=>"(iota)'
+--
+stderr:
+fvi: In method call `."op <=>"(iota)`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")(iota, stdout) ?? @unordered'
+--
+stderr:
+fvi: In call `(iota, stdout)`: Cannot compare objects of different classes: `function`, `stream`.
+--
+exit 1
+
+#
+# Shape is deep, and a mismatch is an error although an earlier pair of parts
+# has decided the order, or is unordered.
+#
+
+$ fvi --no-read --write-format=compact '#ident("op <")([1], [1.])'
+--
+stderr:
+fvi: In call `([1], [1.])`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([1, "x"], [2, 5])'
+--
+stderr:
+fvi: In call `([1, "x"], [2, 5])`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([nan, "x"], [nan, 5])'
+--
+stderr:
+fvi: In call `([nan, "x"], [nan, 5])`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([1, [2]], [2, [2, 3]])'
+--
+stderr:
+fvi: In call `([1, [2]], [2, [2, 3]])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([void, 1], [0, 1.])'
+--
+stderr:
+fvi: In call `([void, 1], [0, 1.])`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")({ a: 1, b: "x" }, { a: 2, b: 5 })'
+--
+stderr:
+fvi: In call `({ a: 1, b: "x" }, { a: 2, b: 5 })`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")({ a: { b: 1 } }, { a: { c: 1 } })'
+--
+stderr:
+fvi: In call `({ a: { b: 1 } }, { a: { c: 1 } })`: Cannot compare records of different keys: only one has `b`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")(#T@1(1), #T@1(1.))'
+--
+stderr:
+fvi: In call `(#T@1(1), #T@1(1.))`: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")(#T@1[1], #T@1{ a: 1 })'
+--
+stderr:
+fvi: In call `(#T@1[1], #T@1{ a: 1 })`: Cannot compare values of different types: `array`, `record`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([#T@1(1)], [#U@1(1)])'
+--
+stderr:
+fvi: In call `([#T@1(1)], [#U@1(1)])`: Cannot compare instances of different tags: `T@1`, `U@1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([#quant[m: 1.]], [#quant[s: 2.]])'
+--
+stderr:
+fvi: In call `([#quant[m: 1.]], [#quant[s: 2.]])`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")({ a: [stdout] }, { a: [iota] })'
+--
+stderr:
+fvi: In call `({ a: [stdout] }, { a: [iota] })`: Cannot compare objects of different classes: `stream`, `function`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <")([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])'
+--
+stderr:
+fvi: In call `([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])`: Cannot compare values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")([1, "x"], [2, 5])'
+--
+stderr:
+fvi: In call `([1, "x"], [2, 5])`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '([1, "x"])."op <=>"([2, 5])'
+--
+stderr:
+fvi: In method call `."op <=>"([2, 5])`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")([nan, "x"], [nan, 5])'
+--
+stderr:
+fvi: In call `([nan, "x"], [nan, 5])`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '([nan, "x"])."op <=>"([nan, 5])'
+--
+stderr:
+fvi: In method call `."op <=>"([nan, 5])`: Cannot compare values of different types: `string`, `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#ident("op <=>")([1, [2]], [2, [2, 3]])'
+--
+stderr:
+fvi: In call `([1, [2]], [2, [2, 3]])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '([1, [2]])."op <=>"([2, [2, 3]])'
+--
+stderr:
+fvi: In method call `."op <=>"([2, [2, 3]])`: Cannot compare arrays of different lengths: 1, 2.
+--
+exit 1
+
+#
+# The inter-type functions order the same pairs.
+#
+
+interType.flan:
+const cmp = #ident("op :<=>:")
+cmp(1, 1.)
+cmp("1", 1)
+cmp(null, undefined)
+cmp([1], { a: 1 })
+cmp(@a, "a")
+cmp(iota, iota.iota)
+cmp([1], [1, 2])
+cmp([], [void])
+cmp([1, 2, 3], [1, 2])
+cmp({}, { a: 1 })
+cmp({ a: 1 }, { b: 1 })
+cmp({ a: 1, c: 2 }, { a: 1, b: 2, c: 3 })
+cmp(#T@1(1), #U@1(1))
+cmp(#T@1(1), #T@2(1))
+cmp(#quant[m: 1.], #quant[s: 1.])
+cmp(#quant[m: 1], #quant[m: 1.])
+cmp(stdout, iota)
+cmp(iota, stderr)
+cmp([1], [1.])
+cmp([1, "x"], [2, 5])
+cmp([nan, "x"], [nan, 5])
+cmp([1, [2]], [2, [2, 3]])
+cmp([void, 1], [0, 1.])
+cmp({ a: 1, b: "x" }, { a: 2, b: 5 })
+cmp({ a: { b: 1 } }, { a: { c: 1 } })
+cmp(#T@1(1), #T@1(1.))
+cmp(#T@1[1], #T@1{ a: 1 })
+cmp([#T@1(1)], [#U@1(1)])
+cmp([#quant[m: 1.]], [#quant[s: 2.]])
+cmp({ a: [stdout] }, { a: [iota] })
+cmp([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])
+--
+
+$ fvi --no-read --write-format=compact --load-from=interType.flan
+@">"
+@">"
+@"<"
+@"<"
+@">"
+@">"
+@"<"
+@"<"
+@">"
+@"<"
+@"<"
+@">"
+@"<"
+@"<"
+@"<"
+@">"
+@"<"
+@">"
+@">"
+@"<"
+@">"
+@"<"
+@"<"
+@"<"
+@"<"
+@">"
+@"<"
+@"<"
+@"<"
+@"<"
+@"<"
+--

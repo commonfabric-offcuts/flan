@@ -431,8 +431,8 @@ describe('the intra-type equality operators', () => {
     source                             | message
     ${'1 == 1.'}                       | ${'In call `== 1.`: Cannot compare values of different types: `int`, `float`.'}
     ${'1. != 1'}                       | ${'In call `!= 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] == [1]'}                    | ${'In call `== [1]`: Cannot compare values of type `array` within the type.'}
-    ${'{ a: 1 } != { a: 1 }'}          | ${'In call `!= { a: 1 }`: Cannot compare values of type `record` within the type.'}
+    ${'[1] == [1, 2]'}                 | ${'In call `== [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
+    ${'{ a: 1 } != { b: 1 }'}          | ${'In call `!= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'In call `== #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'1 == iota().name'}              | ${'In call `== iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
     ${'iota().name != 1'}              | ${'In call `!= 1`: Cannot use an expression which produces no value as a call argument.'}

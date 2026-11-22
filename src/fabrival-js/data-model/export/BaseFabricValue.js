@@ -39,10 +39,10 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
  *   defines only `['_model_get type']()`, `_model_hash()`,
- *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, and
- *   `['_model_op ==']()`, the methods every value has. The runtime is the one
- *   reader of these members on a value other than `this`, which the linter
- *   checks.
+ *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
+ *   and `['_model_op <=>']()`, the methods every value has. The runtime is
+ *   the one reader of these members on a value other than `this`, which the
+ *   linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a JS
@@ -109,20 +109,44 @@ export class BaseFabricValue {
   }
 
   /**
-   * Indicates whether this value is equal by the intra-type rule to another
-   * which is known to be of the same type as this value: what this type's
-   * method `op ==` runs. This default is the rule of {@link #equals}, which
-   * is the intra-type rule of the types whose values have no parts but
-   * `float`. The others override it: `float` (IEEE 754); `quant` and `hash`,
-   * each of which compares only two of one unit or algorithm tag; and array,
-   * record, and instance, which have no intra-type rule, so theirs throw.
+   * Subclass-specific intra-type equality, called only when `other` is
+   * already known to be of the same type as this value: what this type's
+   * method `op ==` runs. See {@link #equalsIntraType} for the rule. This
+   * default is the rule of {@link #equals}, which is the intra-type rule of
+   * the types whose values have no parts but `float`, and of `hash`. The
+   * others override it: `float` (IEEE 754); and `quant`, `instance`,
+   * `object`, array, and record, each of which has more to its shape than its
+   * type, and compares its parts with {@link #equalsIntraType}, and so by
+   * each part's own method.
    *
    * @param {BaseFabricValue} other The value to compare with, of this type.
    * @returns {boolean} `true` iff the two are equal by the intra-type rule.
-   * @throws {FabrivalRuntimeError} Thrown if the two cannot be compared.
+   * @throws {FabrivalRuntimeError} Thrown if the two are of different shapes.
    */
   _impl_equalsIntraType(other) {
     return this.equals(other);
+  }
+
+  /**
+   * Subclass-specific intra-type comparison for order, called only when
+   * `other` is already known to be of the same type as this value: what this
+   * type's method `op <=>` runs. See {@link #compareIntraType} for the rule
+   * and for what the answer means. This default is the rule of
+   * {@link #compare}, which is the intra-type order of the types whose values
+   * have no parts but `float`, and of `hash`. The others override it, as they
+   * do {@link #_impl_equalsIntraType}, and compare their parts with
+   * {@link #compareIntraType}, and so by each part's own method. The answer
+   * is `0` exactly when {@link #_impl_equalsIntraType} answers `true` for
+   * the same two values.
+   *
+   * @param {BaseFabricValue} other The value to compare with, of this type.
+   * @returns {number} Negative, `0`, or positive if this value is before
+   *   the other, equal to it, or after it, and `NaN` if the two are
+   *   unordered.
+   * @throws {FabrivalRuntimeError} Thrown if the two are of different shapes.
+   */
+  _impl_compareIntraType(other) {
+    return this.compare(other);
   }
 
   //
@@ -218,21 +242,73 @@ export class BaseFabricValue {
   }
 
   /**
-   * Indicates whether this value is equal to another of its type by the
-   * intra-type rule: the answer of this value's method `op ==`, given the
-   * other. The built-in functions `op ==` and `op !=` call this, the second
-   * for the opposite of its answer.
+   * Indicates whether this value is equal to another by the intra-type rule:
+   * the answer of this value's method `op ==`, given the other. The built-in
+   * functions `op ==` and `op !=` call this, the second for the opposite of
+   * its answer, and every type whose equality by the rule involves other
+   * values calls it for each pair of them.
+   *
+   * The rule is "same shape, or an error." Two values of different types are
+   * of different shapes, as are two arrays of different lengths, two records
+   * of different key sets, two `quant`s of different units, two instances of
+   * different tags, two objects of different classes, and two values with a
+   * pair of corresponding parts of different shapes, at any depth. A
+   * comparison of two such is an error, wherever the difference is and
+   * whatever else differs: every pair of corresponding parts is compared,
+   * whatever an earlier pair's answer. Two values of one shape are equal if
+   * every pair of corresponding parts is, a `float` being equal to another
+   * as IEEE 754 has it. There is no shortcut for a value compared with
+   * itself, since a value with a `nan` in it is not equal to itself by this
+   * rule.
+   *
+   * The method counts containers and is limited as {@link #equals} is, in
+   * the same count.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal by the intra-type rule.
-   * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the type does not compare the two.
+   * @throws {FabrivalRuntimeError} Thrown if the two are of different
+   *   shapes, or if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
    */
   equalsIntraType(other) {
-    // Every type's method yields a `boolean` value.
+    // The method yields a `boolean` value.
     const result = /** @type {*} */ (this['_model_op =='](other));
 
     return result.value;
+  }
+
+  /**
+   * Compares this value with another for order by the intra-type rule: the
+   * answer of this value's method `op <=>`, the quaternary compare, given the
+   * other. The built-in functions `op <`, `op <=`, `op >`, and `op >=` call
+   * this, and every type whose order by the rule involves other values calls
+   * it for each pair of them.
+   *
+   * Shape is as {@link #equalsIntraType} has it, and two values of
+   * different shapes are an error, wherever the difference is. Two values of
+   * one shape are equal, or one is before the other, or they are unordered:
+   * a `nan` is unordered with every `float`, itself included; and for two
+   * values with parts, the first pair of corresponding parts which is not
+   * equal decides, so that the two are unordered if that pair is. (The pairs
+   * after it are still compared, for their shapes.) The method `op <=>`
+   * produces no value for an unordered pair, which this method gives as
+   * `NaN`: each of the tests a caller makes of the answer (`=== 0`, `< 0`,
+   * `<= 0`, `> 0`, `>= 0`) is `false` for it.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {number} `-1`, `0`, or `1` if this value is before the other,
+   *   equal to it, or after it, and `NaN` if the two are unordered.
+   * @throws {FabrivalRuntimeError} Thrown if the two are of different
+   *   shapes, or if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   */
+  compareIntraType(other) {
+    // The method yields one of the three symbols, or no value.
+    const result = /** @type {*} */ (this['_model_op <=>'](other));
+
+    return (result === null)
+      ? NaN
+      : BaseFabricValue.ORDER_NAMES.indexOf(result.string) - 1;
   }
 
   /**
@@ -396,28 +472,106 @@ export class BaseFabricValue {
 
   /**
    * Applies the model method `op ==`: whether this value and the argument,
-   * which must be of this value's type, are equal by the intra-type rule,
-   * which is the type's own ({@link #_impl_equalsIntraType}).
+   * which must be of this value's shape, are equal by the intra-type rule,
+   * which for two of one type is the type's own
+   * ({@link #_impl_equalsIntraType}). {@link #equalsIntraType} calls this.
+   *
+   * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
+   * level of nesting, counted and limited as the method `op :==:` does, in
+   * the same count.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {BaseFabricValue} A `boolean` value: `true` iff the two are
    *   equal by the intra-type rule.
-   * @throws {FabrivalRuntimeError} Thrown if `other` is of another type, or
-   *   if the type does not compare the two.
+   * @throws {FabrivalRuntimeError} Thrown if the two are of different
+   *   shapes, or if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
    */
   ['_model_op =='](other) {
     BaseFabricValue.mustBeValue(other);
 
-    // This check is written out here, and not as a private instance method:
-    // a class with one of those marks every instance as it is constructed,
-    // which on this class slowed the reading of numbers by 5 to 15 percent
-    // (measured on Node 26.12).
+    // This check is written out here and in `op <=>`, and not as a private
+    // instance method: a class with one of those marks every instance as it
+    // is constructed, which on this class slowed the reading of numbers by 5
+    // to 15 percent (measured on Node 26.12).
     if (other.typeName !== this.typeName) {
       throw FabrivalRuntimeError.cannotCompareTypes(
         this.typeName, other.typeName);
     }
 
-    return BaseFabricValue.#booleanValueFor(this._impl_equalsIntraType(other));
+    const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
+
+    if (!cls.IS_CONTAINER) {
+      return BaseFabricValue.#booleanValueFor(
+        this._impl_equalsIntraType(other));
+    }
+
+    if (BaseFabricValue.#equalsDepth === BaseFabricValue.MAX_EQUALS_DEPTH) {
+      throw FabrivalRuntimeError.cannotCompareTooDeep(
+        BaseFabricValue.MAX_EQUALS_DEPTH);
+    }
+
+    BaseFabricValue.#equalsDepth++;
+
+    try {
+      return BaseFabricValue.#booleanValueFor(
+        this._impl_equalsIntraType(other));
+    } finally {
+      BaseFabricValue.#equalsDepth--;
+    }
+  }
+
+  /**
+   * Applies the model method `op <=>`, the quaternary compare: how this value
+   * and the argument, which must be of this value's shape, stand by the
+   * intra-type rule, as the symbol `@"<"` (this value is before the
+   * argument), `@"=="` (the two are equal), or `@">"` (this value is after
+   * it), or as no value if the two are unordered. For two of one type the
+   * answer is the type's own ({@link #_impl_compareIntraType}).
+   * {@link #compareIntraType} calls this.
+   *
+   * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
+   * level of nesting, counted and limited as the method `op :==:` does, in
+   * the same count.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {?BaseFabricValue} A `symbol` value, `@"<"`, `@"=="`, or `@">"`;
+   *   or `null`, which is to say no value, if the two are unordered.
+   * @throws {FabrivalRuntimeError} Thrown if the two are of different
+   *   shapes, or if the comparison goes more than
+   *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
+   */
+  ['_model_op <=>'](other) {
+    BaseFabricValue.mustBeValue(other);
+
+    if (other.typeName !== this.typeName) {
+      throw FabrivalRuntimeError.cannotCompareTypes(
+        this.typeName, other.typeName);
+    }
+
+    const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
+    let   way;
+
+    if (!cls.IS_CONTAINER) {
+      way = this._impl_compareIntraType(other);
+    } else {
+      if (BaseFabricValue.#equalsDepth === BaseFabricValue.MAX_EQUALS_DEPTH) {
+        throw FabrivalRuntimeError.cannotCompareTooDeep(
+          BaseFabricValue.MAX_EQUALS_DEPTH);
+      }
+
+      BaseFabricValue.#equalsDepth++;
+
+      try {
+        way = this._impl_compareIntraType(other);
+      } finally {
+        BaseFabricValue.#equalsDepth--;
+      }
+    }
+
+    return Number.isNaN(way)
+      ? null
+      : BaseFabricValue.#orderSymbols()[Math.sign(way) + 1];
   }
 
   /**

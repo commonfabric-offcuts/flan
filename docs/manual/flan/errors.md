@@ -653,41 +653,55 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   Record key must be a value of type `string`; got `int`. ``, and
   `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
   value of type `record`; got `array`. ``
-* ``Cannot compare values of different types: `<type>`, `<type>`.`` -- The
-  function `op ==` or `op !=` (which the operators `==` and `!=` call) or
-  the method `op ==` on two values of different types, the first value's
-  (the method's receiver's) type named first: those compare only two values
-  of one type. So `1 == 1.` reports `` In call `== 1.`: Cannot compare
-  values of different types: `int`, `float`. `` (The
-  functions `op :==:` and `op :!=:` compare values of any two types.) See
-  the
-  [comparison functions](../runtime/comparison.md#the-intra-type-functions).
-  The method `op :<=>:` reports the same for an argument which is not of
-  the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering functions order
-  values of any two types.)
-* ``Cannot compare quants of different units: `<unit>`, `<unit>`.`` -- The
-  function `op ==` or `op !=` or the method `op ==` on two
-  [`quant`](../data-model/quant.md)s whose units differ, the first value's
-  unit named first. So `#ident("op ==")(#quant[m: 1.], #quant[s: 1.])`
-  reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one
-  unit whose values are an `int` and a `float` report the error of two
-  types, above, for those values.
-* ``Cannot compare hashes of different algorithms: `<tag>`, `<tag>`.`` -- The
-  function `op ==` or `op !=` or the method `op ==` on two
-  [`hash`](../data-model/hash.md)es whose algorithm tags differ, the first
-  value's tag named first.
-* ``Cannot compare values of type `<type>` within the type.`` -- The function
-  `op ==` or `op !=` or the method `op ==` on two arrays, two records, or two
-  instances, whatever they hold: those types have no
-  [equality within the type](../data-model/README.md#equality-within-a-type).
-  So `#ident("op ==")([1], [1])` reports ``Cannot compare values of type
-  `array` within the type.`` (The functions `op :==:` and `op :!=:` compare
-  them.)
+* ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
+  [intra-type comparison](../runtime/comparison.md#the-intra-type-functions)
+  (the function `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, or
+  `op <=>`, the first two of which the operators `==` and `!=` call, or the
+  method `op ==` or `op <=>`) of two values of different types, the first
+  value's (the method's receiver's) type named first: those compare only two
+  values of one shape. So `1 == 1.` reports `` In call `== 1.`: Cannot
+  compare values of different types: `int`, `float`. `` The two values may be
+  parts of the values compared, at any depth: `[1, "x"] == [2, 5]` reports
+  the error for `"x"` and `5`. (The inter-type functions compare values of
+  any two types.) The method `op :<=>:` reports the same for an argument
+  which is not of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering
+  functions order values of any two types.)
+* ``Cannot compare arrays of different lengths: <length>, <length>.`` -- An
+  intra-type comparison of two arrays of different lengths, the first
+  array's length first, or of two values with such arrays as corresponding
+  parts: an array's length is its
+  [shape](../data-model/README.md#shape). So `[1, 2] == [1, 2, 3]` reports
+  `` In call `== [1, 2, 3]`: Cannot compare arrays of different lengths:
+  2, 3. `` (`[1, 2] :==: [1, 2, 3]` is `false`.)
+* ``Cannot compare records of different keys: only one has `<key>`.`` -- An
+  intra-type comparison of two records whose keys are not the same, or of
+  two values with such records as corresponding parts: a record's keys are
+  its shape. `<key>` is the first key, in the order of keys, which only one
+  of the two records has. So `{ a: 1, c: 2 } == { a: 1, b: 2, c: 3 }`
+  reports ``Cannot compare records of different keys: only one has `b`.``
+* ``Cannot compare instances of different tags: `<tag>`, `<tag>`.`` -- An
+  intra-type comparison of two instances whose tags differ, the first
+  instance's tag first, or of two values with such instances as
+  corresponding parts: an instance's tag is its shape.
+* ``Cannot compare quants of different units: `<unit>`, `<unit>`.`` -- An
+  intra-type comparison of two [`quant`](../data-model/quant.md)s whose
+  units differ, the first value's unit named first, or of two values with
+  such `quant`s as corresponding parts. So
+  `#ident("op ==")(#quant[m: 1.], #quant[s: 1.])` reports ``Cannot compare
+  quants of different units: `m`, `s`.`` Two of one unit whose values are an
+  `int` and a `float` report the error of two types, above, for those
+  values.
+* ``Cannot compare objects of different classes: `<class>`, `<class>`.`` --
+  An intra-type comparison of two [objects](../runtime/object.md) of
+  different classes, the first object's class first, or of two values with
+  such objects as corresponding parts. So `stdout == iota` reports `` In
+  call `== iota`: Cannot compare objects of different classes: `stream`,
+  `function`. ``
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
-  A comparison function (`op :==:`, `op :!=:`, `op :<=>:`, `op :<:`,
-  `op :<=:`, `op :>:`, or `op :>=:`) or the method `op :==:` or `op :<=>:`, on
-  two values whose comparison goes more than 512 levels down, each array,
-  record, and instance a level: an implementation
+  A comparison function, of either set, or the method `op :==:`,
+  `op :<=>:`, `op ==`, or `op <=>`, on two values whose comparison goes more
+  than 512 levels down, each array, record, and instance a level: an
+  implementation
   [limit](../limits.md#nesting-depth).
 * `Hole count must be a positive integer.` -- A construction's hole count
   which is an `int` less than 1. (The same text is the syntax error for a

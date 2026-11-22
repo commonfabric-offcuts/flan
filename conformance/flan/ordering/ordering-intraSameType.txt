@@ -1,0 +1,108 @@
+#
+# Intra-type order for two values of one type, type by type, for the types
+# whose values have no parts but `float` (which is in
+# `ordering-intraFloats.txt`): the order they have in the total order. Each
+# line is one pair, as
+# `[lt(a, b), le(a, b), gt(a, b), ge(a, b), cmp(a, b), cmp(b, a)]`.
+#
+
+scalars.flan:
+const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+[lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2), cmp(1, 2) ?? @unordered, cmp(2, 1) ?? @unordered]
+[lt(2, 1), le(2, 1), gt(2, 1), ge(2, 1), cmp(2, 1) ?? @unordered, cmp(1, 2) ?? @unordered]
+[lt(1, 1), le(1, 1), gt(1, 1), ge(1, 1), cmp(1, 1) ?? @unordered, cmp(1, 1) ?? @unordered]
+[lt(-1, 0), le(-1, 0), gt(-1, 0), ge(-1, 0), cmp(-1, 0) ?? @unordered, cmp(0, -1) ?? @unordered]
+[lt(0, -0), le(0, -0), gt(0, -0), ge(0, -0), cmp(0, -0) ?? @unordered, cmp(-0, 0) ?? @unordered]
+[lt(123456789012345678901234567890, 123456789012345678901234567891), le(123456789012345678901234567890, 123456789012345678901234567891), gt(123456789012345678901234567890, 123456789012345678901234567891), ge(123456789012345678901234567890, 123456789012345678901234567891), cmp(123456789012345678901234567890, 123456789012345678901234567891) ?? @unordered, cmp(123456789012345678901234567891, 123456789012345678901234567890) ?? @unordered]
+[lt(false, true), le(false, true), gt(false, true), ge(false, true), cmp(false, true) ?? @unordered, cmp(true, false) ?? @unordered]
+[lt(true, true), le(true, true), gt(true, true), ge(true, true), cmp(true, true) ?? @unordered, cmp(true, true) ?? @unordered]
+[lt(null, null), le(null, null), gt(null, null), ge(null, null), cmp(null, null) ?? @unordered, cmp(null, null) ?? @unordered]
+[lt(undefined, undefined), le(undefined, undefined), gt(undefined, undefined), ge(undefined, undefined), cmp(undefined, undefined) ?? @unordered, cmp(undefined, undefined) ?? @unordered]
+[lt(@a, @b), le(@a, @b), gt(@a, @b), ge(@a, @b), cmp(@a, @b) ?? @unordered, cmp(@b, @a) ?? @unordered]
+[lt(@a, @a), le(@a, @a), gt(@a, @a), ge(@a, @a), cmp(@a, @a) ?? @unordered, cmp(@a, @a) ?? @unordered]
+[lt(@a, @"a b"), le(@a, @"a b"), gt(@a, @"a b"), ge(@a, @"a b"), cmp(@a, @"a b") ?? @unordered, cmp(@"a b", @a) ?? @unordered]
+--
+
+$ fvi --no-read --write-format=compact --load-from=scalars.flan
+[true,true,false,false,@"<",@">"]
+[false,false,true,true,@">",@"<"]
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[false,true,false,true,@"==",@"=="]
+[false,true,false,true,@"==",@"=="]
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+--
+
+strings.flan:
+const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+[lt("", ""), le("", ""), gt("", ""), ge("", ""), cmp("", "") ?? @unordered, cmp("", "") ?? @unordered]
+[lt("", "a"), le("", "a"), gt("", "a"), ge("", "a"), cmp("", "a") ?? @unordered, cmp("a", "") ?? @unordered]
+[lt("a", "b"), le("a", "b"), gt("a", "b"), ge("a", "b"), cmp("a", "b") ?? @unordered, cmp("b", "a") ?? @unordered]
+[lt("a", "A"), le("a", "A"), gt("a", "A"), ge("a", "A"), cmp("a", "A") ?? @unordered, cmp("A", "a") ?? @unordered]
+[lt("a", "ab"), le("a", "ab"), gt("a", "ab"), ge("a", "ab"), cmp("a", "ab") ?? @unordered, cmp("ab", "a") ?? @unordered]
+[lt("ab", "b"), le("ab", "b"), gt("ab", "b"), ge("ab", "b"), cmp("ab", "b") ?? @unordered, cmp("b", "ab") ?? @unordered]
+[lt("\u{e9}", "e\u{301}"), le("\u{e9}", "e\u{301}"), gt("\u{e9}", "e\u{301}"), ge("\u{e9}", "e\u{301}"), cmp("\u{e9}", "e\u{301}") ?? @unordered, cmp("e\u{301}", "\u{e9}") ?? @unordered]
+[lt("\u{ffff}", "\u{10000}"), le("\u{ffff}", "\u{10000}"), gt("\u{ffff}", "\u{10000}"), ge("\u{ffff}", "\u{10000}"), cmp("\u{ffff}", "\u{10000}") ?? @unordered, cmp("\u{10000}", "\u{ffff}") ?? @unordered]
+[lt("\u{d800}", "\u{10000}"), le("\u{d800}", "\u{10000}"), gt("\u{d800}", "\u{10000}"), ge("\u{d800}", "\u{10000}"), cmp("\u{d800}", "\u{10000}") ?? @unordered, cmp("\u{10000}", "\u{d800}") ?? @unordered]
+[lt("z", "\u{e9}"), le("z", "\u{e9}"), gt("z", "\u{e9}"), ge("z", "\u{e9}"), cmp("z", "\u{e9}") ?? @unordered, cmp("\u{e9}", "z") ?? @unordered]
+--
+
+$ fvi --no-read --write-format=compact --load-from=strings.flan
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[false,false,true,true,@">",@"<"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[false,false,true,true,@">",@"<"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+--
+
+blobs.flan:
+const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+[lt(#0x[], #0x[]), le(#0x[], #0x[]), gt(#0x[], #0x[]), ge(#0x[], #0x[]), cmp(#0x[], #0x[]) ?? @unordered, cmp(#0x[], #0x[]) ?? @unordered]
+[lt(#0x[], #0x[00]), le(#0x[], #0x[00]), gt(#0x[], #0x[00]), ge(#0x[], #0x[00]), cmp(#0x[], #0x[00]) ?? @unordered, cmp(#0x[00], #0x[]) ?? @unordered]
+[lt(#0x[01], #0x[02]), le(#0x[01], #0x[02]), gt(#0x[01], #0x[02]), ge(#0x[01], #0x[02]), cmp(#0x[01], #0x[02]) ?? @unordered, cmp(#0x[02], #0x[01]) ?? @unordered]
+[lt(#0x[01], #0x[01 00]), le(#0x[01], #0x[01 00]), gt(#0x[01], #0x[01 00]), ge(#0x[01], #0x[01 00]), cmp(#0x[01], #0x[01 00]) ?? @unordered, cmp(#0x[01 00], #0x[01]) ?? @unordered]
+[lt(#0x[ff], #0x[01 00]), le(#0x[ff], #0x[01 00]), gt(#0x[ff], #0x[01 00]), ge(#0x[ff], #0x[01 00]), cmp(#0x[ff], #0x[01 00]) ?? @unordered, cmp(#0x[01 00], #0x[ff]) ?? @unordered]
+[lt(#0x[01 02], #0x[01 02]), le(#0x[01 02], #0x[01 02]), gt(#0x[01 02], #0x[01 02]), ge(#0x[01 02], #0x[01 02]), cmp(#0x[01 02], #0x[01 02]) ?? @unordered, cmp(#0x[01 02], #0x[01 02]) ?? @unordered]
+--
+
+$ fvi --no-read --write-format=compact --load-from=blobs.flan
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[false,false,true,true,@">",@"<"]
+[false,true,false,true,@"==",@"=="]
+--
+
+#
+# A `hash` is ordered by its algorithm tag and then its bytes: the tag is not
+# its shape, so two of different tags are no error.
+#
+
+hashes.flan:
+const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
+[lt(#0x[h: 01], #0x[h: 01]), le(#0x[h: 01], #0x[h: 01]), gt(#0x[h: 01], #0x[h: 01]), ge(#0x[h: 01], #0x[h: 01]), cmp(#0x[h: 01], #0x[h: 01]) ?? @unordered, cmp(#0x[h: 01], #0x[h: 01]) ?? @unordered]
+[lt(#0x[h: 01], #0x[h: 02]), le(#0x[h: 01], #0x[h: 02]), gt(#0x[h: 01], #0x[h: 02]), ge(#0x[h: 01], #0x[h: 02]), cmp(#0x[h: 01], #0x[h: 02]) ?? @unordered, cmp(#0x[h: 02], #0x[h: 01]) ?? @unordered]
+[lt(#0x[h: 01], #0x[h: 01 00]), le(#0x[h: 01], #0x[h: 01 00]), gt(#0x[h: 01], #0x[h: 01 00]), ge(#0x[h: 01], #0x[h: 01 00]), cmp(#0x[h: 01], #0x[h: 01 00]) ?? @unordered, cmp(#0x[h: 01 00], #0x[h: 01]) ?? @unordered]
+[lt(#0x[g: 02], #0x[h: 01]), le(#0x[g: 02], #0x[h: 01]), gt(#0x[g: 02], #0x[h: 01]), ge(#0x[g: 02], #0x[h: 01]), cmp(#0x[g: 02], #0x[h: 01]) ?? @unordered, cmp(#0x[h: 01], #0x[g: 02]) ?? @unordered]
+[lt(#0x[h: ff], #0x[i: 00]), le(#0x[h: ff], #0x[i: 00]), gt(#0x[h: ff], #0x[i: 00]), ge(#0x[h: ff], #0x[i: 00]), cmp(#0x[h: ff], #0x[i: 00]) ?? @unordered, cmp(#0x[i: 00], #0x[h: ff]) ?? @unordered]
+--
+
+$ fvi --no-read --write-format=compact --load-from=hashes.flan
+[false,true,false,true,@"==",@"=="]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+--

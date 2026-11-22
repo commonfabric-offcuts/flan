@@ -118,13 +118,61 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
+   * Equal by the intra-type rule if the two values at every key are, by
+   * their own comparison. The key set is the record's shape: two of
+   * different key sets are an error, as are two with values of different
+   * shapes at a key, so every value is visited, whatever an earlier one's
+   * answer.
+   *
    * @override
-   * @param {BaseFabricValue} other_unused The value to compare with.
-   * @returns {never} Never returns.
-   * @throws {FabrivalRuntimeError} Always: this type has no intra-type rule.
    */
-  _impl_equalsIntraType(other_unused) {
-    throw FabrivalRuntimeError.cannotCompareWithinType(this.typeName);
+  _impl_equalsIntraType(other) {
+    const that = /** @type {FabricRecord} */ (other);
+
+    FabricRecord.#mustHaveSameKeys(this, that);
+
+    let result = true;
+
+    for (const [key, value] of this.#properties) {
+      const otherValue = /** @type {BaseFabricValue} */ (
+        that.#properties.get(key));
+
+      if (!value.equalsIntraType(otherValue)) {
+        result = false;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Value by value in key order, by the intra-type rule: the first key at
+   * which the two values are not equal decides, as those two compare, so
+   * that the records are unordered if those two values are. The shape, and
+   * the visiting of every value, are as in {@link #_impl_equalsIntraType}.
+   *
+   * @override
+   */
+  _impl_compareIntraType(other) {
+    const that = /** @type {FabricRecord} */ (other);
+
+    FabricRecord.#mustHaveSameKeys(this, that);
+
+    let result = 0;
+
+    for (const [key, value] of this.#properties) {
+      const otherValue = /** @type {BaseFabricValue} */ (
+        that.#properties.get(key));
+      const one        = value.compareIntraType(otherValue);
+
+      // The first answer which is not "equal" is the records', `NaN`
+      // (unordered) included.
+      if (result === 0) {
+        result = one;
+      }
+    }
+
+    return result;
   }
 
   /** @override */
@@ -228,6 +276,39 @@ export class FabricRecord extends BaseFabricValue {
    * record, shared. Never changed.
    */
   static #EMPTY = new Map();
+
+  /**
+   * Checks that two records have the same key set, which is their shape for
+   * the intra-type comparisons. Both are in key order, so records of one key
+   * set have equal keys in step, and at the first step where they do not,
+   * the lesser key (or the only one, if one record has run out) is one the
+   * other record lacks.
+   *
+   * @param {FabricRecord} one A record.
+   * @param {FabricRecord} two Another.
+   * @throws {FabrivalRuntimeError} Thrown if the key sets differ, naming the
+   *   first key in key order which only one of the two has.
+   */
+  static #mustHaveSameKeys(one, two) {
+    const myKeys    = one.#properties.keys();
+    const theirKeys = two.#properties.keys();
+
+    for (;;) {
+      const mine   = myKeys.next();
+      const theirs = theirKeys.next();
+
+      if (mine.done && theirs.done) {
+        return;
+      } else if (mine.value !== theirs.value) {
+        const takeTheirs = mine.done
+          || (!theirs.done
+            && (StringUtil.compareStrings(theirs.value, mine.value) < 0));
+
+        throw FabrivalRuntimeError.cannotCompareKeySets(
+          /** @type {string} */ (takeTheirs ? theirs.value : mine.value));
+      }
+    }
+  }
 
   static {
     this._prot_register();

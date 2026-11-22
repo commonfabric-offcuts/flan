@@ -213,7 +213,12 @@ alike (see [nesting depth](#nesting-depth)).
   the comparison is called with at least that much of the stack free, as from
   a program's top level. Without the limit, such a call would reach the end of
   the stack at about 1,650 levels of records, 2,500 of arrays, or 2,850 of
-  instances.
+  instances. The intra-type comparisons (the functions `op ==`, `op !=`,
+  `op <`, `op <=`, `op >`, `op >=`, and `op <=>`, and the methods `op ==` and
+  `op <=>`) have the same limit, in the same count, and are recursive in
+  the same way. They go through the whole of both values, whatever they
+  find on the way, so for them a value nested deeper than the limit is an
+  error to compare with any value of its shape, itself included.
 * **Hashing values.** Hashing (`.hash()`) handles values of any depth,
   bounded only by memory: it keeps what it has still to visit in memory, not
   on the engine's call stack.

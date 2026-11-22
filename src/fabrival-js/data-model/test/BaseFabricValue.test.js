@@ -148,7 +148,7 @@ describe('BaseFabricValue', () => {
       .sort();
     expect(modelNames).toStrictEqual([
       '_model_get type', '_model_hash', '_model_op :<=>:', '_model_op :==:',
-      '_model_op =='
+      '_model_op <=>', '_model_op =='
     ]);
   });
 
@@ -197,48 +197,21 @@ describe('BaseFabricValue', () => {
       expect(a.equals(b)).toBe(expected);
       expect(a['_model_op =='](b)).toBe(
         expected ? FabricBoolean.TRUE : FabricBoolean.FALSE);
-      expect(a.equalsIntraType(b)).toBe(expected);
+      expect(a.compareIntraType(b) === 0).toBe(expected);
     }
   });
 
-  test('an array, a record, and an instance cannot be compared by `op ==`', () => {
-    const rows = [
-      ['[1, 2]', '[1, 2]', 'array'], ['[]', '[1]', 'array'],
-      ['[nan]', '[nan]', 'array'], ['[1, "x"]', '[1, 2]', 'array'],
-      ['{ a: 1 }', '{ a: 1 }', 'record'], ['{}', '{ a: 1 }', 'record'],
-      ['#T@1(1)', '#T@1(1)', 'instance'], ['#T@1(1)', '#U@2(1)', 'instance']
-    ];
-
-    for (const [one, two, type] of rows) {
-      const a       = parse(one);
-      const b       = parse(two);
-      const message = `Cannot compare values of type \`${type}\` within the type.`;
-
-      expect(() => a['_model_op =='](b)).toThrow(message);
-      expect(() => a['_model_op =='](a)).toThrow(message);
-      expect(() => a.equalsIntraType(b)).toThrow(FabrivalRuntimeError);
-      expect(() => a.equalsIntraType(b)).toThrow(message);
-    }
-
-    // The type check comes first.
-    expect(() => parse('[1]')['_model_op =='](int(1))).toThrow(
-      'Cannot compare values of different types: `array`, `int`.');
-    expect(() => int(1)['_model_op =='](parse('{}'))).toThrow(
-      'Cannot compare values of different types: `int`, `record`.');
-  });
-
-  test('a `hash` is equal by `op ==` as its payload is, given one algorithm tag', () => {
+  test('a `hash` is equal by `op ==` as its tag and payload are, with no error', () => {
     const one   = parse('#0x[sha256: 01 02]');
     const same  = parse('#0x[sha256: 01 02]');
     const other = parse('#0x[sha256: 01 03]');
     const fid   = parse('#0x[fid1: 01 02]');
 
-    expect(one.equalsIntraType(same)).toBe(true);
-    expect(one.equalsIntraType(other)).toBe(false);
-    expect(() => one.equalsIntraType(fid)).toThrow(
-      'Cannot compare hashes of different algorithms: `sha256`, `fid1`.');
-    expect(() => fid.equalsIntraType(one)).toThrow(
-      'Cannot compare hashes of different algorithms: `fid1`, `sha256`.');
+    expect(one.compareIntraType(same)).toBe(0);
+    expect(one.compareIntraType(other)).toBe(-1);
+    expect(one.compareIntraType(fid)).toBe(1);
+    expect(fid.compareIntraType(one)).toBe(-1);
+    expect(one['_model_op =='](fid)).toBe(FabricBoolean.FALSE);
     expect(one.equals(fid)).toBe(false);
   });
 
@@ -254,7 +227,7 @@ describe('BaseFabricValue', () => {
     expect(negative['_model_op =='](zero)).toBe(FabricBoolean.TRUE);
     expect(zero['_model_op =='](negative)).toBe(FabricBoolean.TRUE);
     expect(zero['_model_op =='](zero)).toBe(FabricBoolean.TRUE);
-    expect(nan.equalsIntraType(nan)).toBe(false);
+    expect(nan.compareIntraType(nan)).toBeNaN();
 
     // The other rule, for comparison.
     expect(nan.equals(nan)).toBe(true);
@@ -279,17 +252,17 @@ describe('BaseFabricValue', () => {
       const b = quant(two);
 
       expect(a.equals(b)).toBe(equal);
-      expect(a.equalsIntraType(b)).toBe(intra);
-      expect(b.equalsIntraType(a)).toBe(intra);
+      expect(a.compareIntraType(b) === 0).toBe(intra);
+      expect(b.compareIntraType(a) === 0).toBe(intra);
     }
 
     // One and the same value is compared like any two.
     const nan = quant('m: nan');
 
-    expect(nan.equalsIntraType(nan)).toBe(false);
+    expect(nan.compareIntraType(nan)).toBeNaN();
     expect(nan['_model_op =='](nan)).toBe(FabricBoolean.FALSE);
     expect(nan.equals(nan)).toBe(true);
-    expect(() => quant('m: 1.').equalsIntraType(new FabricFloat(1))).toThrow(
+    expect(() => quant('m: 1.').compareIntraType(new FabricFloat(1))).toThrow(
       'Cannot compare values of different types: `quant`, `float`.');
   });
 
@@ -297,19 +270,19 @@ describe('BaseFabricValue', () => {
     const quant = (text) => parse(`#quant[${text}]`);
 
     for (const [one, two] of [['m: 1.', 's: 1.'], ['m: nan', 's: nan'], ['m: 1', 's: 2']]) {
-      expect(() => quant(one).equalsIntraType(quant(two))).toThrow(
+      expect(() => quant(one).compareIntraType(quant(two))).toThrow(
         'Cannot compare quants of different units: `m`, `s`.');
-      expect(() => quant(two).equalsIntraType(quant(one))).toThrow(
+      expect(() => quant(two).compareIntraType(quant(one))).toThrow(
         'Cannot compare quants of different units: `s`, `m`.');
       expect(quant(one).equals(quant(two))).toBe(false);
     }
 
-    expect(() => quant('m: 1').equalsIntraType(quant('m: 1.'))).toThrow(
+    expect(() => quant('m: 1').compareIntraType(quant('m: 1.'))).toThrow(
       'Cannot compare values of different types: `int`, `float`.');
-    expect(() => quant('m: nan').equalsIntraType(quant('m: 1'))).toThrow(
+    expect(() => quant('m: nan').compareIntraType(quant('m: 1'))).toThrow(
       'Cannot compare values of different types: `float`, `int`.');
     // The unit is checked first.
-    expect(() => quant('m: 1').equalsIntraType(quant('s: 1.'))).toThrow(
+    expect(() => quant('m: 1').compareIntraType(quant('s: 1.'))).toThrow(
       'Cannot compare quants of different units: `m`, `s`.');
   });
 
@@ -321,9 +294,9 @@ describe('BaseFabricValue', () => {
     expect(() => int(1)['_model_op =='](str('x'))).toThrow(message);
     expect(() => int(1)['_model_op =='](str('x')))
       .toThrow(FabrivalRuntimeError);
-    expect(() => int(1).equalsIntraType(new FabricFloat(1))).toThrow(
+    expect(() => int(1).compareIntraType(new FabricFloat(1))).toThrow(
       'Cannot compare values of different types: `int`, `float`.');
-    expect(() => new FabricFloat(1).equalsIntraType(int(1))).toThrow(
+    expect(() => new FabricFloat(1).compareIntraType(int(1))).toThrow(
       'Cannot compare values of different types: `float`, `int`.');
     expect(() => int(1)['_model_op =='](/** @type {*} */ (1n))).toThrow(
       FabrivalArgumentError);
