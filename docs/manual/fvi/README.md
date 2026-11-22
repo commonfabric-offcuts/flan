@@ -245,11 +245,13 @@ newlines or at null characters, as the splitting variant specifies. A newline is
 `\n`, `\r`, or `\r\n`, each one newline; a null is the byte `0x00`.
 
 * `newline-separated` (the default) and `null-separated`: the strings are
-  what lie between the separators. An empty input is one empty string, `a\nb`
-  is two strings, and `a\nb\n` is three, the last empty. The strings are
-  processed as the input arrives.
+  what lie between the separators, which are not part of any string. An empty
+  input is one empty string, `a\nb` is two strings, and `a\nb\n` is three,
+  the last empty. The strings are processed as the input arrives.
 * `newline-terminated` and `null-terminated`: each string ends with its
-  terminator. An empty input is no strings at all, `a\nb\n` is two, and an
+  terminator and includes it, exactly as read: `x\ny\rz\r\n` is the three
+  strings `"x\n"`, `"y\r"`, and `"z\r\n"`. So the strings, one after another,
+  are the input. An empty input is no strings at all, `a\nb\n` is two, and an
   input that does not end with the terminator is an error, located at the end
   of the input: `Expected a newline at end of input.` (or `a null`). The
   strings are processed as the input arrives, so the error comes after the
@@ -266,8 +268,13 @@ $ printf 'a\nb\n' | fvi --read-format=string --write-format=compact
 ""
 
 $ printf 'a\nb\n' | fvi --read-format=string:newline-terminated --write-format=compact
-"a"
-"b"
+"a\n"
+"b\n"
+
+$ printf 'x\ny\rz\r\n' | fvi --read-format=string:newline-terminated --write-format=compact
+"x\n"
+"y\r"
+"z\r\n"
 ```
 
 <!-- examples: skip: reads the host's files -->

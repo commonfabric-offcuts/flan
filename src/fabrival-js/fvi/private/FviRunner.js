@@ -1020,12 +1020,13 @@ evaluated; 2 for a usage error.`;
    * Splits `string` input into its strings, per the separator variant, each
    * produced as soon as it is complete. With a `-separated` variant the
    * strings are what lie between separators, so an empty input is one empty
-   * string and a trailing separator ends a final empty one. With a
-   * `-terminated` variant each string ends with its terminator, an empty
-   * input is no strings at all, and an input not ending in the terminator
-   * is a syntax error at its end, thrown after the complete strings before
-   * it. A newline is `\n`, `\r`, or `\r\n`; a null is the character
-   * `U+0000`.
+   * string and a trailing separator ends a final empty one; the separators
+   * are not part of any string. With a `-terminated` variant each string
+   * ends with its terminator and includes it, exactly as read (so the
+   * strings, concatenated, are the input), an empty input is no strings at
+   * all, and an input not ending in the terminator is a syntax error at its
+   * end, thrown after the complete strings before it. A newline is `\n`,
+   * `\r`, or `\r\n`; a null is the character `U+0000`.
    *
    * @param {string|Iterator<string>} text The text, or its chunks.
    * @param {string} separator The separator variant, one of
@@ -1040,12 +1041,13 @@ evaluated; 2 for a usage error.`;
       ? [text][Symbol.iterator]()
       : text;
 
-    // Each piece the splitter yields ended at a separator, and is a string.
-    // What it returns is the text after the final separator (or the whole of
-    // a separator-free text): a string in its own right with a `-separated`
+    // Each piece the splitter yields ended at a separator, and is a string
+    // (which includes the separator, with a `-terminated` variant). What it
+    // returns is the text after the final separator (or the whole of a
+    // separator-free text): a string in its own right with a `-separated`
     // variant; with a `-terminated` one it must be empty, and is not a
     // string. The location is needed only for that variant's error.
-    const pieces   = FviRunner.#pieces(chunks, newline);
+    const pieces   = FviRunner.#pieces(chunks, newline, terminated);
     const location = { line: 1, column: 1 };
 
     for (;;) {
@@ -1067,7 +1069,9 @@ evaluated; 2 for a usage error.`;
       yield new FabricString(piece);
 
       if (terminated) {
-        FviRunner.#advance(location, piece, newline ? 'newline' : 'null');
+        // The piece holds its terminator, which the count takes as it does
+        // any other character of the piece.
+        FviRunner.#advance(location, piece, null);
       }
     }
   }
@@ -1081,14 +1085,20 @@ evaluated; 2 for a usage error.`;
    * and a piece that spans chunks is joined once, so the time taken is in
    * proportion to the length of the text, however long its pieces.
    *
+   * When the separators are kept, each piece yielded ends with the separator
+   * which ended it, as read. A piece ended by a `\r` which is the last
+   * character of its chunk is then not yielded until the next chunk (or the
+   * end of the text) says whether a `\n` completes the separator.
+   *
    * @param {Iterator<string>} chunks The chunks.
    * @param {boolean} newline Whether the separator is a newline (else a
    *   null).
+   * @param {boolean} keep Whether each piece yielded includes its separator.
    * @yields {string} Each piece which a separator ends.
    * @returns {Iterator<string, string>} The generator, whose
    *   return value is the piece after the last separator.
    */
-  static *#pieces(chunks, newline) {
+  static *#pieces(chunks, newline, keep) {
     // The text of the current piece, from the chunks searched so far, and
     // its length.
     let parts  = [];
@@ -1101,7 +1111,21 @@ evaluated; 2 for a usage error.`;
       const chunk = next.value;
       let   start = (afterCR && (chunk[0] === '\n')) ? 1 : 0;
 
-      afterCR = false;
+      if (afterCR && keep && (chunk.length !== 0)) {
+        // The piece held back for this chunk, now with its whole separator.
+        if (start === 1) {
+          parts.push('\n');
+          length++;
+        }
+
+        yield FviRunner.#joined(parts, length);
+        parts  = [];
+        length = 0;
+      }
+
+      if (chunk.length !== 0) {
+        afterCR = false;
+      }
 
       let nextNewline = FviRunner.#indexOf(chunk, newline ? '\n' : '\0', start);
       let nextReturn  = newline ? FviRunner.#indexOf(chunk, '\r', start) : Infinity;
@@ -1113,18 +1137,24 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        parts.push(chunk.slice(start, at));
-        yield FviRunner.#joined(parts, length + (at - start));
-        parts  = [];
-        length = 0;
-        start  = at + 1;
+        // Where the separator ends: past the `\n` of a `\r\n` in this chunk.
+        // A `\r` which ends the chunk may yet be the first of a pair.
+        const pair = (at === nextReturn) && (chunk[at + 1] === '\n');
+        const end  = at + (pair ? 2 : 1);
+        const held = (at === nextReturn) && !pair && (end === chunk.length);
 
-        if (at === nextReturn) {
-          if (start === chunk.length) {
-            afterCR = true;
-          } else if (chunk[start] === '\n') {
-            start++;
-          }
+        parts.push(chunk.slice(start, keep ? end : at));
+        length += (keep ? end : at) - start;
+        start   = end;
+
+        if (held) {
+          afterCR = true;
+        }
+
+        if (!(held && keep)) {
+          yield FviRunner.#joined(parts, length);
+          parts  = [];
+          length = 0;
         }
 
         // We search again for a kind of separator only once `start` has
@@ -1144,6 +1174,13 @@ evaluated; 2 for a usage error.`;
         FviRunner.#checkTextLength(length);
         parts.push(chunk.slice(start));
       }
+    }
+
+    if (afterCR && keep) {
+      // The text ended with the `\r` of the piece held back.
+      yield FviRunner.#joined(parts, length);
+
+      return '';
     }
 
     return FviRunner.#joined(parts, length);

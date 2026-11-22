@@ -448,15 +448,18 @@ describe('--read-format=string', () => {
     ${'newline-separated'}  | ${'a\r'}          | ${'"a"\n""\n'}
     ${'newline-separated'}  | ${'a\r\n\r\nb'}   | ${'"a"\n""\n"b"\n'}
     ${'newline-terminated'} | ${''}             | ${''}
-    ${'newline-terminated'} | ${'a\n'}          | ${'"a"\n'}
-    ${'newline-terminated'} | ${'a\nb\n'}       | ${'"a"\n"b"\n'}
-    ${'newline-terminated'} | ${'\n\n'}         | ${'""\n""\n'}
-    ${'newline-terminated'} | ${'a\r\nb\r'}     | ${'"a"\n"b"\n'}
+    ${'newline-terminated'} | ${'a\n'}          | ${'"a\\n"\n'}
+    ${'newline-terminated'} | ${'a\nb\n'}       | ${'"a\\n"\n"b\\n"\n'}
+    ${'newline-terminated'} | ${'\n\n'}         | ${'"\\n"\n"\\n"\n'}
+    ${'newline-terminated'} | ${'a\r\nb\r'}     | ${'"a\\r\\n"\n"b\\r"\n'}
+    ${'newline-terminated'} | ${'x\ny\rz\r\n'}  | ${'"x\\n"\n"y\\r"\n"z\\r\\n"\n'}
+    ${'newline-terminated'} | ${'\r\r\n\n\r'}   | ${'"\\r"\n"\\r\\n"\n"\\n"\n"\\r"\n'}
     ${'null-separated'}     | ${''}             | ${'""\n'}
     ${'null-separated'}     | ${'a\u0000b\n'}   | ${'"a"\n"b\\n"\n'}
     ${'null-separated'}     | ${'a\u0000'}      | ${'"a"\n""\n'}
-    ${'null-terminated'}    | ${'a\u0000b\u0000'} | ${'"a"\n"b"\n'}
-    ${'null-terminated'}    | ${'\u0000'}       | ${'""\n'}
+    ${'null-terminated'}    | ${'a\u0000b\u0000'} | ${'"a\\u{0}"\n"b\\u{0}"\n'}
+    ${'null-terminated'}    | ${'\u0000'}       | ${'"\\u{0}"\n'}
+    ${'null-terminated'}    | ${'a\r\n\u0000'}  | ${'"a\\r\\n\\u{0}"\n'}
   `('splits $text with `$variant`', ({ variant, text, stdout }) => {
     const files = { 'in.txt': text };
     const args  = [`--read-format=string:${variant}`, ...compact];
@@ -475,12 +478,13 @@ describe('--read-format=string', () => {
   test.each`
     variant                 | text            | stdout          | location
     ${'newline-terminated'} | ${'a'}          | ${''}           | ${'1:2'}
-    ${'newline-terminated'} | ${'a\nbc'}      | ${'"a"\n'}      | ${'2:3'}
-    ${'newline-terminated'} | ${'a\r\nb'}     | ${'"a"\n'}      | ${'2:2'}
-    ${'newline-terminated'} | ${'\n\nb'}      | ${'""\n""\n'}   | ${'3:2'}
-    ${'null-terminated'}    | ${'a\u0000b'}   | ${'"a"\n'}      | ${'1:4'}
+    ${'newline-terminated'} | ${'a\nbc'}      | ${'"a\\n"\n'}    | ${'2:3'}
+    ${'newline-terminated'} | ${'a\r\nb'}     | ${'"a\\r\\n"\n'} | ${'2:2'}
+    ${'newline-terminated'} | ${'a\rb'}       | ${'"a\\r"\n'}    | ${'2:2'}
+    ${'newline-terminated'} | ${'\n\nb'}      | ${'"\\n"\n"\\n"\n'} | ${'3:2'}
+    ${'null-terminated'}    | ${'a\u0000b'}   | ${'"a\\u{0}"\n'} | ${'1:4'}
     ${'null-terminated'}    | ${'a\nb'}       | ${''}           | ${'2:2'}
-    ${'null-terminated'}    | ${'a\n\u0000b'} | ${'"a\\n"\n'}   | ${'2:3'}
+    ${'null-terminated'}    | ${'a\n\u0000b'} | ${'"a\\n\\u{0}"\n'} | ${'2:3'}
   `('exits with status 1 for $text with `$variant`, after the complete strings', ({ variant, text, stdout, location }) => {
     const what = variant.startsWith('newline') ? 'a newline' : 'a null';
     const args = [`--read-format=string:${variant}`, ...compact];
