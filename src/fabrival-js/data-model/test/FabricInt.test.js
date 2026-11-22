@@ -27,6 +27,44 @@ describe('FabricInt', () => {
     });
   });
 
+  describe('the model method `op +`', () => {
+    test.each`
+    value
+    ${0n}
+    ${5n}
+    ${-5n}
+    ${1n << 64n}
+    `('is the value itself: $value', ({ value }) => {
+      const int = new FabricInt(value);
+
+      expect(int['_model_op +']()).toBe(int);
+    });
+
+    test('takes no arguments', () => {
+      expect(FabricInt.prototype['_model_op +'].length).toBe(0);
+    });
+  });
+
+  describe('the model method `op -`', () => {
+    test.each`
+    value            | expected
+    ${0n}            | ${0n}
+    ${5n}            | ${-5n}
+    ${-5n}           | ${5n}
+    ${1n << 64n}     | ${-(1n << 64n)}
+    ${-(1n << 64n)}  | ${1n << 64n}
+    `('is the negation: $value', ({ value, expected }) => {
+      const result = new FabricInt(value)['_model_op -']();
+
+      expect(result).toBeInstanceOf(FabricInt);
+      expect(result.value).toBe(expected);
+    });
+
+    test('takes no arguments', () => {
+      expect(FabricInt.prototype['_model_op -'].length).toBe(0);
+    });
+  });
+
   describe('the model method `op ~`', () => {
     test.each`
     value                | expected

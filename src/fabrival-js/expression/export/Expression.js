@@ -27,8 +27,8 @@ import { Environment } from '#x/Environment';
  * followed by a getter call (`.<name>`), a method call
  * (`.<name>(<arguments>)`), a bracket form (`[<key>]`), or a call
  * (`(<arguments>)`), where the key and each argument are expressions; or a
- * prefix operator (`!` or `~`) and the expression it applies to, its operand
- * (which is defined as a method call on the operand: `!a` is
+ * prefix operator (`!`, `~`, `+`, or `-`) and the expression it applies to,
+ * its operand (which is defined as a method call on the operand: `!a` is
  * `(a)."op !"()`); or a `void` wrangler, two or more of those with a `??`
  * between each and the next. An instance holds the first of those, the
  * grammar's `primary` (or, for a prefix operator, its operand), and
@@ -1180,7 +1180,9 @@ export class Expression {
      */
     static #PREFIX_OPERATORS = new Map([
       ['!', 'op !'],
-      ['~', 'op ~']
+      ['~', 'op ~'],
+      ['+', 'op +'],
+      ['-', 'op -']
     ]);
 
     /**

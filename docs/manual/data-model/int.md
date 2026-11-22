@@ -80,7 +80,11 @@ $ fvi <<<'-0b1010'
 
 ## Flan syntax
 
-An `int` literal in a program is FVAL1's, a single token.
+An `int` literal in a program is FVAL1's, a single token, its sign
+included: a `+` or `-` directly before the digits is part of the literal,
+and any other is a [prefix operator](../flan/README.md#prefix-operators).
+So in a program `+-1` is not a syntax error, but `+` applied to the literal
+`-1`.
 
 Because an `int` literal is a token, one followed by a getter call needs care:
 `1.type` is not a getter call on `1` but a single (invalid) number token, since
@@ -99,6 +103,12 @@ $ fvi --no-read '(1).type; (-42).type'
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@int`, an `int` has:
 
+* `+<value>` -- The method `op +`, which the
+  [prefix operator](../flan/README.md#prefix-operators) `+` calls: the
+  value itself.
+* `-<value>` -- The method `op -`, which the
+  [prefix operator](../flan/README.md#prefix-operators) `-` calls: the
+  negation of the value. `-0` is `0`.
 * `~<value>` -- The method `op ~`, which the
   [prefix operator](../flan/README.md#prefix-operators) `~` calls: the
   bitwise "not", or ones' complement, of the value. An `int` has no fixed
@@ -109,6 +119,10 @@ its `.type` is `@int`, an `int` has:
   `~-1` is `0`.
 
 ```
+$ fvi --no-read --write-format=compact 'const n = 5; [-n, +n, - -n, -(0), -(-0x10)]; (5)."op -"()'
+[-5,5,5,0,16]
+-5
+
 $ fvi --no-read --write-format=compact '[~5, ~-6, ~0, ~-1, ~0xff]; ~~18446744073709551616; (5)."op ~"()'
 [-6,5,-1,0,-256]
 18446744073709551616

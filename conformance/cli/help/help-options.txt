@@ -30,10 +30,6 @@ $ fvi -- it.type < value.fval
 #
 # After `--`, an argument is the expression even when it starts with `-`.
 #
-$ fvi -- --bogus < value.fval
+$ fvi -- -it < value.fval
+-1
 --
-stderr:
-fvi: program:1:1: Invalid number: `--bogus`.
-Try `fvi --help`.
---
-exit 2

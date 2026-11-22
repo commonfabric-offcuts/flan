@@ -1,0 +1,238 @@
+#
+# The prefix operators `+` and `-`: `+a` is `(a)."op +"()`, the value
+# itself of an `int` or a `float`, and `-a` is `(a)."op -"()`, its negation.
+# A sign directly before a number (a digit, a `.` and a digit, or the word
+# `infinity` or `nan`) is part of the number's token, as in FVAL1; any other
+# is an operator.
+#
+
+values.fval:
+[5, -5, 1.5, 0., -0., infinity, -infinity, nan, 18446744073709551616]
+--
+
+signs.fval:
++1
+-1
++1.5
+-.5
++infinity
+-infinity
+-0x10
++1_000
+--
+
+lines.flan:
+-(
+  1)
+[-
+  1, +
+  2]
+- 1
+-1
+- /* a comment with
+  a line break */ 3
+--
+
+#
+# Each operator over values of each type that has it.
+#
+
+$ fvi --write-format=compact '[-it[0], -it[1], +it[0], +it[1]]' < values.fval
+[-5,5,5,-5]
+--
+
+$ fvi --write-format=compact \
+  '[-it[2], +it[2], -it[3], -it[4], +it[3], +it[4]]' < values.fval
+[-1.5,1.5,-0.,0.,0.,-0.]
+--
+
+$ fvi --write-format=compact \
+  '[-it[5], -it[6], +it[5], +it[6], -it[7], +it[7]]' < values.fval
+[-infinity,infinity,infinity,-infinity,nan,nan]
+--
+
+$ fvi --write-format=compact '-it[8]; - -it[8]; +it[8]' < values.fval
+-18446744073709551616
+18446744073709551616
+18446744073709551616
+--
+
+$ fvi --no-read --write-format=compact \
+  '[- 0, - 1, - 1.5, - 0., - -0., - infinity, - -infinity, - nan]'
+[0,-1,-1.5,-0.,0.,-infinity,infinity,nan]
+--
+
+#
+# Each is the method call it is defined as, which may be written out.
+#
+
+$ fvi --write-format=compact \
+  '[-it[0], it[0]."op -"(), +it[0], it[0]."op +"()]' < values.fval
+[-5,-5,5,5]
+--
+
+$ fvi --no-read --write-format=compact \
+  '[(1.5)."op -"(), (1.5)."op +"(), (0.)."op -"(), 5 ."op -"()]'
+[-1.5,1.5,-0.,-5]
+--
+
+$ fvi --no-read --write-format=compact \
+  'nan."op -"() :==: nan; (- nan).hash(@fid1) == nan.hash(@fid1)'
+true
+true
+--
+
+#
+# A sign directly before a number is part of the number's token, so the
+# literal is a value, written canonically.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[+1, -1, +0, -0, +1.5, -1.5, +.5, -.5, +1e3, -1e-3, +0x10, -0b11, +1_000]'
+[1,-1,0,0,1.5,-1.5,0.5,-0.5,1000.,-0.001,16,-3,1000]
+--
+
+$ fvi --no-read --write-format=compact '[+0., -0., +infinity, -infinity]'
+[0.,-0.,infinity,-infinity]
+--
+
+$ fvi --no-read --write-format=compact \
+  '#quant[m: -1]; #quant[m: +1.5]; #quant[m: -infinity]; #quant[m: +infinity]'
+#quant[m:-1]
+#quant[m:1.5]
+#quant[m:-infinity]
+#quant[m:infinity]
+--
+
+#
+# Any other sign is an operator, applied to the operand after it: a number
+# literal (which may have a sign of its own), a parenthesized expression, a
+# variable, or another operator's form.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[- 1, + 1, -(1), +(1), --1, - -1, -+1, +-1, ++1, ---1, - - 1]'
+[-1,1,-1,1,1,1,-1,-1,1,-1,1]
+--
+
+$ fvi --no-read --write-format=compact '[-~5, ~-5, ~ -5, -(~5)]; !(-1 == 1)'
+[6,4,4,6]
+true
+--
+
+$ fvi --write-format=compact '-it[0]; -(it[0]); - it[0]; -it.length' \
+  < values.fval
+-5
+-5
+-5
+-9
+--
+
+#
+# Where the two differ: what follows a literal applies to the literal, sign
+# and all, while an operator applies after what follows its operand.
+#
+
+$ fvi --no-read --write-format=compact \
+  '-1 .type; (-1).type; -1.5 .type; [-1][0]; -[1, 2].length; -(1).type.string.length'
+@int
+@int
+@float
+-1
+-2
+-3
+--
+
+#
+# An operator binds tighter than every binary operator.
+#
+
+$ fvi --no-read --write-format=compact \
+  '-1 == - 1; - 1 :<: 0; 2 <- 1; 2 <-1; -2 :==: -(2); (- 1) ?? 2; -1 ?? 2'
+true
+true
+false
+false
+true
+-1
+-1
+--
+
+$ fvi --no-read --write-format=compact 'iota().name ?? -5; -(iota().name ?? 5)'
+-5
+-5
+--
+
+#
+# A prefix operator's form is an expression like any other, wherever an
+# expression is.
+#
+
+$ fvi --write-format=compact \
+  '[-it[0], +it[0]]; { a: -it[0], b: +it[2] }; [void * +it[0]]; #T@1(-it[0])' \
+  < values.fval
+[-5,5]
+{a:-5,b:1.5}
+[void*5]
+#T@1(-5)
+--
+
+$ fvi --write-format=compact \
+  '[void * -it[1]]; [10, 20][- -1]; #T@1 [-it[0]]; [...[-it[0]]]' \
+  < values.fval
+[void*5]
+20
+#T@1[-5]
+[-5]
+--
+
+$ fvi --no-read --write-format=compact 'const n = -5; [n, -n, +n]'
+[-5,5,-5]
+--
+
+#
+# In a statement list, an operator's operand is on its line, unless inside a
+# delimiter; a line which begins with an operator begins a statement.
+#
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+-1
+[-1,2]
+-1
+-1
+-3
+--
+
+#
+# The data formats: a sign is part of a number in FVAL1 wherever it is, and
+# no writer writes a `+`.
+#
+
+$ fvi --write-format=compact < signs.fval
+1
+-1
+1.5
+-0.5
+infinity
+-infinity
+-16
+1000
+--
+
+$ fvi --write-format=compact --read-value=+1 --read-value=-1 \
+  --read-value=+1.5 --read-value=-infinity
+1
+-1
+1.5
+-infinity
+--
+
+$ fvi --write-format=json --read-value=+1.5 --read-value=-1.5
+1.5
+-1.5
+--
+
+$ fvi --read-format=json --read-value=-1 --read-value=-1.5
+-1.
+-1.5
+--

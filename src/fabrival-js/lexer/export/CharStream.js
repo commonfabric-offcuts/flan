@@ -772,9 +772,11 @@ export class CharStream {
    * and the longest literal {@link #startsWith} accepts and match {@link
    * #match} may make. Two characters are all the tokenizers and the parser need
    * for the punctuation and comment starts; the longest literal checked is
-   * the six-character `base64` marker; the limit leaves some slack.
+   * the six-character `base64` marker; and the farthest look is Flan's, ten
+   * characters, for a sign directly before the word `infinity` (the sign, the
+   * word, and the character after it).
    */
-  static MAX_LOOKAHEAD = 8;
+  static MAX_LOOKAHEAD = 10;
 
   /**
    * Validates read options, filling in the defaults. The one option is

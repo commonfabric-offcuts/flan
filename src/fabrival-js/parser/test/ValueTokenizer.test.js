@@ -76,6 +76,16 @@ describe('ValueTokenizer', () => {
     expect(tokensOf('.')[0].kind).toBe('punctuation');
   });
 
+  test('begins a number token with every sign, as FVAL has no sign punctuation', () => {
+    expect(summarize(tokensOf('-x + 1 -(1) --1 -'))).toStrictEqual([
+      'number:-x@1:1', 'number:+@1:4', 'number:1@1:6', 'number:-@1:8',
+      'punctuation:(@1:9', 'number:1@1:10', 'punctuation:)@1:11',
+      'number:--1@1:13', 'number:-@1:17', 'end:@1:18'
+    ]);
+    expect(tokensOf('-x')[0].value).toBe(null);
+    expect(tokensOf('+1')[0].value).toBe(1n);
+  });
+
   test('decodes strings and keeps their source text', () => {
     const [token] = tokensOf('"a\\nb\\u{41}"');
 

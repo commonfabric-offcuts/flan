@@ -41,6 +41,38 @@ describe('the prefix operators', () => {
     ${'~0x10'}             | ${-17n}
     ${'~18446744073709551616'} | ${-18446744073709551617n}
     ${'!(~1 == -2)'}       | ${false}
+    ${'-n'}                | ${-5n}
+    ${'+n'}                | ${5n}
+    ${'- n'}               | ${-5n}
+    ${'-/* c */n'}         | ${-5n}
+    ${'-\n n'}             | ${-5n}
+    ${'- 1'}               | ${-1n}
+    ${'+ 1'}               | ${1n}
+    ${'-(1)'}              | ${-1n}
+    ${'--1'}               | ${1n}
+    ${'- -1'}              | ${1n}
+    ${'-+1'}               | ${-1n}
+    ${'+-1'}               | ${-1n}
+    ${'++1'}               | ${1n}
+    ${'- 0'}               | ${0n}
+    ${'-~n'}               | ${6n}
+    ${'~-n'}               | ${4n}
+    ${'-(-0x10)'}          | ${16n}
+    ${'-18446744073709551616'} | ${-18446744073709551616n}
+    ${'- 18446744073709551616'} | ${-18446744073709551616n}
+    ${'- 1.5'}             | ${-1.5}
+    ${'+ 1.5'}             | ${1.5}
+    ${'- .5'}              | ${-0.5}
+    ${'- 1e3'}             | ${-1000}
+    ${'- 0.'}              | ${-0}
+    ${'- -0.'}             | ${0}
+    ${'+ -0.'}             | ${-0}
+    ${'- infinity'}        | ${-Infinity}
+    ${'- -infinity'}       | ${Infinity}
+    ${'+ -infinity'}       | ${-Infinity}
+    ${'- nan'}             | ${NaN}
+    ${'+ nan'}             | ${NaN}
+    ${'-1 ?? 2'}           | ${-1n}
   `('evaluates $source to $expected', ({ source, expected }) => {
     expect(run(source)?.value).toBe(expected);
   });
@@ -49,6 +81,35 @@ describe('the prefix operators', () => {
     expect(run('!t')).toBe(run('t."op !"()'));
     expect(run('~n')?.value).toBe(run('n."op ~"()')?.value);
     expect(run('~(5)')?.value).toBe(run('(5)."op ~"()')?.value);
+    expect(run('-n')?.value).toBe(run('n."op -"()')?.value);
+    expect(run('+n')?.value).toBe(run('n."op +"()')?.value);
+    expect(run('- 1.5')?.value).toBe(run('(1.5)."op -"()')?.value);
+    expect(run('+ 1.5')?.value).toBe(run('(1.5)."op +"()')?.value);
+  });
+
+  test('take a sign directly before a number as part of the number', () => {
+    const value = (source) => run(source)?.value;
+
+    expect(value('[-1, +1, -1.5, +1.5, -.5, +.5, -1e3, +1e+3] :==: '
+      + '[(-1), 1, (-1.5), 1.5, (-0.5), 0.5, (-1000.), 1000.]')).toBe(true);
+    expect(value('[-0x10, +0b11, -1_000] :==: [(-16), 3, (-1000)]'))
+      .toBe(true);
+    expect(value('[-0., +0., -infinity, +infinity] :==: '
+      + '[(-0.), 0., (-infinity), infinity]')).toBe(true);
+
+    // So what follows applies to the literal, sign and all.
+    expect(value('-1 .type.string')).toBe('int');
+    expect(value('-1.5 .type.string')).toBe('float');
+    expect(value('[-1][0]')).toBe(-1n);
+  });
+
+  test('apply to what follows the operand, where the sign is no part of a number', () => {
+    expect(() => run('- 1 .type'))
+      .toThrow('In method call `- 1 .type`: Cannot call `."op -"()` on a value of type `symbol`.');
+    expect(() => run('-n.type'))
+      .toThrow('In method call `-n.type`: Cannot call `."op -"()` on a value of type `symbol`.');
+    expect(run('-[1, 2].length')?.value).toBe(-2n);
+    expect(run('-(1).type.string.length')?.value).toBe(-3n);
   });
 
   test('refer to no variable of their own', () => {
@@ -87,6 +148,13 @@ describe('the prefix operators', () => {
     expect(value('[10, 20][~-2]')).toBe(20n);
     expect(value('{ ((!t).type.string): 8 }["boolean"]')).toBe(8n);
     expect(value('#ident("op ==")(~n, -6)')).toBe(true);
+    expect(value('[-n, +n][0]')).toBe(-5n);
+    expect(value('{ a: -n, b: +n }["b"]')).toBe(5n);
+    expect(value('[void * +n].length')).toBe(5n);
+    expect(value('[void * -(-2)].length')).toBe(2n);
+    expect(value('[10, 20][-(-1)]')).toBe(20n);
+    expect(value('n <- 1')).toBe(false);
+    expect(value('-n == -5')).toBe(true);
   });
 
   test('are expressions of a statement list, on one line or in delimiters', () => {
@@ -95,6 +163,8 @@ describe('the prefix operators', () => {
     expect(runProgram('true\n!false\n~1')).toStrictEqual([true, true, -2n]);
     expect(runProgram('!(\ntrue)\n[~\n1][0]')).toStrictEqual([false, -2n]);
     expect(runProgram('! /* a\n */ true')).toStrictEqual([false]);
+    expect(runProgram('const x = -5; -x; +x')).toStrictEqual([5n, -5n]);
+    expect(runProgram('-1\n- 1\n[-\n1][0]')).toStrictEqual([-1n, -1n, -1n]);
   });
 
   test.each`
@@ -120,6 +190,34 @@ describe('the prefix operators', () => {
     ${'~= 1'}       | ${'1:2: Unexpected token `=`; expected an expression.'}
     ${'[1 !]'}      | ${'1:4: Unexpected token `!`; expected `,` or `]`.'}
     ${'{ !t: 1 }'}  | ${'1:3: Unexpected token `!`; expected a record key.'}
+    ${'-'}          | ${'1:2: Expected an expression.'}
+    ${'+'}          | ${'1:2: Expected an expression.'}
+    ${'--'}         | ${'1:3: Expected an expression.'}
+    ${'-)'}         | ${'1:2: Unmatched `)`.'}
+    ${'(-)'}        | ${'1:3: Unexpected token `)`; expected an expression.'}
+    ${'x(+)'}       | ${'1:4: Unexpected token `)`; expected an expression.'}
+    ${'- ?? 1'}     | ${'1:3: Unexpected token `??`; expected an expression.'}
+    ${'-n ?? 1'}    | ${'1:4: Cannot mix `-` with `??` without parentheses.'}
+    ${'+n ?? 1'}    | ${'1:4: Cannot mix `+` with `??` without parentheses.'}
+    ${'- 1 ?? 1'}   | ${'1:5: Cannot mix `-` with `??` without parentheses.'}
+    ${'n ?? -n ?? 1'} | ${'1:9: Cannot mix `-` with `??` without parentheses.'}
+    ${'-void'}      | ${'1:2: Unexpected word: `void`.'}
+    ${'-= 1'}       | ${'1:2: Unexpected token `=`; expected an expression.'}
+    ${'n - 1'}      | ${'1:3: Unexpected token `-` after the expression.'}
+    ${'n + 1'}      | ${'1:3: Unexpected token `+` after the expression.'}
+    ${'n -1'}       | ${'1:3: Unexpected token `-1` after the expression.'}
+    ${'n +1'}       | ${'1:3: Unexpected token `+1` after the expression.'}
+    ${'n-1'}        | ${'1:2: Unexpected token `-1` after the expression.'}
+    ${'1 -1'}       | ${'1:3: Unexpected token `-1` after the expression.'}
+    ${'1 -'}        | ${'1:3: Unexpected token `-` after the expression.'}
+    ${'1+1'}        | ${'1:1: Invalid number: `1+1`.'}
+    ${'-1.type'}    | ${'1:1: Invalid number: `-1.type`.'}
+    ${'-nan'}       | ${'1:1: Invalid number: `-nan`.'}
+    ${'+nan'}       | ${'1:1: Invalid number: `+nan`.'}
+    ${'[1 -1]'}     | ${'1:4: Unexpected token `-1`; expected `,` or `]`.'}
+    ${'[1 +]'}      | ${'1:4: Unexpected token `+`; expected `,` or `]`.'}
+    ${'{ -a: 1 }'}  | ${'1:3: Unexpected token `-`; expected a record key.'}
+    ${'{ -1: 1 }'}  | ${'1:3: Invalid record key: `-1`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => Expression.parse(source)).toThrow(message);
   });
@@ -129,6 +227,8 @@ describe('the prefix operators', () => {
     ${'!\ntrue'}    | ${'1:2: Expected an expression.'}
     ${'~ // c\n1'}  | ${'1:7: Expected an expression.'}
     ${'const x = !\ntrue'} | ${'1:12: Expected an expression.'}
+    ${'-\n1'}       | ${'1:2: Expected an expression.'}
+    ${'+ // c\n1'}  | ${'1:7: Expected an expression.'}
   `('end at a line break in a list, like any expression: $source', ({ source, message }) => {
     expect(() => Program.parse(source)).toThrow(message);
   });
@@ -144,6 +244,19 @@ describe('the prefix operators', () => {
     ${'(~iota().name) ?? 1'}   | ${'In method call `~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
     ${'![1][5]'}               | ${'In bracket form `[5]`: Index 5 out of range (length 1).'}
     ${'t."op !"(1)'}           | ${'In method call `."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
+    ${'-t'}                    | ${'In method call `-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
+    ${'+t'}                    | ${'In method call `+t`: Cannot call `."op +"()` on a value of type `boolean`.'}
+    ${'-"a"'}                  | ${'In method call `-"a"`: Cannot call `."op -"()` on a value of type `string`.'}
+    ${'+@a'}                   | ${'In method call `+@a`: Cannot call `."op +"()` on a value of type `symbol`.'}
+    ${'-null'}                 | ${'In method call `-null`: Cannot call `."op -"()` on a value of type `null`.'}
+    ${'- [1]'}                 | ${'In method call `- [1]`: Cannot call `."op -"()` on a value of type `array`.'}
+    ${'-#quant[m: 1]'}         | ${'In method call `-#quant[m: 1]`: Cannot call `."op -"()` on a value of type `quant`.'}
+    ${'+#quant[m: 1.5]'}       | ${'In method call `+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of type `quant`.'}
+    ${'-stdout'}               | ${'In method call `-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
+    ${'!-n'}                   | ${'In method call `!-n`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'-!t'}                   | ${'In method call `-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
+    ${'(-iota().name) ?? 1'}   | ${'In method call `-iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
+    ${'n."op -"(1)'}           | ${'In method call `."op -"(1)`: Method `."op -"()` takes 0 arguments; got 1.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(message);
   });

@@ -55,6 +55,23 @@ export class FabricInt extends BaseFabricValue {
   }
 
   /**
+   * @returns {FabricInt} The model method `op +`, which the prefix operator
+   * `+` calls: this value itself.
+   */
+  ['_model_op +']() {
+    return this;
+  }
+
+  /**
+   * @returns {FabricInt} The model method `op -`, which the prefix operator
+   * `-` calls: the negation of this value. Its magnitude is this value's, so
+   * it is within `MAX_BITS` as this value is.
+   */
+  ['_model_op -']() {
+    return new FabricInt(-this.#value);
+  }
+
+  /**
    * @returns {FabricInt} The model method `op ~`, which the prefix operator
    * `~` calls: the bitwise "not" (ones' complement) of this value, read as
    * an unbounded two's complement, which is `-n - 1` for the value `n`.

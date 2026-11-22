@@ -325,14 +325,6 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read 'a <- b'
---
-stderr:
-fvi: program:1:4: Invalid number: `-`.
-Try `fvi --help`.
---
-exit 2
-
 $ fvi --no-read '1 <=>: 2'
 --
 stderr:

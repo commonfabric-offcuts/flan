@@ -93,9 +93,11 @@ describe('CharStream', () => {
   });
 
   test('bounds lookahead', () => {
-    const stream = new CharStream('abcdefghijkl');
+    const text   = 'abcdefghijkl';
+    const stream = new CharStream(text);
 
-    expect(stream.peek(CharStream.MAX_LOOKAHEAD - 1)).toBe('h');
+    expect(stream.peek(CharStream.MAX_LOOKAHEAD - 1))
+      .toBe(text[CharStream.MAX_LOOKAHEAD - 1]);
     expect(() => stream.peek(CharStream.MAX_LOOKAHEAD))
       .toThrow(FabrivalArgumentError);
     expect(() => stream.peek(-1)).toThrow(FabrivalArgumentError);

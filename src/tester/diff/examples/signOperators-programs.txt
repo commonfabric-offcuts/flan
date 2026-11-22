@@ -1,0 +1,29 @@
+#
+# Programs for checking the change that adds the prefix operators `+` and
+# `-`, defined as calls of the methods `op +` and `op -` (on an `int` and a
+# `float`), and a sign directly before a number staying part of the number's
+# token. The expected differences are in `signOperators.txt` beside this
+# file. The first two are controls (the second has signed literals, which
+# both builds read alike); then three programs which succeed on every value;
+# then three which apply an operator to the value read, which succeed on a
+# value of the operator's types and are a runtime error on any other; and
+# last a prefix operator's form before a `??`.
+#
+
+[it.type, iota().sequence]
+
+[-1, +1, -.5, +1.5e3, -infinity, +infinity, -0x10, it.type]
+
+-it.type.string.length
+
+[- 1, --1, +-1, - .5, - infinity, - nan]
+
+it.type.string.length <- 1
+
+-it
+
++it
+
+[-it, it.type]
+
+-it ?? 1

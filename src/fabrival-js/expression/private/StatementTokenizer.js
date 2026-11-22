@@ -4,6 +4,8 @@ import { ValueTokenizer } from '@this/parser';
 
 import { LineEndTokenizer } from '#p/LineEndTokenizer';
 
+/** @typedef {import('@this/lexer').Token} Token */
+
 /**
  * Tokenizer for a program's statement list, whose expressions a line break can
  * end: the ordinary tokenizer ({@link ValueTokenizer}), with a **line mode**
@@ -22,7 +24,10 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * `LangValueParser` reads, and {@link #endAtLineBreaks} after anything else).
  * Outside line mode it reads exactly as the ordinary tokenizer does, except
  * that its punctuation includes Flan's `...`, `??`, `=`, the comparison
- * operators, and the prefix operators ({@link #PUNCTUATION_SET}).
+ * operators, and the prefix operators ({@link #PUNCTUATION_SET}), and that a
+ * sign (`+` or `-`) not directly before a number is a prefix operator's token
+ * ({@link #_impl_next}), where the ordinary tokenizer reads every sign as the
+ * start of a number token.
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**
@@ -75,6 +80,31 @@ export class StatementTokenizer extends ValueTokenizer {
     }
   }
 
+  /**
+   * Reads a sign (`+` or `-`) not directly before a number as a prefix
+   * operator's token, and any other token as the ordinary tokenizer does.
+   * A sign is directly before a number when a digit follows it, or a `.` and
+   * a digit, or the word `infinity` or `nan` (with no word character after
+   * it), and it is then the start of the number's token, as in FVAL.
+   *
+   * A sign's token skips the ordinary tokenizer's note of a tag's place,
+   * as an `end` token does: in Flan, a sign in a tag's place (after `#`, or
+   * as a record key) is a syntax error at the sign, so no token after it is
+   * read.
+   *
+   * @override
+   */
+  _impl_next() {
+    const stream = this._prot_stream;
+
+    if (StatementTokenizer.#isBareSign(stream)) {
+      return /** @type {Token} */ (
+        this._prot_punctuation(StatementTokenizer.PUNCTUATION_SET));
+    }
+
+    return super._impl_next();
+  }
+
   /** @override */
   _impl_skipLeading() {
     if (!this.#lineMode) {
@@ -109,15 +139,16 @@ export class StatementTokenizer extends ValueTokenizer {
    * which begins a spread entry; `??`, the operator of a `void` wrangler;
    * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
    * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); `=`, which
-   * follows the name in a `const` declaration; and the prefix operators, `!`
-   * and `~`. A longer token is tried before one it begins with (a `...`
-   * before a `.`, a comparison operator before a `:`, `==` before `=`, `!=`
-   * before `!`, `<=>` before `<=` before `<`, `>=` before `>`), so that it
-   * is one token. Otherwise the order of the operators among themselves does
-   * not matter. Flan's own tokens which begin
-   * with an FVAL token are tried just before that token, and so after the
-   * tokens that come before that one, which are the ones most often read
-   * (the delimiters and the comma); the rest are tried after all of FVAL's.
+   * follows the name in a `const` declaration; and the prefix operators, `!`,
+   * `~`, `+`, and `-` (a sign directly before a number being part of the
+   * number's token instead). A longer token is tried before one it begins
+   * with (a `...` before a `.`, a comparison operator before a `:`, `==`
+   * before `=`, `!=` before `!`, `<=>` before `<=` before `<`, `>=` before
+   * `>`), so that it is one token. Otherwise the order of the operators
+   * among themselves does not matter. Flan's own tokens which begin with an
+   * FVAL token are tried just before that token, and so after the tokens
+   * that come before that one, which are the ones most often read (the
+   * delimiters and the comma); the rest are tried after all of FVAL's.
    */
   static PUNCTUATION_SET = new PunctuationSet(
     ValueTokenizer.PUNCTUATION.flatMap((text) => {
@@ -125,7 +156,8 @@ export class StatementTokenizer extends ValueTokenizer {
 
       return [...longer, text];
     }).concat(
-      ['??', '==', '!=', '=', '<=>', '<=', '>=', '<', '>', '!', '~']));
+      ['??', '==', '!=', '=', '<=>', '<=', '>=', '<', '>', '!', '~', '+',
+        '-']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to
@@ -141,6 +173,66 @@ export class StatementTokenizer extends ValueTokenizer {
    * which might start its end.
    */
   static #NOT_STAR_RUN_REGEX = /[^*]*/y;
+
+  /** @type {RegExp} Matcher for a word character. */
+  static #WORD_CHAR_REGEX = /^[0-9A-Za-z_]$/;
+
+  /**
+   * Indicates whether the stream is at a sign not directly before a number:
+   * a `+` or `-` which neither a digit follows, nor a `.` and a digit, nor
+   * the word `infinity` or `nan` with no word character after it.
+   *
+   * @param {CharStream} stream The stream.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isBareSign(stream) {
+    const c = stream.peek();
+
+    if ((c !== '+') && (c !== '-')) {
+      return false;
+    }
+
+    const next = stream.peek(1);
+
+    switch (next) {
+      case '.': return !StatementTokenizer.#isDigit(stream.peek(2));
+      case 'i': return !StatementTokenizer.#isWordAt(stream, 1, 'infinity');
+      case 'n': return !StatementTokenizer.#isWordAt(stream, 1, 'nan');
+      default:  return !StatementTokenizer.#isDigit(next);
+    }
+  }
+
+  /**
+   * Indicates whether a character is an ASCII digit.
+   *
+   * @param {string} c The character, or `''`.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isDigit(c) {
+    return (c >= '0') && (c <= '9');
+  }
+
+  /**
+   * Indicates whether a given word is at a given offset past the stream's
+   * position, with no word character (an ASCII letter or digit, or `_`)
+   * directly after it.
+   *
+   * @param {CharStream} stream The stream.
+   * @param {number} offset The offset.
+   * @param {string} word The word, which with the offset and the character
+   *   after it is within the stream's lookahead.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isWordAt(stream, offset, word) {
+    for (let i = 0; i < word.length; i++) {
+      if (stream.peek(offset + i) !== word[i]) {
+        return false;
+      }
+    }
+
+    return !StatementTokenizer.#WORD_CHAR_REGEX.test(
+      stream.peek(offset + word.length));
+  }
 
   /**
    * Skips whitespace and comments at the stream's current position, as

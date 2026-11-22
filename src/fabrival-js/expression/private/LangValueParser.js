@@ -353,7 +353,8 @@ export class LangValueParser extends BaseValueParser {
    * expression: those which open a value or a parenthesized expression, and
    * the prefix operators.
    */
-  static #EXPRESSION_OPENERS = Object.freeze(['(', '[', '{', '#', '!', '~']);
+  static #EXPRESSION_OPENERS =
+    Object.freeze(['(', '[', '{', '#', '!', '~', '+', '-']);
 
   /**
    * Indicates whether a token, at the start of a value position, begins an

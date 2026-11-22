@@ -113,10 +113,13 @@ chapter specifies them. The additions:
   ten more say whether two values are equal and how they are ordered, as the
   [comparison operators](#comparison-operators) section describes:
   `it.length :>: 3`. In FVAL1, none is a token.
-* **Prefix operators.** `!a` is the logical "not" of a `boolean`, and `~a`
-  the bitwise "not" of an `int`, each a method call on the expression after
-  it, as the [prefix operators](#prefix-operators) section describes:
-  `!(it.length :>: 3)`. In FVAL1, neither is a token.
+* **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
+  bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
+  itself of an `int` or a `float`, each a method call on the expression
+  after it, as the [prefix operators](#prefix-operators) section describes:
+  `!(it.length :>: 3)`, `-it[0]`. A sign directly before a number is part
+  of the number, as in FVAL1. In FVAL1, `!` and `~` are not tokens, and a
+  sign is part of a number token wherever it is.
 * **Statement lists.** Several statements, one per line or separated by
   `;`, are evaluated in order: `it.type; it.length`. A statement is an
   expression, which yields its own result, or a declaration. In a list, a
@@ -346,9 +349,10 @@ the other thirteen likewise, with its own name.
 
 A [prefix operator](#prefix-operators) is defined by a transformation too, as
 a call of a method of its operand, with no arguments: `!a` is defined as
-`(a)."op !"()`, and `~a` as `(a)."op ~"()`.
+`(a)."op !"()`, `~a` as `(a)."op ~"()`, `+a` as `(a)."op +"()`, and `-a` as
+`(a)."op -"()`.
 
-The bracket form, the call, and the two prefix operators are the
+The bracket form, the call, and the four prefix operators are the
 **operator forms**: the forms whose method is named for the form's
 operator, where a getter call's and a method call's is named by the name
 written after the `.`. The method of an
@@ -666,7 +670,7 @@ argument list follows a function.
 
 ### Prefix operators
 
-There are two **prefix operators**, each written before an expression, its
+There are four **prefix operators**, each written before an expression, its
 **operand**, and each defined as a call, with no arguments, of a method of
 the operand named `op`, one space, and the operator (see
 [core syntax and transformations](#core-syntax-and-transformations)):
@@ -675,9 +679,16 @@ the operand named `op`, one space, and the operator (see
   (see [`boolean`](../data-model/boolean.md#methods)).
 * `~a` is defined as `(a)."op ~"()`. On an `int`, it is the bitwise "not",
   the ones' complement (see [`int`](../data-model/int.md#methods)).
+* `+a` is defined as `(a)."op +"()`. On an `int` or a `float`, it is the
+  value itself (see [`int`](../data-model/int.md#methods) and
+  [`float`](../data-model/float.md#methods)).
+* `-a` is defined as `(a)."op -"()`. On an `int` or a `float`, it is the
+  negation (see [`int`](../data-model/int.md#methods) and
+  [`float`](../data-model/float.md#methods)).
 
-No other type has either method, so `!1` and `~true` are runtime errors, of
-a method call of a method the receiver's type does not have.
+No other type has any of these methods, so `!1`, `~true`, and `-"a"` are
+runtime errors, of a method call of a method the receiver's type does not
+have.
 
 * The operand is what a binary operator takes as an operand: a variable, a
   literal, or a parenthesized expression, with the getter calls, method
@@ -700,15 +711,28 @@ a method call of a method the receiver's type does not have.
   written `!(a ?? b)`, or, for the other meaning, `(!a) ?? b`. After a `??`
   the form stands as it is: `a ?? !b`.
 * Prefix operators may be repeated and mixed, each applying to the operand
-  after it: `!!a` is `!(!a)`, and `!~a` is `!(~a)`.
+  after it: `!!a` is `!(!a)`, `!~a` is `!(~a)`, and `-~a` is `-(~a)`.
 * Each operator is one token, and whitespace and comments may stand between
   it and its operand: `! a` is `!a`. `!=` is one token, a comparison
   operator, so a `!` directly followed by `=` is never a prefix operator:
   `a !=b` is `a != b`, and `! = b` is a syntax error. A prefix operator
-  stands only before an operand: `a!` and `a ~ b` are syntax errors.
-* A number literal's sign is part of the literal (see
-  [`int`](../data-model/int.md#fval1-syntax)), so `~-1` and `~ -1` are each
-  `~` applied to the `int` `-1`.
+  stands only before an operand: `a!` and `a ~ b` are syntax errors, and so
+  are `a - b` and `a + b`, there being no binary `-` or `+`, and `a -1`,
+  which is the operand `a` and then the number `-1`.
+* A `+` or `-` directly before a number (before a digit, a `.` and a digit,
+  or the word `infinity` or `nan`) is the number's sign, part of its token
+  as in FVAL1, and any other `+` or `-` is a prefix operator. So `-1`,
+  `+1.5`, `-.5`, and `-infinity` are literals (`+1` is the `int` `1`), and
+  `-nan` is an invalid number, as in FVAL1 (see
+  [`int`](../data-model/int.md#fval1-syntax) and
+  [`float`](../data-model/float.md#fval1-syntax)). The `-` of `- 1`, `-x`,
+  and `-(1)` is the operator, and so is the first `-` of `--1` and of
+  `- -1`, applied to the literal `-1`, as `~` is in `~-1`. The sign and the
+  operator make the same value (`- 1` is `-1`), but differ in what follows
+  them: in `-1 .type`, the getter call applies to the literal `-1`, and is
+  `@int`, while in `-x.type` the operator applies to `x.type`, a `symbol`,
+  which has no `op -`. (`-1.type` is one token, an invalid number, as
+  `1.type` is.)
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces no value](#no-value) is a runtime error, the one
@@ -719,6 +743,16 @@ $ fvi --no-read --write-format=compact '!true; !false; [~0, ~5, ~-1, ~~5]'
 false
 true
 [-1,-6,0,5]
+
+$ fvi --no-read --write-format=compact '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
+[-1,-1,1,1,-1,2,-0.5,-0.,-infinity,infinity]
+
+$ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1 .type'
+[-5,5,5,-5]
+@int
+
+$ fvi '-it.type' <<<'5'
+fvi: stdin: In method call `-it.type`: Cannot call `."op -"()` on a value of type `symbol`.
 
 $ fvi --no-read --write-format=compact '!true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
 true
@@ -1170,7 +1204,7 @@ comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
 operand        ::= prefixOp operand | postfixed
-prefixOp       ::= "!" | "~"
+prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
@@ -1213,13 +1247,17 @@ a >= b   is defined as  #ident("op >=")(a, b)
 a <=> b  is defined as  #ident("op <=>")(a, b)
 !a       is defined as  (a)."op !"()
 ~a       is defined as  (a)."op ~"()
++a       is defined as  (a)."op +"()
+-a       is defined as  (a)."op -"()
 ```
 
 An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
 which is core syntax and has no other form. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand`. Each `comparisonOp` and `prefixOp` is one token, and a `!`
-directly followed by `=` is the `comparisonOp` `!=`. A `key` ends at the `]`
+directly followed by `=` is the `comparisonOp` `!=`. A `+` or `-` directly
+before a digit, a `.` and a digit, or the word `infinity` or `nan` is the
+sign of a number, part of its token, and not a `prefixOp`. A `key` ends at the `]`
 after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
 of the `element` and `property` above. As in FVAL1, an instance's tag, a

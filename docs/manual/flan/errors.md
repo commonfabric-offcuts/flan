@@ -49,7 +49,11 @@ ordinary syntax are:
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
-  and `1.0_` are number tokens which are not valid numbers.
+  and `1.0_` are number tokens which are not valid numbers. In a program, a
+  sign begins a number only directly before a digit, a `.` and a digit, or
+  the word `infinity` or `nan`; any other `+` or `-` there is a
+  [prefix operator](./README.md#prefix-operators)'s token, so `-x` is two
+  tokens in a program and one invalid number in FVAL1 text.
 * A string, in either
   [form](../data-model/string.md#fval1-syntax): a single-line string, from
   `"` through the matching `"`, or a multi-line string, from its opening run

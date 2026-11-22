@@ -132,7 +132,11 @@ $ fvi <<<'-0.0'
 
 ## Flan syntax
 
-A float literal in a program is FVAL1's, a single token.
+A float literal in a program is FVAL1's, a single token, its sign
+included: a `+` or `-` directly before the number is part of the literal,
+and any other is a [prefix operator](../flan/README.md#prefix-operators).
+So `-infinity` is a literal in a program as in FVAL1, and `-nan` is an
+invalid number in both, while `- nan` is `-` applied to `nan`.
 
 Because a float is a token, a float literal followed by a getter call needs
 care. `1.5.type` is not a getter call on `1.5` but a single (invalid) number
@@ -149,8 +153,23 @@ $ fvi --no-read '(1.5).type; (-0.).type'
 
 ## Methods
 
-A `float` has only the [universal methods](README.md#universal-methods),
-under which its `.type` is `@float`.
+Besides the [universal methods](README.md#universal-methods), under which
+its `.type` is `@float`, a `float` has:
+
+* `+<value>` -- The method `op +`, which the
+  [prefix operator](../flan/README.md#prefix-operators) `+` calls: the
+  value itself.
+* `-<value>` -- The method `op -`, which the
+  [prefix operator](../flan/README.md#prefix-operators) `-` calls: the
+  negation of the value, as IEEE 754 defines it, which changes the sign and
+  nothing else. So `0.` and `-0.` are each the other's negation, as are
+  `infinity` and `-infinity`, and the negation of `nan` is `nan`.
+
+```
+$ fvi --no-read --write-format=compact 'const z = 0.; [-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan]; (1.5)."op -"()'
+[-0.,0.,-1.5,-1.5,-infinity,infinity,nan]
+-1.5
+```
 
 ## References
 

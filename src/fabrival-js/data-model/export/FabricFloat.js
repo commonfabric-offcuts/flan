@@ -95,6 +95,24 @@ export class FabricFloat extends BaseFabricValue {
     return (mine === value) ? 0 : NaN;
   }
 
+  /**
+   * @returns {FabricFloat} The model method `op +`, which the prefix operator
+   * `+` calls: this value itself.
+   */
+  ['_model_op +']() {
+    return this;
+  }
+
+  /**
+   * @returns {FabricFloat} The model method `op -`, which the prefix operator
+   * `-` calls: the negation of this value, as IEEE 754 defines it (flipping
+   * the sign, so that `0.` and `-0.` are each the other's negation, as are
+   * the infinities, and `nan`'s is `nan`).
+   */
+  ['_model_op -']() {
+    return new FabricFloat(-this.#value);
+  }
+
   //
   // Static members
   //

@@ -106,6 +106,53 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads a sign directly before a number as part of the number, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('-1 +1 -1.5 +.5 -0x1f +1e+3 -infinity +nan', lineMode))
+        .toStrictEqual([
+          'number:-1@0', 'number:+1@3', 'number:-1.5@6', 'number:+.5@11',
+          'number:-0x1f@15', 'number:+1e+3@21', 'number:-infinity@27',
+          'number:+nan@37', 'end:@41'
+        ]);
+      expect(tokensOf('-infinity.x -1.type', lineMode)).toStrictEqual([
+        'number:-infinity.x@0', 'number:-1.type@12', 'end:@19'
+      ]);
+    }
+  });
+
+  test('reads any other sign as a token of its own, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('-x +x - 1 + 1 -(1) --1 +-1 -.x', lineMode))
+        .toStrictEqual([
+          'punctuation:-@0', 'word:x@1', 'punctuation:+@3', 'word:x@4',
+          'punctuation:-@6', 'number:1@8', 'punctuation:+@10', 'number:1@12',
+          'punctuation:-@14', 'punctuation:(@15', 'number:1@16',
+          'punctuation:)@17', 'punctuation:-@19', 'number:-1@20',
+          'punctuation:+@23', 'number:-1@24', 'punctuation:-@27',
+          'punctuation:.@28', 'word:x@29', 'end:@30'
+        ]);
+      expect(tokensOf('-infinityx -nan_ -i -n -_1 -"a" -@s -', lineMode))
+        .toStrictEqual([
+          'punctuation:-@0', 'word:infinityx@1', 'punctuation:-@11',
+          'word:nan_@12', 'punctuation:-@17', 'word:i@18', 'punctuation:-@20',
+          'word:n@21', 'punctuation:-@23', 'word:_1@24', 'punctuation:-@27',
+          'string:"a"@28', 'punctuation:-@32', 'symbol:@s@33',
+          'punctuation:-@36', 'end:@37'
+        ]);
+    }
+  });
+
+  test('reads a sign before `infinity` or `nan` at the end of the text, or before less of the word', () => {
+    expect(tokensOf('-infinity')).toStrictEqual(
+      ['number:-infinity@0', 'end:@9']);
+    expect(tokensOf('+nan')).toStrictEqual(['number:+nan@0', 'end:@4']);
+    expect(tokensOf('-infinit')).toStrictEqual(
+      ['punctuation:-@0', 'word:infinit@1', 'end:@8']);
+    expect(tokensOf('-na')).toStrictEqual(
+      ['punctuation:-@0', 'word:na@1', 'end:@3']);
+    expect(tokensOf('-\n1')).toStrictEqual(['punctuation:-@0', 'end:@1']);
+  });
+
   test('reads a `...` before any `.`, and a number or a symbol before a `...`', () => {
     expect(tokensOf('..x')).toStrictEqual(
       ['punctuation:.@0', 'punctuation:.@1', 'word:x@2', 'end:@3']);
