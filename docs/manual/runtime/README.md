@@ -119,7 +119,8 @@ of them:
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
   and the object's sequence number is that `iota`'s: `iota.iota.sequence` is
   `-1`. A [function](./function.md) is an object, and so is a
-  [stream](./streams.md).
+  [stream](./streams.md); which of them an object is, is its class, which
+  `.class` yields.
 
 Sequence numbers are given out by the vat. Each object a program makes takes
 the next number, counting up from `0`, at the moment it is made; a call of

@@ -13,7 +13,8 @@ Hello!
 
 ## The value
 
-A stream is a value of type `object`, and has what every object has. What it
+A stream is a value of type `object`, and has what every object has. Its
+[class](./object.md#the-value), which `.class` yields, is `@stream`. What it
 prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A

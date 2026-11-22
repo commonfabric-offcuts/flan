@@ -39,6 +39,26 @@ describe('FabricStream', () => {
     expect(BaseFabricValue.classForTypeName('object')).toBe(FabricObject);
   });
 
+  test('has the class `stream`', () => {
+    const stream = new FabricStream(new FabricIota(-7n, 'out'), null);
+
+    expect(FabricStream.CLASS_NAME).toBe('stream');
+    expect(stream.className).toBe('stream');
+    expect(stream['_model_get class']())
+      .toStrictEqual(new FabricSymbol('stream'));
+  });
+
+  test('a subclass which names no class cannot be instantiated', () => {
+    /** A kind of object which does not say what it is. */
+    class Nameless extends FabricObject {
+      // @emptyBlock
+    }
+
+    expect(FabricObject.CLASS_NAME).toBeNull();
+    expect(() => new Nameless(new FabricIota(1n)))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test('is equal only to itself', () => {
     const iota = new FabricIota(-7n);
     const one  = new FabricStream(iota, null);

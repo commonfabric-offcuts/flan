@@ -2,16 +2,19 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A value of type `object`, per the manual's runtime chapter: a thing
  * associated with an `iota`, which is its identity (an object is equal only
- * to itself). Every object has the getter `iota`; what else one responds to
- * is a matter of what kind of object it is, and each kind is a subclass of
- * this class, which defines that kind's methods as the members of its model
- * protocol. All of them have the one type: a kind is not a type, and
- * `get type` does not tell kinds apart. An object's name, for the `debug`
- * form and for messages, is its `iota`'s, if that has one.
+ * to itself). Every object has the getters `iota` and `class`; what else one
+ * responds to is a matter of what kind of object it is, and each kind is a
+ * subclass of this class, which defines that kind's methods as the members of
+ * its model protocol and names the kind as its static `CLASS_NAME`, the name
+ * of the symbol which `get class` yields. All of them have the one type: a
+ * kind is not a type, and `get type` does not tell kinds apart. An object's
+ * name, for the `debug` form and for messages, is its `iota`'s, if that has
+ * one.
  *
  * This class is abstract: an object is always of some kind.
  */
@@ -29,6 +32,8 @@ export class FabricObject extends BaseFabricValue {
 
     if (new.target === FabricObject) {
       throw FabrivalArgumentError.abstractClass('FabricObject');
+    } else if (typeof new.target.CLASS_NAME !== 'string') {
+      throw FabrivalArgumentError.mustBe('CLASS_NAME', 'string');
     } else if (!(iota instanceof FabricIota)) {
       throw FabrivalArgumentError.mustBe('iota', 'FabricIota');
     }
@@ -39,6 +44,16 @@ export class FabricObject extends BaseFabricValue {
   //
   // Instance members
   //
+
+  /**
+   * @returns {string} The name of this object's class, as a plain JS string:
+   * its class's `CLASS_NAME`.
+   */
+  get className() {
+    const cls = /** @type {typeof FabricObject} */ (this.constructor);
+
+    return /** @type {string} */ (cls.CLASS_NAME);
+  }
 
   /** @returns {FabricIota} The object's `iota`. */
   get iota() {
@@ -72,6 +87,14 @@ export class FabricObject extends BaseFabricValue {
     return this.#iota.compare(/** @type {FabricObject} */ (other).iota);
   }
 
+  /**
+   * @returns {FabricSymbol} The model method `get class`: the object's
+   * class, a `symbol` whose name is {@link #className}.
+   */
+  ['_model_get class']() {
+    return new FabricSymbol(this.className);
+  }
+
   /** @returns {FabricIota} The model method `get iota`: the object's. */
   ['_model_get iota']() {
     return this.#iota;
@@ -80,6 +103,13 @@ export class FabricObject extends BaseFabricValue {
   //
   // Static members
   //
+
+  /**
+   * @type {?string} The name of the class of this class's instances, which
+   * is the name of the symbol `get class` yields. `null` here; each concrete
+   * subclass defines it.
+   */
+  static CLASS_NAME = null;
 
   /** @override */
   static TYPE_NAME = 'object';

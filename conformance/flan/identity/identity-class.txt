@@ -1,0 +1,119 @@
+#
+# An object's class, which `.class` yields: a symbol saying which kind of
+# object it is. A function's is `@function`, and a stream's is `@stream`.
+#
+
+#
+# The built-in function `iota`, a comparison function, and the two streams.
+#
+
+$ fvi --no-read --write-format=compact \
+  'iota.class; #ident("op :==:").class; stdout.class; stderr.class'
+@function
+@function
+@stream
+@stream
+--
+
+#
+# The class is a symbol, and the getter is the method `get class`.
+#
+
+$ fvi --no-read --write-format=compact \
+  'iota.class.type; stdout."get class"(); iota."get class"().type'
+@symbol
+@stream
+@symbol
+--
+
+#
+# Two functions have the one class, which a stream's is not. An object's
+# class is not its type, which is `object` for all of them.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[iota.class :==: #ident("op :<:").class, iota.class :==: stdout.class, stdout.class :==: stderr.class]; [iota.type, stdout.type]'
+[true,false,true]
+[@object,@object]
+--
+
+#
+# A constant holding an object has the object's class.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const out = stdout; const f = #ident("op :<=>:"); [out.class, f.class]'
+[@stream,@function]
+--
+
+#
+# Only an object has a class: a value of any other type has no such getter,
+# an `iota` (an object's or one a call makes) included.
+#
+
+$ fvi --no-read '(1).class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '"x".class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `string`.
+--
+exit 1
+
+$ fvi --no-read '[1].class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read '(@function).class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `symbol`.
+--
+exit 1
+
+$ fvi --no-read 'iota.iota.class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `iota`.
+--
+exit 1
+
+$ fvi --no-read 'iota().class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `iota`.
+--
+exit 1
+
+$ fvi --no-read 'stdout.class.class'
+--
+stderr:
+fvi: In getter call `.class`: Cannot get `.class` of a value of type `symbol`.
+--
+exit 1
+
+#
+# The getter takes no arguments.
+#
+
+$ fvi --no-read 'iota."get class"(1)'
+--
+stderr:
+fvi: In method call `."get class"(1)`: Method `."get class"()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read 'stdout.class()'
+--
+stderr:
+fvi: In method call `.class()`: Cannot call `.class()` on `stdout`: it has no such method.
+--
+exit 1

@@ -1,0 +1,20 @@
+#
+# Expected differences for giving an object the getter `class`. Run against
+# the build before the change, on the suite of either tree, with the
+# programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/objectClass-programs.txt \
+#     --expect=src/tester/diff/examples/objectClass.txt
+#
+# The control (program 1), the getter on an `iota` (program 4, an error in
+# both builds), and the modes with no program have no entry: they are
+# identical.
+#
+
+# An object has the getter, where it was a runtime error to ask.
+expect object-has-class
+  modes: program-2, program-3
+  status: any
+  baseline stderr: /Cannot (get `\.class` of `(iota|stdout)`|call `\."get class"\(\)` on `stderr`)/
+  tree stderr: /^(?![\s\S]*(\.class|get class))/

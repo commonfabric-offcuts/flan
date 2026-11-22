@@ -1,0 +1,15 @@
+#
+# Programs for checking the change that gives an object the getter `class`.
+# The expected differences are in `objectClass.txt` beside this file. The
+# first is a control; then the getter on a function and on a stream, and as
+# the method `get class`; then the getter on values which are not objects,
+# a runtime error in both builds with the one message.
+#
+
+[it.type, iota.type, stdout.iota.name]
+
+[it.type, iota.class, stdout.class]
+
+[it.type, stderr."get class"(), iota.class.type]
+
+[it.type, iota.iota.class]

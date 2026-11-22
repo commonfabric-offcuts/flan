@@ -47,6 +47,10 @@ export class FabricFunction extends FabricObject {
     this.#body  = body;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} How many arguments a call takes. */
   get arity() {
     return this.#arity;
@@ -84,6 +88,13 @@ export class FabricFunction extends FabricObject {
   ['_model_op ()'](...args) {
     return this.call(args);
   }
+
+  //
+  // Static members
+  //
+
+  /** @override */
+  static CLASS_NAME = 'function';
 
   static {
     Object.freeze(this);

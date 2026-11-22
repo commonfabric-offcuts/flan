@@ -30,6 +30,13 @@ describe('FabricFunction', () => {
     expect(Object.isFrozen(func)).toBe(true);
   });
 
+  test('has the class `function`', () => {
+    expect(FabricFunction.CLASS_NAME).toBe('function');
+    expect(second().className).toBe('function');
+    expect(second()['_model_get class']())
+      .toStrictEqual(new FabricSymbol('function'));
+  });
+
   test('`call()` passes the arguments and returns the result', () => {
     expect(second().call([ONE, TWO])).toBe(TWO);
   });

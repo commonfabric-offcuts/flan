@@ -156,6 +156,9 @@ export class FabricStream extends FabricObject {
   // Static members
   //
 
+  /** @override */
+  static CLASS_NAME = 'stream';
+
   /**
    * Indicates whether a string has no unpaired surrogate, and so can be
    * written as UTF-8.

@@ -20,13 +20,22 @@ are, which is by sequence number.
 
 Objects are of different kinds, and an object's kind is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type
-`object`, and `.type` does not tell them apart. What tells them apart is what
-they do, which is to say their methods. Every object has the methods below
-and the [universal methods](../data-model/README.md#universal-methods); each
-kind's page lists what else an object of that kind has, and a method an
-object does not have is a
-[runtime error](../flan/errors.md#runtime-error-catalog), as it is for any
-value.
+`object`, and `.type` does not tell them apart. An object's kind is its
+**class**, which [`.class`](#methods) yields. The classes there are:
+
+* `@function` -- A [function](./function.md).
+* `@stream` -- A [stream](./streams.md).
+
+Every object has a class. That a class is a
+[`symbol`](../data-model/symbol.md) is a placeholder implementation: what is
+settled is that every object has a class and that `.class` yields it.
+
+What an object does is a matter of its class, which is to say its methods.
+Every object has the methods below and the
+[universal methods](../data-model/README.md#universal-methods); each class's
+page lists what else an object of that class has, and a method an object
+does not have is a [runtime error](../flan/errors.md#runtime-error-catalog),
+as it is for any value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
 has one, the name the standard global environment binds the object under.
@@ -35,6 +44,8 @@ messages.
 
 ## Methods
 
+* `.class` -- The object's class, a [`symbol`](../data-model/symbol.md):
+  `@function` or `@stream`.
 * `.iota` -- The object's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.
@@ -45,6 +56,13 @@ $ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequ
 @object
 -2
 "stdout"
+```
+
+```
+$ fvi --no-read --write-format=compact 'iota.class; stdout.class; stderr.class'
+@function
+@stream
+@stream
 ```
 
 ## Output forms
