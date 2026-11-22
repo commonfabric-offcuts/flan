@@ -284,9 +284,8 @@ fvi: In method call `."op :<:"(2)`: Cannot call `."op :<:"()` on a value of type
 All seven are
 [built-in functions](./README.md#the-standard-global-environment). Each is
 bound under a name which is not an identifier, so a program refers to one
-with [`#ident("<name>")`](../flan/README.md#expressions). Two of them are
-what a [comparison operator](../flan/README.md#comparison-operators) of
-Flan calls:
+with [`#ident("<name>")`](../flan/README.md#expressions). Each is what a
+[comparison operator](../flan/README.md#comparison-operators) of Flan calls:
 
 * `<a> == <b>`, which is `#ident("op ==")(<a>, <b>)` -- The function
   `op ==`: `true` if the two values, which must be of one shape, are
@@ -300,18 +299,21 @@ The other five say how two values of one shape stand in the
 [intra-type order](../data-model/README.md#order-within-a-shape), in which
 two values are equal, or one is before the other, or the two are unordered:
 
-* `#ident("op <=>")(<a>, <b>)` -- The function `op <=>`, **the quaternary
-  compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="` if the two
-  are equal, and `@">"` if `<a>` is after `<b>`; and
-  [no value](../flan/README.md#the-void-wrangler) if the two are unordered.
-* `#ident("op <")(<a>, <b>)` -- The function `op <`: `true` if `<a>` is
-  before `<b>`, and `false` if not.
-* `#ident("op <=")(<a>, <b>)` -- The function `op <=`: `true` if `<a>` is
-  before `<b>` or the two are equal, and `false` if not.
-* `#ident("op >")(<a>, <b>)` -- The function `op >`: `true` if `<a>` is
-  after `<b>`, and `false` if not.
-* `#ident("op >=")(<a>, <b>)` -- The function `op >=`: `true` if `<a>` is
-  after `<b>` or the two are equal, and `false` if not.
+* `<a> <=> <b>`, which is `#ident("op <=>")(<a>, <b>)` -- The function
+  `op <=>`, **the quaternary compare**: the symbol `@"<"` if `<a>` is before
+  `<b>`, `@"=="` if the two are equal, and `@">"` if `<a>` is after `<b>`;
+  and [no value](../flan/README.md#the-void-wrangler) if the two are
+  unordered.
+* `<a> < <b>`, which is `#ident("op <")(<a>, <b>)` -- The function `op <`:
+  `true` if `<a>` is before `<b>`, and `false` if not.
+* `<a> <= <b>`, which is `#ident("op <=")(<a>, <b>)` -- The function
+  `op <=`: `true` if `<a>` is before `<b>` or the two are equal, and `false`
+  if not.
+* `<a> > <b>`, which is `#ident("op >")(<a>, <b>)` -- The function `op >`:
+  `true` if `<a>` is after `<b>`, and `false` if not.
+* `<a> >= <b>`, which is `#ident("op >=")(<a>, <b>)` -- The function
+  `op >=`: `true` if `<a>` is after `<b>` or the two are equal, and `false`
+  if not.
 
 The trinary compare `op :<=>:` has three answers because the order of all
 values is total: of any two values, one is before the other or they are
@@ -327,12 +329,21 @@ false
 true
 true
 
+$ fvi --no-read --write-format=compact '[1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 2]
+[nan < 1., nan >= 1., (nan <=> 1.) ?? @unordered]'
+[true,false,@"<",@"==",@">"]
+[false,false,@unordered]
+
 $ fvi --no-read --write-format=compact 'const lt = #ident("op <"); const ge = #ident("op >="); const cmp = #ident("op <=>")
 [lt(1, 2), ge(1, 2), cmp(1, 2), cmp(2, 2), cmp(3, 2)]
 [lt(nan, 1.), ge(nan, 1.), cmp(nan, 1.) ?? @unordered]'
 [true,false,@"<",@"==",@">"]
 [false,false,@unordered]
 ```
+
+An operator and a `??` together need parentheses, so the quaternary compare
+operator with a default for an unordered pair is written
+`(<a> <=> <b>) ?? <default>`.
 
 ### What the intra-type functions do
 

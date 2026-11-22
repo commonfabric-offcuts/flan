@@ -289,45 +289,13 @@ Try `fvi --help`.
 exit 2
 
 #
-# The ordering operators of this set are not syntax.
+# Texts which are not the ordering operators of this set.
 #
-
-$ fvi --no-read '1 < 2'
---
-stderr:
-fvi: program:1:3: Unexpected character: `<`.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --no-read '1 <= 2'
---
-stderr:
-fvi: program:1:3: Unexpected character: `<`.
-Try `fvi --help`.
---
-exit 2
 
 $ fvi --no-read '1 =< 2'
 --
 stderr:
 fvi: program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --no-read '1 > 2'
---
-stderr:
-fvi: program:1:3: Unexpected character: `>`.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --no-read '1 >= 2'
---
-stderr:
-fvi: program:1:3: Unexpected character: `>`.
 Try `fvi --help`.
 --
 exit 2

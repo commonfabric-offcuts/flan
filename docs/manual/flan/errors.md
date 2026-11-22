@@ -371,7 +371,7 @@ Each of these is located at the start of the offending token.
   written. Located at the second.
 * `Cannot chain comparison operators.` -- A second
   [comparison operator](./README.md#comparison-operators) after the two
-  operands of a first (`a :==: b :==: c`, `a :<: b :<: c`): a comparison
+  operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
 * ``Cannot declare `<name>` twice.`` -- A
@@ -656,8 +656,8 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-functions)
   (the function `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, or
-  `op <=>`, the first two of which the operators `==` and `!=` call, or the
-  method `op ==` or `op <=>`) of two values of different types, the first
+  `op <=>`, each of which the operator of its name calls, or the method
+  `op ==` or `op <=>`) of two values of different types, the first
   value's (the method's receiver's) type named first: those compare only two
   values of one shape. So `1 == 1.` reports `` In call `== 1.`: Cannot
   compare values of different types: `int`, `float`. `` The two values may be

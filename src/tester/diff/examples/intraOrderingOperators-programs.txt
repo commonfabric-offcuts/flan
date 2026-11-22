@@ -1,0 +1,30 @@
+#
+# Programs for checking the change that adds the intra-type ordering
+# operators `<`, `<=`, `>`, `>=`, and the quaternary compare operator `<=>`.
+# The expected differences are in `intraOrderingOperators.txt` beside this
+# file. The first two are controls (the second has the comparison operators
+# there were before); then each new operator; then the five among the
+# elements of an array and in parentheses; then two texts which are syntax
+# errors in both builds, with a different message in each: comparisons
+# chained, and a comparison mixed with a `void` wrangler.
+#
+
+[it.type, iota().sequence]
+
+[it :<: 1, it :<=>: it, it == it]
+
+it < it
+
+it <= it
+
+it > it
+
+it >= it
+
+(it <=> it) ?? @unordered
+
+[it < it, it <= it, (it > it).type, ((it <=> it) ?? @unordered).string, 1 >= 2]
+
+it < 1 <=> true
+
+it ?? 1 >= 2

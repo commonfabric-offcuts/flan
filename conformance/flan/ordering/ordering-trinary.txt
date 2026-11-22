@@ -146,10 +146,3 @@ fvi: In call `(1, iota().name)`: In call argument `iota().name`: Cannot use an e
 --
 exit 1
 
-$ fvi --no-read '1 <=> 2'
---
-stderr:
-fvi: program:1:3: Unexpected character: `<`.
-Try `fvi --help`.
---
-exit 2

@@ -252,7 +252,7 @@ intra-type comparisons too: values nested more than 512 levels are a
 runtime error to compare, a value with itself included.
 
 In Flan, the [comparison operators](../flan/README.md#comparison-operators)
-`==` and `!=`, and the
+`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, which call the
 [comparison functions](../runtime/comparison.md) `op ==`, `op !=`, `op <`,
 `op <=`, `op >`, `op >=`, and `op <=>` (the quaternary compare), are the
 intra-type comparisons, and so are the universal methods
