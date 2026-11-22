@@ -251,11 +251,9 @@ newlines or at null characters, as the splitting variant specifies. A newline is
 * `newline-terminated` and `null-terminated`: each string ends with its
   terminator and includes it, exactly as read: `x\ny\rz\r\n` is the three
   strings `"x\n"`, `"y\r"`, and `"z\r\n"`. So the strings, one after another,
-  are the input. An empty input is no strings at all, `a\nb\n` is two, and an
-  input that does not end with the terminator is an error, located at the end
-  of the input: `Expected a newline at end of input.` (or `a null`). The
-  strings are processed as the input arrives, so the error comes after the
-  output for the complete strings before it, as an error in any series does.
+  are the input. An empty input is no strings at all, `a\nb\n` is two, and
+  text after the last terminator is a final string, which has none: `a\nb` is
+  `"a\n"` and `"b"`. The strings are processed as the input arrives.
 
 Each `--read-from` source splits on its own; a string never straddles files.
 `--read-value` with `string` takes each `--read-value` as one whole string (and,

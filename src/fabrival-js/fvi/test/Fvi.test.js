@@ -476,28 +476,21 @@ describe('--read-format=string', () => {
   });
 
   test.each`
-    variant                 | text            | stdout          | location
-    ${'newline-terminated'} | ${'a'}          | ${''}           | ${'1:2'}
-    ${'newline-terminated'} | ${'a\nbc'}      | ${'"a\\n"\n'}    | ${'2:3'}
-    ${'newline-terminated'} | ${'a\r\nb'}     | ${'"a\\r\\n"\n'} | ${'2:2'}
-    ${'newline-terminated'} | ${'a\rb'}       | ${'"a\\r"\n'}    | ${'2:2'}
-    ${'newline-terminated'} | ${'\n\nb'}      | ${'"\\n"\n"\\n"\n'} | ${'3:2'}
-    ${'null-terminated'}    | ${'a\u0000b'}   | ${'"a\\u{0}"\n'} | ${'1:4'}
-    ${'null-terminated'}    | ${'a\nb'}       | ${''}           | ${'2:2'}
-    ${'null-terminated'}    | ${'a\n\u0000b'} | ${'"a\\n\\u{0}"\n'} | ${'2:3'}
-  `('exits with status 1 for $text with `$variant`, after the complete strings', ({ variant, text, stdout, location }) => {
-    const what = variant.startsWith('newline') ? 'a newline' : 'a null';
+    variant                 | text              | stdout
+    ${'newline-terminated'} | ${'a'}            | ${'"a"\n'}
+    ${'newline-terminated'} | ${'a\nbc'}        | ${'"a\\n"\n"bc"\n'}
+    ${'newline-terminated'} | ${'a\r\nb'}       | ${'"a\\r\\n"\n"b"\n'}
+    ${'newline-terminated'} | ${'a\rb'}         | ${'"a\\r"\n"b"\n'}
+    ${'newline-terminated'} | ${'x\ny\rz\r\nq'} | ${'"x\\n"\n"y\\r"\n"z\\r\\n"\n"q"\n'}
+    ${'null-terminated'}    | ${'a\u0000b'}     | ${'"a\\u{0}"\n"b"\n'}
+    ${'null-terminated'}    | ${'a\nb'}         | ${'"a\\nb"\n'}
+  `('reads text after the last terminator of $text as a final string with `$variant`', ({ variant, text, stdout }) => {
     const args = [`--read-format=string:${variant}`, ...compact];
 
-    for (const result of [
-      run([...args, '--read-from=in.txt'], { 'in.txt': text }),
-      runByteWise(args, text)
-    ]) {
-      expect(result.status).toBe(1);
-      expect(result.stdout).toBe(stdout);
-      expect(result.stderr)
-        .toBe(`fvi: in.txt:${location}: Expected ${what} at end of input.\n`);
-    }
+    expect(run([...args, '--read-from=in.txt'], { 'in.txt': text }))
+      .toStrictEqual({ status: 0, stdout, stderr: '' });
+    expect(runByteWise(args, text))
+      .toStrictEqual({ status: 0, stdout, stderr: '' });
   });
 
   test('reads the whole input as one string with `whole-file`', () => {

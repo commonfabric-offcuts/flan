@@ -1006,7 +1006,7 @@ evaluated; 2 for a usage error.`;
       }
 
       return FviRunner.#splitStrings(
-        text, /** @type {string} */ (readFormat.separator), source.name);
+        text, /** @type {string} */ (readFormat.separator));
     }
 
     const parser = FviRunner.#parserFor(readFormat.format);
@@ -1022,19 +1022,18 @@ evaluated; 2 for a usage error.`;
    * strings are what lie between separators, so an empty input is one empty
    * string and a trailing separator ends a final empty one; the separators
    * are not part of any string. With a `-terminated` variant each string
-   * ends with its terminator and includes it, exactly as read (so the
-   * strings, concatenated, are the input), an empty input is no strings at
-   * all, and an input not ending in the terminator is a syntax error at its
-   * end, thrown after the complete strings before it. A newline is `\n`,
-   * `\r`, or `\r\n`; a null is the character `U+0000`.
+   * ends with its terminator and includes it, exactly as read, so that the
+   * strings, concatenated, are the input: an empty input is no strings at
+   * all, and text after the last terminator is a final string which has
+   * none. A newline is `\n`, `\r`, or `\r\n`; a null is the character
+   * `U+0000`.
    *
    * @param {string|Iterator<string>} text The text, or its chunks.
    * @param {string} separator The separator variant, one of
    *   {@link ReadFormat.SPLIT_VARIANTS}.
-   * @param {string} name How the source is named in error messages.
    * @yields {FabricString} Each string.
    */
-  static *#splitStrings(text, separator, name) {
+  static *#splitStrings(text, separator) {
     const newline    = separator.startsWith('newline');
     const terminated = separator.endsWith('terminated');
     const chunks     = (typeof text === 'string')
@@ -1045,34 +1044,21 @@ evaluated; 2 for a usage error.`;
     // (which includes the separator, with a `-terminated` variant). What it
     // returns is the text after the final separator (or the whole of a
     // separator-free text): a string in its own right with a `-separated`
-    // variant; with a `-terminated` one it must be empty, and is not a
-    // string. The location is needed only for that variant's error.
-    const pieces   = FviRunner.#pieces(chunks, newline, terminated);
-    const location = { line: 1, column: 1 };
+    // variant, and with a `-terminated` one unless it is empty.
+    const pieces = FviRunner.#pieces(chunks, newline, terminated);
 
     for (;;) {
       const { value: piece, done } = pieces.next();
 
       if (done) {
-        if (!terminated) {
+        if (!(terminated && (piece === ''))) {
           yield new FabricString(piece);
-        } else if (piece !== '') {
-          FviRunner.#advance(location, piece, null);
-          throw FabrivalSyntaxError.expected(
-            `${newline ? 'a newline' : 'a null'} at end of input`,
-            { path: name, ...location });
         }
 
         return;
       }
 
       yield new FabricString(piece);
-
-      if (terminated) {
-        // The piece holds its terminator, which the count takes as it does
-        // any other character of the piece.
-        FviRunner.#advance(location, piece, null);
-      }
     }
   }
 
@@ -1230,42 +1216,6 @@ evaluated; 2 for a usage error.`;
     const result = text.indexOf(char, from);
 
     return (result === -1) ? Infinity : result;
-  }
-
-  /**
-   * Advances a location past a piece of text, and then past the separator
-   * which ended it if there was one, as a syntax error's line and column
-   * count: a newline within the piece (which a null-split piece may hold)
-   * starts a new line, and so does a newline separator; a null separator is
-   * one column.
-   *
-   * @param {{ line: number, column: number }} location The location, which
-   *   is updated.
-   * @param {string} piece The piece.
-   * @param {?string} separator The separator which ended the piece,
-   *   `newline` or `null`, or `null` (the value) if none did.
-   */
-  static #advance(location, piece, separator) {
-    for (let i = 0; i < piece.length; i++) {
-      const c = piece[i];
-
-      if ((c === '\n') || (c === '\r')) {
-        if ((c === '\r') && (piece[i + 1] === '\n')) {
-          i++;
-        }
-        location.line++;
-        location.column = 1;
-      } else {
-        location.column++;
-      }
-    }
-
-    if (separator === 'newline') {
-      location.line++;
-      location.column = 1;
-    } else if (separator === 'null') {
-      location.column++;
-    }
   }
 
   /**
