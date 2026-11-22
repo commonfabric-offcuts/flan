@@ -98,7 +98,7 @@ true
 --
 
 $ fvi --no-read --write-format=compact \
-  '!true ?? 1; iota().name ?? !true; !(iota().name ?? true)'
+  '(!true) ?? 1; iota().name ?? !true; !(iota().name ?? true)'
 false
 false
 false

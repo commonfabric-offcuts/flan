@@ -230,7 +230,10 @@ defaulting to the JSON or JavaScript answer.
   reads the operator and then a whole operand (see `#parsePrefixRest()` in
   `@this/expression`'s `Expression`), so that the operator binds tighter
   than every binary operator by the shape of the grammar, with no
-  precedence to state, and belongs to no cluster. A new prefix operator is
+  precedence to state, and belongs to no cluster. The one rule beside a
+  binary operator: a prefix operator's form directly before a `??` is a
+  syntax error (`!a ?? b`, whose alternative could never be used), so that
+  the writer says which is meant with parentheses. A new prefix operator is
   added to the parser's table of them, with the name of the method it calls
   on its operand.
 * **Lexical scoping.** Flan's variable scoping is lexical: a name refers to

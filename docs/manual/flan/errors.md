@@ -368,7 +368,10 @@ Each of these is located at the start of the offending token.
   which operands each takes: `??` and a
   [comparison operator](./README.md#comparison-operators), in either order
   (`a ?? b :==: c`, `a :==: b ?? c`). The operators are named in the order
-  written. Located at the second.
+  written. Located at the second. Also a
+  [prefix operator](./README.md#prefix-operators)'s form directly before a
+  `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`. Located at
+  the `??`.
 * `Cannot chain comparison operators.` -- A second
   [comparison operator](./README.md#comparison-operators) after the two
   operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison

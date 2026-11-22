@@ -70,7 +70,7 @@ describe('the prefix operators', () => {
     expect(run('~1 == -2')?.value).toBe(true);
     expect(run('-2 == ~1')?.value).toBe(true);
     expect(run('~1 :<: ~2')?.value).toBe(false);
-    expect(run('!t ?? 1')?.value).toBe(false);
+    expect(run('(!t) ?? 1')?.value).toBe(false);
     expect(run('iota().name ?? ~n')?.value).toBe(-6n);
     expect(run('!(iota().name ?? t)')?.value).toBe(false);
   });
@@ -107,6 +107,11 @@ describe('the prefix operators', () => {
     ${'[!]'}        | ${'1:3: Unexpected token `]`; expected an expression.'}
     ${'x(~)'}       | ${'1:4: Unexpected token `)`; expected an expression.'}
     ${'! ?? 1'}     | ${'1:3: Unexpected token `??`; expected an expression.'}
+    ${'!t ?? 1'}    | ${'1:4: Cannot mix `!` with `??` without parentheses.'}
+    ${'~n ?? 1'}    | ${'1:4: Cannot mix `~` with `??` without parentheses.'}
+    ${'!!t ?? 1'}   | ${'1:5: Cannot mix `!` with `??` without parentheses.'}
+    ${'[!t ?? 1]'}  | ${'1:5: Cannot mix `!` with `??` without parentheses.'}
+    ${'t ?? !t ?? 1'} | ${'1:9: Cannot mix `!` with `??` without parentheses.'}
     ${'!void'}      | ${'1:2: Unexpected word: `void`.'}
     ${'t!'}         | ${'1:2: Unexpected token `!` after the expression.'}
     ${'1 ~ 2'}      | ${'1:3: Unexpected token `~` after the expression.'}
@@ -136,7 +141,7 @@ describe('the prefix operators', () => {
     ${'! [1]'}                 | ${'In method call `! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
     ${'!stdout'}               | ${'In method call `!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
     ${'!n == t'}               | ${'In call `== t`: In method call `!n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'~iota().name ?? 1'}     | ${'In method call `~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
+    ${'(~iota().name) ?? 1'}   | ${'In method call `~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
     ${'![1][5]'}               | ${'In bracket form `[5]`: Index 5 out of range (length 1).'}
     ${'t."op !"(1)'}           | ${'In method call `."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
   `('reports $message for $source', ({ source, message }) => {

@@ -414,6 +414,14 @@ export class Expression {
      */
     #declared = new Set();
 
+    /**
+     * @type {WeakMap<Expression, string>} The prefix operators' forms this
+     * parser has made (see {@link #parsePrefixRest}), each with its operator
+     * as written, so that {@link #parseOperatorChain} can tell one which
+     * stands, with no parentheses of its own, as an operand.
+     */
+    #prefixForms = new WeakMap();
+
     // @defaultConstructor
 
     //
@@ -696,6 +704,12 @@ export class Expression {
      * A chain of `??` is a `void` wrangler ({@link VoidWrangler}); a
      * comparison operator makes a call ({@link #parseComparison}).
      *
+     * A prefix operator's form is in no cluster, and may be an operand of a
+     * comparison as it stands. Before a `??`, though, it must be in
+     * parentheses: `!a ?? b` would be `(!a) ?? b`, whose alternative is never
+     * used (the form produces a value or fails), where `!(a ?? b)` is what
+     * was most likely meant. So we take it as mixing the two operators.
+     *
      * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
      *   accesses: Array<Access>, operator: ?string }} first The first
      *   operand, as {@link #parseOperand} returned it, with its operator.
@@ -717,11 +731,17 @@ export class Expression {
       const texts    = [];
 
       for (let operand = first; operand.operator !== null; /*empty*/) {
-        const token = this._prot_next();
+        const token    = this._prot_next();
+        const prefixOp = (operand.accesses.length === 0)
+          ? this.#prefixForms.get(/** @type {*} */ (operand.primary))
+          : undefined;
 
         if (operand.operator !== operator) {
           throw FabrivalSyntaxError.mixedOperators(
             operator, operand.operator, token.location);
+        } else if (prefixOp !== undefined) {
+          throw FabrivalSyntaxError.mixedOperators(
+            prefixOp, operator, token.location);
         }
 
         const mark = this.#markOperand(inList);
@@ -897,8 +917,12 @@ export class Expression {
         ? primary
         : new Expression(primary, accesses);
 
-      return new Expression(receiver,
-        [Access.method(text, methodName, [])]);
+      const form =
+        new Expression(receiver, [Access.method(text, methodName, [])]);
+
+      this.#prefixForms.set(form, operator.text);
+
+      return form;
     }
 
     /**

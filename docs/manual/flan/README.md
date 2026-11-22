@@ -687,15 +687,18 @@ a method call of a method the receiver's type does not have.
   `~a[0]` is `~(a[0])`, and `!f(x)` is `!(f(x))`. One which applies to less
   of it is written with that in parentheses: `(!a).type`.
 * A prefix operator is part of an operand, not a binary operator, and binds
-  tighter than every binary operator: `!a == b` is `(!a) == b`, and
-  `!a ?? b` is `(!a) ?? b`. So in an expression, the getter calls, method
-  calls, bracket forms, and calls apply first, then the prefix operators,
-  from the one nearest its operand outward, and the binary operators last.
-  A prefix operator belongs to no cluster, and it needs no parentheses
-  beside a binary operator of any cluster. One which applies to a comparison
-  or a `void` wrangler takes it in parentheses: `!(a == b)`, `!(a ?? b)`.
-  Since `!a` produces a value or is an error, `!a ?? b` never evaluates
-  `b`.
+  tighter than every binary operator: `!a == b` is `(!a) == b`. So in an
+  expression, the getter calls, method calls, bracket forms, and calls apply
+  first, then the prefix operators, from the one nearest its operand
+  outward, and the binary operators last. A prefix operator belongs to no
+  cluster, and it needs no parentheses beside a comparison operator. One
+  which applies to a comparison or a `void` wrangler takes it in
+  parentheses: `!(a == b)`, `!(a ?? b)`.
+* A prefix operator's form directly before a `??` is a syntax error, since
+  it reads as what it is not: `!a ?? b` would be `(!a) ?? b`, whose
+  alternative is never used (`!a` produces a value or is an error). It is
+  written `!(a ?? b)`, or, for the other meaning, `(!a) ?? b`. After a `??`
+  the form stands as it is: `a ?? !b`.
 * Prefix operators may be repeated and mixed, each applying to the operand
   after it: `!!a` is `!(!a)`, and `!~a` is `!(~a)`.
 * Each operator is one token, and whitespace and comments may stand between
@@ -726,8 +729,12 @@ true
 $ fvi --no-read '!1'
 fvi: In method call `!1`: Cannot call `."op !"()` on a value of type `int`.
 
-$ fvi --no-read '!iota().name ?? true'
+$ fvi --no-read '!iota().name'
 fvi: In method call `!iota().name`: Cannot use an expression which produces no value as the receiver of a method call.
+
+$ fvi --no-read '!iota().name ?? true'
+fvi: program:1:14: Cannot mix `!` with `??` without parentheses.
+Try `fvi --help`.
 ```
 
 ### Statement lists
