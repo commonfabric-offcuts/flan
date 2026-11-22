@@ -76,7 +76,7 @@ are reported as such.
 The first run inside the brackets also takes in a `.` or `@` and what follows
 it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace and
 comments between tokens are not tokens. A character which begins no token at
-all (such as `'`, `~`, or a lone `=`) is an error in itself.
+all (such as `'`, `$`, or a lone `=`) is an error in itself.
 
 ### Location
 
@@ -260,7 +260,7 @@ Each of these is located at the start of the offending token.
   zero-based offset of the sequence's first byte, in plain decimal; the location
   is where that sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
-  all, such as `'`, `~`, `=`, or a `/` that does not begin a comment (`/x`,
+  all, such as `'`, `$`, `=`, or a `/` that does not begin a comment (`/x`,
   `/ x`). (A `]` or a `:` where a value is required is a token, and so an
   `Unexpected token`.) A character that is
   not graphic (a control,
@@ -501,8 +501,10 @@ In <form> `<text>`: <message>
 
 `<form>` is `getter call`, `method call`, `bracket form`, or `call`, and
 `<text>` is the source text of the one that failed (such as `.length`;
-`.hash(@fid1)`, the whole method call as written; `[5]` or `["x"]`; or `(1)`,
-a call with its arguments) with any whitespace around it removed. `<message>`
+`.hash(@fid1)`, the whole method call as written; `[5]` or `["x"]`; `(1)`,
+a call with its arguments; or, for the method call a
+[prefix operator](./README.md#prefix-operators) is, the operator and its
+operand, `!it[0]`) with any whitespace around it removed. `<message>`
 is one of the texts in the catalog below. The one runtime error that arises
 outside any of the four, and so is reported without that context, is an
 unbound variable:

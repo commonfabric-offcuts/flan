@@ -121,7 +121,7 @@ describe('the comparison operators', () => {
     ${'1 ?? 2 ?? 3 :!=: 4'} | ${'1:13: Cannot mix `??` with `:!=:` without parentheses.'}
     ${'[1 :!=: 2 ?? 3]'}   | ${'1:11: Cannot mix `:!=:` with `??` without parentheses.'}
     ${'1 = 1'}             | ${'1:3: Unexpected token `=` after the expression.'}
-    ${'1 ! 1'}             | ${'1:3: Unexpected character: `!`.'}
+    ${'1 ! 1'}             | ${'1:3: Unexpected token `!` after the expression.'}
     ${'1 :== 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 : ==: 1'}         | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 :=: 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
@@ -278,7 +278,7 @@ describe('the ordering operators', () => {
     ${'1 :<>: 2'}          | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 :=>: 2'}          | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 :<: 2 < 3'}       | ${'1:9: Cannot chain comparison operators.'}
-    ${'1 !< 2'}            | ${'1:3: Unexpected character: `!`.'}
+    ${'1 !< 2'}            | ${'1:3: Unexpected token `!` after the expression.'}
     ${'{ a:<: 1 }'}        | ${'1:4: Unexpected token `:<:`; expected `:`.'}
     ${'{ a:<=>:1 }'}       | ${'1:4: Unexpected token `:<=>:`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
@@ -391,8 +391,8 @@ describe('the intra-type equality operators', () => {
     ${'1 !== 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
     ${'1 = = 2'}           | ${'1:3: Unexpected token `=` after the expression.'}
     ${'1 =! 2'}            | ${'1:3: Unexpected token `=` after the expression.'}
-    ${'1 ! = 2'}           | ${'1:3: Unexpected character: `!`.'}
-    ${'!1'}                | ${'1:1: Unexpected character: `!`.'}
+    ${'1 ! = 2'}           | ${'1:3: Unexpected token `!` after the expression.'}
+    ${'! = 1'}             | ${'1:3: Unexpected token `=`; expected an expression.'}
     ${'1 =< 2'}            | ${'1:3: Unexpected token `=` after the expression.'}
     ${'1 == 2 < 3'}        | ${'1:8: Cannot chain comparison operators.'}
     ${'{ a == 1 }'}        | ${'1:5: Unexpected token `==`; expected `:`.'}

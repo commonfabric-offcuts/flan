@@ -465,10 +465,12 @@ alone, and treats a tag that departs from a convention like any other.
 [Flan](../flan/README.md) reaches into a value by calling a **method** of
 the value's type, written after an expression and applying to its value: a
 method call (`.name(arguments)`), or one of the forms that stand for one, an
-getter call (`.name`), the bracket form (`[key]`), or a call (`(arguments)`).
-FVAL1 has none of them. Everything a value responds to is a method, and the
-form says which: a getter call `.name` calls the method `get name`, the
-bracket form the method `op []`, and a call the method `op ()`, as Flan's
+getter call (`.name`), the bracket form (`[key]`), or a call (`(arguments)`);
+or written before it, a prefix operator (`!a`, `~a`), which stands for one
+too. FVAL1 has none of them. Everything a value responds to is a method, and
+the form says which: a getter call `.name` calls the method `get name`, the
+bracket form the method `op []`, a call the method `op ()`, and the prefix
+operators `!` and `~` the methods `op !` and `op ~`, as Flan's
 [core syntax](../flan/README.md#core-syntax-and-transformations) defines.
 
 Each type's page lists the methods its type has, each in the form a program
@@ -549,11 +551,11 @@ hashes each type.
 |----------------|---------|-----------|---------|-----------------------|
 | `array`        | yes     | yes       | yes     |                       |
 | `blob`         | yes     | yes       | yes     |                       |
-| `boolean`      |         |           |         |                       |
+| `boolean`      |         |           |         | `!`                   |
 | `float`        |         |           |         |                       |
 | `hash`         |         |           |         | `.tag`, `.blob`       |
 | `instance`     |         |           |         | `.tag`, `.payload`    |
-| `int`          |         |           |         |                       |
+| `int`          |         |           |         | `~`                   |
 | `null`         |         |           |         |                       |
 | `quant`        |         |           |         | `.unit`, `.value`     |
 | `record`       | yes     |           | yes     |                       |

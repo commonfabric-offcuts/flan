@@ -113,6 +113,10 @@ chapter specifies them. The additions:
   ten more say whether two values are equal and how they are ordered, as the
   [comparison operators](#comparison-operators) section describes:
   `it.length :>: 3`. In FVAL1, none is a token.
+* **Prefix operators.** `!a` is the logical "not" of a `boolean`, and `~a`
+  the bitwise "not" of an `int`, each a method call on the expression after
+  it, as the [prefix operators](#prefix-operators) section describes:
+  `!(it.length :>: 3)`. In FVAL1, neither is a token.
 * **Statement lists.** Several statements, one per line or separated by
   `;`, are evaluated in order: `it.type; it.length`. A statement is an
   expression, which yields its own result, or a declaration. In a list, a
@@ -132,8 +136,10 @@ FVAL1 rather than a part of a program.
 An expression is a variable, a literal, or a parenthesized expression; or it
 is an expression followed by a getter call, a method call, a bracket form, or a
 call, which applies to the value of the expression before it, its
-**receiver**; or it is a [`void` wrangler](#the-void-wrangler), two or more
-of those with a `??` between each and the next. The names in backticks below
+**receiver**; or it is a [prefix operator](#prefix-operators) and the
+expression after it, its operand; or it is a
+[`void` wrangler](#the-void-wrangler), two or more of those with a `??`
+between each and the next. The names in backticks below
 are those of the
 [grammar](#grammar) at the end of this page.
 
@@ -338,9 +344,14 @@ transformation too, as a call of a function and not of a method of an
 operand: `a :==: b` is defined as `#ident("op :==:")(a, b)`, and each of
 the other thirteen likewise, with its own name.
 
-The bracket form and the call are the **operator forms**: the forms whose
-method is named for the form's operator, where a getter call's and a method
-call's is named by the name written after the `.`. The method of an
+A [prefix operator](#prefix-operators) is defined by a transformation too, as
+a call of a method of its operand, with no arguments: `!a` is defined as
+`(a)."op !"()`, and `~a` as `(a)."op ~"()`.
+
+The bracket form, the call, and the two prefix operators are the
+**operator forms**: the forms whose method is named for the form's
+operator, where a getter call's and a method call's is named by the name
+written after the `.`. The method of an
 operator form is named `op`, one space, and the operator with nothing inside
 it, which is how such methods are named and not a rule that derives a name
 from a form: the name of each operator form's method is the one stated here.
@@ -653,6 +664,72 @@ An error from the function, or from the second operand, names the call by
 the operator and the second operand, which follow the first operand as an
 argument list follows a function.
 
+### Prefix operators
+
+There are two **prefix operators**, each written before an expression, its
+**operand**, and each defined as a call, with no arguments, of a method of
+the operand named `op`, one space, and the operator (see
+[core syntax and transformations](#core-syntax-and-transformations)):
+
+* `!a` is defined as `(a)."op !"()`. On a `boolean`, it is the logical "not"
+  (see [`boolean`](../data-model/boolean.md#methods)).
+* `~a` is defined as `(a)."op ~"()`. On an `int`, it is the bitwise "not",
+  the ones' complement (see [`int`](../data-model/int.md#methods)).
+
+No other type has either method, so `!1` and `~true` are runtime errors, of
+a method call of a method the receiver's type does not have.
+
+* The operand is what a binary operator takes as an operand: a variable, a
+  literal, or a parenthesized expression, with the getter calls, method
+  calls, bracket forms, and calls which follow it; or another prefix
+  operator and its operand. So a prefix operator applies to what follows it
+  up to a binary operator or the end of the expression: `!a.b` is `!(a.b)`,
+  `~a[0]` is `~(a[0])`, and `!f(x)` is `!(f(x))`. One which applies to less
+  of it is written with that in parentheses: `(!a).type`.
+* A prefix operator is part of an operand, not a binary operator, and binds
+  tighter than every binary operator: `!a == b` is `(!a) == b`, and
+  `!a ?? b` is `(!a) ?? b`. So in an expression, the getter calls, method
+  calls, bracket forms, and calls apply first, then the prefix operators,
+  from the one nearest its operand outward, and the binary operators last.
+  A prefix operator belongs to no cluster, and it needs no parentheses
+  beside a binary operator of any cluster. One which applies to a comparison
+  or a `void` wrangler takes it in parentheses: `!(a == b)`, `!(a ?? b)`.
+  Since `!a` produces a value or is an error, `!a ?? b` never evaluates
+  `b`.
+* Prefix operators may be repeated and mixed, each applying to the operand
+  after it: `!!a` is `!(!a)`, and `!~a` is `!(~a)`.
+* Each operator is one token, and whitespace and comments may stand between
+  it and its operand: `! a` is `!a`. `!=` is one token, a comparison
+  operator, so a `!` directly followed by `=` is never a prefix operator:
+  `a !=b` is `a != b`, and `! = b` is a syntax error. A prefix operator
+  stands only before an operand: `a!` and `a ~ b` are syntax errors.
+* A number literal's sign is part of the literal (see
+  [`int`](../data-model/int.md#fval1-syntax)), so `~-1` and `~ -1` are each
+  `~` applied to the `int` `-1`.
+* A prefix operator's form is an expression like any other, wherever an
+  expression is, as a [`void` wrangler](#the-void-wrangler) is.
+* An operand which [produces no value](#no-value) is a runtime error, the one
+  for the receiver of a method call, which it is.
+
+```
+$ fvi --no-read --write-format=compact '!true; !false; [~0, ~5, ~-1, ~~5]'
+false
+true
+[-1,-6,0,5]
+
+$ fvi --no-read --write-format=compact '!true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
+true
+-3
+true
+true
+
+$ fvi --no-read '!1'
+fvi: In method call `!1`: Cannot call `."op !"()` on a value of type `int`.
+
+$ fvi --no-read '!iota().name ?? true'
+fvi: In method call `!iota().name`: Cannot use an expression which produces no value as the receiver of a method call.
+```
+
 ### Statement lists
 
 A `statementList` is one or more **statements**, each ended by a line break
@@ -678,7 +755,8 @@ parentheses. So:
   arguments of a method named on the line before.
 * An expression that is incomplete at the line break is a syntax error there,
   as it would be at the end of the text: `it.` at the end of a line has no
-  name after its `.`, `#Tag@1` no payload, and `it ??` no alternative.
+  name after its `.`, `#Tag@1` no payload, `it ??` no alternative, and `!`
+  no operand.
 * A line that begins with `??` does not continue the expression before it,
   which has ended: the `??` is a syntax error, as it is at the start of any
   expression. `(it ??` and then `0)` on the next line is one expression.
@@ -1084,11 +1162,13 @@ expression     ::= operand | operand "??" expression | comparison
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
-operand        ::= primary
-                 | operand "." name
-                 | operand "." name "(" arguments? ")"
-                 | operand "[" key "]"
-                 | operand "(" arguments? ")"
+operand        ::= prefixOp operand | postfixed
+prefixOp       ::= "!" | "~"
+postfixed      ::= primary
+                 | postfixed "." name
+                 | postfixed "." name "(" arguments? ")"
+                 | postfixed "[" key "]"
+                 | postfixed "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")"
 variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
@@ -1124,13 +1204,16 @@ a <= b   is defined as  #ident("op <=")(a, b)
 a > b    is defined as  #ident("op >")(a, b)
 a >= b   is defined as  #ident("op >=")(a, b)
 a <=> b  is defined as  #ident("op <=>")(a, b)
+!a       is defined as  (a)."op !"()
+~a       is defined as  (a)."op ~"()
 ```
 
 An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
 which is core syntax and has no other form. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
-`operand`. Each `comparisonOp` is one token. A `key` ends at the `]` after it,
-and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
+`operand`. Each `comparisonOp` and `prefixOp` is one token, and a `!`
+directly followed by `=` is the `comparisonOp` `!=`. A `key` ends at the `]`
+after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
 of the `element` and `property` above. As in FVAL1, an instance's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which

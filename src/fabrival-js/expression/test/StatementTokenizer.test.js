@@ -91,6 +91,21 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads `!` and `~` as tokens, and `!=` before `!`, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('!a ~1 ~-1 !!~', lineMode)).toStrictEqual([
+        'punctuation:!@0', 'word:a@1', 'punctuation:~@3', 'number:1@4',
+        'punctuation:~@6', 'number:-1@7', 'punctuation:!@10',
+        'punctuation:!@11', 'punctuation:~@12', 'end:@13'
+      ]);
+      expect(tokensOf('a!=b ! = !== ~=', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation:!=@1', 'word:b@3', 'punctuation:!@5',
+        'punctuation:=@7', 'punctuation:!=@9', 'punctuation:=@11',
+        'punctuation:~@13', 'punctuation:=@14', 'end:@15'
+      ]);
+    }
+  });
+
   test('reads a `...` before any `.`, and a number or a symbol before a `...`', () => {
     expect(tokensOf('..x')).toStrictEqual(
       ['punctuation:.@0', 'punctuation:.@1', 'word:x@2', 'end:@3']);

@@ -27,10 +27,14 @@ import { Environment } from '#x/Environment';
  * followed by a getter call (`.<name>`), a method call
  * (`.<name>(<arguments>)`), a bracket form (`[<key>]`), or a call
  * (`(<arguments>)`), where the key and each argument are expressions; or a
- * `void` wrangler, two or more of those with a `??` between each and the
- * next. An instance holds the first of those, the grammar's `primary`, and
+ * prefix operator (`!` or `~`) and the expression it applies to, its operand
+ * (which is defined as a method call on the operand: `!a` is
+ * `(a)."op !"()`); or a `void` wrangler, two or more of those with a `??`
+ * between each and the next. An instance holds the first of those, the
+ * grammar's `primary` (or, for a prefix operator, its operand), and
  * the {@link Access}es which follow it, in order, each applying to the value
- * of the expression before it, its receiver; or it holds a
+ * of the expression before it, its receiver (for a prefix operator, the one
+ * method call); or it holds a
  * {@link VoidWrangler} in the `primary`'s place, with nothing following it
  * (what follows an expression binds tighter than `??`, so anything applied
  * to a `void` wrangler is applied to it in parentheses, which makes it the
@@ -437,7 +441,7 @@ export class Expression {
 
       const { primary, accesses } =
         this.parseExpression(true, null, false,
-          this.#primaryFrom(first, null));
+          this.#primaryFrom(first, null, true, false));
 
       return new Expression(primary, accesses);
     }
@@ -605,7 +609,9 @@ export class Expression {
      * Parses one operand, which is to say an expression with no binary
      * operator of its own (one inside its parentheses, or inside an
      * argument, is not its own): a `primary` and the getter calls, method
-     * calls, bracket forms, and calls which follow it. It ends where the
+     * calls, bracket forms, and calls which follow it; or a prefix operator
+     * and its operand, which {@link #primaryFrom} reads whole, as the
+     * `primary` of an operand which nothing follows. It ends where the
      * expression does (see {@link #parseExpression}), or at a binary
      * operator, which is left unconsumed like what ends the expression.
      *
@@ -624,7 +630,8 @@ export class Expression {
         this._prot_endAtLineBreaks();
       }
 
-      const primary  = givenPrimary ?? this.#parsePrimary(closer);
+      const primary  =
+        givenPrimary ?? this.#parsePrimary(inList, closer, commaEnds);
       const accesses = [];
 
       for (;;) {
@@ -833,7 +840,9 @@ export class Expression {
 
     /**
      * Parses the `primary` of an expression: a variable, a literal (or a
-     * construction), or a parenthesized expression. The one token of
+     * construction), or a parenthesized expression; or, beginning with a
+     * prefix operator, the operator's form (see {@link #parsePrefixRest}).
+     * The one token of
      * lookahead decides which: a word is a literal if the value syntax
      * reserves it (`true`, `null`, and so on; `void` too, though it is not a
      * value on its own), and otherwise a variable, which must be an
@@ -844,13 +853,52 @@ export class Expression {
      * which is a construction if it has expressions inside it. A
      * format prefix is not allowed on a literal here.
      *
+     * @param {boolean} inList Whether the expression is one of a list.
      * @param {?string} closer What closing delimiter ends the expression, as
      *   {@link #parseExpression} takes it.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too.
      * @returns {Variable|BaseFabricValue|Construction|Expression} The
      *   `primary`.
      */
-    #parsePrimary(closer) {
-      return this.#primaryFrom(this._prot_next(), closer);
+    #parsePrimary(inList, closer, commaEnds) {
+      return this.#primaryFrom(this._prot_next(), closer, inList, commaEnds);
+    }
+
+    /**
+     * Parses the rest of a prefix operator's form, after the operator: its
+     * operand, read as {@link #parseOperand} reads one (so a `primary` and
+     * everything which follows it, or another prefix operator's form), up to
+     * what ends the expression or a binary operator, which is left
+     * unconsumed. The form is defined as a call, with no arguments, of the
+     * method the operator names, on the operand: `!a` is `(a)."op !"()`,
+     * and it is exactly that which we return, a parenthesized expression,
+     * which nothing more follows in the operand the form begins. So a prefix
+     * operator applies to the operand after it with all that follows it
+     * there, and binds tighter than any binary operator.
+     *
+     * The method call's source text, for errors, is the operator and its
+     * operand, as written.
+     *
+     * @param {Token} operator The operator's token, just read.
+     * @param {boolean} inList Whether the expression is one of a list.
+     * @param {?string} closer What closing delimiter ends the expression.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too.
+     * @returns {Expression} The method call on the operand.
+     */
+    #parsePrefixRest(operator, inList, closer, commaEnds) {
+      const mark    = this._prot_mark();
+      const operand = this.#parseOperand(inList, closer, commaEnds, null);
+      const text    = `${operator.text}${mark.textSince()}`.trimEnd();
+      const methodName =
+        /** @type {string} */ (Parser.#PREFIX_OPERATORS.get(operator.text));
+
+      const { primary, accesses } = operand;
+      const receiver = (accesses.length === 0)
+        ? primary
+        : new Expression(primary, accesses);
+
+      return new Expression(receiver,
+        [Access.method(text, methodName, [])]);
     }
 
     /**
@@ -883,13 +931,17 @@ export class Expression {
      *
      * @param {Token} token The first token.
      * @param {?string} closer What closing delimiter ends the expression, as
-     *   {@link #parseExpression} takes it. It is used for errors only: a
-     *   closing delimiter where the expression would begin is unmatched if
-     *   the expression is inside no delimiter.
+     *   {@link #parseExpression} takes it. A closing delimiter where the
+     *   expression would begin is unmatched if the expression is inside no
+     *   delimiter.
+     * @param {boolean} inList Whether the expression is one of a list, for a
+     *   prefix operator's operand.
+     * @param {boolean} commaEnds Whether a `,` ends the expression too, for a
+     *   prefix operator's operand.
      * @returns {Variable|BaseFabricValue|Construction|Expression} The
      *   `primary`.
      */
-    #primaryFrom(token, closer) {
+    #primaryFrom(token, closer, inList, commaEnds) {
       const what = 'an expression';
 
       switch (token.kind) {
@@ -923,6 +975,8 @@ export class Expression {
           } else if (token.isPunctuation('#')
               && this._prot_wordFormAhead(Variable.FORM_WORD)) {
             return this.#parseVariableFormRest();
+          } else if (Parser.#PREFIX_OPERATORS.has(token.text)) {
+            return this.#parsePrefixRest(token, inList, closer, commaEnds);
           } else if (!Parser.#VALUE_OPENERS.includes(token.text)) {
             throw ((closer === null) && token.isCloser())
               ? FabrivalSyntaxError.unmatchedCloser(
@@ -984,7 +1038,7 @@ export class Expression {
         return this._prot_next().isPunctuation(closer);
       }
 
-      const primary = this.#primaryFrom(token, closer);
+      const primary = this.#primaryFrom(token, closer, false, commaEnds);
 
       if ((primary instanceof BaseFabricValue)
           || (primary instanceof Construction)) {
@@ -1093,6 +1147,16 @@ export class Expression {
       ['>',                   { cluster: 'comparison', functionName: 'op >' }],
       ['>=',                  { cluster: 'comparison', functionName: 'op >=' }],
       ['<=>',                 { cluster: 'comparison', functionName: 'op <=>' }]
+    ]);
+
+    /**
+     * @type {ReadonlyMap<string, string>} The prefix operators: for each, the
+     * name of the method it calls on its operand, which is `op ` and then the
+     * operator (see {@link #parsePrefixRest}).
+     */
+    static #PREFIX_OPERATORS = new Map([
+      ['!', 'op !'],
+      ['~', 'op ~']
     ]);
 
     /**

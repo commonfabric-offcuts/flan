@@ -96,8 +96,24 @@ $ fvi --no-read '(1).type; (-42).type'
 
 ## Methods
 
-An `int` has only the [universal methods](README.md#universal-methods),
-under which its `.type` is `@int`.
+Besides the [universal methods](README.md#universal-methods), under which
+its `.type` is `@int`, an `int` has:
+
+* `~<value>` -- The method `op ~`, which the
+  [prefix operator](../flan/README.md#prefix-operators) `~` calls: the
+  bitwise "not", or ones' complement, of the value. An `int` has no fixed
+  width, so its bits are those of an unbounded two's complement, in which a
+  non-negative value has infinitely many leading zero bits and a negative
+  one infinitely many leading one bits; the complement inverts every bit,
+  and so `~n` is `-n - 1`. `~5` is `-6`, `~-6` is `5`, `~0` is `-1`, and
+  `~-1` is `0`.
+
+```
+$ fvi --no-read --write-format=compact '[~5, ~-6, ~0, ~-1, ~0xff]; ~~18446744073709551616; (5)."op ~"()'
+[-6,5,-1,0,-256]
+18446744073709551616
+-6
+```
 
 ## References
 

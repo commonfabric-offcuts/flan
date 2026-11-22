@@ -27,6 +27,27 @@ describe('FabricInt', () => {
     });
   });
 
+  describe('the model method `op ~`', () => {
+    test.each`
+    value                | expected
+    ${0n}                | ${-1n}
+    ${-1n}               | ${0n}
+    ${5n}                | ${-6n}
+    ${-6n}               | ${5n}
+    ${1n << 64n}         | ${-(1n << 64n) - 1n}
+    ${-(1n << 64n) - 1n} | ${1n << 64n}
+    `('is the ones\' complement, `-n - 1`: $value', ({ value, expected }) => {
+      const result = new FabricInt(value)['_model_op ~']();
+
+      expect(result).toBeInstanceOf(FabricInt);
+      expect(result.value).toBe(expected);
+    });
+
+    test('takes no arguments', () => {
+      expect(FabricInt.prototype['_model_op ~'].length).toBe(0);
+    });
+  });
+
   describe('.SURE_BITS', () => {
     test('is a length every engine holds', () => {
       expect(FabricInt.SURE_BITS).toBe(2 ** 16);

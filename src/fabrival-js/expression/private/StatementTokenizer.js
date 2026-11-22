@@ -21,8 +21,8 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * outside every delimiter ({@link #resumeAtLineBreaks} after a closing `)` that
  * `LangValueParser` reads, and {@link #endAtLineBreaks} after anything else).
  * Outside line mode it reads exactly as the ordinary tokenizer does, except
- * that its punctuation includes Flan's `...`, `??`, `=`, and the comparison
- * operators ({@link #PUNCTUATION_SET}).
+ * that its punctuation includes Flan's `...`, `??`, `=`, the comparison
+ * operators, and the prefix operators ({@link #PUNCTUATION_SET}).
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**
@@ -108,12 +108,13 @@ export class StatementTokenizer extends ValueTokenizer {
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`,
    * which begins a spread entry; `??`, the operator of a `void` wrangler;
    * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
-   * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); and `=`, which
-   * follows the name in a `const` declaration. A longer token is tried before
-   * one it begins with (a `...` before a `.`, a comparison operator before a
-   * `:`, `==` before `=`, `<=>` before `<=` before `<`, `>=` before `>`), so
-   * that it is one token. Otherwise the order of the comparison operators
-   * among themselves does not matter. Flan's own tokens which begin
+   * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); `=`, which
+   * follows the name in a `const` declaration; and the prefix operators, `!`
+   * and `~`. A longer token is tried before one it begins with (a `...`
+   * before a `.`, a comparison operator before a `:`, `==` before `=`, `!=`
+   * before `!`, `<=>` before `<=` before `<`, `>=` before `>`), so that it
+   * is one token. Otherwise the order of the operators among themselves does
+   * not matter. Flan's own tokens which begin
    * with an FVAL token are tried just before that token, and so after the
    * tokens that come before that one, which are the ones most often read
    * (the delimiters and the comma); the rest are tried after all of FVAL's.
@@ -123,7 +124,8 @@ export class StatementTokenizer extends ValueTokenizer {
       const longer = StatementTokenizer.#LONGER_TOKENS.get(text) ?? [];
 
       return [...longer, text];
-    }).concat(['??', '==', '!=', '=', '<=>', '<=', '>=', '<', '>']));
+    }).concat(
+      ['??', '==', '!=', '=', '<=>', '<=', '>=', '<', '>', '!', '~']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

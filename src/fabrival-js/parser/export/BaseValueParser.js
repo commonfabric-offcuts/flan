@@ -189,7 +189,9 @@ export class BaseValueParser extends BaseParser {
    * Parses what the grammar admits, beyond FVAL1, at a value position of a
    * compound literal, beginning with the given token, which has just been
    * read there and begins no value of FVAL1: a word other than the reserved
-   * ones, a `(`, or, for a hole count, anything but a number. The positions:
+   * ones, a `(`, any other punctuation token that begins no value (nor, at
+   * an array element, a spread entry), or, for a hole count, anything but a
+   * number. The positions:
    * `element` (an array element), `recordValue`, and `holeCount` (the count
    * of a `void * <N>`). A grammar which admits nothing more leaves this
    * unimplemented: this default returns `null`, and the token is then the
@@ -437,8 +439,9 @@ export class BaseValueParser extends BaseParser {
    * container, reading it whole if it is empty and otherwise pushing it. At an
    * array element, a punctuation token that begins no value may begin a spread
    * entry instead (see {@link #_impl_parseSpread}); and at a value position, a
-   * word other than the reserved ones, or a `(`, may begin what the grammar
-   * admits there (see {@link #_impl_parseAtValuePosition}).
+   * word other than the reserved ones, a `(`, or another punctuation token
+   * that begins no value may begin what the grammar admits there (see
+   * {@link #_impl_parseAtValuePosition}).
    *
    * @param {Token} token The first token.
    * @param {?string} position The value position, or `null` if this is not
@@ -495,6 +498,12 @@ export class BaseValueParser extends BaseParser {
         if (spread !== null) {
           return spread;
         }
+      }
+
+      const parsed = this.#atValuePosition(token, position);
+
+      if (parsed !== null) {
+        return parsed;
       }
     } else if (token.kind === 'word') {
       // A word which is not one of the reserved ones.
