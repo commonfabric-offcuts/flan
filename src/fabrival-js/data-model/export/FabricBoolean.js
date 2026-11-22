@@ -54,6 +54,14 @@ export class FabricBoolean extends BaseFabricValue {
     return Number(this.#value) - Number(value);
   }
 
+  /**
+   * @returns {FabricBoolean} The model method `op !`, which the prefix
+   * operator `!` calls: the logical "not" of this value.
+   */
+  ['_model_op !']() {
+    return this.#value ? FabricBoolean.FALSE : FabricBoolean.TRUE;
+  }
+
   //
   // Static members
   //

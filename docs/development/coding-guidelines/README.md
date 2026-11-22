@@ -225,6 +225,14 @@ defaulting to the JSON or JavaScript answer.
   operators are another, whose operators do not chain. The parser's table
   of binary operators gives each its cluster, and for one defined as a call
   of a function, the function's name.
+* **Prefix operators.** A prefix operator is part of an operand, not a
+  binary operator: where the parser would read an operand's `primary`, it
+  reads the operator and then a whole operand (see `#parsePrefixRest()` in
+  `@this/expression`'s `Expression`), so that the operator binds tighter
+  than every binary operator by the shape of the grammar, with no
+  precedence to state, and belongs to no cluster. A new prefix operator is
+  added to the parser's table of them, with the name of the method it calls
+  on its operand.
 * **Lexical scoping.** Flan's variable scoping is lexical: a name refers to
   the binding in scope where the name is written. A new binding form, and
   the evaluator, are written to that: which binding a name has is decided by

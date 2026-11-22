@@ -54,6 +54,15 @@ export class FabricInt extends BaseFabricValue {
     return (this.#value < value) ? -1 : 1;
   }
 
+  /**
+   * @returns {FabricInt} The model method `op ~`, which the prefix operator
+   * `~` calls: the bitwise "not" (ones' complement) of this value, read as
+   * an unbounded two's complement, which is `-n - 1` for the value `n`.
+   */
+  ['_model_op ~']() {
+    return new FabricInt(~this.#value);
+  }
+
   //
   // Static members
   //

@@ -26,6 +26,7 @@ with no format prefix), a construction (a compound literal with expressions,
 built anew by each evaluation), or a parenthesized expression; or an
 expression followed by a getter call, a method call, a bracket form, or a call
 (each an `Access`, private), which applies to that expression's value; or a
+prefix operator, `!` or `~`, and the expression after it; or a
 `void` wrangler (a `VoidWrangler`, private), two or more of those with a `??`
 between each and the next, which produces what the first of them to produce a
 value does;
@@ -34,8 +35,9 @@ method call (`.name(args)`, with `name` an identifier or a string and each
 argument an expression) plus the forms defined by rewriting into it, which the
 runtime treats exactly so, each as a call of its method: the getter call
 `a.name` is `a."get name"()`; `a[k]` is `a."op []"(k)`, its key read and evaluated as
-the one argument of that method call; and `f(x)` is `f."op ()"(x)`, the method
-an object which is a function has. An argument that is anything
+the one argument of that method call; `f(x)` is `f."op ()"(x)`, the method
+an object which is a function has; and the prefix operators, `!a` and `~a`,
+are `(a)."op !"()` and `(a)."op ~"()`, which the parser makes as written out. An argument that is anything
 but a literal is a `Part` (private) of the `Access`, as an expression in a
 construction is. The literals are read by `LangValueParser` (private), a
 subclass of
@@ -48,8 +50,8 @@ key
 or tag position, the `void` entry, and the spread entry, and makes a
 `Construction` (private) of a literal with any of them. A literal with none is
 a value, as the base makes it. Its tokenizer is `StatementTokenizer` (private),
-`@this/parser`'s `ValueTokenizer` with Flan's `...`, `??`, and `=`, and a line
-mode, in which a
+`@this/parser`'s `ValueTokenizer` with Flan's `...`, `??`, `=`, comparison
+operators, and prefix operators, and a line mode, in which a
 line break outside every delimiter and comment ends the text, as it ends a
 statement of a list; the FVAL1 reader's tokenizer has none of those.
 

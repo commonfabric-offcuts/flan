@@ -350,20 +350,23 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * @type {ReadonlyArray<string>} The punctuation tokens that can begin an
-   * expression.
+   * expression: those which open a value or a parenthesized expression, and
+   * the prefix operators.
    */
-  static #EXPRESSION_OPENERS = Object.freeze(['(', '[', '{', '#']);
+  static #EXPRESSION_OPENERS = Object.freeze(['(', '[', '{', '#', '!', '~']);
 
   /**
    * Indicates whether a token, at the start of a value position, begins an
    * expression which this grammar reads there, where the base class reads no
-   * value: a word other than the reserved ones, or a `(`, at an array element
-   * or a record value (where the base class asks about no other token); and,
-   * at a hole count, which this grammar takes as an expression written as it
+   * value: at an array element or a record value, a word other than the
+   * reserved ones (the one other kind of token the base class asks about
+   * there), a `(`, the `#` of `#ident("<name>")` (see
+   * {@link #_impl_parseHashFormAt}), or a prefix operator; and, at a
+   * hole count, which this grammar takes as an expression written as it
    * stands, as an element is, any token that can begin an expression other
    * than a number (which the base class reads as a literal count): a word, a
-   * string, a symbol, or a `(`, `[`, `{`, or `#`. To take only a part there,
-   * this would admit only a `(` at a hole count.
+   * string, a symbol, a `(`, `[`, `{`, or `#`, or a prefix operator. To take
+   * only a part there, this would admit only a `(` at a hole count.
    *
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
@@ -371,7 +374,7 @@ export class LangValueParser extends BaseValueParser {
    * @returns {boolean} `true` iff the token begins an expression there.
    */
   static #beginsExpressionAt(token, position) {
-    if (position !== 'holeCount') {
+    if ((position !== 'holeCount') && (token.kind !== 'punctuation')) {
       return true;
     }
 
