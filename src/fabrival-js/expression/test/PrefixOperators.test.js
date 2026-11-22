@@ -210,7 +210,12 @@ describe('the prefix operators', () => {
     ${'n-1'}        | ${'1:2: Unexpected token `-1` after the expression.'}
     ${'1 -1'}       | ${'1:3: Unexpected token `-1` after the expression.'}
     ${'1 -'}        | ${'1:3: Unexpected token `-` after the expression.'}
-    ${'1+1'}        | ${'1:1: Invalid number: `1+1`.'}
+    ${'1+1'}        | ${'1:2: Unexpected token `+1` after the expression.'}
+    ${'1-1'}        | ${'1:2: Unexpected token `-1` after the expression.'}
+    ${'1+ 1'}       | ${'1:2: Unexpected token `+` after the expression.'}
+    ${'1.5-n'}      | ${'1:4: Unexpected token `-` after the expression.'}
+    ${'0x1e+5'}     | ${'1:5: Unexpected token `+5` after the expression.'}
+    ${'1e+'}        | ${'1:1: Invalid number: `1e+`.'}
     ${'-1.type'}    | ${'1:1: Invalid number: `-1.type`.'}
     ${'-nan'}       | ${'1:1: Invalid number: `-nan`.'}
     ${'+nan'}       | ${'1:1: Invalid number: `+nan`.'}

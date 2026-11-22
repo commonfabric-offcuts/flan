@@ -46,9 +46,11 @@ ordinary syntax are:
   tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`
   and the number `.5`. In FVAL1 text there is no `...` token, and three dots
   are three `.` tokens.
-* A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
-  starting with a digit, a sign, or a `.` followed by a digit (plus a sign
-  right after a decimal exponent's `e`). It is classified afterward, so `1x`
+* A number: a sign, if it begins with one, and the longest run of digits,
+  letters, `_`, and `.`, starting with a digit or a `.` followed by a digit;
+  plus, right after a decimal exponent's `e` or `E`, a sign and the run
+  after it. A `+` or `-` anywhere else ends the number, so `1+1` is the two
+  number tokens `1` and `+1`. It is classified afterward, so `1x`
   and `1.0_` are number tokens which are not valid numbers. In a program, a
   sign begins a number only directly before a digit, a `.` and a digit, or
   the word `infinity` or `nan`; any other `+` or `-` there is a

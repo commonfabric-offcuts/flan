@@ -119,7 +119,7 @@ chapter specifies them. The additions:
   after it, as the [prefix operators](#prefix-operators) section describes:
   `!(it.length :>: 3)`, `-it[0]`. A sign directly before a number is part
   of the number, as in FVAL1. In FVAL1, `!` and `~` are not tokens, and a
-  sign is part of a number token wherever it is.
+  sign which is not directly before a number is an invalid number.
 * **Statement lists.** Several statements, one per line or separated by
   `;`, are evaluated in order: `it.type; it.length`. A statement is an
   expression, which yields its own result, or a declaration. In a list, a

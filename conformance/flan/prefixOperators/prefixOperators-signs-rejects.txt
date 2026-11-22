@@ -97,8 +97,8 @@ exit 2
 #
 # There is no binary `+` or `-`, so each of these is an operand followed by
 # what cannot follow it: an operator, or a number with a sign of its own.
-# A number token takes in a sign that follows a digit, so `1+1` and `1-1`
-# are each one invalid number.
+# A sign after a number begins the next token, so `1+1` is the number `1`
+# and then the number `+1`, and `1+ 1` the number `1` and then the operator.
 #
 
 $ fvi --no-read 'it - 1'
@@ -160,7 +160,7 @@ exit 2
 $ fvi --no-read '1+1'
 --
 stderr:
-fvi: program:1:1: Invalid number: `1+1`.
+fvi: program:1:2: Unexpected token `+1`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -168,10 +168,46 @@ exit 2
 $ fvi --no-read '1-1'
 --
 stderr:
-fvi: program:1:1: Invalid number: `1-1`.
+fvi: program:1:2: Unexpected token `-1`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
+
+$ fvi --no-read '1+ 1'
+--
+stderr:
+fvi: program:1:2: Unexpected token `+`; expected an expression operator or end of statement.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '1.5-it'
+--
+stderr:
+fvi: program:1:4: Unexpected token `-`; expected an expression operator or end of statement.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '0x1e+5'
+--
+stderr:
+fvi: program:1:5: Unexpected token `+5`; expected an expression operator or end of statement.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '1e+5+1'
+--
+stderr:
+fvi: program:1:5: Unexpected token `+1`; expected an expression operator or end of statement.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '[1e+5, 1E-5, - 1e-5, 0x1e]'
+[100000.,0.00001,-0.00001,30]
+--
 
 $ fvi --no-read 'it -'
 --
