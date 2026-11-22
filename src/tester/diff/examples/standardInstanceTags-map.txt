@@ -1,7 +1,0 @@
-#
-# The `--map=tree:` file of the example `standardInstanceTags.txt`: the
-# `Unavailable@1` property written `errorMessage` before the change is
-# `message` after it, so that the tree reads the suite from before the change
-# as the same values.
-#
-unavailable-message: s/errorMessage/message/g
