@@ -15,7 +15,9 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * symbols. The punctuation is FVAL's ({@link #PUNCTUATION}), unless the
  * grammar gives a set of its own, as Flan's does to add `...`.
  *
- * A number token is scanned greedily and then classified; one that is not a
+ * A number token is scanned greedily and then classified (a `+` or `-`
+ * being part of one only as its leading sign or its exponent's, so that any
+ * other sign ends it); one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
  * value, so that the parser can report it in whatever way fits the context (a
  * bad number where a value is expected, a bad record key, and so on). An
@@ -212,20 +214,33 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * Scans the text of a number token, with the stream at its first character:
-   * the maximal run of number characters, plus an exponent sign and what
-   * follows it (`1e-5`), which is only possible in decimal (non-prefixed)
-   * form, since `e` is a digit in hex.
+   * a sign if the token begins with one, and the maximal run of number
+   * characters; plus, where that run is a decimal number up to the `e` or
+   * `E` of an exponent and a sign follows, the sign and the run after it
+   * (`1e-5`). A sign is part of the token in those two places only: any other
+   * `+` or `-` ends the token (`1+1` is the token `1` and then the token
+   * `+1`). An exponent is only possible in decimal (non-prefixed) form, since
+   * `e` is a digit in hex, so `0x1e+5` is the token `0x1e` and then `+5`.
    *
    * @returns {string} The text.
    */
   #scanNumberText() {
     const stream = this._prot_stream;
-    let   text   = this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
-    const last   = text[text.length - 1];
+    const first  = stream.peek();
+    let   text   = '';
+
+    if ((first === '+') || (first === '-')) {
+      text = first;
+      stream.advance();
+    }
+
+    text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
+
+    const last = text[text.length - 1];
 
     if (((last === 'e') || (last === 'E'))
-        && /^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$/.test(text)
-        && ((stream.peek() === '+') || (stream.peek() === '-'))) {
+        && ((stream.peek() === '+') || (stream.peek() === '-'))
+        && ValueTokenizer.#TO_EXPONENT_REGEX.test(text)) {
       text += stream.peek();
       stream.advance();
       text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
@@ -341,8 +356,19 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
 
-  /** @type {RegExp} Run regex for the characters that can be in a number. */
-  static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;
+  /**
+   * @type {RegExp} Run regex for the characters that can be in a number,
+   * other than a sign.
+   */
+  static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.]*/y;
+
+  /**
+   * @type {RegExp} Matcher for the text of a decimal number up to and
+   * including the `e` or `E` of an exponent, which is where an exponent's
+   * sign may follow. A hex or binary number (`0x`, `0b`) does not match:
+   * there an `e` is a digit, or no part of a number at all.
+   */
+  static #TO_EXPONENT_REGEX = /^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$/;
 
   /** @type {RegExp} Run regex for "word" characters. */
   static #WORD_RUN_REGEX = /[0-9A-Za-z_]*/y;

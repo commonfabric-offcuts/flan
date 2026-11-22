@@ -119,6 +119,6 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `+-1`.
+fvi: stdin:1:1: Invalid number: `+`.
 --
 exit 1

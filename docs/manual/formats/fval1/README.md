@@ -35,8 +35,9 @@ the divergence is by design rather than by accident.
 An FVAL1 text is a **document**: a series of values, one after another, or,
 where a reader asks for exactly one, a single value. Values in a series need
 no delimiting between them beyond whatever is required for the syntax to be
-unambiguous: two adjacent numbers need whitespace between them, but `[1][2]`
-is two values. Whitespace and comments between values are allowed and
+unambiguous: two adjacent numbers need whitespace between them unless the
+second begins with a sign, but `[1][2]` is two values, and so is `1-1` (the
+values `1` and `-1`). Whitespace and comments between values are allowed and
 ignored, just as they are within a value, and a series may be empty.
 
 ### Format prefix
@@ -98,6 +99,11 @@ and comments.
   `/* ... */`, which ends at the first `*/` (that is, block comments do not
   nest). An unterminated `/*` is a syntax error. Comments never appear in
   output.
+* A number ends before a `+` or `-` which is not the sign of its exponent:
+  a sign is part of a number only at its start (`-1`, `+1.5`) and directly
+  after the `e` or `E` of a decimal number's exponent (`1e-5`). So `1+1` is
+  the two numbers `1` and `+1`, `1e+5-3` is `1e+5` and `-3`, and `0x1e+5`,
+  where the `e` is a hex digit, is `0x1e` and `+5`.
 * Trailing commas (e.g. `[1, 2,]`) are a syntax error.
 * Unnecessary leading zeros on decimal-form numbers (e.g. `007` or `00.5`) are
   a syntax error. (This avoids any confusion with octal notation.) Leading

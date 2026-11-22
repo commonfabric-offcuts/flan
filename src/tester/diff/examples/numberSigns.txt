@@ -1,0 +1,56 @@
+#
+# Expected differences for ending a number token before a `+` or `-` which
+# is neither the number's leading sign nor its exponent's sign. Run against
+# the build before the change, on the suite of the tree with the change,
+# with the programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/numberSigns-programs.txt \
+#     --expect=src/tester/diff/examples/numberSigns.txt
+#
+# The controls (programs 1 and 2) have no entry of their own. The data
+# formats' reading differs only for the inputs named below, which are the
+# suite's own cases for this rule: every generated input, and every other
+# input of the suite, reads identically.
+#
+
+# A number, a sign, and a number: one invalid number in the baseline, and
+# two values in the tree, which every mode that takes those values writes.
+expect sign-begins-second-value
+  source: /syntax-numberSigns\.txt: signs-/
+  status: failure to success
+  baseline stderr: /stdin:1:1: Invalid number: `[^`]*[0-9A-Za-z_.][-+][^`]*`\./
+
+# The same inputs in a mode which cannot take the values now read (a value
+# JSON cannot carry, a value which is not a `blob` to hash with `sha256`):
+# that mode's own error.
+expect sign-begins-second-value-mode-fails
+  source: /syntax-numberSigns\.txt: signs-/
+  status: both fail
+  baseline stderr: /stdin:1:1: Invalid number: `[^`]*[0-9A-Za-z_.][-+][^`]*`\./
+  tree stderr: /^(?![\s\S]*Invalid number)fvi: /
+
+# A number and then a sign with no number after it: one invalid number in
+# the baseline; in the tree the number is a value, and the sign is the
+# invalid number (or the mode fails on the value first).
+expect value-before-bare-sign
+  source: /syntax-numberSigns\.txt: bare-/
+  status: both fail
+  baseline stderr: /stdin:1:1: Invalid number: `[0-9]+[-+][a-z]*`\./
+  tree stderr: /^fvi: /
+
+# Two signs: the baseline's invalid number is the whole text, and the
+# tree's is the first sign.
+expect two-signs
+  source: /int-rejects\.txt: reject-11\.fval/
+  status: both fail
+  baseline stderr: /Invalid number: `\+-1`\./
+  tree stderr: /Invalid number: `\+`\./
+
+# In a program, a sign after a number: one invalid number in the baseline,
+# and in the tree the number and then a token which cannot follow it.
+expect program-sign-after-number
+  modes: program-3, program-4, program-5, program-6
+  status: both fail
+  baseline stderr: /program:1:\d+: Invalid number: `[^`]*[0-9A-Za-z_.][-+][^`]*`\./
+  tree stderr: /program:1:\d+: Unexpected token `[-+][0-9]*`; expected /

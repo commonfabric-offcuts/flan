@@ -51,6 +51,9 @@ A float is a token: no whitespace is allowed inside it.
 * `eNNN`, `e+NNN`, or `e-NNN` for exponents. `e` and `E` are both accepted. The
   exponent digits are required (`1e` and `1e+` are syntax errors).
 * `-` prefix for negative numbers. Optional `+` prefix for positive numbers.
+  A sign anywhere but there and in the exponent is not part of the literal:
+  it ends the literal, and begins the next token (`1.5-3` is `1.5` and then
+  `-3`).
 * The special non-finite values are `infinity`, `+infinity`, `-infinity`, and
   `nan`. (There is no signed `nan`.)
 * Negative zero (e.g. `-0.0`) is considered distinct from regular zero.

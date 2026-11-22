@@ -30,7 +30,9 @@ sign     ::= "+" | "-"
 An `int` literal is a token: no whitespace is allowed inside it.
 
 * `-` prefix for negative numbers. Optional `+` prefix for positive numbers.
-  Only one sign is allowed (`+-1` is a syntax error).
+  Only one sign is allowed (`+-1` is a syntax error). A sign anywhere else
+  is not part of the literal: it ends the literal, and begins the next token
+  (`1-1` is `1` and then `-1`).
 * `0x` prefix to denote hex. `+` or `-` goes _before_ `0x`. Lower and upper
   case are both accepted, for the `x` as well as the digits.
 * `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`. Lower and upper

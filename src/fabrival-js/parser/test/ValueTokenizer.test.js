@@ -80,10 +80,85 @@ describe('ValueTokenizer', () => {
     expect(summarize(tokensOf('-x + 1 -(1) --1 -'))).toStrictEqual([
       'number:-x@1:1', 'number:+@1:4', 'number:1@1:6', 'number:-@1:8',
       'punctuation:(@1:9', 'number:1@1:10', 'punctuation:)@1:11',
-      'number:--1@1:13', 'number:-@1:17', 'end:@1:18'
+      'number:-@1:13', 'number:-1@1:14', 'number:-@1:17', 'end:@1:18'
     ]);
     expect(tokensOf('-x')[0].value).toBe(null);
     expect(tokensOf('+1')[0].value).toBe(1n);
+  });
+
+  test.each`
+    text            | tokens
+    ${'1+1'}        | ${['1', '+1']}
+    ${'1-1'}        | ${['1', '-1']}
+    ${'-1-1'}       | ${['-1', '-1']}
+    ${'1.5-3'}      | ${['1.5', '-3']}
+    ${'.5-.5'}      | ${['.5', '-.5']}
+    ${'1_000+2'}    | ${['1_000', '+2']}
+    ${'1e5+1'}      | ${['1e5', '+1']}
+    ${'1e+5'}       | ${['1e+5']}
+    ${'1E-5'}       | ${['1E-5']}
+    ${'-1.5e+3'}    | ${['-1.5e+3']}
+    ${'1e+5-3'}     | ${['1e+5', '-3']}
+    ${'1e+5e+3'}    | ${['1e+5e', '+3']}
+    ${'1e+'}        | ${['1e+']}
+    ${'1e-x'}       | ${['1e-x']}
+    ${'0x1e+5'}     | ${['0x1e', '+5']}
+    ${'-0X1E-5'}    | ${['-0X1E', '-5']}
+    ${'0b1+1'}      | ${['0b1', '+1']}
+    ${'0b1e+1'}     | ${['0b1e', '+1']}
+    ${'1+'}         | ${['1', '+']}
+    ${'1+a'}        | ${['1', '+a']}
+    ${'+-1'}        | ${['+', '-1']}
+    ${'--1'}        | ${['-', '-1']}
+    ${'1+infinity'} | ${['1', '+infinity']}
+    ${'1-nan'}      | ${['1', '-nan']}
+    ${'1.type'}     | ${['1.type']}
+    ${'1x'}         | ${['1x']}
+    ${'1e'}         | ${['1e']}
+  `('takes a sign into a number token only at its start or in its exponent: $text', ({ text, tokens }) => {
+    const all = tokensOf(text);
+
+    expect(all.slice(0, -1).map((t) => `${t.kind}:${t.text}`))
+      .toStrictEqual(tokens.map((t) => `number:${t}`));
+  });
+
+  test('gives the values of numbers which a sign separates', () => {
+    expect(tokensOf('1+1').map((t) => t.value)).toStrictEqual([1n, 1n, null]);
+    expect(tokensOf('1.5-3').map((t) => t.value))
+      .toStrictEqual([1.5, -3n, null]);
+    expect(tokensOf('0x1e+5').map((t) => t.value))
+      .toStrictEqual([30n, 5n, null]);
+    expect(tokensOf('1e+5-3').map((t) => t.value))
+      .toStrictEqual([100000, -3n, null]);
+    expect(tokensOf('1e+5e+3').map((t) => t.value))
+      .toStrictEqual([null, 3n, null]);
+  });
+
+  test('locates a token which a sign begins after a number', () => {
+    expect(summarize(tokensOf('12+3 -x'))).toStrictEqual([
+      'number:12@1:1', 'number:+3@1:3', 'number:-x@1:6', 'end:@1:8'
+    ]);
+  });
+
+  test('reads an exponent whose sign begins a chunk, and a sign after a number likewise', () => {
+    const tokensOfChunks = (chunks) => {
+      const tokenizer =
+        new ValueTokenizer(new CharStream(chunks[Symbol.iterator]()));
+      const result    = [];
+
+      for (;;) {
+        const token = tokenizer.next();
+        if (token.kind === 'end') {
+          return result.map((t) => t.text);
+        }
+        result.push(token);
+      }
+    };
+
+    expect(tokensOfChunks(['1e', '+5'])).toStrictEqual(['1e+5']);
+    expect(tokensOfChunks(['1e+', '5'])).toStrictEqual(['1e+5']);
+    expect(tokensOfChunks(['1', '+5'])).toStrictEqual(['1', '+5']);
+    expect(tokensOfChunks(['1', '2', '-', '5'])).toStrictEqual(['12', '-5']);
   });
 
   test('decodes strings and keeps their source text', () => {
