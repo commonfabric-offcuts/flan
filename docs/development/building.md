@@ -870,6 +870,16 @@ scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--warm=<text>] \
     [--styled] [--dump=<dir>]
 ```
 
+What matters most is the speed of reading and writing the data formats, the
+interchange ones above all (FVJ1 and JSON, then FVAL1): a change must not
+slow those, and a row of theirs that moves beyond the spread is worth
+rerunning and explaining. Reading and evaluating Flan matters much less: it
+need only be reasonably performant, which is to say not particularly
+noticeable at human timescales for a program of modest size. For the code
+which reads Flan, clarity and readability count for far more than speed. So
+the `lang-*` rows are read for large changes, and a few percent on one of
+them is not worth chasing, least of all at a cost to how the code reads.
+
 Runs the JavaScript benchmarks against the built tree `out/fabrival-js`. A
 package's benchmark cases live in its `bench/` directory, beside `test/`, as
 `<Subject>.bench.js` files that each export `CASES`. A writing case has a
