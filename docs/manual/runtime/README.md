@@ -118,7 +118,8 @@ of them:
   number**, an [`int`](../data-model/int.md), which `.sequence` yields, and
   it may have a name, which `.name` yields.
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
-  and the object's sequence number is that `iota`'s. A [function](./function.md) is an object, and so is a
+  and the object's sequence number is that `iota`'s. A
+  [function](./function.md) is an object, and so is a
   [stream](./streams.md); which of them an object is, is its class, which
   `.class` yields.
 
