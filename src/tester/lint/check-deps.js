@@ -22,8 +22,10 @@
  * What is checked:
  *
  * * Every such import resolves to a file that exists.
- * * No circular dependencies, at the file level (and so also at the package
- *   level).
+ * * No circular dependencies between files, an `@this/<pkg>` import being a
+ *   dependency on `<pkg>/index.js`.
+ * * No circular dependencies between packages, a package depending on each
+ *   package its runtime files (as listed below) import.
  * * A file imports another package only as `@this/<pkg>`, never a deeper path.
  *   (`@this/<pkg>/...` is also reported as a problem.)
  * * A file imports its own package's entry point only from `test/` or
@@ -106,6 +108,46 @@ function importsOf(path) {
   }
 
   return result;
+}
+
+/**
+ * Finds the cycles in a directed graph, by depth-first search.
+ *
+ * @param {Map<string, Iterable<string>>} graph The graph, as a map from each
+ *   node to the nodes it has edges to.
+ * @param {string} label The label for each problem reported.
+ * @returns {Array<string>} The problems found, one per cycle found, each as
+ *   `<label>: <node> -> ... -> <node>`.
+ */
+function cycleProblemsOf(graph, label) {
+  const problems = [];
+  // Per node: 0/undefined = unvisited, 1 = in progress, 2 = done.
+  const state    = new Map();
+  const stack    = [];
+
+  const visit = (node) => {
+    if (state.get(node) === 2) {
+      return;
+    } else if (state.get(node) === 1) {
+      const cycle = [...stack.slice(stack.indexOf(node)), node];
+      problems.push(`${label}: ${cycle.join(' -> ')}`);
+      return;
+    }
+
+    state.set(node, 1);
+    stack.push(node);
+    for (const target of graph.get(node) ?? []) {
+      visit(target);
+    }
+    stack.pop();
+    state.set(node, 2);
+  };
+
+  for (const node of graph.keys()) {
+    visit(node);
+  }
+
+  return problems;
 }
 
 /**
@@ -372,31 +414,9 @@ function main() {
     }
   }
 
-  // Cycle detection: DFS with colors.
-  const state = new Map(); // 0/undefined = unvisited, 1 = in progress, 2 = done
-  const stack = [];
-
-  const visit = (node) => {
-    if (state.get(node) === 2) {
-      return;
-    } else if (state.get(node) === 1) {
-      const cycle = [...stack.slice(stack.indexOf(node)), node];
-      problems.push(`Circular dependency: ${cycle.join(' -> ')}`);
-      return;
-    }
-
-    state.set(node, 1);
-    stack.push(node);
-    for (const target of graph.get(node) ?? []) {
-      visit(target);
-    }
-    stack.pop();
-    state.set(node, 2);
-  };
-
-  for (const node of graph.keys()) {
-    visit(node);
-  }
+  problems.push(
+    ...cycleProblemsOf(graph, 'Circular dependency'),
+    ...cycleProblemsOf(runtimeDeps, 'Circular package dependency'));
 
   if (problems.length !== 0) {
     console.error(`Dependency problems in ${treeDir}:`);

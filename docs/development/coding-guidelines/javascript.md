@@ -102,8 +102,8 @@ by its entry point, `@this/<pkg>`. A test (or a benchmark, under `bench/`) may
 also import its own package's entry point and privates, and any other
 package's entry point. The dependency
 checker (`src/tester/lint/check-deps.js`, run by `scripts/dev-lint`) enforces
-all of this: every import resolves; no circular dependencies between files
-(and so none between packages); no reaching into another package's files; an
+all of this: every import resolves; no circular dependencies between files,
+and none between packages; no reaching into another package's files; an
 entry point re-exports only its own `export/` files or other entry points; and
 each `package.json` declares exactly the `@this/*` packages that the package's
 runtime files import (test-only and benchmark-only imports need no entry,
