@@ -512,6 +512,34 @@ browser test harness's Jest shim (`src/tester/browser/shim.js`) renders the
 values in a test's name with `JSON.stringify()` because it reproduces what
 Jest prints.
 
+### Type checks the code does not need
+
+Where the code knows a value's type by construction (from its own contract,
+the branch it is in, or what made the value), it uses the value's members
+directly. It makes no `typeName` comparison, `instanceof` test, or other
+run-time check only so that the typechecker or linter can see the type; an
+inline type assertion states the type at no run-time cost, or the
+`typeName`-dispatch suppression covers the use (see "JSDoc types are checked"
+above). If the value is of the wrong type anyway, using it throws, and that
+exception is the report.
+
+Where that exception would be uninformative, the code catches it and throws
+the intended error from the class's factory instead. The `try` covers only the
+operation whose failure means the wrong type, and the `catch` takes only that
+failure (typically a `TypeError`), so that a bug elsewhere is not reported as a
+type mismatch.
+
+A check stays where it does real work:
+
+* Choosing what to do by type, as a writer or an encoder does for each type
+  it handles.
+* Validating what comes from outside the code that relies on it: a program's
+  values, command-line options, and the arguments of the library's API,
+  especially where the error is specified.
+* Guarding a use which a wrongly typed value would get through without
+  throwing. Several members are shared across value classes (`value`, `size`,
+  `get`), so a wrong type can give a wrong answer rather than an exception.
+
 ## Ledger of arbitrary decisions
 
 * Anything the linter reports is fixed before merging to `main`.
