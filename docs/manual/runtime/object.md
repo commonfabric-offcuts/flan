@@ -56,10 +56,10 @@ messages.
   name.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence; stdout.iota.name'
+$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence < 0; stdout.iota.name'
 @object
 @object
--2
+true
 "stdout"
 ```
 

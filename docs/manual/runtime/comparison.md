@@ -236,12 +236,12 @@ $ fvi --no-read --write-format=compact 'const lt = #ident("op :<:")
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is
 ordered by sequence number, an object by that of its `iota`. Those made by a
-program count up, and the built-in ones count down from `-1`:
+program count up from `0`, and the built-in ones have negative numbers:
 
 ```
 $ fvi --no-read --write-format=compact 'const lt = #ident("op :<:"); const one = iota(); const two = iota()
-[lt(one, two), lt(two, one), lt(stderr, stdout), lt(stdout, iota)]'
-[true,false,true,true]
+[lt(one, two), lt(two, one), lt(iota.iota, one)]'
+[true,false,true]
 ```
 
 ### The method `op :<=>:`

@@ -16,8 +16,9 @@ export class Environment {
   #bindings;
 
   /**
-   * Constructs an instance. Use {@link Environment.EMPTY} and {@link #with}
-   * rather than calling this directly.
+   * Constructs an instance. Use {@link Environment.EMPTY},
+   * {@link Environment.fromBindings}, and {@link #with} rather than calling
+   * this directly.
    *
    * @param {Map<string, BaseFabricValue>} bindings The bindings, which this
    *   instance takes ownership of.
@@ -88,6 +89,28 @@ export class Environment {
 
   /** @type {Environment} The environment with no bindings. */
   static EMPTY = new Environment(new Map());
+
+  /**
+   * Makes an environment with the given bindings, as a list of bindings
+   * such as a vat's built-in objects (`@this/std-core`'s `BuiltIns.make()`)
+   * comes in.
+   *
+   * @param {Iterable<[string, BaseFabricValue]>} bindings The bindings, each
+   *   a name (any string) and its value, as a `Map` iterates them; a later
+   *   binding of a name replaces an earlier one.
+   * @returns {Environment} The environment.
+   */
+  static fromBindings(bindings) {
+    const result = new Map();
+
+    for (const [name, value] of bindings) {
+      Environment.#checkName(name);
+      BaseFabricValue.mustBeValue(value);
+      result.set(name, value);
+    }
+
+    return new Environment(result);
+  }
 
   /**
    * Gets the text of a reference to the variable of the given name, as a

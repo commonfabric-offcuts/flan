@@ -1,6 +1,19 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { Expression, Program, Vat } from '@this/expression';
 
+/** A stream port which prints nothing. */
+const QUIET_PORT = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
+/**
+ * Makes a vat with both of its streams.
+ *
+ * @returns {Vat} The vat.
+ */
+const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+
 /**
  * Evaluates an expression in a new vat's standard global environment, with
  * `t` bound to `true` and `n` to `5`. There, `iota().name` produces no value.
@@ -9,7 +22,7 @@ import { Expression, Program, Vat } from '@this/expression';
  * @returns {*} The result, or `null` for no value.
  */
 const run = (text) => Expression.parse(text).evaluateElseNull(
-  new Vat().globalEnvironment
+  newVat().globalEnvironment
     .with('t', FabricBoolean.TRUE)
     .with('n', new FabricInt(5n)));
 
@@ -20,7 +33,7 @@ const run = (text) => Expression.parse(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...Program.parse(text).results(new Vat().globalEnvironment)]
+  [...Program.parse(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the prefix operators', () => {

@@ -13,6 +13,31 @@ describe('Environment', () => {
       .toThrow('Unbound variable: `value`.');
   });
 
+  test('`fromBindings()` binds each name to its value', () => {
+    const one = new FabricInt(1n);
+    const two = new FabricInt(2n);
+    const env = Environment.fromBindings(
+      new Map([['b', one], ['a', two], ['op ==', one]]));
+
+    expect(env.names).toStrictEqual(['a', 'b', 'op ==']);
+    expect(env.lookup('a')).toBe(two);
+    expect(env.lookup('b')).toBe(one);
+    expect(env.lookup('op ==')).toBe(one);
+    expect(Environment.fromBindings([]).names).toStrictEqual([]);
+    expect(Environment.fromBindings([['a', one], ['a', two]]).lookup('a'))
+      .toBe(two);
+  });
+
+  test('`fromBindings()` checks each binding', () => {
+    const badName  = /** @type {*} */ ([[1, new FabricInt(1n)]]);
+    const badValue = /** @type {*} */ ([['a', 1]]);
+
+    expect(() => Environment.fromBindings(badName))
+      .toThrow(FabrivalArgumentError);
+    expect(() => Environment.fromBindings(badValue))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test('`with()` makes a new environment and leaves the old one alone', () => {
     const one = Fval1Parser.parseOne('1');
     const two = Fval1Parser.parseOne('[2]');

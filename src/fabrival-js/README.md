@@ -109,9 +109,11 @@ order, each depending only on those before it:
   stream which writes text to a function, styled where the program's options
   ask (by a `ValuePrinter` for a value, and by `ValueFormatter` for a string
   with a `PrintTextStyle`).
-* `std-core/` (`@this/std-core`): the runtime library's streams and
-  `globals`: `FabricStream`, the `stream` object, a place to print to (such
-  as the standard output) which hands what a program prints to its port; and
+* `std-core/` (`@this/std-core`): the runtime library's built-in objects,
+  streams, and `globals`: `BuiltIns`, the table of the built-in objects,
+  which makes a vat's; `FabricStream`, the `stream` object, a place to print
+  to (such as the standard output) which hands what a program prints to its
+  port; and
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
@@ -119,14 +121,13 @@ order, each depending only on those before it:
   evaluation, in an `Environment`; `Program`, a parsed statement list
   (expressions and `const` declarations), whose `results()` evaluates the
   statements in order and yields each expression's result; and `Vat`, which
-  makes the standard
-  global environment and numbers the identity-bearing objects made in it. A
-  program evaluates in environments made from `new Vat().globalEnvironment`.
-  `new Vat({ stdout, stderr })` gives the vat's streams their ports, where
-  what a program prints goes (`@this/std-print`'s `TextStreamPort` is one
-  over a function that takes text, which styles a printed value when the
-  program's options ask for it); a stream given none is bound all the same,
-  and printing to it is a runtime error. `Expression#evaluate()`
+  has the vat's `IotaFactory` and makes the standard global environment from
+  `@this/std-core`'s `BuiltIns`. A program evaluates in environments made
+  from `new Vat().globalEnvironment`. `new Vat({ stdout, stderr })` gives the
+  vat's streams their ports, where what a program prints goes
+  (`@this/std-print`'s `TextStreamPort` is one over a function that takes
+  text, which styles a printed value when the program's options ask for it);
+  a stream given none is not bound. `Expression#evaluate()`
   returns a value, and throws if the expression produces none;
   `evaluateElseNull()` returns `null` then, for a caller which accepts that.
   An expression's literals are read by the private `LangValueParser`, Flan's

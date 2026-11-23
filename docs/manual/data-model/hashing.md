@@ -239,8 +239,8 @@ The five bytes come once, before the whole stream, not before each value
 inside it.
 
 So the stream of `1` is `66 6c 61 6e 3a 26 01 01`; that of the first `iota` a
-program makes is `66 6c 61 6e 3a 80 01 00`; and that of the function `iota`,
-an object, is `66 6c 61 6e 3a 81 80 01 ff`.
+program makes is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
+`iota` has the sequence number `-1` is `66 6c 61 6e 3a 81 80 01 ff`.
 
 ```
 $ fvi --no-read 'iota().hash(@flan)'

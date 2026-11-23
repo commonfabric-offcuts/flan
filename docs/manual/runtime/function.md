@@ -30,8 +30,8 @@ Besides [an object's](./object.md#methods):
   result. It takes as many arguments as the function does.
 
 ```
-$ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence'
+$ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'
 @object
 "iota"
--1
+true
 ```

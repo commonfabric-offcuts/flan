@@ -5,6 +5,19 @@ import {
 import { FabrivalRuntimeError } from '@this/error';
 import { Expression, Vat } from '@this/expression';
 
+/** A stream port which prints nothing. */
+const QUIET_PORT = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
+/**
+ * Makes a vat with both of its streams.
+ *
+ * @returns {Vat} The vat.
+ */
+const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+
 /**
  * Evaluates an expression in a vat's standard global environment.
  *
@@ -68,7 +81,7 @@ const IN_ORDER = [
 ];
 
 describe('the total order', () => {
-  const vat = new Vat();
+  const vat = newVat();
 
   /** @type {Array<{ text: string, rank: number, value: BaseFabricValue }>} */
   const items = [];
@@ -246,7 +259,7 @@ describe('the total order', () => {
   });
 
   test('orders the `iota`s and objects a program makes by sequence number', () => {
-    const own   = new Vat();
+    const own   = newVat();
     const first = evaluate(own, 'iota()');
     const next  = evaluate(own, 'iota()');
     const built = evaluate(own, 'iota.iota');
@@ -440,7 +453,7 @@ describe('the total order of deeply nested values', () => {
 
   test.each([['array'], ['record'], ['instance']])(
     'compares %ss at the limit, and throws one level past it', (kind) => {
-      const vat = new Vat();
+      const vat = newVat();
       const lt  = evaluate(vat, '#ident("op :<:")');
       const ge  = evaluate(vat, '#ident("op :>=:")');
 

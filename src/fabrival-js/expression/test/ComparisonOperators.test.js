@@ -4,6 +4,19 @@ import { Environment, Expression, Program, Vat } from '@this/expression';
 
 import { Variable } from '#p/Variable';
 
+/** A stream port which prints nothing. */
+const QUIET_PORT = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
+/**
+ * Makes a vat with both of its streams.
+ *
+ * @returns {Vat} The vat.
+ */
+const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+
 /**
  * Evaluates an expression in a new vat's standard global environment, with
  * `x` bound to `7`. There, `iota().name` produces no value.
@@ -12,7 +25,7 @@ import { Variable } from '#p/Variable';
  * @returns {*} The result, or `null` for no value.
  */
 const run = (text) => Expression.parse(text).evaluateElseNull(
-  new Vat().globalEnvironment.with('x', new FabricInt(7n)));
+  newVat().globalEnvironment.with('x', new FabricInt(7n)));
 
 /**
  * Evaluates a program in a new vat's standard global environment.
@@ -21,7 +34,7 @@ const run = (text) => Expression.parse(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...Program.parse(text).results(new Vat().globalEnvironment)]
+  [...Program.parse(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the comparison operators', () => {
@@ -64,7 +77,7 @@ describe('the comparison operators', () => {
   });
 
   test('call whatever the name is bound to, with the two operands', () => {
-    const env = new Vat().globalEnvironment;
+    const env = newVat().globalEnvironment;
 
     expect(() => Expression.parse('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
@@ -182,7 +195,7 @@ describe('the comparison operators', () => {
 
     expect(parsed.freeVariables).toStrictEqual(['op :==:', 'x', 'op :!=:']);
     expect(parsed.evaluate(
-      new Vat().globalEnvironment.with('x', new FabricInt(7n))))
+      newVat().globalEnvironment.with('x', new FabricInt(7n))))
       .toBe(FabricBoolean.from(false));
   });
 });
@@ -240,7 +253,7 @@ describe('the ordering operators', () => {
       expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
       expect(sugared.freeVariables).toStrictEqual([name, 'x']);
 
-      const env = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+      const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
       expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
       expect(() => Expression.parse(`1 ${operator} 2`)
@@ -310,7 +323,7 @@ describe('the ordering operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = '[x :<=>: 7, x:<:8, x :>=: 8, x :<=: 7, x :>: 7]';
     const chunks = [...text][Symbol.iterator]();
-    const env    = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+    const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
     const result = Expression.parse(chunks).evaluate(env);
 
     expect(result.equals(
@@ -356,7 +369,7 @@ describe('the intra-type equality operators', () => {
     expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
     expect(sugared.freeVariables).toStrictEqual([name, 'x']);
 
-    const env = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+    const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
     expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
     expect(() => Expression.parse(`1 ${operator} 2`)
@@ -444,7 +457,7 @@ describe('the intra-type equality operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = '[x == 7, x!=7, x == 8, x != 8]';
     const chunks = [...text][Symbol.iterator]();
-    const env    = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+    const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
     const result = Expression.parse(chunks).evaluate(env);
 
     expect(result.equals(
@@ -524,7 +537,7 @@ describe('the intra-type ordering operators', () => {
       expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
       expect(sugared.freeVariables).toStrictEqual([name, 'x']);
 
-      const env = new Vat().globalEnvironment.with('x', new Vat().makeIota());
+      const env = newVat().globalEnvironment.with('x', newVat().makeIota());
 
       expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
       expect(() => Expression.parse(`1 ${operator} 2`)
@@ -603,7 +616,7 @@ describe('the intra-type ordering operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = '[x < 8, x<=7, x > 7, x>=8, x <=> 7, x<=>8]';
     const chunks = [...text][Symbol.iterator]();
-    const env    = new Vat().globalEnvironment.with('x', new FabricInt(7n));
+    const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
     const result = Expression.parse(chunks).evaluate(env);
 
     expect(result.equals(

@@ -40,6 +40,22 @@ the dependency check forbids), so each concrete class registers itself with
 the base in its static block, and the base looks up the string class by type
 name the first time it needs one. The `type` values are cached and shared.
 
+## Built-in objects' sequence numbers
+
+The manual says that the `iota`s of the built-in objects have negative
+sequence numbers, and no more. Which number each has is a convention among
+this project's implementations, not part of the language and not a
+compatibility guarantee: it is there so that conformance cases which show
+the numbers (`debug` output, the order of identity-bearing objects, `flan`
+hashes) agree across the implementations of one version. The convention is
+that the built-in objects are numbered from `-1` down, in this order:
+`iota`, `stdout`, `stderr`, `op :==:`, `op :!=:`, `op ==`, `op !=`,
+`op :<:`, `op :<=:`, `op :>:`, `op :>=:`, `op :<=>:`, `op <`, `op <=`,
+`op >`, `op >=`, `op <=>`. A stream which a vat has no port for keeps its
+number, unused, so that the others do not move; and a new built-in object
+goes at the end, which changes no existing number or case. In JS the order
+is `@this/std-core`'s `BuiltIns.NAMES`.
+
 ## Hashing
 
 Every value hashes (`.hash()`), but the base class cannot import

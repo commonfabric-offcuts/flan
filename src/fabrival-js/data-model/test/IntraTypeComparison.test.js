@@ -157,7 +157,8 @@ describe('compareIntraType()', () => {
     const noop  = () => FabricBoolean.TRUE;
     const one   = new FabricFunction(new FabricIota(5n), 0, noop);
     const two   = new FabricFunction(new FabricIota(6n), 0, noop);
-    const print = new FabricStream(new FabricIota(7n), null);
+    const port  = { printStr: () => null, printValue: () => null };
+    const print = new FabricStream(new FabricIota(7n), port);
 
     expect(one.compareIntraType(one)).toBe(0);
     expect(one.equalsIntraType(one)).toBe(true);

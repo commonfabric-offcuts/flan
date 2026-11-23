@@ -4,6 +4,19 @@ import { Environment, Expression, Program, Vat } from '@this/expression';
 
 import { VoidWrangler } from '#p/VoidWrangler';
 
+/** A stream port which prints nothing. */
+const QUIET_PORT = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
+/**
+ * Makes a vat with both of its streams.
+ *
+ * @returns {Vat} The vat.
+ */
+const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+
 /**
  * Evaluates an expression in a new vat's standard global environment, with
  * `x` bound to `7`. There, `iota().name` produces no value.
@@ -12,7 +25,7 @@ import { VoidWrangler } from '#p/VoidWrangler';
  * @returns {*} The result, or `null` for no value.
  */
 const run = (text) => Expression.parse(text).evaluateElseNull(
-  new Vat().globalEnvironment.with('x', new FabricInt(7n)));
+  newVat().globalEnvironment.with('x', new FabricInt(7n)));
 
 /**
  * Gets the `void` wrangler which an expression is.
@@ -101,7 +114,7 @@ describe('VoidWrangler', () => {
     expect(run('iota().name ?? iota().name')).toBeNull();
     expect(run('iota().name ?? iota().name ?? iota().name')).toBeNull();
     expect(() => Expression.parse('iota().name ?? iota().name')
-      .evaluate(new Vat().globalEnvironment))
+      .evaluate(newVat().globalEnvironment))
       .toThrow('Cannot use an expression which produces no value as a result.');
   });
 

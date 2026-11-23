@@ -22,28 +22,24 @@ import { PrintFormat, PrintTextStyle } from '@this/std-print';
  * A stream, per the manual's runtime chapter: an object which is a place to
  * print to, such as the standard output. It is a value of type `object`, of
  * the class which has the methods `printStr` and `printValue`. Where the
- * output goes is its port, which whatever made the stream supplied; a stream
- * with no port is one the evaluating context does not have, and printing to
- * it is an error.
+ * output goes is its port, which whatever made the stream supplied.
  */
 export class FabricStream extends FabricObject {
-  /** @type {?StreamPort} Where the output goes, or `null` for nowhere. */
+  /** @type {StreamPort} Where the output goes. */
   #port;
 
   /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
-   * @param {?StreamPort} port Where the output goes, or `null` if the
-   *   context has no such stream.
+   * @param {StreamPort} port Where the output goes.
    */
   constructor(iota, port) {
     super(iota);
 
-    if ((port !== null)
-        && ((typeof port?.printStr !== 'function')
-          || (typeof port?.printValue !== 'function'))) {
-      throw FabrivalArgumentError.mustBeOneOf('port', ['StreamPort', 'null']);
+    if ((typeof port?.printStr !== 'function')
+        || (typeof port?.printValue !== 'function')) {
+      throw FabrivalArgumentError.mustBe('port', 'StreamPort');
     }
 
     this.#port = port;
@@ -63,8 +59,8 @@ export class FabricStream extends FabricObject {
    *   optional argument (see `_prot_optionalArguments()`).
    * @returns {null} No value.
    * @throws {FabrivalRuntimeError} Thrown if the first argument is not a
-   *   string or has an unpaired surrogate, if the options are not as
-   *   described, or if the context has no such stream.
+   *   string or has an unpaired surrogate, or if the options are not as
+   *   described.
    */
   _model_printStr(string, options = null) {
     BaseFabricValue.mustBeValue(string);
@@ -93,7 +89,7 @@ export class FabricStream extends FabricObject {
       style = PrintTextStyle.fromOptions(options);
     }
 
-    this.#portElseThrow().printStr(text, style);
+    this.#port.printStr(text, style);
 
     return null;
   }
@@ -109,8 +105,7 @@ export class FabricStream extends FabricObject {
    *   optional argument (see `_prot_optionalArguments()`).
    * @returns {null} No value.
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
-   *   described, if the value cannot be written in the format, or if the
-   *   context has no such stream.
+   *   described, or if the value cannot be written in the format.
    */
   _model_printValue(value, options = null) {
     BaseFabricValue.mustBeValue(value);
@@ -128,25 +123,9 @@ export class FabricStream extends FabricObject {
       format = PrintFormat.fromOptions(options);
     }
 
-    this.#portElseThrow().printValue(value, format);
+    this.#port.printValue(value, format);
 
     return null;
-  }
-
-  /**
-   * Gets the port, for printing.
-   *
-   * @returns {StreamPort} The port.
-   * @throws {FabrivalRuntimeError} Thrown if there is none.
-   */
-  #portElseThrow() {
-    const port = this.#port;
-
-    if (port === null) {
-      throw FabrivalRuntimeError.noSuchStream(this.name);
-    }
-
-    return port;
   }
 
   //

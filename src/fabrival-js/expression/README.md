@@ -12,10 +12,10 @@ the statements in order, yielding each expression's result (`null` for one
 which produces no value) and nothing for a declaration, whose name is bound
 for the statements after it by threading the environment from statement to
 statement; and `Vat`, which makes
-the standard global environment (the bindings of the built-in objects: the
-function `iota`, and the streams `stdout` and `stderr`, whose ports its
-constructor takes as options) and gives the identity-bearing objects made in
-it their sequence numbers. `evaluate()` requires the expression to produce a
+the standard global environment (the bindings of the built-in objects, from
+`@this/std-core`'s `BuiltIns`, the streams `stdout` and `stderr` among them
+where its constructor is given their ports) and has the `IotaFactory` that
+gives the `iota`s made in it their sequence numbers. `evaluate()` requires the expression to produce a
 value; `evaluateElseNull()` returns `null` for an expression which produces
 none, as the top level of a program allows. An
 expression is a variable (a name the environment must bind, written as an

@@ -724,8 +724,6 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   argument spread `...[1, void * 3]`: Argument spread must not have holes;
   index 1 is a hole.``
 * The messages of a [stream](../runtime/streams.md)'s methods:
-  `` Cannot print to `<name>`: this context has no such stream. `` (the
-  evaluating context gave the stream no destination);
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
   `` Unknown print option: `<key>`. ``,
   `` Print option `<key>` must be a value of type `<expected>`; got

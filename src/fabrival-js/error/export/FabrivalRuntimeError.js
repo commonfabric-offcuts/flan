@@ -525,19 +525,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A stream which the evaluating context gave no destination, printed to.
-   *
-   * @param {?string} name The stream's name, or `null` if it has none.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static noSuchStream(name) {
-    const stream = (name === null) ? 'a stream' : `\`${name}\``;
-
-    return new FabrivalRuntimeError(
-      `Cannot print to ${stream}: this context has no such stream.`);
-  }
-
-  /**
    * A string with an unpaired surrogate, given to be printed as text.
    *
    * @returns {FabrivalRuntimeError} The error.

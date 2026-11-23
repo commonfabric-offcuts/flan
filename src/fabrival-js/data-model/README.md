@@ -4,7 +4,8 @@
 The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
 thirteen concrete datatype classes, and the classes of the two types of
 identity-bearing object, which are values and are not data: `FabricIota` and
-`FabricFunction`.
+`FabricFunction`; and `IotaFactory`, the maker of the `iota`s a program
+makes, of which a vat has one.
 
 ## Arrays and their holes
 

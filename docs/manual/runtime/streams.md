@@ -4,7 +4,8 @@ Runtime library: streams
 A stream is an [`object`](./object.md) which a program prints to. There are
 two, which the
 [standard global environment](./README.md#the-standard-global-environment)
-binds: `stdout`, the standard output, and `stderr`, the standard error.
+binds where the evaluating context has them: `stdout`, the standard output,
+and `stderr`, the standard error.
 
 ```
 $ fvi --no-read 'stdout.printStr("Hello!\n")'
@@ -19,8 +20,7 @@ prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A
 program embedding the library gives a vat its streams when it makes the vat;
-a stream it gives none for is still bound, and printing to it is a runtime
-error.
+a stream it gives none for is not bound.
 
 ## Methods
 

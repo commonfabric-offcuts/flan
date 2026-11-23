@@ -9,10 +9,12 @@ import { FabricString } from '#x/FabricString';
  * manual's runtime chapter. It holds a sequence number, which is its
  * identity, and is equal only to itself. It may also have a name, which says
  * what it is the `iota` of and identifies nothing: the `iota` of a built-in
- * object has one, and an `iota` a program makes has none. A vat
- * (`@this/expression`'s `Vat`) makes these, each with a number no other
- * object of the vat has, which is what makes the numbers identify them;
- * nothing here checks that, nor that a name is given to one `iota` only.
+ * object has one, and an `iota` a program makes has none. A vat makes
+ * these, each with a number no other object of the vat has, which is what
+ * makes the numbers identify them: a program's from its `IotaFactory`,
+ * and the built-in objects' from the table of them (`@this/std-core`'s
+ * `BuiltIns`). Nothing here checks that, nor that a name is given to one
+ * `iota` only.
  */
 export class FabricIota extends BaseFabricValue {
   /** @type {bigint} The sequence number. */

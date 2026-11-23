@@ -81,34 +81,30 @@ program binds names of its own with
 a name which is bound here: the statements after it then see the program's
 binding, and the object itself is as it was.
 
-The built-in objects, each with the name and the sequence number of its
-`iota`:
+The built-in objects, each with its name:
 
-| Name      | Sequence number | What it is                                  |
-|:----------|----------------:|:--------------------------------------------|
-| `iota`    | `-1` | A function: [`iota`](./iota.md#the-function-iota)      |
-| `stdout`  | `-2` | A stream: [the standard output](./streams.md)           |
-| `stderr`  | `-3` | A stream: [the standard error](./streams.md)            |
-| `op :==:` | `-4` | A function: [equal](./comparison.md)                    |
-| `op :!=:` | `-5` | A function: [not equal](./comparison.md)                |
-| `op ==`   | `-6` | A function: [equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op !=`   | `-7` | A function: [not equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op :<:`  | `-8` | A function: [before](./comparison.md#the-ordering-functions) |
-| `op :<=:` | `-9` | A function: [before or equal](./comparison.md#the-ordering-functions) |
-| `op :>:`  | `-10` | A function: [after](./comparison.md#the-ordering-functions) |
-| `op :>=:` | `-11` | A function: [after or equal](./comparison.md#the-ordering-functions) |
-| `op :<=>:` | `-12` | A function: [the trinary compare](./comparison.md#the-ordering-functions) |
-| `op <`    | `-13` | A function: [before, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op <=`   | `-14` | A function: [before or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op >`    | `-15` | A function: [after, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op >=`   | `-16` | A function: [after or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op <=>`  | `-17` | A function: [the quaternary compare](./comparison.md#the-intra-type-functions) |
+| Name       | What it is |
+|:-----------|:-----------|
+| `iota`     | A function: [`iota`](./iota.md#the-function-iota) |
+| `stdout`   | A stream: [the standard output](./streams.md), where the context has one |
+| `stderr`   | A stream: [the standard error](./streams.md), where the context has one |
+| `op :==:`  | A function: [equal](./comparison.md) |
+| `op :!=:`  | A function: [not equal](./comparison.md) |
+| `op ==`    | A function: [equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op !=`    | A function: [not equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op :<:`   | A function: [before](./comparison.md#the-ordering-functions) |
+| `op :<=:`  | A function: [before or equal](./comparison.md#the-ordering-functions) |
+| `op :>:`   | A function: [after](./comparison.md#the-ordering-functions) |
+| `op :>=:`  | A function: [after or equal](./comparison.md#the-ordering-functions) |
+| `op :<=>:` | A function: [the trinary compare](./comparison.md#the-ordering-functions) |
+| `op <`     | A function: [before, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op <=`    | A function: [before or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op >`     | A function: [after, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op >=`    | A function: [after or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
+| `op <=>`   | A function: [the quaternary compare](./comparison.md#the-intra-type-functions) |
 
 A name which is not an identifier, such as `op :==:`, is referred to with
 [`#ident("<name>")`](../flan/README.md#expressions).
-
-The table is added to only at its end, each new object taking the next
-number down, so that an object's number never changes.
 
 ## Identity-bearing objects
 
@@ -122,23 +118,23 @@ of them:
   number**, an [`int`](../data-model/int.md), which `.sequence` yields, and
   it may have a name, which `.name` yields.
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
-  and the object's sequence number is that `iota`'s: `iota.iota.sequence` is
-  `-1`. A [function](./function.md) is an object, and so is a
+  and the object's sequence number is that `iota`'s. A [function](./function.md) is an object, and so is a
   [stream](./streams.md); which of them an object is, is its class, which
   `.class` yields.
 
-Sequence numbers are given out by the vat. Each object a program makes takes
-the next number, counting up from `0`, at the moment it is made; a call of
-the function `iota` is the one operation that makes one. The built-in
-objects are made with the vat, before any program runs, and their `iota`s
-have the negative numbers the table above gives. Within a vat, no two `iota`s
-have the same number.
+Sequence numbers are given out by the vat. The first `iota` a program makes
+has the number `0`, and each one after it the number one more than the one
+before, given at the moment it is made; a call of the function `iota` is the
+one operation that makes one. The built-in objects are made with the vat,
+before any program runs, and their `iota`s have negative numbers, so that
+none has the number of an `iota` a program makes. Within a vat, no two
+`iota`s have the same number.
 
 ```
-$ fvi --no-read --write-format=compact 'iota().sequence; iota().sequence; iota.iota.sequence'
+$ fvi --no-read --write-format=compact 'iota().sequence; iota().sequence; iota.iota.sequence < 0'
 0
 1
--1
+true
 ```
 
 An identity-bearing object is a value like any other in most respects: it

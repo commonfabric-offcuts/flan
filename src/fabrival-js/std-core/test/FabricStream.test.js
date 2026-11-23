@@ -7,6 +7,12 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { FabricStream } from '@this/std-core';
 import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
+/** A stream port which prints nothing. */
+const QUIET_PORT = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
 /**
  * Makes a stream whose port records what it is asked to print.
  *
@@ -27,7 +33,7 @@ const recording = () => {
 describe('FabricStream', () => {
   test('is an object: it has the type `object`, and an `iota` and its name', () => {
     const iota   = new FabricIota(-7n, 'out');
-    const stream = new FabricStream(iota, null);
+    const stream = new FabricStream(iota, QUIET_PORT);
 
     expect(stream).toBeInstanceOf(FabricObject);
     expect(stream.typeName).toBe('object');
@@ -42,7 +48,7 @@ describe('FabricStream', () => {
   });
 
   test('has the class `stream`', () => {
-    const stream = new FabricStream(new FabricIota(-7n, 'out'), null);
+    const stream = new FabricStream(new FabricIota(-7n, 'out'), QUIET_PORT);
 
     expect(FabricStream.CLASS_NAME).toBe('stream');
     expect(stream.className).toBe('stream');
@@ -63,8 +69,8 @@ describe('FabricStream', () => {
 
   test('is equal only to itself', () => {
     const iota = new FabricIota(-7n);
-    const one  = new FabricStream(iota, null);
-    const two  = new FabricStream(iota, null);
+    const one  = new FabricStream(iota, QUIET_PORT);
+    const two  = new FabricStream(iota, QUIET_PORT);
 
     expect(one.equals(one)).toBe(true);
     expect(one.equals(two)).toBe(false);
@@ -74,7 +80,9 @@ describe('FabricStream', () => {
   test('checks its arguments', () => {
     const iota = new FabricIota(-7n);
 
-    expect(() => new FabricStream(-7n, null))
+    expect(() => new FabricStream(-7n, QUIET_PORT))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new FabricStream(iota, /** @type {*} */ (null)))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricStream(iota, {}))
       .toThrow(FabrivalArgumentError);
@@ -178,22 +186,5 @@ describe('FabricStream', () => {
       parse('{ color: @rgb }')))
       .toThrow('Unknown print option: `color`.');
     expect(calls).toHaveLength(3);
-  });
-
-  test('a stream with no port cannot be printed to', () => {
-    const stream = new FabricStream(new FabricIota(-7n, 'out'), null);
-
-    expect(() => stream._model_printStr(new FabricString('a')))
-      .toThrow('Cannot print to `out`: this context has no such stream.');
-    expect(() => stream._model_printValue(new FabricInt(1n)))
-      .toThrow('Cannot print to `out`: this context has no such stream.');
-  });
-
-  test('a stream with no name is not named in the message', () => {
-    const stream = new FabricStream(new FabricIota(8n), null);
-
-    expect(stream.name).toBeNull();
-    expect(() => stream._model_printStr(new FabricString('a')))
-      .toThrow('Cannot print to a stream: this context has no such stream.');
   });
 });
