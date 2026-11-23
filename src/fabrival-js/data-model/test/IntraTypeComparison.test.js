@@ -1,9 +1,10 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInstance,
-  FabricInt, FabricIota, FabricRecord, FabricStream, FabricSymbol
+  FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabricStream } from '@this/std-core';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 

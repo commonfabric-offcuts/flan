@@ -26,6 +26,8 @@
     "@this/output": "*",
     "@this/sha256": "*",
     "@this/standard-instances": "*",
+    "@this/std-core": "*",
+    "@this/std-print": "*",
     "@this/std-tty": "*",
     "@this/util": "*"
   }

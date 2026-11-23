@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { PrintStyle } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+import { PrintStyle } from '@this/std-print';
 
 describe('PrintStyle', () => {
   const palette = Fval1Parser.parseOne('{ string: { color: "red" } }');

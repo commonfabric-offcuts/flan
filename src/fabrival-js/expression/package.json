@@ -17,6 +17,7 @@
     "@this/error": "*",
     "@this/fval-syntax": "*",
     "@this/lexer": "*",
+    "@this/std-core": "*",
     "@this/util": "*"
   }
 }

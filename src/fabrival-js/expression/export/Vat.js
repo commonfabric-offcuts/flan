@@ -1,15 +1,15 @@
 import {
-  BaseFabricValue, FabricBoolean, FabricFunction, FabricIota, FabricStream,
-  FabricSymbol
+  BaseFabricValue, FabricBoolean, FabricFunction, FabricIota, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+import { FabricStream } from '@this/std-core';
 
 import { Environment } from '#x/Environment';
 
 /**
  * @typedef {{ printStr: (text: string, style:
- * ?import('@this/data-model').PrintTextStyle) => void, printValue: (value:
- * BaseFabricValue, format: import('@this/data-model').PrintFormat) => void
+ * ?import('@this/std-print').PrintTextStyle) => void, printValue: (value:
+ * BaseFabricValue, format: import('@this/std-print').PrintFormat) => void
  * }} StreamPort Where a stream's output goes: see `FabricStream`.
  */
 /**

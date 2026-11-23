@@ -1,9 +1,9 @@
-import { PrintFormat } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { TextPassSink } from '@this/output';
 import { AnsiPassSink } from '@this/std-tty';
 import { StringUtil } from '@this/util';
 
+import { PrintFormat } from '#x/PrintFormat';
 import { ValueFormatter } from '#x/ValueFormatter';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */

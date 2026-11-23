@@ -38,7 +38,7 @@ export class TextStreamPort {
    * Writes text as it is, or in a style.
    *
    * @param {string} text The text.
-   * @param {?import('@this/data-model').PrintTextStyle} [style] The style,
+   * @param {?import('#x/PrintTextStyle').PrintTextStyle} [style] The style,
    *   or `null` for plain text.
    */
   printStr(text, style = null) {
@@ -50,7 +50,7 @@ export class TextStreamPort {
    * text is made, as the format's `incrementalWrites` says.
    *
    * @param {BaseFabricValue} value The value.
-   * @param {import('@this/data-model').PrintFormat} format The format.
+   * @param {import('#x/PrintFormat').PrintFormat} format The format.
    */
   printValue(value, format) {
     new ValuePrinter(format).print(value, this.#write);

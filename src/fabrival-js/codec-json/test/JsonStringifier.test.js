@@ -1,11 +1,12 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { JsonParser, JsonStringifier } from '@this/codec-json';
 import {
-  FabricArray, FabricFloat, FabricGlobals, FabricRecord, FabricString
+  FabricArray, FabricFloat, FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Expression, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
+import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';
 
 const write = (literal) =>

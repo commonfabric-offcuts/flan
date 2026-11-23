@@ -1,0 +1,26 @@
+{
+  "name": "@this/std-print",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+
+  "dependencies": {
+    "@this/codec-debug": "*",
+    "@this/codec-fval1": "*",
+    "@this/codec-fvj1": "*",
+    "@this/codec-json": "*",
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/output": "*",
+    "@this/std-tty": "*",
+    "@this/util": "*"
+  }
+}

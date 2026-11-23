@@ -1,12 +1,12 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricGlobals, FabricHash, FabricInstance, FabricInt,
-  FabricIota, FabricNull, FabricQuant, FabricRecord, FabricString,
-  FabricSymbol, FabricUndefined
+  FabricFunction, FabricHash, FabricInstance, FabricInt, FabricIota, FabricNull,
+  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
+import { FabricGlobals } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';

@@ -1,11 +1,8 @@
+import {
+  BaseFabricValue, FabricArray, FabricInstance, FabricRecord, FabricString,
+  FabricSymbol
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-
-import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricArray } from '#x/FabricArray';
-import { FabricInstance } from '#x/FabricInstance';
-import { FabricRecord } from '#x/FabricRecord';
-import { FabricString } from '#x/FabricString';
-import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * The runtime library's `globals`: what the host of an evaluation makes

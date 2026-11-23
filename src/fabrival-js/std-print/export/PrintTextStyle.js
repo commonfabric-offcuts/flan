@@ -1,6 +1,5 @@
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-
-import { BaseFabricValue } from '#x/BaseFabricValue';
 
 /**
  * How printed text is styled, per the manual's page on streams: one style
@@ -9,8 +8,8 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
  * colors is exactly the color to write, and nothing here is detected from
  * where the output goes. An instance holds the style with its type checked,
  * and no more: whether the style record is well-formed is for what renders
- * by it to say (`ValueFormatter`, in `@this/fabrival`), since styles are
- * above this package.
+ * by it to say (`ValueFormatter`, which reads it as a `@this/std-tty`
+ * `Style`).
  */
 export class PrintTextStyle {
   /** @type {BaseFabricValue} The style, a `record` value. */

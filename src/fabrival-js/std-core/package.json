@@ -1,0 +1,20 @@
+{
+  "name": "@this/std-core",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+
+  "dependencies": {
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/std-print": "*"
+  }
+}

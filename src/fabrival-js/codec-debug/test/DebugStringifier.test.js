@@ -1,12 +1,13 @@
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricFunction, FabricGlobals, FabricHash,
-  FabricInstance, FabricInt, FabricIota, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInstance,
+  FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression, Vat } from '@this/expression';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
+import { FabricGlobals } from '@this/std-core';
 import { Base64Url } from '@this/util';
 
 const compact = (value) =>

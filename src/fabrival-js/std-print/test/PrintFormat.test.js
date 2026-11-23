@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { PrintFormat, PrintStyle } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { PrintFormat, PrintStyle } from '@this/std-print';
 
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 

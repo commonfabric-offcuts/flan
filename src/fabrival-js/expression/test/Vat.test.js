@@ -1,9 +1,9 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import {
-  FabricBoolean, FabricFunction, FabricIota, FabricStream, PrintFormat
-} from '@this/data-model';
+import { FabricBoolean, FabricFunction, FabricIota } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Expression, Vat } from '@this/expression';
+import { FabricStream } from '@this/std-core';
+import { PrintFormat } from '@this/std-print';
 
 /**
  * Evaluates an expression in a vat's standard global environment.

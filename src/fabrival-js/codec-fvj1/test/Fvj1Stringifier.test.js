@@ -1,12 +1,13 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricHash,
-  FabricInstance, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInstance,
+  FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
+import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 cannot carry.

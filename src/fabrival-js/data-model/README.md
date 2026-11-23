@@ -2,10 +2,9 @@
 ================
 
 The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
-thirteen concrete datatype classes, `FabricGlobals` (the runtime
-library's `globals`, an `instance` subclass tagged `core.Globals` rather than
-a type), and the classes of the two types of identity-bearing object, which
-are values and are not data: `FabricIota` and `FabricFunction`.
+thirteen concrete datatype classes, and the classes of the two types of
+identity-bearing object, which are values and are not data: `FabricIota` and
+`FabricFunction`.
 
 ## Arrays and their holes
 
@@ -55,7 +54,5 @@ immutable value. The linter allows
 * The manual's `docs/manual/data-model/`: the authority on each type's
   methods; and `docs/manual/runtime/`, on those of `iota` and `object`
   (`FabricObject`, with a subclass for each kind of object: `FabricFunction`
-  and `FabricStream`), and on the print options (`PrintFormat`, with a
-  `PrintStyle` for the style options, and `PrintTextStyle` for
-  `printStr()`'s).
+  here, and `@this/std-core`'s `FabricStream`).
 * `@this/text-width`: the measure behind a string's `.displayWidth`.

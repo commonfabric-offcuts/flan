@@ -1,7 +1,4 @@
 export { Fabrival } from '#x/Fabrival';
-export { TextStreamPort } from '#x/TextStreamPort';
-export { ValueFormatter } from '#x/ValueFormatter';
-export { ValuePrinter } from '#x/ValuePrinter';
 
 export * from '@this/codec-debug';
 export * from '@this/codec-fval1';
@@ -17,5 +14,7 @@ export * from '@this/hash-sha256';
 export * from '@this/output';
 export * from '@this/sha256';
 export * from '@this/standard-instances';
+export * from '@this/std-core';
+export * from '@this/std-print';
 export * from '@this/std-tty';
 export * from '@this/util';

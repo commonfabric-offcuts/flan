@@ -2,13 +2,14 @@ import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
-import { PrintFormat } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 import { AnsiRenderer, Palette } from '@this/std-tty';
 
+import { PrintFormat } from '#x/PrintFormat';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').PrintTextStyle} PrintTextStyle */
+/** @typedef {import('#x/PrintTextStyle').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('@this/output').IntfOutputSink} IntfOutputSink */
 /**
  * @typedef {{ format: string, indented: boolean, prefixed: boolean }}
@@ -28,7 +29,7 @@ import { AnsiRenderer, Palette } from '@this/std-tty';
  * It is also where a `PrintFormat`'s style (a `PrintStyle`, which a
  * stream's `printValue()` makes from its style options) becomes a renderer:
  * {@link ValueFormatter.rendererFor} checks the style's palette and the
- * format's width, which the data model leaves to it. `ValuePrinter`
+ * format's width, which `PrintFormat` leaves to it. `ValuePrinter`
  * holds a format's renderer and prints values by it, which is what a
  * stream's port does for a printed value.
  */

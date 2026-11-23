@@ -1,9 +1,11 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricInt, FabricIota, FabricObject, FabricStream,
-  FabricString, FabricSymbol, PrintFormat, PrintTextStyle
+  BaseFabricValue, FabricInt, FabricIota, FabricObject, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabricStream } from '@this/std-core';
+import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
 /**
  * Makes a stream whose port records what it is asked to print.

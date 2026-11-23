@@ -1,13 +1,14 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricNull,
-  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricHash, FabricInstance, FabricInt, FabricNull, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
+import { FabricGlobals } from '@this/std-core';
 
 const env = (value) => Environment.EMPTY.with('value', value);
 

@@ -1,0 +1,21 @@
+@this/std-print
+===============
+
+Printing: the one path by which a value becomes printed text, for a stream's
+`printValue()` and for a host which writes values of its own. `PrintFormat`
+is how a value is printed, as a stream's `printValue()` options give it (a
+format, a layout, a prefix, a width, a style, and whether the text is written
+as it is made); its style is a `PrintStyle`, which carries the whole palette
+to style by; and `PrintTextStyle` is the style that `printStr()`'s options
+give text. `ValueFormatter` writes a value in a format given as data, through
+the codecs' stringifiers, and turns a style and a width into a
+`@this/std-tty` renderer. `ValuePrinter` prints values in one format, whole or
+as the text is made. `TextStreamPort` is a port for a stream which writes the
+text to a function, for a host with somewhere to put text and nothing more to
+decide.
+
+## References
+
+* The manual's `docs/manual/runtime/streams.md`: the print options, which
+  `PrintFormat`, `PrintStyle`, and `PrintTextStyle` represent, and what a
+  printed value and printed text are.

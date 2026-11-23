@@ -1,6 +1,6 @@
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
-import { BaseFabricValue } from '#x/BaseFabricValue';
 import { PrintStyle } from '#x/PrintStyle';
 
 /**

@@ -1,12 +1,9 @@
+import { BaseFabricValue, FabricObject } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
-import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricObject } from '#x/FabricObject';
-import { PrintFormat } from '#x/PrintFormat';
-import { PrintTextStyle } from '#x/PrintTextStyle';
-
-/** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
-/** @typedef {import('#x/FabricString').FabricString} FabricString */
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricString} FabricString */
 
 /**
  * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
@@ -16,7 +13,7 @@ import { PrintTextStyle } from '#x/PrintTextStyle';
  * value in a format, followed by a newline. A `printStr()` style which is
  * not `null`, and a format's `style` and `width`, are the program's request
  * for styled or laid-out text, which the port honors or refuses:
- * `@this/fabrival`'s `ValueFormatter.printedStringOf()` and
+ * `@this/std-print`'s `ValueFormatter.printedStringOf()` and
  * `ValuePrinter` make the text either way, and report what they cannot
  * render by. (A port which takes only the text prints it plain.)
  */

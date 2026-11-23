@@ -96,6 +96,25 @@ order, each depending only on those before it:
   and colors them with ANSI SGR sequences through a `Palette` of `Style`s
   (`Color`, each exactly one color written in its own form, plus bold or
   dim), and `AnsiPassSink`, the sink that renders the text as it is made.
+* `std-print/` (`@this/std-print`): printing, the one path by which a value
+  becomes printed text, for a stream's `printValue()` and for a host which
+  writes values of its own. `PrintFormat` is how a value is printed, as a
+  stream's `printValue()` options give it (a format, a layout, a prefix, a
+  width, and a style, a `PrintStyle`, which carries the whole palette to
+  style by), and `PrintTextStyle` is the style `printStr()`'s options give
+  text; `ValueFormatter` writes a value in a format given as data (a
+  `PrintFormat`); `ValuePrinter` prints values in one such format, whole or
+  as the text is made (as the format says), styled if the format has a style
+  and laid out if it has a width; and `TextStreamPort` is a port for a vat's
+  stream which writes text to a function, styled where the program's options
+  ask (by a `ValuePrinter` for a value, and by `ValueFormatter` for a string
+  with a `PrintTextStyle`).
+* `std-core/` (`@this/std-core`): the runtime library's streams and
+  `globals`: `FabricStream`, the `stream` object, a place to print to (such
+  as the standard output) which hands what a program prints to its port; and
+  `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
+  (not a type of its own) holding the evaluation's arguments and environment
+  variables.
 * `expression/` (`@this/expression`): `Expression`, expression parsing and
   evaluation, in an `Environment`; `Program`, a parsed statement list
   (expressions and `const` declarations), whose `results()` evaluates the
@@ -104,7 +123,7 @@ order, each depending only on those before it:
   global environment and numbers the identity-bearing objects made in it. A
   program evaluates in environments made from `new Vat().globalEnvironment`.
   `new Vat({ stdout, stderr })` gives the vat's streams their ports, where
-  what a program prints goes (`@this/fabrival`'s `TextStreamPort` is one
+  what a program prints goes (`@this/std-print`'s `TextStreamPort` is one
   over a function that takes text, which styles a printed value when the
   program's options ask for it); a stream given none is bound all the same,
   and printing to it is a runtime error. `Expression#evaluate()`
@@ -131,17 +150,7 @@ order, each depending only on those before it:
   package above, plus `Fabrival`, whose `init()` a program calls once, and
   whose promise it awaits, before hashing: it registers the hash algorithms,
   `Fid1`, `FlanHash`, and `HashSha256` by default, or the list it is given, and makes sure
-  `Sha256` has its implementation; `ValueFormatter`, which writes a value
-  in a format given as data (a `PrintFormat`); `ValuePrinter`, which prints
-  values in one such format, whole or as the text is made (as the format
-  says), styled if the
-  format has a style (a `PrintStyle`, which carries the whole palette to
-  style by) and laid out if it has a width: the one path by which a value
-  becomes printed text, for a stream's `printValue()` and for a host which
-  writes values of its own; and `TextStreamPort`, a port for a vat's stream
-  which writes text to a function, styled where the program's options ask
-  (by a `ValuePrinter` for a value, and by `ValueFormatter` for a string
-  with a `PrintTextStyle`). This is what a library distribution ships.
+  `Sha256` has its implementation. This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). It also has the
   default palettes (`DefaultPalette`) and what the `--tty` option's

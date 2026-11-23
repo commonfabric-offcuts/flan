@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { PrintTextStyle } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { PrintTextStyle } from '@this/std-print';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 const from  = (text) => PrintTextStyle.fromOptions(parse(text));
