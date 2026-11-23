@@ -1,12 +1,13 @@
 import { PrintFormat } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { AnsiPassSink, TextPassSink } from '@this/output';
+import { TextPassSink } from '@this/output';
+import { AnsiPassSink } from '@this/std-tty';
 import { StringUtil } from '@this/util';
 
 import { ValueFormatter } from '#x/ValueFormatter';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/output').AnsiRenderer} AnsiRenderer */
+/** @typedef {import('@this/std-tty').AnsiRenderer} AnsiRenderer */
 
 /**
  * The printing of values in one `PrintFormat`: what a stream's

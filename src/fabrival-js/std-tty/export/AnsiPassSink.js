@@ -1,10 +1,8 @@
 import { FabrivalArgumentError } from '@this/error';
+import { IntfOutputSink, SpanKind, TextBatcher } from '@this/output';
 
 import { AnsiRendering } from '#p/AnsiRendering';
-import { TextBatcher } from '#p/TextBatcher';
 import { AnsiRenderer } from '#x/AnsiRenderer';
-import { IntfOutputSink } from '#x/IntfOutputSink';
-import { SpanKind } from '#x/SpanKind';
 
 /**
  * An output sink that renders styled text as it is written and passes the

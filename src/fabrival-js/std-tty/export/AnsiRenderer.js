@@ -1,9 +1,8 @@
 import { FabrivalArgumentError } from '@this/error';
+import { Span, SpanKind } from '@this/output';
 
 import { AnsiRendering } from '#p/AnsiRendering';
 import { Palette } from '#x/Palette';
-import { Span } from '#x/Span';
-import { SpanKind } from '#x/SpanKind';
 import { Style } from '#x/Style';
 
 /**

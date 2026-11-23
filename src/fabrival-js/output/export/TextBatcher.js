@@ -3,15 +3,15 @@ import { StringUtil } from '@this/util';
 
 /**
  * Text passed on to a function in batches rather than piece by piece, for
- * the pass-through sinks (`TextPassSink` and `AnsiPassSink`): we append each
- * piece to the batch, and when a piece would make the batch longer than the
- * batch length, we pass the batch on and start the next with that piece. A
- * piece as long as a batch by itself is passed on by itself, as it is, so
- * that no batch is ever longer than the batch length or than a piece. So the
- * text passed on is the text written, in order, and no string longer than
- * the longer of those two is made, whatever the length of the whole: a
- * piece is at most `StringUtil.MAX_LENGTH` long, as every string is. An
- * instance is the state of one stream of text.
+ * the pass-through sinks (`TextPassSink`, and `@this/std-tty`'s
+ * `AnsiPassSink`): we append each piece to the batch, and when a piece would
+ * make the batch longer than the batch length, we pass the batch on and start
+ * the next with that piece. A piece as long as a batch by itself is passed
+ * on by itself, as it is, so that no batch is ever longer than the batch
+ * length or than a piece. So the text passed on is the text written, in
+ * order, and no string longer than the longer of those two is made, whatever
+ * the length of the whole: a piece is at most `StringUtil.MAX_LENGTH` long,
+ * as every string is. An instance is the state of one stream of text.
  */
 export class TextBatcher {
   /** @type {(text: string) => void} Where each batch goes. */

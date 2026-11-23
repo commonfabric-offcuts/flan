@@ -1,5 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
-import { AnsiRenderer, Color, Palette, Span, SpanKind, Style } from '@this/output';
+import { Span, SpanKind } from '@this/output';
+import { AnsiRenderer, Color, Palette, Style } from '@this/std-tty';
 
 const ESC = '\x1b';
 

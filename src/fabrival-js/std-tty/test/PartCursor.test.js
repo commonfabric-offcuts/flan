@@ -1,4 +1,5 @@
-import { SpanKind, Style } from '@this/output';
+import { SpanKind } from '@this/output';
+import { Style } from '@this/std-tty';
 
 import { LinePart } from '#p/LinePart';
 import { PartCursor } from '#p/PartCursor';

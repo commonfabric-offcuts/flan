@@ -13,9 +13,7 @@
   },
 
   "dependencies": {
-    "@this/data-model": "*",
     "@this/error": "*",
-    "@this/text-width": "*",
     "@this/util": "*"
   }
 }

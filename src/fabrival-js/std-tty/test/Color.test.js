@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
-import { Color } from '@this/output';
+import { Color } from '@this/std-tty';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 

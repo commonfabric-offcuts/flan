@@ -1,6 +1,6 @@
-import { TextBatcher } from '#p/TextBatcher';
 import { IntfOutputSink } from '#x/IntfOutputSink';
 import { SpanKind } from '#x/SpanKind';
+import { TextBatcher } from '#x/TextBatcher';
 import { TextSink } from '#x/TextSink';
 
 /**

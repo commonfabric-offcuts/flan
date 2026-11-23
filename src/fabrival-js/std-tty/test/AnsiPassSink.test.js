@@ -1,7 +1,8 @@
 import { FabrivalArgumentError } from '@this/error';
+import { SpanKind, SpanSink } from '@this/output';
 import {
-  AnsiPassSink, AnsiRenderer, Color, Palette, SpanKind, SpanSink, Style
-} from '@this/output';
+  AnsiPassSink, AnsiRenderer, Color, Palette, Style
+} from '@this/std-tty';
 
 /** @type {Palette} A palette with a few styles, and no border or margin. */
 const PLAIN = new Palette([

@@ -930,7 +930,7 @@ predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`);
 parsing a Flan program dense with identifiers (variables, getter calls, and
 method calls, with names of one or two characters, of typical lengths, and
 of the longest an identifier may be), without evaluating it
-(`lang-identifier-parse`); and the terminal renderer (`@this/output`'s
+(`lang-identifier-parse`); and the terminal renderer (`@this/std-tty`'s
 `AnsiRenderer`) wrapping one line far longer than the width, at 25k
 through 200k columns so that the scaling
 shows: one string span of ASCII or of mixed text

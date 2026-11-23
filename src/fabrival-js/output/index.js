@@ -1,11 +1,7 @@
-export { AnsiPassSink } from '#x/AnsiPassSink';
-export { AnsiRenderer } from '#x/AnsiRenderer';
-export { Color } from '#x/Color';
 export { IntfOutputSink } from '#x/IntfOutputSink';
-export { Palette } from '#x/Palette';
 export { Span } from '#x/Span';
 export { SpanKind } from '#x/SpanKind';
 export { SpanSink } from '#x/SpanSink';
-export { Style } from '#x/Style';
+export { TextBatcher } from '#x/TextBatcher';
 export { TextPassSink } from '#x/TextPassSink';
 export { TextSink } from '#x/TextSink';

@@ -17,4 +17,5 @@ export * from '@this/hash-sha256';
 export * from '@this/output';
 export * from '@this/sha256';
 export * from '@this/standard-instances';
+export * from '@this/std-tty';
 export * from '@this/util';

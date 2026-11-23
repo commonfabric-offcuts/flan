@@ -1,6 +1,7 @@
+import { SpanKind } from '@this/output';
+
 import { LinePart } from '#p/LinePart';
 import { PartCursor } from '#p/PartCursor';
-import { SpanKind } from '#x/SpanKind';
 
 /** @typedef {import('#x/Style').Style} Style */
 

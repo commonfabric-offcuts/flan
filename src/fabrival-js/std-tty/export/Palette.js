@@ -2,9 +2,9 @@ import {
   BaseFabricValue, FabricNull, FabricRecord
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+import { SpanKind } from '@this/output';
 
 import { Color } from '#x/Color';
-import { SpanKind } from '#x/SpanKind';
 import { Style } from '#x/Style';
 
 /**

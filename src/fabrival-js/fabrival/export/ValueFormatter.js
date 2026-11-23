@@ -4,7 +4,8 @@ import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
 import { PrintFormat } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { AnsiRenderer, Palette, Span, SpanKind } from '@this/output';
+import { Span, SpanKind } from '@this/output';
+import { AnsiRenderer, Palette } from '@this/std-tty';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').PrintTextStyle} PrintTextStyle */

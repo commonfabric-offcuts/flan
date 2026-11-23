@@ -62,11 +62,8 @@ order, each depending only on those before it:
 * `output/` (`@this/output`): the format-neutral writing machinery:
   `IntfOutputSink`, which every writer lays a value out through, with
   `TextSink` (plain text) and `SpanSink` (`Span`s, each a `SpanKind` plus
-  text) behind it, and the sinks that pass the text on as it is made,
-  `TextPassSink` (plain) and `AnsiPassSink` (rendered); `AnsiRenderer`, which
-  colors spans with ANSI SGR sequences through a `Palette` of `Style`s
-  (`Color`, each exactly one color written in its own form, plus bold or
-  dim), as the manual's `fvi/fvi-tty.md` specifies.
+  text) behind it, and `TextPassSink`, which passes plain text on as it is
+  made, in batches that `TextBatcher` makes.
 * `codec-fval1/` (`@this/codec-fval1`): FVAL1, the strict interchange syntax.
   `Fval1Parser` reads it (a `BaseValueParser` adding the document level and
   throwing a syntax error for any tag outside the tag syntax, quoted tags
@@ -94,6 +91,11 @@ order, each depending only on those before it:
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
   (`Fvj1Decoder`) of the format's reserved forms.
+* `std-tty/` (`@this/std-tty`): tty rendering, as the manual's
+  `fvi/fvi-tty.md` specifies: `AnsiRenderer`, which lays spans out to a width
+  and colors them with ANSI SGR sequences through a `Palette` of `Style`s
+  (`Color`, each exactly one color written in its own form, plus bold or
+  dim), and `AnsiPassSink`, the sink that renders the text as it is made.
 * `expression/` (`@this/expression`): `Expression`, expression parsing and
   evaluation, in an `Environment`; `Program`, a parsed statement list
   (expressions and `const` declarations), whose `results()` evaluates the

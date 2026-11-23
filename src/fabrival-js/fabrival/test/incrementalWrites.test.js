@@ -20,9 +20,10 @@ import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
 import { Fabrival } from '@this/fabrival';
 import { DefaultPalette, DepthColor, Fvi } from '@this/fvi';
+import { TextPassSink } from '@this/output';
 import {
-  AnsiPassSink, AnsiRenderer, Color, Palette, Style, TextPassSink
-} from '@this/output';
+  AnsiPassSink, AnsiRenderer, Color, Palette, Style
+} from '@this/std-tty';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
 import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';

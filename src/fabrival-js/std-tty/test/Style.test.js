@@ -1,5 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
-import { Color, Style } from '@this/output';
+import { Color, Style } from '@this/std-tty';
 
 /**
  * Gets a member of a record value which has it.

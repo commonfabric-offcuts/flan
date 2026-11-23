@@ -1,6 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
-import { Color, Palette, SpanKind, Style } from '@this/output';
+import { SpanKind } from '@this/output';
+import { Color, Palette, Style } from '@this/std-tty';
 
 /**
  * Gets a member of a record value which has it.

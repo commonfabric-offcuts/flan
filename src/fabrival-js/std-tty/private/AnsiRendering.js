@@ -1,5 +1,6 @@
+import { SpanKind } from '@this/output';
+
 import { RenderedLine } from '#p/RenderedLine';
-import { SpanKind } from '#x/SpanKind';
 
 /** @typedef {import('#x/AnsiRenderer').AnsiRenderer} AnsiRenderer */
 /** @typedef {import('#x/Palette').Palette} Palette */

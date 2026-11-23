@@ -8,9 +8,8 @@
  * it. `scripts/dev-bench` runs them; see `src/tester/bench/`.
  */
 
-import {
-  AnsiRenderer, Color, Palette, Span, SpanKind, Style
-} from '@this/output';
+import { Span, SpanKind } from '@this/output';
+import { AnsiRenderer, Color, Palette, Style } from '@this/std-tty';
 
 /** @type {AnsiRenderer} The renderer: the default width, a few styles. */
 const RENDERER = new AnsiRenderer(new Palette([

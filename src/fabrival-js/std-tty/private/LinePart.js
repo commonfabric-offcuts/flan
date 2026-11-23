@@ -1,6 +1,6 @@
 import { TextWidth } from '@this/text-width';
 
-/** @typedef {import('#x/SpanKind').SpanKind} SpanKind */
+/** @typedef {import('@this/output').SpanKind} SpanKind */
 /** @typedef {import('#x/Style').Style} Style */
 
 /**
