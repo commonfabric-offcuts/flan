@@ -16,15 +16,15 @@
  * suppressed category:
  *
  * * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
- *   `X` is a member (getter, method, field, or static) of some value class in
- *   `fabrival-js/data-model/export/`, or where `T` is a union or object type
- *   that has an `X` property on some member. This is the `typeName`-dispatch
- *   pattern: the code has checked the type by name and then uses the
- *   subclass's members, which the compiler cannot follow; its only fix would
- *   be a cast. A property that exists on no value class is a misnamed
- *   property and is kept. Also TS2345 where an argument of a `BaseFabricValue`
- *   type is passed where a specific value class is expected, for the same
- *   reason.
+ *   `X` is a member (getter, method, field, or static) of some value class
+ *   in one of the {@link VALUE_CLASS_DIRS}, or where `T` is a union or
+ *   object type that has an `X` property on some member. This is the
+ *   `typeName`-dispatch pattern: the code has checked the type by name and
+ *   then uses the subclass's members, which the compiler cannot follow; its
+ *   only fix would be a cast. A property that exists on no value class is a
+ *   misnamed property and is kept. Also TS2345 where an argument of a
+ *   `BaseFabricValue` type is passed where a specific value class is
+ *   expected, for the same reason.
  * * `tests-misuse`: TS2345, TS2353, TS2554, TS2556, TS2561, TS2739, and TS2740
  *   in test files, which pass wrong argument types, shapes, counts, or option
  *   keys on purpose to assert that the library throws an argument error for
@@ -64,6 +64,16 @@ const PROPERTY_REGEX =
 const ARGUMENT_REGEX =
   /^Argument of type '(.*)' is not assignable to parameter of type '([A-Za-z]+)'\.$/;
 
+/**
+ * @type {Array<string>} The export directories that hold the value classes
+ * (the subclasses of `BaseFabricValue`), relative to `<src-dir>`. To be kept
+ * up to date as value classes move between packages.
+ */
+const VALUE_CLASS_DIRS = [
+  'fabrival-js/data-model/export',
+  'fabrival-js/std-core/export'
+];
+
 /** @type {Set<string>} Codes suppressed in test files only. */
 const TEST_MISUSE_CODES = new Set(['TS2345', 'TS2554', 'TS2556', 'TS2739', 'TS2740', 'TS2353', 'TS2561']);
 
@@ -78,16 +88,22 @@ const NULLABILITY_CODES =
  * @returns {{ members: Set<string>, classes: Set<string> }} The names.
  */
 function scanValueClasses(srcDir) {
-  const dir     = join(srcDir, 'fabrival-js', 'data-model', 'export');
   const members = new Set();
   const classes = new Set();
+  const files   = [];
 
-  for (const name of readdirSync(dir)) {
-    if (!name.endsWith('.js')) {
-      continue;
+  for (const relDir of VALUE_CLASS_DIRS) {
+    const dir = join(srcDir, relDir);
+
+    for (const name of readdirSync(dir)) {
+      if (name.endsWith('.js')) {
+        files.push(join(dir, name));
+      }
     }
+  }
 
-    const text = readFileSync(join(dir, name), 'utf-8');
+  for (const file of files) {
+    const text = readFileSync(file, 'utf-8');
 
     for (const match of text.matchAll(/^export class (\w+)/gm)) {
       classes.add(match[1]);
