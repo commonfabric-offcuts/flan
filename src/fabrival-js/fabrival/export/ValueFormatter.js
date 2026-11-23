@@ -1,8 +1,8 @@
+import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
 import { PrintFormat } from '@this/data-model';
-import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { AnsiRenderer, Palette, Span, SpanKind } from '@this/output';
 

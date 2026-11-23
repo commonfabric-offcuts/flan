@@ -76,8 +76,8 @@ code, not for file headers. These rules are those of the `labs` project's
 ### Packages
 
 A JS tree (such as `src/fabrival-js`) is a set of packages under the umbrella
-name `@this`: one directory per package, named for the package (`parser/` is
-`@this/parser`). Each package has:
+name `@this`: one directory per package, named for the package
+(`fval-syntax/` is `@this/fval-syntax`). Each package has:
 
 * `package.json`: `"name": "@this/<pkg>"`, `"exports": { ".": "./index.js" }`,
   `"imports": { "#x/*": "./export/*.js", "#p/*": "./private/*.js" }`, and
@@ -350,8 +350,8 @@ methods of an exported class, so that no public constructor takes internal
 state: `Fvj1Stringifier.stringify()` makes an instance of the private
 `Fvj1Writer`, one per write. A class exported for other packages to use
 directly is a different matter, public API documented as such: `Fval1Writer`
-is the FVAL1 layout over a sink, which `@this/debug` writes with, given its own
-way of writing a tag.
+is the FVAL1 layout over a sink, which `@this/codec-debug` writes with, given
+its own way of writing a tag.
 
 ## Class naming
 

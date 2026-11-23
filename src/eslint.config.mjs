@@ -238,9 +238,9 @@ const unsafeAccessFiles    = [
   'codec-fval1/export/Fval1Writer.js',
   'codec-fvj1/private/Fvj1Decoder.js',
   'codec-fvj1/private/Fvj1Writer.js',
+  'fval-syntax/export/BaseValueParser.js',
   'hash-fid1/private/ByteSink.js',
-  'hash-sha256/export/HashSha256.js',
-  'parser/export/BaseValueParser.js'
+  'hash-sha256/export/HashSha256.js'
 ];
 
 const disallowedFunctionalityNonTesting = {

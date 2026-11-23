@@ -3,7 +3,7 @@ import {
   FabricQuant, FabricSymbol
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { BaseValueParser } from '@this/parser';
+import { BaseValueParser } from '@this/fval-syntax';
 
 import { Construction } from '#p/Construction';
 import { LangValueParser } from '#p/LangValueParser';

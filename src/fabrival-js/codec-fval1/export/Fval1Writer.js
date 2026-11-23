@@ -23,7 +23,7 @@ import {
  * spans; this class is exported so that another form can use the layout and
  * differ only in how it writes a tag, how deep it writes, and whether it
  * writes the values FVAL1 has no form for (see the constructor), as the
- * `debug` writer (`@this/debug`'s `DebugStringifier`) does to write every
+ * `debug` writer (`@this/codec-debug`'s `DebugStringifier`) does to write every
  * value.
  *
  * A value nested deeper than the writer's limit (counted as FVAL1's reader

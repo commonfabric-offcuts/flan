@@ -1,5 +1,5 @@
 import { FabrivalSyntaxError } from '@this/error';
-import { BaseValueParser } from '@this/parser';
+import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */

@@ -5,7 +5,7 @@
  * measure what sharing FVAL1's layout costs the `debug` form.
  */
 
-import { DebugStringifier } from '@this/debug';
+import { DebugStringifier } from '@this/codec-debug';
 
 /**
  * @type {ReadonlyArray<{ name: string, styled: boolean,

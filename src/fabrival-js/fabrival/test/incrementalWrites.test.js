@@ -14,10 +14,10 @@
  * and a border.
  */
 
+import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
-import { DebugStringifier } from '@this/debug';
 import { Fabrival } from '@this/fabrival';
 import { DefaultPalette, DepthColor, Fvi } from '@this/fvi';
 import {

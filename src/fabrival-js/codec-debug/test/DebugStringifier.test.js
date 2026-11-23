@@ -1,9 +1,9 @@
+import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricFunction, FabricGlobals, FabricHash,
   FabricInstance, FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression, Vat } from '@this/expression';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';

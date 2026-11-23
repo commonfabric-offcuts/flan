@@ -1,5 +1,5 @@
+import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
-import { ValueTokenizer } from '@this/parser';
 
 describe('BaseTokenizer.atEnd()', () => {
   test('skips what precedes a token, and indicates whether one follows', () => {

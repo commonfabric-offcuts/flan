@@ -91,7 +91,7 @@ for the whole text and no setter for its position, a tokenizer takes a token's
 text as it scans, and the parser's lookahead at each decision point is a token
 or two. The JS
 implementation (the `@this/lexer` package for the stream, tokens, and
-tokenizer base; `@this/parser` for FVAL; `@this/codec-fvj1` for the
+tokenizer base; `@this/fval-syntax` for FVAL; `@this/codec-fvj1` for the
 FVJ1 encoding's JSON reader) sets the pattern:
 
 * A character stream (`CharStream`) over a source that delivers text

@@ -1,5 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
-import { BaseValueParser } from '@this/parser';
+import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Declaration } from '#p/Declaration';

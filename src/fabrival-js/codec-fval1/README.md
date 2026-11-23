@@ -3,9 +3,9 @@
 
 FVAL1, the strict interchange syntax for values. `Fval1Parser` reads it: a
 series of values or exactly one, each optionally prefixed `fval1:`, over
-`@this/parser`'s `BaseValueParser`, throwing a syntax error for any instance or
-hash tag outside the tag syntax (`@this/util`'s `TagSyntax`), quoted tags
-included. Its entry points, `parseOne()` and `parseStream()`, take a source (a
+`@this/fval-syntax`'s `BaseValueParser`, throwing a syntax error for any
+instance or hash tag outside the tag syntax (`@this/util`'s `TagSyntax`), quoted
+tags included. Its entry points, `parseOne()` and `parseStream()`, take a source (a
 string or an iterator of chunks), a path for error locations, and the read
 options, of which `errors` is `located` (the default) or `minimal`: minimal
 errors have the message without the line and column, and keep the parser from
@@ -19,8 +19,8 @@ plain output builds no spans. FVAL1 is strict: a value with an instance or hash
 tag outside the tag syntax (`@this/util`'s `TagSyntax`) is a runtime error,
 never quoted. The layout is `Fval1Writer`'s, one instance per write, which the
 package exports so that another form can use it, given its own way of writing
-a tag and its own limit on depth: that is how `@this/debug` writes its form
-with FVAL1's layout.
+a tag and its own limit on depth: that is how `@this/codec-debug` writes its
+form with FVAL1's layout.
 
 ## References
 

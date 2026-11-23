@@ -133,7 +133,7 @@ export class Part {
 
   /**
    * @type {ReadonlyArray<string>} The positions: those of a compound literal,
-   * as `@this/parser`'s `BaseValueParser` names them, and those of an
+   * as `@this/fval-syntax`'s `BaseValueParser` names them, and those of an
    * argument or a key.
    */
   static POSITIONS = Object.freeze([

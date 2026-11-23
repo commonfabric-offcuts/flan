@@ -12,18 +12,18 @@
   },
 
   "dependencies": {
+    "@this/codec-debug": "*",
     "@this/codec-fval1": "*",
     "@this/codec-fvj1": "*",
     "@this/codec-json": "*",
     "@this/data-model": "*",
-    "@this/debug": "*",
     "@this/error": "*",
     "@this/expression": "*",
+    "@this/fval-syntax": "*",
     "@this/hash-fid1": "*",
     "@this/hash-flan": "*",
     "@this/hash-sha256": "*",
     "@this/output": "*",
-    "@this/parser": "*",
     "@this/sha256": "*",
     "@this/standard-instances": "*",
     "@this/util": "*"

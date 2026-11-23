@@ -15,8 +15,8 @@
   "dependencies": {
     "@this/data-model": "*",
     "@this/error": "*",
+    "@this/fval-syntax": "*",
     "@this/lexer": "*",
-    "@this/parser": "*",
     "@this/util": "*"
   }
 }

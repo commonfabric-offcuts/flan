@@ -1,5 +1,5 @@
-@this/parser
-============
+@this/fval-syntax
+=================
 
 Parsing of `FabricValue` text: `BaseParser`, recursive descent over tokens, and
 `BaseValueParser` on it, which holds every value production and leaves to a

@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { BaseValueParser } from '@this/parser';
+import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
 import { Construction } from '#p/Construction';

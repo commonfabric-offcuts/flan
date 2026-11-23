@@ -1,5 +1,5 @@
 {
-  "name": "@this/parser",
+  "name": "@this/codec-debug",
   "version": "0.1.0",
   "type": "module",
   "private": true,
@@ -8,14 +8,14 @@
     ".": "./index.js"
   },
   "imports": {
-    "#x/*": "./export/*.js",
-    "#p/*": "./private/*.js"
+    "#x/*": "./export/*.js"
   },
 
   "dependencies": {
+    "@this/codec-fval1": "*",
     "@this/data-model": "*",
     "@this/error": "*",
-    "@this/lexer": "*",
+    "@this/output": "*",
     "@this/util": "*"
   }
 }

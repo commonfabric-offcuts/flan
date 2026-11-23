@@ -605,9 +605,9 @@ for what each side needs).
 ### Package layout
 
 `src/fabrival-js` is a set of packages under the umbrella name `@this`
-(`@this/parser`, `@this/fvi`, and so on; see the JavaScript coding guidelines
-for what a package contains). The build makes them resolvable the ordinary Node
-way: each package is copied to `out/fabrival-js/node_modules/@this/<pkg>/`, and
+(`@this/fval-syntax`, `@this/fvi`, and so on; see the JavaScript coding
+guidelines for what a package contains). The build makes them resolvable the
+ordinary Node way: each package is copied to `out/fabrival-js/node_modules/@this/<pkg>/`, and
 a generated `out/fabrival-js/package.json` (named `fabrival-js-build`) carries
 the packages' external dependencies, if any, which the install step satisfies
 before the build copies the packages in (so `npm` never sees them as extraneous;

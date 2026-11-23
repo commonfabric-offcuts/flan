@@ -50,10 +50,10 @@ order, each depending only on those before it:
   `FabricUndefined`.
   The base also holds the registry of hash algorithms that `hash()`
   looks up by name; `registerHashAlgorithm()` fills it.
-* `parser/` (`@this/parser`): `BaseParser` (recursive descent over tokens) and
-  `BaseValueParser`, the abstract base of the value grammars: every value
-  production, with the tag check (`_impl_checkTag()`) left to a subclass. The
-  two grammars are `@this/codec-fval1`'s `Fval1Parser` (FVAL1) and
+* `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
+  tokens) and `BaseValueParser`, the abstract base of the value grammars: every
+  value production, with the tag check (`_impl_checkTag()`) left to a subclass.
+  The two grammars are `@this/codec-fval1`'s `Fval1Parser` (FVAL1) and
   `@this/expression`'s private `LangValueParser` (Flan's literals). Private to
   the package: the tokenizers over the stream (`ValueTokenizer` for ordinary
   syntax, `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash
@@ -74,10 +74,10 @@ order, each depending only on those before it:
   indented, optionally prefixed) as text or as spans, and throws a runtime error
   for a value with a tag outside the tag syntax; `Fval1Writer` is its layout,
   exported for the debug writer, which gives it its own tag writing and depth.
-* `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, which
-  writes with `Fval1Writer`, sharing FVAL1's layout and differing only in
-  writing every tag (quoting what the unquoted syntax cannot write) and to any
-  depth, so that it never fails.
+* `codec-debug/` (`@this/codec-debug`): the `debug` output form,
+  `DebugStringifier`, which writes with `Fval1Writer`, sharing FVAL1's layout
+  and differing only in writing every tag (quoting what the unquoted syntax
+  cannot write) and to any depth, so that it never fails.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;

@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
+import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream, Token } from '@this/lexer';
-import { ValueTokenizer } from '@this/parser';
 
 /**
  * Makes the location `CharStream` reports outside any value.

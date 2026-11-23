@@ -83,10 +83,10 @@ export class Token {
    * (`@this/util`'s `IdentifierUtil`: an ASCII letter or `_`, then ASCII
    * letters, digits, and `_`, of at most `IdentifierUtil.MAX_LENGTH`
    * characters in all). `true` only if it is one; a tokenizer sets it where
-   * its scan of the token showed it, which `@this/parser`'s value tokenizer
-   * does for every `word` token whose text is an identifier. `false` means
-   * only that the tokenizer did not flag the text, which a caller then tests
-   * if it matters.
+   * its scan of the token showed it, which `@this/fval-syntax`'s value
+   * tokenizer does for every `word` token whose text is an identifier. `false`
+   * means only that the tokenizer did not flag the text, which a caller then
+   * tests if it matters.
    */
   get isIdentifier() {
     return this.#isIdentifier;

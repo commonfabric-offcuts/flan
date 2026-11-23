@@ -1,8 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
 import { Expression } from '@this/expression';
+import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
-import { ValueTokenizer } from '@this/parser';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 const tokensOf = (text) => {

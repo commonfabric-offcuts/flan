@@ -1,5 +1,5 @@
-@this/debug
-===========
+@this/codec-debug
+=================
 
 The `debug` output form, a write-only stringification which never fails:
 `DebugStringifier` writes a value in the compact or simple indented form, as

@@ -29,7 +29,7 @@ import { Spread } from '#p/Spread';
  * syntax error.) An array's spread places its array's elements and runs of
  * holes, as they are, where it stands.
  *
- * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
+ * The parts, by type, are as `@this/fval-syntax`'s `BaseValueParser` hands them
  * over (see its `_impl_construct()`): for `array`, the elements, each a value,
  * a run of holes (its count), a part, a spread, or a construction, where a
  * `holeCount` part is a run of holes; for `record`, the entries, each a spread

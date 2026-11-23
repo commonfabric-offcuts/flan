@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
+import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream, PunctuationSet } from '@this/lexer';
-import { ValueTokenizer } from '@this/parser';
 
 import { LineEndTokenizer } from '#p/LineEndTokenizer';
 

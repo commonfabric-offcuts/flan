@@ -1,9 +1,9 @@
+import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInt,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';

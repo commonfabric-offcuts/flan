@@ -42,7 +42,7 @@ the parser makes as written out. An argument that is anything
 but a literal is a `Part` (private) of the `Access`, as an expression in a
 construction is. The literals are read by `LangValueParser` (private), a
 subclass of
-`@this/parser`'s `BaseValueParser` that admits every tag the base reads but
+`@this/fval-syntax`'s `BaseValueParser` that admits every tag the base reads but
 an unquoted instance tag that is a single identifier with no version, and fills
 its hooks for what Flan admits beyond FVAL1: it reads the expression at each
 value position (an element, a record value, a hole count) where the base reads
@@ -51,7 +51,7 @@ key
 or tag position, the `void` entry, and the spread entry, and makes a
 `Construction` (private) of a literal with any of them. A literal with none is
 a value, as the base makes it. Its tokenizer is `StatementTokenizer` (private),
-`@this/parser`'s `ValueTokenizer` with Flan's `...`, `??`, `=`, comparison
+`@this/fval-syntax`'s `ValueTokenizer` with Flan's `...`, `??`, `=`, comparison
 operators, and prefix operators (a `+` or `-` being one only where it is not
 directly before a number, whose sign it is otherwise), and a line mode, in
 which a
