@@ -29,8 +29,8 @@ describe('Environment', () => {
   });
 
   test('`fromBindings()` checks each binding', () => {
-    const badName  = /** @type {*} */ ([[1, new FabricInt(1n)]]);
-    const badValue = /** @type {*} */ ([['a', 1]]);
+    const badName  = [[1, new FabricInt(1n)]];
+    const badValue = [['a', 1]];
 
     expect(() => Environment.fromBindings(badName))
       .toThrow(FabrivalArgumentError);

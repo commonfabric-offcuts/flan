@@ -82,7 +82,7 @@ describe('FabricStream', () => {
 
     expect(() => new FabricStream(-7n, QUIET_PORT))
       .toThrow(FabrivalArgumentError);
-    expect(() => new FabricStream(iota, /** @type {*} */ (null)))
+    expect(() => new FabricStream(iota, null))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricStream(iota, {}))
       .toThrow(FabrivalArgumentError);
