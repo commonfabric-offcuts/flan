@@ -447,9 +447,12 @@ alone, and treats a tag that departs from a convention like any other.
   recommended form for an implementation's use of tags outside interchange.
   It is outside the interchange syntax, so it never reaches an interchange
   format.
-* Each implementation is recommended to reserve the prefix `core.` for its
-  own purposes, where an unversioned tag is the expected form. A `core.` tag
-  with a version is still a type tag, and may reach an interchange format.
+* The prefix `core.` is recommended to be reserved for the system (the
+  language, its runtimes, and the types they define) and not used for an
+  application's tags. Some `core.` tags are specified alike for every
+  implementation, and some are an implementation's own, for which an
+  unversioned tag is the expected form. A `core.` tag with a version is still
+  a type tag, and may reach an interchange format.
   This implementation's use of the prefix is
   [the `core.` namespace](instance.md#the-core-namespace).
 * Two of the data model's type tags, the [standard instance

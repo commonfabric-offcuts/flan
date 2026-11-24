@@ -29,8 +29,8 @@ Contents:
 ## Runtime values
 
 A runtime value is an [`instance`](../data-model/instance.md) whose tag is in
-the `core.` namespace, which the standard execution environment reserves by
-convention (see [the `core.`
+the `core.` namespace, which is reserved by convention for the system rather
+than applications (see [the `core.`
 namespace](../data-model/instance.md#the-core-namespace)), and whose payload is
 a record of what it describes. It is an instance so that it
 needs no type of its own: `.type` is `@instance`, and `.tag` and `.payload`

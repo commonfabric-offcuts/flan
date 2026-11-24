@@ -42,11 +42,14 @@ other, which FVJ1 has no form for.
 
 ### The `core.` namespace
 
-By convention, a tag whose first component is `core` is reserved for each
-implementation's own purposes (see [tags in
-interchange](README.md#tags-in-interchange)), which here are the standard
-execution environment: the values a runtime provides to an evaluation, which
-the manual's [runtime library](../runtime) section describes. Such values are
+By convention, a tag whose first component is `core` is reserved for the
+system: the language, its runtimes, and the types they define, as opposed to
+anything an application defines (see [tags in
+interchange](README.md#tags-in-interchange)). Some `core.` tags are specified
+alike for every implementation, and some are an implementation's own. Those in
+use here are the standard execution environment's: the values a runtime
+provides to an evaluation, which the manual's [runtime library](../runtime)
+section describes. Such values are
 for a running evaluation, not for interchange, and their tags
 (`core.Globals`) have a prefix and no version, the form expected of such a
 tag. That puts them outside the interchange syntax, so FVAL1 neither reads
