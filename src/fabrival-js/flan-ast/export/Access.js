@@ -1,4 +1,10 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /** @typedef {import('#x/Construction').Construction} Construction */
 /** @typedef {import('#x/Literal').Literal} Literal */
@@ -26,8 +32,15 @@ import { FabrivalArgumentError } from '@this/error';
  * carries its source text, for error messages. Make one with
  * {@link Access.getter}, {@link Access.bracket}, {@link Access.call}, or
  * {@link Access.method}.
+ *
+ * As a value, it is the instance
+ * `core.flan.ast.Access@1 { form, name, args }` (see the manual's page on
+ * Flan AST types).
  */
-export class Access {
+export class Access extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
   /** @type {string} The form, one of {@link Access.FORMS}. */
   #form;
 
@@ -71,8 +84,9 @@ export class Access {
    * @param {?Array<Literal|Construction|Part|Spread>} args For a method call
    *   and a call, the arguments; for the bracket form, the key, as the one
    *   argument.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(form, text, name, args) {
+  constructor(form, text, name, args, span = null) {
     const isBracket = (form === 'bracket');
     const isNamed   = (form === 'getter') || (form === 'method');
     const hasArgs   = (form !== 'getter');
@@ -94,6 +108,21 @@ export class Access {
       throw FabrivalArgumentError.mustBe('args', 'one key, not a spread, for `bracket`');
     }
 
+    const theArgs = hasArgs ? Object.freeze([...argList]) : null;
+    const theSpan = AstPayload.spanOf(span);
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const fields  = [['form', AstPayload.symbol(form)]];
+
+    if (isNamed) {
+      fields.push(['name', AstPayload.string(/** @type {string} */ (name))]);
+    }
+
+    if (theArgs !== null) {
+      fields.push(['args', AstPayload.array(theArgs)]);
+    }
+
+    super(Access.TAG, AstPayload.payload(fields, theSpan));
+
     this.#form       = form;
     this.#text       = text;
     this.#name       = name;
@@ -102,10 +131,10 @@ export class Access {
     this.#key  = isBracket
       ? /** @type {Literal|Construction|Part} */ (argList[0])
       : null;
-    this.#args = hasArgs ? Object.freeze([...argList]) : null;
+    this.#args = theArgs;
     this.#argsAreLiterals = argList.every((a) => a.kind === 'literal');
     this.#hasSpread       = argList.some((a) => a.kind === 'spread');
-    Object.freeze(this);
+    this.#span            = theSpan;
   }
 
   //
@@ -187,6 +216,11 @@ export class Access {
     return this.#name;
   }
 
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
+  }
+
   /** @returns {string} The source text, whitespace trimmed. */
   get text() {
     return this.#text;
@@ -211,6 +245,9 @@ export class Access {
   /** @type {ReadonlyArray<string>} The forms. */
   static FORMS = Object.freeze(['getter', 'bracket', 'call', 'method']);
 
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Access');
+
   /** @type {ReadonlyArray<string>} The kinds of node an argument may be. */
   static #ARGUMENT_KINDS =
     Object.freeze(['literal', 'construction', 'part', 'spread']);
@@ -220,10 +257,11 @@ export class Access {
    *
    * @param {string} text The source text.
    * @param {string} name The name after the dot.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static getter(text, name) {
-    return new Access('getter', text, name, null);
+  static getter(text, name, span = null) {
+    return new Access('getter', text, name, null, span);
   }
 
   /**
@@ -231,10 +269,11 @@ export class Access {
    *
    * @param {string} text The source text.
    * @param {Literal|Construction|Part} key The key or index.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static bracket(text, key) {
-    return new Access('bracket', text, null, [key]);
+  static bracket(text, key, span = null) {
+    return new Access('bracket', text, null, [key], span);
   }
 
   /**
@@ -242,10 +281,11 @@ export class Access {
    *
    * @param {string} text The source text.
    * @param {Array<Literal|Construction|Part|Spread>} args The arguments.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static call(text, args) {
-    return new Access('call', text, null, args);
+  static call(text, args, span = null) {
+    return new Access('call', text, null, args, span);
   }
 
   /**
@@ -254,10 +294,11 @@ export class Access {
    * @param {string} text The source text.
    * @param {string} name The method name.
    * @param {Array<Literal|Construction|Part|Spread>} args The arguments.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static method(text, name, args) {
-    return new Access('method', text, name, args);
+  static method(text, name, args, span = null) {
+    return new Access('method', text, name, args, span);
   }
 
   /**

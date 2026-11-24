@@ -7,8 +7,14 @@ import { Construction } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 
 import { LanguageValueParser } from '#p/LanguageValueParser';
+import { NodeBox } from '#p/NodeBox';
 
-const parse = (text) => new LanguageValueParser(text).parseValue();
+// A construction comes back in a `NodeBox` (see that class), which we open.
+const parse = (text) => {
+  const result = new LanguageValueParser(text).parseValue();
+
+  return (result instanceof NodeBox) ? result.node : result;
+};
 
 describe('LanguageValueParser', () => {
   test('is a value parser', () => {

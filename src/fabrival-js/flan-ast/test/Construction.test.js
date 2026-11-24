@@ -823,10 +823,10 @@ describe('Construction', () => {
       .toThrow(FabrivalArgumentError);
   });
 
-  test('is not a value, and is frozen', () => {
+  test('is a value, and is frozen', () => {
     const construction = new Construction('array', []);
 
-    expect(construction).not.toBeInstanceOf(BaseFabricValue);
+    expect(construction).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(construction)).toBe(true);
     expect(evaluateConstruction(construction, Environment.EMPTY)
       .equals(new FabricArray([]))).toBe(true);

@@ -1,4 +1,9 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Expression').Expression} Expression */
 
@@ -16,8 +21,15 @@ import { FabrivalArgumentError } from '@this/error';
  * key (whose method checks it); a `string` for a record key; a `symbol` for an
  * instance tag; and a positive `int` for a hole count. Make one with
  * {@link Part.of}.
+ *
+ * As a value, it is the instance
+ * `core.flan.ast.Part@1 { position, expression }` (see the manual's page on
+ * Flan AST types).
  */
-export class Part {
+export class Part extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
   #position;
 
@@ -39,8 +51,9 @@ export class Part {
    *   `null` if it was not kept, in which case an error from the expression
    *   is not wrapped in one which names the part.
    * @param {Expression} expression The expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(position, text, expression) {
+  constructor(position, text, expression, span = null) {
     if (!Part.POSITIONS.includes(position)) {
       throw FabrivalArgumentError.mustBeOneOf('position', Part.POSITIONS);
     } else if ((text !== null) && (typeof text !== 'string')) {
@@ -50,10 +63,17 @@ export class Part {
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
     }
 
+    const theSpan = AstPayload.spanOf(span);
+
+    super(Part.TAG, AstPayload.payload([
+      ['expression', expression],
+      ['position',   AstPayload.symbol(position)]
+    ], theSpan));
+
     this.#position   = position;
     this.#text       = text;
     this.#expression = expression;
-    Object.freeze(this);
+    this.#span       = theSpan;
   }
 
   //
@@ -73,6 +93,11 @@ export class Part {
   /** @returns {string} The position, one of {@link Part.POSITIONS}. */
   get position() {
     return this.#position;
+  }
+
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
   }
 
   /**
@@ -97,6 +122,9 @@ export class Part {
     'instancePayload', 'methodArgument', 'bracketKey', 'callArgument'
   ]);
 
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Part');
+
   /**
    * Makes an instance.
    *
@@ -104,10 +132,11 @@ export class Part {
    * @param {?string} text The source text, any parentheses included; or
    *   `null` if it was not kept.
    * @param {Expression} expression The expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Part} The instance.
    */
-  static of(position, text, expression) {
-    return new Part(position, text, expression);
+  static of(position, text, expression, span = null) {
+    return new Part(position, text, expression, span);
   }
 
   static {

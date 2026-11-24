@@ -118,11 +118,13 @@ order, each depending only on those before it:
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
-  does nothing. `Program` (a parsed statement list, of expressions and
-  `const` declarations, each a `Declaration`), `Expression`, `Variable`,
-  `Literal`, `Construction`, `Part`, `Spread`, `VoidEntry`, `Access`, and
-  `VoidWrangler`, each with a `kind` and a static factory;
-  `FreeVariables.of()` lists the names a program or expression refers to.
+  does nothing, each node a value (an instance tagged
+  `core.flan.ast.<ClassName>@1`). `Program` (a parsed statement list, of
+  expressions and `const` declarations, each a `Declaration`), `Expression`,
+  `Variable`, `Literal`, `Construction`, `Part`, `Spread`, `VoidEntry`,
+  `Access`, and `VoidWrangler`, each with a `kind` and a static factory;
+  `FreeVariables.of()` lists the names a program or expression refers to, and
+  `FlanAst.withoutSpans()` takes the spans out of a tree.
 * `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
   text (`parseProgram()`, `parseExpression()`, by the private
   `LanguageParser`). An expression's literals are read by the private

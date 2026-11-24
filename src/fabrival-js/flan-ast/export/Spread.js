@@ -1,4 +1,9 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Expression').Expression} Expression */
 
@@ -13,8 +18,15 @@ import { FabrivalArgumentError } from '@this/error';
  * literal a `record`), and, among a method's arguments, have no hole; the
  * `Construction` or the `Access` it is in places what the result holds. Make
  * one with {@link Spread.of}.
+ *
+ * As a value, it is the instance
+ * `core.flan.ast.Spread@1 { position, expression }` (see the manual's page on
+ * Flan AST types).
  */
-export class Spread {
+export class Spread extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
   /** @type {string} The position, one of {@link Spread.POSITIONS}. */
   #position;
 
@@ -33,8 +45,9 @@ export class Spread {
    *   for an argument of a method.
    * @param {string} text The source text, from the `...` on.
    * @param {Expression} expression The expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(position, text, expression) {
+  constructor(position, text, expression, span = null) {
     if (!Spread.POSITIONS.includes(position)) {
       throw FabrivalArgumentError.mustBeOneOf('position', Spread.POSITIONS);
     } else if (typeof text !== 'string') {
@@ -44,10 +57,17 @@ export class Spread {
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
     }
 
+    const theSpan = AstPayload.spanOf(span);
+
+    super(Spread.TAG, AstPayload.payload([
+      ['expression', expression],
+      ['position',   AstPayload.symbol(position)]
+    ], theSpan));
+
     this.#position   = position;
     this.#text       = text;
     this.#expression = expression;
-    Object.freeze(this);
+    this.#span       = theSpan;
   }
 
   //
@@ -69,6 +89,11 @@ export class Spread {
     return this.#position;
   }
 
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
+  }
+
   /** @returns {string} The source text, from the `...` on. */
   get text() {
     return this.#text;
@@ -84,16 +109,20 @@ export class Spread {
    */
   static POSITIONS = Object.freeze(['array', 'record', 'argument']);
 
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Spread');
+
   /**
    * Makes an instance.
    *
    * @param {string} position The position, one of {@link Spread.POSITIONS}.
    * @param {string} text The source text, from the `...` on.
    * @param {Expression} expression The expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Spread} The instance.
    */
-  static of(position, text, expression) {
-    return new Spread(position, text, expression);
+  static of(position, text, expression, span = null) {
+    return new Spread(position, text, expression, span);
   }
 
   static {

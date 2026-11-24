@@ -27,6 +27,8 @@ Contents:
 * [Flan](./flan/README.md): the language, and how it extends FVAL1.
   * [Errors](./flan/errors.md): every syntax error and runtime error, and
     the exact text of each.
+  * [Flan AST types](./flan/ast.md): what parsing a program produces, as
+    values of the data model.
 * [Runtime library](./runtime/README.md): what an evaluating context provides
   beyond Flan itself, such as `fvi`'s `globals`.
 * [`fvi` CLI tool](./fvi/README.md)

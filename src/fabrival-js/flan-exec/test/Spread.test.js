@@ -36,7 +36,7 @@ describe('Spread', () => {
     expect(spread.position).toBe('array');
     expect(spread.text).toBe('...[1]');
     expect(spread.expression).toBe(expression);
-    expect(spread).not.toBeInstanceOf(BaseFabricValue);
+    expect(spread).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(spread)).toBe(true);
   });
 

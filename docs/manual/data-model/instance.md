@@ -46,7 +46,9 @@ By convention, a tag whose first component is `core` is reserved for the
 system: the language, its runtimes, and the types they define, as opposed to
 anything an application defines (see [tags in
 interchange](README.md#tags-in-interchange)). Some `core.` tags are specified
-alike for every implementation, and some are an implementation's own. Those in
+alike for every implementation, and some are an implementation's own. Those
+specified alike include the [Flan AST types](../flan/ast.md), in the
+`core.flan.ast` namespace, whose tags have versions. The other `core.` tags in
 use here are the standard execution environment's: the values a runtime
 provides to an evaluation, which the manual's [runtime library](../runtime)
 section describes. Such values are

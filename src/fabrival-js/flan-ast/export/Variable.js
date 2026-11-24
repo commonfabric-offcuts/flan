@@ -1,8 +1,12 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
+import { AstPayload } from '#p/AstPayload';
 import { Declaration } from '#x/Declaration';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /**
  * A variable reference, as an expression or what one begins with: the name
@@ -11,24 +15,36 @@ import { Declaration } from '#x/Declaration';
  * name is an identifier which is not a reserved word, and as
  * `#ident("<name>")` for any name; the two mean the same. Make one with
  * {@link Variable.of}.
+ *
+ * As a value, it is the instance `core.flan.ast.Variable@1 { name }` (see the
+ * manual's page on Flan AST types).
  */
-export class Variable {
+export class Variable extends FabricInstance {
   /** @type {string} The name. */
   #name;
+
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
 
   /**
    * Constructs an instance. Use {@link Variable.of} rather than calling this
    * directly.
    *
    * @param {string} name The name.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(name) {
+  constructor(name, span = null) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
     }
 
+    const theSpan = AstPayload.spanOf(span);
+
+    super(Variable.TAG,
+      AstPayload.payload([['name', AstPayload.string(name)]], theSpan));
+
     this.#name = name;
-    Object.freeze(this);
+    this.#span = theSpan;
   }
 
   //
@@ -45,6 +61,11 @@ export class Variable {
     return this.#name;
   }
 
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
+  }
+
   //
   // Static members
   //
@@ -55,14 +76,18 @@ export class Variable {
    */
   static FORM_WORD = 'ident';
 
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Variable');
+
   /**
    * Makes an instance.
    *
    * @param {string} name The name.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Variable} The instance.
    */
-  static of(name) {
-    return new Variable(name);
+  static of(name, span = null) {
+    return new Variable(name, span);
   }
 
   /**

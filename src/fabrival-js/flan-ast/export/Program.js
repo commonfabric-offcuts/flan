@@ -1,4 +1,9 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Declaration').Declaration} Declaration */
 /** @typedef {import('#x/Expression').Expression} Expression */
@@ -17,8 +22,15 @@ import { FabrivalArgumentError } from '@this/error';
  * environment as it stands when a statement is evaluated has exactly the
  * bindings in scope at that statement; evaluation relies on that, and
  * `FreeVariables.of()` is the same rule applied to the text alone.
+ *
+ * As a value, it is the instance
+ * `core.flan.ast.Program@1 { statements }` (see the manual's page on
+ * Flan AST types).
  */
-export class Program {
+export class Program extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
   /**
    * @type {ReadonlyArray<Expression|Declaration>} The statements, in order.
    */
@@ -30,8 +42,9 @@ export class Program {
    *
    * @param {Array<Expression|Declaration>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(statements) {
+  constructor(statements, span = null) {
     if (!Array.isArray(statements) || (statements.length === 0)) {
       throw FabrivalArgumentError.mustBe(
         'statements', 'non-empty Array<Expression|Declaration>');
@@ -52,8 +65,14 @@ export class Program {
       }
     }
 
-    this.#statements = Object.freeze([...statements]);
-    Object.freeze(this);
+    const theStatements = Object.freeze([...statements]);
+    const theSpan       = AstPayload.spanOf(span);
+
+    super(Program.TAG, AstPayload.payload(
+      [['statements', AstPayload.array(theStatements)]], theSpan));
+
+    this.#statements = theStatements;
+    this.#span       = theSpan;
   }
 
   //
@@ -63,6 +82,11 @@ export class Program {
   /** @returns {'program'} The kind of node this is. */
   get kind() {
     return 'program';
+  }
+
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
   }
 
   /**
@@ -77,15 +101,19 @@ export class Program {
   // Static members
   //
 
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Program');
+
   /**
    * Makes an instance.
    *
    * @param {Array<Expression|Declaration>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Program} The instance.
    */
-  static of(statements) {
-    return new Program(statements);
+  static of(statements, span = null) {
+    return new Program(statements, span);
   }
 
   static {

@@ -1,6 +1,10 @@
-import { Expression, Program } from '@this/flan-ast';
+import { Program } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
+
+/** @typedef {import('@this/flan-ast').Declaration} Declaration */
+/** @typedef {import('@this/flan-ast').Expression} Expression */
+/** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
 
 /**
  * The parsing of Flan text, per the manual's Flan page: a statement list,
@@ -30,9 +34,7 @@ export class FlanParser {
   static parseExpression(source, path = null) {
     const parser = new LanguageParser(source, path);
 
-    const { primary, accesses } = parser.parseExpression(false);
-
-    return Expression.of(primary, accesses);
+    return parser.expressionOf(parser.parseExpression(false));
   }
 
   /**
@@ -61,9 +63,31 @@ export class FlanParser {
       statements.push(parser.parseStatement());
 
       if (!parser.consumeSeparator()) {
-        return Program.of(statements);
+        return Program.of(statements, FlanParser.#spanCovering(statements));
       }
     }
+  }
+
+  /**
+   * Gets the span from the start of the first of some nodes through the end
+   * of the last, or `null` if either has none.
+   *
+   * @param {Array<Expression|Declaration>} nodes The nodes, at least one.
+   * @returns {?FlanSpan} The span, or `null` for none.
+   */
+  static #spanCovering(nodes) {
+    const first = nodes[0].span;
+    const last  = nodes[nodes.length - 1].span;
+
+    if ((first === null) || (last === null)) {
+      return null;
+    }
+
+    return {
+      path:   first.path,
+      start:  first.start,
+      length: (last.start + last.length) - first.start
+    };
   }
 
   static {

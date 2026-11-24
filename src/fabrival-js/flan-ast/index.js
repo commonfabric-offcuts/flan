@@ -2,6 +2,7 @@ export { Access } from '#x/Access';
 export { Construction } from '#x/Construction';
 export { Declaration } from '#x/Declaration';
 export { Expression } from '#x/Expression';
+export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
 export { Literal } from '#x/Literal';
 export { Part } from '#x/Part';

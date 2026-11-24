@@ -18,7 +18,8 @@ expression gets at the value being operated on: the context that invokes the
 runtime decides what the environment binds.
 
 This page is the specification of Flan: how it extends FVAL1, its
-syntax, how expressions are evaluated, and how they fail. What it adds to the
+syntax, how expressions are evaluated, and how they fail. What parsing a
+program produces is on the [Flan AST types](./ast.md) page. What it adds to the
 syntax of each type, and the methods each type has, are on that type's page
 in the [data model](../data-model/README.md) chapter, under "Flan syntax" and
 "Methods"; the chapter's overview gives the meaning of each method that more
@@ -1181,7 +1182,8 @@ The exact text of every runtime error is specified in the
 ## Grammar
 
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
-FVAL1 chapter. `identifier`, `string`, `int`, and `value` are those of
+FVAL1 chapter. The AST that each form parses to is given on the
+[Flan AST types](./ast.md#from-text-to-nodes) page. `identifier`, `string`, `int`, and `value` are those of
 FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 `value`, except that within it the productions below from `element` on are
 Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's

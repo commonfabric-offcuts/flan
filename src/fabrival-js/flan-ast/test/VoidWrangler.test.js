@@ -80,7 +80,7 @@ describe('VoidWrangler', () => {
 
     expect(wrangler.operands).toStrictEqual([one, two]);
     expect(wrangler.texts).toStrictEqual(['2']);
-    expect(wrangler).not.toBeInstanceOf(BaseFabricValue);
+    expect(wrangler).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(wrangler)).toBe(true);
     expect(Object.isFrozen(wrangler.operands)).toBe(true);
     expect(VoidWrangler.OPERATOR).toBe('??');

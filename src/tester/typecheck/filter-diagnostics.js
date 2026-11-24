@@ -74,6 +74,7 @@ const ARGUMENT_REGEX =
  */
 const VALUE_CLASS_DIRS = [
   'fabrival-js/data-model/export',
+  'fabrival-js/flan-ast/export',
   'fabrival-js/std-core/export'
 ];
 

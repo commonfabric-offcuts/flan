@@ -1,4 +1,9 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Access').Access} Access */
 /** @typedef {import('#x/Construction').Construction} Construction */
@@ -32,8 +37,15 @@ import { FabrivalArgumentError } from '@this/error';
  * makes one, `FlanRuntime.prepareExpression()` prepares one for evaluation,
  * and `FreeVariables.of()` gives the names the environment it is evaluated in
  * must bind. Make one directly with {@link Expression.of}.
+ *
+ * As a value, it is the instance
+ * `core.flan.ast.Expression@1 { primary, accesses }` (see the manual's page on
+ * Flan AST types).
  */
-export class Expression {
+export class Expression extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
   /**
    * @type {Variable|Literal|Construction|Expression|VoidWrangler} The
    * `primary`: a variable, a literal, a construction, or a parenthesized
@@ -54,8 +66,9 @@ export class Expression {
    *   is.
    * @param {Array<Access>} accesses What follows it, in order: nothing, for
    *   a `void` wrangler.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(primary, accesses) {
+  constructor(primary, accesses, span = null) {
     if (!Expression.#PRIMARY_KINDS.includes(primary?.kind)) {
       throw FabrivalArgumentError.mustBe('primary',
         'Variable, Literal, Construction, Expression, or VoidWrangler');
@@ -66,9 +79,17 @@ export class Expression {
         'accesses', 'empty for a VoidWrangler');
     }
 
+    const theAccesses = Object.freeze([...accesses]);
+    const theSpan     = AstPayload.spanOf(span);
+
+    super(Expression.TAG, AstPayload.payload([
+      ['accesses', AstPayload.array(theAccesses)],
+      ['primary',  primary]
+    ], theSpan));
+
     this.#primary  = primary;
-    this.#accesses = Object.freeze([...accesses]);
-    Object.freeze(this);
+    this.#accesses = theAccesses;
+    this.#span     = theSpan;
   }
 
   //
@@ -105,9 +126,17 @@ export class Expression {
     return this.#primary;
   }
 
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
+  }
+
   //
   // Static members
   //
+
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Expression');
 
   /** @type {ReadonlyArray<string>} The kinds of node a `primary` may be. */
   static #PRIMARY_KINDS = Object.freeze(
@@ -119,10 +148,11 @@ export class Expression {
    * @param {Variable|Literal|Construction|Expression|VoidWrangler} primary
    *   The `primary`.
    * @param {Array<Access>} accesses What follows it, in order.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Expression} The instance.
    */
-  static of(primary, accesses) {
-    return new Expression(primary, accesses);
+  static of(primary, accesses, span = null) {
+    return new Expression(primary, accesses, span);
   }
 
   static {

@@ -6,11 +6,14 @@ import {
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
+import { NodeBox } from '#p/NodeBox';
+import { SourceText } from '#p/SourceText';
 import { StatementTokenizer } from '#p/StatementTokenizer';
 
 /** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('@this/flan-ast').Expression} Expression */
+/** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
 
 /**
  * Parser for Flan's value grammar, the literals of an expression, per the
@@ -53,6 +56,9 @@ export class LanguageValueParser extends BaseValueParser {
    */
   #statementTokenizer;
 
+  /** @type {SourceText} The source's text, for the nodes' spans. */
+  #sourceText;
+
   /**
    * Constructs an instance.
    *
@@ -62,7 +68,11 @@ export class LanguageValueParser extends BaseValueParser {
    *   carried into syntax errors' locations; `null` if the source has none.
    */
   constructor(source, path = null) {
-    super(source, path);
+    const sourceText = new SourceText(path);
+
+    super(sourceText.chunksOf(source), path);
+
+    this.#sourceText = sourceText;
 
     const tokenizer = this._prot_tokenizer;
 
@@ -86,9 +96,12 @@ export class LanguageValueParser extends BaseValueParser {
    *   expression is in: `]` for an array, `}` for a record.
    * @param {?(Literal|Construction|Expression)} [primary_unused]
    *   The `primary`, if it has been read already.
+   * @param {?number} [start_unused] The position of the `primary`'s first
+   *   token, if it has been read already.
    * @returns {Expression} The expression.
    */
-  _impl_parseEntryExpression(closer_unused, primary_unused = null) {
+  _impl_parseEntryExpression(closer_unused, primary_unused = null,
+      start_unused = null) {
     throw FabrivalInternalError.abstractMethod('_impl_parseEntryExpression');
   }
 
@@ -136,16 +149,16 @@ export class LanguageValueParser extends BaseValueParser {
    * @override
    * @param {string} type The type.
    * @param {Array<*>} parts The parts.
-   * @returns {Construction} The construction.
+   * @returns {NodeBox} The construction, in a box.
    */
   _impl_construct(type, parts) {
-    const literalOf = LanguageValueParser.#literalOf;
+    const nodeOf = LanguageValueParser.#nodeOf;
 
-    return Construction.of(type, (type === 'record')
+    return new NodeBox(Construction.of(type, (type === 'record')
       ? parts.map((entry) => (Array.isArray(entry)
-        ? [entry[0], literalOf(entry[1])]
-        : entry))
-      : parts.map(literalOf));
+        ? [nodeOf(entry[0]), nodeOf(entry[1])]
+        : nodeOf(entry)))
+      : parts.map(nodeOf)));
   }
 
   /**
@@ -161,18 +174,14 @@ export class LanguageValueParser extends BaseValueParser {
    *   construction, or a part holding a parenthesized expression.
    * @param {number} start The position of the value's first token.
    * @param {string} position The position: `element` or `recordValue`.
-   * @returns {?Part} The part, or `null` if the value is none of those.
+   * @returns {?NodeBox} The part, in a box, or `null` if the value is none
+   *   of those.
    */
   _impl_continueValue(value, start, position) {
-    let primary;
+    const node = LanguageValueParser.#nodeOf(value);
 
-    if (value instanceof BaseFabricValue) {
-      primary = Literal.of(value);
-    } else if (value instanceof Construction) {
-      primary = value;
-    } else if (value instanceof Part) {
-      primary = value.expression;
-    } else {
+    if (!((node instanceof Literal) || (node instanceof Construction)
+        || (node instanceof Part))) {
       return null;
     }
 
@@ -180,9 +189,21 @@ export class LanguageValueParser extends BaseValueParser {
 
     stream.resetToken();
 
+    // The value ends where the token after it begins.
+    const valueSpan = this._prot_spanOf(start);
+    let   primary;
+
+    if (node instanceof Literal) {
+      primary = Literal.of(node.value, valueSpan);
+    } else if (node instanceof Construction) {
+      primary = Construction.of(node.type, node.parts, valueSpan);
+    } else {
+      primary = node.expression;
+    }
+
     const mark       = this._prot_mark();
     const expression = this._impl_parseEntryExpression(
-      LanguageValueParser.#closerAt(position), primary);
+      LanguageValueParser.#closerAt(position), primary, start);
     const rest       = mark.textSince();
 
     // The value's own text is kept for locating errors, from which we take
@@ -190,7 +211,8 @@ export class LanguageValueParser extends BaseValueParser {
     // value is read without one.
     const text = stream.retainedTextFrom(start) ?? `…${rest}`;
 
-    return Part.of(position, text.trimEnd(), expression);
+    return new NodeBox(Part.of(position, text.trimEnd(), expression,
+      this._prot_spanOf(start)));
   }
 
   /**
@@ -216,8 +238,8 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?Part} The part, or `null` if the token begins no expression
-   *   there.
+   * @returns {?NodeBox} The part, in a box, or `null` if the token begins no
+   *   expression there.
    */
   _impl_parseAtValuePosition(token, position) {
     if (!LanguageValueParser.#beginsExpressionAt(token, position)) {
@@ -233,20 +255,24 @@ export class LanguageValueParser extends BaseValueParser {
       // the call stack for each such level of a program, and cost a look at
       // the token after the `)` besides.
       const mark       = this._prot_mark();
+      const start      = mark.position - 1;
       const expression = this._impl_parseExpression();
 
       this._prot_expectPunctuation(')');
 
-      return Part.of(position, `(${mark.textSince()}`, expression);
+      return new NodeBox(Part.of(position, `(${mark.textSince()}`,
+        expression, this._prot_spanOf(start)));
     }
 
     this._prot_stream.resetToken();
 
     const mark       = this._prot_mark();
+    const start      = mark.position;
     const expression =
       this._impl_parseEntryExpression(LanguageValueParser.#closerAt(position));
 
-    return Part.of(position, mark.textSince().trimEnd(), expression);
+    return new NodeBox(Part.of(position, mark.textSince().trimEnd(),
+      expression, this._prot_spanOf(start)));
   }
 
   /**
@@ -259,7 +285,8 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {Token} token The `#` token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?Part} The part, or `null` if the `#` begins a value.
+   * @returns {?NodeBox} The part, in a box, or `null` if the `#` begins a
+   *   value.
    */
   _impl_parseHashFormAt(token, position) {
     return this._prot_wordFormAhead(Variable.FORM_WORD)
@@ -275,7 +302,8 @@ export class LanguageValueParser extends BaseValueParser {
    * part's does (see {@link #_impl_parsePart}).
    *
    * @override
-   * @returns {BaseFabricValue|Part} The payload.
+   * @returns {BaseFabricValue|NodeBox} The payload: a value, or a part in a
+   *   box.
    */
   _impl_parseParenthesizedPayload() {
     const mark       = this._prot_mark();
@@ -293,7 +321,8 @@ export class LanguageValueParser extends BaseValueParser {
       return primary.value;
     }
 
-    return Part.of('instancePayload', `(${mark.textSince()}`, expression);
+    return new NodeBox(Part.of('instancePayload', `(${mark.textSince()}`,
+      expression, this._prot_spanOf(mark.position - 1)));
   }
 
   /**
@@ -303,7 +332,7 @@ export class LanguageValueParser extends BaseValueParser {
    *
    * @override
    * @param {string} position The position.
-   * @returns {Part} The part.
+   * @returns {NodeBox} The part, in a box.
    */
   _impl_parsePart(position) {
     const mark       = this._prot_mark();
@@ -312,7 +341,8 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
 
-    return Part.of(position, `(${mark.textSince()}`, expression);
+    return new NodeBox(Part.of(position, `(${mark.textSince()}`,
+      expression, this._prot_spanOf(mark.position - 1)));
   }
 
   /**
@@ -322,8 +352,8 @@ export class LanguageValueParser extends BaseValueParser {
    * @override
    * @param {Token} token The token.
    * @param {string} type The type of the literal: `array` or `record`.
-   * @returns {?Spread} The spread entry, or `null` if the token is not a
-   *   `...`.
+   * @returns {?NodeBox} The spread entry, in a box, or `null` if the token
+   *   is not a `...`.
    */
   _impl_parseSpread(token, type) {
     if (!token.isPunctuation('...')) {
@@ -334,17 +364,18 @@ export class LanguageValueParser extends BaseValueParser {
     const expression =
       this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
 
-    return Spread.of(type, `...${mark.textSince()}`.trimEnd(), expression);
+    return new NodeBox(Spread.of(type, `...${mark.textSince()}`.trimEnd(),
+      expression, this._prot_spanOf(mark.position - 3)));
   }
 
   /**
    * Admits `void` as the value of a record entry.
    *
    * @override
-   * @returns {VoidEntry} The `void` entry.
+   * @returns {NodeBox} The `void` entry, in a box.
    */
   _impl_voidEntry() {
-    return VoidEntry.of();
+    return new NodeBox(VoidEntry.of());
   }
 
   /**
@@ -354,6 +385,21 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _prot_endAtLineBreaks() {
     this.#statementTokenizer?.endAtLineBreaks();
+  }
+
+  /**
+   * Gets the span of the source text from a position to another, less any
+   * whitespace around it: what a node made from that text has as its span
+   * (see the manual's page on Flan AST types).
+   *
+   * @param {number} start The start, in UTF-16 code units, as the stream
+   *   counts position.
+   * @param {number} [end] The end (exclusive), likewise; the stream's
+   *   current position by default.
+   * @returns {?FlanSpan} The span, or `null` if the source has no path.
+   */
+  _prot_spanOf(start, end = this._prot_stream.position) {
+    return this.#sourceText.spanOf(start, end);
   }
 
   //
@@ -427,7 +473,11 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {*} part The part.
    * @returns {*} The part, as a construction holds it.
    */
-  static #literalOf(part) {
+  static #nodeOf(part) {
+    if (part instanceof NodeBox) {
+      return part.node;
+    }
+
     return (part instanceof BaseFabricValue) ? Literal.of(part) : part;
   }
 

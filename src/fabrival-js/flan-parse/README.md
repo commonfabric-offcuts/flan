@@ -28,6 +28,15 @@ it is otherwise), and a line mode, in which a line break outside every
 delimiter and comment ends the text, as it ends a statement of a list; the
 FVAL1 reader's tokenizer has none of those.
 
+The nodes are values of the data model, and `BaseValueParser` tells the
+literal values it reads from what a subclass hands it by whether a thing is a
+value; so the hooks hand the base each node in a `NodeBox` (private), and
+take it out of whatever the base hands back. Each node gets its span from
+`SourceText` (private), which keeps the source's text for the parse alone
+(passing a source of chunks through as the stream reads it) and turns a range
+of the stream's UTF-16 positions into a span in code points; a source with
+no path gives no spans.
+
 ## References
 
 * The manual's `docs/manual/flan/README.md`: the expression syntax this

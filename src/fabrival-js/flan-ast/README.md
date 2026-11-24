@@ -22,6 +22,15 @@ the names a program or expression refers to, which the environment it is
 evaluated in must bind: for a program, those a statement refers to with no
 declaration before it, scoping being lexical.
 
+Each node is also a value of the data model: a `FabricInstance` tagged
+`core.flan.ast.<ClassName>@1` (each class's `TAG`) whose payload is a record
+of the node's fields, as the manual's page on Flan AST types specifies, with
+an optional `span` (each node's `span` getter). The classes add getters over
+those fields and no `_model_` members, so a node is equal to, and does just
+what, a plain instance with its tag and payload does. A node also keeps
+source text for error messages (`text`, `texts`), outside its payload.
+`FlanAst.withoutSpans()` gives a node with every span taken out.
+
 `@this/flan-parse` makes these trees, and `@this/flan-exec` evaluates them;
 neither of those depends on the other, and this package depends on neither.
 
@@ -29,5 +38,6 @@ neither of those depends on the other, and this package depends on neither.
 
 * The manual's `docs/manual/flan/README.md`: the expression syntax this
   package represents.
+* The manual's `docs/manual/flan/ast.md`: the Flan AST types, as values.
 * `docs/development/implementation-notes.md`, "Flan's parsed form and its
   evaluation".

@@ -44,8 +44,10 @@ name the first time it needs one. The `type` values are cached and shared.
 
 Parsing a Flan program or expression produces an AST whose nodes are data:
 each node has a `kind`, which names what it is, and the parts it holds, and
-does nothing itself, so that the same tree could be what any implementation's
-parser produces (and, in time, a value of the data model). Evaluation does not
+does nothing itself, so that the same tree is what any implementation's
+parser produces. Each node is a value of the data model, an instance in the
+`core.flan.ast` namespace, as the manual's page on Flan AST types specifies.
+Evaluation does not
 work on the AST directly. The language runtime first translates the AST, once,
 into internal objects, one for each node, each of a class which carries the
 behavior of its kind, and evaluates those; the translation is the one place

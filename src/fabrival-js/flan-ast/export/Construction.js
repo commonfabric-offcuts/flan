@@ -1,4 +1,10 @@
+import { FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * A construction, as an expression or what one begins with (or within
@@ -27,8 +33,15 @@ import { FabrivalArgumentError } from '@this/error';
  * `[key, value]` pair, the key a plain string or a part, and the value a
  * literal, a part, a construction, or a `VoidEntry`; and for `instance`,
  * `[tag, payload]`, each a literal or a part.
+ *
+ * As a value, it is the instance
+ * `core.flan.ast.Construction@1 { type, parts }` (see the manual's page on
+ * Flan AST types).
  */
-export class Construction {
+export class Construction extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
   /** @type {string} The type, one of {@link Construction.TYPES}. */
   #type;
 
@@ -40,21 +53,31 @@ export class Construction {
    * this directly.
    *
    * @param {string} type The type, one of {@link Construction.TYPES}.
-   * @param {Array<*>} parts The parts, as described in the class header.
+   * @param {ReadonlyArray<*>} parts The parts, as described in the class
+   *   header.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(type, parts) {
+  constructor(type, parts, span = null) {
     if (!Construction.TYPES.includes(type)) {
       throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
     } else if (!Array.isArray(parts)) {
       throw FabrivalArgumentError.mustBe('parts', 'Array');
     }
 
-    this.#type  = type;
-    this.#parts = Object.freeze((type === 'record')
+    const theParts = Object.freeze((type === 'record')
       ? parts.map((entry) =>
         ((entry?.kind === 'spread') ? entry : Object.freeze([...entry])))
       : [...parts]);
-    Object.freeze(this);
+    const theSpan  = AstPayload.spanOf(span);
+
+    super(Construction.TAG, AstPayload.payload([
+      ['parts', AstPayload.array(theParts.map(Construction.#partValueOf))],
+      ['type',  AstPayload.symbol(type)]
+    ], theSpan));
+
+    this.#type  = type;
+    this.#parts = theParts;
+    this.#span  = theSpan;
   }
 
   //
@@ -74,6 +97,11 @@ export class Construction {
     return this.#parts;
   }
 
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
+  }
+
   /** @returns {string} The type, one of {@link Construction.TYPES}. */
   get type() {
     return this.#type;
@@ -83,6 +111,9 @@ export class Construction {
   // Static members
   //
 
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Construction');
+
   /** @type {ReadonlyArray<string>} The types. */
   static TYPES = Object.freeze(['array', 'record', 'instance']);
 
@@ -90,11 +121,36 @@ export class Construction {
    * Makes an instance.
    *
    * @param {string} type The type, one of {@link Construction.TYPES}.
-   * @param {Array<*>} parts The parts, as described in the class header.
+   * @param {ReadonlyArray<*>} parts The parts, as described in the class
+   *   header.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Construction} The instance.
    */
-  static of(type, parts) {
-    return new Construction(type, parts);
+  static of(type, parts, span = null) {
+    return new Construction(type, parts, span);
+  }
+
+  /**
+   * Gets the value which stands for a part in the payload's `parts`: a node
+   * as it is, a run of holes as an `int`, and a record entry's
+   * `[key, value]` as an `array`, its key a `string` if it is a plain one.
+   *
+   * @param {*} part The part.
+   * @returns {BaseFabricValue} The value.
+   */
+  static #partValueOf(part) {
+    if (typeof part === 'number') {
+      return AstPayload.int(part);
+    } else if (Array.isArray(part)) {
+      const [key, value] = part;
+
+      return AstPayload.array([
+        (typeof key === 'string') ? AstPayload.string(key) : key,
+        value
+      ]);
+    }
+
+    return part;
   }
 
   static {
