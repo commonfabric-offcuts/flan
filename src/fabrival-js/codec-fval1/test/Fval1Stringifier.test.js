@@ -268,7 +268,34 @@ describe('stringify()', () => {
 
   test('escapes unpaired surrogates, but not pairs or C1 controls', () => {
     const string = new FabricString('\u{dc00}\u{d800}x\u{d83d}\u{de00}\u{80}\u{9f}\u{d800}');
-    expect(Fval1Stringifier.stringify(string)).toBe('"\\u{dc00}\\u{d800}x\u{1f600}\u{80}\u{9f}\\u{d800}"');
+    expect(Fval1Stringifier.stringify(string)).toBe('"\\u{dc00, d800}x\u{1f600}\u{80}\u{9f}\\u{d800}"');
+  });
+
+  describe('a run of code points written as `\\u{...}`', () => {
+    const text = '\x01\x02\x03';
+
+    test.each`
+    value                                            | compact                  | indented
+    ${new FabricString(text)}                        | ${'"\\u{1,2,3}"'}        | ${'"\\u{1, 2, 3}"'}
+    ${new FabricSymbol(text)}                        | ${'@"\\u{1,2,3}"'}       | ${'@"\\u{1, 2, 3}"'}
+    ${new FabricArray([new FabricString(text)])}     | ${'["\\u{1,2,3}"]'}      | ${'[\n  "\\u{1, 2, 3}"\n]'}
+    ${new FabricRecord([[text, new FabricInt(1n)]])} | ${'{"\\u{1,2,3}":1}'}    | ${'{\n  "\\u{1, 2, 3}": 1\n}'}
+    ${new FabricString('\x01\n\x02\x03')}            | ${'"\\u{1}\\n\\u{2,3}"'} | ${'"""\n\\u{1}\n\\u{2, 3}\n-"""'}
+    `('is one escape, compact `$compact`, indented `$indented`', ({ value, compact, indented }) => {
+      expect(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT))
+        .toBe(compact);
+      expect(Fval1Stringifier.stringify(value)).toBe(indented);
+    });
+
+    test('reads back as the value written', () => {
+      const string = new FabricString('a\x01\x02\udc00\ud800b\x7f\x1f');
+
+      for (const format of Fval1Stringifier.FORMATS) {
+        const written = Fval1Stringifier.stringify(string, format);
+
+        expect(Fval1Parser.parseOne(written).equals(string)).toBe(true);
+      }
+    });
   });
 
   test('lays out bytes 32 per line, spaced every 4', () => {

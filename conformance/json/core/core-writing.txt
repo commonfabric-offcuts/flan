@@ -83,7 +83,7 @@ $ fvi --write-format=json < nested.fval
 #
 
 strings.fval:
-["a\"b\\c/", "\u{8}\u{c}\n\r\t", "\u{1}\u{1f}", "\u{d800}", "\u{2028}é😀"]
+["a\"b\\c/", "\u{8, c}\n\r\t", "\u{1, 1f}", "\u{d800}", "\u{2028}é😀"]
 --
 
 $ fvi --write-format=json < strings.fval

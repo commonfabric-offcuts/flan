@@ -49,11 +49,11 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 --
 
 #
-# Value: "a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+# Value: "a\"b\\c\td\re\u{41, 1F600, D800}"
 #
 
 value-2.fval:
-"a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+"a\"b\\c\td\re\u{41, 1F600, D800}"
 --
 
 $ fvi --write-format=compact \

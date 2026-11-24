@@ -106,3 +106,14 @@ fvi: program:1:6: Number out of range: `-1e-400`.
 Try `fvi --help`.
 --
 exit 2
+
+#
+# An invalid escape of several code points in a program.
+#
+$ fvi '"\u{41,}"' < null.fval
+--
+stderr:
+fvi: program:1:2: Invalid `\u{...}` escape.
+Try `fvi --help`.
+--
+exit 2

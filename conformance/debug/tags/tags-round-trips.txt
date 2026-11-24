@@ -271,3 +271,28 @@ $ fvi --no-read --write-format=debug --load-from=indented-12.flan
 
 $ fvi --no-read --write-format=debug:compact --load-from=compact-12.flan
 -- < compact-12.flan
+
+#
+# A quoted tag with a run of code points written as `\u{...}`, which is one
+# escape, as in a string.
+#
+
+indented-13.flan:
+#"T\u{1, 2}"(null)
+--
+
+compact-13.flan:
+#"T\u{1,2}"(null)
+--
+
+$ fvi --no-read --write-format=debug:compact --load-from=indented-13.flan
+-- < compact-13.flan
+
+$ fvi --no-read --write-format=debug --load-from=compact-13.flan
+-- < indented-13.flan
+
+$ fvi --no-read --write-format=debug --load-from=indented-13.flan
+-- < indented-13.flan
+
+$ fvi --no-read --write-format=debug:compact --load-from=compact-13.flan
+-- < compact-13.flan

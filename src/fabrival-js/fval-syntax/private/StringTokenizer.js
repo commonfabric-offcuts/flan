@@ -401,17 +401,15 @@ export class StringTokenizer extends BaseTokenizer {
         }
         stream.advance();
         const hex = this._prot_scanRun(StringTokenizer.#HEX_RUN_REGEX);
-        if ((hex === '') || (stream.peek() !== '}')) {
+        if (hex === '') {
           throw FabrivalSyntaxError.invalidUnicodeEscape(
             stream.locationAt(position));
+        } else if (stream.peek() !== '}') {
+          // More than one code point, or an invalid escape.
+          return this.#scanUnicodeEscapeRest(hex, position);
         }
         stream.advance();
-        const codePoint = parseInt(hex, 16);
-        if (codePoint > 0x10ffff) {
-          throw FabrivalSyntaxError.codePointOutOfRange(
-            hex, stream.locationAt(position));
-        }
-        return String.fromCodePoint(codePoint);
+        return this.#codePointText(hex, position);
       }
 
       case '':
@@ -425,6 +423,79 @@ export class StringTokenizer extends BaseTokenizer {
         throw FabrivalSyntaxError.invalidEscape(c, stream.locationAt(position));
       }
     }
+  }
+
+  /**
+   * Scans the rest of a `\u{...}` escape of more than one code point, with
+   * the stream just past the hex digits of its first: each further one is a
+   * comma, with any number of spaces on either side of it, and hex digits,
+   * and the `}` follows the last digits directly. The syntax of the whole
+   * escape is checked before the range of any of its code points.
+   *
+   * @param {string} first The hex digits of the first code point.
+   * @param {number} position The position of the escape's backslash, where
+   *   every problem with it is located.
+   * @returns {string} The text it stands for.
+   * @throws {FabrivalSyntaxError} Thrown if the escape is invalid, or a code
+   *   point in it is out of range.
+   */
+  #scanUnicodeEscapeRest(first, position) {
+    const stream = this._prot_stream;
+    const hexes  = [first];
+
+    for (;;) {
+      this._prot_scanRun(StringTokenizer.#SPACES_RUN_REGEX);
+
+      if (stream.peek() !== ',') {
+        throw FabrivalSyntaxError.invalidUnicodeEscape(
+          stream.locationAt(position));
+      }
+
+      stream.advance();
+      this._prot_scanRun(StringTokenizer.#SPACES_RUN_REGEX);
+
+      const hex = this._prot_scanRun(StringTokenizer.#HEX_RUN_REGEX);
+
+      if (hex === '') {
+        throw FabrivalSyntaxError.invalidUnicodeEscape(
+          stream.locationAt(position));
+      }
+
+      hexes.push(hex);
+
+      if (stream.peek() === '}') {
+        stream.advance();
+        break;
+      }
+    }
+
+    let result = '';
+
+    for (const hex of hexes) {
+      result += this.#codePointText(hex, position);
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the text of one code point of a `\u{...}` escape.
+   *
+   * @param {string} hex The code point's hex digits, at least one.
+   * @param {number} position The position of the escape's backslash.
+   * @returns {string} The text: the code point, which may be an unpaired
+   *   surrogate.
+   * @throws {FabrivalSyntaxError} Thrown if the code point is out of range.
+   */
+  #codePointText(hex, position) {
+    const codePoint = parseInt(hex, 16);
+
+    if (codePoint > 0x10ffff) {
+      throw FabrivalSyntaxError.codePointOutOfRange(
+        hex, this._prot_stream.locationAt(position));
+    }
+
+    return String.fromCodePoint(codePoint);
   }
 
   //
@@ -473,6 +544,12 @@ export class StringTokenizer extends BaseTokenizer {
     ['\\', '\\'], ['"', '"'], ['n', '\n'], ['t', '\t'], ['r', '\r'],
     ['e', '\x1b']
   ]);
+
+  /**
+   * @type {RegExp} Run regex for the spaces around a comma in a `\u{...}`
+   * escape: spaces (`U+0020`) only.
+   */
+  static #SPACES_RUN_REGEX = / */y;
 
   static {
     Object.freeze(this);

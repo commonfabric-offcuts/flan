@@ -42,7 +42,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'0'}                                             | ${'fvj1:{"/BigInt@1":"AA"}'}
     ${'128'}                                           | ${'fvj1:{"/BigInt@1":"AIA"}'}
     ${'-129'}                                          | ${'fvj1:{"/BigInt@1":"_38"}'}
-    ${'"a\\"b\\\\c/\\n\\u{1}\\u{7f}\\u{d800}"'}        | ${'fvj1:"a\\"b\\\\c/\\n\\u0001\x7f\\ud800"'}
+    ${'"a\\"b\\\\c/\\n\\u{1, 7f, d800}"'}              | ${'fvj1:"a\\"b\\\\c/\\n\\u0001\x7f\\ud800"'}
     ${'undefined'}                                     | ${'fvj1:{"/Undefined@1":null}'}
     ${'@sym'}                                          | ${'fvj1:{"/Symbol@1":"sym"}'}
     ${'#0x [ff]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
@@ -219,8 +219,8 @@ describe('canonical text pins', () => {
     ${'1'}                                                 | ${'fvj1:{"/BigInt@1":"AQ"}'}
     ${'-1'}                                                | ${'fvj1:{"/BigInt@1":"_w"}'}
     ${'-128'}                                              | ${'fvj1:{"/BigInt@1":"gA"}'}
-    ${'"\\u{8}\\u{c}\\u{1b}"'}                             | ${'fvj1:"\\b\\f\\u001b"'}
-    ${'"\\u{7f}\\u{2028}\\u{2029}/"'}                      | ${'fvj1:"\u{7f}\u{2028}\u{2029}/"'}
+    ${'"\\u{8, c, 1b}"'}                                   | ${'fvj1:"\\b\\f\\u001b"'}
+    ${'"\\u{7f, 2028, 2029}/"'}                            | ${'fvj1:"\u{7f}\u{2028}\u{2029}/"'}
     ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
     ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
     ${'#base64 [widget: AQ]'}                              | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}

@@ -119,16 +119,17 @@ export class DebugStringifier {
    * @param {string} tag The tag's text, its symbol's string.
    * @param {string} kind The kind of tag: `instance`, `hash`, or
    *   `quantUnit`.
+   * @param {boolean} spaced Whether the output is simple indented.
    * @returns {string} The text.
    */
-  static #tagText(tag, kind) {
+  static #tagText(tag, kind, spaced) {
     const unquoted = (kind === 'instance')
       ? TagSyntax.isUnquotedInstanceTag(tag)
       : TagSyntax.isUnquoted(tag);
 
     return unquoted
       ? tag
-      : `"${StringUtil.escapeContent(tag)}"`;
+      : `"${StringUtil.escapeContent(tag, spaced)}"`;
   }
 
   static {

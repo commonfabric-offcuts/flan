@@ -31,7 +31,8 @@ stringChar    ::= plainChar | escape
 plainChar     ::= (any character but '"', "\", and an ASCII control
                   character; a tab is allowed)
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
-                | "\u{" hexDigit+ "}"           (a code point through 10ffff)
+                | "\u{" codePoint (" "* "," " "* codePoint)* "}"
+codePoint     ::= hexDigit+                     (a code point through 10ffff)
 
 multiLine     ::= quotes (a line break) contentLine* indentation "-"? quotes
                                                 (both runs the same length)
@@ -68,10 +69,16 @@ a syntax error, with a `\` before the line break or without. Each
   `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
   required; the JavaScript forms `\u0041` and `\x41` are syntax errors, as is
   an empty `\u{}`.
-* An unpaired surrogate can be written _only_ as a `\u{...}` escape: text is
+* One `\u{...}` escape may hold several code points in a row, separated by
+  commas: `\u{1b, 5b}` stands for what `\u{1b}\u{5b}` does. Any number of
+  spaces (and no other whitespace) may come before and after each comma, and
+  none directly inside the braces. Each code point is as in a single escape,
+  and none may be empty, so `\u{ 1b}`, `\u{1b }`, `\u{1b,}`, and `\u{1b,,5b}`
+  are syntax errors.
+* An unpaired surrogate can be written _only_ in a `\u{...}` escape: text is
   carried as UTF-8 (see [text
   encoding](../formats/fval1/README.md#text-encoding)), which cannot hold
-  one. On output, an unpaired surrogate is always written as that escape.
+  one. On output, an unpaired surrogate is always written in such an escape.
 
 Any other character after a backslash (e.g. `\q`) is a syntax error.
 
@@ -84,6 +91,7 @@ Examples:
 "tab\there, newline\nthere"
 "é and 🎉 written directly"
 "\u{e9} and \u{1f389} written as escapes"
+"\u{e9, 20, 1f389} written as one escape"
 "a\u{0}b\u{dfff}c"
 ```
 
@@ -191,15 +199,22 @@ form writes it as a multi-line string (below).
   (`U+0000` through `U+001F`, and `U+007F` DEL), unpaired surrogates, `"`, and
   `\`, which are escaped.
 * `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` use those forms. Everything else
-  that is escaped uses `\u{...}` with the minimal number of lower case hex
-  digits (e.g. `\u{1}`, `\u{7f}`, `\u{d800}`).
+  that is escaped is written in a `\u{...}` escape, with the minimal number of
+  lower case hex digits (e.g. `\u{1}`, `\u{7f}`, `\u{d800}`), and one escape
+  holds each run of such characters in a row. Its code points are separated
+  by `,` in the compact form and by `, ` in the simple indented form
+  (`\u{0,7f}`, `\u{0, 7f}`). Any other character ends a run, a `\t` or a
+  raw C1 control as much as a letter.
 
 ```
 $ fvi <<<'"\u{41}\u{e9}"'
 "Aé"
 
-$ fvi <<<'"\u{0}\u{7F}"'
-"\u{0}\u{7f}"
+$ fvi <<<'"\u{0}\u{7F}\u{9}\u{1}"'
+"\u{0, 7f}\t\u{1}"
+
+$ fvi --write-format=compact <<<'"\u{0}\u{7F}\u{9}\u{1}"'
+"\u{0,7f}\t\u{1}"
 ```
 
 The simple indented form writes a string which has a newline in it as a

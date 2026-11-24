@@ -49,6 +49,22 @@ describe('StringTokenizer', () => {
 
   const describeToken = (token) => `${token.kind}:${quote(token.text)}=${quote(token.value)}@${token.location.line}:${token.location.column}`;
 
+  test('tokenizes an escape of more than one code point as one escape', () => {
+    const tokenizer = contentsOf('"a\\u{41, 42}b"');
+    const tokens    = [];
+
+    for (let token = tokenizer.next(); token.kind !== 'end'; token = tokenizer.next()) {
+      tokens.push(describeToken(token));
+    }
+
+    expect(tokens).toStrictEqual([
+      'chars:"a"="a"@1:2',
+      'escape:"\\\\u{41, 42}"="AB"@1:3',
+      'chars:"b"="b"@1:13',
+      'closeQuote:"\\""=null@1:14'
+    ]);
+  });
+
   test('tokenizes contents as runs, escapes, and the close quote, located by code point', () => {
     const tokenizer = contentsOf('"a\u{1f600}b\\u{1f389}\\n\t x"');
     const tokens    = [];
@@ -96,6 +112,10 @@ describe('StringTokenizer', () => {
       ['"\u{e9} and \u{1f389} written directly"', '\u{e9} and \u{1f389} written directly'],
       ['"\\u{e9} and \\u{1f389} written as escapes"', '\u{e9} and \u{1f389} written as escapes'],
       ['"a\\u{0}b\\u{dfff}c"', 'a\u{0}b\udfffc'],
+      ['"\\u{41,42}"', 'AB'],
+      ['"\\u{41 , 42,  43}x"', 'ABCx'],
+      ['"\\u{d83d, de00}"', '\u{1f600}'],
+      ['"\\u{0,dfff}\\u{41}"', '\u{0}\udfffA'],
       ['"x" trailing', 'x']
     ];
 
@@ -127,6 +147,7 @@ describe('StringTokenizer', () => {
       ${'four quotes'}                         | ${'""""\n"""\n  """x\n""""'}             | ${'"""\n  """x\n'}
       ${'five quotes'}                         | ${'"""""\n""""\n"""""'}                  | ${'""""\n'}
       ${'escapes'}                             | ${'"""\na\\tb\\u{e9}\\\\\\e\\n\\r\n"""'} | ${'a\tb\u{e9}\\\x1b\n\r\n'}
+      ${'an escape of a run'}                  | ${'"""\na\\u{41, 42}"\n"""'}             | ${'aAB"\n'}
       ${'a backslash escape before the break'} | ${'"""\na\\\\\n"""'}                     | ${'a\\\n'}
       ${'carriage returns as line breaks'}     | ${'"""\ra\rb\\\r"""'}                    | ${'a\nb'}
       ${'pairs as line breaks'}                | ${'"""\r\na\r\nb\\\r\n"""'}              | ${'a\nb'}
@@ -236,14 +257,25 @@ describe('StringTokenizer', () => {
 
   test('locates a problem at its token', () => {
     const cases = [
-      ['"a\\q"',        '1:3: Invalid escape: `\\q`.'],
-      ['"\\u{}"',       '1:2: Invalid `\\u{...}` escape.'],
-      ['"\\u{zz}"',     '1:2: Invalid `\\u{...}` escape.'],
-      ['"\\u41"',       '1:2: Expected `{` after `\\u`.'],
-      ['"\\u{110000}"', '1:2: Code point out of range: `\\u{110000}`.'],
-      ['"abc',          '1:5: Unterminated string.'],
-      ['"abc\\',        '1:5: Unterminated string.'],
-      ['"a\u{1f600}\\q"', '1:4: Invalid escape: `\\q`.']
+      ['"a\\q"',           '1:3: Invalid escape: `\\q`.'],
+      ['"\\u{}"',          '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{zz}"',        '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u41"',          '1:2: Expected `{` after `\\u`.'],
+      ['"\\u{110000}"',    '1:2: Code point out of range: `\\u{110000}`.'],
+      ['"\\u{41,}"',       '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{41,,42}"',    '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{ 41}"',       '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{41 }"',       '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{41, 42 }"',   '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{41,\t42}"',   '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{41 42}"',     '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{41,42"',      '1:2: Invalid `\\u{...}` escape.'],
+      ['"ab\\u{41,}"',     '1:4: Invalid `\\u{...}` escape.'],
+      ['"\\u{41,110000}"', '1:2: Code point out of range: `\\u{110000}`.'],
+      ['"\\u{110000,zz}"', '1:2: Invalid `\\u{...}` escape.'],
+      ['"abc',             '1:5: Unterminated string.'],
+      ['"abc\\',           '1:5: Unterminated string.'],
+      ['"a\u{1f600}\\q"',  '1:4: Invalid escape: `\\q`.']
     ];
 
     for (const [literal, message] of cases) {

@@ -60,7 +60,7 @@ strings.json:
 --
 
 $ fvi --read-format=json --write-format=compact < strings.json
-["\"\\/\u{8}\u{c}\n\r\t","éA","🎉","漢字 😀",""]
+["\"\\/\u{8,c}\n\r\t","éA","🎉","漢字 😀",""]
 --
 
 #

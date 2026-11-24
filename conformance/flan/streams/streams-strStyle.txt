@@ -125,7 +125,7 @@ $ fvi --no-read --tty='{ width: 50 }' \
 -"""
 --
 
-$ fvi --no-read 'stdout.printStr("a\tb \u{3042}\u{1f600}", { style: { bold: true } })' | quote
+$ fvi --no-read 'stdout.printStr("a\tb \u{3042, 1f600}", { style: { bold: true } })' | quote
 "\e[1ma\tb あ😀\e[0m"
 --
 

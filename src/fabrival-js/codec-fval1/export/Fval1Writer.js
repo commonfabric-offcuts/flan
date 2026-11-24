@@ -10,10 +10,12 @@ import {
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
 /**
- * @typedef {(tag: string, kind: string) => string} TypeTagText Function that
- *   makes the output text of a tag of the given kind: `instance` for an
- *   instance type tag, `hash` for a hash algorithm tag, or `quantUnit` for a
- *   quant's unit.
+ * @typedef {(tag: string, kind: string, spaced: boolean) => string}
+ *   TypeTagText Function that makes the output text of a tag of the given
+ *   kind: `instance` for an instance type tag, `hash` for a hash algorithm
+ *   tag, or `quantUnit` for a quant's unit; `spaced` says whether the output
+ *   is simple indented (and so a `\u{...}` escape of more than one code point
+ *   in it is written with `, ` between them, and otherwise with `,`).
  */
 
 /**
@@ -166,7 +168,7 @@ export class Fval1Writer {
       }
 
       case 'hash': {
-        const tag = this.#tagText(value.tag.string, 'hash');
+        const tag = this.#tagText(value.tag.string, 'hash', false);
         // The encoder only reads the buffer, and does not keep it.
         const payload = Base64Url.encode(value.blob._unsafe_borrowBuffer());
         out.emit(SpanKind.KEYWORD, Fval1Writer.#BASE64_MARKER);
@@ -201,7 +203,7 @@ export class Fval1Writer {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           first = false;
-          out.emit(SpanKind.KEY, Fval1Writer.#keyText(key));
+          out.emit(SpanKind.KEY, Fval1Writer.#keyText(key, false));
           out.emit(SpanKind.PUNCTUATION, ':');
           this.#compact(value.getElseNull(key), levels - 1);
         }
@@ -210,7 +212,7 @@ export class Fval1Writer {
       }
 
       default: {
-        this.#atom(value);
+        this.#atom(value, false);
         break;
       }
     }
@@ -290,7 +292,7 @@ export class Fval1Writer {
           }
           first = false;
           out.newline(inner);
-          out.emit(SpanKind.KEY, Fval1Writer.#keyText(key));
+          out.emit(SpanKind.KEY, Fval1Writer.#keyText(key, true));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
           this.#indented(value.getElseNull(key), inner, levels - 1);
@@ -306,7 +308,7 @@ export class Fval1Writer {
         const multiLine = Fval1Writer.#multiLineTextOf(value);
 
         if (multiLine === null) {
-          this.#atom(value);
+          this.#atom(value, true);
         } else {
           this.#multiLineString(multiLine, indent + Fval1Writer.#INDENT);
         }
@@ -314,7 +316,7 @@ export class Fval1Writer {
       }
 
       default: {
-        this.#atom(value);
+        this.#atom(value, true);
         break;
       }
     }
@@ -349,7 +351,8 @@ export class Fval1Writer {
       const end  = string.indexOf('\n', start);
       const last = (end === -1);
       const text =
-        StringUtil.escapeLine(string.slice(start, last ? string.length : end));
+        StringUtil.escapeLine(
+          string.slice(start, last ? string.length : end), true);
 
       if (text === '') {
         out.newline('');
@@ -383,7 +386,7 @@ export class Fval1Writer {
   #indentedHash(hash, indent) {
     const out = this.#out;
 
-    const tag     = this.#tagText(hash.tag.string, 'hash');
+    const tag     = this.#tagText(hash.tag.string, 'hash', true);
     // The encoder only reads the buffer, and does not keep it.
     const payload = Base64Url.encode(hash.blob._unsafe_borrowBuffer());
     const perLine = Fval1Writer.#HASH_CHARS_PER_LINE;
@@ -411,11 +414,12 @@ export class Fval1Writer {
    * piece (as a symbol's `@` is part of its piece).
    *
    * @param {BaseFabricValue} instance The instance.
+   * @param {boolean} spaced Whether the output is simple indented.
    * @returns {string} The text.
    * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written.
    */
-  #instanceTagText(instance) {
-    return `#${this.#tagText(instance.tag.string, 'instance')}`;
+  #instanceTagText(instance, spaced) {
+    return `#${this.#tagText(instance.tag.string, 'instance', spaced)}`;
   }
 
   /**
@@ -431,7 +435,7 @@ export class Fval1Writer {
     const out     = this.#out;
     const payload = instance.payload;
 
-    out.emit(SpanKind.TYPE, this.#instanceTagText(instance));
+    out.emit(SpanKind.TYPE, this.#instanceTagText(instance, false));
 
     if (Fval1Writer.#isBracketed(payload)) {
       this.#compact(payload, levels);
@@ -456,7 +460,7 @@ export class Fval1Writer {
     const out     = this.#out;
     const payload = instance.payload;
 
-    out.emit(SpanKind.TYPE, this.#instanceTagText(instance));
+    out.emit(SpanKind.TYPE, this.#instanceTagText(instance, true));
 
     if (Fval1Writer.#isBracketed(payload)) {
       out.emit(SpanKind.WHITESPACE, ' ');
@@ -474,11 +478,12 @@ export class Fval1Writer {
    * has.
    *
    * @param {FabricQuant} quant The quant.
-   * @param {boolean} spaced Whether to space after the `:`.
+   * @param {boolean} spaced Whether the output is simple indented, which
+   *   spaces after the `:`.
    */
   #quant(quant, spaced) {
     const out  = this.#out;
-    const unit = this.#tagText(quant.unit.string, 'quantUnit');
+    const unit = this.#tagText(quant.unit.string, 'quantUnit', spaced);
 
     out.emit(SpanKind.KEYWORD, Fval1Writer.#QUANT_MARKER);
     out.emit(SpanKind.DELIMITER, '[');
@@ -487,17 +492,19 @@ export class Fval1Writer {
     if (spaced) {
       out.emit(SpanKind.WHITESPACE, ' ');
     }
-    this.#atom(quant.value);
+    this.#atom(quant.value, spaced);
     out.emit(SpanKind.DELIMITER, ']');
   }
 
   /**
    * Writes an unstructured (or barely structured) value, which is the same
-   * in both formats.
+   * in both formats but for the spaces in a `\u{...}` escape of more than
+   * one code point.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {boolean} spaced Whether the output is simple indented.
    */
-  #atom(value) {
+  #atom(value, spaced) {
     const out = this.#out;
 
     switch (value.typeName) {
@@ -522,12 +529,14 @@ export class Fval1Writer {
       }
 
       case 'string': {
-        out.emit(SpanKind.STRING, Fval1Writer.#stringText(value.value));
+        out.emit(
+          SpanKind.STRING, Fval1Writer.#stringText(value.value, spaced));
         return;
       }
 
       case 'symbol': {
-        out.emit(SpanKind.SYMBOL, Fval1Writer.#symbolText(value.string));
+        out.emit(
+          SpanKind.SYMBOL, Fval1Writer.#symbolText(value.string, spaced));
         return;
       }
 
@@ -537,12 +546,13 @@ export class Fval1Writer {
       }
 
       case 'iota': {
-        this.#identity(value, /** @type {FabricIota} */ (value));
+        this.#identity(value, /** @type {FabricIota} */ (value), spaced);
         return;
       }
 
       case 'object': {
-        this.#identity(value, /** @type {FabricObject} */ (value).iota);
+        this.#identity(
+          value, /** @type {FabricObject} */ (value).iota, spaced);
         return;
       }
     }
@@ -559,10 +569,11 @@ export class Fval1Writer {
    * @param {BaseFabricValue} value The value, an `iota` or an `object`.
    * @param {FabricIota} iota The value's `iota`: the value itself, or an
    *   object's.
+   * @param {boolean} spaced Whether the output is simple indented.
    * @throws {FabrivalRuntimeError} Thrown if this writer does not write
    *   them.
    */
-  #identity(value, iota) {
+  #identity(value, iota, spaced) {
     const out  = this.#out;
     const name = iota.name;
 
@@ -576,7 +587,7 @@ export class Fval1Writer {
     if (name === null) {
       out.emit(SpanKind.INT, iota.sequence.toString());
     } else {
-      out.emit(SpanKind.SYMBOL, Fval1Writer.#keyText(name));
+      out.emit(SpanKind.SYMBOL, Fval1Writer.#keyText(name, spaced));
     }
 
     out.emit(SpanKind.DELIMITER, ')');
@@ -879,22 +890,26 @@ export class Fval1Writer {
    * otherwise.
    *
    * @param {string} key The key.
+   * @param {boolean} spaced Whether the output is simple indented.
    * @returns {string} The text.
    */
-  static #keyText(key) {
+  static #keyText(key, spaced) {
     return TagSyntax.isUnquotedKey(key)
       ? key
-      : Fval1Writer.#stringText(key);
+      : Fval1Writer.#stringText(key, spaced);
   }
 
   /**
    * Converts a string to its quoted-and-escaped output text.
    *
    * @param {string} string The string.
+   * @param {boolean} spaced Whether the output is simple indented, which
+   *   writes `, ` between the code points of a `\u{...}` escape, where
+   *   compact output writes `,`.
    * @returns {string} The text.
    */
-  static #stringText(string) {
-    return StringUtil.quoted(StringUtil.escapeContent(string));
+  static #stringText(string, spaced) {
+    return StringUtil.quoted(StringUtil.escapeContent(string, spaced));
   }
 
   /**
@@ -904,12 +919,13 @@ export class Fval1Writer {
    * `@core.Globals`), and `@` and the string quoted otherwise.
    *
    * @param {string} string The symbol's string.
+   * @param {boolean} spaced Whether the output is simple indented.
    * @returns {string} The text.
    */
-  static #symbolText(string) {
+  static #symbolText(string, spaced) {
     return TagSyntax.isUnquoted(string)
       ? `@${string}`
-      : `@${Fval1Writer.#stringText(string)}`;
+      : `@${Fval1Writer.#stringText(string, spaced)}`;
   }
 
   static {

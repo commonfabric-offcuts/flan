@@ -73,13 +73,14 @@ The quoted forms have no length limit of their own.
 * A `string` holds any code points from `0` through `10ffff`, unpaired
   surrogates included. Defined in:
   [`string`](./data-model/string.md#overview-and-semantics).
-* A `\u{...}` escape has one or more hex digits, for a code point of at most
-  `10ffff`. Defined in: [`string`](./data-model/string.md#fval1-syntax).
+* A `\u{...}` escape holds one or more code points, each of one or more hex
+  digits and at most `10ffff`. Defined in:
+  [`string`](./data-model/string.md#fval1-syntax).
 * In a string literal, no ASCII control character appears raw except tab, and
   the line breaks that end the lines of a multi-line string. Defined in:
   [`string`](./data-model/string.md#fval1-syntax).
-* An unpaired surrogate appears in text only as a `\u{...}` escape. Defined in:
-  [`string`](./data-model/string.md#fval1-syntax).
+* An unpaired surrogate appears in text only in a `\u{...}` escape. Defined
+  in: [`string`](./data-model/string.md#fval1-syntax).
 * A JSON `\u` escape has exactly four hex digits, and no character below U+0020
   appears raw in a JSON string. Defined in: [JSON
   grammars](./formats/json.md#the-grammars).

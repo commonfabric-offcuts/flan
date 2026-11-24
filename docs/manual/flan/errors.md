@@ -400,10 +400,14 @@ Each of these is located at the start of the offending token.
   written, colon included. Located at the identifier.
 * `Invalid escape: `\<char>`.` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`.
-* `Invalid `\u{...}` escape.` -- A `\u{` with no hex digits, or no closing `}`
-  after them.
-* `Code point out of range: `\u{<hex>}`.` -- A `\u{...}` escape beyond
-  `10ffff`, with the digits as written.
+* `Invalid `\u{...}` escape.` -- A `\u{` not followed by one or more code
+  points of hex digits, separated by commas with only spaces around them, and
+  then a `}`: for example `\u{}`, `\u{ 1b}`, `\u{1b,}`, `\u{1b,,5b}`, or a
+  `\u{1b` with no closing `}`.
+* `Code point out of range: `\u{<hex>}`.` -- A code point in a `\u{...}`
+  escape beyond `10ffff`, with its digits as written. An escape of several
+  code points is checked for this once it is otherwise valid, and the message
+  gives the first one out of range.
 * `Invalid hex digits: `<run>`.` -- A run of word characters among the hex
   digits of a `blob` or `hash` value which are not all hex digits, such as
   `gg`, or a hash's tag left without its `:` (`#0x[fid1 0102]`).
@@ -494,9 +498,9 @@ The messages particular to FVJ1, on top of JSON's:
     `` Unavailable reason `<reason>` does not take a message. ``.
 
 In a message, a key is written as Flan's own string syntax writes
-its content (without the quotes), so a control character or unpaired
-surrogate in it appears as a `\u{...}` escape and the message stays on one
-line.
+its content in the compact form (without the quotes), so a control character
+or unpaired surrogate in it appears in a `\u{...}` escape and the message
+stays on one line.
 
 ## Runtime errors
 

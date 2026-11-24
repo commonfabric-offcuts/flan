@@ -421,3 +421,120 @@ stderr:
 fvi: stdin:1:3: Unterminated string.
 --
 exit 1
+
+#
+# An escape of several code points: a trailing comma, an empty one between
+# two commas, a space just inside a brace or a tab beside a comma, two code
+# points with no comma, and an unclosed one; and one out of range, reported
+# only once the escape is otherwise valid.
+#
+
+reject-33.fval:
+"\u{41,}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-33.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-34.fval:
+"\u{41,,42}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-34.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-35.fval:
+"\u{ 41}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-35.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-36.fval:
+"\u{41 }"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-36.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-37.fval:
+"\u{41, 42 }"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-37.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-38.fval:
+"\u{41,	42}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-38.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-39.fval:
+"\u{41 42}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-39.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-40.fval:
+"ab\u{41,42"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-40.fval
+--
+stderr:
+fvi: stdin:1:4: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-41.fval:
+"\u{41,110000}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-41.fval
+--
+stderr:
+fvi: stdin:1:2: Code point out of range: `\u{110000}`.
+--
+exit 1
+
+reject-42.fval:
+"\u{110000,zz}"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-42.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1

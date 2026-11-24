@@ -71,8 +71,8 @@ alike.
   error, located at the start of the sequence; it is never read as a
   replacement character.
 * An unpaired surrogate cannot appear in well-formed UTF-8, so the only way to
-  write one in a [`string`](../../data-model/string.md) is a `\u{...}` escape;
-  on output it is always written as that escape.
+  write one in a [`string`](../../data-model/string.md) is in a `\u{...}`
+  escape; on output it is always written in one.
 * UTF-8 text carries no byte order mark. A leading `U+FEFF` is an ordinary
   character, which begins no token and so is a syntax error (`Unexpected
   character`).
@@ -244,7 +244,8 @@ stringChar    ::= plainChar | escape
 plainChar     ::= (any character but '"', "\", and an ASCII control
                   character; a tab is allowed)
 escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
-                | "\u{" hexDigit+ "}"           (a code point through 10ffff)
+                | "\u{" codePoint (" "* "," " "* codePoint)* "}"
+codePoint     ::= hexDigit+                     (a code point through 10ffff)
 multiLine     ::= quotes (a line break) contentLine* indentation "-"? quotes
                                                 (both runs the same length)
 quotes        ::= '"' '"' '"' '"'*

@@ -155,3 +155,13 @@ stderr:
 fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
+
+#
+# A string literal's `\u{...}` escape of several code points is FVAL1's: a
+# string, and a symbol's quoted string.
+#
+$ fvi --write-format=compact '"\u{48, 49}" == "HI"; "\u{1,2}"; @"\u{3, 4}"' < null.fval
+true
+"\u{1,2}"
+@"\u{3,4}"
+--

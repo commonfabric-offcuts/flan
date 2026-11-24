@@ -562,3 +562,96 @@ $ fvi < indented-27.fval
 
 $ fvi --write-format=compact < compact-27.fval
 -- < compact-27.fval
+
+#
+# A run of code points written as `\u{...}` is one escape: with `, ` between
+# them in the indented form and `,` in the compact one. A named escape, or any
+# character not escaped so, ends a run.
+#
+
+indented-28.fval:
+"\u{1, 2, 3}"
+--
+
+compact-28.fval:
+"\u{1,2,3}"
+--
+
+$ fvi --write-format=compact < indented-28.fval
+-- < compact-28.fval
+
+$ fvi < compact-28.fval
+-- < indented-28.fval
+
+$ fvi < indented-28.fval
+-- < indented-28.fval
+
+$ fvi --write-format=compact < compact-28.fval
+-- < compact-28.fval
+
+indented-29.fval:
+"a\u{1, 2}\t\u{7f}b\u{1f, d800}"
+--
+
+compact-29.fval:
+"a\u{1,2}\t\u{7f}b\u{1f,d800}"
+--
+
+$ fvi --write-format=compact < indented-29.fval
+-- < compact-29.fval
+
+$ fvi < compact-29.fval
+-- < indented-29.fval
+
+$ fvi < indented-29.fval
+-- < indented-29.fval
+
+$ fvi --write-format=compact < compact-29.fval
+-- < compact-29.fval
+
+indented-30.fval:
+{
+  "\u{1, 2}": @"\u{3, 4}"
+}
+--
+
+compact-30.fval:
+{"\u{1,2}":@"\u{3,4}"}
+--
+
+$ fvi --write-format=compact < indented-30.fval
+-- < compact-30.fval
+
+$ fvi < compact-30.fval
+-- < indented-30.fval
+
+$ fvi < indented-30.fval
+-- < indented-30.fval
+
+$ fvi --write-format=compact < compact-30.fval
+-- < compact-30.fval
+
+indented-31.fval:
+[
+  """
+    \u{1, 2}
+    a\u{3}
+    -"""
+]
+--
+
+compact-31.fval:
+["\u{1,2}\na\u{3}"]
+--
+
+$ fvi --write-format=compact < indented-31.fval
+-- < compact-31.fval
+
+$ fvi < compact-31.fval
+-- < indented-31.fval
+
+$ fvi < indented-31.fval
+-- < indented-31.fval
+
+$ fvi --write-format=compact < compact-31.fval
+-- < compact-31.fval

@@ -355,7 +355,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-43.fvj1
 --
 
 source-44.fval:
-"\u{d800}\u{1f389}\u{0}\u{1f}\u{7f}\u{2028}\n\t\"\\/"
+"\u{d800, 1f389, 0, 1f, 7f, 2028}\n\t\"\\/"
 --
 
 $ fvi --write-format=fvj1 < source-44.fval

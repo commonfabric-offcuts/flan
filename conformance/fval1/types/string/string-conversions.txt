@@ -74,3 +74,37 @@ source-8.fval:
 $ fvi --write-format=compact < source-8.fval
 "\e[0m \e \u{1c}"
 --
+
+#
+# An escape of several code points: the spaces around its commas, as written,
+# and the code points it holds written as each is canonically, runs of those
+# written as `\u{...}` joined into one escape and the rest apart.
+#
+
+source-9.fval:
+"\u{1 ,2,   3}"
+--
+
+$ fvi --write-format=compact < source-9.fval
+"\u{1,2,3}"
+--
+
+$ fvi < source-9.fval
+"\u{1, 2, 3}"
+--
+
+source-10.fval:
+"\u{48, 49}\u{1}\u{2}\u{0A, 9, 1F}"
+--
+
+$ fvi --write-format=compact < source-10.fval
+"HI\u{1,2}\n\t\u{1f}"
+--
+
+source-11.fval:
+"\u{d83d, de00}\u{dc00}\u{d800}"
+--
+
+$ fvi --write-format=compact < source-11.fval
+"😀\u{dc00,d800}"
+--

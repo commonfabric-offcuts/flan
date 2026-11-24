@@ -25,16 +25,37 @@ describe('StringUtil', () => {
 
   describe('.escapeContent()', () => {
     test.each`
-    string         | expected
-    ${'abc'}       | ${'abc'}
-    ${'a"b\\c'}    | ${'a\\"b\\\\c'}
-    ${'\n\r\t\x1b'} | ${'\\n\\r\\t\\e'}
-    ${'\0\x7f'}    | ${'\\u{0}\\u{7f}'}
-    ${'\x85'}      | ${'\x85'}
-    ${'\ud800x'}   | ${'\\u{d800}x'}
-    ${'\u{1f600}'} | ${'\u{1f600}'}
+    string                 | expected
+    ${'abc'}               | ${'abc'}
+    ${'a"b\\c'}            | ${'a\\"b\\\\c'}
+    ${'\n\r\t\x1b'}        | ${'\\n\\r\\t\\e'}
+    ${'\x01'}              | ${'\\u{1}'}
+    ${'\0\x7f'}            | ${'\\u{0,7f}'}
+    ${'\x01\x02a\x03'}     | ${'\\u{1,2}a\\u{3}'}
+    ${'\x01\n\x02'}        | ${'\\u{1}\\n\\u{2}'}
+    ${'\x01\x85\x02'}      | ${'\\u{1}\x85\\u{2}'}
+    ${'\x85'}              | ${'\x85'}
+    ${'\ud800x'}           | ${'\\u{d800}x'}
+    ${'\udc00\ud800'}      | ${'\\u{dc00,d800}'}
+    ${'\x01\u{1f600}\x02'} | ${'\\u{1}\u{1f600}\\u{2}'}
+    ${'\u{1f600}'}         | ${'\u{1f600}'}
     `('escapes `$string` as `$expected`', ({ string, expected }) => {
       expect(StringUtil.escapeContent(string)).toBe(expected);
+    });
+
+    test('separates the code points of an escape with `, ` when spaced', () => {
+      expect(StringUtil.escapeContent('\x01\x02\x7f', true))
+        .toBe('\\u{1, 2, 7f}');
+      expect(StringUtil.escapeContent('\x01a', true)).toBe('\\u{1}a');
+      expect(StringUtil.escapeContent('abc', true)).toBe('abc');
+    });
+
+    test('ends a slice of a long string before a run which the slice boundary would cut', () => {
+      // The first slice boundary (2^20) falls inside a run of three.
+      const string = 'x'.repeat((2 ** 20) - 1) + '\x01\x02\x03' + 'y'.repeat(2 ** 20);
+      const want   = 'x'.repeat((2 ** 20) - 1) + '\\u{1,2,3}' + 'y'.repeat(2 ** 20);
+
+      expect(StringUtil.escapeContent(string)).toBe(want);
     });
 
     test('escapes a string longer than a slice as it escapes a short one', () => {
@@ -74,12 +95,17 @@ describe('StringUtil', () => {
     ${'a"b""c"""'}  | ${'a"b""c"""'}
     ${'a\\b'}       | ${'a\\\\b'}
     ${'\r\t\x1b'}   | ${'\\r\\t\\e'}
-    ${'\0\x7f'}     | ${'\\u{0}\\u{7f}'}
+    ${'\0\x7f'}     | ${'\\u{0,7f}'}
+    ${'\x01"\x02'}  | ${'\\u{1}"\\u{2}'}
     ${'\x85'}       | ${'\x85'}
     ${'"\ud800"'}   | ${'"\\u{d800}"'}
     ${'\u{1f600}'}  | ${'\u{1f600}'}
     `('escapes `$line` as `$expected`', ({ line, expected }) => {
       expect(StringUtil.escapeLine(line)).toBe(expected);
+    });
+
+    test('separates the code points of an escape with `, ` when spaced', () => {
+      expect(StringUtil.escapeLine('"\x01\x02"', true)).toBe('"\\u{1, 2}"');
     });
 
     test('escapes a line longer than a slice as it escapes a short one', () => {
