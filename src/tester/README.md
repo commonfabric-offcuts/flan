@@ -103,6 +103,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   intra-package), separated by single blank lines, with one after the last;
   with `--sections` it runs only that check, which `scripts/dev-lint` does
   over this tooling and the lint configuration. `scripts/dev-lint` runs it.
+* `lint/package-graph.js`: writes the package dependency diagram's source,
+  `docs/development/packages.dot`, from the package manifests, transitively
+  reduced (`PackageGraph.js`, runtime-neutral); with `--check`, which
+  `scripts/dev-lint` runs, it reports whether the committed file is current.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
   * `check-docs.js`: the manual restates code exactly where it quotes it:
@@ -125,7 +129,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   header states the policy.
 * `docs/`: `render-ansi-png.js`, which renders ANSI-colored text as a PNG;
   `scripts/dev-render-png` wraps it for hand use, and `scripts/dev-render-docs`
-  uses it to make the manual's images of the style demo.
+  uses it to make the manual's images of the style demo. And
+  `render-dot-svg.js`, which renders a DOT file as SVG with Graphviz compiled
+  to WASM (`@viz-js/viz`); `scripts/dev-render-graph` uses it for the package
+  dependency diagram.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
   each package's `bench/` (`<Subject>.bench.js`, exporting `CASES`).
   `documents.js` generates the documents they are timed over (a record-heavy

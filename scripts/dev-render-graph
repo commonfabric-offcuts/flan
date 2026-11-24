@@ -1,0 +1,62 @@
+#!/bin/bash
+#
+# Renders the package dependency diagram. See `docs/development/building.md`.
+#
+#     scripts/dev-render-graph
+#
+# Writes `docs/development/packages.dot` from the package manifests under
+# `src/fabrival-js/`, with `src/tester/lint/package-graph.js`, and renders it
+# to `docs/development/packages.svg` with `src/tester/docs/render-dot-svg.js`
+# (Graphviz compiled to WASM, the tester's `@viz-js/viz`; a Graphviz
+# installed on the system is not used), run from a fresh copy in
+# `out/tester`. Re-run it after a change to any package's `@this/*`
+# dependencies, and commit both files; `scripts/dev-lint` checks the DOT.
+# Reaches no network: the tester's `npm` packages must already be installed,
+# by `scripts/dev-install-deps`; if they are missing, lists what is and exits
+# nonzero.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+for arg in "$@"; do
+    case "${arg}" in
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+sync-tree tester || exit "$?"
+require-npm-tree tester
+exit-if-missing-deps
+
+docsDir="${projectDir}/docs/development"
+
+echo '=== Writing the package graph'
+node "${outDir}/tester/lint/package-graph.js" \
+    "${srcDir}/fabrival-js" "${docsDir}/packages.dot" \
+|| exit "$?"
+
+echo '=== Rendering the package graph'
+node "${outDir}/tester/docs/render-dot-svg.js" \
+    "${docsDir}/packages.dot" "${docsDir}/packages.svg" \
+|| exit "$?"
+
+echo 'Done.'

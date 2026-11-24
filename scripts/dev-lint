@@ -15,7 +15,8 @@
 # dependencies, cross-package imports only through package entry points,
 # declared dependencies that match the imports, and `import` statements in
 # their sections) and its import-section check alone over the test tooling
-# and the lint configuration.
+# and the lint configuration; and `src/tester/lint/package-graph.js --check`,
+# that `docs/development/packages.dot` is what the package manifests make.
 #
 # Docs: the checks in `src/tester/lint/` over the project's Markdown files:
 # `check-docs.js` (the manual restates code exactly where it quotes it),
@@ -203,6 +204,11 @@ for tree in fabrival-js fabrival-js-wasm; do
         || (( errors++ ))
     fi
 done
+
+# The package dependency diagram's source matches the manifests.
+node "${srcDir}/tester/lint/package-graph.js" --check \
+    "${srcDir}/fabrival-js" "${projectDir}/docs/development/packages.dot" \
+|| (( errors++ ))
 
 # Import sections of the test tooling and the lint configuration.
 node "${srcDir}/tester/lint/check-deps.js" --sections \
