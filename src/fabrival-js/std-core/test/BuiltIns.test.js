@@ -17,8 +17,8 @@ import { PrintFormat } from '@this/std-print';
 const prepare = (text) =>
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
-/** A stream port which prints nothing. */
-const QUIET_PORT = Object.freeze({
+/** A print sink which prints nothing. */
+const QUIET_SINK = Object.freeze({
   printStr:   () => null,
   printValue: () => null
 });
@@ -28,7 +28,7 @@ const QUIET_PORT = Object.freeze({
  *
  * @returns {Vat} The vat.
  */
-const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
 
 /**
  * Evaluates an expression in a vat's standard global environment.
@@ -52,7 +52,7 @@ describe('BuiltIns', () => {
 
   test('`make()` makes each built-in object, under its name, in order', () => {
     const bindings = BuiltIns.make(new IotaFactory(),
-      { stdout: QUIET_PORT, stderr: QUIET_PORT });
+      { stdout: QUIET_SINK, stderr: QUIET_SINK });
 
     expect([...bindings.keys()]).toStrictEqual(BuiltIns.NAMES);
     expect(bindings.get('iota')).toBeInstanceOf(FabricFunction);
@@ -66,11 +66,11 @@ describe('BuiltIns', () => {
     });
   });
 
-  test('`make()` makes a stream only if it is given a port', () => {
+  test('`make()` makes a stream only if it is given a sink', () => {
     const factory = new IotaFactory();
     const none    = BuiltIns.make(factory);
     const outOnly =
-      BuiltIns.make(factory, { stdout: QUIET_PORT, stderr: null });
+      BuiltIns.make(factory, { stdout: QUIET_SINK, stderr: null });
 
     expect(none.has('stdout')).toBe(false);
     expect(none.has('stderr')).toBe(false);
@@ -82,7 +82,7 @@ describe('BuiltIns', () => {
     expect(outOnly.has('stderr')).toBe(false);
   });
 
-  test('`make()` checks its ports', () => {
+  test('`make()` checks its sinks', () => {
     const factory = new IotaFactory();
 
     expect(() => BuiltIns.make(factory, null)).toThrow(FabrivalArgumentError);
@@ -516,13 +516,13 @@ describe('BuiltIns', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('a stream prints through the port its vat was given', () => {
+  test('a stream prints through the sink its vat was given', () => {
     const calls = [];
-    const port  = (name) => ({
+    const sink  = (name) => ({
       printStr:   (text) => calls.push([name, 'str', text]),
       printValue: (value, format) => calls.push([name, 'value', value, format])
     });
-    const vat = new Vat({ stdout: port('out'), stderr: port('err') });
+    const vat = new Vat({ stdout: sink('out'), stderr: sink('err') });
     const env = vat.globalEnvironment;
     const run = (text) =>
       prepare(text).evaluateElseNull(env);

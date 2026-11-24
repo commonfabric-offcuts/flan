@@ -233,7 +233,7 @@ export class FviRunner {
     // reading any input.
     //
     // The vat's streams print through the run's output, which does not exist
-    // until the output is open, so their ports reach it through `late`.
+    // until the output is open, so their print sinks reach it through `late`.
     const late      = { results: /** @type {?ResultsOutput} */ (null) };
     const globalEnv = RunEnvironment.globalEnvironment(
       () => /** @type {ResultsOutput} */ (late.results));

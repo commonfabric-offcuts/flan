@@ -16,8 +16,8 @@ import { VoidWrangler } from '#x/VoidWrangler';
 const prepare = (text) =>
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
-/** A stream port which prints nothing. */
-const QUIET_PORT = Object.freeze({
+/** A print sink which prints nothing. */
+const QUIET_SINK = Object.freeze({
   printStr:   () => null,
   printValue: () => null
 });
@@ -27,7 +27,7 @@ const QUIET_PORT = Object.freeze({
  *
  * @returns {Vat} The vat.
  */
-const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with

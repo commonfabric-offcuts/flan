@@ -15,8 +15,8 @@ import { BuiltIns, FabricStream } from '@this/std-core';
 const prepare = (text) =>
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
-/** A stream port which prints nothing. */
-const QUIET_PORT = Object.freeze({
+/** A print sink which prints nothing. */
+const QUIET_SINK = Object.freeze({
   printStr:   () => null,
   printValue: () => null
 });
@@ -33,7 +33,7 @@ const evaluate = (vat, text) =>
 
 describe('Vat', () => {
   test('the standard global environment binds the built-in objects', () => {
-    const vat = new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
+    const vat = new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
     const env = vat.globalEnvironment;
 
     expect(env).toBeInstanceOf(Environment);
@@ -45,8 +45,8 @@ describe('Vat', () => {
     expect(Object.isFrozen(vat)).toBe(true);
   });
 
-  test('a stream the vat was given no port for is not bound', () => {
-    const vat = new Vat({ stdout: QUIET_PORT });
+  test('a stream the vat was given no sink for is not bound', () => {
+    const vat = new Vat({ stdout: QUIET_SINK });
 
     expect(vat.globalEnvironment.has('stdout')).toBe(true);
     expect(vat.globalEnvironment.has('stderr')).toBe(false);
@@ -111,8 +111,8 @@ describe('Vat', () => {
 });
 
 describe('an expression which produces no value', () => {
-  const port = { printStr: () => null, printValue: () => null };
-  const env  = () => new Vat({ stdout: port }).globalEnvironment;
+  const sink = { printStr: () => null, printValue: () => null };
+  const env  = () => new Vat({ stdout: sink }).globalEnvironment;
 
   test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
     const expression = FlanParser.parseExpression('stdout.printStr("a")');
@@ -151,9 +151,9 @@ describe('an expression which produces no value', () => {
 });
 
 describe('a method with an optional argument', () => {
-  const port = { printStr: () => null, printValue: () => null };
+  const sink = { printStr: () => null, printValue: () => null };
   const run  = (text) => prepare(text)
-    .evaluateElseNull(new Vat({ stdout: port }).globalEnvironment);
+    .evaluateElseNull(new Vat({ stdout: sink }).globalEnvironment);
 
   test('takes the required arguments alone, or with the optional one', () => {
     expect(run('stdout.printValue(1)')).toBeNull();
@@ -175,7 +175,7 @@ describe('a method with an optional argument', () => {
 describe('a method an object lacks', () => {
   const run = (text) =>
     prepare(text).evaluate(
-      new Vat({ stdout: QUIET_PORT }).globalEnvironment);
+      new Vat({ stdout: QUIET_SINK }).globalEnvironment);
 
   test.each`
     text               | message
@@ -196,7 +196,7 @@ describe('a method an object lacks', () => {
     ${'thing[0]'}    | ${'In bracket form `[0]`: Cannot index an object which has no method `op []`.'}
     ${'thing()'}     | ${'In call `()`: Cannot call an object which has no method `op ()`.'}
   `('is reported of an object with no name: $text', ({ text, message }) => {
-    const thing = new FabricStream(new FabricIota(0n), QUIET_PORT);
+    const thing = new FabricStream(new FabricIota(0n), QUIET_SINK);
     const env   = new Vat().globalEnvironment.with('thing', thing);
 
     expect(() => prepare(text).evaluate(env))

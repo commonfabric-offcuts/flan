@@ -20,7 +20,7 @@ An `Environment` is an immutable set of bindings of names to values, with
 nothing of Flan's syntax in it. `Vat` makes the standard global environment
 (the bindings of the built-in objects, from `@this/std-core`'s `BuiltIns`,
 the streams `stdout` and `stderr` among them where its constructor is given
-their ports) and has the `IotaFactory` that gives the `iota`s made in it
+their print sinks) and has the `IotaFactory` that gives the `iota`s made in it
 their sequence numbers.
 
 This package does not depend on `@this/flan-parse`: what it evaluates is an

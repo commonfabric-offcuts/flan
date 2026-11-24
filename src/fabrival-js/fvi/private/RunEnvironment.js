@@ -69,15 +69,15 @@ export class RunEnvironment {
   /**
    * Makes the run's one vat, and gets its standard global environment. The
    * vat's streams print through the run's output, which does not exist until
-   * the output is open, so their ports reach it through `outputOf`, which is
-   * not called until something is printed.
+   * the output is open, so their print sinks reach it through `outputOf`,
+   * which is not called until something is printed.
    *
    * @param {() => ResultsOutput} outputOf Function that gets the run's
    *   output.
    * @returns {Environment} The vat's standard global environment.
    */
   static globalEnvironment(outputOf) {
-    const portFor = (/** @type {number} */ fd) => Object.freeze({
+    const sinkFor = (/** @type {number} */ fd) => Object.freeze({
       printStr: (/** @type {string} */ text,
           /** @type {?PrintTextStyle} */ style) => {
         outputOf().printStr(fd, text, style);
@@ -88,7 +88,7 @@ export class RunEnvironment {
       }
     });
 
-    const vat = new Vat({ stdout: portFor(1), stderr: portFor(2) });
+    const vat = new Vat({ stdout: sinkFor(1), stderr: sinkFor(2) });
 
     return vat.globalEnvironment;
   }

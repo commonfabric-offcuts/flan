@@ -1,6 +1,6 @@
 import {
   FabrivalArgumentError, FlanParser, FlanRuntime, Fval1Parser, PrintFormat,
-  TextStreamPort, ValueFormatter, Vat
+  TextPrintSink, ValueFormatter, Vat
 } from '@this/fabrival';
 
 /**
@@ -13,18 +13,18 @@ import {
 const prepare = (text) =>
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
-describe('TextStreamPort', () => {
+describe('TextPrintSink', () => {
   test('checks its argument', () => {
     // @ts-expect-error: `null` for a function, on purpose
-    expect(() => new TextStreamPort(null)).toThrow(FabrivalArgumentError);
+    expect(() => new TextPrintSink(null)).toThrow(FabrivalArgumentError);
   });
 
   test('writes what a program prints, in order', () => {
     const out = [];
     const err = [];
     const vat = new Vat({
-      stdout: new TextStreamPort((text) => out.push(text)),
-      stderr: new TextStreamPort((text) => err.push(text))
+      stdout: new TextPrintSink((text) => out.push(text)),
+      stderr: new TextPrintSink((text) => err.push(text))
     });
     const env = vat.globalEnvironment;
     const run = (text) =>
@@ -43,7 +43,7 @@ describe('TextStreamPort', () => {
 
   test('writes nothing for a value its format cannot write', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
       prepare(text).evaluateElseNull(vat.globalEnvironment);
 
@@ -54,7 +54,7 @@ describe('TextStreamPort', () => {
 
   test('writes a value as its text is made, with `incrementalWrites`', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
       prepare(text).evaluateElseNull(vat.globalEnvironment);
 

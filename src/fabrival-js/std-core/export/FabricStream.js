@@ -8,41 +8,41 @@ import { PrintFormat, PrintTextStyle } from '@this/std-print';
 /**
  * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
  * printValue: (value: BaseFabricValue, format: PrintFormat) => void }}
- * StreamPort Where a stream's output goes, which whatever makes the stream
+ * PrintSink Where a stream's output goes, which whatever makes the stream
  * supplies: `printStr()` writes text as it is, and `printValue()` writes a
  * value in a format, followed by a newline. A `printStr()` style which is
  * not `null`, and a format's `style` and `width`, are the program's request
- * for styled or laid-out text, which the port honors or refuses:
+ * for styled or laid-out text, which the print sink honors or refuses:
  * `@this/std-print`'s `ValueFormatter.printedStringOf()` and
  * `ValuePrinter` make the text either way, and report what they cannot
- * render by. (A port which takes only the text prints it plain.)
+ * render by. (A print sink which takes only the text prints it plain.)
  */
 
 /**
  * A stream, per the manual's runtime chapter: an object which is a place to
  * print to, such as the standard output. It is a value of type `object`, of
  * the class which has the methods `printStr` and `printValue`. Where the
- * output goes is its port, which whatever made the stream supplied.
+ * output goes is its print sink, which whatever made the stream supplied.
  */
 export class FabricStream extends FabricObject {
-  /** @type {StreamPort} Where the output goes. */
-  #port;
+  /** @type {PrintSink} Where the output goes. */
+  #sink;
 
   /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
-   * @param {StreamPort} port Where the output goes.
+   * @param {PrintSink} sink Where the output goes.
    */
-  constructor(iota, port) {
+  constructor(iota, sink) {
     super(iota);
 
-    if ((typeof port?.printStr !== 'function')
-        || (typeof port?.printValue !== 'function')) {
-      throw FabrivalArgumentError.mustBe('port', 'StreamPort');
+    if ((typeof sink?.printStr !== 'function')
+        || (typeof sink?.printValue !== 'function')) {
+      throw FabrivalArgumentError.mustBe('sink', 'PrintSink');
     }
 
-    this.#port = port;
+    this.#sink = sink;
   }
 
   //
@@ -89,7 +89,7 @@ export class FabricStream extends FabricObject {
       style = PrintTextStyle.fromOptions(options);
     }
 
-    this.#port.printStr(text, style);
+    this.#sink.printStr(text, style);
 
     return null;
   }
@@ -123,7 +123,7 @@ export class FabricStream extends FabricObject {
       format = PrintFormat.fromOptions(options);
     }
 
-    this.#port.printValue(value, format);
+    this.#sink.printValue(value, format);
 
     return null;
   }

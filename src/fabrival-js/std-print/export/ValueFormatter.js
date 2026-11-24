@@ -31,7 +31,7 @@ import { PrintFormat } from '#x/PrintFormat';
  * {@link ValueFormatter.rendererFor} checks the style's palette and the
  * format's width, which `PrintFormat` leaves to it. `ValuePrinter`
  * holds a format's renderer and prints values by it, which is what a
- * stream's port does for a printed value.
+ * stream's print sink does for a printed value.
  */
 export class ValueFormatter {
   //

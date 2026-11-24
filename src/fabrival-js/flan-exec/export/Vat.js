@@ -27,10 +27,10 @@ export class Vat {
    * Constructs an instance, with nothing yet made in it but its built-in
    * objects.
    *
-   * @param {object} [options] Options: `stdout` and `stderr`, each the port
-   *   of the stream of that name, which is where what a program prints to
-   *   the stream goes (see {@link FabricStream}), or `null` (the default) if
-   *   the vat has no such stream, in which case the name is not bound.
+   * @param {object} [options] Options: `stdout` and `stderr`, each the print
+   *   sink of the stream of that name, which is where what a program prints
+   *   to the stream goes (see {@link FabricStream}), or `null` (the default)
+   *   if the vat has no such stream, in which case the name is not bound.
    */
   constructor(options = {}) {
     this.#globalEnvironment = Environment.fromBindings(

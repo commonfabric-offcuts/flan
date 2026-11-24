@@ -10,9 +10,9 @@ to style by; and `PrintTextStyle` is the style that `printStr()`'s options
 give text. `ValueFormatter` writes a value in a format given as data, through
 the codecs' stringifiers, and turns a style and a width into a
 `@this/std-tty` renderer. `ValuePrinter` prints values in one format, whole or
-as the text is made. `TextStreamPort` is a port for a stream which writes the
-text to a function, for a host with somewhere to put text and nothing more to
-decide.
+as the text is made. `TextPrintSink` is a print sink for a stream which
+writes the text to a function, for a host with somewhere to put text and
+nothing more to decide.
 
 ## References
 

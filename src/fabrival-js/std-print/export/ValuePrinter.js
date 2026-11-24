@@ -20,8 +20,8 @@ import { ValueFormatter } from '#x/ValueFormatter';
  * make the same text.
  *
  * This is the one path by which a value becomes printed text: a stream's
- * port prints with it, and so does a host which writes values of its own in
- * a format, as `fvi` writes its results.
+ * print sink prints with it, and so does a host which writes values of its
+ * own in a format, as `fvi` writes its results.
  */
 export class ValuePrinter {
   /** @type {PrintFormat} The format. */

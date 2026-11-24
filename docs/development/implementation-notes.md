@@ -64,7 +64,7 @@ hashes) agree across the implementations of one version. The convention is
 that the built-in objects are numbered from `-1` down, in this order:
 `iota`, `stdout`, `stderr`, `op :==:`, `op :!=:`, `op ==`, `op !=`,
 `op :<:`, `op :<=:`, `op :>:`, `op :>=:`, `op :<=>:`, `op <`, `op <=`,
-`op >`, `op >=`, `op <=>`. A stream which a vat has no port for keeps its
+`op >`, `op >=`, `op <=>`. A stream which a vat has no print sink for keeps its
 number, unused, so that the others do not move; and a new built-in object
 goes at the end, which changes no existing number or case. In JS the order
 is `@this/std-core`'s `BuiltIns.NAMES`.

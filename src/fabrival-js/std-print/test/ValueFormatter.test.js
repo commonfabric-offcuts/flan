@@ -1,6 +1,6 @@
 import {
   AnsiRenderer, FabrivalRuntimeError, FlanParser, FlanRuntime, Fval1Parser,
-  PrintFormat, PrintStyle, PrintTextStyle, SpanKind, TextStreamPort,
+  PrintFormat, PrintStyle, PrintTextStyle, SpanKind, TextPrintSink,
   ValueFormatter, ValuePrinter, Vat
 } from '@this/fabrival';
 
@@ -67,7 +67,7 @@ const rendererFor = (format) => {
  */
 const printed = (text) => {
   const out = [];
-  const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+  const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
 
   prepare(text).evaluateElseNull(vat.globalEnvironment);
 
@@ -473,7 +473,7 @@ describe('a stream printing a string in a style', () => {
 
   test('prints nothing for options it refuses', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
       prepare(text).evaluateElseNull(vat.globalEnvironment);
 
@@ -569,7 +569,7 @@ describe('a stream printing by a style', () => {
 
   test('prints nothing for a style it refuses', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
+    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
       prepare(text).evaluateElseNull(vat.globalEnvironment);
 

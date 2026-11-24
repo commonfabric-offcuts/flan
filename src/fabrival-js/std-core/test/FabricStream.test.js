@@ -7,14 +7,14 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { FabricStream } from '@this/std-core';
 import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
-/** A stream port which prints nothing. */
-const QUIET_PORT = Object.freeze({
+/** A print sink which prints nothing. */
+const QUIET_SINK = Object.freeze({
   printStr:   () => null,
   printValue: () => null
 });
 
 /**
- * Makes a stream whose port records what it is asked to print.
+ * Makes a stream whose print sink records what it is asked to print.
  *
  * @returns {{ stream: FabricStream, calls: Array<Array<*>> }} The stream and
  *   the record.
@@ -33,7 +33,7 @@ const recording = () => {
 describe('FabricStream', () => {
   test('is an object: it has the type `object`, and an `iota` and its name', () => {
     const iota   = new FabricIota(-7n, 'out');
-    const stream = new FabricStream(iota, QUIET_PORT);
+    const stream = new FabricStream(iota, QUIET_SINK);
 
     expect(stream).toBeInstanceOf(FabricObject);
     expect(stream.typeName).toBe('object');
@@ -48,7 +48,7 @@ describe('FabricStream', () => {
   });
 
   test('has the class `stream`', () => {
-    const stream = new FabricStream(new FabricIota(-7n, 'out'), QUIET_PORT);
+    const stream = new FabricStream(new FabricIota(-7n, 'out'), QUIET_SINK);
 
     expect(FabricStream.CLASS_NAME).toBe('stream');
     expect(stream.className).toBe('stream');
@@ -69,8 +69,8 @@ describe('FabricStream', () => {
 
   test('is equal only to itself', () => {
     const iota = new FabricIota(-7n);
-    const one  = new FabricStream(iota, QUIET_PORT);
-    const two  = new FabricStream(iota, QUIET_PORT);
+    const one  = new FabricStream(iota, QUIET_SINK);
+    const two  = new FabricStream(iota, QUIET_SINK);
 
     expect(one.equals(one)).toBe(true);
     expect(one.equals(two)).toBe(false);
@@ -81,15 +81,15 @@ describe('FabricStream', () => {
     const iota = new FabricIota(-7n);
 
     // @ts-expect-error: a bigint for an `iota`, on purpose
-    expect(() => new FabricStream(-7n, QUIET_PORT))
+    expect(() => new FabricStream(-7n, QUIET_SINK))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: `null` for a port, on purpose
+    // @ts-expect-error: `null` for a print sink, on purpose
     expect(() => new FabricStream(iota, null))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: an empty object for a port, on purpose
+    // @ts-expect-error: an empty object for a print sink, on purpose
     expect(() => new FabricStream(iota, {}))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a port with no `printValue`, on purpose
+    // @ts-expect-error: a print sink with no `printValue`, on purpose
     expect(() => new FabricStream(iota, { printStr: () => null }))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricObject(iota))

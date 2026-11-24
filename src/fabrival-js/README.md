@@ -105,15 +105,15 @@ order, each depending only on those before it:
   text; `ValueFormatter` writes a value in a format given as data (a
   `PrintFormat`); `ValuePrinter` prints values in one such format, whole or
   as the text is made (as the format says), styled if the format has a style
-  and laid out if it has a width; and `TextStreamPort` is a port for a vat's
-  stream which writes text to a function, styled where the program's options
-  ask (by a `ValuePrinter` for a value, and by `ValueFormatter` for a string
-  with a `PrintTextStyle`).
+  and laid out if it has a width; and `TextPrintSink` is a print sink for a
+  vat's stream which writes text to a function, styled where the program's
+  options ask (by a `ValuePrinter` for a value, and by `ValueFormatter` for a
+  string with a `PrintTextStyle`).
 * `std-core/` (`@this/std-core`): the runtime library's built-in objects,
   streams, and `globals`: `BuiltIns`, the table of the built-in objects,
   which makes a vat's; `FabricStream`, the `stream` object, a place to print
   to (such as the standard output) which hands what a program prints to its
-  port; and
+  print sink; and
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
@@ -139,10 +139,10 @@ order, each depending only on those before it:
   bindings; `Vat` has the vat's `IotaFactory` and makes the standard global
   environment from `@this/std-core`'s `BuiltIns`. A program evaluates in
   environments made from `new Vat().globalEnvironment`. `new Vat({ stdout,
-  stderr })` gives the vat's streams their ports, where what a program prints
-  goes (`@this/std-print`'s `TextStreamPort` is one over a function that takes
-  text, which styles a printed value when the program's options ask for it);
-  a stream given none is not bound. It does not depend on `@this/flan-parse`.
+  stderr })` gives the vat's streams their print sinks, where what a program
+  prints goes (`@this/std-print`'s `TextPrintSink` is one over a function that
+  takes text, which styles a printed value when the program's options ask for
+  it); a stream given none is not bound. It does not depend on `@this/flan-parse`.
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and
