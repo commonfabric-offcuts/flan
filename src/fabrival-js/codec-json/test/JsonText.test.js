@@ -11,8 +11,8 @@ describe('JsonText', () => {
 
   test('stringText() quotes and escapes', () => {
     expect(JsonText.stringText('')).toBe('""');
-    expect(JsonText.stringText('a"b\\c\u0000\u001f\u007f/ '))
-      .toBe('"a\\"b\\\\c\\u0000\\u001f\u007f/ "');
+    expect(JsonText.stringText('a"b\\c\u0000\u001f\u007f/\u2029'))
+      .toBe('"a\\"b\\\\c\\u0000\\u001f\u007f/\u2029"');
     expect(JsonText.stringText('😀𐀀x')).toBe('"😀𐀀x"');
     expect(JsonText.stringText('\udc00')).toBe('"\\udc00"');
   });
