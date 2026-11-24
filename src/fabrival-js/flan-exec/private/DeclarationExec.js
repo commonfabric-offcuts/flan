@@ -24,6 +24,12 @@ export class DeclarationExec {
   /** @type {?FlanSpan} The node's span, or `null` if it has none. */
   #span;
 
+  /**
+   * @type {?FlanSpan} The span of the node's expression, or `null` if it has
+   * none.
+   */
+  #expressionSpan;
+
   /** @type {ExpressionExec} The expression. */
   #expression;
 
@@ -35,9 +41,10 @@ export class DeclarationExec {
    *   translated.
    */
   constructor(declaration, expression) {
-    this.#name       = declaration.name;
-    this.#span       = declaration.span;
-    this.#expression = expression;
+    this.#name           = declaration.name;
+    this.#span           = declaration.span;
+    this.#expressionSpan = declaration.expression.span;
+    this.#expression     = expression;
     Object.freeze(this);
   }
 
@@ -52,9 +59,9 @@ export class DeclarationExec {
 
   /**
    * Evaluates the expression in the given environment, for the value the name
-   * is to be bound to. A runtime error from the expression or from its
-   * producing no value carries the declaration's span, if it does not have
-   * one already.
+   * is to be bound to. An expression which produces no value is an error
+   * located at the expression. A runtime error carries the declaration's
+   * span, if it does not have one already.
    *
    * @param {Environment} env The environment.
    * @returns {BaseFabricValue} The value.
@@ -66,7 +73,9 @@ export class DeclarationExec {
       const value = this.#expression.evaluateElseNull(env);
 
       if (value === null) {
-        throw FabrivalRuntimeError.noValueFor(DeclarationExec.#VALUE_USE);
+        throw FabrivalRuntimeError.withSpan(
+          FabrivalRuntimeError.noValueFor(DeclarationExec.#VALUE_USE),
+          this.#expressionSpan);
       }
 
       return value;

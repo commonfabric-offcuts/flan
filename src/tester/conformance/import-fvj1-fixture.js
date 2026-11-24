@@ -499,7 +499,7 @@ function errorOutputOf(fvi, text) {
 
   if (result.status === 0) {
     return null;
-  } else if (!result.stderr.startsWith('fvi: stdin:')) {
+  } else if (!result.stderr.startsWith('stdin:')) {
     throw new Error(`fvi failed without a syntax error line:\n${result.stderr}`);
   }
 

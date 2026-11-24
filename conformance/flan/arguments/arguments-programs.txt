@@ -20,7 +20,7 @@ $ fvi --write-format=compact --load-from=keys.flan < input.fval
 $ fvi --read-format=fval1:whole-file < keys.flan
 --
 stderr:
-fvi: stdin:1:11: Unexpected token `[` after the value.
+stdin:1:11: Unexpected token `[` after the value.
 --
 exit 1
 
@@ -51,7 +51,7 @@ it["items"]."op []"(it["n"]
 $ fvi --load-from=broken.flan < input.fval
 --
 stderr:
-fvi: broken.flan:2:3: Unexpected token `it`; expected `,` or `)`.
+broken.flan:2:3: Unexpected token `it`; expected `,` or `)`.
 Try `fvi --help`.
 --
 exit 2

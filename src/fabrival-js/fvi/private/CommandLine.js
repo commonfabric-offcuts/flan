@@ -1,6 +1,6 @@
 import {
   AnsiRenderer, FabricString, FabrivalArgumentError, FabrivalError,
-  FabrivalRuntimeError, Fval1Parser
+  FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -115,7 +115,9 @@ evaluated; 2 for a usage error.`;
       try {
         return parser.parseOne(arg, `argument #${i + 1}`);
       } catch (e) {
-        if (e instanceof FabrivalError) {
+        if (e instanceof FabrivalSyntaxError) {
+          return CommandLine.locatedError(io, e.message);
+        } else if (e instanceof FabrivalError) {
           return CommandLine.usageError(io, e.message);
         }
         throw e;
@@ -401,6 +403,22 @@ evaluated; 2 for a usage error.`;
       appendOutput: appendTo !== null,
       tty:          tty ?? TtyOptions.DEFAULT
     });
+  }
+
+  /**
+   * Reports an error which has a position to cite (a syntax error in the
+   * program, or in an argument's value) as `usageError()` reports one in the
+   * command line, with the same status, but without `fvi:` before it: the
+   * message begins with its location instead.
+   *
+   * @param {object} io The I/O environment.
+   * @param {string} message The message, its location first.
+   * @returns {never} Never returns.
+   * @throws {Exit} Always, with status 2.
+   */
+  static locatedError(io, message) {
+    io.write(2, `${message}\nTry \`fvi --help\`.\n`);
+    throw new Exit(2);
   }
 
   /**

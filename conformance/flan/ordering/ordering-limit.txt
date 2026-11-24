@@ -25,7 +25,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-fvi: arrays.flan:8:3: Cannot compare the values: nesting too deep: more than 512 levels.
+arrays.flan:8:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -47,7 +47,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-fvi: records.flan:8:3: Cannot compare the values: nesting too deep: more than 512 levels.
+records.flan:8:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -69,7 +69,7 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 "before"
 --
 stderr:
-fvi: instances.flan:8:3: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:8:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -89,7 +89,7 @@ ge(deep, deeper)
 $ fvi --no-read --write-format=compact --load-from=ge.flan
 --
 stderr:
-fvi: ge.flan:5:3: Cannot compare the values: nesting too deep: more than 512 levels.
+ge.flan:5:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -104,7 +104,7 @@ deep."op :<=>:"(deeper)
 $ fvi --no-read --write-format=compact --load-from=method.flan
 --
 stderr:
-fvi: method.flan:5:5: Cannot compare the values: nesting too deep: more than 512 levels.
+method.flan:5:5: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -119,7 +119,7 @@ lt([0, deep], [0, deeper])
 $ fvi --no-read --write-format=compact --load-from=inside.flan
 --
 stderr:
-fvi: inside.flan:5:3: Cannot compare the values: nesting too deep: more than 512 levels.
+inside.flan:5:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -140,6 +140,6 @@ $ fvi --no-read --write-format=compact --load-from=trinary.flan
 [@"<",@">",@"=="]
 --
 stderr:
-fvi: trinary.flan:6:4: Cannot compare the values: nesting too deep: more than 512 levels.
+trinary.flan:6:4: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1

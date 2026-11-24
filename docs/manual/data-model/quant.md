@@ -49,7 +49,7 @@ $ fvi --write-format=fvj1 <<<'[#quant[epochNsec: 1700000000000000000], #quant[du
 fvj1:[{"/EpochNsec@1":"F5ec_jYqAAA"},{"/DurationDay@1":"_w"}]
 
 $ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.]'
-fvi: stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
+stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
 ```
 
 Two `quant`s are [equal](README.md#equality) when their units are equal and
@@ -127,10 +127,10 @@ data model and for implementation-specific use.
 
 ```
 $ fvi <<<'#quant(1)'
-fvi: stdin:1:7: Unexpected token `(`; expected `[`.
+stdin:1:7: Unexpected token `(`; expected `[`.
 
 $ fvi <<<'#quant["a b": 1]'
-fvi: stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
+stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 ```
 
 ## Canonical output syntax
@@ -180,7 +180,7 @@ $ fvi --no-read --write-format=debug '#quant["abc def": -5]'
 #quant["abc def": -5]
 
 $ fvi --no-read '#quant[si.meter@1: (1)]'
-fvi: program:1:20: Unexpected token `(`; expected a number.
+program:1:20: Unexpected token `(`; expected a number.
 Try `fvi --help`.
 ```
 

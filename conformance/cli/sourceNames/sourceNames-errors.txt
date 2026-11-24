@@ -13,27 +13,27 @@ one.fval:
 $ fvi --read-from=bad.fval
 --
 stderr:
-fvi: bad.fval:2:1: Expected `,` or `]`.
+bad.fval:2:1: Expected `,` or `]`.
 --
 exit 1
 
 $ fvi --read-from=one.fval 'it[0]'
 --
 stderr:
-fvi: one.fval: program:1:3: Cannot index a value of type `int`.
+one.fval: program:1:3: Cannot index a value of type `int`.
 --
 exit 1
 
 $ fvi --read-value='[1'
 --
 stderr:
-fvi: --read-value #1:1:3: Expected `,` or `]`.
+--read-value #1:1:3: Expected `,` or `]`.
 --
 exit 1
 
 $ fvi --read-value=1 --read-value=2 'it[0]'
 --
 stderr:
-fvi: --read-value #1: program:1:3: Cannot index a value of type `int`.
+--read-value #1: program:1:3: Cannot index a value of type `int`.
 --
 exit 1

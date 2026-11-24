@@ -64,125 +64,125 @@ $ fvi --no-read --write-format=compact '(stdout.printStr("")); ((stdout.printStr
 $ fvi --no-read 'stdout.printStr("").type'
 --
 stderr:
-fvi: program:1:20: Cannot use an expression which produces no value as the receiver of a getter call.
+program:1:20: Cannot use an expression which produces no value as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("").hash(@flan)'
 --
 stderr:
-fvi: program:1:20: Cannot use an expression which produces no value as the receiver of a method call.
+program:1:20: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("")[0]'
 --
 stderr:
-fvi: program:1:20: Cannot use an expression which produces no value as the receiver of a bracket form.
+program:1:20: Cannot use an expression which produces no value as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("")()'
 --
 stderr:
-fvi: program:1:20: Cannot use an expression which produces no value as the receiver of a call.
+program:1:20: Cannot use an expression which produces no value as the receiver of a call.
 --
 exit 1
 
 $ fvi --no-read '(stdout.printStr("")).type'
 --
 stderr:
-fvi: program:1:22: Cannot use an expression which produces no value as the receiver of a getter call.
+program:1:22: Cannot use an expression which produces no value as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read '[1].hash(stdout.printStr(""))'
 --
 stderr:
-fvi: program:1:10: Cannot use an expression which produces no value as a method argument.
+program:1:10: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota(stdout.printStr(""))'
 --
 stderr:
-fvi: program:1:6: Cannot use an expression which produces no value as a call argument.
+program:1:6: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read '[1][stdout.printStr("")]'
 --
 stderr:
-fvi: program:1:5: Cannot use an expression which produces no value as a bracket key.
+program:1:5: Cannot use an expression which produces no value as a bracket key.
 --
 exit 1
 
 $ fvi --no-read '[1, stdout.printStr("")]'
 --
 stderr:
-fvi: program:1:5: Cannot use an expression which produces no value as an array element.
+program:1:5: Cannot use an expression which produces no value as an array element.
 --
 exit 1
 
 $ fvi --no-read '[void * (stdout.printStr(""))]'
 --
 stderr:
-fvi: program:1:9: Cannot use an expression which produces no value as a hole count.
+program:1:9: Cannot use an expression which produces no value as a hole count.
 --
 exit 1
 
 $ fvi --no-read '[...stdout.printStr("")]'
 --
 stderr:
-fvi: program:1:2: Cannot use an expression which produces no value as the operand of an array spread.
+program:1:2: Cannot use an expression which produces no value as the operand of an array spread.
 --
 exit 1
 
 $ fvi --no-read '{ a: stdout.printStr("") }'
 --
 stderr:
-fvi: program:1:6: Cannot use an expression which produces no value as a record value.
+program:1:6: Cannot use an expression which produces no value as a record value.
 --
 exit 1
 
 $ fvi --no-read '{ (stdout.printStr("")): 1 }'
 --
 stderr:
-fvi: program:1:3: Cannot use an expression which produces no value as a record key.
+program:1:3: Cannot use an expression which produces no value as a record key.
 --
 exit 1
 
 $ fvi --no-read '{ ...stdout.printStr("") }'
 --
 stderr:
-fvi: program:1:3: Cannot use an expression which produces no value as the operand of a record spread.
+program:1:3: Cannot use an expression which produces no value as the operand of a record spread.
 --
 exit 1
 
 $ fvi --no-read '#T@1(stdout.printStr(""))'
 --
 stderr:
-fvi: program:1:5: Cannot use an expression which produces no value as an instance payload.
+program:1:5: Cannot use an expression which produces no value as an instance payload.
 --
 exit 1
 
 $ fvi --no-read '#(stdout.printStr(""))(1)'
 --
 stderr:
-fvi: program:1:2: Cannot use an expression which produces no value as an instance tag.
+program:1:2: Cannot use an expression which produces no value as an instance tag.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(...stdout.printStr(""))'
 --
 stderr:
-fvi: program:1:19: Cannot use an expression which produces no value as the operand of an argument spread.
+program:1:19: Cannot use an expression which produces no value as the operand of an argument spread.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr(stdout.printStr(""))'
 --
 stderr:
-fvi: program:1:17: Cannot use an expression which produces no value as a method argument.
+program:1:17: Cannot use an expression which produces no value as a method argument.
 --
 exit 1

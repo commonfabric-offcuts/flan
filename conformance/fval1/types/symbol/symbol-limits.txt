@@ -67,7 +67,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid symbol: `@a.a.a.a.a.a.a.a.a.a.a`.
+stdin:1:2: Invalid symbol: `@a.a.a.a.a.a.a.a.a.a.a`.
 --
 exit 1
 
@@ -78,7 +78,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid symbol version: `@a@12345678901`.
+stdin:1:2: Invalid symbol version: `@a@12345678901`.
 --
 exit 1
 
@@ -96,6 +96,6 @@ reject-3.txt: values
 $ fvi --read-format=fval1:whole-file < reject-3.txt
 --
 stderr:
-fvi: stdin:1:2: Invalid symbol: `@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+stdin:1:2: Invalid symbol: `@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
 --
 exit 1

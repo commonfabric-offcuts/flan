@@ -14,7 +14,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:5: Odd number of hex digits: `1`.
+stdin:1:5: Odd number of hex digits: `1`.
 --
 exit 1
 
@@ -25,7 +25,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:5: Odd number of hex digits: `123`.
+stdin:1:5: Odd number of hex digits: `123`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:6: Odd number of hex digits: `123`.
+stdin:1:6: Odd number of hex digits: `123`.
 --
 exit 1
 
@@ -47,7 +47,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:5: Invalid hex digits: `gg`.
+stdin:1:5: Invalid hex digits: `gg`.
 --
 exit 1
 
@@ -58,7 +58,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:5: Invalid hex digits: `12_34`.
+stdin:1:5: Invalid hex digits: `12_34`.
 --
 exit 1
 
@@ -69,7 +69,7 @@ reject-6.fval:
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-fvi: stdin:1:5: Invalid hex digits: `0x01`.
+stdin:1:5: Invalid hex digits: `0x01`.
 --
 exit 1
 
@@ -80,7 +80,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `,`; expected hex digits or `]`.
+stdin:1:7: Unexpected token `,`; expected hex digits or `]`.
 --
 exit 1
 
@@ -91,7 +91,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `#`; expected hex digits or `]`.
+stdin:1:8: Unexpected token `#`; expected hex digits or `]`.
 --
 exit 1
 
@@ -102,7 +102,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `"x"`; expected hex digits or `]`.
+stdin:1:8: Unexpected token `"x"`; expected hex digits or `]`.
 --
 exit 1
 
@@ -113,7 +113,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:7: Expected hex digits or `]`.
+stdin:1:7: Expected hex digits or `]`.
 --
 exit 1
 
@@ -124,7 +124,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:5: Expected hex digits, a tag, or `]`.
+stdin:1:5: Expected hex digits, a tag, or `]`.
 --
 exit 1
 
@@ -140,7 +140,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:10: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+stdin:1:10: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
@@ -151,7 +151,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:10: Invalid base64 payload: Invalid base64url length.
+stdin:1:10: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
@@ -162,7 +162,7 @@ reject-14.fval:
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:1:10: Invalid base64 payload: Invalid base64url length.
+stdin:1:10: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
@@ -173,7 +173,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:10: Invalid base64 payload: Padding is not allowed.
+stdin:1:10: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
@@ -184,7 +184,7 @@ reject-16.fval:
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:1:10: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+stdin:1:10: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
@@ -195,7 +195,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:10: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.
+stdin:1:10: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
@@ -206,7 +206,7 @@ reject-18.fval:
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:11: Unexpected token `,`; expected base64 digits or `]`.
+stdin:1:11: Unexpected token `,`; expected base64 digits or `]`.
 --
 exit 1
 
@@ -222,7 +222,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0X`.
+stdin:1:2: Invalid tag: `0X`.
 --
 exit 1
 
@@ -233,7 +233,7 @@ reject-20.fval:
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0b64`.
+stdin:1:2: Invalid tag: `0b64`.
 --
 exit 1
 
@@ -244,7 +244,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0q`.
+stdin:1:2: Invalid tag: `0q`.
 --
 exit 1
 
@@ -255,7 +255,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0`.
+stdin:1:2: Invalid tag: `0`.
 --
 exit 1
 
@@ -266,7 +266,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0b`.
+stdin:1:2: Invalid tag: `0b`.
 --
 exit 1
 
@@ -277,7 +277,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0x01`.
+stdin:1:2: Invalid tag: `0x01`.
 --
 exit 1
 
@@ -288,7 +288,7 @@ reject-25.fval:
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0xAQ`.
+stdin:1:2: Invalid tag: `0xAQ`.
 --
 exit 1
 
@@ -299,7 +299,7 @@ reject-26.fval:
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `16`.
+stdin:1:2: Invalid tag: `16`.
 --
 exit 1
 
@@ -315,7 +315,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-fvi: stdin:1:2: Expected a tag.
+stdin:1:2: Expected a tag.
 --
 exit 1
 
@@ -326,7 +326,7 @@ reject-28.fval:
 $ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `(`; expected `[`.
+stdin:1:4: Unexpected token `(`; expected `[`.
 --
 exit 1
 
@@ -337,7 +337,7 @@ reject-29.fval:
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `{`; expected `[`.
+stdin:1:4: Unexpected token `{`; expected `[`.
 --
 exit 1
 
@@ -348,7 +348,7 @@ reject-30.fval:
 $ fvi --read-format=fval1:whole-file < reject-30.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `01`; expected `[`.
+stdin:1:5: Unexpected token `01`; expected `[`.
 --
 exit 1
 
@@ -359,7 +359,7 @@ reject-31.fval:
 $ fvi --read-format=fval1:whole-file < reject-31.fval
 --
 stderr:
-fvi: stdin:1:4: Expected `[`.
+stdin:1:4: Expected `[`.
 --
 exit 1
 
@@ -376,7 +376,7 @@ reject-32.fval:
 $ fvi --read-format=fval1:whole-file < reject-32.fval
 --
 stderr:
-fvi: stdin:1:5: Invalid tag: `01`.
+stdin:1:5: Invalid tag: `01`.
 --
 exit 1
 
@@ -387,7 +387,7 @@ reject-33.fval:
 $ fvi --read-format=fval1:whole-file < reject-33.fval
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `:`; expected hex digits or `]`.
+stdin:1:10: Unexpected token `:`; expected hex digits or `]`.
 --
 exit 1
 
@@ -398,7 +398,7 @@ reject-34.fval:
 $ fvi --read-format=fval1:whole-file < reject-34.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `:`; expected hex digits, a tag, or `]`.
+stdin:1:5: Unexpected token `:`; expected hex digits, a tag, or `]`.
 --
 exit 1
 
@@ -409,7 +409,7 @@ reject-35.fval:
 $ fvi --read-format=fval1:whole-file < reject-35.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `a.b`; expected hex digits or `]`.
+stdin:1:5: Unexpected token `a.b`; expected hex digits or `]`.
 --
 exit 1
 
@@ -420,7 +420,7 @@ reject-36.fval:
 $ fvi --read-format=fval1:whole-file < reject-36.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `a@1`; expected base64 digits or `]`.
+stdin:1:9: Unexpected token `a@1`; expected base64 digits or `]`.
 --
 exit 1
 
@@ -431,7 +431,7 @@ reject-37.fval:
 $ fvi --read-format=fval1:whole-file < reject-37.fval
 --
 stderr:
-fvi: stdin:1:5: Invalid hex digits: `fid1`.
+stdin:1:5: Invalid hex digits: `fid1`.
 --
 exit 1
 
@@ -448,7 +448,7 @@ reject-38.fval:
 $ fvi --read-format=fval1:whole-file < reject-38.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `Base64` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `Base64` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -459,7 +459,7 @@ reject-39.fval:
 $ fvi --read-format=fval1:whole-file < reject-39.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `(`; expected `[`.
+stdin:1:8: Unexpected token `(`; expected `[`.
 --
 exit 1
 
@@ -470,7 +470,7 @@ reject-40.fval:
 $ fvi --read-format=fval1:whole-file < reject-40.fval
 --
 stderr:
-fvi: stdin:1:8: Expected `[`.
+stdin:1:8: Expected `[`.
 --
 exit 1
 
@@ -481,7 +481,7 @@ reject-41.fval:
 $ fvi --read-format=fval1:whole-file < reject-41.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `base64s` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `base64s` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -492,6 +492,6 @@ reject-42.fval:
 $ fvi --read-format=fval1:whole-file < reject-42.fval
 --
 stderr:
-fvi: stdin:1:2: Expected a tag.
+stdin:1:2: Expected a tag.
 --
 exit 1

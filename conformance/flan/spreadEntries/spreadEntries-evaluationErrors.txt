@@ -16,98 +16,98 @@ values.fval:
 $ fvi '[...it["s"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `string`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `string`.
 --
 exit 1
 
 $ fvi '[...it["r"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `record`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `record`.
 --
 exit 1
 
 $ fvi '[...it["b"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `blob`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `blob`.
 --
 exit 1
 
 $ fvi '[...it["i"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `instance`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `instance`.
 --
 exit 1
 
 $ fvi '[...it["n"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `null`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `null`.
 --
 exit 1
 
 $ fvi '[...it["u"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `undefined`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `undefined`.
 --
 exit 1
 
 $ fvi '[...it["x"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `int`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi '[...it["y"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:2: Array spread must be a value of type `array`; got `symbol`.
+stdin: program:1:2: Array spread must be a value of type `array`; got `symbol`.
 --
 exit 1
 
 $ fvi '{ ...it["a"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `array`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `array`.
 --
 exit 1
 
 $ fvi '{ ...it["j"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `instance`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `instance`.
 --
 exit 1
 
 $ fvi '{ ...it["s"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `string`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `string`.
 --
 exit 1
 
 $ fvi '{ ...it["n"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `null`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `null`.
 --
 exit 1
 
 $ fvi '{ ...it["u"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `undefined`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `undefined`.
 --
 exit 1
 
 $ fvi '{ ...it["f"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `float`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `float`.
 --
 exit 1
 
@@ -119,21 +119,21 @@ exit 1
 $ fvi --no-read '[...{}]; [...[]]'
 --
 stderr:
-fvi: program:1:2: Array spread must be a value of type `array`; got `record`.
+program:1:2: Array spread must be a value of type `array`; got `record`.
 --
 exit 1
 
 $ fvi --no-read '{ ...[] }'
 --
 stderr:
-fvi: program:1:3: Record spread must be a value of type `record`; got `array`.
+program:1:3: Record spread must be a value of type `record`; got `array`.
 --
 exit 1
 
 $ fvi --no-read '[....5]'
 --
 stderr:
-fvi: program:1:2: Array spread must be a value of type `array`; got `float`.
+program:1:2: Array spread must be a value of type `array`; got `float`.
 --
 exit 1
 
@@ -146,49 +146,49 @@ exit 1
 $ fvi '[...it["q"]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:7: No such key: `q`.
+stdin: program:1:7: No such key: `q`.
 --
 exit 1
 
 $ fvi '[...it["a"][1]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:12: Index 1 out of range (length 1).
+stdin: program:1:12: Index 1 out of range (length 1).
 --
 exit 1
 
 $ fvi '{ ...it["r"].x }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:13: Cannot get `.x` of a value of type `record`.
+stdin: program:1:13: Cannot get `.x` of a value of type `record`.
 --
 exit 1
 
 $ fvi '[...[(it["q"])]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:9: No such key: `q`.
+stdin: program:1:9: No such key: `q`.
 --
 exit 1
 
 $ fvi '{ a: (it["q"]), ...it["a"] }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:9: No such key: `q`.
+stdin: program:1:9: No such key: `q`.
 --
 exit 1
 
 $ fvi '{ ...it["a"], a: (it["q"]) }' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Record spread must be a value of type `record`; got `array`.
+stdin: program:1:3: Record spread must be a value of type `record`; got `array`.
 --
 exit 1
 
 $ fvi '[[...it["r"]]]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:3: Array spread must be a value of type `array`; got `record`.
+stdin: program:1:3: Array spread must be a value of type `array`; got `record`.
 --
 exit 1
 
@@ -208,28 +208,28 @@ most.fval:
 $ fvi '[...it, ...it]' < half.fval
 --
 stderr:
-fvi: stdin: program:1:1: Array too long: more than 4294967295 elements.
+stdin: program:1:1: Array too long: more than 4294967295 elements.
 --
 exit 1
 
 $ fvi '[...it, 1]' < most.fval
 --
 stderr:
-fvi: stdin: program:1:1: Array too long: more than 4294967295 elements.
+stdin: program:1:1: Array too long: more than 4294967295 elements.
 --
 exit 1
 
 $ fvi '[1, ...it]' < most.fval
 --
 stderr:
-fvi: stdin: program:1:1: Array too long: more than 4294967295 elements.
+stdin: program:1:1: Array too long: more than 4294967295 elements.
 --
 exit 1
 
 $ fvi '[...it, void * (1)]' < most.fval
 --
 stderr:
-fvi: stdin: program:1:1: Array too long: more than 4294967295 elements.
+stdin: program:1:1: Array too long: more than 4294967295 elements.
 --
 exit 1
 

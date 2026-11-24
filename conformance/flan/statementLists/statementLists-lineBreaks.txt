@@ -58,7 +58,7 @@ it.hash
 $ fvi --load-from=noCall.flan < value.fval
 --
 stderr:
-fvi: stdin: noCall.flan:1:3: Cannot get `.hash` of a value of type `record`.
+stdin: noCall.flan:1:3: Cannot get `.hash` of a value of type `record`.
 --
 exit 1
 

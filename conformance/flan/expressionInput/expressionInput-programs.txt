@@ -20,7 +20,7 @@ $ fvi --write-format=compact --load-from=text-1.flan < value.fval
 $ fvi --read-format=fval1:whole-file < text-1.flan
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `it`.
+stdin:1:1: Unexpected word: `it`.
 --
 exit 1
 
@@ -35,7 +35,7 @@ $ fvi --load-from=text-2.flan < value.fval
 $ fvi --read-format=fval1:whole-file < text-2.flan
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `it`.
+stdin:1:1: Unexpected word: `it`.
 --
 exit 1
 
@@ -50,7 +50,7 @@ $ fvi --no-read --load-from=text-3.flan
 $ fvi --read-format=fval1:whole-file < text-3.flan
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `.` after the value.
+stdin:1:7: Unexpected token `.` after the value.
 --
 exit 1
 
@@ -65,7 +65,7 @@ $ fvi --no-read --load-from=text-4.flan
 $ fvi --read-format=fval1:whole-file < text-4.flan
 --
 stderr:
-fvi: stdin:1:1: Unexpected token `(`; expected a value.
+stdin:1:1: Unexpected token `(`; expected a value.
 --
 exit 1
 
@@ -81,7 +81,7 @@ $ fvi --no-read --load-from=text-5.flan
 $ fvi --read-format=fval1:whole-file < text-5.flan
 --
 stderr:
-fvi: stdin:1:2: Unexpected token `;` after the value.
+stdin:1:2: Unexpected token `;` after the value.
 --
 exit 1
 
@@ -91,6 +91,6 @@ exit 1
 $ fvi --read-value='value["a"]'
 --
 stderr:
-fvi: --read-value #1:1:1: Unexpected word: `value`.
+--read-value #1:1:1: Unexpected word: `value`.
 --
 exit 1

@@ -60,7 +60,7 @@ $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
 $ fvi --no-read --write-format=compact '#core.Globals { args: ["x"], argv: ["fvi"], env: {} }'
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
@@ -71,7 +71,7 @@ $ fvi --no-read --write-format=debug:compact '#core.Globals { args: ["x"], argv:
 $ fvi --no-read --write-format=fvj1 '#core.Globals { args: [], argv: [], env: {} }'
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVJ1.
+Cannot write the instance tag `core.Globals` as FVJ1.
 --
 exit 1
 
@@ -150,7 +150,7 @@ $ fvi --no-read --arg-format=fvj1 --write-format=compact 'globals.args' 'fvj1:{"
 $ fvi --arg-format=fval1 'globals.args' 1 x < value.fval
 --
 stderr:
-fvi: argument #2:1:1: Unexpected word: `x`.
+argument #2:1:1: Unexpected word: `x`.
 Try `fvi --help`.
 --
 exit 2
@@ -158,7 +158,7 @@ exit 2
 $ fvi --no-read --arg-format=json 'globals.args' '[1,]'
 --
 stderr:
-fvi: argument #1:1:4: Unexpected token `]`; expected a value.
+argument #1:1:4: Unexpected token `]`; expected a value.
 Try `fvi --help`.
 --
 exit 2
@@ -206,7 +206,7 @@ $ fvi --no-read '1; globals'
 1
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
@@ -230,7 +230,7 @@ $ fvi --no-read --write-format=json '1.; globals'
 1
 --
 stderr:
-fvi: Cannot write a value of type `instance` as JSON.
+Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
@@ -239,7 +239,7 @@ $ fvi --no-read --write-format=jsonc:prefixed '1.; globals'
 1
 --
 stderr:
-fvi: Cannot write a value of type `instance` as JSON.
+Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
@@ -247,14 +247,14 @@ $ fvi --no-read --write-format=fvj1 '1; globals'
 fvj1:{"/BigInt@1":"AQ"}
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVJ1.
+Cannot write the instance tag `core.Globals` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read '[globals]'
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 

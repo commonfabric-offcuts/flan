@@ -137,7 +137,7 @@ $ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'
 }
 
 $ fvi --write-format=json <<<'{ a: 1 }'
-fvi: stdin: Cannot write a value of type `int` as JSON.
+stdin: Cannot write a value of type `int` as JSON.
 ```
 
 Everything JSON can carry round-trips: a value written as JSON and read back

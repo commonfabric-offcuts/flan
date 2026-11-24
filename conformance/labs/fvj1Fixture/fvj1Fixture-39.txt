@@ -17,14 +17,14 @@ $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
 $ fvi --read-format=fvj1 'it[0]' < value.fvj1
 --
 stderr:
-fvi: stdin: program:1:3: Cannot get index 0: it is a hole.
+stdin: program:1:3: Cannot get index 0: it is a hole.
 --
 exit 1
 
 $ fvi --read-format=fvj1 'it[2]' < value.fvj1
 --
 stderr:
-fvi: stdin: program:1:3: Cannot get index 2: it is a hole.
+stdin: program:1:3: Cannot get index 2: it is a hole.
 --
 exit 1
 

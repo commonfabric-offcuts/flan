@@ -68,6 +68,6 @@ fval1:
 $ fvi --read-format=fval1:whole-file < bare.fval
 --
 stderr:
-fvi: stdin:1:7: Expected a value; found none.
+stdin:1:7: Expected a value; found none.
 --
 exit 1

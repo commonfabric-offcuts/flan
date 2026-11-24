@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq
 $ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
 same(1, 1.); eq(1, 1.)'
 false
-fvi: program:2:16: Cannot compare values of different types: `int`, `float`.
+program:2:16: Cannot compare values of different types: `int`, `float`.
 ```
 
 ## The inter-type equality functions
@@ -266,7 +266,7 @@ $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); "b"."op :<=>:"("a"); 
 @"<"
 
 $ fvi --no-read '(1)."op :<=>:"(2.)'
-fvi: program:1:4: Cannot compare values of different types: `int`, `float`.
+program:1:4: Cannot compare values of different types: `int`, `float`.
 ```
 
 `op :==:` and `op :<=>:` are the only methods of the inter-type functions:
@@ -276,7 +276,7 @@ methods are `op :==:` and `op :<=>:`, and `op ==` and `op <=>`.
 
 ```
 $ fvi --no-read '(1)."op :<:"(2)'
-fvi: program:1:4: Cannot call `."op :<:"()` on a value of type `int`.
+program:1:4: Cannot call `."op :<:"()` on a value of type `int`.
 ```
 
 ## The intra-type functions
@@ -366,10 +366,10 @@ its own `iota`.
 
 ```
 $ fvi --no-read '#ident("op !=")("abc", @abc)'
-fvi: program:1:16: Cannot compare values of different types: `string`, `symbol`.
+program:1:16: Cannot compare values of different types: `string`, `symbol`.
 
 $ fvi --no-read '#ident("op <")(1, 1.)'
-fvi: program:1:15: Cannot compare values of different types: `int`, `float`.
+program:1:15: Cannot compare values of different types: `int`, `float`.
 ```
 
 Two values of one type, type by type:
@@ -414,19 +414,19 @@ part which already differs included.
 
 ```
 $ fvi --no-read '[1, 2] == [1, 2, 3]'
-fvi: program:1:8: Cannot compare arrays of different lengths: 2, 3.
+program:1:8: Cannot compare arrays of different lengths: 2, 3.
 
 $ fvi --no-read '{ a: 1, c: 2 } == { a: 1, b: 2, c: 3 }'
-fvi: program:1:16: Cannot compare records of different keys: only one has `b`.
+program:1:16: Cannot compare records of different keys: only one has `b`.
 
 $ fvi --no-read '[1, "x"] == [2, 5]'
-fvi: program:1:10: Cannot compare values of different types: `string`, `int`.
+program:1:10: Cannot compare values of different types: `string`, `int`.
 
 $ fvi --no-read '#ident("op ==")(#quant[m: 1.], #quant[s: 1.])'
-fvi: program:1:16: Cannot compare quants of different units: `m`, `s`.
+program:1:16: Cannot compare quants of different units: `m`, `s`.
 
 $ fvi --no-read 'stdout == iota'
-fvi: program:1:8: Cannot compare objects of different classes: `stream`, `function`.
+program:1:8: Cannot compare objects of different classes: `stream`, `function`.
 ```
 
 Two values of one shape are equal if every pair of their corresponding parts
@@ -499,33 +499,33 @@ false
 @unordered
 
 $ fvi --no-read '"a"."op =="(1)'
-fvi: program:1:4: Cannot compare values of different types: `string`, `int`.
+program:1:4: Cannot compare values of different types: `string`, `int`.
 
 $ fvi --no-read '[1]."op <=>"([2, 3])'
-fvi: program:1:4: Cannot compare arrays of different lengths: 1, 2.
+program:1:4: Cannot compare arrays of different lengths: 1, 2.
 ```
 
 `op !=`, `op <`, `op <=`, `op >`, and `op >=` are functions and not methods.
 
 ```
 $ fvi --no-read '(1)."op !="(2)'
-fvi: program:1:4: Cannot call `."op !="()` on a value of type `int`.
+program:1:4: Cannot call `."op !="()` on a value of type `int`.
 
 $ fvi --no-read '(1)."op <"(2)'
-fvi: program:1:4: Cannot call `."op <"()` on a value of type `int`.
+program:1:4: Cannot call `."op <"()` on a value of type `int`.
 ```
 
 ## Errors
 
 ```
 $ fvi --no-read '1 :!=: iota().name'
-fvi: program:1:8: Cannot use an expression which produces no value as a call argument.
+program:1:8: Cannot use an expression which produces no value as a call argument.
 
 $ fvi --no-read '#ident("op :==:")(1)'
-fvi: program:1:18: Function `op :==:` takes 2 arguments; got 1.
+program:1:18: Function `op :==:` takes 2 arguments; got 1.
 
 $ fvi --no-read '#ident("op :!=:")(1, iota().name)'
-fvi: program:1:22: Cannot use an expression which produces no value as a call argument.
+program:1:22: Cannot use an expression which produces no value as a call argument.
 ```
 
 The intra-type functions report the argument count and an argument which
@@ -533,7 +533,7 @@ produces no value the same way:
 
 ```
 $ fvi --no-read '#ident("op ==")(1)'
-fvi: program:1:16: Function `op ==` takes 2 arguments; got 1.
+program:1:16: Function `op ==` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and

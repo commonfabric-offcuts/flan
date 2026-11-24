@@ -12,7 +12,7 @@ null
 $ fvi '[()]' < null.fval
 --
 stderr:
-fvi: program:1:3: Unexpected token `)`; expected an expression.
+program:1:3: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -20,7 +20,7 @@ exit 2
 $ fvi '[(1; 2)]' < null.fval
 --
 stderr:
-fvi: program:1:4: Unexpected token `;`; expected `)`.
+program:1:4: Unexpected token `;`; expected `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -28,7 +28,7 @@ exit 2
 $ fvi '[(1]' < null.fval
 --
 stderr:
-fvi: program:1:4: Unexpected token `]`; expected `)`.
+program:1:4: Unexpected token `]`; expected `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -36,7 +36,7 @@ exit 2
 $ fvi '[(1) 2]' < null.fval
 --
 stderr:
-fvi: program:1:6: Unexpected token `2`; expected `,` or `]`.
+program:1:6: Unexpected token `2`; expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -44,7 +44,7 @@ exit 2
 $ fvi '[void * ()]' < null.fval
 --
 stderr:
-fvi: program:1:10: Unexpected token `)`; expected an expression.
+program:1:10: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -52,7 +52,7 @@ exit 2
 $ fvi '#0x [fid1: 01 (it)]' < null.fval
 --
 stderr:
-fvi: program:1:15: Unexpected token `(`; expected hex digits or `]`.
+program:1:15: Unexpected token `(`; expected hex digits or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -60,7 +60,7 @@ exit 2
 $ fvi '#base64 [fid1: (it)]' < null.fval
 --
 stderr:
-fvi: program:1:16: Unexpected token `(`; expected base64 digits or `]`.
+program:1:16: Unexpected token `(`; expected base64 digits or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -68,7 +68,7 @@ exit 2
 $ fvi '#base64 [(@fid1): AQ]' < null.fval
 --
 stderr:
-fvi: program:1:10: Unexpected token `(`; expected base64 digits, a tag, or `]`.
+program:1:10: Unexpected token `(`; expected base64 digits, a tag, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -76,7 +76,7 @@ exit 2
 $ fvi '#0x[(it):]' < null.fval
 --
 stderr:
-fvi: program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
+program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -84,7 +84,7 @@ exit 2
 $ fvi '#T@1()' < null.fval
 --
 stderr:
-fvi: program:1:6: Unexpected token `)`; expected an expression.
+program:1:6: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -92,7 +92,7 @@ exit 2
 $ fvi '{ a: 1, a: 2 }' < null.fval
 --
 stderr:
-fvi: program:1:9: Duplicate key: `a`.
+program:1:9: Duplicate key: `a`.
 Try `fvi --help`.
 --
 exit 2
@@ -100,7 +100,7 @@ exit 2
 $ fvi '[(it), { a: 1, a: 2 }]' < null.fval
 --
 stderr:
-fvi: program:1:16: Duplicate key: `a`.
+program:1:16: Duplicate key: `a`.
 Try `fvi --help`.
 --
 exit 2
@@ -113,7 +113,7 @@ exit 2
 $ fvi '{ (it): 1, a.b: 2 }' < null.fval
 --
 stderr:
-fvi: program:1:12: Invalid record key: `a.b`.
+program:1:12: Invalid record key: `a.b`.
 Try `fvi --help`.
 --
 exit 2
@@ -121,7 +121,7 @@ exit 2
 $ fvi '{ (it): 1, a .b@1: 2 }' < null.fval
 --
 stderr:
-fvi: program:1:14: Unexpected token `.`; expected `:`.
+program:1:14: Unexpected token `.`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
@@ -129,7 +129,7 @@ exit 2
 $ fvi '{ (it): 1, @sym: 2 }' < null.fval
 --
 stderr:
-fvi: program:1:12: Unexpected token `@sym`; expected a record key.
+program:1:12: Unexpected token `@sym`; expected a record key.
 Try `fvi --help`.
 --
 exit 2

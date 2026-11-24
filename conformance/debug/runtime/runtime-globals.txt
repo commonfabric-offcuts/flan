@@ -44,7 +44,7 @@ $ fvi --no-read '1; globals'
 1
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
@@ -52,6 +52,6 @@ $ fvi --no-read --write-format=compact \
   '#core.Globals { args: [], argv: [], env: {} }'
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1

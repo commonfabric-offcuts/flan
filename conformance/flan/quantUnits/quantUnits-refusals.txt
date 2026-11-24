@@ -13,7 +13,7 @@ quoted.flan:
 $ fvi --no-read --load-from=quoted.flan
 --
 stderr:
-fvi: Cannot write the quant unit `abc def` as FVAL1.
+Cannot write the quant unit `abc def` as FVAL1.
 --
 exit 1
 
@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=debug --load-from=quoted.flan
 $ fvi < quoted.flan
 --
 stderr:
-fvi: stdin:1:9: Cannot use the quant unit `"abc def"` in FVAL1: it is not a valid tag.
+stdin:1:9: Cannot use the quant unit `"abc def"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -39,7 +39,7 @@ empty.flan:
 $ fvi --no-read --load-from=empty.flan
 --
 stderr:
-fvi: Cannot write the quant unit `` as FVAL1.
+Cannot write the quant unit `` as FVAL1.
 --
 exit 1
 
@@ -54,7 +54,7 @@ prefixed.flan:
 $ fvi --no-read --load-from=prefixed.flan
 --
 stderr:
-fvi: Cannot write the quant unit `a.b` as FVAL1.
+Cannot write the quant unit `a.b` as FVAL1.
 --
 exit 1
 
@@ -65,6 +65,6 @@ $ fvi --no-read --write-format=debug:compact --load-from=prefixed.flan
 $ fvi < prefixed.flan
 --
 stderr:
-fvi: stdin:1:9: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
+stdin:1:9: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
 --
 exit 1

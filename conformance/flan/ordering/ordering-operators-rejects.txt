@@ -12,7 +12,7 @@
 $ fvi --no-read '1 :<: 2 :<: 3'
 --
 stderr:
-fvi: program:1:9: Cannot chain comparison operators.
+program:1:9: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -20,7 +20,7 @@ exit 2
 $ fvi --no-read '1 :<=: 2 :<=: 3'
 --
 stderr:
-fvi: program:1:10: Cannot chain comparison operators.
+program:1:10: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -28,7 +28,7 @@ exit 2
 $ fvi --no-read '1 :>: 2 :>=: 3'
 --
 stderr:
-fvi: program:1:9: Cannot chain comparison operators.
+program:1:9: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -36,7 +36,7 @@ exit 2
 $ fvi --no-read '1 :<=>: 2 :==: 3'
 --
 stderr:
-fvi: program:1:11: Cannot chain comparison operators.
+program:1:11: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -44,7 +44,7 @@ exit 2
 $ fvi --no-read '1 :==: 2 :<=>: 3'
 --
 stderr:
-fvi: program:1:10: Cannot chain comparison operators.
+program:1:10: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -52,7 +52,7 @@ exit 2
 $ fvi --no-read '1 :!=: 2 :<: 3'
 --
 stderr:
-fvi: program:1:10: Cannot chain comparison operators.
+program:1:10: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -60,7 +60,7 @@ exit 2
 $ fvi --no-read '1 :<=>: 2 :<=>: 3'
 --
 stderr:
-fvi: program:1:11: Cannot chain comparison operators.
+program:1:11: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -68,7 +68,7 @@ exit 2
 $ fvi --no-read '(1 :<: 2) :==: true :>: false'
 --
 stderr:
-fvi: program:1:21: Cannot chain comparison operators.
+program:1:21: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -76,7 +76,7 @@ exit 2
 $ fvi --no-read '[1 :<: 2 :>: 3]'
 --
 stderr:
-fvi: program:1:10: Cannot chain comparison operators.
+program:1:10: Cannot chain comparison operators.
 Try `fvi --help`.
 --
 exit 2
@@ -88,7 +88,7 @@ exit 2
 $ fvi --no-read '1 ?? 2 :<: 3'
 --
 stderr:
-fvi: program:1:8: Cannot mix `??` with `:<:` without parentheses.
+program:1:8: Cannot mix `??` with `:<:` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -96,7 +96,7 @@ exit 2
 $ fvi --no-read '1 :<=: 2 ?? 3'
 --
 stderr:
-fvi: program:1:10: Cannot mix `:<=:` with `??` without parentheses.
+program:1:10: Cannot mix `:<=:` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -104,7 +104,7 @@ exit 2
 $ fvi --no-read '1 ?? 2 :>: 3'
 --
 stderr:
-fvi: program:1:8: Cannot mix `??` with `:>:` without parentheses.
+program:1:8: Cannot mix `??` with `:>:` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -112,7 +112,7 @@ exit 2
 $ fvi --no-read '1 :>=: 2 ?? 3'
 --
 stderr:
-fvi: program:1:10: Cannot mix `:>=:` with `??` without parentheses.
+program:1:10: Cannot mix `:>=:` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -120,7 +120,7 @@ exit 2
 $ fvi --no-read '1 ?? 2 ?? 3 :<=>: 4'
 --
 stderr:
-fvi: program:1:13: Cannot mix `??` with `:<=>:` without parentheses.
+program:1:13: Cannot mix `??` with `:<=>:` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -128,7 +128,7 @@ exit 2
 $ fvi --no-read '[1 :<=>: 2 ?? 3]'
 --
 stderr:
-fvi: program:1:12: Cannot mix `:<=>:` with `??` without parentheses.
+program:1:12: Cannot mix `:<=>:` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -140,7 +140,7 @@ exit 2
 $ fvi --no-read '1 :<:'
 --
 stderr:
-fvi: program:1:6: Expected an expression.
+program:1:6: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -148,7 +148,7 @@ exit 2
 $ fvi --no-read ':<: 1'
 --
 stderr:
-fvi: program:1:1: Unexpected token `:<:`; expected an expression.
+program:1:1: Unexpected token `:<:`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -156,7 +156,7 @@ exit 2
 $ fvi --no-read ':<=>: 1'
 --
 stderr:
-fvi: program:1:1: Unexpected token `:<=>:`; expected an expression.
+program:1:1: Unexpected token `:<=>:`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -164,7 +164,7 @@ exit 2
 $ fvi --no-read '1 :>=: :>=: 2'
 --
 stderr:
-fvi: program:1:8: Unexpected token `:>=:`; expected an expression.
+program:1:8: Unexpected token `:>=:`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -172,7 +172,7 @@ exit 2
 $ fvi --no-read '[1 :>:]'
 --
 stderr:
-fvi: program:1:7: Unexpected token `]`; expected an expression.
+program:1:7: Unexpected token `]`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -180,7 +180,7 @@ exit 2
 $ fvi --no-read 'iota(1 :<=:)'
 --
 stderr:
-fvi: program:1:12: Unexpected token `)`; expected an expression.
+program:1:12: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -188,7 +188,7 @@ exit 2
 $ fvi --no-read '(1 :<=>: 2'
 --
 stderr:
-fvi: program:1:11: Expected `)`.
+program:1:11: Expected `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -196,7 +196,7 @@ exit 2
 $ fvi --no-read '1 :<: 2 3'
 --
 stderr:
-fvi: program:1:9: Unexpected token `3`; expected an expression operator or end of statement.
+program:1:9: Unexpected token `3`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -204,7 +204,7 @@ exit 2
 $ fvi --no-read 'void :<: 1'
 --
 stderr:
-fvi: program:1:1: Unexpected word: `void`.
+program:1:1: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -216,7 +216,7 @@ exit 2
 $ fvi --no-read '1 :<=> 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -224,7 +224,7 @@ exit 2
 $ fvi --no-read '1 :< 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -232,7 +232,7 @@ exit 2
 $ fvi --no-read '1 <: 2'
 --
 stderr:
-fvi: program:1:4: Unexpected token `:`; expected an expression.
+program:1:4: Unexpected token `:`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -240,7 +240,7 @@ exit 2
 $ fvi --no-read '1 : <: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -248,7 +248,7 @@ exit 2
 $ fvi --no-read '1 :< =: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -256,7 +256,7 @@ exit 2
 $ fvi --no-read '1 :=<: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -264,7 +264,7 @@ exit 2
 $ fvi --no-read '1 :=: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -272,7 +272,7 @@ exit 2
 $ fvi --no-read '1 :<>: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -280,7 +280,7 @@ exit 2
 $ fvi --no-read '1 :=>: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -288,7 +288,7 @@ exit 2
 $ fvi --no-read '1 :>>: 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -296,7 +296,7 @@ exit 2
 $ fvi --no-read '1 =< 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -309,7 +309,7 @@ exit 2
 $ fvi --no-read '{ a:<: 1 }'
 --
 stderr:
-fvi: program:1:4: Unexpected token `:<:`; expected `:`.
+program:1:4: Unexpected token `:<:`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
@@ -317,7 +317,7 @@ exit 2
 $ fvi --no-read '{ a:>:1 }'
 --
 stderr:
-fvi: program:1:4: Unexpected token `:>:`; expected `:`.
+program:1:4: Unexpected token `:>:`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
@@ -325,7 +325,7 @@ exit 2
 $ fvi --no-read '{ "a" :<=>: "b": 1 }'
 --
 stderr:
-fvi: program:1:7: Unexpected token `:<=>:`; expected `:`.
+program:1:7: Unexpected token `:<=>:`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
@@ -342,7 +342,7 @@ operatorLast.flan:
 $ fvi --no-read --load-from=operatorLast.flan
 --
 stderr:
-fvi: operatorLast.flan:1:6: Expected an expression.
+operatorLast.flan:1:6: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -355,7 +355,7 @@ operatorFirst.flan:
 $ fvi --no-read --load-from=operatorFirst.flan
 --
 stderr:
-fvi: operatorFirst.flan:2:1: Unexpected token `:<=>:`; expected an expression.
+operatorFirst.flan:2:1: Unexpected token `:<=>:`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -377,7 +377,7 @@ $ fvi --read-from=compare.fval
 1
 --
 stderr:
-fvi: compare.fval:1:3: Unexpected token `:`; expected a value.
+compare.fval:1:3: Unexpected token `:`; expected a value.
 --
 exit 1
 
@@ -385,34 +385,34 @@ $ fvi --read-from=compare.fval --read-format=json
 1.
 --
 stderr:
-fvi: compare.fval:1:3: Unexpected token `:`; expected a value.
+compare.fval:1:3: Unexpected token `:`; expected a value.
 --
 exit 1
 
 $ fvi --read-from=compare.fval --read-format=fvj1
 --
 stderr:
-fvi: compare.fval:1:1: Expected the `fvj1:` prefix.
+compare.fval:1:1: Expected the `fvj1:` prefix.
 --
 exit 1
 
 $ fvi --read-from=trinary.fval
 --
 stderr:
-fvi: trinary.fval:1:4: Unexpected token `:`; expected `,` or `]`.
+trinary.fval:1:4: Unexpected token `:`; expected `,` or `]`.
 --
 exit 1
 
 $ fvi --read-value='[1 :>=: 1]'
 --
 stderr:
-fvi: --read-value #1:1:4: Unexpected token `:`; expected `,` or `]`.
+--read-value #1:1:4: Unexpected token `:`; expected `,` or `]`.
 --
 exit 1
 
 $ fvi --read-value='{ a:<: 1 }'
 --
 stderr:
-fvi: --read-value #1:1:5: Unexpected character: `<`.
+--read-value #1:1:5: Unexpected character: `<`.
 --
 exit 1

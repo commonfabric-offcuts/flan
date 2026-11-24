@@ -39,7 +39,7 @@ const t = ~
 $ fvi --no-read '!'
 --
 stderr:
-fvi: program:1:2: Expected an expression.
+program:1:2: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -47,7 +47,7 @@ exit 2
 $ fvi --no-read '~'
 --
 stderr:
-fvi: program:1:2: Expected an expression.
+program:1:2: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -55,7 +55,7 @@ exit 2
 $ fvi --no-read '!!'
 --
 stderr:
-fvi: program:1:3: Expected an expression.
+program:1:3: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -63,7 +63,7 @@ exit 2
 $ fvi --no-read '!)'
 --
 stderr:
-fvi: program:1:2: Unmatched `)`.
+program:1:2: Unmatched `)`.
 Try `fvi --help`.
 --
 exit 2
@@ -71,7 +71,7 @@ exit 2
 $ fvi --no-read '(!)'
 --
 stderr:
-fvi: program:1:3: Unexpected token `)`; expected an expression.
+program:1:3: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -79,7 +79,7 @@ exit 2
 $ fvi --no-read '[!]'
 --
 stderr:
-fvi: program:1:3: Unexpected token `]`; expected an expression.
+program:1:3: Unexpected token `]`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -87,7 +87,7 @@ exit 2
 $ fvi --no-read '[1, ~]'
 --
 stderr:
-fvi: program:1:6: Unexpected token `]`; expected an expression.
+program:1:6: Unexpected token `]`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -95,7 +95,7 @@ exit 2
 $ fvi --no-read '{ a: ! }'
 --
 stderr:
-fvi: program:1:8: Unexpected token `}`; expected an expression.
+program:1:8: Unexpected token `}`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -103,7 +103,7 @@ exit 2
 $ fvi --no-read 'iota(!)'
 --
 stderr:
-fvi: program:1:7: Unexpected token `)`; expected an expression.
+program:1:7: Unexpected token `)`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -111,7 +111,7 @@ exit 2
 $ fvi --no-read '[1][~]'
 --
 stderr:
-fvi: program:1:6: Unexpected token `]`; expected an expression.
+program:1:6: Unexpected token `]`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -119,7 +119,7 @@ exit 2
 $ fvi --no-read '! ?? true'
 --
 stderr:
-fvi: program:1:3: Unexpected token `??`; expected an expression.
+program:1:3: Unexpected token `??`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -127,7 +127,7 @@ exit 2
 $ fvi --no-read '~ == 1'
 --
 stderr:
-fvi: program:1:3: Unexpected token `==`; expected an expression.
+program:1:3: Unexpected token `==`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -135,7 +135,7 @@ exit 2
 $ fvi --no-read '!; true'
 --
 stderr:
-fvi: program:1:2: Unexpected token `;`; expected an expression.
+program:1:2: Unexpected token `;`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -143,7 +143,7 @@ exit 2
 $ fvi --no-read 'const x = !'
 --
 stderr:
-fvi: program:1:12: Expected an expression.
+program:1:12: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -151,7 +151,7 @@ exit 2
 $ fvi --no-read '!void'
 --
 stderr:
-fvi: program:1:2: Unexpected word: `void`.
+program:1:2: Unexpected word: `void`.
 Try `fvi --help`.
 --
 exit 2
@@ -164,7 +164,7 @@ exit 2
 $ fvi --no-read 'true!'
 --
 stderr:
-fvi: program:1:5: Unexpected token `!`; expected an expression operator or end of statement.
+program:1:5: Unexpected token `!`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -172,7 +172,7 @@ exit 2
 $ fvi --no-read '1 ~'
 --
 stderr:
-fvi: program:1:3: Unexpected token `~`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `~`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -180,7 +180,7 @@ exit 2
 $ fvi --no-read 'true !true'
 --
 stderr:
-fvi: program:1:6: Unexpected token `!`; expected an expression operator or end of statement.
+program:1:6: Unexpected token `!`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -188,7 +188,7 @@ exit 2
 $ fvi --no-read '1 ~ 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `~`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `~`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -196,7 +196,7 @@ exit 2
 $ fvi --no-read '1 !~ 2'
 --
 stderr:
-fvi: program:1:3: Unexpected token `!`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `!`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -204,7 +204,7 @@ exit 2
 $ fvi --no-read 'true ! = false'
 --
 stderr:
-fvi: program:1:6: Unexpected token `!`; expected an expression operator or end of statement.
+program:1:6: Unexpected token `!`; expected an expression operator or end of statement.
 Try `fvi --help`.
 --
 exit 2
@@ -212,7 +212,7 @@ exit 2
 $ fvi --no-read '! = true'
 --
 stderr:
-fvi: program:1:3: Unexpected token `=`; expected an expression.
+program:1:3: Unexpected token `=`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -220,7 +220,7 @@ exit 2
 $ fvi --no-read '~= 1'
 --
 stderr:
-fvi: program:1:2: Unexpected token `=`; expected an expression.
+program:1:2: Unexpected token `=`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -228,7 +228,7 @@ exit 2
 $ fvi --no-read '!= true'
 --
 stderr:
-fvi: program:1:1: Unexpected token `!=`; expected an expression.
+program:1:1: Unexpected token `!=`; expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -236,7 +236,7 @@ exit 2
 $ fvi --no-read '[1 !]'
 --
 stderr:
-fvi: program:1:4: Unexpected token `!`; expected `,` or `]`.
+program:1:4: Unexpected token `!`; expected `,` or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -249,7 +249,7 @@ exit 2
 $ fvi --no-read '{ !true: 1 }'
 --
 stderr:
-fvi: program:1:3: Unexpected token `!`; expected a record key.
+program:1:3: Unexpected token `!`; expected a record key.
 Try `fvi --help`.
 --
 exit 2
@@ -257,7 +257,7 @@ exit 2
 $ fvi --no-read '#!T@1(1)'
 --
 stderr:
-fvi: program:1:2: Unexpected token `!`; expected a tag.
+program:1:2: Unexpected token `!`; expected a tag.
 Try `fvi --help`.
 --
 exit 2
@@ -270,7 +270,7 @@ exit 2
 $ fvi --no-read --load-from=lineEnd.flan
 --
 stderr:
-fvi: lineEnd.flan:2:2: Expected an expression.
+lineEnd.flan:2:2: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -278,7 +278,7 @@ exit 2
 $ fvi --no-read --load-from=lineEndTilde.flan
 --
 stderr:
-fvi: lineEndTilde.flan:1:2: Expected an expression.
+lineEndTilde.flan:1:2: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -286,7 +286,7 @@ exit 2
 $ fvi --no-read --load-from=lineEndComment.flan
 --
 stderr:
-fvi: lineEndComment.flan:1:15: Expected an expression.
+lineEndComment.flan:1:15: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -294,7 +294,7 @@ exit 2
 $ fvi --no-read --load-from=constLineEnd.flan
 --
 stderr:
-fvi: constLineEnd.flan:1:12: Expected an expression.
+constLineEnd.flan:1:12: Expected an expression.
 Try `fvi --help`.
 --
 exit 2
@@ -308,84 +308,84 @@ exit 2
 $ fvi --no-read '!1'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
+program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '~true'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op ~"()` on a value of type `boolean`.
+program:1:1: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '!null'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op !"()` on a value of type `null`.
+program:1:1: Cannot call `."op !"()` on a value of type `null`.
 --
 exit 1
 
 $ fvi --no-read '~1.'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op ~"()` on a value of type `float`.
+program:1:1: Cannot call `."op ~"()` on a value of type `float`.
 --
 exit 1
 
 $ fvi --no-read '~"5"'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op ~"()` on a value of type `string`.
+program:1:1: Cannot call `."op ~"()` on a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read '![true]'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op !"()` on a value of type `array`.
+program:1:1: Cannot call `."op !"()` on a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '!stdout'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op !"()` on `stdout`: it has no such method.
+program:1:1: Cannot call `."op !"()` on `stdout`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read '~iota'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op ~"()` on `iota`: it has no such method.
+program:1:1: Cannot call `."op ~"()` on `iota`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read '!~1'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
+program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '~!true'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op ~"()` on a value of type `boolean`.
+program:1:1: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op !"()'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op !"()` on a value of type `int`.
+program:1:4: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'true."op ~"()'
 --
 stderr:
-fvi: program:1:5: Cannot call `."op ~"()` on a value of type `boolean`.
+program:1:5: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
@@ -393,35 +393,35 @@ $ fvi 'it.length; !it[0]' < values.fval
 2
 --
 stderr:
-fvi: stdin: program:1:12: Cannot call `."op !"()` on a value of type `int`.
+stdin: program:1:12: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '!1 == true'
 --
 stderr:
-fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
+program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'true == !1'
 --
 stderr:
-fvi: program:1:9: Cannot call `."op !"()` on a value of type `int`.
+program:1:9: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '[~true]'
 --
 stderr:
-fvi: program:1:2: Cannot call `."op ~"()` on a value of type `boolean`.
+program:1:2: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '{ (!true): 1 }'
 --
 stderr:
-fvi: program:1:3: Record key must be a value of type `string`; got `boolean`.
+program:1:3: Record key must be a value of type `string`; got `boolean`.
 --
 exit 1
 
@@ -432,14 +432,14 @@ exit 1
 $ fvi '!it[5]' < values.fval
 --
 stderr:
-fvi: stdin: program:1:4: Index 5 out of range (length 2).
+stdin: program:1:4: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '~it[1].length' < values.fval
 --
 stderr:
-fvi: stdin: program:1:7: Cannot get `.length` of a value of type `boolean`.
+stdin: program:1:7: Cannot get `.length` of a value of type `boolean`.
 --
 exit 1
 
@@ -450,14 +450,14 @@ exit 1
 $ fvi --no-read 'true."op !"(1)'
 --
 stderr:
-fvi: program:1:5: Method `."op !"()` takes 0 arguments; got 1.
+program:1:5: Method `."op !"()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '(5)."op ~"(1, 2)'
 --
 stderr:
-fvi: program:1:4: Method `."op ~"()` takes 0 arguments; got 2.
+program:1:4: Method `."op ~"()` takes 0 arguments; got 2.
 --
 exit 1
 
@@ -468,21 +468,21 @@ exit 1
 $ fvi --no-read '!stdout.printStr("")'
 --
 stderr:
-fvi: program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
+program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read '~iota().name'
 --
 stderr:
-fvi: program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
+program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read '(!iota().name) ?? true'
 --
 stderr:
-fvi: program:1:2: Cannot use an expression which produces no value as the receiver of a method call.
+program:1:2: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
@@ -494,7 +494,7 @@ exit 1
 $ fvi --no-read '!iota().name ?? true'
 --
 stderr:
-fvi: program:1:14: Cannot mix `!` with `??` without parentheses.
+program:1:14: Cannot mix `!` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -502,7 +502,7 @@ exit 2
 $ fvi --no-read '!true ?? false'
 --
 stderr:
-fvi: program:1:7: Cannot mix `!` with `??` without parentheses.
+program:1:7: Cannot mix `!` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -510,7 +510,7 @@ exit 2
 $ fvi --no-read '~1 ?? 2'
 --
 stderr:
-fvi: program:1:4: Cannot mix `~` with `??` without parentheses.
+program:1:4: Cannot mix `~` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -518,7 +518,7 @@ exit 2
 $ fvi --no-read '!!true ?? false'
 --
 stderr:
-fvi: program:1:8: Cannot mix `!` with `??` without parentheses.
+program:1:8: Cannot mix `!` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -526,7 +526,7 @@ exit 2
 $ fvi --no-read '[!true ?? false]'
 --
 stderr:
-fvi: program:1:8: Cannot mix `!` with `??` without parentheses.
+program:1:8: Cannot mix `!` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -534,7 +534,7 @@ exit 2
 $ fvi --no-read 'iota().name ?? !true ?? false'
 --
 stderr:
-fvi: program:1:22: Cannot mix `!` with `??` without parentheses.
+program:1:22: Cannot mix `!` with `??` without parentheses.
 Try `fvi --help`.
 --
 exit 2
@@ -555,41 +555,41 @@ false
 $ fvi --read-from=prefix.fval
 --
 stderr:
-fvi: prefix.fval:1:1: Unexpected character: `!`.
+prefix.fval:1:1: Unexpected character: `!`.
 --
 exit 1
 
 $ fvi --read-value='~1'
 --
 stderr:
-fvi: --read-value #1:1:1: Unexpected character: `~`.
+--read-value #1:1:1: Unexpected character: `~`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='!true'
 --
 stderr:
-fvi: --read-value #1:1:1: Unexpected character: `!`.
+--read-value #1:1:1: Unexpected character: `!`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='~1'
 --
 stderr:
-fvi: --read-value #1:1:1: Unexpected character: `~`.
+--read-value #1:1:1: Unexpected character: `~`.
 --
 exit 1
 
 $ fvi --read-format=fvj1 --read-value='fvj1:!true'
 --
 stderr:
-fvi: --read-value #1:1:6: Unexpected character: `!`.
+--read-value #1:1:6: Unexpected character: `!`.
 --
 exit 1
 
 $ fvi --read-format=fvj1 --read-value='fvj1:~1'
 --
 stderr:
-fvi: --read-value #1:1:6: Unexpected character: `~`.
+--read-value #1:1:6: Unexpected character: `~`.
 --
 exit 1

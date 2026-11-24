@@ -33,7 +33,7 @@ const FVI = decodeURIComponent(
 const DEEP = `${'['.repeat(512)}${']'.repeat(512)}`;
 
 /** @type {string} The error for a value one level too deep. */
-const TOO_DEEP = 'fvi: --read-value #1: Cannot write the value: nesting too deep: more than 512 levels.\n';
+const TOO_DEEP = '--read-value #1: Cannot write the value: nesting too deep: more than 512 levels.\n';
 
 /**
  * @type {?object} Node's `fs` module, or `null` if this is not Node.
@@ -187,7 +187,7 @@ describe('stdout a terminal or a pipe', () => {
 
     expect(result.status).toBe(1);
     expect(result.output).toBe('[\n  \x1b[38;5;4m1.5\x1b[0m,\n'
-      + 'fvi: --read-value #1: Cannot write a value of type `int` as JSON.\n');
+      + '--read-value #1: Cannot write a value of type `int` as JSON.\n');
   });
 
   test('lays out plain results at the terminal\'s width, and not with `--tty=none`', () => {

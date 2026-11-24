@@ -57,56 +57,56 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 $ fvi --no-read '(1)."op :<=>:"(2.)'
 --
 stderr:
-fvi: program:1:4: Cannot compare values of different types: `int`, `float`.
+program:1:4: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read '(1.)."op :<=>:"(2)'
 --
 stderr:
-fvi: program:1:5: Cannot compare values of different types: `float`, `int`.
+program:1:5: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
 $ fvi --no-read '"a"."op :<=>:"(@a)'
 --
 stderr:
-fvi: program:1:4: Cannot compare values of different types: `string`, `symbol`.
+program:1:4: Cannot compare values of different types: `string`, `symbol`.
 --
 exit 1
 
 $ fvi --no-read '[1]."op :<=>:"(1)'
 --
 stderr:
-fvi: program:1:4: Cannot compare values of different types: `array`, `int`.
+program:1:4: Cannot compare values of different types: `array`, `int`.
 --
 exit 1
 
 $ fvi --no-read 'null."op :<=>:"(undefined)'
 --
 stderr:
-fvi: program:1:5: Cannot compare values of different types: `null`, `undefined`.
+program:1:5: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
 $ fvi --no-read 'iota."op :<=>:"(iota.iota)'
 --
 stderr:
-fvi: program:1:5: Cannot compare values of different types: `object`, `iota`.
+program:1:5: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
 $ fvi --no-read 'iota.iota."op :<=>:"(iota)'
 --
 stderr:
-fvi: program:1:10: Cannot compare values of different types: `iota`, `object`.
+program:1:10: Cannot compare values of different types: `iota`, `object`.
 --
 exit 1
 
 $ fvi --no-read '{}."op :<=>:"([])'
 --
 stderr:
-fvi: program:1:3: Cannot compare values of different types: `record`, `array`.
+program:1:3: Cannot compare values of different types: `record`, `array`.
 --
 exit 1
 
@@ -117,35 +117,35 @@ exit 1
 $ fvi --no-read '(1)."op :<:"(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op :<:"()` on a value of type `int`.
+program:1:4: Cannot call `."op :<:"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :<=:"(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op :<=:"()` on a value of type `int`.
+program:1:4: Cannot call `."op :<=:"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :>:"(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op :>:"()` on a value of type `int`.
+program:1:4: Cannot call `."op :>:"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :>=:"(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op :>=:"()` on a value of type `int`.
+program:1:4: Cannot call `."op :>=:"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '[1]."op :<:"([2])'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op :<:"()` on a value of type `array`.
+program:1:4: Cannot call `."op :<:"()` on a value of type `array`.
 --
 exit 1
 
@@ -156,20 +156,20 @@ exit 1
 $ fvi --no-read '(1)."op :<=>:"()'
 --
 stderr:
-fvi: program:1:4: Method `."op :<=>:"()` takes 1 argument; got 0.
+program:1:4: Method `."op :<=>:"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :<=>:"(1, 2)'
 --
 stderr:
-fvi: program:1:4: Method `."op :<=>:"()` takes 1 argument; got 2.
+program:1:4: Method `."op :<=>:"()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :<=>:"(iota().name)'
 --
 stderr:
-fvi: program:1:16: Cannot use an expression which produces no value as a method argument.
+program:1:16: Cannot use an expression which produces no value as a method argument.
 --
 exit 1

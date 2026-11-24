@@ -53,7 +53,7 @@ layout:
 
 ```
 $ fvi --no-read 'globals'
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 
 $ fvi --no-read --write-format=debug 'globals' one
 #core.Globals {
@@ -103,5 +103,5 @@ $ fvi --no-read 'globals.hash(@fid1).type'
 @hash
 
 $ fvi --no-read --write-format=fvj1 'globals'
-fvi: Cannot write the instance tag `core.Globals` as FVJ1.
+Cannot write the instance tag `core.Globals` as FVJ1.
 ```

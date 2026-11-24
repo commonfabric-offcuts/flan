@@ -96,7 +96,7 @@ null
 $ fvi --read-format=json:whole-file < series.json
 --
 stderr:
-fvi: stdin:1:3: Unexpected token `"a"` after the value.
+stdin:1:3: Unexpected token `"a"` after the value.
 --
 exit 1
 

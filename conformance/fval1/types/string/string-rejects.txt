@@ -9,7 +9,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:5: Unterminated string.
+stdin:1:5: Unterminated string.
 --
 exit 1
 
@@ -20,7 +20,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:3: Invalid escape: `\q`.
+stdin:1:3: Invalid escape: `\q`.
 --
 exit 1
 
@@ -31,7 +31,7 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -42,7 +42,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:2: Code point out of range: `\u{110000}`.
+stdin:1:2: Code point out of range: `\u{110000}`.
 --
 exit 1
 
@@ -53,7 +53,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -64,7 +64,7 @@ reject-6.fval:
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-fvi: stdin:1:2: Expected `{` after `\u`.
+stdin:1:2: Expected `{` after `\u`.
 --
 exit 1
 
@@ -75,7 +75,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid escape: `\x`.
+stdin:1:2: Invalid escape: `\x`.
 --
 exit 1
 
@@ -86,7 +86,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected character: `'`.
+stdin:1:1: Unexpected character: `'`.
 --
 exit 1
 
@@ -97,7 +97,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:3: Control character `\u{1}` in a string must be escaped.
+stdin:1:3: Control character `\u{1}` in a string must be escaped.
 --
 exit 1
 
@@ -110,7 +110,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
+stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
 --
 exit 1
 
@@ -122,7 +122,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
+stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
 --
 exit 1
 
@@ -133,7 +133,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
+stdin:1:4: Expected a line break after the opening quotes of a multi-line string.
 --
 exit 1
 
@@ -145,7 +145,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:4: Unterminated string.
+stdin:1:4: Unterminated string.
 --
 exit 1
 
@@ -157,7 +157,7 @@ abc
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:2:4: Unterminated string.
+stdin:2:4: Unterminated string.
 --
 exit 1
 
@@ -170,7 +170,7 @@ abc
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:3:3: Unterminated string.
+stdin:3:3: Unterminated string.
 --
 exit 1
 
@@ -183,7 +183,7 @@ abc
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:3:4: Unterminated string.
+stdin:3:4: Unterminated string.
 --
 exit 1
 
@@ -197,7 +197,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:3:1: Cannot begin a line of a multi-line string with 4 quotes; the string opens with 3.
+stdin:3:1: Cannot begin a line of a multi-line string with 4 quotes; the string opens with 3.
 --
 exit 1
 
@@ -210,7 +210,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:3:3: Cannot begin a line of a multi-line string with 6 quotes; the string opens with 4.
+stdin:3:3: Cannot begin a line of a multi-line string with 6 quotes; the string opens with 4.
 --
 exit 1
 
@@ -225,7 +225,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
+stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -239,7 +239,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:2:1: A line of a multi-line string must match the indentation of its closing quotes.
+stdin:2:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -252,7 +252,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:2:1: A line of a multi-line string must match the indentation of its closing quotes.
+stdin:2:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -266,7 +266,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
+stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -280,7 +280,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
+stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
 --
 exit 1
 
@@ -293,7 +293,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-fvi: stdin:3:3: Cannot use `-` to end a multi-line string whose last line ends with `\`.
+stdin:3:3: Cannot use `-` to end a multi-line string whose last line ends with `\`.
 --
 exit 1
 
@@ -307,7 +307,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
+stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
 --
 exit 1
 
@@ -322,7 +322,7 @@ a
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-fvi: stdin:3:5: Unterminated string.
+stdin:3:5: Unterminated string.
 --
 exit 1
 
@@ -338,7 +338,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-fvi: stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
+stdin:3:1: A line of a multi-line string must match the indentation of its closing quotes.
 --
 exit 1
 
@@ -352,7 +352,7 @@ reject-28.fval:
 $ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
-fvi: stdin:2:3: Invalid escape: `\q`.
+stdin:2:3: Invalid escape: `\q`.
 --
 exit 1
 
@@ -365,7 +365,7 @@ ab
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-fvi: stdin:2:2: Control character `\u{1}` in a string must be escaped.
+stdin:2:2: Control character `\u{1}` in a string must be escaped.
 --
 exit 1
 
@@ -379,7 +379,7 @@ line two"
 $ fvi --read-format=fval1:whole-file < reject-30.fval
 --
 stderr:
-fvi: stdin:1:10: Unterminated string.
+stdin:1:10: Unterminated string.
 --
 exit 1
 
@@ -391,7 +391,7 @@ b"
 $ fvi --read-format=fval1:whole-file < reject-31.fval
 --
 stderr:
-fvi: stdin:1:3: Unterminated string.
+stdin:1:3: Unterminated string.
 --
 exit 1
 
@@ -403,7 +403,7 @@ reject-32.fval:
 $ fvi --read-format=fval1:whole-file < reject-32.fval
 --
 stderr:
-fvi: stdin:1:9: Unterminated string.
+stdin:1:9: Unterminated string.
 --
 exit 1
 
@@ -411,14 +411,14 @@ exit 1
 $ printf '"a\rb"' | fvi --read-format=fval1:whole-file
 --
 stderr:
-fvi: stdin:1:3: Unterminated string.
+stdin:1:3: Unterminated string.
 --
 exit 1
 
 $ printf '"a\\\r\nb"' | fvi --read-format=fval1:whole-file
 --
 stderr:
-fvi: stdin:1:3: Unterminated string.
+stdin:1:3: Unterminated string.
 --
 exit 1
 
@@ -436,7 +436,7 @@ reject-33.fval:
 $ fvi --read-format=fval1:whole-file < reject-33.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -447,7 +447,7 @@ reject-34.fval:
 $ fvi --read-format=fval1:whole-file < reject-34.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -458,7 +458,7 @@ reject-35.fval:
 $ fvi --read-format=fval1:whole-file < reject-35.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -469,7 +469,7 @@ reject-36.fval:
 $ fvi --read-format=fval1:whole-file < reject-36.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -480,7 +480,7 @@ reject-37.fval:
 $ fvi --read-format=fval1:whole-file < reject-37.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -491,7 +491,7 @@ reject-38.fval:
 $ fvi --read-format=fval1:whole-file < reject-38.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -502,7 +502,7 @@ reject-39.fval:
 $ fvi --read-format=fval1:whole-file < reject-39.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -513,7 +513,7 @@ reject-40.fval:
 $ fvi --read-format=fval1:whole-file < reject-40.fval
 --
 stderr:
-fvi: stdin:1:4: Invalid `\u{...}` escape.
+stdin:1:4: Invalid `\u{...}` escape.
 --
 exit 1
 
@@ -524,7 +524,7 @@ reject-41.fval:
 $ fvi --read-format=fval1:whole-file < reject-41.fval
 --
 stderr:
-fvi: stdin:1:2: Code point out of range: `\u{110000}`.
+stdin:1:2: Code point out of range: `\u{110000}`.
 --
 exit 1
 
@@ -535,6 +535,6 @@ reject-42.fval:
 $ fvi --read-format=fval1:whole-file < reject-42.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid `\u{...}` escape.
+stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1

@@ -15,7 +15,7 @@ $ fvi --no-read --write-format=compact --load-from=entry.flan
 $ fvi --read-format=fval1:whole-file < entry.flan
 --
 stderr:
-fvi: stdin:1:18: Unexpected word: `void`.
+stdin:1:18: Unexpected word: `void`.
 --
 exit 1
 
@@ -26,7 +26,7 @@ only.flan:
 $ fvi --read-format=fval1:whole-file < only.flan
 --
 stderr:
-fvi: stdin:1:6: Unexpected word: `void`.
+stdin:1:6: Unexpected word: `void`.
 --
 exit 1
 
@@ -41,7 +41,7 @@ $ fvi --no-read --write-format=compact --load-from=nested.flan
 $ fvi --read-format=fval1:whole-file < nested.flan
 --
 stderr:
-fvi: stdin:1:26: Unexpected word: `void`.
+stdin:1:26: Unexpected word: `void`.
 --
 exit 1
 

@@ -314,8 +314,8 @@ arguments.
 `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one value of that
 format (for `fval1`, the `fval1:` prefix is allowed, as when reading one value).
 An argument that does not parse is a usage error naming the argument's position,
-found before any input is read: ``fvi: argument
-#2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
+found before any input is read, and located in the argument's text:
+``argument #2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
 argument is a whole item, and is accepted with no arguments to describe.
 
 ```
@@ -323,7 +323,7 @@ $ fvi --no-read --write-format=compact 'globals.args' one '[2]'
 ["one","[2]"]
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' one '[2]'
-fvi: argument #1:1:1: Unexpected word: `one`.
+argument #1:1:1: Unexpected word: `one`.
 Try `fvi --help`.
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
@@ -364,7 +364,7 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: `fvi: <program>:<line>:<column>: <message>`.
+is none: `<program>:<line>:<column>: <message>`.
 
 ### Reading FVJ1
 
@@ -483,7 +483,7 @@ of its statements, is a usage error, found before any input is read.
 $ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
-fvi: stdin: program:1:3: Index 0 out of range (length 0).
+stdin: program:1:3: Index 0 out of range (length 0).
 ```
 
 ### Loading the program from a file
@@ -514,8 +514,8 @@ Stdin is for values, so `--load-from=-` is a usage error, as are the option
 without a path, the option repeated, and a file that cannot be opened:
 ``fvi: --load-from: <path>: Cannot open file.`` A program that does not parse
 is the usage error a program on the command line would give
-(``fvi: program:<line>:<column>: <message>``), located in the file instead:
-``fvi: <path>:<line>:<column>: <message>``.
+(``program:<line>:<column>: <message>``), located in the file instead:
+``<path>:<line>:<column>: <message>``.
 
 ## Output
 
@@ -673,7 +673,7 @@ $ fvi --write-format=json <<<'{ a: 1., b: [true, "x"] }'
 }
 
 $ fvi --write-format=json <<<'{ a: 1 }'
-fvi: stdin: Cannot write a value of type `int` as JSON.
+stdin: Cannot write a value of type `int` as JSON.
 ```
 
 ### Writing to a file
@@ -763,10 +763,10 @@ text before the `int`:
 
 ```
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
-[1.5,fvi: --read-value #1: Cannot write a value of type `int` as JSON.
+[1.5,--read-value #1: Cannot write a value of type `int` as JSON.
 
 $ fvi --incremental-writes=off --write-format=json:compact --read-value='[1.5, 2]' 2>&1
-fvi: --read-value #1: Cannot write a value of type `int` as JSON.
+--read-value #1: Cannot write a value of type `int` as JSON.
 ```
 
 With `on`, `fvi` never holds a result's whole text, so the text of a result
@@ -905,12 +905,16 @@ Try `fvi --help`.
 
 A file that cannot be opened is reported as `fvi: <path>: Cannot open file.`
 
-A language-level error in the input (a value that does not parse, or an
-expression that cannot be evaluated) is reported as one line on stderr:
+`fvi:` begins only these messages, which have nothing to locate. An error with
+a position to cite begins with that position instead. So a language-level
+error (a value in the input that does not parse, an expression that cannot be
+evaluated, or a result that cannot be written) is reported as one line on
+stderr:
 
 ```
-fvi: <source>:<line>:<column>: <message>     (a syntax error)
-fvi: <source>: <program>:<line>:<column>: <message>   (a runtime error)
+<source>:<line>:<column>: <message>            (a syntax error in the input)
+<source>: <program>:<line>:<column>: <message> (a runtime error)
+<source>: <message>                            (one with no line and column)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
@@ -920,11 +924,14 @@ is no source, and the runtime-error form has no `<source>:` part.
 and column locate where in the program's text the error arose (see the
 [errors page](../flan/errors.md#runtime-errors)). The rest is the error's
 message, which the manual's [errors page](../flan/errors.md)
-specifies exactly, so every implementation of `fvi` reports the same text. An
-expression that does not parse is reported as a usage error, `fvi: Invalid
-expression: <line>:<column>: <message>`, with the same `<message>` the errors
-page specifies; for a program loaded with `--load-from`, the location is
-`<path>:<line>:<column>`.
+specifies exactly, so every implementation of `fvi` reports the same text. A
+program that does not parse is reported as a usage error, with the usage
+error's second line, but located rather than begun with `fvi:`:
+`program:<line>:<column>: <message>`, the same `<message>` the errors page
+specifies; for a program loaded with `--load-from`, the location is
+`<path>:<line>:<column>`. An argument's value that does not parse
+(`--arg-format`) is reported the same way, located in the argument
+(`argument #<N>:<line>:<column>: <message>`).
 
 ## Typical shell usage
 

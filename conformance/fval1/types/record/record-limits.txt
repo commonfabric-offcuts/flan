@@ -64,7 +64,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:3: Invalid record key: `a.a.a.a.a.a.a.a.a.a.a@1`.
+stdin:1:3: Invalid record key: `a.a.a.a.a.a.a.a.a.a.a@1`.
 --
 exit 1
 
@@ -75,7 +75,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:3: Invalid record key: `a@12345678901`.
+stdin:1:3: Invalid record key: `a@12345678901`.
 --
 exit 1
 
@@ -94,6 +94,6 @@ reject-3.txt: values
 $ fvi --read-format=fval1:whole-file < reject-3.txt
 --
 stderr:
-fvi: stdin:1:3: Invalid record key: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+stdin:1:3: Invalid record key: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
 --
 exit 1

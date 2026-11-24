@@ -141,7 +141,7 @@ export class FviRunner {
         }
       } catch (e) {
         if (e instanceof FabrivalError) {
-          io.write(2, `${this.#formatError(e, source.name)}\n`);
+          io.write(2, `${FviRunner.#formatInputError(e, source.name)}\n`);
           throw new Exit(1);
         }
         throw e;
@@ -176,7 +176,7 @@ export class FviRunner {
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
-        this.#io.write(2, `${this.#formatError(e, sourceName)}\n`);
+        this.#io.write(2, `${this.#formatRunError(e, sourceName)}\n`);
         throw new Exit(1);
       }
       throw e;
@@ -184,16 +184,19 @@ export class FviRunner {
   }
 
   /**
-   * Formats an error from the library for stderr. A runtime error which
-   * carries the span of where in the program it arose is located by the
-   * span's start, as a line and column of the program's text, in the form a
-   * syntax error's location takes.
+   * Formats an error from evaluating the program, or from writing its
+   * results, for stderr: the input's source, if there is one, and the
+   * message, with no `fvi:` (which is for what is not the program's own
+   * doing). A runtime error which carries the span of where in the program
+   * it arose is located by the span's start, as a line and column of the
+   * program's text, in the form a syntax error's location takes.
    *
    * @param {FabrivalError} error The error.
-   * @param {?string} source Description of the input source.
+   * @param {?string} source Description of the input source, or `null` if
+   *   there is none (with `--no-read`).
    * @returns {string} The message line.
    */
-  #formatError(error, source) {
+  #formatRunError(error, source) {
     let message = error.message;
 
     if ((error instanceof FabrivalRuntimeError) && (error.span !== null)) {
@@ -204,11 +207,7 @@ export class FviRunner {
       }
     }
 
-    // A syntax error's message already carries its location, source
-    // included; and with `--no-read` there is no source to name.
-    return ((error instanceof FabrivalSyntaxError) || (source === null))
-      ? `fvi: ${message}`
-      : `fvi: ${source}: ${message}`;
+    return (source === null) ? message : `${source}: ${message}`;
   }
 
   /**
@@ -295,7 +294,9 @@ export class FviRunner {
         options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL);
     } catch (e) {
       if (e instanceof FabrivalError) {
-        CommandLine.usageError(io, e.message);
+        // A syntax error in the program has a location to cite, and so no
+        // `fvi:`.
+        CommandLine.locatedError(io, e.message);
       }
       throw e;
     }
@@ -344,6 +345,22 @@ export class FviRunner {
     // The program is translated once, here, for every input it runs over.
     return new FviRunner(bufferedIo, output, buffer, options,
       FlanRuntime.prepareProgram(program), printer, runEnv, results);
+  }
+
+  /**
+   * Formats an error in the input's data for stderr: located in the input,
+   * and so with no `fvi:`.
+   *
+   * @param {FabrivalError} error The error.
+   * @param {string} source Description of the input source.
+   * @returns {string} The message line.
+   */
+  static #formatInputError(error, source) {
+    // A syntax error's message already carries its location, source
+    // included.
+    return (error instanceof FabrivalSyntaxError)
+      ? error.message
+      : `${source}: ${error.message}`;
   }
 
   /**

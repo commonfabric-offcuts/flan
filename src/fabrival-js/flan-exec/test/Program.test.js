@@ -168,7 +168,7 @@ describe('Program', () => {
 
   test('requires a declaration\'s expression to produce a value', () => {
     expect(() => run('const a = iota().name')).toThrow(
-      '`const a = iota().name`: Cannot use an expression which '
+      '`iota().name`: Cannot use an expression which '
         + 'produces no value as the value of a `const`.');
     expect(() => run('const a = iota().name')).toThrow(FabrivalRuntimeError);
     expect(() => run('1; const a = [1][5]; 2')).toThrow(

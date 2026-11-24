@@ -207,7 +207,7 @@ const #ident("op :!=:") = 5
 $ fvi --no-read --load-from=shadowNotFunction.flan
 --
 stderr:
-fvi: shadowNotFunction.flan:2:3: Cannot call a value of type `int`.
+shadowNotFunction.flan:2:3: Cannot call a value of type `int`.
 --
 exit 1
 
@@ -219,28 +219,28 @@ exit 1
 $ fvi --no-read '1 :==: iota().name'
 --
 stderr:
-fvi: program:1:8: Cannot use an expression which produces no value as a call argument.
+program:1:8: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name :!=: 1'
 --
 stderr:
-fvi: program:1:1: Cannot use an expression which produces no value as a call argument.
+program:1:1: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read '1 :==: [1][5]'
 --
 stderr:
-fvi: program:1:11: Index 5 out of range (length 1).
+program:1:11: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read '[1][5] :==: 1'
 --
 stderr:
-fvi: program:1:4: Index 5 out of range (length 1).
+program:1:4: Index 5 out of range (length 1).
 --
 exit 1
 

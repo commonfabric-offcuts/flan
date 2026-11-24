@@ -36,7 +36,7 @@ $ fvi --read-from=one.fval --read-from=two.fval --write-format=compact
 $ fvi --read-from=open.fval --read-from=close.fval --write-format=compact
 --
 stderr:
-fvi: open.fval:2:1: Expected a value.
+open.fval:2:1: Expected a value.
 --
 exit 1
 

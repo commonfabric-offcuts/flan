@@ -18,28 +18,28 @@ $ fvi --write-format=compact 'it.type; it.string' < value-1.fval
 $ fvi it.length < value-1.fval
 --
 stderr:
-fvi: stdin: program:1:3: Cannot get `.length` of a value of type `symbol`.
+stdin: program:1:3: Cannot get `.length` of a value of type `symbol`.
 --
 exit 1
 
 $ fvi it.size < value-1.fval
 --
 stderr:
-fvi: stdin: program:1:3: Cannot get `.size` of a value of type `symbol`.
+stdin: program:1:3: Cannot get `.size` of a value of type `symbol`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-fvi: stdin: program:1:3: Cannot index a value of type `symbol`.
+stdin: program:1:3: Cannot index a value of type `symbol`.
 --
 exit 1
 
 $ fvi it.payload < value-1.fval
 --
 stderr:
-fvi: stdin: program:1:3: Cannot get `.payload` of a value of type `symbol`.
+stdin: program:1:3: Cannot get `.payload` of a value of type `symbol`.
 --
 exit 1
 

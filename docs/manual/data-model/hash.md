@@ -74,7 +74,7 @@ Examples:
 
 ```
 $ fvi <<<'#base64["abc def": AA]'
-fvi: stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
+stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 ```
 
 ## Canonical output syntax
@@ -112,7 +112,7 @@ $ fvi --write-format=compact <<<'#base64[goodHash7: AAECAwQFBgcI]'
 #base64[goodHash7:AAECAwQFBgcI]
 
 $ fvi --no-read '#base64["abc def": AA]'
-fvi: Cannot write the hash tag `abc def` as FVAL1.
+Cannot write the hash tag `abc def` as FVAL1.
 ```
 
 ## Flan syntax
@@ -138,7 +138,7 @@ $ fvi --no-read --write-format=debug '#base64[com.example.digest: AA]'
 #base64[com.example.digest: AA]
 
 $ fvi --no-read '#0x[(@sha256): 0102]'
-fvi: program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
+program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 Try `fvi --help`.
 ```
 

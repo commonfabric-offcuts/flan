@@ -53,7 +53,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `a.a.a.a.a.a.a.a.a.a.a@1`.
+stdin:1:2: Invalid tag: `a.a.a.a.a.a.a.a.a.a.a@1`.
 --
 exit 1
 
@@ -64,7 +64,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag version: `a@12345678901`.
+stdin:1:2: Invalid tag version: `a@12345678901`.
 --
 exit 1
 
@@ -83,6 +83,6 @@ reject-3.txt: values
 $ fvi --read-format=fval1:whole-file < reject-3.txt
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@1`.
+stdin:1:2: Invalid tag: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@1`.
 --
 exit 1

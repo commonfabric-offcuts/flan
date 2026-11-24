@@ -10,7 +10,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:2:1: Unexpected token `2`; expected `,` or `]`.
+stdin:2:1: Unexpected token `2`; expected `,` or `]`.
 --
 exit 1
 
@@ -22,7 +22,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:2:1: Unexpected token `2`; expected `,` or `]`.
+stdin:2:1: Unexpected token `2`; expected `,` or `]`.
 --
 exit 1
 
@@ -34,6 +34,6 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:2:4: Unexpected token `2`; expected `,` or `]`.
+stdin:2:4: Unexpected token `2`; expected `,` or `]`.
 --
 exit 1

@@ -139,7 +139,7 @@ one anywhere inside it, is a runtime error naming the object's type; [the
 
 ```
 $ fvi --no-read '[1, { a: iota() }].hash(@fid1)'
-fvi: program:1:19: Cannot hash a value of type `iota` with `fid1`.
+program:1:19: Cannot hash a value of type `iota` with `fid1`.
 ```
 
 ### FVAL1 forms and the stream
@@ -283,7 +283,7 @@ $ fvi 'it.hash(@sha256)' <<<'#0x[616263]'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
 $ fvi 'it.hash(@sha256)' <<<'"abc"'
-fvi: stdin: program:1:3: Cannot hash a value of type `string` with `sha256`.
+stdin: program:1:3: Cannot hash a value of type `string` with `sha256`.
 ```
 
 ## Errors

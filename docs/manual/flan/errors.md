@@ -817,11 +817,15 @@ has a location only when it comes from a method call:
 ## In `fvi`
 
 The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
-as the source path, and reports a language-level error on stderr as one line:
-for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
-runtime error, `fvi: <source>: <program>:<line>:<column>: <message>`, where
-`<program>` is `program`, or the program file's path, and the line and column
-are of the program's text (with `--no-read`, there is no `<source>: `). A program that does not parse is
-a usage error, `fvi: program:<line>:<column>: <message>`, with the
-file's path in place of `program` when the program is loaded from a file
-(`--load-from`). See the [`fvi` manual](../fvi/README.md).
+as the source path, and reports a language-level error on stderr as one line,
+which begins with where the error is: for a syntax error in the input,
+`<source>:<line>:<column>: <message>`; and for a runtime error,
+`<source>: <program>:<line>:<column>: <message>`, where `<program>` is
+`program`, or the program file's path, and the line and column are of the
+program's text (with `--no-read`, there is no `<source>: `). A program that
+does not parse is a usage error, reported as `program:<line>:<column>:
+<message>`, with the file's path in place of `program` when the program is
+loaded from a file (`--load-from`). A message with a position to cite has no
+`fvi:` before it; `fvi:` begins only those with nothing to locate, such as a
+usage error in the options or a file that cannot be opened. See the
+[`fvi` manual](../fvi/README.md).

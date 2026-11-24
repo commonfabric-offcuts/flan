@@ -94,6 +94,6 @@ $ fvi --no-read '1; [1][5]; 2'
 1
 --
 stderr:
-fvi: program:1:7: Index 5 out of range (length 1).
+program:1:7: Index 5 out of range (length 1).
 --
 exit 1

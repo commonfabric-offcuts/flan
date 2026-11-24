@@ -9,7 +9,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:2: Unexpected token `(`; expected a tag.
+stdin:1:2: Unexpected token `(`; expected a tag.
 --
 exit 1
 
@@ -20,7 +20,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:7: Expected `(`, `[`, or `{`.
+stdin:1:7: Expected `(`, `[`, or `{`.
 --
 exit 1
 
@@ -31,7 +31,7 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `)`; expected a value.
+stdin:1:8: Unexpected token `)`; expected a value.
 --
 exit 1
 
@@ -42,7 +42,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `1abc`.
+stdin:1:2: Invalid tag: `1abc`.
 --
 exit 1
 
@@ -53,7 +53,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag version: `Abc@01`.
+stdin:1:2: Invalid tag version: `Abc@01`.
 --
 exit 1
 
@@ -64,7 +64,7 @@ reject-6.fval:
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag version: `Abc@`.
+stdin:1:2: Invalid tag version: `Abc@`.
 --
 exit 1
 
@@ -75,7 +75,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:9: Expected `)`.
+stdin:1:9: Expected `)`.
 --
 exit 1
 
@@ -86,7 +86,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:2: Unexpected token `:`; expected a record key.
+stdin:1:2: Unexpected token `:`; expected a record key.
 --
 exit 1
 
@@ -97,7 +97,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `,`; expected `)`.
+stdin:1:9: Unexpected token `,`; expected `)`.
 --
 exit 1
 
@@ -116,7 +116,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -127,7 +127,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -138,7 +138,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `(`, `[`, or `{`.
+stdin:1:5: Unexpected token `.`; expected `(`, `[`, or `{`.
 --
 exit 1
 
@@ -149,7 +149,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -160,7 +160,7 @@ reject-14.fval:
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:1:2: Unexpected token `.`; expected a tag.
+stdin:1:2: Unexpected token `.`; expected a tag.
 --
 exit 1
 
@@ -171,7 +171,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `a` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -182,7 +182,7 @@ reject-16.fval:
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `a.1`.
+stdin:1:2: Invalid tag: `a.1`.
 --
 exit 1
 
@@ -193,7 +193,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag version: `a.b@01`.
+stdin:1:2: Invalid tag version: `a.b@01`.
 --
 exit 1
 
@@ -208,7 +208,7 @@ reject-18.fval:
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:2: Expected a tag.
+stdin:1:2: Expected a tag.
 --
 exit 1
 
@@ -219,7 +219,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `1`; expected `(`, `[`, or `{`.
+stdin:1:8: Unexpected token `1`; expected `(`, `[`, or `{`.
 --
 exit 1
 
@@ -230,7 +230,7 @@ reject-20.fval:
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `#`; expected `(`, `[`, or `{`.
+stdin:1:8: Unexpected token `#`; expected `(`, `[`, or `{`.
 --
 exit 1
 
@@ -241,7 +241,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `,`; expected `)`.
+stdin:1:9: Unexpected token `,`; expected `)`.
 --
 exit 1
 
@@ -252,7 +252,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:1:10: Expected `,` or `]`.
+stdin:1:10: Expected `,` or `]`.
 --
 exit 1
 
@@ -268,6 +268,6 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `1`; expected `(`, `[`, or `{`.
+stdin:1:9: Unexpected token `1`; expected `(`, `[`, or `{`.
 --
 exit 1

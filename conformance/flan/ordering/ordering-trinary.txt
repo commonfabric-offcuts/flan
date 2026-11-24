@@ -128,21 +128,21 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 $ fvi --no-read '#ident("op :<=>:")(1)'
 --
 stderr:
-fvi: program:1:19: Function `op :<=>:` takes 2 arguments; got 1.
+program:1:19: Function `op :<=>:` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :<=>:")(1, 2, 3)'
 --
 stderr:
-fvi: program:1:19: Function `op :<=>:` takes 2 arguments; got 3.
+program:1:19: Function `op :<=>:` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :<=>:")(1, iota().name)'
 --
 stderr:
-fvi: program:1:23: Cannot use an expression which produces no value as a call argument.
+program:1:23: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 

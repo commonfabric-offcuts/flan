@@ -15,7 +15,7 @@ $ fvi --no-read --write-format=compact --load-from=element.flan
 $ fvi --read-format=fval1:whole-file < element.flan
 --
 stderr:
-fvi: stdin:1:2: Unexpected word: `globals`.
+stdin:1:2: Unexpected word: `globals`.
 --
 exit 1
 
@@ -30,7 +30,7 @@ $ fvi --no-read --write-format=compact --load-from=record.flan
 $ fvi --read-format=fval1:whole-file < record.flan
 --
 stderr:
-fvi: stdin:1:11: Unexpected token `.`; expected `,` or `}`.
+stdin:1:11: Unexpected token `.`; expected `,` or `}`.
 --
 exit 1
 
@@ -45,7 +45,7 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 $ fvi --read-format=fval1:whole-file < holes.flan
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `"ab"`; expected a number.
+stdin:1:9: Unexpected token `"ab"`; expected a number.
 --
 exit 1
 

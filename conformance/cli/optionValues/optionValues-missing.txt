@@ -170,6 +170,6 @@ exit 2
 $ fvi --read-value=
 --
 stderr:
-fvi: --read-value #1:1:1: Expected a value; found none.
+--read-value #1:1:1: Expected a value; found none.
 --
 exit 1

@@ -16,14 +16,14 @@ quoted.flan:
 $ fvi --no-read --load-from=quoted.flan
 --
 stderr:
-fvi: Cannot write the instance tag `J K L@7` as FVAL1.
+Cannot write the instance tag `J K L@7` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact --load-from=quoted.flan
 --
 stderr:
-fvi: Cannot write the instance tag `J K L@7` as FVAL1.
+Cannot write the instance tag `J K L@7` as FVAL1.
 --
 exit 1
 
@@ -34,7 +34,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=quoted.flan
 $ fvi < quoted.flan
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `"J K L@7"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `"J K L@7"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -45,7 +45,7 @@ empty.flan:
 $ fvi --no-read --load-from=empty.flan
 --
 stderr:
-fvi: Cannot write the instance tag `` as FVAL1.
+Cannot write the instance tag `` as FVAL1.
 --
 exit 1
 
@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=empty.flan
 $ fvi < empty.flan
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -67,7 +67,7 @@ zeroVersion.flan:
 $ fvi --no-read --load-from=zeroVersion.flan
 --
 stderr:
-fvi: Cannot write the instance tag `Abc@0` as FVAL1.
+Cannot write the instance tag `Abc@0` as FVAL1.
 --
 exit 1
 
@@ -78,7 +78,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=zeroVersion.flan
 $ fvi < zeroVersion.flan
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `"Abc@0"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `"Abc@0"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -89,7 +89,7 @@ zeroVersionUnquoted.flan:
 $ fvi --no-read --load-from=zeroVersionUnquoted.flan
 --
 stderr:
-fvi: zeroVersionUnquoted.flan:1:2: Invalid tag version: `Abc@0`.
+zeroVersionUnquoted.flan:1:2: Invalid tag version: `Abc@0`.
 Try `fvi --help`.
 --
 exit 2
@@ -97,7 +97,7 @@ exit 2
 $ fvi < zeroVersionUnquoted.flan
 --
 stderr:
-fvi: stdin:1:2: Invalid tag version: `Abc@0`.
+stdin:1:2: Invalid tag version: `Abc@0`.
 --
 exit 1
 
@@ -108,7 +108,7 @@ unversioned.flan:
 $ fvi --no-read --load-from=unversioned.flan
 --
 stderr:
-fvi: Cannot write the instance tag `widget` as FVAL1.
+Cannot write the instance tag `widget` as FVAL1.
 --
 exit 1
 
@@ -119,7 +119,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=unversioned.flan
 $ fvi < unversioned.flan
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `"widget"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `"widget"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -130,7 +130,7 @@ prefixUnversioned.flan:
 $ fvi --no-read --load-from=prefixUnversioned.flan
 --
 stderr:
-fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
@@ -141,7 +141,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=prefixUnversioned.flan
 $ fvi < prefixUnversioned.flan
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `core.Globals` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `core.Globals` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -152,7 +152,7 @@ quotedUnversioned.flan:
 $ fvi --no-read --write-format=compact --load-from=quotedUnversioned.flan
 --
 stderr:
-fvi: Cannot write the instance tag `a.b` as FVAL1.
+Cannot write the instance tag `a.b` as FVAL1.
 --
 exit 1
 
@@ -164,7 +164,7 @@ $ fvi --no-read --write-format=debug:compact \
 $ fvi --read-value='#"a.b"(4)'
 --
 stderr:
-fvi: --read-value #1:1:2: Cannot use the instance tag `"a.b"` in FVAL1: it is not a valid type tag.
+--read-value #1:1:2: Cannot use the instance tag `"a.b"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -189,7 +189,7 @@ $ fvi --no-read --write-format=compact --load-from=nested-parts.flan
 5
 --
 stderr:
-fvi: Cannot write the instance tag `a..b` as FVAL1.
+Cannot write the instance tag `a..b` as FVAL1.
 --
 exit 1
 
@@ -200,6 +200,6 @@ $ fvi --no-read --write-format=debug:compact --load-from=nested.flan
 $ fvi --write-format=compact < nested.flan
 --
 stderr:
-fvi: stdin:1:17: Cannot use the instance tag `"a..b"` in FVAL1: it is not a valid type tag.
+stdin:1:17: Cannot use the instance tag `"a..b"` in FVAL1: it is not a valid type tag.
 --
 exit 1

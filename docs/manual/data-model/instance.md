@@ -109,10 +109,10 @@ Examples:
 
 ```
 $ fvi <<<'#"Odd Tag"(1)'
-fvi: stdin:1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
 
 $ fvi <<<'#widget(1)'
-fvi: stdin:1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.
 ```
 
 ## Canonical output syntax
@@ -154,7 +154,7 @@ $ fvi --write-format=compact <<<'[#Zoop@1(@boop), #Bag@1 [#Zoop@1(1)]]'
 [#Zoop@1(@boop),#Bag@1[#Zoop@1(1)]]
 
 $ fvi --no-read '#"Odd Tag"(1)'
-fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
+Cannot write the instance tag `Odd Tag` as FVAL1.
 ```
 
 ## Flan syntax
@@ -220,7 +220,7 @@ $ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@
 [#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
 
 $ fvi --no-read '#widget(1)'
-fvi: program:1:2: The instance tag `widget` must be quoted: write `#"widget"`.
+program:1:2: The instance tag `widget` must be quoted: write `#"widget"`.
 Try `fvi --help`.
 ```
 

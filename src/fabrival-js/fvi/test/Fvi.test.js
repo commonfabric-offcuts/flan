@@ -136,12 +136,12 @@ describe('variables', () => {
     expect(run(['--no-read', 'iota()'])).toStrictEqual({
       status: 1,
       stdout: '',
-      stderr: 'fvi: Cannot write a value of type `iota` as FVAL1.\n'
+      stderr: 'Cannot write a value of type `iota` as FVAL1.\n'
     });
     expect(run(['--no-read', '--write-format=fvj1', '[iota]']).stderr)
-      .toBe('fvi: Cannot write a value of type `object` as FVJ1.\n');
+      .toBe('Cannot write a value of type `object` as FVJ1.\n');
     expect(run(['--no-read', '--write-format=json', 'iota']).stderr)
-      .toBe('fvi: Cannot write a value of type `object` as JSON.\n');
+      .toBe('Cannot write a value of type `object` as JSON.\n');
   });
 
   test('keeps the reserved words as literals', () => {
@@ -227,7 +227,7 @@ describe('--no-read', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'fvi: program:1:7: Index 5 out of range (length 1).\n');
+      'program:1:7: Index 5 out of range (length 1).\n');
   });
 });
 
@@ -245,7 +245,7 @@ describe('--read-format', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      'fvi: in.fval:1:3: Unexpected token `2` after the value.\n');
+      'in.fval:1:3: Unexpected token `2` after the value.\n');
   });
 
   test('applies `whole-file` to the other formats', () => {
@@ -374,7 +374,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           'read 14', '1: [1]\n[2]\n',
-          '2: fvi: in.txt:3:1: Unmatched `]`.\n'
+          '2: in.txt:3:1: Unmatched `]`.\n'
         ]
       });
 
@@ -383,7 +383,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: fvi: program:1:10: Index 5 out of range (length 1).\n'
+          '2: program:1:10: Index 5 out of range (length 1).\n'
         ]
       });
   });
@@ -520,7 +520,7 @@ describe('--read-format=string', () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toMatch(/^fvi: in\.txt:2:1: /);
+    expect(result.stderr).toMatch(/^in\.txt:2:1: /);
   });
 });
 
@@ -1342,7 +1342,7 @@ describe('globals', () => {
       const result = run(['--no-read', ...args]);
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(`fvi: ${message}\nTry \`fvi --help\`.\n`);
+      expect(result.stderr).toBe(`${message}\nTry \`fvi --help\`.\n`);
     }
   });
 
@@ -1383,7 +1383,7 @@ describe('globals', () => {
       const result = run(['--no-read', `--write-format=${format}`, '1.; globals']);
       expect(result.status).toBe(1);
       expect(result.stdout).not.toBe('');
-      expect(result.stderr).toBe(`fvi: ${message}\n`);
+      expect(result.stderr).toBe(`${message}\n`);
     }
   });
 
@@ -1415,6 +1415,9 @@ describe('globals', () => {
 describe('--load-from', () => {
   const usage = (message) => ({
     status: 2, stdout: '', stderr: `fvi: ${message}\nTry \`fvi --help\`.\n`
+  });
+  const located = (message) => ({
+    status: 2, stdout: '', stderr: `${message}\nTry \`fvi --help\`.\n`
   });
 
   test('loads the program from a file, every non-option argument an arg', () => {
@@ -1459,7 +1462,7 @@ describe('--load-from', () => {
   test('reports a program that does not parse at its place in the file', () => {
     expect(run(['--no-read', '--load-from=bad.flan'], { 'bad.flan': '1;\n[' }))
       .toStrictEqual(
-        usage('bad.flan:2:2: Expected a value.'));
+        located('bad.flan:2:2: Expected a value.'));
   });
 
   test('is a usage error without a readable file, or with stdin', () => {
@@ -1488,7 +1491,7 @@ describe('text longer than a string can be', () => {
 
       expect(run(args, { 'in.txt': 'aaaaaaaaaa' }).stdout).toBe('10\n');
       expect(run(args, { 'in.txt': 'aaaaaaaaaaa' })).toStrictEqual({
-        status: 1, stdout: '', stderr: `fvi: in.txt: ${TEXT_TOO_LONG}\n`
+        status: 1, stdout: '', stderr: `in.txt: ${TEXT_TOO_LONG}\n`
       });
     });
   });
@@ -1500,7 +1503,7 @@ describe('text longer than a string can be', () => {
       expect(run(args, { 'in.txt': 'abc\naaaaaaaaaaa\nxyz' }))
         .toStrictEqual({
           status: 1, stdout: '"abc"\n',
-          stderr: `fvi: in.txt: ${TEXT_TOO_LONG}\n`
+          stderr: `in.txt: ${TEXT_TOO_LONG}\n`
         });
     });
   });
@@ -1520,7 +1523,7 @@ describe('text longer than a string can be', () => {
       expect(run(['--read-from=in.fval'], { 'in.fval': '1 "aaaaaaaaa"' }))
         .toStrictEqual({
           status: 1, stdout: '1\n',
-          stderr: 'fvi: in.fval:1:3: Token too long: more than 10 UTF-16 code units.\n'
+          stderr: 'in.fval:1:3: Token too long: more than 10 UTF-16 code units.\n'
         });
     });
   });
@@ -1537,7 +1540,7 @@ describe('text longer than a string can be', () => {
           { 'in.txt': 'abc\n\taaaaaaa\nxyz' })).toStrictEqual({
           status: 1,
           stdout: `${(format === 'fvj1') ? 'fvj1:' : ''}"abc"\n`,
-          stderr: `fvi: in.txt: ${tooLong}\n`
+          stderr: `in.txt: ${tooLong}\n`
         });
       }
     });
@@ -1567,7 +1570,7 @@ describe('a value nested too deep to write', () => {
         { 'in.fval': `1.5\n${deep}\n2.5` })).toStrictEqual({
         status: 1,
         stdout: `${prefix}[1.5]\n`,
-        stderr: `fvi: in.fval: ${tooDeep}\n`
+        stderr: `in.fval: ${tooDeep}\n`
       });
     }
   });
@@ -1683,7 +1686,7 @@ describe('--incremental-writes', () => {
 
     // Everything for stdout is written before the error.
     for (const { events } of [pipe, tty]) {
-      expect(events.at(-1)).toBe(`2: fvi: in: ${tooDeep}\n`);
+      expect(events.at(-1)).toBe(`2: in: ${tooDeep}\n`);
       expect(events.slice(0, -1).every((e) => e.startsWith('1: '))).toBe(true);
     }
   });
@@ -1691,7 +1694,7 @@ describe('--incremental-writes', () => {
   test('with `off`, writes none of a value that fails', () => {
     expect(run(['--incremental-writes=off', '--write-format=compact', '--read-from=in', '[(it)]'],
       { in: `1.5\n${deep}\n2.5` })).toStrictEqual({
-      status: 1, stdout: '[1.5]\n', stderr: `fvi: in: ${tooDeep}\n`
+      status: 1, stdout: '[1.5]\n', stderr: `in: ${tooDeep}\n`
     });
   });
 
@@ -1700,14 +1703,14 @@ describe('--incremental-writes', () => {
     expect(run(['--incremental-writes=on', '--write-format=json', '--read-from=in'],
       { in: '1.5 2' })).toStrictEqual({
       status: 1, stdout: '1.5\n',
-      stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
+      stderr: 'in: Cannot write a value of type `int` as JSON.\n'
     });
 
     // Colored output goes out a line at a time, each line with its end.
     expect(run(['--incremental-writes=on', '--tty={ color: @ansi16 }', '--write-format=json', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[\n  \x1b[34m1.5\x1b[0m,\n',
-      stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
+      stderr: 'in: Cannot write a value of type `int` as JSON.\n'
     });
   });
 
@@ -1715,7 +1718,7 @@ describe('--incremental-writes', () => {
     expect(run(['--incremental-writes=on', '--write-format=json:compact', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[1.5,',
-      stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
+      stderr: 'in: Cannot write a value of type `int` as JSON.\n'
     });
   });
 
@@ -1777,7 +1780,7 @@ describe('--incremental-writes', () => {
 
       expect(run(['--incremental-writes=off', ...args], files)).toStrictEqual({
         status: 1, stdout: '',
-        stderr: 'fvi: in: Cannot write the value: its text would be more than 10 UTF-16 code units.\n'
+        stderr: 'in: Cannot write the value: its text would be more than 10 UTF-16 code units.\n'
       });
     });
   });
@@ -1925,7 +1928,7 @@ describe('--write-to and --append-to', () => {
     expect(result.events.filter((e) => !e.startsWith('read'))).toStrictEqual([
       'open out write',
       'out: [1]\n',
-      '2: fvi: in:1:5: Unmatched `]`.\n',
+      '2: in:1:5: Unmatched `]`.\n',
       'close out'
     ]);
   });
@@ -1947,7 +1950,7 @@ describe('--write-to and --append-to', () => {
 
     expect(toTty.status).toBe(1);
     expect(toTty.contents.tty).toBe(`${'['.repeat(512)}\n`);
-    expect(toTty.events.at(-2)).toBe(`2: fvi: in: ${tooDeep}\n`);
+    expect(toTty.events.at(-2)).toBe(`2: in: ${tooDeep}\n`);
 
     // With `on`, to a file: no newline after the partial text.
     const onToFile = runWith(['--incremental-writes=on', '--append-to=out', ...args],

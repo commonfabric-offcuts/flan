@@ -51,7 +51,7 @@ $ fvi --incremental-writes=on --write-format=compact '[(it)]' < deep.fval \
 -"""
 --
 stderr:
-fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
+stdin: Cannot write the value: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -61,14 +61,14 @@ exit 1
 $ fvi --incremental-writes=off --write-format=compact '[(it)]' < deep.fval
 --
 stderr:
-fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
+stdin: Cannot write the value: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ fvi --write-format=compact '[(it)]' < deep.fval
 --
 stderr:
-fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
+stdin: Cannot write the value: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -82,7 +82,7 @@ $ fvi --incremental-writes=on '[(it)]' < deep.fval \
 263680
 --
 stderr:
-fvi: stdin: Cannot write the value: nesting too deep: more than 512 levels.
+stdin: Cannot write the value: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -91,13 +91,13 @@ exit 1
 #
 $ fvi --incremental-writes=on --write-format=json:compact < series.fval 2>&1
 [1.5]
-[2.5,fvi: stdin: Cannot write a value of type `int` as JSON.
+[2.5,stdin: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --incremental-writes=off --write-format=json:compact < series.fval 2>&1
 [1.5]
-fvi: stdin: Cannot write a value of type `int` as JSON.
+stdin: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -107,7 +107,7 @@ exit 1
 $ fvi --incremental-writes=on --write-format=json --read-value='1.5' \
   --read-value='2' 2>&1
 1.5
-fvi: --read-value #2: Cannot write a value of type `int` as JSON.
+--read-value #2: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -120,7 +120,7 @@ $ fvi --incremental-writes=on --tty='{ color: @ansi16 }' --write-format=json \
 """
 [
   \e[34m1.5\e[0m,
-fvi: --read-value #1: Cannot write a value of type `int` as JSON.
+--read-value #1: Cannot write a value of type `int` as JSON.
 """
 --
 exit 1
@@ -133,7 +133,7 @@ $ fvi --incremental-writes=on --tty='{ color: @ansi16 }' \
   --write-format=json:compact --read-value='[1.5, 2]'
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `int` as JSON.
+--read-value #1: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -143,26 +143,26 @@ exit 1
 #
 $ fvi --no-read --incremental-writes=on --write-format=compact \
   '[1, #"Odd Tag"(2), 3]' 2>&1
-[1,fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
+[1,Cannot write the instance tag `Odd Tag` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --incremental-writes=on --write-format=fvj1 \
   '[1, #"Odd Tag"(2), 3]' 2>&1
-fvj1:[{"/BigInt@1":"AQ"},fvi: Cannot write the instance tag `Odd Tag` as FVJ1.
+fvj1:[{"/BigInt@1":"AQ"},Cannot write the instance tag `Odd Tag` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --incremental-writes=on --write-format=json:compact \
   '[1.5]; [2.5, 3]; [4.5]' 2>&1
 [1.5]
-[2.5,fvi: Cannot write a value of type `int` as JSON.
+[2.5,Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read --incremental-writes=off --write-format=json:compact \
   '[1.5]; [2.5, 3]; [4.5]' 2>&1
 [1.5]
-fvi: Cannot write a value of type `int` as JSON.
+Cannot write a value of type `int` as JSON.
 --
 exit 1

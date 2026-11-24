@@ -7,90 +7,90 @@
 $ fvi --no-read 'iota()'
 --
 stderr:
-fvi: Cannot write a value of type `iota` as FVAL1.
+Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read iota
 --
 stderr:
-fvi: Cannot write a value of type `object` as FVAL1.
+Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '[1, { a: iota() }]'
 --
 stderr:
-fvi: Cannot write a value of type `iota` as FVAL1.
+Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=prefixed '#T@1(iota)'
 --
 stderr:
-fvi: Cannot write a value of type `object` as FVAL1.
+Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 'iota()'
 --
 stderr:
-fvi: Cannot write a value of type `iota` as FVJ1.
+Cannot write a value of type `iota` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 '[iota]'
 --
 stderr:
-fvi: Cannot write a value of type `object` as FVJ1.
+Cannot write a value of type `object` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=json 'iota()'
 --
 stderr:
-fvi: Cannot write a value of type `iota` as JSON.
+Cannot write a value of type `iota` as JSON.
 --
 exit 1
 
 $ fvi --no-read --write-format=json '{ a: iota }'
 --
 stderr:
-fvi: Cannot write a value of type `object` as JSON.
+Cannot write a value of type `object` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'iota().hash(@fid1)'
 --
 stderr:
-fvi: program:1:7: Cannot hash a value of type `iota` with `fid1`.
+program:1:7: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'iota.hash(@fid1)'
 --
 stderr:
-fvi: program:1:5: Cannot hash a value of type `object` with `fid1`.
+program:1:5: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '[1, { a: [iota()] }].hash(@fid1)'
 --
 stderr:
-fvi: program:1:21: Cannot hash a value of type `iota` with `fid1`.
+program:1:21: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(iota).hash(@fid1)'
 --
 stderr:
-fvi: program:1:11: Cannot hash a value of type `object` with `fid1`.
+program:1:11: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'iota().hash(@sha256)'
 --
 stderr:
-fvi: program:1:7: Cannot hash a value of type `iota` with `sha256`.
+program:1:7: Cannot hash a value of type `iota` with `sha256`.
 --
 exit 1

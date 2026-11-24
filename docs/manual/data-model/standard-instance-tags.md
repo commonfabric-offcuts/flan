@@ -35,7 +35,7 @@ $ fvi --write-format=compact <<<'#KeyPair@1(1)'
 #KeyPair@1(1)
 
 $ fvi --write-format=fvj1 <<<'#KeyPair@1(1)'
-fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `int`.
+stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `int`.
 ```
 
 Only these two tags are standard instance tags: another version

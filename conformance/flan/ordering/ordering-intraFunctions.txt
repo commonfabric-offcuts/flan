@@ -60,14 +60,14 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op <=>")(nan, 1.); "af
 $ fvi --no-read --write-format=compact '[#ident("op <=>")(nan, 1.)]'
 --
 stderr:
-fvi: program:1:2: Cannot use an expression which produces no value as an array element.
+program:1:2: Cannot use an expression which produces no value as an array element.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'const c = #ident("op <=>")(nan, 1.); c'
 --
 stderr:
-fvi: program:1:1: Cannot use an expression which produces no value as the value of a `const`.
+program:1:11: Cannot use an expression which produces no value as the value of a `const`.
 --
 exit 1
 
@@ -86,70 +86,70 @@ $ fvi --no-read --write-format=compact '#ident("op <=>")(1., 2.) ?? "unordered"'
 $ fvi --no-read --write-format=compact '#ident("op <")(1)'
 --
 stderr:
-fvi: program:1:15: Function `op <` takes 2 arguments; got 1.
+program:1:15: Function `op <` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <=")(1)'
 --
 stderr:
-fvi: program:1:16: Function `op <=` takes 2 arguments; got 1.
+program:1:16: Function `op <=` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op >")(1)'
 --
 stderr:
-fvi: program:1:15: Function `op >` takes 2 arguments; got 1.
+program:1:15: Function `op >` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op >=")(1)'
 --
 stderr:
-fvi: program:1:16: Function `op >=` takes 2 arguments; got 1.
+program:1:16: Function `op >=` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <=>")(1)'
 --
 stderr:
-fvi: program:1:17: Function `op <=>` takes 2 arguments; got 1.
+program:1:17: Function `op <=>` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <")(1, 2, 3)'
 --
 stderr:
-fvi: program:1:15: Function `op <` takes 2 arguments; got 3.
+program:1:15: Function `op <` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <")()'
 --
 stderr:
-fvi: program:1:15: Function `op <` takes 2 arguments; got 0.
+program:1:15: Function `op <` takes 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <=>")(iota().name, 1)'
 --
 stderr:
-fvi: program:1:18: Cannot use an expression which produces no value as a call argument.
+program:1:18: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op <=>"()'
 --
 stderr:
-fvi: program:1:4: Method `."op <=>"()` takes 1 argument; got 0.
+program:1:4: Method `."op <=>"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op <=>"(1, 2)'
 --
 stderr:
-fvi: program:1:4: Method `."op <=>"()` takes 1 argument; got 2.
+program:1:4: Method `."op <=>"()` takes 1 argument; got 2.
 --
 exit 1
 
@@ -161,35 +161,35 @@ exit 1
 $ fvi --no-read --write-format=compact '(1)."op <"(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op <"()` on a value of type `int`.
+program:1:4: Cannot call `."op <"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op <="(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op <="()` on a value of type `int`.
+program:1:4: Cannot call `."op <="()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op >"(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op >"()` on a value of type `int`.
+program:1:4: Cannot call `."op >"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op >="(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op >="()` on a value of type `int`.
+program:1:4: Cannot call `."op >="()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op !="(2)'
 --
 stderr:
-fvi: program:1:4: Cannot call `."op !="()` on a value of type `int`.
+program:1:4: Cannot call `."op !="()` on a value of type `int`.
 --
 exit 1
 

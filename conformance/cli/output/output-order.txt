@@ -10,7 +10,7 @@
 $ printf '[1]\n[2]\n]\n[3]\n' | fvi --write-format=compact 2>&1
 [1]
 [2]
-fvi: stdin:3:1: Unmatched `]`.
+stdin:3:1: Unmatched `]`.
 --
 exit 1
 
@@ -20,7 +20,7 @@ exit 1
 $ fvi --no-read --write-format=compact '1; 2; [1][5]; 3' 2>&1
 1
 2
-fvi: program:1:10: Index 5 out of range (length 1).
+program:1:10: Index 5 out of range (length 1).
 --
 exit 1
 

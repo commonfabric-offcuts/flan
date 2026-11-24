@@ -15,7 +15,7 @@ _1
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `_1`.
+stdin:1:1: Unexpected word: `_1`.
 --
 exit 1
 
@@ -26,7 +26,7 @@ _1_000
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `_1_000`.
+stdin:1:1: Unexpected word: `_1_000`.
 --
 exit 1
 
@@ -37,7 +37,7 @@ _
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `_`.
+stdin:1:1: Unexpected word: `_`.
 --
 exit 1
 
@@ -48,7 +48,7 @@ __
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `__`.
+stdin:1:1: Unexpected word: `__`.
 --
 exit 1
 
@@ -59,7 +59,7 @@ _true
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `_true`.
+stdin:1:1: Unexpected word: `_true`.
 --
 exit 1
 
@@ -70,7 +70,7 @@ true_
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected word: `true_`.
+stdin:1:1: Unexpected word: `true_`.
 --
 exit 1
 
@@ -81,7 +81,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:2: Unexpected word: `_1`.
+stdin:1:2: Unexpected word: `_1`.
 --
 exit 1
 
@@ -92,7 +92,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:6: Unexpected word: `_1`.
+stdin:1:6: Unexpected word: `_1`.
 --
 exit 1
 
@@ -103,7 +103,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected word: `_`.
+stdin:1:5: Unexpected word: `_`.
 --
 exit 1
 
@@ -114,7 +114,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `1_`.
+stdin:1:1: Invalid number: `1_`.
 --
 exit 1
 
@@ -125,7 +125,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `-_1`.
+stdin:1:1: Invalid number: `-_1`.
 --
 exit 1
 
@@ -136,7 +136,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `+_1`.
+stdin:1:1: Invalid number: `+_1`.
 --
 exit 1
 
@@ -147,7 +147,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `0x_`.
+stdin:1:1: Invalid number: `0x_`.
 --
 exit 1
 
@@ -158,7 +158,7 @@ reject-14.fval:
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `1.0_`.
+stdin:1:1: Invalid number: `1.0_`.
 --
 exit 1
 
@@ -169,7 +169,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected token `.`; expected a value.
+stdin:1:1: Unexpected token `.`; expected a value.
 --
 exit 1
 
@@ -180,7 +180,7 @@ reject-16.fval:
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:1:1: Invalid number: `1e5_`.
+stdin:1:1: Invalid number: `1e5_`.
 --
 exit 1
 
@@ -191,7 +191,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:3: Invalid record key: `a___________________________________________________________________________________________________z`.
+stdin:1:3: Invalid record key: `a___________________________________________________________________________________________________z`.
 --
 exit 1
 
@@ -202,7 +202,7 @@ reject-18.fval:
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid symbol: `@a___________________________________________________________________________________________________z`.
+stdin:1:2: Invalid symbol: `@a___________________________________________________________________________________________________z`.
 --
 exit 1
 
@@ -213,7 +213,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `a___________________________________________________________________________________________________z@1`.
+stdin:1:2: Invalid tag: `a___________________________________________________________________________________________________z@1`.
 --
 exit 1
 
@@ -224,7 +224,7 @@ reject-20.fval:
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:3: Invalid record key: `1_`.
+stdin:1:3: Invalid record key: `1_`.
 --
 exit 1
 
@@ -235,7 +235,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid symbol: `@1_`.
+stdin:1:2: Invalid symbol: `@1_`.
 --
 exit 1
 
@@ -246,7 +246,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag version: `_x@0`.
+stdin:1:2: Invalid tag version: `_x@0`.
 --
 exit 1
 
@@ -257,7 +257,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `_x` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `_x` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -268,7 +268,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `_` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `_` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -279,7 +279,7 @@ reject-25.fval:
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `a_b` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `a_b` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -290,7 +290,7 @@ reject-26.fval:
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `base64_x` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `base64_x` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -301,7 +301,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `base64_` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `base64_` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -312,7 +312,7 @@ reject-28.fval:
 $ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `quant_` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `quant_` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -323,6 +323,6 @@ reject-29.fval:
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-fvi: stdin:1:2: Cannot use the instance tag `_x.y` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `_x.y` in FVAL1: it is not a valid type tag.
 --
 exit 1
