@@ -532,7 +532,9 @@ JavaScript: ESLint over the trees under `src/`, with the configuration in
 lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
 It also checks that each `TODO` in the shell scripts under `scripts/` names
 its person, as ESLint does in the JavaScript (see "`TODO` comments" in the
-coding guidelines).
+coding guidelines), and that the package diagram's source,
+`docs/development/packages.dot`, is what the package manifests make (see
+"Rendering the package diagram" below).
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
@@ -867,6 +869,25 @@ cannot write, and renders it in `debug` form
 (`docs/manual/fvi/style-demo-debug-*.png`). The images are committed; re-run
 that after a change to a default palette, to the span kinds, or to a demo, and
 commit the result.
+
+### Rendering the package diagram
+
+```
+scripts/dev-render-graph
+```
+
+[Package dependencies](./packages.md) shows how the JavaScript packages depend
+on one another. `src/tester/lint/package-graph.js` reads each package's
+`package.json` under `src/fabrival-js/` for its `@this/*` dependencies, takes
+the transitive reduction of that graph, and writes it as DOT to
+`docs/development/packages.dot`; `scripts/dev-render-graph` runs it and then
+renders the DOT to `docs/development/packages.svg` with Graphviz compiled to
+WASM (the `@viz-js/viz` package of the tester's `npm` tree, so its version is
+pinned with the rest; a Graphviz installed on the system is not used). Re-run
+it after a change to any package's `@this/*` dependencies, and commit both
+files. `scripts/dev-lint` runs the same generator with `--check` and fails if
+the committed DOT differs from what it makes; it does not check the SVG, whose
+exact text depends on the renderer's version.
 
 ## Benchmarking
 

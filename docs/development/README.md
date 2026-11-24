@@ -11,3 +11,5 @@ Various development documentation.
   [agent guidance](./coding-guidelines/agent-guidance.md) for AI coding agents.
 * [Documentation guidelines](./documentation-guidelines.md).
 * [Implementation notes](./implementation-notes.md).
+* [Package dependencies](./packages.md): a diagram of how the JavaScript
+  packages depend on one another.
