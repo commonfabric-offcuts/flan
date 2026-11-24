@@ -9,5 +9,7 @@ describe('FabrivalInternalError', () => {
     expect(error.message).toBe('Duplicate registration of type `int`.');
     expect(FabrivalInternalError.abstractMethod('_impl_equals').message)
       .toBe('Abstract method `_impl_equals` was not overridden.');
+    expect(FabrivalInternalError.unexpectedNodeKind('bogus').message)
+      .toBe('Unexpected node kind: `bogus`.');
   });
 });

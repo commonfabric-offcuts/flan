@@ -2,9 +2,19 @@ import {
   FabricBoolean, FabricFunction, FabricIota, IotaFactory
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { FlanParser, Vat } from '@this/expression';
+import { FlanParser, FlanRuntime, Vat } from '@this/expression';
 import { BuiltIns, FabricStream } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -27,7 +37,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @returns {*} The result.
  */
 const evaluate = (vat, text) =>
-  FlanParser.parseExpression(text).evaluate(vat.globalEnvironment);
+  prepare(text).evaluate(vat.globalEnvironment);
 
 describe('BuiltIns', () => {
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
@@ -412,10 +422,10 @@ describe('BuiltIns', () => {
     }
 
     const func = /** @type {*} */ (
-      FlanParser.parseExpression(`#ident("op <=>")(${a}, ${b})`)
+      prepare(`#ident("op <=>")(${a}, ${b})`)
         .evaluateElseNull(vat.globalEnvironment));
     const meth = /** @type {*} */ (
-      FlanParser.parseExpression(`(${a})."op <=>"(${b})`)
+      prepare(`(${a})."op <=>"(${b})`)
         .evaluateElseNull(vat.globalEnvironment));
 
     expect((func === null) ? null : func.string).toBe(want);
@@ -514,7 +524,7 @@ describe('BuiltIns', () => {
     const vat = new Vat({ stdout: port('out'), stderr: port('err') });
     const env = vat.globalEnvironment;
     const run = (text) =>
-      FlanParser.parseExpression(text).evaluateElseNull(env);
+      prepare(text).evaluateElseNull(env);
 
     expect(run('stdout.printStr("a\\n")')).toBeNull();
     expect(run('stderr.printStr("b")')).toBeNull();

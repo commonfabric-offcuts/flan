@@ -1,6 +1,16 @@
 import { FabricInt } from '@this/data-model';
 import { FabrivalError, FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime } from '@this/expression';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 describe('FabrivalRuntimeError', () => {
   test('factories make instances of the class', () => {
@@ -36,7 +46,7 @@ describe('FabrivalRuntimeError', () => {
     let caught = null;
 
     try {
-      FlanParser.parseExpression('value[1]')
+      prepare('value[1]')
         .evaluate(Environment.EMPTY.with('value', new FabricInt(1n)));
     } catch (e) {
       caught = e;

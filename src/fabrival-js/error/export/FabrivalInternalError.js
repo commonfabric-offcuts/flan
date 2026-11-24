@@ -47,6 +47,17 @@ export class FabrivalInternalError extends FabrivalError {
   }
 
   /**
+   * A node of a parsed program whose kind is not one the code was written to
+   * handle.
+   *
+   * @param {string} kind The kind.
+   * @returns {FabrivalInternalError} The error.
+   */
+  static unexpectedNodeKind(kind) {
+    return new FabrivalInternalError(`Unexpected node kind: \`${kind}\`.`);
+  }
+
+  /**
    * A value whose type name is not one the code was written to handle.
    *
    * @param {string} typeName The type name.

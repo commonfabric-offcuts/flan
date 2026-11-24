@@ -4,10 +4,12 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
 import { Construction } from '#p/Construction';
+import { Literal } from '#p/Literal';
 import { Part } from '#p/Part';
 import { Spread } from '#p/Spread';
 import { StatementTokenizer } from '#p/StatementTokenizer';
-import { Variable } from '#p/Variable';
+import { VoidEntry } from '#p/VoidEntry';
+import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
@@ -85,7 +87,7 @@ export class LanguageValueParser extends BaseValueParser {
    * @abstract
    * @param {string} closer_unused The closing bracket of the literal the
    *   expression is in: `]` for an array, `}` for a record.
-   * @param {?(BaseFabricValue|Construction|Expression)} [primary_unused]
+   * @param {?(Literal|Construction|Expression)} [primary_unused]
    *   The `primary`, if it has been read already.
    * @returns {Expression} The expression.
    */
@@ -130,7 +132,9 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Makes a construction from the parts the base class hands over.
+   * Makes a construction from the parts the base class hands over, with each
+   * literal value among them (an array element, a record entry's value, an
+   * instance's tag or payload) in a {@link Literal}.
    *
    * @override
    * @param {string} type The type.
@@ -138,7 +142,13 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {Construction} The construction.
    */
   _impl_construct(type, parts) {
-    return new Construction(type, parts);
+    const literalOf = LanguageValueParser.#literalOf;
+
+    return Construction.of(type, (type === 'record')
+      ? parts.map((entry) => (Array.isArray(entry)
+        ? [entry[0], literalOf(entry[1])]
+        : entry))
+      : parts.map(literalOf));
   }
 
   /**
@@ -159,7 +169,9 @@ export class LanguageValueParser extends BaseValueParser {
   _impl_continueValue(value, start, position) {
     let primary;
 
-    if ((value instanceof BaseFabricValue) || (value instanceof Construction)) {
+    if (value instanceof BaseFabricValue) {
+      primary = Literal.of(value);
+    } else if (value instanceof Construction) {
       primary = value;
     } else if (value instanceof Part) {
       primary = value.expression;
@@ -181,7 +193,7 @@ export class LanguageValueParser extends BaseValueParser {
     // value is read without one.
     const text = stream.retainedTextFrom(start) ?? `…${rest}`;
 
-    return new Part(position, text.trimEnd(), expression);
+    return Part.of(position, text.trimEnd(), expression);
   }
 
   /**
@@ -228,7 +240,7 @@ export class LanguageValueParser extends BaseValueParser {
 
       this._prot_expectPunctuation(')');
 
-      return new Part(position, `(${mark.textSince()}`, expression);
+      return Part.of(position, `(${mark.textSince()}`, expression);
     }
 
     this._prot_stream.resetToken();
@@ -237,7 +249,7 @@ export class LanguageValueParser extends BaseValueParser {
     const expression =
       this._impl_parseEntryExpression(LanguageValueParser.#closerAt(position));
 
-    return new Part(position, mark.textSince().trimEnd(), expression);
+    return Part.of(position, mark.textSince().trimEnd(), expression);
   }
 
   /**
@@ -275,13 +287,16 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
 
-    if ((expression.accessCount === 0)
-        && (expression.primary instanceof BaseFabricValue)) {
+    const primary = expression.primary;
+
+    if ((expression.accessCount === 0) && (primary.kind === 'literal')) {
+      // The base class takes the literal's value, and builds an instance
+      // that is a value, if the tag is one too.
       mark.release();
-      return expression.primary;
+      return primary.value;
     }
 
-    return new Part('instancePayload', `(${mark.textSince()}`, expression);
+    return Part.of('instancePayload', `(${mark.textSince()}`, expression);
   }
 
   /**
@@ -300,7 +315,7 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
 
-    return new Part(position, `(${mark.textSince()}`, expression);
+    return Part.of(position, `(${mark.textSince()}`, expression);
   }
 
   /**
@@ -322,17 +337,17 @@ export class LanguageValueParser extends BaseValueParser {
     const expression =
       this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
 
-    return new Spread(type, `...${mark.textSince()}`.trimEnd(), expression);
+    return Spread.of(type, `...${mark.textSince()}`.trimEnd(), expression);
   }
 
   /**
    * Admits `void` as the value of a record entry.
    *
    * @override
-   * @returns {object} {@link Construction.VOID}.
+   * @returns {VoidEntry} The `void` entry.
    */
   _impl_voidEntry() {
-    return Construction.VOID;
+    return VoidEntry.of();
   }
 
   /**
@@ -405,6 +420,18 @@ export class LanguageValueParser extends BaseValueParser {
    */
   static #closerAt(position) {
     return (position === 'recordValue') ? '}' : ']';
+  }
+
+  /**
+   * Puts a part of a construction which is a literal value in a
+   * {@link Literal}, and leaves any other part (a node, or a run of holes,
+   * which is a plain number) as it is.
+   *
+   * @param {*} part The part.
+   * @returns {*} The part, as a construction holds it.
+   */
+  static #literalOf(part) {
+    return (part instanceof BaseFabricValue) ? Literal.of(part) : part;
   }
 
   static {

@@ -1,5 +1,25 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
-import { FlanParser, Vat } from '@this/expression';
+import { FlanParser, FlanRuntime, FreeVariables, Vat } from '@this/expression';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
+/**
+ * Parses the text of a statement list and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
+ *   program.
+ */
+const prepareProgram = (text) =>
+  FlanRuntime.prepareProgram(FlanParser.parseProgram(text));
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -21,7 +41,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for no value.
  */
-const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
+const run = (text) => prepare(text).evaluateElseNull(
   newVat().globalEnvironment
     .with('t', FabricBoolean.TRUE)
     .with('n', new FabricInt(5n)));
@@ -33,7 +53,7 @@ const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...FlanParser.parseProgram(text).results(newVat().globalEnvironment)]
+  [...prepareProgram(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the prefix operators', () => {
@@ -126,10 +146,10 @@ describe('the prefix operators', () => {
   });
 
   test('refer to no variable of their own', () => {
-    expect(FlanParser.parseExpression('!t').freeVariables).toStrictEqual(['t']);
-    expect(FlanParser.parseExpression('~n == ~m').freeVariables)
+    expect(FreeVariables.of(FlanParser.parseExpression('!t'))).toStrictEqual(['t']);
+    expect(FreeVariables.of(FlanParser.parseExpression('~n == ~m')))
       .toStrictEqual(['op ==', 'n', 'm']);
-    expect(FlanParser.parseExpression('!true').freeVariables).toStrictEqual([]);
+    expect(FreeVariables.of(FlanParser.parseExpression('!true'))).toStrictEqual([]);
   });
 
   test('apply to the operand after them, with all that follows it', () => {

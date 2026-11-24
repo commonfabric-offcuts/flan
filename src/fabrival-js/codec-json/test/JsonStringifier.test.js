@@ -4,10 +4,20 @@ import {
   FabricArray, FabricFloat, FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { FlanParser, Vat } from '@this/expression';
+import { FlanParser, FlanRuntime, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 const write = (literal) =>
   JsonStringifier.stringify(Fval1Parser.parseOne(literal));
@@ -334,7 +344,7 @@ describe('JsonStringifier.write()', () => {
     ${'{ a: [iota] }'}   | ${'object'}  
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      FlanParser.parseExpression(text).evaluate(new Vat().globalEnvironment);
+      prepare(text).evaluate(new Vat().globalEnvironment);
 
     expect(() => JsonStringifier.stringify(value))
       .toThrow(FabrivalRuntimeError);

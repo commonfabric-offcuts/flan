@@ -1,7 +1,5 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError } from '@this/error';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#x/Environment').Environment} Environment */
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
@@ -10,7 +8,8 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * of them to produce a value produces, evaluating them left to right and none
  * after that one; if none produces a value, it produces none. The expressions
  * after the first are the **alternatives**. It holds the expressions, and the
- * source text of each alternative, for errors.
+ * source text of each alternative, for errors. Make one with
+ * {@link VoidWrangler.of}.
  *
  * `a ?? b ?? c` means `a ?? (b ?? c)`, and an instance holds the three
  * expressions side by side: the first to produce a value is the same either
@@ -27,7 +26,8 @@ export class VoidWrangler {
   #texts;
 
   /**
-   * Constructs an instance.
+   * Constructs an instance. Use {@link VoidWrangler.of} rather than calling
+   * this directly.
    *
    * @param {Array<Expression>} operands The expressions, two or more.
    * @param {Array<string>} texts The source text of each alternative: of
@@ -36,7 +36,7 @@ export class VoidWrangler {
   constructor(operands, texts) {
     // Not `instanceof`, which would make an import cycle.
     if (!Array.isArray(operands) || (operands.length < 2)
-        || !operands.every((o) => typeof o?.evaluateElseNull === 'function')) {
+        || !operands.every((o) => o?.kind === 'expression')) {
       throw FabrivalArgumentError.mustBe(
         'operands', 'Array<Expression> of two or more');
     } else if (!Array.isArray(texts) || (texts.length !== (operands.length - 1))
@@ -54,21 +54,9 @@ export class VoidWrangler {
   // Instance members
   //
 
-  /**
-   * @returns {ReadonlyArray<string>} The names of the variables the
-   * expressions refer to, as {@link Expression#freeVariables} gives them,
-   * each once, in order of first appearance; frozen.
-   */
-  get freeVariables() {
-    const names = new Set();
-
-    for (const operand of this.#operands) {
-      for (const name of operand.freeVariables) {
-        names.add(name);
-      }
-    }
-
-    return Object.freeze([...names]);
+  /** @returns {'voidWrangler'} The kind of node this is. */
+  get kind() {
+    return 'voidWrangler';
   }
 
   /** @returns {ReadonlyArray<Expression>} The expressions, two or more. */
@@ -77,56 +65,31 @@ export class VoidWrangler {
   }
 
   /**
-   * @returns {ReadonlyArray<string>} The source text of each alternative: of
-   * each of {@link #operands} but the first, in order.
+   * @returns {ReadonlyArray<string>} The source text of each alternative, in
+   * order.
    */
   get texts() {
     return this.#texts;
-  }
-
-  /**
-   * Evaluates the expressions in the given environment, left to right, up to
-   * the first which produces a value, which is the result. An error in the
-   * first expression is that expression's own; one in an alternative is
-   * wrapped in an error that names the alternative.
-   *
-   * @param {Environment} env The environment.
-   * @returns {?BaseFabricValue} The result, or `null` if no expression
-   *   produces a value.
-   * @throws {FabrivalRuntimeError} Thrown if an expression which is evaluated
-   *   fails.
-   */
-  evaluateElseNull(env) {
-    const operands = this.#operands;
-    let   result   = operands[0].evaluateElseNull(env);
-
-    for (let i = 1; (result === null) && (i < operands.length); i++) {
-      try {
-        result = operands[i].evaluateElseNull(env);
-      } catch (e) {
-        if (e instanceof FabrivalRuntimeError) {
-          throw FabrivalRuntimeError.inPart(
-            VoidWrangler.ALTERNATIVE_NAME, this.#texts[i - 1], e);
-        }
-        throw e;
-      }
-    }
-
-    return result;
   }
 
   //
   // Static members
   //
 
-  /**
-   * @type {string} What an alternative is called in an error which names
-   * one.
-   */
-  static ALTERNATIVE_NAME = '`??` alternative';
-
-  /** @type {string} The operator, as written. */
+  /** @type {string} The operator, written between the expressions. */
   static OPERATOR = '??';
+
+  /**
+   * Makes an instance.
+   *
+   * @param {Array<Expression>} operands The expressions, two or more.
+   * @param {Array<string>} texts The source text of each alternative: of
+   *   each of `operands` but the first, in order.
+   * @returns {VoidWrangler} The instance.
+   */
+  static of(operands, texts) {
+    return new VoidWrangler(operands, texts);
+  }
 
   static {
     Object.freeze(this);

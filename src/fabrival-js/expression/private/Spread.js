@@ -1,8 +1,5 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError } from '@this/error';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricArray} FabricArray */
-/** @typedef {import('#x/Environment').Environment} Environment */
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
@@ -11,11 +8,11 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * the elements (holes included) of the array or the properties of the record
  * the expression yields; or as an argument of a method, standing for the
  * elements of the array the expression yields, as arguments. It holds the
- * expression, the position it is at, and its source text, for errors.
- * Evaluating it evaluates the expression and checks that the result is of the
- * type the position takes (an `array`, or for a record literal a `record`),
- * and, among a method's arguments, that the array has no hole; the
- * `Construction` or the `Access` it is in places what the result holds.
+ * expression, the position it is at, and its source text, for errors. The
+ * result must be of the type the position takes (an `array`, or for a record
+ * literal a `record`), and, among a method's arguments, have no hole; the
+ * `Construction` or the `Access` it is in places what the result holds. Make
+ * one with {@link Spread.of}.
  */
 export class Spread {
   /** @type {string} The position, one of {@link Spread.POSITIONS}. */
@@ -28,7 +25,8 @@ export class Spread {
   #expression;
 
   /**
-   * Constructs an instance.
+   * Constructs an instance. Use {@link Spread.of} rather than calling this
+   * directly.
    *
    * @param {string} position The position, one of {@link Spread.POSITIONS}:
    *   `array` or `record` for an entry of a literal of that type, `argument`
@@ -41,7 +39,7 @@ export class Spread {
       throw FabrivalArgumentError.mustBeOneOf('position', Spread.POSITIONS);
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
-    } else if (typeof expression?.evaluate !== 'function') {
+    } else if (expression?.kind !== 'expression') {
       // Not `instanceof`, which would make an import cycle.
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
     }
@@ -61,12 +59,9 @@ export class Spread {
     return this.#expression;
   }
 
-  /**
-   * @returns {ReadonlyArray<string>} The names of the variables the
-   * expression refers to, as {@link Expression#freeVariables} gives them.
-   */
-  get freeVariables() {
-    return this.#expression.freeVariables;
+  /** @returns {'spread'} The kind of node this is. */
+  get kind() {
+    return 'spread';
   }
 
   /** @returns {string} The position, one of {@link Spread.POSITIONS}. */
@@ -77,50 +72,6 @@ export class Spread {
   /** @returns {string} The source text, from the `...` on. */
   get text() {
     return this.#text;
-  }
-
-  /**
-   * Evaluates the expression in the given environment and checks that the
-   * result is of the type this spread's position takes, and, for an
-   * argument, that it has no hole: an argument is a value, and a hole is
-   * never made one. Wraps a runtime error, from the expression or the
-   * checks, in one that names the spread.
-   *
-   * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The result, an `array`, or for a record
-   *   literal's spread a `record`.
-   * @throws {FabrivalRuntimeError} Thrown if the expression fails or its
-   *   result is not what this spread's position takes.
-   */
-  evaluate(env) {
-    const position = this.#position;
-    const type     = (position === 'record') ? 'record' : 'array';
-    const name     = `${position} spread`;
-
-    try {
-      // An expression may produce no value; anything else here always
-      // produces one.
-      const expression = /** @type {*} */ (this.#expression);
-      const value      = (typeof expression.evaluateElseNull === 'function')
-        ? expression.evaluateElseNull(env)
-        : expression.evaluate(env);
-
-      if (value === null) {
-        throw FabrivalRuntimeError.noValueFor(
-          `the operand of ${/^a/.test(name) ? 'an' : 'a'} ${name}`);
-      } else if (value.typeName !== type) {
-        throw FabrivalRuntimeError.partWrongType(name, type, value.typeName);
-      } else if (position === 'argument') {
-        Spread.#checkNoHole(name, /** @type {FabricArray} */ (value));
-      }
-
-      return value;
-    } catch (e) {
-      if (e instanceof FabrivalRuntimeError) {
-        throw FabrivalRuntimeError.inPart(name, this.#text, e);
-      }
-      throw e;
-    }
   }
 
   //
@@ -134,30 +85,15 @@ export class Spread {
   static POSITIONS = Object.freeze(['array', 'record', 'argument']);
 
   /**
-   * Checks that an array has no hole. An array with none has as many
-   * elements as its length, so this costs nothing then; otherwise we walk
-   * its items to the first run of holes, each run being one item however
-   * long it is.
+   * Makes an instance.
    *
-   * @param {string} name The spread's name, in words, for the error.
-   * @param {FabricArray} array The array.
-   * @throws {FabrivalRuntimeError} Thrown if it has a hole.
+   * @param {string} position The position, one of {@link Spread.POSITIONS}.
+   * @param {string} text The source text, from the `...` on.
+   * @param {Expression} expression The expression.
+   * @returns {Spread} The instance.
    */
-  static #checkNoHole(name, array) {
-    if (array.size === array.length) {
-      return;
-    }
-
-    const items = array.items();
-    let   index = 0;
-
-    while (items.next()) {
-      if (items.holeCount !== 0) {
-        throw FabrivalRuntimeError.spreadHasHole(name, index);
-      }
-
-      index++;
-    }
+  static of(position, text, expression) {
+    return new Spread(position, text, expression);
   }
 
   static {

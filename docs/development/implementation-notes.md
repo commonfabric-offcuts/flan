@@ -40,6 +40,19 @@ the dependency check forbids), so each concrete class registers itself with
 the base in its static block, and the base looks up the string class by type
 name the first time it needs one. The `type` values are cached and shared.
 
+## Flan's parsed form and its evaluation
+
+Parsing a Flan program or expression produces an AST whose nodes are data:
+each node has a `kind`, which names what it is, and the parts it holds, and
+does nothing itself, so that the same tree could be what any implementation's
+parser produces (and, in time, a value of the data model). Evaluation does not
+work on the AST directly. The language runtime first translates the AST, once,
+into internal objects, one for each node, each of a class which carries the
+behavior of its kind, and evaluates those; the translation is the one place
+that tells nodes apart by their `kind`. The internal objects are particular to
+an implementation, and differ between this project's implementations as they
+may between any others; the AST is what they share.
+
 ## Built-in objects' sequence numbers
 
 The manual says that the `iota`s of the built-in objects have negative

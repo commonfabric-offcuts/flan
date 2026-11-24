@@ -1,5 +1,7 @@
 import { FabrivalSyntaxError } from '@this/error';
-import { Expression, FlanParser, Program } from '@this/expression';
+import {
+  Expression, FlanParser, FreeVariables, Program
+} from '@this/expression';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 import { Declaration } from '#p/Declaration';
@@ -17,7 +19,7 @@ describe('FlanParser', () => {
 
       expect(expression).toBeInstanceOf(Expression);
       expect(expression.accessCount).toBe(1);
-      expect(expression.freeVariables).toStrictEqual(['x']);
+      expect(FreeVariables.of(expression)).toStrictEqual(['x']);
     });
 
     test('reads a line break as whitespace', () => {
@@ -51,7 +53,7 @@ describe('FlanParser', () => {
       const chunky = FlanParser.parseExpression(chunkySource(text));
 
       expect(chunky.accessCount).toBe(whole.accessCount);
-      expect(chunky.freeVariables).toStrictEqual(whole.freeVariables);
+      expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
     });
   });
 
@@ -64,7 +66,7 @@ describe('FlanParser', () => {
       expect(program.statements[0]).toBeInstanceOf(Declaration);
       expect(program.statements[1]).toBeInstanceOf(Expression);
       expect(program.statements[2]).toBeInstanceOf(Expression);
-      expect(program.freeVariables).toStrictEqual(['x']);
+      expect(FreeVariables.of(program)).toStrictEqual(['x']);
     });
 
     test('parses a single expression as a list of one', () => {
@@ -87,7 +89,7 @@ describe('FlanParser', () => {
       const chunky = FlanParser.parseProgram(chunkySource(text));
 
       expect(chunky.statements).toHaveLength(whole.statements.length);
-      expect(chunky.freeVariables).toStrictEqual(whole.freeVariables);
+      expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
     });
   });
 });

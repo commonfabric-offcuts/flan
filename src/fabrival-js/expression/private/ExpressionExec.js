@@ -1,0 +1,118 @@
+import { FabrivalRuntimeError } from '@this/error';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('#p/AccessExec').AccessExec} AccessExec */
+/**
+ * @typedef {import('#p/ConstructionExec').ConstructionExec} ConstructionExec
+ */
+/** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
+/** @typedef {import('#p/VariableExec').VariableExec} VariableExec */
+/**
+ * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
+ */
+/** @typedef {import('#x/Environment').Environment} Environment */
+
+/**
+ * @typedef {VariableExec|LiteralExec|ConstructionExec|ExpressionExec
+ *   |VoidWranglerExec} PrimaryExec
+ * An expression's `primary`, translated.
+ */
+
+/**
+ * The executable form of an `Expression`: what evaluating an expression does.
+ * The `primary` evaluates to the value bound to its name (a variable), to
+ * its value (a literal), to the value it builds (a construction, whose parts
+ * are evaluated in the same environment), or to its own result (a
+ * parenthesized expression, or the `void` wrangler which the expression is),
+ * and what follows it is applied to that in order, each to the result of the
+ * one before, its receiver, as a call of a method of the receiver (see
+ * `AccessExec`). A value's class defines exactly the members for the methods
+ * its type has, so a method whose member the receiver lacks is a runtime
+ * error, which each form reports in its own words; and the value classes do
+ * the rest of the checking and throw the other runtime errors. One of the
+ * internal objects that `Translator` makes from a parsed expression.
+ */
+export class ExpressionExec {
+  /** @type {PrimaryExec} The `primary`, translated. */
+  #primary;
+
+  /** @type {ReadonlyArray<AccessExec>} What follows it, translated. */
+  #accesses;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {PrimaryExec} primary The `primary`, translated.
+   * @param {Array<AccessExec>} accesses What follows it, translated, in
+   *   order.
+   */
+  constructor(primary, accesses) {
+    this.#primary  = primary;
+    this.#accesses = Object.freeze([...accesses]);
+    Object.freeze(this);
+  }
+
+  /**
+   * Evaluates this expression in the given environment, for its value: an
+   * expression which produces no value is a runtime error here.
+   *
+   * @param {Environment} env The environment.
+   * @returns {BaseFabricValue} The result.
+   * @throws {FabrivalRuntimeError} Thrown as {@link #evaluateElseNull} does,
+   *   and if the expression produces no value.
+   */
+  evaluate(env) {
+    const result = this.evaluateElseNull(env);
+
+    if (result === null) {
+      throw FabrivalRuntimeError.noValueFor('a result');
+    }
+
+    return result;
+  }
+
+  /**
+   * Evaluates this expression in the given environment. An expression may
+   * produce no value, as a call of a method or a function which produces none
+   * does; this method is for a caller which accepts that, as the top level of
+   * a program does, and {@link #evaluate} is for one which requires a value.
+   * An error from what follows the `primary` is wrapped in one that names the
+   * getter call, method call, bracket form, or call which failed.
+   *
+   * @param {Environment} env The environment.
+   * @returns {?BaseFabricValue} The result, or `null` if the expression
+   *   produces no value.
+   * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or
+   *   anything which follows the `primary` cannot be applied.
+   */
+  evaluateElseNull(env) {
+    // A construction always builds a value; a parenthesized expression
+    // produces what the expression in it does, which may be none, and so
+    // does a `void` wrangler.
+    let current = this.#primary.evaluateElseNull(env);
+
+    for (const access of this.#accesses) {
+      try {
+        if (current === null) {
+          // What came before produced no value, so there is no receiver.
+          throw FabrivalRuntimeError.noValueFor(
+            `the receiver of a ${access.formName}`);
+        }
+
+        current = access.applyTo(current, env);
+      } catch (e) {
+        if (e instanceof FabrivalRuntimeError) {
+          throw FabrivalRuntimeError.inAccess(
+            access.formName, access.text, e);
+        }
+        throw e;
+      }
+    }
+
+    return current;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

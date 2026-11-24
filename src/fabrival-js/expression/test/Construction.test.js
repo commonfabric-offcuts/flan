@@ -5,9 +5,32 @@ import {
 import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
-import { Environment, FlanParser } from '@this/expression';
+import {
+  Environment, Expression, FlanParser, FlanRuntime, FreeVariables
+} from '@this/expression';
 
 import { Construction } from '#p/Construction';
+import { Literal } from '#p/Literal';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
+/**
+ * Evaluates a construction, as the `primary` of an expression.
+ *
+ * @param {Construction} construction The construction.
+ * @param {Environment} env The environment.
+ * @returns {BaseFabricValue} The value.
+ */
+const evaluateConstruction = (construction, env) =>
+  FlanRuntime.prepareExpression(Expression.of(construction, [])).evaluate(env);
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
@@ -51,7 +74,7 @@ const thrownBy = (fn) => {
  */
 const run = (text, bindings = {}) =>
   Fval1Stringifier.stringify(
-    FlanParser.parseExpression(text).evaluate(envOf(bindings)),
+    prepare(text).evaluate(envOf(bindings)),
     Fval1Stringifier.COMPACT);
 
 describe('parsing', () => {
@@ -59,7 +82,10 @@ describe('parsing', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
       '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
-      expect(FlanParser.parseExpression(text).primary)
+      const primary = FlanParser.parseExpression(text).primary;
+
+      expect(primary.kind).toBe('literal');
+      expect(/** @type {Literal} */ (primary).value)
         .toBeInstanceOf(BaseFabricValue);
     }
   });
@@ -95,7 +121,8 @@ describe('parsing', () => {
   test('a nested literal with no parts stays a value inside a construction', () => {
     const primary = /** @type {Construction} */ (FlanParser.parseExpression('[(1), [2]]').primary);
     const result =
-      /** @type {FabricArray} */ (primary.evaluate(Environment.EMPTY));
+      /** @type {FabricArray} */
+      (evaluateConstruction(primary, Environment.EMPTY));
 
     expect(result.getElseNull(1)).toBeInstanceOf(FabricArray);
   });
@@ -185,7 +212,8 @@ describe('evaluation', () => {
       const env = envOf({ value: text });
 
       expect(Fval1Stringifier.stringify(
-        expression.evaluate(env), Fval1Stringifier.COMPACT)).toBe(expected);
+        FlanRuntime.prepareExpression(expression).evaluate(env),
+        Fval1Stringifier.COMPACT)).toBe(expected);
     }
   });
 
@@ -250,7 +278,7 @@ describe('evaluation', () => {
         ['{ a: void }', '{}'],
         ['{ x: 1, (k): void }', '{ x: 1 }']
       ]) {
-        expect(FlanParser.parseExpression(text).evaluate(env)
+        expect(prepare(text).evaluate(env)
           .equals(Fval1Parser.parseOne(plain))).toBe(true);
       }
     });
@@ -269,9 +297,9 @@ describe('evaluation', () => {
     /** An environment which notes each name looked up. */
     class TracingEnvironment extends Environment {
       /** @override */
-      lookup(name) {
+      lookupElseNull(name) {
         looked.push(name);
-        return super.lookup(name);
+        return super.lookupElseNull(name);
       }
     }
 
@@ -285,7 +313,7 @@ describe('evaluation', () => {
 
     const env = new TracingEnvironment(bindings);
 
-    FlanParser.parseExpression('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
+    prepare('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
     expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
@@ -344,7 +372,8 @@ describe('free variables', () => {
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
     ${'x."op []"([(y)])'}                        | ${['x', 'y']}
   `('$text has $names', ({ text, names }) => {
-    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
+    expect(FreeVariables.of(FlanParser.parseExpression(text)))
+      .toStrictEqual(names);
   });
 });
 
@@ -382,7 +411,9 @@ describe('expressions written as they stand at value positions', () => {
     const primary = FlanParser.parseExpression(text).primary;
 
     if (isValue) {
-      expect(primary).toBeInstanceOf(BaseFabricValue);
+      expect(primary.kind).toBe('literal');
+      expect(/** @type {Literal} */ (primary).value)
+        .toBeInstanceOf(BaseFabricValue);
     } else {
       expect(primary).toBeInstanceOf(Construction);
     }
@@ -464,8 +495,8 @@ describe('expressions written as they stand at value positions', () => {
       ['{ a: x[0] }', '{ a: (x[0]) }'], ['[void * n]', '[void * (n)]'],
       ['#T@1 [x]', '#T@1 [(x)]']
     ]) {
-      expect(FlanParser.parseExpression(bare).evaluate(env)
-        .equals(FlanParser.parseExpression(parenthesized).evaluate(env)))
+      expect(prepare(bare).evaluate(env)
+        .equals(prepare(parenthesized).evaluate(env)))
         .toBe(true);
     }
   });
@@ -501,7 +532,8 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ a: x, (k): v, b: [1][0] }'}    | ${['x', 'k', 'v']}
     ${'[void * n, #T@1 [p]]'}           | ${['n', 'p']}
   `('free variables of $text are $names', ({ text, names }) => {
-    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
+    expect(FreeVariables.of(FlanParser.parseExpression(text)))
+      .toStrictEqual(names);
   });
 });
 
@@ -633,7 +665,7 @@ describe('spread entries', () => {
       const env = envOf(bindings);
 
       for (const name of ['r', 's', 'o', 'v']) {
-        expect(FlanParser.parseExpression(`{ ...${name} }`).evaluate(env)
+        expect(prepare(`{ ...${name} }`).evaluate(env)
           .equals(env.lookup(name))).toBe(true);
       }
     });
@@ -678,13 +710,13 @@ describe('spread entries', () => {
       const env = envOf(bindings);
 
       for (const name of ['a', 'h', 'e']) {
-        expect(FlanParser.parseExpression(`[...${name}]`).evaluate(env)
+        expect(prepare(`[...${name}]`).evaluate(env)
           .equals(env.lookup(name))).toBe(true);
       }
     });
 
     test('a long run of holes is copied as a run', () => {
-      const result = /** @type {FabricArray} */ (FlanParser.parseExpression(
+      const result = /** @type {FabricArray} */ (prepare(
         '[...x, 1, ...x]').evaluate(envOf({ x: '[void * 2000000000]' })));
 
       expect(result.length).toBe(4000000001);
@@ -729,7 +761,7 @@ describe('spread entries', () => {
   });
 
   test('a spread at the bound is not an error', () => {
-    const result = FlanParser.parseExpression('[...c]')
+    const result = prepare('[...c]')
       .evaluate(envOf({ c: '[void * 4294967294, 1]' }));
 
     expect(result.equals(Fval1Parser.parseOne('[void * 4294967294, 1]')))
@@ -742,9 +774,9 @@ describe('spread entries', () => {
     /** An environment which notes each name looked up. */
     class TracingEnvironment extends Environment {
       /** @override */
-      lookup(name) {
+      lookupElseNull(name) {
         looked.push(name);
-        return super.lookup(name);
+        return super.lookupElseNull(name);
       }
     }
 
@@ -755,7 +787,7 @@ describe('spread entries', () => {
       values.set(name, Fval1Parser.parseOne(text));
     }
 
-    FlanParser.parseExpression('{ (z): [...x, (z), ...x], ...y, b: { ...y } }')
+    prepare('{ (z): [...x, (z), ...x], ...y, b: { ...y } }')
       .evaluate(new TracingEnvironment(values));
 
     expect(looked).toStrictEqual(['z', 'x', 'z', 'x', 'y', 'y']);
@@ -768,7 +800,8 @@ describe('spread entries', () => {
     ${'{ ...r, a: (s), ...{ ...t } }'}     | ${['r', 's', 't']}
     ${'#Abc@1 [...p]'}                     | ${['p']}
   `('free variables of $text are $names', ({ text, names }) => {
-    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
+    expect(FreeVariables.of(FlanParser.parseExpression(text)))
+      .toStrictEqual(names);
   });
 });
 
@@ -795,7 +828,7 @@ describe('Construction', () => {
 
     expect(construction).not.toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(construction)).toBe(true);
-    expect(construction.evaluate(Environment.EMPTY)
+    expect(evaluateConstruction(construction, Environment.EMPTY)
       .equals(new FabricArray([]))).toBe(true);
   });
 });

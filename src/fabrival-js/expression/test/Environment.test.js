@@ -1,16 +1,29 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment } from '@this/expression';
+import {
+  Environment, FlanParser, FlanRuntime, Variable
+} from '@this/expression';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 describe('Environment', () => {
   test('`EMPTY` binds nothing', () => {
     expect(Environment.EMPTY.names).toStrictEqual([]);
     expect(Environment.EMPTY.has('value')).toBe(false);
     expect(() => Environment.EMPTY.lookup('value'))
-      .toThrow(FabrivalRuntimeError);
+      .toThrow(FabrivalArgumentError);
     expect(() => Environment.EMPTY.lookup('value'))
-      .toThrow('Unbound variable: `value`.');
+      .toThrow('No binding for the name `value`.');
+    expect(Environment.EMPTY.lookupElseNull('value')).toBeNull();
   });
 
   test('`fromBindings()` binds each name to its value', () => {
@@ -53,7 +66,9 @@ describe('Environment', () => {
     expect(ab.has('b')).toBe(true);
     expect(ab.lookup('a')).toBe(one);
     expect(ab.lookup('b')).toBe(two);
-    expect(() => a.lookup('b')).toThrow('Unbound variable: `b`.');
+    expect(() => a.lookup('b')).toThrow('No binding for the name `b`.');
+    expect(a.lookupElseNull('b')).toBeNull();
+    expect(ab.lookupElseNull('b')).toBe(two);
   });
 
   test('`with()` of a bound name replaces the binding', () => {
@@ -116,9 +131,13 @@ describe('Environment', () => {
     ${'x"y'}         | ${'#ident("x\\"y")'}
     ${'two\nlines'}  | ${'#ident("two\\nlines")'}
   `('writes a reference to the variable $name as $text', ({ name, text }) => {
-    expect(Environment.referenceTextOf(name)).toBe(text);
-    expect(() => Environment.EMPTY.lookup(name))
-      .toThrow(`Unbound variable: \`${text}\`.`);
+    const evaluate = () =>
+      prepare(text)
+        .evaluate(Environment.EMPTY);
+
+    expect(Variable.referenceTextOf(name)).toBe(text);
+    expect(evaluate).toThrow(FabrivalRuntimeError);
+    expect(evaluate).toThrow(`Unbound variable: \`${text}\`.`);
   });
 
   test('throws an argument error for a name which is not a string, and a non-value', () => {
@@ -133,7 +152,7 @@ describe('Environment', () => {
         .toThrow(FabrivalArgumentError);
     }
     for (const name of /** @type {Array<*>} */ ([7, null, undefined, ['a']])) {
-      expect(() => Environment.referenceTextOf(name))
+      expect(() => Variable.referenceTextOf(name))
         .toThrow(FabrivalArgumentError);
     }
     // @ts-expect-error: a bigint for a value, on purpose

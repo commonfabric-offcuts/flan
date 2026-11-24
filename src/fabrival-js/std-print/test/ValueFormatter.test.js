@@ -1,8 +1,18 @@
 import {
-  AnsiRenderer, FabrivalRuntimeError, FlanParser, Fval1Parser, PrintFormat,
-  PrintStyle, PrintTextStyle, SpanKind, TextStreamPort, ValueFormatter,
-  ValuePrinter, Vat
+  AnsiRenderer, FabrivalRuntimeError, FlanParser, FlanRuntime, Fval1Parser,
+  PrintFormat, PrintStyle, PrintTextStyle, SpanKind, TextStreamPort,
+  ValueFormatter, ValuePrinter, Vat
 } from '@this/fabrival';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 const parse = (text) => Fval1Parser.parseOne(text);
 
@@ -59,7 +69,7 @@ const printed = (text) => {
   const out = [];
   const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
 
-  FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
+  prepare(text).evaluateElseNull(vat.globalEnvironment);
 
   return out.join('');
 };
@@ -312,7 +322,7 @@ describe('ValuePrinter', () => {
 
   test('writes what was made of a value which cannot be written, then throws', () => {
     const vat   = new Vat();
-    const value = FlanParser.parseExpression('[1, iota]')
+    const value = prepare('[1, iota]')
       .evaluate(vat.globalEnvironment);
 
     // Plain text goes on as it is made; a rendering, a whole line at a time.
@@ -465,7 +475,7 @@ describe('a stream printing a string in a style', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printStr("x", { color: @rgb })'))
       .toThrow('Unknown print option: `color`.');
@@ -561,7 +571,7 @@ describe('a stream printing by a style', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printValue(1, { color: @rgb, palette: {} })'))
       .toThrow('Unknown print option: `color`.');

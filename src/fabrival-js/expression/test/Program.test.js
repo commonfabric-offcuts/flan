@@ -3,10 +3,34 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Environment, Expression, FlanParser, Program, Vat
+  Environment, Expression, FlanParser, FlanRuntime, FreeVariables, Program, Vat
 } from '@this/expression';
 
 import { Declaration } from '#p/Declaration';
+import { DeclarationExec } from '#p/DeclarationExec';
+import { Translator } from '#p/Translator';
+
+/**
+ * Parses the text of a statement list and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
+ *   program.
+ */
+const prepareProgram = (text) =>
+  FlanRuntime.prepareProgram(FlanParser.parseProgram(text));
+
+/**
+ * Evaluates a declaration, as its program does, for the value its name is to
+ * be bound to.
+ *
+ * @param {Declaration} declaration The declaration.
+ * @param {Environment} env The environment.
+ * @returns {*} The value.
+ */
+const evaluateDeclaration = (declaration, env) =>
+  new DeclarationExec(declaration,
+    Translator.translateExpression(declaration.expression)).evaluate(env);
 
 /**
  * Makes an environment which binds `x` to `7`, over a new vat's standard
@@ -23,7 +47,7 @@ const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
  * @param {string} text The statement list.
  * @returns {Array<*>} The results.
  */
-const run = (text) => [...FlanParser.parseProgram(text).results(env())].map(
+const run = (text) => [...prepareProgram(text).results(env())].map(
   (result) => ((result === null) ? null : /** @type {*} */ (result).value));
 
 describe('Program', () => {
@@ -44,7 +68,7 @@ describe('Program', () => {
     expect(program.statements).toStrictEqual([decl, one]);
     expect(Object.isFrozen(program)).toBe(true);
     expect(Object.isFrozen(program.statements)).toBe(true);
-    expect(() => [...program.results(bad({}))])
+    expect(() => [...FlanRuntime.prepareProgram(program).results(bad({}))])
       .toThrow(FabrivalArgumentError);
   });
 
@@ -88,8 +112,7 @@ describe('Program', () => {
     expect(run('const #ident("") = 8; #ident("")')).toStrictEqual([8n]);
     expect(run('const #ident("n") = 7; n; const m = 9; #ident("m")'))
       .toStrictEqual([7n, 9n]);
-    expect(FlanParser.parseProgram('const #ident("a b") = 1; #ident("a b"); c')
-      .freeVariables).toStrictEqual(['c']);
+    expect(FreeVariables.of(FlanParser.parseProgram('const #ident("a b") = 1; #ident("a b"); c'))).toStrictEqual(['c']);
     expect(() => run('const #ident("a b") = 1; const #ident("a b") = 2'))
       .toThrow('Cannot declare `#ident("a b")` twice.');
     expect(() => run('const x = 1; const #ident("x") = 2'))
@@ -104,7 +127,7 @@ describe('Program', () => {
   });
 
   test('binds a value of any type, an object included', () => {
-    const results = [...FlanParser.parseProgram(
+    const results = [...prepareProgram(
       'const make = iota; const a = make(); const b = make(); a; b; a'
     ).results(env())];
 
@@ -123,7 +146,8 @@ describe('Program', () => {
   test('evaluates a statement when its turn comes, and each once', () => {
     const vat     = new Vat();
     const program = FlanParser.parseProgram('const a = iota(); a.sequence; iota().sequence');
-    const results = program.results(vat.globalEnvironment);
+    const prepared = FlanRuntime.prepareProgram(program);
+    const results  = prepared.results(vat.globalEnvironment);
 
     expect(vat.makeIota().sequence).toBe(0n);
     expect(/** @type {*} */ (results.next().value).value).toBe(1n);
@@ -132,7 +156,7 @@ describe('Program', () => {
     expect(results.next().done).toBe(true);
 
     // Each evaluation of the program evaluates its declarations again.
-    expect([...program.results(vat.globalEnvironment)]
+    expect([...prepared.results(vat.globalEnvironment)]
       .map((r) => /** @type {*} */ (r).value)).toStrictEqual([4n, 5n]);
   });
 
@@ -147,7 +171,7 @@ describe('Program', () => {
   });
 
   test('stops at the statement which fails', () => {
-    const results = FlanParser.parseProgram('1; x[0]; 3').results(env());
+    const results = prepareProgram('1; x[0]; 3').results(env());
 
     expect(/** @type {*} */ (results.next().value).value).toBe(1n);
     expect(() => results.next()).toThrow(FabrivalRuntimeError);
@@ -155,7 +179,7 @@ describe('Program', () => {
 
   test('gives the names the environment must bind, by scope', () => {
     const free = (/** @type {string} */ text) =>
-      FlanParser.parseProgram(text).freeVariables;
+      FreeVariables.of(FlanParser.parseProgram(text));
 
     expect(free('1')).toStrictEqual([]);
     expect(free('b; a; b')).toStrictEqual(['b', 'a']);
@@ -220,7 +244,7 @@ describe('Program', () => {
 
   test('takes `const` as a name after a `.`, as a key, and in a symbol', () => {
     expect(run('{ const: 1 }["const"]')).toStrictEqual([1n]);
-    expect(/** @type {*} */ ([...FlanParser.parseProgram('@const')
+    expect(/** @type {*} */ ([...prepareProgram('@const')
       .results(env())][0]).string).toBe('const');
     expect(() => run('x.const')).toThrow('Cannot get `.const`');
   });
@@ -256,7 +280,7 @@ describe('Declaration', () => {
     expect(declaration.expression).toBe(one);
     expect(Object.isFrozen(declaration)).toBe(true);
     expect(Declaration.KEYWORD).toBe('const');
-    expect(Declaration.VALUE_NAME).toBe('`const` value');
+    expect(DeclarationExec.VALUE_NAME).toBe('`const` value');
   });
 
   test('evaluates its expression, and binds nothing itself', () => {
@@ -264,11 +288,11 @@ describe('Declaration', () => {
       new Declaration('a', 'x.type', FlanParser.parseExpression('x.type'));
     const environment = env();
 
-    expect(/** @type {*} */ (declaration.evaluate(environment)).string)
-      .toBe('int');
+    expect(/** @type {*} */ (evaluateDeclaration(declaration, environment))
+      .string).toBe('int');
     expect(environment.has('a')).toBe(false);
-    expect(declaration.freeVariables).toStrictEqual(['x']);
-    expect(() => declaration.evaluate(Environment.EMPTY))
+    expect(FreeVariables.of(declaration)).toStrictEqual(['x']);
+    expect(() => evaluateDeclaration(declaration, Environment.EMPTY))
       .toThrow('In `const` value `x.type`: Unbound variable: `x`.');
   });
 });

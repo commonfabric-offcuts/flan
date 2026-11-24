@@ -1,8 +1,31 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser, Vat } from '@this/expression';
+import {
+  Environment, FlanParser, FlanRuntime, FreeVariables, Vat
+} from '@this/expression';
 
-import { Variable } from '#p/Variable';
+import { Variable } from '#x/Variable';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string|Iterator<string>} text The text, or an iterator of chunks
+ *   delivering it.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
+/**
+ * Parses the text of a statement list and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
+ *   program.
+ */
+const prepareProgram = (text) =>
+  FlanRuntime.prepareProgram(FlanParser.parseProgram(text));
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -24,7 +47,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for no value.
  */
-const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
+const run = (text) => prepare(text).evaluateElseNull(
   newVat().globalEnvironment.with('x', new FabricInt(7n)));
 
 /**
@@ -34,7 +57,7 @@ const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...FlanParser.parseProgram(text).results(newVat().globalEnvironment)]
+  [...prepareProgram(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the comparison operators', () => {
@@ -70,20 +93,20 @@ describe('the comparison operators', () => {
     expect(sugared.primary).toBeInstanceOf(Variable);
     expect(/** @type {Variable} */ (sugared.primary).name).toBe('op :==:');
     expect(/** @type {Variable} */ (written.primary).name).toBe('op :==:');
-    expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
-    expect(sugared.freeVariables).toStrictEqual(['op :==:', 'x']);
-    expect(FlanParser.parseExpression('1 :!=: 2').freeVariables)
+    expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
+    expect(FreeVariables.of(sugared)).toStrictEqual(['op :==:', 'x']);
+    expect(FreeVariables.of(FlanParser.parseExpression('1 :!=: 2')))
       .toStrictEqual(['op :!=:']);
   });
 
   test('call whatever the name is bound to, with the two operands', () => {
     const env = newVat().globalEnvironment;
 
-    expect(() => FlanParser.parseExpression('1 :==: [2, 3].length')
+    expect(() => prepare('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
       .toThrow('In call `:==: [2, 3].length`: Function `iota` takes 0 '
         + 'arguments; got 2.');
-    expect(() => FlanParser.parseExpression('1 :==: 2')
+    expect(() => prepare('1 :==: 2')
       .evaluate(env.with('op :==:', new FabricInt(5n))))
       .toThrow('In call `:==: 2`: Cannot call a value of type `int`.');
   });
@@ -170,9 +193,9 @@ describe('the comparison operators', () => {
       .toStrictEqual([false, false]);
     expect(runProgram('1 :==: 1\nconst #ident("op :==:") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FlanParser.parseProgram('1 :==: 2; it :!=: 3').freeVariables)
+    expect(FreeVariables.of(FlanParser.parseProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['op :==:', 'op :!=:', 'it']);
-    expect(() => FlanParser.parseExpression('1 :==: 1').evaluate(Environment.EMPTY))
+    expect(() => prepare('1 :==: 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op :==:")`.');
   });
 
@@ -193,8 +216,8 @@ describe('the comparison operators', () => {
     const chunks = [...text][Symbol.iterator]();
     const parsed = FlanParser.parseExpression(chunks);
 
-    expect(parsed.freeVariables).toStrictEqual(['op :==:', 'x', 'op :!=:']);
-    expect(parsed.evaluate(
+    expect(FreeVariables.of(parsed)).toStrictEqual(['op :==:', 'x', 'op :!=:']);
+    expect(FlanRuntime.prepareExpression(parsed).evaluate(
       newVat().globalEnvironment.with('x', new FabricInt(7n))))
       .toBe(FabricBoolean.from(false));
   });
@@ -250,13 +273,16 @@ describe('the ordering operators', () => {
 
       expect(sugared.primary).toBeInstanceOf(Variable);
       expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
-      expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
-      expect(sugared.freeVariables).toStrictEqual([name, 'x']);
+      expect(FreeVariables.of(sugared))
+        .toStrictEqual(FreeVariables.of(written));
+      expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
 
       const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
-      expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
-      expect(() => FlanParser.parseExpression(`1 ${operator} 2`)
+      expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
+        .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
+        .toBe(true);
+      expect(() => prepare(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
         .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
           + '`int`.');
@@ -304,9 +330,9 @@ describe('the ordering operators', () => {
       .toStrictEqual([false, false]);
     expect(runProgram('1 :<: 2\nconst #ident("op :<:") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FlanParser.parseProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5').freeVariables)
+    expect(FreeVariables.of(FlanParser.parseProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['op :<:', 'op :<=>:', 'it', 'op :>=:']);
-    expect(() => FlanParser.parseExpression('1 :<=>: 1').evaluate(Environment.EMPTY))
+    expect(() => prepare('1 :<=>: 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op :<=>:")`.');
   });
 
@@ -324,10 +350,10 @@ describe('the ordering operators', () => {
     const text   = '[x :<=>: 7, x:<:8, x :>=: 8, x :<=: 7, x :>: 7]';
     const chunks = [...text][Symbol.iterator]();
     const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
-    const result = FlanParser.parseExpression(chunks).evaluate(env);
+    const result = prepare(chunks).evaluate(env);
 
     expect(result.equals(
-      FlanParser.parseExpression('[@"==", true, false, true, false]').evaluate(env)))
+      prepare('[@"==", true, false, true, false]').evaluate(env)))
       .toBe(true);
   });
 });
@@ -366,13 +392,15 @@ describe('the intra-type equality operators', () => {
 
     expect(sugared.primary).toBeInstanceOf(Variable);
     expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
-    expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
-    expect(sugared.freeVariables).toStrictEqual([name, 'x']);
+    expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
+    expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
 
     const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
-    expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
-    expect(() => FlanParser.parseExpression(`1 ${operator} 2`)
+    expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
+      .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
+      .toBe(true);
+    expect(() => prepare(`1 ${operator} 2`)
       .evaluate(env.with(name, new FabricInt(5n))))
       .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
         + '`int`.');
@@ -433,9 +461,9 @@ describe('the intra-type equality operators', () => {
       .toStrictEqual([true, true]);
     expect(runProgram('1 == 1\nconst #ident("op ==") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FlanParser.parseProgram('1 == 2; it != 3').freeVariables)
+    expect(FreeVariables.of(FlanParser.parseProgram('1 == 2; it != 3')))
       .toStrictEqual(['op ==', 'op !=', 'it']);
-    expect(() => FlanParser.parseExpression('1 == 1').evaluate(Environment.EMPTY))
+    expect(() => prepare('1 == 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op ==")`.');
   });
 
@@ -458,10 +486,10 @@ describe('the intra-type equality operators', () => {
     const text   = '[x == 7, x!=7, x == 8, x != 8]';
     const chunks = [...text][Symbol.iterator]();
     const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
-    const result = FlanParser.parseExpression(chunks).evaluate(env);
+    const result = prepare(chunks).evaluate(env);
 
     expect(result.equals(
-      FlanParser.parseExpression('[true, false, false, true]').evaluate(env)))
+      prepare('[true, false, false, true]').evaluate(env)))
       .toBe(true);
   });
 });
@@ -534,13 +562,16 @@ describe('the intra-type ordering operators', () => {
 
       expect(sugared.primary).toBeInstanceOf(Variable);
       expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
-      expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
-      expect(sugared.freeVariables).toStrictEqual([name, 'x']);
+      expect(FreeVariables.of(sugared))
+        .toStrictEqual(FreeVariables.of(written));
+      expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
 
       const env = newVat().globalEnvironment.with('x', newVat().makeIota());
 
-      expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
-      expect(() => FlanParser.parseExpression(`1 ${operator} 2`)
+      expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
+        .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
+        .toBe(true);
+      expect(() => prepare(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
         .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
           + '`int`.');
@@ -589,10 +620,9 @@ describe('the intra-type ordering operators', () => {
       .toStrictEqual([false, false]);
     expect(runProgram('1 < 2\nconst #ident("op <") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FlanParser.parseProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')
-      .freeVariables)
+    expect(FreeVariables.of(FlanParser.parseProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['op <', 'op <=>', 'it', 'op >=', 'op <=', 'op >']);
-    expect(() => FlanParser.parseExpression('1 <=> 1').evaluate(Environment.EMPTY))
+    expect(() => prepare('1 <=> 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op <=>")`.');
   });
 
@@ -617,10 +647,10 @@ describe('the intra-type ordering operators', () => {
     const text   = '[x < 8, x<=7, x > 7, x>=8, x <=> 7, x<=>8]';
     const chunks = [...text][Symbol.iterator]();
     const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
-    const result = FlanParser.parseExpression(chunks).evaluate(env);
+    const result = prepare(chunks).evaluate(env);
 
     expect(result.equals(
-      FlanParser.parseExpression('[true, true, false, false, @"==", @"<"]')
+      prepare('[true, true, false, false, @"==", @"<"]')
         .evaluate(env)))
       .toBe(true);
   });

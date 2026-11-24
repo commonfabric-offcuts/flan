@@ -18,6 +18,8 @@ describe('FabrivalArgumentError', () => {
       .toBeInstanceOf(FabrivalError);
     expect(FabrivalArgumentError.notInitialized('Sha256').message)
       .toBe('`Sha256` is not initialized; await `Fabrival.init()` first.');
+    expect(FabrivalArgumentError.unboundName('x').message)
+      .toBe('No binding for the name `x`.');
   });
 
   test('describes odd values without throwing', () => {

@@ -314,6 +314,16 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A name looked up in an environment which does not bind it.
+   *
+   * @param {string} name The name.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static unboundName(name) {
+    return new FabrivalArgumentError(`No binding for the name \`${name}\`.`);
+  }
+
+  /**
    * An options object with a key the callee does not define.
    *
    * @param {string} argumentName The argument name.
