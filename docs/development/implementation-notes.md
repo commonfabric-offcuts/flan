@@ -55,6 +55,11 @@ that tells nodes apart by their `kind`. The internal objects are particular to
 an implementation, and differ between this project's implementations as they
 may between any others; the AST is what they share.
 
+The internal objects keep no source text. Each keeps its node's span, and a
+runtime error takes the span of the innermost of them, among those with one,
+that sees it (`FabrivalRuntimeError.withSpan()`, which an outer one does not
+override); a host that has the source turns the span into a line and column.
+
 ## Built-in objects' sequence numbers
 
 The manual says that the `iota`s of the built-in objects have negative

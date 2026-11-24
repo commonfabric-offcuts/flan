@@ -505,21 +505,39 @@ stays on one line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [expression](./README.md) in an
-environment. Evaluation stops at the first getter call, method call, bracket
-form, or call that fails, and the message names it:
+environment, and evaluation stops there. Its message has the form
 
 ```
-In <form> `<text>`: <message>
+<location>: <message>
 ```
 
-`<form>` is `getter call`, `method call`, `bracket form`, or `call`, and
-`<text>` is the source text of the one that failed (such as `.length`;
-`.hash(@fid1)`, the whole method call as written; `[5]` or `["x"]`; `(1)`,
-a call with its arguments; or, for the method call a
-[prefix operator](./README.md#prefix-operators) is, the operator and its
-operand, `!it[0]`) with any whitespace around it removed. `<message>`
-is one of the texts in the catalog below. The one runtime error that arises
-outside any of the four, and so is reported without that context, is an
+where `<message>` is one of the texts in the
+[catalog](#runtime-error-catalog) below, and `<location>` is where in the
+program the error arose, in the form a syntax error's
+[location](#location) takes: `<path>:<line>:<column>`, given by a host which
+has the program's source, as `fvi` does. Where a host has only the
+[span](./ast.md#spans) of the program's AST and not the source, the location
+is `<path>@<start>`, the span's start as a count of code points from the start
+of the source. With no span at all (an AST built without them), the message is
+`<message>` alone.
+
+The location is the start of the innermost part of the program being
+evaluated when the error arose, among those with a span: the getter call,
+method call, bracket form, or call that failed (`.length`, `[5]`, `(1)`, the
+method call `.hash(@fid1)`, or, for the method call a
+[prefix operator](./README.md#prefix-operators) is, the operator, as in
+`!it[0]`); the expression of a [construction](./README.md#expressions) or an
+[argument](./README.md#expressions) whose value is not one its position
+takes (a part from its `(`, a spread entry from its `...`); a variable with no
+binding; or the `const` declaration whose expression produces no value. A
+part with no span of its own (a literal or a construction inside a compound
+literal, or a `void` entry) is located by the nearest part around it which has
+one. So `[it[5]]`, `it.hash(it[5])`, `iota().name ?? it[5]`, and
+`const x = it[5]` against `[1]` each report `Index 5 out of range (length 1).`
+located at the `[` of `[5]`: `program:1:4`, `program:1:11`, `program:1:18`,
+and `program:1:13`.
+
+The one runtime error that is about a name rather than an operation is an
 unbound variable:
 
 * `Unbound variable: `<reference>`.` -- A variable with no binding in scope:
@@ -529,55 +547,6 @@ unbound variable:
   `<reference>` is the variable as a program writes it: the name, or
   `#ident("<name>")` for a name which is not an identifier or which is a
   reserved word.
-
-An error in an expression of a [construction](./README.md#expressions) (at
-a value position, in a part, or in a spread entry), or in an
-[argument](./README.md#expressions) (a method call's or a call's argument,
-an argument spread, or a bracket form's key), names the position and the
-expression in the same way:
-
-```
-In <part> `<text>`: <message>
-```
-
-`<part>` names the position: `array element`, `hole count`, `record key`,
-`record value`, `instance tag`, or `instance payload`; for a spread entry,
-`array spread` or `record spread`; and for an argument or a key,
-`method argument`, `call argument`, `argument spread`, or `bracket key`.
-`<text>` is the expression's source text as written, through its end: for a
-part, from its `(`, and for a spread entry, from its `...`.
-
-An error in an alternative of a
-[`void` wrangler](./README.md#the-void-wrangler) is named likewise, with
-`` `??` alternative `` as its `<part>` and the alternative's source text:
-`iota().name ?? it[5]` against `[1]` reports ``In `??` alternative `it[5]`:
-In bracket form `[5]`: Index 5 out of range (length 1).`` An error in the
-first operand has no such context, being the error of that expression
-itself; and of several alternatives, the one the error is in is named, and
-no other. An error in the expression of a
-[`const` declaration](./README.md#const-declarations) is named likewise, with
-`` `const` value `` as its `<part>` and the expression's source text: `const
-x = it[5]` against `[1]` reports ``In `const` value `it[5]`: In bracket form
-`[5]`: Index 5 out of range (length 1).`` `<message>` is
-the error in the expression, with its own `In <form>` or `In <part>` context
-if it has one, or one of the part entries in the catalog below. So
-`[it[5]]` against `[1]` reports `` In array element `it[5]`: In bracket
-form `[5]`: Index 5 out of range (length 1). ``
-
-An argument is part of the method call, bracket form, or call it is in, so
-its error has that one's context as well: `it.hash(it[5])` against
-`[1]` reports ``In method call `.hash(it[5])`: In method argument
-`it[5]`: In bracket form `[5]`: Index 5 out of range (length 1).``, and
-`it[it[5]]`, ``In bracket form `[it[5]]`: In bracket key `it[5]`:
-In bracket form `[5]`: Index 5 out of range (length 1).`` An argument spread
-is treated the same way: `it.f(...it[5])` reports ``In method call
-`.f(...it[5])`: In argument spread `...it[5]`: In bracket form `[5]`:
-Index 5 out of range (length 1).`` An argument which is a literal by itself
-has no context of its own: one which is a construction reports an error
-inside it as the construction does, within the method call's context, so
-`it.hash([it[5]])` reports ``In method call `.hash([it[5]])`: In
-array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
-1).``
 
 ### Runtime error catalog
 
@@ -724,9 +693,8 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
 * `Argument spread must not have holes; index <index> is a hole.` -- An
   argument spread whose array has a hole, which no argument can be.
   `<index>` is that of the array's first hole, in plain decimal: so
-  `it.f(...[1, void * 3])` reports ``In method call `.f(...[1, void * 3])`: In
-  argument spread `...[1, void * 3]`: Argument spread must not have holes;
-  index 1 is a hole.``
+  `it.f(...[1, void * 3])` reports `Argument spread must not have holes;
+  index 1 is a hole.`, located at the `...`.
 * The messages of a [stream](../runtime/streams.md)'s methods:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
   `` Unknown print option: `<key>`. ``,
@@ -747,7 +715,7 @@ array element `it[5]`: In bracket form `[5]`: Index 5 out of range (length
   be one color, as a string; got a value of type `<type>`. ``), and
   `` Cannot use a `border` palette entry without a print option `width` of a
   number of columns. `` A value which `printValue`'s format cannot write
-  is that format's encoding error, below, within the method call's context.
+  is that format's encoding error, below, located at the method call.
 
 ### FVAL1 encoding errors
 
@@ -759,8 +727,9 @@ a hash tag outside the [tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
 prefix), or with a `quant` unit outside the tag syntax. The [runtime
 library](../runtime)'s values are errors this way. The
-[`debug` form](../formats/debug.md) writes all of them. The message has no
-`In <form>` context:
+[`debug` form](../formats/debug.md) writes all of them. The message has a
+location only when it comes from a method call, such as a stream's
+`printValue`:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
@@ -773,7 +742,7 @@ library](../runtime)'s values are errors this way. The
 
 Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
 with a tag the format cannot carry, and for a `quant` it has no form for. The
-message has no `In <form>` context:
+message has a location only when it comes from a method call:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
@@ -835,7 +804,7 @@ which properties go with the reason. The problems:
 
 Writing a value as [JSON](../formats/json.md) is a runtime error for a value
 JSON has no form for; nothing is converted (death before confusion). The message
-has no `In <form>` context:
+has a location only when it comes from a method call:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
@@ -850,8 +819,9 @@ has no `In <form>` context:
 The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
 as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
-runtime error, `fvi: <source>: In <form> ...` (or `In <part> ...`, for one
-in an expression of a construction). A program that does not parse is
+runtime error, `fvi: <source>: <program>:<line>:<column>: <message>`, where
+`<program>` is `program`, or the program file's path, and the line and column
+are of the program's text (with `--no-read`, there is no `<source>: `). A program that does not parse is
 a usage error, `fvi: program:<line>:<column>: <message>`, with the
 file's path in place of `program` when the program is loaded from a file
 (`--load-from`). See the [`fvi` manual](../fvi/README.md).

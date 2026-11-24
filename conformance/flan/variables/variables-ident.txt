@@ -69,7 +69,7 @@ $ fvi --write-format=compact 'it["a"][#ident("it")["a"][0]]; #ident("it")[#ident
 2
 --
 stderr:
-fvi: stdin: In bracket form `[#ident("it")["b"]]`: No such key: `two`.
+fvi: stdin: program:1:44: No such key: `two`.
 --
 exit 1
 

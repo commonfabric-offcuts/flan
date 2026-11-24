@@ -227,7 +227,7 @@ describe('--no-read', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'fvi: In bracket form `[5]`: Index 5 out of range (length 1).\n');
+      'fvi: program:1:7: Index 5 out of range (length 1).\n');
   });
 });
 
@@ -383,7 +383,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: fvi: In bracket form `[5]`: Index 5 out of range (length 1).\n'
+          '2: fvi: program:1:10: Index 5 out of range (length 1).\n'
         ]
       });
   });

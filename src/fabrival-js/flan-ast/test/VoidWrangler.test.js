@@ -3,18 +3,21 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Expression, FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 import { VoidWrangler } from '#x/VoidWrangler';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
- *   expression.
+ *   expression, as `withSpanText()` wraps it.
  */
-const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -63,23 +66,25 @@ describe('VoidWrangler', () => {
     const two = FlanParser.parseExpression('2');
     const bad = (/** @type {*} */ thing) => thing;
 
-    expect(() => new VoidWrangler([one], []))
+    expect(() => new VoidWrangler([one]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new VoidWrangler([one, bad(new FabricInt(2n))], ['2']))
+    expect(() => new VoidWrangler([one, bad(new FabricInt(2n))]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new VoidWrangler(bad('12'), ['2']))
+    expect(() => new VoidWrangler(bad('12')))
       .toThrow(FabrivalArgumentError);
-    expect(() => new VoidWrangler([one, two], []))
+    expect(() => new VoidWrangler([one, two], bad('p:0')))
       .toThrow(FabrivalArgumentError);
-    expect(() => new VoidWrangler([one, two], [bad(2)]))
+    expect(() =>
+      new VoidWrangler([one, two], bad({ path: 'p', start: -1, length: 0 })))
       .toThrow(FabrivalArgumentError);
-    expect(() => new VoidWrangler([one, two], ['2', '3']))
+    expect(() =>
+      new VoidWrangler([one, two], bad({ path: 1, start: 0, length: 0 })))
       .toThrow(FabrivalArgumentError);
 
-    const wrangler = new VoidWrangler([one, two], ['2']);
+    const wrangler = new VoidWrangler([one, two]);
 
     expect(wrangler.operands).toStrictEqual([one, two]);
-    expect(wrangler.texts).toStrictEqual(['2']);
+    expect(wrangler.span).toBe(null);
     expect(wrangler).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(wrangler)).toBe(true);
     expect(Object.isFrozen(wrangler.operands)).toBe(true);
@@ -94,7 +99,9 @@ describe('VoidWrangler', () => {
     expect(expression.accessCount).toBe(0);
     expect(wrangler.operands.map((o) => o.accessCount))
       .toStrictEqual([0, 1, 1]);
-    expect(wrangler.texts).toStrictEqual(['y.z', '[1][0]']);
+    expect(/** @type {VoidWrangler} */ (FlanParser.parseExpression(
+      'x ?? y.z ?? [1][0]', 'p').primary).operands.map((o) => o.span?.start))
+      .toStrictEqual([0, 5, 12]);
     expect(FreeVariables.of(expression)).toStrictEqual(['x', 'y']);
     expect(Object.isFrozen(FreeVariables.of(expression))).toBe(true);
     expect(() => new Expression(wrangler, [
@@ -142,20 +149,20 @@ describe('VoidWrangler', () => {
 
   test('leaves an error in the first operand as it is', () => {
     expect(() => run('[1][5] ?? 2'))
-      .toThrow('In bracket form `[5]`: Index 5 out of range (length 1).');
+      .toThrow('`[5]`: Index 5 out of range (length 1).');
     expect(() => run('[1][5] ?? 2')).not.toThrow(/alternative/);
     expect(() => run('missing ?? 2')).toThrow(FabrivalRuntimeError);
   });
 
-  test('names the alternative an error is in', () => {
+  test('locates an error in an alternative within that alternative', () => {
     expect(() => run('iota().name ?? [1][5]')).toThrow(
-      'In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).');
+      '`[5]`: Index 5 out of range (length 1).');
     expect(() => run('iota().name ?? iota().name ?? x.y')).toThrow(
-      'In `??` alternative `x.y`: In getter call `.y`: Cannot get `.y` of a value of type `int`.');
+      '`.y`: Cannot get `.y` of a value of type `int`.');
     expect(() => run('iota().name ?? x.y ?? 2')).toThrow(
-      /^In `\?\?` alternative `x\.y`: /);
+      /^`\.y`: /);
     expect(() => run('iota().name ??  /* c */ [1][5] ')).toThrow(
-      /^In `\?\?` alternative `\[1\]\[5\]`: /);
+      /^`\[5\]`: /);
   });
 
   test('is evaluated in the environment it is given', () => {
@@ -224,9 +231,8 @@ describe('`??` in an expression', () => {
     const text   = 'x ?? y.z ?? [1, 2 ?? 3]';
     const chunks = [...text][Symbol.iterator]();
 
-    const wrangler = /** @type {VoidWrangler} */
-      (FlanParser.parseExpression(chunks).primary);
+    const whole  = FlanParser.parseExpression(text, 'p');
 
-    expect(wrangler.texts).toStrictEqual(['y.z', '[1, 2 ?? 3]']);
+    expect(FlanParser.parseExpression(chunks, 'p').equals(whole)).toBe(true);
   });
 });

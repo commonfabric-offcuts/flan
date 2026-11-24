@@ -27,9 +27,9 @@ Each node is also a value of the data model: a `FabricInstance` tagged
 of the node's fields, as the manual's page on Flan AST types specifies, with
 an optional `span` (each node's `span` getter). The classes add getters over
 those fields and no `_model_` members, so a node is equal to, and does just
-what, a plain instance with its tag and payload does. A node also keeps
-source text for error messages (`text`, `texts`), outside its payload.
-`FlanAst.withoutSpans()` gives a node with every span taken out.
+what, a plain instance with its tag and payload does. No node keeps its
+source text; its span stands in for it. `FlanAst.withoutSpans()` gives a node
+with every span taken out.
 
 `@this/flan-parse` makes these trees, and `@this/flan-exec` evaluates them;
 neither of those depends on the other, and this package depends on neither.

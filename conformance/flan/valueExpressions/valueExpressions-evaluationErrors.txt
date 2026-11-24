@@ -10,48 +10,48 @@ value.fval:
 $ fvi '[it["list"][5]]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `it["list"][5]`: In bracket form `[5]`: Index 5 out of range (length 2).
+fvi: stdin: program:1:12: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '{ a: it["name"].payload }' < value.fval
 --
 stderr:
-fvi: stdin: In record value `it["name"].payload`: In getter call `.payload`: Cannot get `.payload` of a value of type `string`.
+fvi: stdin: program:1:16: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 
 $ fvi '[[1, 2][5]]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `[1, 2][5]`: In bracket form `[5]`: Index 5 out of range (length 2).
+fvi: stdin: program:1:8: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '[void * it["name"]]' < value.fval
 --
 stderr:
-fvi: stdin: In hole count `it["name"]`: Hole count must be a value of type `int`; got `string`.
+fvi: stdin: program:1:9: Hole count must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi '[void * it["list"][0].type]' < value.fval
 --
 stderr:
-fvi: stdin: In hole count `it["list"][0].type`: Hole count must be a value of type `int`; got `symbol`.
+fvi: stdin: program:1:9: Hole count must be a value of type `int`; got `symbol`.
 --
 exit 1
 
 $ fvi '[void * "x"]' < value.fval
 --
 stderr:
-fvi: stdin: In hole count `"x"`: Hole count must be a value of type `int`; got `string`.
+fvi: stdin: program:1:9: Hole count must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi '[void * (it["list"][0] .type)]' < value.fval
 --
 stderr:
-fvi: stdin: In hole count `(it["list"][0] .type)`: Hole count must be a value of type `int`; got `symbol`.
+fvi: stdin: program:1:9: Hole count must be a value of type `int`; got `symbol`.
 --
 exit 1

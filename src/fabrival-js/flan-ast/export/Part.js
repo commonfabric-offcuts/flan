@@ -9,18 +9,17 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * An expression at a position, per the manual's Flan page: one part of a
- * construction, at a position of a compound literal, written as it stands at a
- * value position (an array element, a record value, or a hole count) and in
+ * construction, at a position of a compound literal, written as it stands at
+ * a value position (an array element, a record value, or a hole count) and in
  * parentheses at a key position (a record key or an instance tag) or as an
  * instance's payload in parentheses; or an argument, written as it stands
  * among a method call's or a call's arguments or as a bracket form's key,
  * where it is anything other than a literal by itself. It holds the
- * expression, the position it is at, and its source text, for errors. The
- * result must be of a type the position takes: any value for an element, a
- * record value, an instance payload, a method or call argument, or a bracket
- * key (whose method checks it); a `string` for a record key; a `symbol` for an
- * instance tag; and a positive `int` for a hole count. Make one with
- * {@link Part.of}.
+ * expression and the position it is at. The result must be of a type the
+ * position takes: any value for an element, a record value, an instance
+ * payload, a method or call argument, or a bracket key (whose method checks
+ * it); a `string` for a record key; a `symbol` for an instance tag; and a
+ * positive `int` for a hole count. Make one with {@link Part.of}.
  *
  * As a value, it is the instance
  * `core.flan.ast.Part@1 { position, expression }` (see the manual's page on
@@ -33,12 +32,6 @@ export class Part extends FabricInstance {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
   #position;
 
-  /**
-   * @type {?string} The source text, any parentheses included, or `null` if
-   * it was not kept.
-   */
-  #text;
-
   /** @type {Expression} The expression. */
   #expression;
 
@@ -47,17 +40,12 @@ export class Part extends FabricInstance {
    * directly.
    *
    * @param {string} position The position, one of {@link Part.POSITIONS}.
-   * @param {?string} text The source text, any parentheses included; or
-   *   `null` if it was not kept, in which case an error from the expression
-   *   is not wrapped in one which names the part.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(position, text, expression, span = null) {
+  constructor(position, expression, span = null) {
     if (!Part.POSITIONS.includes(position)) {
       throw FabrivalArgumentError.mustBeOneOf('position', Part.POSITIONS);
-    } else if ((text !== null) && (typeof text !== 'string')) {
-      throw FabrivalArgumentError.mustBe('text', 'string or null');
     } else if (expression?.kind !== 'expression') {
       // Not `instanceof`, which would make an import cycle.
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
@@ -71,7 +59,6 @@ export class Part extends FabricInstance {
     ], theSpan));
 
     this.#position   = position;
-    this.#text       = text;
     this.#expression = expression;
     this.#span       = theSpan;
   }
@@ -100,14 +87,6 @@ export class Part extends FabricInstance {
     return this.#span;
   }
 
-  /**
-   * @returns {?string} The source text, any parentheses included, or `null`
-   * if it was not kept.
-   */
-  get text() {
-    return this.#text;
-  }
-
   //
   // Static members
   //
@@ -129,14 +108,12 @@ export class Part extends FabricInstance {
    * Makes an instance.
    *
    * @param {string} position The position, one of {@link Part.POSITIONS}.
-   * @param {?string} text The source text, any parentheses included; or
-   *   `null` if it was not kept.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Part} The instance.
    */
-  static of(position, text, expression, span = null) {
-    return new Part(position, text, expression, span);
+  static of(position, expression, span = null) {
+    return new Part(position, expression, span);
   }
 
   static {

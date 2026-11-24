@@ -28,8 +28,7 @@ import { AstPayload } from '#p/AstPayload';
  * other expression); and among a method call's or a call's arguments, an
  * argument may also be a {@link Spread} at the position `argument`, which
  * stands for the elements of its array. A construction, a part, or a spread
- * is evaluated each time the instance is applied. Every instance also
- * carries its source text, for error messages. Make one with
+ * is evaluated each time the instance is applied. Make one with
  * {@link Access.getter}, {@link Access.bracket}, {@link Access.call}, or
  * {@link Access.method}.
  *
@@ -43,9 +42,6 @@ export class Access extends FabricInstance {
 
   /** @type {string} The form, one of {@link Access.FORMS}. */
   #form;
-
-  /** @type {string} The source text, whitespace trimmed. */
-  #text;
 
   /** @type {?string} For a getter call and a method call, the name. */
   #name;
@@ -79,14 +75,13 @@ export class Access extends FabricInstance {
    * this directly.
    *
    * @param {string} form The form, one of {@link Access.FORMS}.
-   * @param {string} text The source text.
    * @param {?string} name For a getter call and a method call, the name.
    * @param {?Array<Literal|Construction|Part|Spread>} args For a method call
    *   and a call, the arguments; for the bracket form, the key, as the one
    *   argument.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(form, text, name, args, span = null) {
+  constructor(form, name, args, span = null) {
     const isBracket = (form === 'bracket');
     const isNamed   = (form === 'getter') || (form === 'method');
     const hasArgs   = (form !== 'getter');
@@ -94,8 +89,6 @@ export class Access extends FabricInstance {
 
     if (!Access.FORMS.includes(form)) {
       throw FabrivalArgumentError.mustBeOneOf('form', Access.FORMS);
-    } else if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (isNamed !== (typeof name === 'string')) {
       throw FabrivalArgumentError.mustBe('name', 'string for `getter` or `method`');
     } else if (hasArgs !== Array.isArray(args)) {
@@ -124,7 +117,6 @@ export class Access extends FabricInstance {
     super(Access.TAG, AstPayload.payload(fields, theSpan));
 
     this.#form       = form;
-    this.#text       = text;
     this.#name       = name;
     this.#methodName = Access.#methodNameOf(form, name);
     // The bracket form's key is checked above not to be a spread.
@@ -221,11 +213,6 @@ export class Access extends FabricInstance {
     return this.#span;
   }
 
-  /** @returns {string} The source text, whitespace trimmed. */
-  get text() {
-    return this.#text;
-  }
-
   //
   // Static members
   //
@@ -255,50 +242,46 @@ export class Access extends FabricInstance {
   /**
    * Makes a getter call.
    *
-   * @param {string} text The source text.
    * @param {string} name The name after the dot.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static getter(text, name, span = null) {
-    return new Access('getter', text, name, null, span);
+  static getter(name, span = null) {
+    return new Access('getter', name, null, span);
   }
 
   /**
    * Makes a bracket form.
    *
-   * @param {string} text The source text.
    * @param {Literal|Construction|Part} key The key or index.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static bracket(text, key, span = null) {
-    return new Access('bracket', text, null, [key], span);
+  static bracket(key, span = null) {
+    return new Access('bracket', null, [key], span);
   }
 
   /**
    * Makes a call.
    *
-   * @param {string} text The source text.
    * @param {Array<Literal|Construction|Part|Spread>} args The arguments.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static call(text, args, span = null) {
-    return new Access('call', text, null, args, span);
+  static call(args, span = null) {
+    return new Access('call', null, args, span);
   }
 
   /**
    * Makes a method call.
    *
-   * @param {string} text The source text.
    * @param {string} name The method name.
    * @param {Array<Literal|Construction|Part|Spread>} args The arguments.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Access} The instance.
    */
-  static method(text, name, args, span = null) {
-    return new Access('method', text, name, args, span);
+  static method(name, args, span = null) {
+    return new Access('method', name, args, span);
   }
 
   /**

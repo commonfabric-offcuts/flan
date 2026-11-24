@@ -72,14 +72,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '[iota().name ?? iota().name]'
 --
 stderr:
-fvi: In array element `iota().name ?? iota().name`: Cannot use an expression which produces no value as an array element.
+fvi: program:1:2: Cannot use an expression which produces no value as an array element.
 --
 exit 1
 
 $ fvi --no-read '(iota().name ?? iota().name).type'
 --
 stderr:
-fvi: In getter call `.type`: Cannot use an expression which produces no value as the receiver of a getter call.
+fvi: program:1:29: Cannot use an expression which produces no value as the receiver of a getter call.
 --
 exit 1
 
@@ -183,14 +183,14 @@ $ fvi --write-format=compact 'iota().name ?? it; it ?? 0' < series.fval
 $ fvi --no-read '[1][5] ?? 2'
 --
 stderr:
-fvi: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: program:1:4: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read 'stdout.x ?? 2'
 --
 stderr:
-fvi: In getter call `.x`: Cannot get `.x` of `stdout`: it has no such getter.
+fvi: program:1:7: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
@@ -202,21 +202,21 @@ exit 1
 $ fvi --no-read 'iota().name ?? stdout.x'
 --
 stderr:
-fvi: In `??` alternative `stdout.x`: In getter call `.x`: Cannot get `.x` of `stdout`: it has no such getter.
+fvi: program:1:22: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'iota().name ?? iota().name ?? [1][5]'
 --
 stderr:
-fvi: In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: program:1:34: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read 'iota().name ?? (1).x ?? 2'
 --
 stderr:
-fvi: In `??` alternative `(1).x`: In getter call `.x`: Cannot get `.x` of a value of type `int`.
+fvi: program:1:19: Cannot get `.x` of a value of type `int`.
 --
 exit 1
 
@@ -228,7 +228,7 @@ $ fvi --no-read --write-format=compact '1 ?? [1][5]; stdout.iota.name ?? stdout.
 $ fvi --no-read '[iota().name ?? { a: [1][5] }]'
 --
 stderr:
-fvi: In array element `iota().name ?? { a: [1][5] }`: In `??` alternative `{ a: [1][5] }`: In record value `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: program:1:25: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -240,7 +240,7 @@ exit 1
 $ fvi --no-read 'iota().name ??   /* why */   [1][5]   '
 --
 stderr:
-fvi: In `??` alternative `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: program:1:33: Index 5 out of range (length 1).
 --
 exit 1
 

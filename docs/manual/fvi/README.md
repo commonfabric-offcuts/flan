@@ -364,8 +364,7 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: ``fvi: In <form> `<text>`: <message>``, or ``fvi: In <part> `<text>`:
-<message>`` for one in an expression of a construction.
+is none: `fvi: <program>:<line>:<column>: <message>`.
 
 ### Reading FVJ1
 
@@ -484,7 +483,7 @@ of its statements, is a usage error, found before any input is read.
 $ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
-fvi: stdin: In bracket form `[0]`: Index 0 out of range (length 0).
+fvi: stdin: program:1:3: Index 0 out of range (length 0).
 ```
 
 ### Loading the program from a file
@@ -911,16 +910,16 @@ expression that cannot be evaluated) is reported as one line on stderr:
 
 ```
 fvi: <source>:<line>:<column>: <message>     (a syntax error)
-fvi: <source>: In <form> `<text>`: <message>   (a runtime error)
+fvi: <source>: <program>:<line>:<column>: <message>   (a runtime error)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
-is no source, and the runtime-error form is `fvi: In <form> ...` with no
-`<source>:` part. `<form>` is `getter call`, `method call`, `bracket form`, or
-`call`. A runtime error in an expression of a construction begins
-``In <part> `<text>`:`` where the other begins ``In <form> `<text>`:``. The
-rest is the error's message, which the manual's [errors page](../flan/errors.md)
+is no source, and the runtime-error form has no `<source>:` part.
+`<program>` is `program`, or the path given to `--load-from`, and the line
+and column locate where in the program's text the error arose (see the
+[errors page](../flan/errors.md#runtime-errors)). The rest is the error's
+message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. An
 expression that does not parse is reported as a usage error, `fvi: Invalid
 expression: <line>:<column>: <message>`, with the same `<message>` the errors

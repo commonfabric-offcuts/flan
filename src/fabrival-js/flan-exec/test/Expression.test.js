@@ -8,16 +8,19 @@ import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
+import { spanText, withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
- *   expression.
+ *   expression, as `withSpanText()` wraps it.
  */
-const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 const env = (text) => Environment.EMPTY.with('value', Fval1Parser.parseOne(text));
 
@@ -140,9 +143,11 @@ describe('line breaks in a statement list', () => {
    * @param {string} text The list.
    * @returns {Array<string>} The results.
    */
-  const results = (text) => expressionsOf(text).map((e) =>
-    Fval1Stringifier.stringify(FlanRuntime.prepareExpression(e).evaluate(env('{ a: [1, 2], b: "xy" }')),
-      Fval1Stringifier.COMPACT));
+  const results = (text) => spanText(text, () =>
+    /** @type {Array<Expression>} */ (FlanParser.parseProgram(text, 'test')
+      .statements).map((e) =>
+      Fval1Stringifier.stringify(FlanRuntime.prepareExpression(e).evaluate(env('{ a: [1, 2], b: "xy" }')),
+        Fval1Stringifier.COMPACT)));
 
   test.each`
     text                                    | expected
@@ -171,7 +176,7 @@ describe('line breaks in a statement list', () => {
   test('a `(` on the line after a method name is not its call', () => {
     expect(expressionsOf('value.hash\n(@fid1)').length).toBe(2);
     expect(() => results('value.hash // c\n(@fid1)'))
-      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `record`.');
+      .toThrow('`.hash`: Cannot get `.hash` of a value of type `record`.');
   });
 
   test.each`
@@ -347,11 +352,11 @@ describe('literals', () => {
 
   test('reports a runtime error inside parentheses once, naming where', () => {
     expect(() => evaluate('(value[5])[0]', '[1]'))
-      .toThrow('In bracket form `[5]`: Index 5 out of range (length 1).');
+      .toThrow('`[5]`: Index 5 out of range (length 1).');
     expect(() => evaluate('(value)[5]', '[1]'))
-      .toThrow('In bracket form `[5]`: Index 5 out of range (length 1).');
+      .toThrow('`[5]`: Index 5 out of range (length 1).');
     expect(() => evaluate('("x".displayWidth)[0]', '[1]'))
-      .toThrow('In bracket form `[0]`: Cannot index a value of type `int`.');
+      .toThrow('`[0]`: Cannot index a value of type `int`.');
   });
 
   test('`value` is a variable like any other', () => {
@@ -380,9 +385,9 @@ describe('literals', () => {
 
   test('reports a runtime error in a bracket form on a literal as usual', () => {
     expect(() => evaluate('[1][5]', '1'))
-      .toThrow('In bracket form `[5]`: ');
+      .toThrow('`[5]`:');
     expect(() => evaluate('1[0]', '1'))
-      .toThrow('In bracket form `[0]`: Cannot index a value of type `int`.');
+      .toThrow('`[0]`: Cannot index a value of type `int`.');
   });
 
   test('lists mix literals and variables', () => {
@@ -630,8 +635,8 @@ describe('evaluate()', () => {
   });
 
   test('names what failed in the error, with its inner whitespace', () => {
-    expect(() => evaluate('value[0].florp', '[1]')).toThrow(/In getter call `\.florp`/);
-    expect(() => evaluate('value [ 5 ]', '[1]')).toThrow('In bracket form `[ 5 ]`: Index 5 out of range (length 1).');
+    expect(() => evaluate('value[0].florp', '[1]')).toThrow(/`\.florp`: /);
+    expect(() => evaluate('value [ 5 ]', '[1]')).toThrow('`[ 5 ]`: Index 5 out of range (length 1).');
   });
 
   test('throws an argument error for a non-value', () => {
@@ -702,11 +707,11 @@ describe('method calls', () => {
     expect(evaluate('value.hash(@fid1).tag', '[1]').string).toBe('fid1');
     expect(evaluate('value.hash(@"fid1")', '[1]').equals(hash)).toBe(true);
     expect(() => evaluate('value.hash(@md5)', '1'))
-      .toThrow('In method call `.hash(@md5)`: Unknown hash algorithm: `md5`.');
+      .toThrow('`.hash(@md5)`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value.hash(1)', '"x"'))
       .toThrow('Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
     expect(() => evaluate('value.hash("fid1")', '"x"'))
-      .toThrow('In method call `.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
+      .toThrow('`.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
   });
 
   test('a name after `.` may be a string, standing for any name', () => {
@@ -716,17 +721,17 @@ describe('method calls', () => {
     expect(evaluate('value."hash"(@fid1).tag', '[1]').string).toBe('fid1');
     expect(evaluate('value."hash"(@fid1).type', '[1]').string).toBe('hash');
     expect(() => evaluate('value."constructor"', '[1]'))
-      .toThrow('In getter call `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
+      .toThrow('`."constructor"`: Cannot get `.constructor` of a value of type `array`.');
     expect(() => evaluate('value."op []"', '[1]'))
-      .toThrow('In getter call `."op []"`: Cannot get `."op []"` of a value of type `array`.');
+      .toThrow('`."op []"`: Cannot get `."op []"` of a value of type `array`.');
     expect(() => evaluate('value."no such"', '[1]'))
-      .toThrow('In getter call `."no such"`: Cannot get `."no such"` of a value of type `array`.');
+      .toThrow('`."no such"`: Cannot get `."no such"` of a value of type `array`.');
     expect(() => evaluate('value."op []"(1)', '1'))
-      .toThrow('In method call `."op []"(1)`: Cannot call `."op []"()` on a value of type `int`.');
+      .toThrow('`."op []"(1)`: Cannot call `."op []"()` on a value of type `int`.');
     expect(() => evaluate('value."op []"(1, 2)', '[1]'))
-      .toThrow('In method call `."op []"(1, 2)`: Method `."op []"()` takes 1 argument; got 2.');
+      .toThrow('`."op []"(1, 2)`: Method `."op []"()` takes 1 argument; got 2.');
     expect(() => evaluate('value[1]', '1'))
-      .toThrow('In bracket form `[1]`: Cannot index a value of type `int`.');
+      .toThrow('`[1]`: Cannot index a value of type `int`.');
     expect(() => FlanParser.parseExpression('value.('))
       .toThrow('Unexpected token `(`; expected an identifier or a string.');
     expect(() => FlanParser.parseExpression('value."x'))
@@ -739,20 +744,20 @@ describe('method calls', () => {
     expect(evaluate('value."get length"()."get type"()', '"x"').string)
       .toBe('int');
     expect(() => evaluate('value."get length"', '[1]'))
-      .toThrow('In getter call `."get length"`: Cannot get `."get length"` of a value of type `array`.');
+      .toThrow('`."get length"`: Cannot get `."get length"` of a value of type `array`.');
     expect(() => evaluate('value."get length"(1)', '[1]'))
-      .toThrow('In method call `."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.');
+      .toThrow('`."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.');
     expect(() => evaluate('value."get bogus"()', '[1]'))
-      .toThrow('In method call `."get bogus"()`: Cannot call `."get bogus"()` on a value of type `array`.');
+      .toThrow('`."get bogus"()`: Cannot call `."get bogus"()` on a value of type `array`.');
   });
 
   test('a method and a `get` method of the same name are different methods', () => {
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value."get hash"()', '[1]'))
-      .toThrow('In method call `."get hash"()`: Cannot call `."get hash"()` on a value of type `array`.');
+      .toThrow('`."get hash"()`: Cannot call `."get hash"()` on a value of type `array`.');
     expect(() => evaluate('value.length()', '[1]'))
-      .toThrow('In method call `.length()`: Cannot call `.length()` on a value of type `array`.');
+      .toThrow('`.length()`: Cannot call `.length()` on a value of type `array`.');
   });
 
   test('a getter and a method of the same name are both reached, each by its form', () => {
@@ -778,16 +783,16 @@ describe('method calls', () => {
     expect(run('value."get twice"()[1]')).toBe(both);
     expect(run('value.twice(value.sequence)[1].type').string).toBe('int');
     expect(() => run('value.twice()'))
-      .toThrow('In method call `.twice()`: Method `.twice()` takes 1 argument; got 0.');
+      .toThrow('`.twice()`: Method `.twice()` takes 1 argument; got 0.');
   });
 
   test('a name after `.` is an identifier of up to 100 characters', () => {
     const name = 'n'.repeat(100);
 
     expect(() => evaluate(`value.${name}`, '[1]'))
-      .toThrow(`In getter call \`.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
+      .toThrow(`\`.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
     expect(() => evaluate(`value.${name}()`, '[1]'))
-      .toThrow(`In method call \`.${name}()\`: Cannot call \`.${name}()\` on a value of type \`array\`.`);
+      .toThrow(`\`.${name}()\`: Cannot call \`.${name}()\` on a value of type \`array\`.`);
     expect(() => FlanParser.parseExpression(`value.${name}n`))
       .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
     expect(() => FlanParser.parseExpression(`value.${name}n()`))
@@ -820,21 +825,21 @@ describe('method calls', () => {
 
   test.each`
     text              | message
-    ${'value.a_b'}    | ${'In getter call `.a_b`: Cannot get `.a_b` of a value of type `array`.'}
-    ${'value._'}      | ${'In getter call `._`: Cannot get `._` of a value of type `array`.'}
-    ${'value._x()'}   | ${'In method call `._x()`: Cannot call `._x()` on a value of type `array`.'}
-    ${'value.__proto__'} | ${'In getter call `.__proto__`: Cannot get `.__proto__` of a value of type `array`.'}
+    ${'value.a_b'}    | ${'`.a_b`: Cannot get `.a_b` of a value of type `array`.'}
+    ${'value._'}      | ${'`._`: Cannot get `._` of a value of type `array`.'}
+    ${'value._x()'}   | ${'`._x()`: Cannot call `._x()` on a value of type `array`.'}
+    ${'value.__proto__'} | ${'`.__proto__`: Cannot get `.__proto__` of a value of type `array`.'}
   `('a name with `_` in it, in a getter call or a method call, is a name like any other: $text', ({ text, message }) => {
     expect(() => evaluate(text, '[1]')).toThrow(message);
   });
 
   test('resolves a method on the value, then checks the arity', () => {
     expect(() => evaluate('value.length()', '[1]'))
-      .toThrow('In method call `.length()`: Cannot call `.length()` on a value of type `array`.');
+      .toThrow('`.length()`: Cannot call `.length()` on a value of type `array`.');
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value.bogus()', '1'))
-      .toThrow('In method call `.bogus()`: Cannot call `.bogus()` on a value of type `int`.');
+      .toThrow('`.bogus()`: Cannot call `.bogus()` on a value of type `int`.');
     expect(() => evaluate('value.hash()', '[1]'))
       .toThrow('Method `.hash()` takes 1 argument; got 0.');
     expect(() => evaluate('value.hash(@a, @b, @c)', '[1]'))
@@ -845,7 +850,7 @@ describe('method calls', () => {
 
   test('the context text is the whole method call as written', () => {
     expect(() => evaluate('value . hash ( 1 )', 'null'))
-      .toThrow('In method call `. hash ( 1 )`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
+      .toThrow('`. hash ( 1 )`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
   });
 });
 
@@ -966,35 +971,35 @@ describe('calls', () => {
 
   test('evaluates the arguments before checking what is called', () => {
     expect(() => run('value(note(1))'))
-      .toThrow('In call `(note(1))`: Cannot call a value of type `array`.');
+      .toThrow('`(note(1))`: Cannot call a value of type `array`.');
     expect(() => run('pair(note(2))'))
-      .toThrow('In call `(note(2))`: Function `pair` takes 2 arguments; got 1.');
+      .toThrow('`(note(2))`: Function `pair` takes 2 arguments; got 1.');
     expect(calls).toStrictEqual(['1', '2']);
   });
 
   test.each`
     text                    | message
-    ${'value()'}            | ${'In call `()`: Cannot call a value of type `array`.'}
-    ${'value[0](1)'}        | ${'In call `(1)`: Cannot call a value of type `int`.'}
-    ${'pair(1, 2)(3)'}      | ${'In call `(3)`: Cannot call a value of type `array`.'}
-    ${'#T@1(1)(2)'}         | ${'In call `(2)`: Cannot call a value of type `instance`.'}
-    ${'value."op ()"()'}    | ${'In method call `."op ()"()`: Cannot call `."op ()"()` on a value of type `array`.'}
-    ${'pair()'}             | ${'In call `()`: Function `pair` takes 2 arguments; got 0.'}
-    ${'pair(1)'}            | ${'In call `(1)`: Function `pair` takes 2 arguments; got 1.'}
-    ${'pair( 1, 2, 3 )'}    | ${'In call `( 1, 2, 3 )`: Function `pair` takes 2 arguments; got 3.'}
-    ${'pair(...value)'}     | ${'In call `(...value)`: Function `pair` takes 2 arguments; got 3.'}
-    ${'pair."op ()"(1)'}    | ${'In method call `."op ()"(1)`: Function `pair` takes 2 arguments; got 1.'}
-    ${'self(1)'}            | ${'In call `(1)`: Function `self` takes 0 arguments; got 1.'}
-    ${'note()'}             | ${'In call `()`: Function `note` takes 1 argument; got 0.'}
-    ${'pair(value[5], 1)'}  | ${'In call `(value[5], 1)`: In call argument `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'pair(1, (value[5]))'} | ${'In call `(1, (value[5]))`: In call argument `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'pair(q, 1)'}         | ${'In call `(q, 1)`: In call argument `q`: Unbound variable: `q`.'}
-    ${'pair([value[5]], 1)'} | ${'In call `([value[5]], 1)`: In array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'pair(...1)'}         | ${'In call `(...1)`: In argument spread `...1`: Argument spread must be a value of type `array`; got `int`.'}
-    ${'pair(...[1, void])'} | ${'In call `(...[1, void])`: In argument spread `...[1, void]`: Argument spread must not have holes; index 1 is a hole.'}
-    ${'pair(1, 2).pair'}    | ${'In getter call `.pair`: Cannot get `.pair` of a value of type `array`.'}
-    ${'pair.length'}        | ${'In getter call `.length`: Cannot get `.length` of `pair`: it has no such getter.'}
-    ${'pair[0]'}            | ${'In bracket form `[0]`: Cannot index `pair`: it has no method `op []`.'}
+    ${'value()'}            | ${'`()`: Cannot call a value of type `array`.'}
+    ${'value[0](1)'}        | ${'`(1)`: Cannot call a value of type `int`.'}
+    ${'pair(1, 2)(3)'}      | ${'`(3)`: Cannot call a value of type `array`.'}
+    ${'#T@1(1)(2)'}         | ${'`(2)`: Cannot call a value of type `instance`.'}
+    ${'value."op ()"()'}    | ${'`."op ()"()`: Cannot call `."op ()"()` on a value of type `array`.'}
+    ${'pair()'}             | ${'`()`: Function `pair` takes 2 arguments; got 0.'}
+    ${'pair(1)'}            | ${'`(1)`: Function `pair` takes 2 arguments; got 1.'}
+    ${'pair( 1, 2, 3 )'}    | ${'`( 1, 2, 3 )`: Function `pair` takes 2 arguments; got 3.'}
+    ${'pair(...value)'}     | ${'`(...value)`: Function `pair` takes 2 arguments; got 3.'}
+    ${'pair."op ()"(1)'}    | ${'`."op ()"(1)`: Function `pair` takes 2 arguments; got 1.'}
+    ${'self(1)'}            | ${'`(1)`: Function `self` takes 0 arguments; got 1.'}
+    ${'note()'}             | ${'`()`: Function `note` takes 1 argument; got 0.'}
+    ${'pair(value[5], 1)'}  | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'pair(1, (value[5]))'} | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
+    ${'pair([value[5]], 1)'} | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'pair(...1)'}         | ${'`...1`: Argument spread must be a value of type `array`; got `int`.'}
+    ${'pair(...[1, void])'} | ${'`...[1, void]`: Argument spread must not have holes; index 1 is a hole.'}
+    ${'pair(1, 2).pair'}    | ${'`.pair`: Cannot get `.pair` of a value of type `array`.'}
+    ${'pair.length'}        | ${'`.length`: Cannot get `.length` of `pair`: it has no such getter.'}
+    ${'pair[0]'}            | ${'`[0]`: Cannot index `pair`: it has no method `op []`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(FabrivalRuntimeError);
     expect(() => run(text)).toThrow(message);
@@ -1071,7 +1076,7 @@ describe('arguments and keys', () => {
 
   test('an argument is evaluated in the environment of the whole expression', () => {
     expect(() => run('arr[value]', bindings))
-      .toThrow('In bracket form `[value]`: In bracket key `value`: Unbound variable: `value`.');
+      .toThrow('`value`: Unbound variable: `value`.');
     expect(run('r[k]', { ...bindings, k: '"k"' })).toBe('"no"');
   });
 
@@ -1108,21 +1113,21 @@ describe('arguments and keys', () => {
     }
 
     expect(() => run('arr[k]', bindings))
-      .toThrow('In bracket form `[k]`: Index must be an `int`; got a value of type `string`.');
+      .toThrow('`[k]`: Index must be an `int`; got a value of type `string`.');
     expect(() => run('arr."op []"(k)', bindings))
-      .toThrow('In method call `."op []"(k)`: Index must be an `int`; got a value of type `string`.');
+      .toThrow('`."op []"(k)`: Index must be an `int`; got a value of type `string`.');
   });
 
   test.each`
     text            | message
-    ${'arr[1.5]'}   | ${'In bracket form `[1.5]`: Index must be an `int`; got a value of type `float`.'}
-    ${'arr[null]'}  | ${'In bracket form `[null]`: Index must be an `int`; got a value of type `null`.'}
-    ${'arr[s]'}     | ${'In bracket form `[s]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'r[1]'}       | ${'In bracket form `[1]`: Record key must be a `string`; got a value of type `int`.'}
-    ${'r[i]'}       | ${'In bracket form `[i]`: Record key must be a `string`; got a value of type `int`.'}
-    ${'r[[k]]'}     | ${'In bracket form `[[k]]`: Record key must be a `string`; got a value of type `array`.'}
-    ${'r[k.type]'}  | ${'In bracket form `[k.type]`: Record key must be a `string`; got a value of type `symbol`.'}
-    ${'arr[i.type]'} | ${'In bracket form `[i.type]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[1.5]'}   | ${'`[1.5]`: Index must be an `int`; got a value of type `float`.'}
+    ${'arr[null]'}  | ${'`[null]`: Index must be an `int`; got a value of type `null`.'}
+    ${'arr[s]'}     | ${'`[s]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'r[1]'}       | ${'`[1]`: Record key must be a `string`; got a value of type `int`.'}
+    ${'r[i]'}       | ${'`[i]`: Record key must be a `string`; got a value of type `int`.'}
+    ${'r[[k]]'}     | ${'`[[k]]`: Record key must be a `string`; got a value of type `array`.'}
+    ${'r[k.type]'}  | ${'`[k.type]`: Record key must be a `string`; got a value of type `symbol`.'}
+    ${'arr[i.type]'} | ${'`[i.type]`: Index must be an `int`; got a value of type `symbol`.'}
   `('a key of the wrong type is a runtime error, literal or computed: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FabrivalRuntimeError);
     expect(() => run(text, bindings)).toThrow(message);
@@ -1130,17 +1135,17 @@ describe('arguments and keys', () => {
 
   test.each`
     text                         | message
-    ${'arr[arr[5]]'}             | ${'In bracket form `[arr[5]]`: In bracket key `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash(arr[5])'}   | ${'In method call `.hash(arr[5])`: In method argument `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash(s, arr[5])'} | ${'In method call `.hash(s, arr[5])`: In method argument `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash((arr[5]))'} | ${'In method call `.hash((arr[5]))`: In method argument `(arr[5])`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash( arr /* c */ [5] )'} | ${'In method call `.hash( arr /* c */ [5] )`: In method argument `arr /* c */ [5]`: In bracket form `/* c */ [5]`: Index 5 out of range (length 3).'}
-    ${'arr[q]'}                  | ${'In bracket form `[q]`: In bracket key `q`: Unbound variable: `q`.'}
-    ${'arr.f(q)'}                | ${'In method call `.f(q)`: In method argument `q`: Unbound variable: `q`.'}
-    ${'arr[[arr[5]]]'}           | ${'In bracket form `[[arr[5]]]`: In array element `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr[[arr[5]][0]]'}        | ${'In bracket form `[[arr[5]][0]]`: In bracket key `[arr[5]][0]`: In array element `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr[arr[arr[5]]]'}        | ${'In bracket form `[arr[arr[5]]]`: In bracket key `arr[arr[5]]`: In bracket form `[arr[5]]`: In bracket key `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr[1 .type]'}            | ${'In bracket form `[1 .type]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[arr[5]]'}             | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash(arr[5])'}   | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash(s, arr[5])'} | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash((arr[5]))'} | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash( arr /* c */ [5] )'} | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr[q]'}                  | ${'`q`: Unbound variable: `q`.'}
+    ${'arr.f(q)'}                | ${'`q`: Unbound variable: `q`.'}
+    ${'arr[[arr[5]]]'}           | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr[[arr[5]][0]]'}        | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr[arr[arr[5]]]'}        | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr[1 .type]'}            | ${'`[1 .type]`: Index must be an `int`; got a value of type `symbol`.'}
   `('an error in an argument names the argument: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
   });
@@ -1149,15 +1154,15 @@ describe('arguments and keys', () => {
     text                         | message
     ${'q.f(z)'}                  | ${'Unbound variable: `q`.'}
     ${'q[z]'}                    | ${'Unbound variable: `q`.'}
-    ${'arr[5].f(arr[6])'}        | ${'In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.f(arr[5], arr[6])'}   | ${'In method call `.f(arr[5], arr[6])`: In method argument `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.f(1, arr[6])'}        | ${'In method call `.f(1, arr[6])`: In method argument `arr[6]`: In bracket form `[6]`: Index 6 out of range (length 3).'}
-    ${'arr.f(arr[5])'}           | ${'In method call `.f(arr[5])`: In method argument `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash(s, arr[5])'} | ${'In method call `.hash(s, arr[5])`: In method argument `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'(1)[arr[5]]'}             | ${'In bracket form `[arr[5]]`: In bracket key `arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.f(arr[0])'}           | ${'In method call `.f(arr[0])`: Cannot call `.f()` on a value of type `array`.'}
-    ${'(1)[i]'}                  | ${'In bracket form `[i]`: Cannot index a value of type `int`.'}
-    ${'arr.hash(s, s)'}     | ${'In method call `.hash(s, s)`: Method `.hash()` takes 1 argument; got 2.'}
+    ${'arr[5].f(arr[6])'}        | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.f(arr[5], arr[6])'}   | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.f(1, arr[6])'}        | ${'`[6]`: Index 6 out of range (length 3).'}
+    ${'arr.f(arr[5])'}           | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash(s, arr[5])'} | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'(1)[arr[5]]'}             | ${'`[5]`: Index 5 out of range (length 3).'}
+    ${'arr.f(arr[0])'}           | ${'`.f(arr[0])`: Cannot call `.f()` on a value of type `array`.'}
+    ${'(1)[i]'}                  | ${'`[i]`: Cannot index a value of type `int`.'}
+    ${'arr.hash(s, s)'}     | ${'`.hash(s, s)`: Method `.hash()` takes 1 argument; got 2.'}
   `('the receiver, then the arguments left to right, then the call: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
   });
@@ -1191,25 +1196,25 @@ describe('arguments and keys', () => {
 
     test.each`
       text                              | message
-      ${'arr.f(...r)'}                  | ${'In method call `.f(...r)`: In argument spread `...r`: Argument spread must be a value of type `array`; got `record`.'}
-      ${'arr.f(...i)'}                  | ${'In method call `.f(...i)`: In argument spread `...i`: Argument spread must be a value of type `array`; got `int`.'}
-      ${'arr.f(...[void])'}             | ${'In method call `.f(...[void])`: In argument spread `...[void]`: Argument spread must not have holes; index 0 is a hole.'}
-      ${'arr.f(1, ...[1, void * 9])'}   | ${'In method call `.f(1, ...[1, void * 9])`: In argument spread `...[1, void * 9]`: Argument spread must not have holes; index 1 is a hole.'}
-      ${'arr.f(...[...arr, void])'}     | ${'In method call `.f(...[...arr, void])`: In argument spread `...[...arr, void]`: Argument spread must not have holes; index 3 is a hole.'}
-      ${'arr.f(...arr[5])'}             | ${'In method call `.f(...arr[5])`: In argument spread `...arr[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
-      ${'arr.f(...q)'}                  | ${'In method call `.f(...q)`: In argument spread `...q`: Unbound variable: `q`.'}
-      ${'arr.hash(...[])'}         | ${'In method call `.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
-      ${'arr.hash(...arr)'}        | ${'In method call `.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
-      ${'arr.hash(s, ...[s])'}     | ${'In method call `.hash(s, ...[s])`: Method `.hash()` takes 1 argument; got 2.'}
-      ${'arr.hash(...[1])'}        | ${'In method call `.hash(...[1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.'}
+      ${'arr.f(...r)'}                  | ${'`...r`: Argument spread must be a value of type `array`; got `record`.'}
+      ${'arr.f(...i)'}                  | ${'`...i`: Argument spread must be a value of type `array`; got `int`.'}
+      ${'arr.f(...[void])'}             | ${'`...[void]`: Argument spread must not have holes; index 0 is a hole.'}
+      ${'arr.f(1, ...[1, void * 9])'}   | ${'`...[1, void * 9]`: Argument spread must not have holes; index 1 is a hole.'}
+      ${'arr.f(...[...arr, void])'}     | ${'`...[...arr, void]`: Argument spread must not have holes; index 3 is a hole.'}
+      ${'arr.f(...arr[5])'}             | ${'`[5]`: Index 5 out of range (length 3).'}
+      ${'arr.f(...q)'}                  | ${'`q`: Unbound variable: `q`.'}
+      ${'arr.hash(...[])'}         | ${'`.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
+      ${'arr.hash(...arr)'}        | ${'`.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
+      ${'arr.hash(s, ...[s])'}     | ${'`.hash(s, ...[s])`: Method `.hash()` takes 1 argument; got 2.'}
+      ${'arr.hash(...[1])'}        | ${'`.hash(...[1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.'}
     `('reports $message for $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
 
     test.each`
       text                                | message
-      ${'arr.f(...arr[5], arr[6])'}       | ${'In argument spread `...arr[5]`: In bracket form `[5]`'}
-      ${'arr.f(arr[5], ...arr[6])'}       | ${'In method argument `arr[5]`: In bracket form `[5]`'}
+      ${'arr.f(...arr[5], arr[6])'}       | ${'`[5]`:'}
+      ${'arr.f(arr[5], ...arr[6])'}       | ${'`[5]`:'}
       ${'arr.f(1, ...[void], arr[6])'}    | ${'Argument spread must not have holes; index 0 is a hole.'}
       ${'arr.f(...r, ...[void])'}         | ${'Argument spread must be a value of type `array`; got `record`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
@@ -1258,8 +1263,8 @@ describe('`.hash`', () => {
     expect(evaluate('value.hash(@fid1).hash(@fid1)', '1')
       .equals(Fval1Parser.parseOne('1').hash('fid1').hash('fid1'))).toBe(true);
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value.hash()', '[1]'))
-      .toThrow('In method call `.hash()`: Method `.hash()` takes 1 argument; got 0.');
+      .toThrow('`.hash()`: Method `.hash()` takes 1 argument; got 0.');
   });
 });

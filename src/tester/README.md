@@ -217,8 +217,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   product tree's.
 * `unit/`: helpers that the unit tests of several product packages share,
   such as `chunkySource.js`, which delivers a text in small chunks to a
-  reader. A helper here imports nothing of the product tree, which it cannot
-  reach.
+  reader, and `spanText.js`, which rewrites a runtime error's message to name
+  the source text its span covers, so a test can say where an error arose. A
+  helper here imports nothing of the product tree, which it cannot reach.
 
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).

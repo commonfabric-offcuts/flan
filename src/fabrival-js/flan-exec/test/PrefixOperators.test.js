@@ -2,26 +2,31 @@ import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FreeVariables } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
- *   expression.
+ *   expression, as `withSpanText()` wraps it.
  */
-const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Parses the text of a statement list and prepares it for evaluation.
+ * Parses the text of a statement list, from a source named `test`, and
+ * prepares it for evaluation; a runtime error from it says, in its message,
+ * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
- *   program.
+ *   program, as `withSpanText()` wraps it.
  */
-const prepareProgram = (text) =>
-  FlanRuntime.prepareProgram(FlanParser.parseProgram(text));
+const prepareProgram = (text) => withSpanText(text,
+  FlanRuntime.prepareProgram(FlanParser.parseProgram(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -140,9 +145,9 @@ describe('the prefix operators', () => {
 
   test('apply to what follows the operand, where the sign is no part of a number', () => {
     expect(() => run('- 1 .type'))
-      .toThrow('In method call `- 1 .type`: Cannot call `."op -"()` on a value of type `symbol`.');
+      .toThrow('`- 1 .type`: Cannot call `."op -"()` on a value of type `symbol`.');
     expect(() => run('-n.type'))
-      .toThrow('In method call `-n.type`: Cannot call `."op -"()` on a value of type `symbol`.');
+      .toThrow('`-n.type`: Cannot call `."op -"()` on a value of type `symbol`.');
     expect(run('-[1, 2].length')?.value).toBe(-2n);
     expect(run('-(1).type.string.length')?.value).toBe(-3n);
   });
@@ -275,28 +280,28 @@ describe('the prefix operators', () => {
 
   test.each`
     source                     | message
-    ${'!1'}                    | ${'In method call `!1`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'~t'}                    | ${'In method call `~t`: Cannot call `."op ~"()` on a value of type `boolean`.'}
-    ${'!~n'}                   | ${'In method call `!~n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'! [1]'}                 | ${'In method call `! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
-    ${'!stdout'}               | ${'In method call `!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
-    ${'!n == t'}               | ${'In call `== t`: In method call `!n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'(~iota().name) ?? 1'}   | ${'In method call `~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
-    ${'![1][5]'}               | ${'In bracket form `[5]`: Index 5 out of range (length 1).'}
-    ${'t."op !"(1)'}           | ${'In method call `."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
-    ${'-t'}                    | ${'In method call `-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
-    ${'+t'}                    | ${'In method call `+t`: Cannot call `."op +"()` on a value of type `boolean`.'}
-    ${'-"a"'}                  | ${'In method call `-"a"`: Cannot call `."op -"()` on a value of type `string`.'}
-    ${'+@a'}                   | ${'In method call `+@a`: Cannot call `."op +"()` on a value of type `symbol`.'}
-    ${'-null'}                 | ${'In method call `-null`: Cannot call `."op -"()` on a value of type `null`.'}
-    ${'- [1]'}                 | ${'In method call `- [1]`: Cannot call `."op -"()` on a value of type `array`.'}
-    ${'-#quant[m: 1]'}         | ${'In method call `-#quant[m: 1]`: Cannot call `."op -"()` on a value of type `quant`.'}
-    ${'+#quant[m: 1.5]'}       | ${'In method call `+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of type `quant`.'}
-    ${'-stdout'}               | ${'In method call `-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
-    ${'!-n'}                   | ${'In method call `!-n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'-!t'}                   | ${'In method call `-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
-    ${'(-iota().name) ?? 1'}   | ${'In method call `-iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
-    ${'n."op -"(1)'}           | ${'In method call `."op -"(1)`: Method `."op -"()` takes 0 arguments; got 1.'}
+    ${'!1'}                    | ${'`!1`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'~t'}                    | ${'`~t`: Cannot call `."op ~"()` on a value of type `boolean`.'}
+    ${'!~n'}                   | ${'`!~n`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'! [1]'}                 | ${'`! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
+    ${'!stdout'}               | ${'`!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
+    ${'!n == t'}               | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'(~iota().name) ?? 1'}   | ${'`~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
+    ${'![1][5]'}               | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'t."op !"(1)'}           | ${'`."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
+    ${'-t'}                    | ${'`-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
+    ${'+t'}                    | ${'`+t`: Cannot call `."op +"()` on a value of type `boolean`.'}
+    ${'-"a"'}                  | ${'`-"a"`: Cannot call `."op -"()` on a value of type `string`.'}
+    ${'+@a'}                   | ${'`+@a`: Cannot call `."op +"()` on a value of type `symbol`.'}
+    ${'-null'}                 | ${'`-null`: Cannot call `."op -"()` on a value of type `null`.'}
+    ${'- [1]'}                 | ${'`- [1]`: Cannot call `."op -"()` on a value of type `array`.'}
+    ${'-#quant[m: 1]'}         | ${'`-#quant[m: 1]`: Cannot call `."op -"()` on a value of type `quant`.'}
+    ${'+#quant[m: 1.5]'}       | ${'`+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of type `quant`.'}
+    ${'-stdout'}               | ${'`-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
+    ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
+    ${'(-iota().name) ?? 1'}   | ${'`-iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
+    ${'n."op -"(1)'}           | ${'`."op -"(1)`: Method `."op -"()` takes 0 arguments; got 1.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(message);
   });

@@ -21,21 +21,21 @@ true
 $ fvi 'it["c"]' < value-1.fval
 --
 stderr:
-fvi: stdin: In bracket form `["c"]`: No such key: `c`.
+fvi: stdin: program:1:3: No such key: `c`.
 --
 exit 1
 
 $ fvi it.length < value-1.fval
 --
 stderr:
-fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `record`.
+fvi: stdin: program:1:3: Cannot get `.length` of a value of type `record`.
 --
 exit 1
 
 $ fvi it.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `record`.
+fvi: stdin: program:1:3: Cannot get `.tag` of a value of type `record`.
 --
 exit 1
 
@@ -83,21 +83,21 @@ $ fvi --write-format=compact 'it.type; it.size; it["1"]; it["a"]' \
 $ fvi 'it[1]' < value-3.fval
 --
 stderr:
-fvi: stdin: In bracket form `[1]`: Record key must be a `string`; got a value of type `int`.
+fvi: stdin: program:1:3: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-3.fval
 --
 stderr:
-fvi: stdin: In bracket form `[0]`: Record key must be a `string`; got a value of type `int`.
+fvi: stdin: program:1:3: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[-1]' < value-3.fval
 --
 stderr:
-fvi: stdin: In bracket form `[-1]`: Record key must be a `string`; got a value of type `int`.
+fvi: stdin: program:1:3: Record key must be a `string`; got a value of type `int`.
 --
 exit 1
 
@@ -123,6 +123,6 @@ $ fvi --write-format=compact \
 $ fvi 'it["Tag"]' < value-4.fval
 --
 stderr:
-fvi: stdin: In bracket form `["Tag"]`: No such key: `Tag`.
+fvi: stdin: program:1:3: No such key: `Tag`.
 --
 exit 1

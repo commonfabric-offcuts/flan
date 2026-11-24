@@ -10,10 +10,9 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * A `const` declaration, per the manual's Flan page: a statement which binds
  * a name to the value of an expression, for the statements after it. It holds
- * the name, the expression, and the expression's source text, for errors.
- * The expression must produce a value; the binding is for the statements
- * which follow this one and not for this one. Make one with
- * {@link Declaration.of}.
+ * the name and the expression. The expression must produce a value; the
+ * binding is for the statements which follow this one and not for this one.
+ * Make one with {@link Declaration.of}.
  *
  * As a value, it is the instance
  * `core.flan.ast.Declaration@1 { name, expression }` (see the manual's page on
@@ -26,9 +25,6 @@ export class Declaration extends FabricInstance {
   /** @type {string} The name, which may be any string. */
   #name;
 
-  /** @type {string} The source text of the expression. */
-  #text;
-
   /** @type {Expression} The expression whose value the name is bound to. */
   #expression;
 
@@ -37,15 +33,12 @@ export class Declaration extends FabricInstance {
    * this directly.
    *
    * @param {string} name The name.
-   * @param {string} text The source text of the expression.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(name, text, expression, span = null) {
+  constructor(name, expression, span = null) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
-    } else if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (expression?.kind !== 'expression') {
       // Not `instanceof`, which would make an import cycle.
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
@@ -59,7 +52,6 @@ export class Declaration extends FabricInstance {
     ], theSpan));
 
     this.#name       = name;
-    this.#text       = text;
     this.#expression = expression;
     this.#span       = theSpan;
   }
@@ -88,11 +80,6 @@ export class Declaration extends FabricInstance {
     return this.#span;
   }
 
-  /** @returns {string} The source text of the expression. */
-  get text() {
-    return this.#text;
-  }
-
   //
   // Static members
   //
@@ -107,13 +94,12 @@ export class Declaration extends FabricInstance {
    * Makes an instance.
    *
    * @param {string} name The name.
-   * @param {string} text The source text of the expression.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Declaration} The instance.
    */
-  static of(name, text, expression, span = null) {
-    return new Declaration(name, text, expression, span);
+  static of(name, expression, span = null) {
+    return new Declaration(name, expression, span);
   }
 
   static {

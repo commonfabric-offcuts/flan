@@ -9,7 +9,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")("abc", @abc); 
 "before"
 --
 stderr:
-fvi: In call `("abc", @abc)`: Cannot compare values of different types: `string`, `symbol`.
+fvi: program:1:26: Cannot compare values of different types: `string`, `symbol`.
 --
 exit 1
 
@@ -17,7 +17,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(@abc, "abc"); 
 "before"
 --
 stderr:
-fvi: In call `(@abc, "abc")`: Cannot compare values of different types: `symbol`, `string`.
+fvi: program:1:26: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
@@ -25,7 +25,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")("1", 1); "afte
 "before"
 --
 stderr:
-fvi: In call `("1", 1)`: Cannot compare values of different types: `string`, `int`.
+fvi: program:1:26: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(null, undefine
 "before"
 --
 stderr:
-fvi: In call `(null, undefined)`: Cannot compare values of different types: `null`, `undefined`.
+fvi: program:1:26: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
@@ -41,7 +41,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(null, false); 
 "before"
 --
 stderr:
-fvi: In call `(null, false)`: Cannot compare values of different types: `null`, `boolean`.
+fvi: program:1:26: Cannot compare values of different types: `null`, `boolean`.
 --
 exit 1
 
@@ -49,7 +49,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(0, false); "af
 "before"
 --
 stderr:
-fvi: In call `(0, false)`: Cannot compare values of different types: `int`, `boolean`.
+fvi: program:1:26: Cannot compare values of different types: `int`, `boolean`.
 --
 exit 1
 
@@ -57,7 +57,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")("", []); "afte
 "before"
 --
 stderr:
-fvi: In call `("", [])`: Cannot compare values of different types: `string`, `array`.
+fvi: program:1:26: Cannot compare values of different types: `string`, `array`.
 --
 exit 1
 
@@ -65,7 +65,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")([], {}); "afte
 "before"
 --
 stderr:
-fvi: In call `([], {})`: Cannot compare values of different types: `array`, `record`.
+fvi: program:1:26: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
@@ -73,7 +73,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")({ a: 1 }, #T@1
 "before"
 --
 stderr:
-fvi: In call `({ a: 1 }, #T@1 { a: 1 })`: Cannot compare values of different types: `record`, `instance`.
+fvi: program:1:26: Cannot compare values of different types: `record`, `instance`.
 --
 exit 1
 
@@ -81,7 +81,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[u: 1], 
 "before"
 --
 stderr:
-fvi: In call `(#quant[u: 1], 1)`: Cannot compare values of different types: `quant`, `int`.
+fvi: program:1:26: Cannot compare values of different types: `quant`, `int`.
 --
 exit 1
 
@@ -89,7 +89,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#0x[01], #base
 "before"
 --
 stderr:
-fvi: In call `(#0x[01], #base64 [h: AQ])`: Cannot compare values of different types: `blob`, `hash`.
+fvi: program:1:26: Cannot compare values of different types: `blob`, `hash`.
 --
 exit 1
 
@@ -97,7 +97,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[epochDa
 "before"
 --
 stderr:
-fvi: In call `(#quant[epochDay: 7], #EpochDay@1(7))`: Cannot compare values of different types: `quant`, `instance`.
+fvi: program:1:26: Cannot compare values of different types: `quant`, `instance`.
 --
 exit 1
 
@@ -105,7 +105,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(iota(), 0); "a
 "before"
 --
 stderr:
-fvi: In call `(iota(), 0)`: Cannot compare values of different types: `iota`, `int`.
+fvi: program:1:26: Cannot compare values of different types: `iota`, `int`.
 --
 exit 1
 
@@ -113,7 +113,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(stdout, "stdou
 "before"
 --
 stderr:
-fvi: In call `(stdout, "stdout")`: Cannot compare values of different types: `object`, `string`.
+fvi: program:1:26: Cannot compare values of different types: `object`, `string`.
 --
 exit 1
 
@@ -121,7 +121,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#ident("op =="
 "before"
 --
 stderr:
-fvi: In call `(#ident("op =="), iota.iota)`: Cannot compare values of different types: `object`, `iota`.
+fvi: program:1:26: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 

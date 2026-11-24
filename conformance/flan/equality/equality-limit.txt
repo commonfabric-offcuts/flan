@@ -32,7 +32,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-fvi: In call `(deep, deepSame)`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: arrays.flan:10:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -63,14 +63,14 @@ const same = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
 $ fvi --no-read --write-format=compact --load-from=arraysNe.flan
 --
 stderr:
-fvi: In call `([one], [same])`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: arraysNe.flan:3:18: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact --load-from=arraysMethod.flan
 --
 stderr:
-fvi: In method call `."op :==:"([two])`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: arraysMethod.flan:3:6: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -78,7 +78,7 @@ $ fvi --no-read --write-format=compact --load-from=arraysInside.flan
 true
 --
 stderr:
-fvi: In call `({ a: 1, b: [0, one] }, { b: [0, same], a: 1 })`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: arraysInside.flan:4:18: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-fvi: In call `(deep, deepSame)`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: records.flan:10:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -139,14 +139,14 @@ const same = { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { 
 $ fvi --no-read --write-format=compact --load-from=recordsNe.flan
 --
 stderr:
-fvi: In call `({ k: one }, { k: same })`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: recordsNe.flan:3:18: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact --load-from=recordsMethod.flan
 --
 stderr:
-fvi: In method call `."op :==:"({ k: two })`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: recordsMethod.flan:3:11: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -154,7 +154,7 @@ $ fvi --no-read --write-format=compact --load-from=recordsInside.flan
 true
 --
 stderr:
-fvi: In call `({ a: 1, b: [0, one] }, { b: [0, same], a: 1 })`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: recordsInside.flan:4:18: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -184,7 +184,7 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 "before"
 --
 stderr:
-fvi: In call `(deep, deepSame)`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: instances.flan:10:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -215,14 +215,14 @@ const same = #T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T
 $ fvi --no-read --write-format=compact --load-from=instancesNe.flan
 --
 stderr:
-fvi: In call `(#T@1(one), #T@1(same))`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: instancesNe.flan:3:18: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact --load-from=instancesMethod.flan
 --
 stderr:
-fvi: In method call `."op :==:"(#T@1(two))`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: instancesMethod.flan:3:10: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -230,7 +230,7 @@ $ fvi --no-read --write-format=compact --load-from=instancesInside.flan
 true
 --
 stderr:
-fvi: In call `({ a: 1, b: [0, one] }, { b: [0, same], a: 1 })`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: instancesInside.flan:4:18: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -251,6 +251,6 @@ $ fvi --no-read --write-format=compact --load-from=mixed.flan
 true
 --
 stderr:
-fvi: In call `([one], [same])`: Cannot compare the values: nesting too deep: more than 512 levels.
+fvi: mixed.flan:5:3: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1

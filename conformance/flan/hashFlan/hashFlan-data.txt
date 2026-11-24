@@ -89,13 +89,13 @@ $ fvi --write-format=compact 'it.hash(@flan); [it, it.length].hash(@flan)' \
 $ fvi --no-read '(1).hash(@Flan)'
 --
 stderr:
-fvi: In method call `.hash(@Flan)`: Unknown hash algorithm: `Flan`.
+fvi: program:1:4: Unknown hash algorithm: `Flan`.
 --
 exit 1
 
 $ fvi --no-read '(1).hash("flan")'
 --
 stderr:
-fvi: In method call `.hash("flan")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
+fvi: program:1:4: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
 --
 exit 1

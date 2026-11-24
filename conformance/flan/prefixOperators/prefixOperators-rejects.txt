@@ -308,84 +308,84 @@ exit 2
 $ fvi --no-read '!1'
 --
 stderr:
-fvi: In method call `!1`: Cannot call `."op !"()` on a value of type `int`.
+fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '~true'
 --
 stderr:
-fvi: In method call `~true`: Cannot call `."op ~"()` on a value of type `boolean`.
+fvi: program:1:1: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '!null'
 --
 stderr:
-fvi: In method call `!null`: Cannot call `."op !"()` on a value of type `null`.
+fvi: program:1:1: Cannot call `."op !"()` on a value of type `null`.
 --
 exit 1
 
 $ fvi --no-read '~1.'
 --
 stderr:
-fvi: In method call `~1.`: Cannot call `."op ~"()` on a value of type `float`.
+fvi: program:1:1: Cannot call `."op ~"()` on a value of type `float`.
 --
 exit 1
 
 $ fvi --no-read '~"5"'
 --
 stderr:
-fvi: In method call `~"5"`: Cannot call `."op ~"()` on a value of type `string`.
+fvi: program:1:1: Cannot call `."op ~"()` on a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read '![true]'
 --
 stderr:
-fvi: In method call `![true]`: Cannot call `."op !"()` on a value of type `array`.
+fvi: program:1:1: Cannot call `."op !"()` on a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '!stdout'
 --
 stderr:
-fvi: In method call `!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.
+fvi: program:1:1: Cannot call `."op !"()` on `stdout`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read '~iota'
 --
 stderr:
-fvi: In method call `~iota`: Cannot call `."op ~"()` on `iota`: it has no such method.
+fvi: program:1:1: Cannot call `."op ~"()` on `iota`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read '!~1'
 --
 stderr:
-fvi: In method call `!~1`: Cannot call `."op !"()` on a value of type `int`.
+fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '~!true'
 --
 stderr:
-fvi: In method call `~!true`: Cannot call `."op ~"()` on a value of type `boolean`.
+fvi: program:1:1: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op !"()'
 --
 stderr:
-fvi: In method call `."op !"()`: Cannot call `."op !"()` on a value of type `int`.
+fvi: program:1:4: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'true."op ~"()'
 --
 stderr:
-fvi: In method call `."op ~"()`: Cannot call `."op ~"()` on a value of type `boolean`.
+fvi: program:1:5: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
@@ -393,35 +393,35 @@ $ fvi 'it.length; !it[0]' < values.fval
 2
 --
 stderr:
-fvi: stdin: In method call `!it[0]`: Cannot call `."op !"()` on a value of type `int`.
+fvi: stdin: program:1:12: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '!1 == true'
 --
 stderr:
-fvi: In call `== true`: In method call `!1`: Cannot call `."op !"()` on a value of type `int`.
+fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'true == !1'
 --
 stderr:
-fvi: In call `== !1`: In call argument `!1`: In method call `!1`: Cannot call `."op !"()` on a value of type `int`.
+fvi: program:1:9: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '[~true]'
 --
 stderr:
-fvi: In array element `~true`: In method call `~true`: Cannot call `."op ~"()` on a value of type `boolean`.
+fvi: program:1:2: Cannot call `."op ~"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '{ (!true): 1 }'
 --
 stderr:
-fvi: In record key `(!true)`: Record key must be a value of type `string`; got `boolean`.
+fvi: program:1:3: Record key must be a value of type `string`; got `boolean`.
 --
 exit 1
 
@@ -432,14 +432,14 @@ exit 1
 $ fvi '!it[5]' < values.fval
 --
 stderr:
-fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 2).
+fvi: stdin: program:1:4: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '~it[1].length' < values.fval
 --
 stderr:
-fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `boolean`.
+fvi: stdin: program:1:7: Cannot get `.length` of a value of type `boolean`.
 --
 exit 1
 
@@ -450,14 +450,14 @@ exit 1
 $ fvi --no-read 'true."op !"(1)'
 --
 stderr:
-fvi: In method call `."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.
+fvi: program:1:5: Method `."op !"()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '(5)."op ~"(1, 2)'
 --
 stderr:
-fvi: In method call `."op ~"(1, 2)`: Method `."op ~"()` takes 0 arguments; got 2.
+fvi: program:1:4: Method `."op ~"()` takes 0 arguments; got 2.
 --
 exit 1
 
@@ -468,21 +468,21 @@ exit 1
 $ fvi --no-read '!stdout.printStr("")'
 --
 stderr:
-fvi: In method call `!stdout.printStr("")`: Cannot use an expression which produces no value as the receiver of a method call.
+fvi: program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read '~iota().name'
 --
 stderr:
-fvi: In method call `~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.
+fvi: program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read '(!iota().name) ?? true'
 --
 stderr:
-fvi: In method call `!iota().name`: Cannot use an expression which produces no value as the receiver of a method call.
+fvi: program:1:2: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 

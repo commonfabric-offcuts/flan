@@ -141,7 +141,7 @@ export class FviRunner {
         }
       } catch (e) {
         if (e instanceof FabrivalError) {
-          io.write(2, `${FviRunner.#formatError(e, source.name)}\n`);
+          io.write(2, `${this.#formatError(e, source.name)}\n`);
           throw new Exit(1);
         }
         throw e;
@@ -176,11 +176,85 @@ export class FviRunner {
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
-        this.#io.write(2, `${FviRunner.#formatError(e, sourceName)}\n`);
+        this.#io.write(2, `${this.#formatError(e, sourceName)}\n`);
         throw new Exit(1);
       }
       throw e;
     }
+  }
+
+  /**
+   * Formats an error from the library for stderr. A runtime error which
+   * carries the span of where in the program it arose is located by the
+   * span's start, as a line and column of the program's text, in the form a
+   * syntax error's location takes.
+   *
+   * @param {FabrivalError} error The error.
+   * @param {?string} source Description of the input source.
+   * @returns {string} The message line.
+   */
+  #formatError(error, source) {
+    let message = error.message;
+
+    if ((error instanceof FabrivalRuntimeError) && (error.span !== null)) {
+      const location = this.#locationOf(error.span);
+
+      if (location !== null) {
+        message = `${location}: ${error.catalogMessage}`;
+      }
+    }
+
+    // A syntax error's message already carries its location, source
+    // included; and with `--no-read` there is no source to name.
+    return ((error instanceof FabrivalSyntaxError) || (source === null))
+      ? `fvi: ${message}`
+      : `fvi: ${source}: ${message}`;
+  }
+
+  /**
+   * Gets the location of the start of a span in the program, as
+   * `<path>:<line>:<column>`, counted as a syntax error's location is.
+   *
+   * @param {{ path?: string, start?: number }} span The span.
+   * @returns {?string} The location, or `null` if the span is not in the
+   *   program.
+   */
+  #locationOf(span) {
+    const { expression, loadFrom } = this.#options;
+    const path = loadFrom ?? FviRunner.#PROGRAM_LABEL;
+
+    // A span with no path is taken to be in the program, which is the only
+    // source of the run's nodes; one with no start locates only the source.
+    if ((span.path ?? path) !== path) {
+      return null;
+    } else if ((span.start ?? null) === null) {
+      return path;
+    }
+
+    let line   = 1;
+    let column = 1;
+    let count  = 0;
+    let prev   = '';
+
+    for (const char of expression) {
+      if (count === span.start) {
+        break;
+      }
+
+      if ((char === '\n') && (prev === '\r')) {
+        // The second of a `\r\n`, which with the first is one line break.
+      } else if ((char === '\n') || (char === '\r')) {
+        line++;
+        column = 1;
+      } else {
+        column++;
+      }
+
+      prev = char;
+      count++;
+    }
+
+    return `${path}:${line}:${column}`;
   }
 
   //
@@ -316,21 +390,6 @@ export class FviRunner {
     };
 
     return Object.freeze({ ...io, write, writeOutside, openSource });
-  }
-
-  /**
-   * Formats an error from the library for stderr.
-   *
-   * @param {FabrivalError} error The error.
-   * @param {?string} source Description of the input source.
-   * @returns {string} The message line.
-   */
-  static #formatError(error, source) {
-    // A syntax error's message already carries its location, source
-    // included; and with `--no-read` there is no source to name.
-    return ((error instanceof FabrivalSyntaxError) || (source === null))
-      ? `fvi: ${error.message}`
-      : `fvi: ${source}: ${error.message}`;
   }
 
   /**

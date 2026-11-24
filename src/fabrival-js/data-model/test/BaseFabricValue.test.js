@@ -10,16 +10,19 @@ import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricGlobals } from '@this/std-core';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
- *   expression.
+ *   expression, as `withSpanText()` wraps it.
  */
-const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 const env = (value) => Environment.EMPTY.with('value', value);
 
@@ -635,7 +638,7 @@ describe('methods', () => {
     expect(prepare('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
     expect(() => prepare('value.hash').evaluate(env(value)))
-      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `int`.');
+      .toThrow('`.hash`: Cannot get `.hash` of a value of type `int`.');
   });
 
   test('`_model_hash()` checks its argument, then hashes', () => {

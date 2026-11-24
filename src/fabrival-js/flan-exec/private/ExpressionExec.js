@@ -11,6 +11,10 @@ import { FabrivalRuntimeError } from '@this/error';
  * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
  */
 /** @typedef {import('#x/Environment').Environment} Environment */
+/**
+ * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * node's span (see the manual's page on Flan AST types).
+ */
 
 /**
  * @typedef {VariableExec|LiteralExec|ConstructionExec|ExpressionExec
@@ -39,16 +43,22 @@ export class ExpressionExec {
   /** @type {ReadonlyArray<AccessExec>} What follows it, translated. */
   #accesses;
 
+  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  #span;
+
   /**
    * Constructs an instance.
    *
    * @param {PrimaryExec} primary The `primary`, translated.
    * @param {Array<AccessExec>} accesses What follows it, translated, in
    *   order.
+   * @param {?FlanSpan} span The expression's span, or `null` if it has
+   *   none.
    */
-  constructor(primary, accesses) {
+  constructor(primary, accesses, span) {
     this.#primary  = primary;
     this.#accesses = Object.freeze([...accesses]);
+    this.#span     = span;
     Object.freeze(this);
   }
 
@@ -65,7 +75,8 @@ export class ExpressionExec {
     const result = this.evaluateElseNull(env);
 
     if (result === null) {
-      throw FabrivalRuntimeError.noValueFor('a result');
+      throw FabrivalRuntimeError.withSpan(
+        FabrivalRuntimeError.noValueFor('a result'), this.#span);
     }
 
     return result;
@@ -76,8 +87,9 @@ export class ExpressionExec {
    * produce no value, as a call of a method or a function which produces none
    * does; this method is for a caller which accepts that, as the top level of
    * a program does, and {@link #evaluate} is for one which requires a value.
-   * An error from what follows the `primary` is wrapped in one that names the
-   * getter call, method call, bracket form, or call which failed.
+   * A runtime error carries the span of the getter call, method call,
+   * bracket form, or call which failed, or else this expression's span, if
+   * it does not have one already (see `FabrivalRuntimeError.withSpan()`).
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if the expression
@@ -86,30 +98,30 @@ export class ExpressionExec {
    *   anything which follows the `primary` cannot be applied.
    */
   evaluateElseNull(env) {
-    // A construction always builds a value; a parenthesized expression
-    // produces what the expression in it does, which may be none, and so
-    // does a `void` wrangler.
-    let current = this.#primary.evaluateElseNull(env);
+    try {
+      // A construction always builds a value; a parenthesized expression
+      // produces what the expression in it does, which may be none, and so
+      // does a `void` wrangler.
+      let current = this.#primary.evaluateElseNull(env);
 
-    for (const access of this.#accesses) {
-      try {
-        if (current === null) {
-          // What came before produced no value, so there is no receiver.
-          throw FabrivalRuntimeError.noValueFor(
-            `the receiver of a ${access.formName}`);
-        }
+      for (const access of this.#accesses) {
+        try {
+          if (current === null) {
+            // What came before produced no value, so there is no receiver.
+            throw FabrivalRuntimeError.noValueFor(
+              `the receiver of a ${access.formName}`);
+          }
 
-        current = access.applyTo(current, env);
-      } catch (e) {
-        if (e instanceof FabrivalRuntimeError) {
-          throw FabrivalRuntimeError.inAccess(
-            access.formName, access.text, e);
+          current = access.applyTo(current, env);
+        } catch (e) {
+          throw FabrivalRuntimeError.withSpan(e, access.span);
         }
-        throw e;
       }
-    }
 
-    return current;
+      return current;
+    } catch (e) {
+      throw FabrivalRuntimeError.withSpan(e, this.#span);
+    }
   }
 
   static {

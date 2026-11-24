@@ -371,119 +371,119 @@ exit 2
 $ fvi --no-read '-true'
 --
 stderr:
-fvi: In method call `-true`: Cannot call `."op -"()` on a value of type `boolean`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '+"a"'
 --
 stderr:
-fvi: In method call `+"a"`: Cannot call `."op +"()` on a value of type `string`.
+fvi: program:1:1: Cannot call `."op +"()` on a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read '-@a'
 --
 stderr:
-fvi: In method call `-@a`: Cannot call `."op -"()` on a value of type `symbol`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `symbol`.
 --
 exit 1
 
 $ fvi --no-read '+null'
 --
 stderr:
-fvi: In method call `+null`: Cannot call `."op +"()` on a value of type `null`.
+fvi: program:1:1: Cannot call `."op +"()` on a value of type `null`.
 --
 exit 1
 
 $ fvi --no-read '-[1]'
 --
 stderr:
-fvi: In method call `-[1]`: Cannot call `."op -"()` on a value of type `array`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '-{}'
 --
 stderr:
-fvi: In method call `-{}`: Cannot call `."op -"()` on a value of type `record`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `record`.
 --
 exit 1
 
 $ fvi --no-read '-#quant[m: 1]'
 --
 stderr:
-fvi: In method call `-#quant[m: 1]`: Cannot call `."op -"()` on a value of type `quant`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `quant`.
 --
 exit 1
 
 $ fvi --no-read '+#quant[m: 1.5]'
 --
 stderr:
-fvi: In method call `+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of type `quant`.
+fvi: program:1:1: Cannot call `."op +"()` on a value of type `quant`.
 --
 exit 1
 
 $ fvi --no-read '-#0x[01]'
 --
 stderr:
-fvi: In method call `-#0x[01]`: Cannot call `."op -"()` on a value of type `blob`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `blob`.
 --
 exit 1
 
 $ fvi --no-read '-#T@1(1)'
 --
 stderr:
-fvi: In method call `-#T@1(1)`: Cannot call `."op -"()` on a value of type `instance`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `instance`.
 --
 exit 1
 
 $ fvi --no-read '-stdout'
 --
 stderr:
-fvi: In method call `-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.
+fvi: program:1:1: Cannot call `."op -"()` on `stdout`: it has no such method.
 --
 exit 1
 
 $ fvi '-it[1]' < values.fval
 --
 stderr:
-fvi: stdin: In method call `-it[1]`: Cannot call `."op -"()` on a value of type `boolean`.
+fvi: stdin: program:1:1: Cannot call `."op -"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '!-1'
 --
 stderr:
-fvi: In method call `!-1`: Cannot call `."op !"()` on a value of type `int`.
+fvi: program:1:1: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '-!true'
 --
 stderr:
-fvi: In method call `-!true`: Cannot call `."op -"()` on a value of type `boolean`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `boolean`.
 --
 exit 1
 
 $ fvi --no-read '- 1 .type'
 --
 stderr:
-fvi: In method call `- 1 .type`: Cannot call `."op -"()` on a value of type `symbol`.
+fvi: program:1:1: Cannot call `."op -"()` on a value of type `symbol`.
 --
 exit 1
 
 $ fvi --no-read '-iota().name'
 --
 stderr:
-fvi: In method call `-iota().name`: Cannot use an expression which produces no value as the receiver of a method call.
+fvi: program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read '(5)."op -"(1)'
 --
 stderr:
-fvi: In method call `."op -"(1)`: Method `."op -"()` takes 0 arguments; got 1.
+fvi: program:1:4: Method `."op -"()` takes 0 arguments; got 1.
 --
 exit 1
 

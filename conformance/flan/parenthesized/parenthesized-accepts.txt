@@ -46,21 +46,21 @@ $ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); (#T@1(2)
 $ fvi '(it[5])[0]' < array.fval
 --
 stderr:
-fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: program:1:4: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '(it)[5]' < array.fval
 --
 stderr:
-fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: program:1:5: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '("x".displayWidth)[0]' < array.fval
 --
 stderr:
-fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
+fvi: stdin: program:1:19: Cannot index a value of type `int`.
 --
 exit 1
 

@@ -5,6 +5,10 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
 /** @typedef {import('@this/flan-ast').Part} Part */
 /** @typedef {import('#x/Environment').Environment} Environment */
+/**
+ * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * node's span (see the manual's page on Flan AST types).
+ */
 
 /**
  * The executable form of a `Part`: what evaluating an expression at a
@@ -17,11 +21,8 @@ export class PartExec {
   /** @type {string} The position, one of `Part.POSITIONS`. */
   #position;
 
-  /**
-   * @type {?string} The source text, any parentheses included, or `null` if
-   * it was not kept.
-   */
-  #text;
+  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  #span;
 
   /** @type {ExpressionExec} The expression. */
   #expression;
@@ -34,7 +35,7 @@ export class PartExec {
    */
   constructor(part, expression) {
     this.#position   = part.position;
-    this.#text       = part.text;
+    this.#span       = part.span;
     this.#expression = expression;
     Object.freeze(this);
   }
@@ -50,9 +51,8 @@ export class PartExec {
 
   /**
    * Evaluates the expression in the given environment and checks the result's
-   * type against the position. Wraps a runtime error, from the expression or
-   * the check, in one that names the part that failed, if the part's text
-   * was kept.
+   * type against the position. A runtime error from either carries the
+   * part's span, if it does not have one already.
    *
    * @param {Environment} env The environment.
    * @returns {BaseFabricValue} The result.
@@ -75,11 +75,7 @@ export class PartExec {
 
       return value;
     } catch (e) {
-      if ((e instanceof FabrivalRuntimeError) && (this.#text !== null)) {
-        throw FabrivalRuntimeError.inPart(
-          PartExec.#nameOf(position), this.#text, e);
-      }
-      throw e;
+      throw FabrivalRuntimeError.withSpan(e, this.#span);
     }
   }
 

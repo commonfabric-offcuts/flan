@@ -52,6 +52,11 @@ start of an expression), and to a `void` entry; with no path, it gives none.
 Two ASTs that differ only in their spans are different values; to compare
 the trees alone, compare them with every span taken out.
 
+No node holds its source text. A span stands in for it: a
+[runtime error](./errors.md#runtime-errors) carries the span of the
+innermost node with one that was being evaluated when it arose, and whoever
+has the source finds the text there.
+
 ## Types
 
 Each type's payload has exactly the fields listed, and `span` if the node has

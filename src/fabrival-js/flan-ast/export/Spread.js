@@ -13,11 +13,10 @@ import { AstPayload } from '#p/AstPayload';
  * the elements (holes included) of the array or the properties of the record
  * the expression yields; or as an argument of a method, standing for the
  * elements of the array the expression yields, as arguments. It holds the
- * expression, the position it is at, and its source text, for errors. The
- * result must be of the type the position takes (an `array`, or for a record
- * literal a `record`), and, among a method's arguments, have no hole; the
- * `Construction` or the `Access` it is in places what the result holds. Make
- * one with {@link Spread.of}.
+ * expression and the position it is at. The result must be of the type the
+ * position takes (an `array`, or for a record literal a `record`), and, among
+ * a method's arguments, have no hole; the `Construction` or the `Access` it
+ * is in places what the result holds. Make one with {@link Spread.of}.
  *
  * As a value, it is the instance
  * `core.flan.ast.Spread@1 { position, expression }` (see the manual's page on
@@ -30,9 +29,6 @@ export class Spread extends FabricInstance {
   /** @type {string} The position, one of {@link Spread.POSITIONS}. */
   #position;
 
-  /** @type {string} The source text, from the `...` on. */
-  #text;
-
   /** @type {Expression} The expression. */
   #expression;
 
@@ -43,15 +39,12 @@ export class Spread extends FabricInstance {
    * @param {string} position The position, one of {@link Spread.POSITIONS}:
    *   `array` or `record` for an entry of a literal of that type, `argument`
    *   for an argument of a method.
-   * @param {string} text The source text, from the `...` on.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(position, text, expression, span = null) {
+  constructor(position, expression, span = null) {
     if (!Spread.POSITIONS.includes(position)) {
       throw FabrivalArgumentError.mustBeOneOf('position', Spread.POSITIONS);
-    } else if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (expression?.kind !== 'expression') {
       // Not `instanceof`, which would make an import cycle.
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
@@ -65,7 +58,6 @@ export class Spread extends FabricInstance {
     ], theSpan));
 
     this.#position   = position;
-    this.#text       = text;
     this.#expression = expression;
     this.#span       = theSpan;
   }
@@ -94,11 +86,6 @@ export class Spread extends FabricInstance {
     return this.#span;
   }
 
-  /** @returns {string} The source text, from the `...` on. */
-  get text() {
-    return this.#text;
-  }
-
   //
   // Static members
   //
@@ -116,13 +103,12 @@ export class Spread extends FabricInstance {
    * Makes an instance.
    *
    * @param {string} position The position, one of {@link Spread.POSITIONS}.
-   * @param {string} text The source text, from the `...` on.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Spread} The instance.
    */
-  static of(position, text, expression, span = null) {
-    return new Spread(position, text, expression, span);
+  static of(position, expression, span = null) {
+    return new Spread(position, expression, span);
   }
 
   static {

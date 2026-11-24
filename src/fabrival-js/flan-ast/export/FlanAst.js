@@ -57,24 +57,23 @@ export class FlanAst {
 
     switch (node.kind) {
       case 'access': {
-        const { form, text } = node;
+        const { form } = node;
 
         switch (form) {
           case 'getter': {
-            return Access.getter(text, node.name);
+            return Access.getter(node.name);
           }
 
           case 'bracket': {
-            return Access.bracket(text,
-              /** @type {*} */ (strip(node.key)));
+            return Access.bracket(/** @type {*} */ (strip(node.key)));
           }
 
           case 'call': {
-            return Access.call(text, /** @type {*} */ (stripAll(node.args)));
+            return Access.call(/** @type {*} */ (stripAll(node.args)));
           }
 
           default: {
-            return Access.method(text, node.name,
+            return Access.method(node.name,
               /** @type {*} */ (stripAll(node.args)));
           }
         }
@@ -100,7 +99,7 @@ export class FlanAst {
       }
 
       case 'declaration': {
-        return Declaration.of(node.name, node.text,
+        return Declaration.of(node.name,
           /** @type {Expression} */ (strip(node.expression)));
       }
 
@@ -115,7 +114,7 @@ export class FlanAst {
       }
 
       case 'part': {
-        return Part.of(node.position, node.text,
+        return Part.of(node.position,
           /** @type {Expression} */ (strip(node.expression)));
       }
 
@@ -124,7 +123,7 @@ export class FlanAst {
       }
 
       case 'spread': {
-        return Spread.of(node.position, node.text,
+        return Spread.of(node.position,
           /** @type {Expression} */ (strip(node.expression)));
       }
 
@@ -138,8 +137,7 @@ export class FlanAst {
 
       case 'voidWrangler': {
         return VoidWrangler.of(
-          /** @type {Array<Expression>} */ (stripAll(node.operands)),
-          node.texts);
+          /** @type {Array<Expression>} */ (stripAll(node.operands)));
       }
 
       default: {

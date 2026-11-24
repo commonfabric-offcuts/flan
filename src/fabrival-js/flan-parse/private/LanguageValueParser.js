@@ -201,18 +201,11 @@ export class LanguageValueParser extends BaseValueParser {
       primary = node.expression;
     }
 
-    const mark       = this._prot_mark();
     const expression = this._impl_parseEntryExpression(
       LanguageValueParser.#closerAt(position), primary, start);
-    const rest       = mark.textSince();
 
-    // The value's own text is kept for locating errors, from which we take
-    // it: we have no mark from the value's start, since an ordinary literal
-    // value is read without one.
-    const text = stream.retainedTextFrom(start) ?? `…${rest}`;
-
-    return new NodeBox(Part.of(position, text.trimEnd(), expression,
-      this._prot_spanOf(start)));
+    return new NodeBox(
+      Part.of(position, expression, this._prot_spanOf(start)));
   }
 
   /**
@@ -254,25 +247,24 @@ export class LanguageValueParser extends BaseValueParser {
       // expression grammar's `primary`, it would nest one more expression in
       // the call stack for each such level of a program, and cost a look at
       // the token after the `)` besides.
-      const mark       = this._prot_mark();
-      const start      = mark.position - 1;
+      // The part's text starts at its `(`, which was just read.
+      const start      = this._prot_stream.position - 1;
       const expression = this._impl_parseExpression();
 
       this._prot_expectPunctuation(')');
 
-      return new NodeBox(Part.of(position, `(${mark.textSince()}`,
-        expression, this._prot_spanOf(start)));
+      return new NodeBox(
+        Part.of(position, expression, this._prot_spanOf(start)));
     }
 
     this._prot_stream.resetToken();
 
-    const mark       = this._prot_mark();
-    const start      = mark.position;
+    const start      = this._prot_stream.position;
     const expression =
       this._impl_parseEntryExpression(LanguageValueParser.#closerAt(position));
 
-    return new NodeBox(Part.of(position, mark.textSince().trimEnd(),
-      expression, this._prot_spanOf(start)));
+    return new NodeBox(
+      Part.of(position, expression, this._prot_spanOf(start)));
   }
 
   /**
@@ -306,23 +298,23 @@ export class LanguageValueParser extends BaseValueParser {
    *   box.
    */
   _impl_parseParenthesizedPayload() {
-    const mark       = this._prot_mark();
+    // The payload's `(` was just read.
+    const start      = this._prot_stream.position - 1;
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
-    this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
+    this.#statementTokenizer?.resumeAtLineBreaks(start);
 
     const primary = expression.primary;
 
     if ((expression.accessCount === 0) && (primary.kind === 'literal')) {
       // The base class takes the literal's value, and builds an instance
       // that is a value, if the tag is one too.
-      mark.release();
       return primary.value;
     }
 
-    return new NodeBox(Part.of('instancePayload', `(${mark.textSince()}`,
-      expression, this._prot_spanOf(mark.position - 1)));
+    return new NodeBox(
+      Part.of('instancePayload', expression, this._prot_spanOf(start)));
   }
 
   /**
@@ -335,14 +327,14 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {NodeBox} The part, in a box.
    */
   _impl_parsePart(position) {
-    const mark       = this._prot_mark();
+    // The part's `(` was just read.
+    const start      = this._prot_stream.position - 1;
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
-    this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
+    this.#statementTokenizer?.resumeAtLineBreaks(start);
 
-    return new NodeBox(Part.of(position, `(${mark.textSince()}`,
-      expression, this._prot_spanOf(mark.position - 1)));
+    return new NodeBox(Part.of(position, expression, this._prot_spanOf(start)));
   }
 
   /**
@@ -360,12 +352,12 @@ export class LanguageValueParser extends BaseValueParser {
       return null;
     }
 
-    const mark       = this._prot_mark();
+    // The spread's `...` was just read.
+    const start      = this._prot_stream.position - 3;
     const expression =
       this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
 
-    return new NodeBox(Spread.of(type, `...${mark.textSince()}`.trimEnd(),
-      expression, this._prot_spanOf(mark.position - 3)));
+    return new NodeBox(Spread.of(type, expression, this._prot_spanOf(start)));
   }
 
   /**

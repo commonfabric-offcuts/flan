@@ -7,6 +7,11 @@ import { SpreadExec } from '#p/SpreadExec';
 
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /**
+ * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * node's span (see the manual's page on Flan AST types).
+ */
+
+/**
  * @typedef {import('#p/ConstructionExec').ConstructionExec} ConstructionExec
  */
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
@@ -32,8 +37,8 @@ export class AccessExec {
   /** @type {string} The form, one of `Access.FORMS`. */
   #form;
 
-  /** @type {string} The source text, whitespace trimmed. */
-  #text;
+  /** @type {?FlanSpan} The access's span, or `null` if it has none. */
+  #span;
 
   /** @type {?string} For a getter call and a method call, the name. */
   #name;
@@ -79,7 +84,7 @@ export class AccessExec {
     const methodName = access.methodName;
 
     this.#form          = form;
-    this.#text          = access.text;
+    this.#span          = access.span;
     this.#name          = isNamed ? access.name : null;
     this.#methodName    = methodName;
     this.#member        = `${AccessExec.#MEMBER_PREFIX}${methodName}`;
@@ -98,16 +103,19 @@ export class AccessExec {
   //
 
   /**
-   * @returns {string} What this is, in the words an error message's context
-   * uses: `getter call`, `bracket form`, `call`, or `method call`.
+   * @returns {string} What this is, in the words an error message uses:
+   * `getter call`, `bracket form`, `call`, or `method call`.
    */
   get formName() {
     return AccessExec.#FORM_NAMES[this.#form];
   }
 
-  /** @returns {string} The source text, whitespace trimmed. */
-  get text() {
-    return this.#text;
+  /**
+   * @returns {?FlanSpan} The access's span, which an error in applying it
+   * carries, or `null` if it has none.
+   */
+  get span() {
+    return this.#span;
   }
 
   /**

@@ -3,27 +3,32 @@ import { FabrivalRuntimeError } from '@this/error';
 import { FreeVariables, Variable } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
  *
  * @param {string|Iterator<string>} text The text, or an iterator of chunks
  *   delivering it.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
- *   expression.
+ *   expression, as `withSpanText()` wraps it.
  */
-const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Parses the text of a statement list and prepares it for evaluation.
+ * Parses the text of a statement list, from a source named `test`, and
+ * prepares it for evaluation; a runtime error from it says, in its message,
+ * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
- *   program.
+ *   program, as `withSpanText()` wraps it.
  */
-const prepareProgram = (text) =>
-  FlanRuntime.prepareProgram(FlanParser.parseProgram(text));
+const prepareProgram = (text) => withSpanText(text,
+  FlanRuntime.prepareProgram(FlanParser.parseProgram(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -102,11 +107,11 @@ describe('the comparison operators', () => {
 
     expect(() => prepare('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
-      .toThrow('In call `:==: [2, 3].length`: Function `iota` takes 0 '
+      .toThrow('`:==: [2, 3].length`: Function `iota` takes 0 '
         + 'arguments; got 2.');
     expect(() => prepare('1 :==: 2')
       .evaluate(env.with('op :==:', new FabricInt(5n))))
-      .toThrow('In call `:==: 2`: Cannot call a value of type `int`.');
+      .toThrow('`:==: 2`: Cannot call a value of type `int`.');
   });
 
   test('bind looser than what follows an expression', () => {
@@ -199,11 +204,11 @@ describe('the comparison operators', () => {
 
   test.each`
     source                     | message
-    ${'1 :==: iota().name'}    | ${'In call `:==: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name :!=: 1'}    | ${'In call `:!=: 1`: Cannot use an expression which produces no value as a call argument.'}
-    ${'1 :==: [1][5]'}         | ${'In call `:==: [1][5]`: In call argument `[1][5]`: In bracket form `[5]`: Index 5 out of range (length 1).'}
-    ${'[1][5] :==: 1'}         | ${'In call `:==: 1`: In bracket form `[5]`: Index 5 out of range (length 1).'}
-    ${'1 :==: (y)'}            | ${'In call `:==: (y)`: In call argument `(y)`: Unbound variable: `y`.'}
+    ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'1 :==: [1][5]'}         | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'[1][5] :==: 1'}         | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'1 :==: (y)'}            | ${'`y`: Unbound variable: `y`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -282,7 +287,7 @@ describe('the ordering operators', () => {
         .toBe(true);
       expect(() => prepare(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
-        .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
+        .toThrow(`\`${operator} 2\`: Cannot call a value of type `
           + '`int`.');
     });
 
@@ -336,9 +341,9 @@ describe('the ordering operators', () => {
 
   test.each`
     source                     | message
-    ${'1 :<: iota().name'}     | ${'In call `:<: iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name :<=>: 1'}   | ${'In call `:<=>: 1`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[1][5] :>: 1'}          | ${'In call `:>: 1`: In bracket form `[5]`: Index 5 out of range (length 1).'}
+    ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'[1][5] :>: 1'}          | ${'`[5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -400,7 +405,7 @@ describe('the intra-type equality operators', () => {
       .toBe(true);
     expect(() => prepare(`1 ${operator} 2`)
       .evaluate(env.with(name, new FabricInt(5n))))
-      .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
+      .toThrow(`\`${operator} 2\`: Cannot call a value of type `
         + '`int`.');
   });
 
@@ -467,14 +472,14 @@ describe('the intra-type equality operators', () => {
 
   test.each`
     source                             | message
-    ${'1 == 1.'}                       | ${'In call `== 1.`: Cannot compare values of different types: `int`, `float`.'}
-    ${'1. != 1'}                       | ${'In call `!= 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] == [1, 2]'}                 | ${'In call `== [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'{ a: 1 } != { b: 1 }'}          | ${'In call `!= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
-    ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'In call `== #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'1 == iota().name'}              | ${'In call `== iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name != 1'}              | ${'In call `!= 1`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[1][5] == 1'}                   | ${'In call `== 1`: In bracket form `[5]`: Index 5 out of range (length 1).'}
+    ${'1 == 1.'}                       | ${'`== 1.`: Cannot compare values of different types: `int`, `float`.'}
+    ${'1. != 1'}                       | ${'`!= 1`: Cannot compare values of different types: `float`, `int`.'}
+    ${'[1] == [1, 2]'}                 | ${'`== [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
+    ${'{ a: 1 } != { b: 1 }'}          | ${'`!= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
+    ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'`== #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'[1][5] == 1'}                   | ${'`[5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -547,7 +552,7 @@ describe('the intra-type ordering operators', () => {
     expect(() => run('[nan <=> 1.]')).toThrow(
       'Cannot use an expression which produces no value as an array element.');
     expect(() => run('(nan <=> 1.) == @"<"')).toThrow(
-      'In call `== @"<"`: Cannot use an expression which produces no value '
+      '`(nan <=> 1.)`: Cannot use an expression which produces no value '
       + 'as a call argument.');
   });
 
@@ -571,7 +576,7 @@ describe('the intra-type ordering operators', () => {
         .toBe(true);
       expect(() => prepare(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
-        .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
+        .toThrow(`\`${operator} 2\`: Cannot call a value of type `
           + '`int`.');
     });
 
@@ -626,16 +631,16 @@ describe('the intra-type ordering operators', () => {
 
   test.each`
     source                             | message
-    ${'1 < 1.'}                        | ${'In call `< 1.`: Cannot compare values of different types: `int`, `float`.'}
-    ${'1. <=> 1'}                      | ${'In call `<=> 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] <= [1, 2]'}                 | ${'In call `<= [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'[1, "x"] > [2, 5]'}             | ${'In call `> [2, 5]`: Cannot compare values of different types: `string`, `int`.'}
-    ${'{ a: 1 } >= { b: 1 }'}          | ${'In call `>= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
-    ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'In call `< #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'stdout < iota'}                 | ${'In call `< iota`: Cannot compare objects of different classes: `stream`, `function`.'}
-    ${'1 < iota().name'}               | ${'In call `< iota().name`: In call argument `iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name <=> 1'}             | ${'In call `<=> 1`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[1][5] > 1'}                    | ${'In call `> 1`: In bracket form `[5]`: Index 5 out of range (length 1).'}
+    ${'1 < 1.'}                        | ${'`< 1.`: Cannot compare values of different types: `int`, `float`.'}
+    ${'1. <=> 1'}                      | ${'`<=> 1`: Cannot compare values of different types: `float`, `int`.'}
+    ${'[1] <= [1, 2]'}                 | ${'`<= [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
+    ${'[1, "x"] > [2, 5]'}             | ${'`> [2, 5]`: Cannot compare values of different types: `string`, `int`.'}
+    ${'{ a: 1 } >= { b: 1 }'}          | ${'`>= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
+    ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`< #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'stdout < iota'}                 | ${'`< iota`: Cannot compare objects of different classes: `stream`, `function`.'}
+    ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'[1][5] > 1'}                    | ${'`[5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);

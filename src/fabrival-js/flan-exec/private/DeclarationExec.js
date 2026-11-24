@@ -4,6 +4,10 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('@this/flan-ast').Declaration} Declaration */
 /** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
+/**
+ * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * node's span (see the manual's page on Flan AST types).
+ */
 
 /**
  * The executable form of a `Declaration`: what evaluating a `const`
@@ -17,8 +21,8 @@ export class DeclarationExec {
   /** @type {string} The name, which may be any string. */
   #name;
 
-  /** @type {string} The source text of the expression. */
-  #text;
+  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  #span;
 
   /** @type {ExpressionExec} The expression. */
   #expression;
@@ -32,7 +36,7 @@ export class DeclarationExec {
    */
   constructor(declaration, expression) {
     this.#name       = declaration.name;
-    this.#text       = declaration.text;
+    this.#span       = declaration.span;
     this.#expression = expression;
     Object.freeze(this);
   }
@@ -48,8 +52,9 @@ export class DeclarationExec {
 
   /**
    * Evaluates the expression in the given environment, for the value the name
-   * is to be bound to. Wraps a runtime error, from the expression or from its
-   * producing no value, in one that names the declaration's value.
+   * is to be bound to. A runtime error from the expression or from its
+   * producing no value carries the declaration's span, if it does not have
+   * one already.
    *
    * @param {Environment} env The environment.
    * @returns {BaseFabricValue} The value.
@@ -66,23 +71,13 @@ export class DeclarationExec {
 
       return value;
     } catch (e) {
-      if (e instanceof FabrivalRuntimeError) {
-        throw FabrivalRuntimeError.inPart(
-          DeclarationExec.VALUE_NAME, this.#text, e);
-      }
-      throw e;
+      throw FabrivalRuntimeError.withSpan(e, this.#span);
     }
   }
 
   //
   // Static members
   //
-
-  /**
-   * @type {string} What a declaration's value is called in an error which
-   * names one.
-   */
-  static VALUE_NAME = '`const` value';
 
   /**
    * @type {string} What a declaration's value is for, with its article, in

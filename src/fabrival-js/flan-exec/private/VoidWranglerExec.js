@@ -16,33 +16,20 @@ export class VoidWranglerExec {
   #operands;
 
   /**
-   * @type {ReadonlyArray<string>} The source text of each alternative: of
-   * each of {@link #operands} but the first, in order.
-   */
-  #texts;
-
-  /**
    * Constructs an instance.
    *
-   * @param {VoidWrangler} wrangler The `void` wrangler.
    * @param {Array<ExpressionExec>} operands The wrangler's expressions,
    *   translated.
    */
-  constructor(wrangler, operands) {
+  constructor(operands) {
     this.#operands = Object.freeze([...operands]);
-    this.#texts    = wrangler.texts;
     Object.freeze(this);
   }
 
-  //
-  // Instance members
-  //
-
   /**
    * Evaluates the expressions in the given environment, left to right, up to
-   * the first which produces a value, which is the result. An error in the
-   * first expression is that expression's own; one in an alternative is
-   * wrapped in an error that names the alternative.
+   * the first which produces a value, which is the result. An error in any
+   * of them is that expression's own.
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if no expression
@@ -55,29 +42,11 @@ export class VoidWranglerExec {
     let   result   = operands[0].evaluateElseNull(env);
 
     for (let i = 1; (result === null) && (i < operands.length); i++) {
-      try {
-        result = operands[i].evaluateElseNull(env);
-      } catch (e) {
-        if (e instanceof FabrivalRuntimeError) {
-          throw FabrivalRuntimeError.inPart(
-            VoidWranglerExec.ALTERNATIVE_NAME, this.#texts[i - 1], e);
-        }
-        throw e;
-      }
+      result = operands[i].evaluateElseNull(env);
     }
 
     return result;
   }
-
-  //
-  // Static members
-  //
-
-  /**
-   * @type {string} What an alternative is called in an error which names
-   * one.
-   */
-  static ALTERNATIVE_NAME = '`??` alternative';
 
   static {
     Object.freeze(this);

@@ -15,6 +15,10 @@ import { SpreadExec } from '#p/SpreadExec';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
+ * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * node's span (see the manual's page on Flan AST types).
+ */
+/**
  * @typedef {LiteralExec|PartExec|ConstructionExec} ValueExec
  * Something among a construction's parts which evaluates to a value.
  */
@@ -40,6 +44,9 @@ export class ConstructionExec {
   /** @type {ReadonlyArray<*>} The parts, translated; frozen. */
   #parts;
 
+  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  #span;
+
   /**
    * Constructs an instance.
    *
@@ -50,6 +57,7 @@ export class ConstructionExec {
   constructor(construction, parts) {
     this.#type  = construction.type;
     this.#parts = Object.freeze([...parts]);
+    this.#span  = construction.span;
     Object.freeze(this);
   }
 
@@ -59,7 +67,8 @@ export class ConstructionExec {
 
   /**
    * Evaluates this construction in the given environment: its parts, left
-   * to right, each once, then the value they make.
+   * to right, each once, then the value they make. A runtime error carries
+   * the construction's span, if it does not have one already.
    *
    * @param {Environment} env The environment.
    * @returns {BaseFabricValue} The value.
@@ -68,78 +77,82 @@ export class ConstructionExec {
    *   array would be longer than `FabricArray.MAX_LENGTH`.
    */
   evaluate(env) {
-    const parts = this.#parts;
+    try {
+      const parts = this.#parts;
 
-    switch (this.#type) {
-      case 'array': {
-        const builder = new FabricArray.Builder();
+      switch (this.#type) {
+        case 'array': {
+          const builder = new FabricArray.Builder();
 
-        for (const item of parts) {
-          if (typeof item === 'number') {
-            ConstructionExec.#checkRoomFor(item, builder);
-            builder.addHoles(item);
-          } else if ((item instanceof PartExec)
-              && (item.position === 'holeCount')) {
-            const count =
-              /** @type {FabricInt} */ (item.evaluate(env));
+          for (const item of parts) {
+            if (typeof item === 'number') {
+              ConstructionExec.#checkRoomFor(item, builder);
+              builder.addHoles(item);
+            } else if ((item instanceof PartExec)
+                && (item.position === 'holeCount')) {
+              const count =
+                /** @type {FabricInt} */ (item.evaluate(env));
 
-            ConstructionExec.#checkRoomFor(count.value, builder);
-            builder.addHoles(Number(count.value));
-          } else if (item instanceof SpreadExec) {
-            const array =
-              /** @type {FabricArray} */ (item.evaluate(env));
+              ConstructionExec.#checkRoomFor(count.value, builder);
+              builder.addHoles(Number(count.value));
+            } else if (item instanceof SpreadExec) {
+              const array =
+                /** @type {FabricArray} */ (item.evaluate(env));
 
-            ConstructionExec.#checkRoomFor(array.length, builder);
-            builder.addArray(array);
-          } else {
-            ConstructionExec.#checkRoomFor(1, builder);
-            builder.addElement(/** @type {ValueExec} */ (item).evaluate(env));
-          }
-        }
-
-        return builder.build();
-      }
-
-      case 'record': {
-        /** @type {Map<string, BaseFabricValue>} */
-        const properties = new Map();
-
-        for (const entry of parts) {
-          if (entry instanceof SpreadExec) {
-            const record =
-              /** @type {FabricRecord} */ (entry.evaluate(env));
-
-            for (const [key, value] of record.entries()) {
-              properties.set(key, value);
+              ConstructionExec.#checkRoomFor(array.length, builder);
+              builder.addArray(array);
+            } else {
+              ConstructionExec.#checkRoomFor(1, builder);
+              builder.addElement(/** @type {ValueExec} */ (item).evaluate(env));
             }
-            continue;
           }
 
-          const [key, value] = entry;
-          const keyString = (key instanceof PartExec)
-            ? /** @type {FabricString} */ (key.evaluate(env)).value
-            : key;
-
-          if (value === null) {
-            properties.delete(keyString);
-          } else {
-            properties.set(keyString,
-              /** @type {ValueExec} */ (value).evaluate(env));
-          }
+          return builder.build();
         }
 
-        return new FabricRecord([...properties]);
+        case 'record': {
+          /** @type {Map<string, BaseFabricValue>} */
+          const properties = new Map();
+
+          for (const entry of parts) {
+            if (entry instanceof SpreadExec) {
+              const record =
+                /** @type {FabricRecord} */ (entry.evaluate(env));
+
+              for (const [key, value] of record.entries()) {
+                properties.set(key, value);
+              }
+              continue;
+            }
+
+            const [key, value] = entry;
+            const keyString = (key instanceof PartExec)
+              ? /** @type {FabricString} */ (key.evaluate(env)).value
+              : key;
+
+            if (value === null) {
+              properties.delete(keyString);
+            } else {
+              properties.set(keyString,
+                /** @type {ValueExec} */ (value).evaluate(env));
+            }
+          }
+
+          return new FabricRecord([...properties]);
+        }
+
+        case 'instance': {
+          const tag     = /** @type {ValueExec} */ (parts[0]).evaluate(env);
+          const payload = /** @type {ValueExec} */ (parts[1]).evaluate(env);
+
+          return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
+        }
       }
 
-      case 'instance': {
-        const tag     = /** @type {ValueExec} */ (parts[0]).evaluate(env);
-        const payload = /** @type {ValueExec} */ (parts[1]).evaluate(env);
-
-        return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
-      }
+      throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
+    } catch (e) {
+      throw FabrivalRuntimeError.withSpan(e, this.#span);
     }
-
-    throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
   }
 
   /**

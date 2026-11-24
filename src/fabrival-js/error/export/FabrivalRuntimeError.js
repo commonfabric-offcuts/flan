@@ -6,12 +6,68 @@ import { FabrivalError } from '#x/FabrivalError';
  */
 
 /**
+ * @typedef {{ path: string, start: number, length: number }} ErrorSpan Where
+ * in a Flan program's source the problem arose: the source's path, and the
+ * text's start and length in code points, as the span of a Flan AST node
+ * gives them (see the manual's page on Flan AST types).
+ */
+
+/**
  * Error reported when an expression cannot be evaluated against a value: a
  * key or index that does not exist, or a getter the value does not have.
- * Construct instances with the static factories, one per situation.
+ * Construct instances with the static factories, one per situation. An
+ * instance may carry the span of the part of the program being evaluated
+ * when the problem arose ({@link #span}); the message then begins with the
+ * span's path and start, `<path>@<start>: `, and {@link #catalogMessage} is
+ * the message without it. A host with the program's source can say where the
+ * span starts by line and column instead (see the manual's errors page).
  */
 export class FabrivalRuntimeError extends FabrivalError {
-  // @defaultConstructor
+  /** @type {string} The message, without the span's location. */
+  #catalogMessage;
+
+  /** @type {?ErrorSpan} The span, or `null` if there is none. */
+  #span;
+
+  /**
+   * Constructs an instance. Use the static factories rather than calling
+   * this directly.
+   *
+   * @param {string} message The message, without any location.
+   * @param {{ cause?: *, span?: ?ErrorSpan }} [options] Options: the error's
+   *   `cause`, if any, and its `span`, or `null` (the default) for none.
+   */
+  constructor(message, options = {}) {
+    const { span = null, ...rest } = options;
+    const location = (span === null)
+      ? null
+      : FabrivalRuntimeError.#locationOf(span);
+
+    super((location === null) ? message : `${location}: ${message}`, rest);
+
+    this.#catalogMessage = message;
+    this.#span           = (span === null) ? null : Object.freeze({ ...span });
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {string} The message, without the span's location: the text
+   * the manual's catalog gives.
+   */
+  get catalogMessage() {
+    return this.#catalogMessage;
+  }
+
+  /**
+   * @returns {?ErrorSpan} The span of the part of the program being
+   * evaluated when the problem arose, or `null` if there is none.
+   */
+  get span() {
+    return this.#span;
+  }
 
   //
   // Static members
@@ -49,37 +105,6 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static indexOutOfRange(index, length) {
     return new FabrivalRuntimeError(`Index ${index} out of range (length ${length}).`);
-  }
-
-  /**
-   * A runtime error which occurred while applying a getter call, a method
-   * call, a bracket form, or a call of an expression, wrapped to say which.
-   *
-   * @param {string} kindName What it is, in words: `getter call`, `method
-   *   call`, `bracket form`, or `call`.
-   * @param {string} text Its source text.
-   * @param {FabrivalRuntimeError} cause The underlying error.
-   * @returns {FabrivalRuntimeError} The error, with `cause` set.
-   */
-  static inAccess(kindName, text, cause) {
-    return new FabrivalRuntimeError(
-      `In ${kindName} \`${text}\`: ${cause.message}`, { cause });
-  }
-
-  /**
-   * A runtime error which occurred while evaluating one part of a
-   * construction (an expression inside a compound literal) or one argument
-   * or key, wrapped to say which.
-   *
-   * @param {string} partName What the part is, in words, such as `array
-   *   element`, `record key`, or `method argument`.
-   * @param {string} partText Source text of the part, parentheses included.
-   * @param {FabrivalRuntimeError} cause The underlying error.
-   * @returns {FabrivalRuntimeError} The error, with `cause` set.
-   */
-  static inPart(partName, partText, cause) {
-    return new FabrivalRuntimeError(
-      `In ${partName} \`${partText}\`: ${cause.message}`, { cause });
   }
 
   /**
@@ -804,6 +829,45 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static unsupportedMethod(name, typeName) {
     return new FabrivalRuntimeError(`Cannot call \`.${name}()\` on a value of type \`${typeName}\`.`);
+  }
+
+  /**
+   * Gets an error with the given span: the error itself if it has a span
+   * already (the span of where it arose, which no outer part replaces) or if
+   * there is no span to give it, or if it is not a runtime error; and
+   * otherwise a new one with the same message, the span, and the error as
+   * its `cause`.
+   *
+   * @param {*} error The error.
+   * @param {?ErrorSpan} span The span, or `null` for none.
+   * @returns {*} The error to throw.
+   */
+  static withSpan(error, span) {
+    if ((span === null) || !(error instanceof FabrivalRuntimeError)
+        || (error.span !== null)) {
+      return error;
+    }
+
+    return new FabrivalRuntimeError(error.catalogMessage,
+      { cause: error, span });
+  }
+
+  /**
+   * Gets the location a message begins with, for a span: `<path>@<start>`,
+   * or as much of that as the span has, or `null` if it has neither.
+   *
+   * @param {ErrorSpan} span The span.
+   * @returns {?string} The location, or `null` for none.
+   */
+  static #locationOf(span) {
+    const path  = span.path ?? null;
+    const start = span.start ?? null;
+
+    if (start === null) {
+      return path;
+    }
+
+    return `${path ?? ''}@${start}`;
   }
 
   /**

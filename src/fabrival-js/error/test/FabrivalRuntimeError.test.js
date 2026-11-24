@@ -4,14 +4,15 @@ import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `p`, and prepares it
+ * for evaluation.
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
  *   expression.
  */
 const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'p'));
 
 describe('FabrivalRuntimeError', () => {
   test('factories make instances of the class', () => {
@@ -22,20 +23,38 @@ describe('FabrivalRuntimeError', () => {
     expect(error.message).toBe('Index 5 out of range (length 2).');
   });
 
-  test('`inAccess()` prefixes what was applied and keeps the cause', () => {
+  test('`withSpan()` gives a span to an error which has none', () => {
+    const span  = { path: 'p', start: 3, length: 4 };
     const cause = FabrivalRuntimeError.unsupportedGetter('length', 'int');
-    const error = FabrivalRuntimeError.inAccess('getter call', '.length', cause);
+    const error = FabrivalRuntimeError.withSpan(cause, span);
 
-    expect(error.message).toBe('In getter call `.length`: Cannot get `.length` of a value of type `int`.');
+    expect(error.message).toBe('p@3: Cannot get `.length` of a value of type `int`.');
+    expect(error.catalogMessage).toBe(cause.message);
+    expect(error.span).toStrictEqual(span);
     expect(error.cause).toBe(cause);
   });
 
-  test('`inPart()` prefixes the part and keeps the cause', () => {
-    const cause = FabrivalRuntimeError.holeCountNotPositive();
-    const error = FabrivalRuntimeError.inPart('hole count', '(0)', cause);
+  test('`withSpan()` keeps an error which has a span, or gets none', () => {
+    const span  = { path: 'p', start: 3, length: 4 };
+    const inner = FabrivalRuntimeError.withSpan(
+      FabrivalRuntimeError.holeCountNotPositive(), span);
+    const plain = FabrivalRuntimeError.holeCountNotPositive();
 
-    expect(error.message).toBe('In hole count `(0)`: Hole count must be a positive integer.');
-    expect(error.cause).toBe(cause);
+    expect(FabrivalRuntimeError.withSpan(inner, { path: 'p', start: 0, length: 9 }))
+      .toBe(inner);
+    expect(FabrivalRuntimeError.withSpan(plain, null)).toBe(plain);
+    expect(plain.span).toBe(null);
+    expect(plain.catalogMessage).toBe(plain.message);
+  });
+
+  test('a message gives as much of a span\'s location as there is', () => {
+    const cause = FabrivalRuntimeError.holeCountNotPositive();
+    const span  = (/** @type {*} */ s) => s;
+
+    expect(FabrivalRuntimeError.withSpan(cause, span({ start: 3 })).message)
+      .toBe(`@3: ${cause.message}`);
+    expect(FabrivalRuntimeError.withSpan(cause, span({ path: 'p' })).message)
+      .toBe(`p: ${cause.message}`);
   });
 
   test('`partWrongType()` names the part, capitalized', () => {
@@ -43,7 +62,7 @@ describe('FabrivalRuntimeError', () => {
       .toBe('Record key must be a value of type `string`; got `int`.');
   });
 
-  test('the runtime wraps the underlying error', () => {
+  test('the runtime gives the error the span of where it arose', () => {
     let caught = null;
 
     try {
@@ -55,6 +74,6 @@ describe('FabrivalRuntimeError', () => {
 
     expect(caught).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
-    expect(caught.cause.message).toBe('Cannot index a value of type `int`.');
+    expect(caught.message).toBe('p@5: Cannot index a value of type `int`.');
   });
 });

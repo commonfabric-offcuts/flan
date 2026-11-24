@@ -9,7 +9,6 @@ import { IdentifierUtil } from '@this/util';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 
-/** @typedef {import('@this/lexer').Mark} Mark */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
 
@@ -228,22 +227,18 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_endAtLineBreaks();
     this._prot_expectPunctuation('=');
 
-    // We skip to the expression's first token, so that the text we keep
-    // for errors begins there, stopping at a line break as the tokenizer
-    // does before a token (see `#parseOperatorChain()`).
+    // We skip to the expression's first token, stopping at a line break as
+    // the tokenizer does before a token (see `#parseOperatorChain()`).
     this._prot_endAtLineBreaks();
     this._prot_tokenizer.atEnd();
 
-    const mark = this._prot_mark();
-
     const parsed = this.parseExpression(true);
-    const text   = mark.textSince().trimEnd();
 
     // The name is in scope from the statement after this one, so we note
     // it only now.
     this.#declared.add(name);
 
-    return Declaration.of(name, text, this.expressionOf(parsed),
+    return Declaration.of(name, this.expressionOf(parsed),
       this.#spanOf(keyword.position));
   }
 
@@ -300,11 +295,9 @@ export class LanguageParser extends LanguageValueParser {
         };
       }
 
-      const mark  = this._prot_mark();
       const token = this._prot_next();
 
       if (token.kind === 'end') {
-        mark.release();
         if (closer !== null) {
           throw this._prot_mismatch(token,
             LanguageParser.#expressionEnds(closer, commaEnds));
@@ -315,24 +308,20 @@ export class LanguageParser extends LanguageValueParser {
         };
       } else if (token.isPunctuation('[')) {
         const key = this.#parseKey();
-        accesses.push(Access.bracket(mark.textSince().trim(), key,
-          this.#spanOf(mark.position)));
+        accesses.push(Access.bracket(key, this.#spanOf(token.position)));
       } else if (token.isPunctuation('.')) {
         const name = this.#parseName();
         if (this._prot_consumePunctuation('(') !== null) {
           const args = this.#parseArguments('methodArgument');
-          accesses.push(Access.method(mark.textSince().trim(), name, args,
-            this.#spanOf(mark.position)));
+          accesses.push(
+            Access.method(name, args, this.#spanOf(token.position)));
         } else {
-          accesses.push(Access.getter(mark.textSince().trim(), name,
-            this.#spanOf(mark.position)));
+          accesses.push(Access.getter(name, this.#spanOf(token.position)));
         }
       } else if (token.isPunctuation('(')) {
         const args = this.#parseArguments('callArgument');
-        accesses.push(Access.call(mark.textSince().trim(), args,
-          this.#spanOf(mark.position)));
+        accesses.push(Access.call(args, this.#spanOf(token.position)));
       } else if (LanguageParser.#isBinaryOperator(token)) {
-        mark.release();
         this._prot_stream.resetToken();
 
         return {
@@ -383,7 +372,6 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const operands = [this.expressionOf(first)];
-    const texts    = [];
     let   end      = first.end;
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
@@ -400,19 +388,18 @@ export class LanguageParser extends LanguageValueParser {
           prefixOp, operator, token.location);
       }
 
-      const mark = this.#markOperand(inList);
+      this.#skipToOperand(inList);
 
       operand = this.#parseOperand(inList, closer, commaEnds, null, null);
 
       operands.push(this.expressionOf(operand));
-      texts.push(mark.textSince().trimEnd());
       end = operand.end;
     }
 
     const { start } = first;
 
     return {
-      primary:  VoidWrangler.of(operands, texts, this.#spanOf(start, end)),
+      primary:  VoidWrangler.of(operands, this.#spanOf(start, end)),
       accesses: [],
       start,
       end
@@ -450,9 +437,9 @@ export class LanguageParser extends LanguageValueParser {
     // The operator.
     const opToken = this._prot_next();
 
-    const mark   = this.#markOperand(inList);
+    this.#skipToOperand(inList);
+
     const second = this.#parseOperand(inList, closer, commaEnds, null, null);
-    const text   = mark.textSince().trimEnd();
 
     if (second.operator !== null) {
       const { location } = this._prot_next();
@@ -466,38 +453,33 @@ export class LanguageParser extends LanguageValueParser {
     const functionName =
       /** @type {string} */ (LanguageParser.#functionOf(operator));
     const args         = [
-      this.#operandArgument(first, null),
-      this.#operandArgument(second, text)
+      this.#operandArgument(first),
+      this.#operandArgument(second)
     ];
     const opStart      = opToken.position;
 
     return {
       primary:  Variable.of(functionName,
         this.#spanOf(opStart, opStart + opToken.text.length)),
-      accesses: [Access.call(`${operator} ${text}`, args,
-        this.#spanOf(opStart, second.end))],
+      accesses: [Access.call(args, this.#spanOf(opStart, second.end))],
       start:    first.start,
       end:      second.end
     };
   }
 
   /**
-   * Skips to the first token of an operand which follows a binary operator
-   * and takes a mark there, so that the text read back from the mark begins
-   * with the operand. We skip as the tokenizer does before a token (its
-   * `atEnd()` does just that), which in a list stops at a line break, where
-   * the text ends and the expression is incomplete.
+   * Skips to the first token of an operand which follows a binary operator,
+   * as the tokenizer does before a token (its `atEnd()` does just that),
+   * which in a list stops at a line break, where the text ends and the
+   * expression is incomplete.
    *
    * @param {boolean} inList Whether the expression is one of a list.
-   * @returns {Mark} The mark.
    */
-  #markOperand(inList) {
+  #skipToOperand(inList) {
     if (inList) {
       this._prot_endAtLineBreaks();
     }
     this._prot_tokenizer.atEnd();
-
-    return this._prot_mark();
   }
 
   /**
@@ -550,9 +532,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Expression} The method call on the operand.
    */
   #parsePrefixRest(operator, inList, closer, commaEnds) {
-    const mark    = this._prot_mark();
     const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
-    const text    = `${operator.text}${mark.textSince()}`.trimEnd();
     const methodName =
       /** @type {string} */
       (LanguageParser.#PREFIX_OPERATORS.get(operator.text));
@@ -563,7 +543,7 @@ export class LanguageParser extends LanguageValueParser {
       : this.expressionOf(operand);
     const span     = this.#spanOf(operator.position, operand.end);
     const form     = Expression.of(receiver,
-      [Access.method(text, methodName, [], span)], span);
+      [Access.method(methodName, [], span)], span);
 
     this.#prefixForms.set(form, operator.text);
 
@@ -694,11 +674,8 @@ export class LanguageParser extends LanguageValueParser {
    *   a `,`).
    */
   #parseArgumentInto(args, closer, commaEnds, position) {
-    // We skip to the argument's first token, so that the text we keep for
-    // errors begins there.
     this._prot_skipWhitespace();
 
-    const mark  = this._prot_mark();
     const token = this._prot_next();
 
     if (token.isPunctuation('...')) {
@@ -709,8 +686,8 @@ export class LanguageParser extends LanguageValueParser {
 
       const parsed = this.parseExpression(false, closer, true);
 
-      args.push(Spread.of('argument', mark.textSince().trimEnd(),
-        this.expressionOf(parsed), this.#spanOf(mark.position)));
+      args.push(Spread.of('argument', this.expressionOf(parsed),
+        this.#spanOf(token.position)));
 
       // The expression ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
@@ -724,11 +701,9 @@ export class LanguageParser extends LanguageValueParser {
       const next = this._prot_next();
 
       if (next.isPunctuation(closer)) {
-        mark.release();
         args.push(primary);
         return true;
       } else if (commaEnds && next.isPunctuation(',')) {
-        mark.release();
         args.push(primary);
         return false;
       }
@@ -740,7 +715,6 @@ export class LanguageParser extends LanguageValueParser {
 
     const parsed = this.parseExpression(
       false, closer, commaEnds, primary, token.position);
-    const text   = mark.textSince().trimEnd();
 
     // A parenthesized expression with nothing after it is the argument's
     // expression as it stands.
@@ -750,8 +724,7 @@ export class LanguageParser extends LanguageValueParser {
         ? parsed.primary
         : this.expressionOf(parsed);
 
-    args.push(
-      Part.of(position, text, expression, this.#spanOf(mark.position)));
+    args.push(Part.of(position, expression, this.#spanOf(token.position)));
 
     // The expression ended at a `,` or the closing delimiter.
     return this._prot_next().isPunctuation(closer);
@@ -804,17 +777,15 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {ParsedExpression} operand The operand, as {@link #parseOperand}
    *   returned it.
-   * @param {?string} text The operand's source text, or `null` if it was not
-   *   kept.
    * @returns {Literal|Construction|Part} The argument.
    */
-  #operandArgument(operand, text) {
+  #operandArgument(operand) {
     const { primary, accesses, start, end } = operand;
     const span = this.#spanOf(start, end);
 
     if (accesses.length !== 0) {
-      return Part.of('callArgument', text,
-        Expression.of(primary, accesses, span), span);
+      return Part.of('callArgument', Expression.of(primary, accesses, span),
+        span);
     } else if ((primary.kind === 'literal')
         || (primary.kind === 'construction')) {
       return primary;
@@ -826,7 +797,7 @@ export class LanguageParser extends LanguageValueParser {
       ? primary
       : Expression.of(primary, [], span);
 
-    return Part.of('callArgument', text, expression, span);
+    return Part.of('callArgument', expression, span);
   }
 
   /**

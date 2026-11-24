@@ -54,49 +54,49 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '(1).class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `int`.
+fvi: program:1:4: Cannot get `.class` of a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '"x".class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `string`.
+fvi: program:1:4: Cannot get `.class` of a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read '[1].class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `array`.
+fvi: program:1:4: Cannot get `.class` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '(@function).class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `symbol`.
+fvi: program:1:12: Cannot get `.class` of a value of type `symbol`.
 --
 exit 1
 
 $ fvi --no-read 'iota.iota.class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `iota`.
+fvi: program:1:10: Cannot get `.class` of a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read 'iota().class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `iota`.
+fvi: program:1:7: Cannot get `.class` of a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.class.class'
 --
 stderr:
-fvi: In getter call `.class`: Cannot get `.class` of a value of type `symbol`.
+fvi: program:1:13: Cannot get `.class` of a value of type `symbol`.
 --
 exit 1
 
@@ -107,13 +107,13 @@ exit 1
 $ fvi --no-read 'iota."get class"(1)'
 --
 stderr:
-fvi: In method call `."get class"(1)`: Method `."get class"()` takes 0 arguments; got 1.
+fvi: program:1:5: Method `."get class"()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'stdout.class()'
 --
 stderr:
-fvi: In method call `.class()`: Cannot call `.class()` on `stdout`: it has no such method.
+fvi: program:1:7: Cannot call `.class()` on `stdout`: it has no such method.
 --
 exit 1

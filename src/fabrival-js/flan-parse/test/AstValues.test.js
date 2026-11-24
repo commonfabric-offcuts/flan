@@ -200,66 +200,73 @@ describe('Flan AST nodes as values', () => {
     };
 
     test.each([
-      'it.foo',
-      'it[0]; it.f(1, (it), ...it[2]); it(it.x)',
-      'const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length',
-      'it[0] ?? 5 ?? it.q',
-      '!it; - it.x; 1 == it',
-      '#ident("a b").y; [it .foo, 3]',
-      '{ (it): 1, b: (it).c }; #"tag" (it); (it).z',
-      'it.f(\n  1,\n  it.g\n)',
-      '"😀".length; "😀😀"[it]',
-      '[...it, ...[1]]; #x@1 { a: it }'
-    ])('give each node of `%s` its text', (source) => {
+      ['it.f(1, (it), ...it[2])', [
+        'program: it.f(1, (it), ...it[2])',
+        'expression: it.f(1, (it), ...it[2])', 'variable: it',
+        'access: .f(1, (it), ...it[2])', 'literal: 1', 'part: (it)',
+        'expression: it', 'variable: it', 'spread: ...it[2]',
+        'expression: it[2]', 'variable: it', 'access: [2]', 'literal: 2'
+      ]],
+      ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
+        'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
+          + 'x.length',
+        'declaration: const x = [1, (it), void * 2, { a: void, b: it.c }]',
+        'expression: [1, (it), void * 2, { a: void, b: it.c }]',
+        'construction: [1, (it), void * 2, { a: void, b: it.c }]',
+        'literal', 'part: (it)', 'expression: it', 'variable: it',
+        'construction', 'voidEntry', 'part: it.c', 'expression: it.c',
+        'variable: it', 'access: .c', 'expression: x.length', 'variable: x',
+        'access: .length'
+      ]],
+      ['it[0] ?? 5 ?? it.q', [
+        'program: it[0] ?? 5 ?? it.q', 'expression: it[0] ?? 5 ?? it.q',
+        'voidWrangler: it[0] ?? 5 ?? it.q', 'expression: it[0]',
+        'variable: it', 'access: [0]', 'literal: 0', 'expression: 5',
+        'literal: 5', 'expression: it.q', 'variable: it', 'access: .q'
+      ]],
+      ['!it; 1 ==  it', [
+        'program: !it; 1 ==  it', 'expression: !it', 'expression: !it',
+        'variable: it', 'access: !it', 'expression: 1 ==  it', 'variable: ==',
+        'access: ==  it', 'literal: 1', 'part: it', 'expression: it',
+        'variable: it'
+      ]],
+      ['it.f(\n  1,\n  it.g\n)', [
+        'program: it.f(\n  1,\n  it.g\n)', 'expression: it.f(\n  1,\n  it.g\n)',
+        'variable: it', 'access: .f(\n  1,\n  it.g\n)', 'literal: 1',
+        'part: it.g', 'expression: it.g', 'variable: it', 'access: .g'
+      ]]
+    ])('give each node of `%s` the text it is parsed from', (source, expected) => {
       const program = FlanParser.parseProgram(source, 'the/path');
+      const got     = [];
 
       walk(program, (node) => {
         const { kind, span } = node;
 
         if (span === null) {
-          // Only these are ever without one, inside a compound literal.
-          expect(['literal', 'construction', 'voidEntry']).toContain(kind);
-          return;
-        }
-
-        expect(span.path).toBe('the/path');
-
-        const covered = textOf(source, span);
-
-        expect(covered).toBe(covered.trim());
-
-        switch (kind) {
-          case 'access': {
-            // An operator's call has made-up text, of its own spacing.
-            if (!node.methodName.startsWith('op ')
-                || (node.form === 'bracket')) {
-              expect(covered).toBe(node.text);
-            }
-            break;
-          }
-
-          case 'declaration': {
-            expect(textOf(source, node.expression.span)).toBe(node.text);
-            expect(covered.startsWith('const')).toBe(true);
-            break;
-          }
-
-          case 'part':
-          case 'spread': {
-            if (node.text !== null) {
-              expect(covered).toBe(node.text);
-            }
-            break;
-          }
-
-          case 'voidWrangler': {
-            node.operands.slice(1).forEach((operand, n) => {
-              expect(textOf(source, operand.span)).toBe(node.texts[n]);
-            });
-            break;
-          }
+          got.push(kind);
+        } else {
+          expect(span.path).toBe('the/path');
+          got.push(`${kind}: ${textOf(source, span)}`);
         }
       });
+
+      expect(got).toStrictEqual(expected);
+    });
+
+    test('stand in for source text, which no node keeps', () => {
+      const program = FlanParser.parseProgram(
+        'const a = it.f(it[0], ...it); [(a)] ?? a', 'p');
+      const [decl, expr]   = /** @type {*} */ (program.statements);
+      const [method]       = decl.expression.accesses;
+      const [part, spread] = method.args;
+      const wrangler       = expr.primary;
+
+      expect('text' in decl).toBe(false);
+      expect('text' in method).toBe(false);
+      expect('text' in part).toBe(false);
+      expect('text' in spread).toBe(false);
+      expect('text' in wrangler).toBe(false);
+      expect('texts' in wrangler).toBe(false);
     });
 
     test('count code points, from the start of the source', () => {
@@ -297,8 +304,7 @@ describe('Flan AST nodes as values', () => {
       expect(bare.equals(program)).toBe(false);
       expect(bare.equals(FlanParser.parseProgram(source))).toBe(true);
       expect(fval1(bare)).not.toContain('span');
-      expect(/** @type {*} */ (bare.statements[0]).text)
-        .toBe(/** @type {*} */ (program.statements[0]).text);
+      expect(bare.statements[0].kind).toBe(program.statements[0].kind);
     });
   });
 });

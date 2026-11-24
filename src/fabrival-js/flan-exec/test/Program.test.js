@@ -7,19 +7,22 @@ import {
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 import { DeclarationExec } from '#p/DeclarationExec';
 import { Translator } from '#p/Translator';
 
 /**
- * Parses the text of a statement list and prepares it for evaluation.
+ * Parses the text of a statement list, from a source named `test`, and
+ * prepares it for evaluation; a runtime error from it says, in its message,
+ * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
- *   program.
+ *   program, as `withSpanText()` wraps it.
  */
-const prepareProgram = (text) =>
-  FlanRuntime.prepareProgram(FlanParser.parseProgram(text));
+const prepareProgram = (text) => withSpanText(text,
+  FlanRuntime.prepareProgram(FlanParser.parseProgram(text, 'test')));
 
 /**
  * Evaluates a declaration, as its program does, for the value its name is to
@@ -54,14 +57,14 @@ const run = (text) => [...prepareProgram(text).results(env())].map(
 describe('Program', () => {
   test('checks its arguments', () => {
     const one  = FlanParser.parseExpression('1');
-    const decl = new Declaration('a', '1', one);
+    const decl = new Declaration('a', one);
     const bad  = (/** @type {*} */ thing) => thing;
 
     expect(() => new Program([])).toThrow(FabrivalArgumentError);
     expect(() => new Program(bad('1'))).toThrow(FabrivalArgumentError);
     expect(() => new Program([bad(new FabricInt(1n))]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Program([decl, new Declaration('a', '2', one)]))
+    expect(() => new Program([decl, new Declaration('a', one)]))
       .toThrow(FabrivalArgumentError);
 
     const program = new Program([decl, one]);
@@ -74,7 +77,8 @@ describe('Program', () => {
   });
 
   test('parses expressions and declarations, in order', () => {
-    const { statements } = FlanParser.parseProgram('const a = x.type; a; const b = 2\nb');
+    const { statements } =
+      FlanParser.parseProgram('const a = x.type; a; const b = 2\nb', 'p');
 
     expect(statements).toHaveLength(4);
     expect(statements[0]).toBeInstanceOf(Declaration);
@@ -85,7 +89,8 @@ describe('Program', () => {
     const first = /** @type {Declaration} */ (statements[0]);
 
     expect(first.name).toBe('a');
-    expect(first.text).toBe('x.type');
+    expect(first.expression.span)
+      .toStrictEqual({ path: 'p', start: 10, length: 6 });
     expect(first.expression.accessCount).toBe(1);
   });
 
@@ -102,7 +107,7 @@ describe('Program', () => {
     expect(run('const x = [x, x].length; x')).toStrictEqual([2n]);
     expect(() => run('y; const y = 1')).toThrow('Unbound variable: `y`.');
     expect(() => run('const y = y')).toThrow(
-      'In `const` value `y`: Unbound variable: `y`.');
+      '`y`: Unbound variable: `y`.');
   });
 
   test('declares a name of any kind written `#ident("<name>")`', () => {
@@ -163,12 +168,11 @@ describe('Program', () => {
 
   test('requires a declaration\'s expression to produce a value', () => {
     expect(() => run('const a = iota().name')).toThrow(
-      'In `const` value `iota().name`: Cannot use an expression which '
+      '`const a = iota().name`: Cannot use an expression which '
         + 'produces no value as the value of a `const`.');
     expect(() => run('const a = iota().name')).toThrow(FabrivalRuntimeError);
     expect(() => run('1; const a = [1][5]; 2')).toThrow(
-      'In `const` value `[1][5]`: In bracket form `[5]`: '
-        + 'Index 5 out of range (length 1).');
+      '`[5]`: Index 5 out of range (length 1).');
   });
 
   test('stops at the statement which fails', () => {
@@ -265,28 +269,29 @@ describe('Declaration', () => {
     const one = FlanParser.parseExpression('1');
     const bad = (/** @type {*} */ thing) => thing;
 
-    expect(new Declaration('1a', '1', one).name).toBe('1a');
-    expect(new Declaration('', '1', one).name).toBe('');
-    expect(() => new Declaration(bad(1), '1', one))
+    expect(new Declaration('1a', one).name).toBe('1a');
+    expect(new Declaration('', one).name).toBe('');
+    expect(() => new Declaration(bad(1), one))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Declaration('a', bad(1), one))
+    expect(() => new Declaration('a', one, bad('p:0')))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Declaration('a', '1', bad(new FabricInt(1n))))
+    expect(() => new Declaration('a', bad(new FabricInt(1n))))
       .toThrow(FabrivalArgumentError);
 
-    const declaration = new Declaration('a_1', '1', one);
+    const declaration = new Declaration('a_1', one);
 
     expect(declaration.name).toBe('a_1');
-    expect(declaration.text).toBe('1');
+    expect(declaration.span).toBe(null);
     expect(declaration.expression).toBe(one);
     expect(Object.isFrozen(declaration)).toBe(true);
     expect(Declaration.KEYWORD).toBe('const');
-    expect(DeclarationExec.VALUE_NAME).toBe('`const` value');
+    expect(new Declaration('a', one, { path: 'p', start: 0, length: 9 }).span)
+      .toStrictEqual({ path: 'p', start: 0, length: 9 });
   });
 
   test('evaluates its expression, and binds nothing itself', () => {
     const declaration =
-      new Declaration('a', 'x.type', FlanParser.parseExpression('x.type'));
+      new Declaration('a', FlanParser.parseExpression('x.type', 'p'));
     const environment = env();
 
     expect(/** @type {*} */ (evaluateDeclaration(declaration, environment))
@@ -294,6 +299,6 @@ describe('Declaration', () => {
     expect(environment.has('a')).toBe(false);
     expect(FreeVariables.of(declaration)).toStrictEqual(['x']);
     expect(() => evaluateDeclaration(declaration, Environment.EMPTY))
-      .toThrow('In `const` value `x.type`: Unbound variable: `x`.');
+      .toThrow('p@0: Unbound variable: `x`.');
   });
 });

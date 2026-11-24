@@ -22,31 +22,33 @@ describe('Part', () => {
   test('checks its arguments', () => {
     const expression = FlanParser.parseExpression('1');
 
-    expect(() => new Part('bogus', '(1)', expression))
+    expect(() => new Part('bogus', expression))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a number for a string, on purpose
-    expect(() => new Part('element', 1, expression))
+    // @ts-expect-error: a string for a span, on purpose
+    expect(() => new Part('element', expression, 'p:0'))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: a `FabricInt` for an `Expression`, on purpose
-    expect(() => new Part('element', '(1)', new FabricInt(1n)))
+    expect(() => new Part('element', new FabricInt(1n)))
       .toThrow(FabrivalArgumentError);
 
-    const part = new Part('element', '(1)', expression);
+    const part = new Part('element', expression);
 
     expect(part.position).toBe('element');
-    expect(part.text).toBe('(1)');
+    expect(part.span).toBe(null);
     expect(part.expression).toBe(expression);
   });
 
-  test('wraps an error from its expression only if it has its text', () => {
-    const failing = FlanParser.parseExpression('[1][5]');
+  test('gives an error its span only if the error has none', () => {
+    const span    = { path: 'q', start: 1, length: 6 };
+    const spanned = FlanParser.parseExpression('[1][5]', 'p');
+    const plain   = FlanParser.parseExpression('[1][5]');
     const env     = Environment.EMPTY;
 
-    expect(() => evaluatePart(new Part('callArgument', '[1][5]', failing), env))
-      .toThrow('In call argument `[1][5]`: In bracket form `[5]`: Index 5 '
+    expect(() => evaluatePart(new Part('callArgument', spanned, span), env))
+      .toThrow('p@3: Index 5 '
         + 'out of range (length 1).');
-    expect(new Part('callArgument', null, failing).text).toBeNull();
-    expect(() => evaluatePart(new Part('callArgument', null, failing), env))
-      .toThrow(/^In bracket form `\[5\]`: Index 5 out of range/);
+    expect(new Part('callArgument', plain, span).span).toStrictEqual(span);
+    expect(() => evaluatePart(new Part('callArgument', plain, span), env))
+      .toThrow(/^q@1: Index 5 out of range/);
   });
 });

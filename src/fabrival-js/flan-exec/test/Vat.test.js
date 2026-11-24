@@ -4,16 +4,19 @@ import { FabrivalArgumentError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns, FabricStream } from '@this/std-core';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 /**
- * Parses the text of an expression and prepares it for evaluation.
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
  * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
- *   expression.
+ *   expression, as `withSpanText()` wraps it.
  */
-const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -129,12 +132,12 @@ describe('an expression which produces no value', () => {
 
   test.each`
     text                               | message
-    ${'stdout.printStr("a").type'}     | ${'In getter call `.type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
-    ${'(stdout.printStr("a"))[0]'}     | ${'In bracket form `[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
-    ${'iota(stdout.printStr("a"))'}    | ${'In call `(stdout.printStr("a"))`: In call argument `stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[stdout.printStr("a")]'}        | ${'In array element `stdout.printStr("a")`: Cannot use an expression which produces no value as an array element.'}
-    ${'{ a: stdout.printStr("a") }'}   | ${'In record value `stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
-    ${'[...stdout.printStr("a")]'}     | ${'In array spread `...stdout.printStr("a")`: Cannot use an expression which produces no value as the operand of an array spread.'}
+    ${'stdout.printStr("a").type'}     | ${'`.type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
+    ${'(stdout.printStr("a"))[0]'}     | ${'`[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
+    ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
+    ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as an array element.'}
+    ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
+    ${'[...stdout.printStr("a")]'}     | ${'`...stdout.printStr("a")`: Cannot use an expression which produces no value as the operand of an array spread.'}
   `('is an error where a value is required: $text', ({ text, message }) => {
     expect(() => prepare(text).evaluateElseNull(env()))
       .toThrow(message);
@@ -179,22 +182,22 @@ describe('a method an object lacks', () => {
 
   test.each`
     text               | message
-    ${'stdout.florp'}  | ${'In getter call `.florp`: Cannot get `.florp` of `stdout`: it has no such getter.'}
-    ${'stdout.f(1)'}   | ${'In method call `.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
-    ${'stdout[0]'}     | ${'In bracket form `[0]`: Cannot index `stdout`: it has no method `op []`.'}
-    ${'stdout()'}      | ${'In call `()`: Cannot call `stdout`: it has no method `op ()`.'}
-    ${'iota.sequence'} | ${'In getter call `.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
-    ${'(1)()'}         | ${'In call `()`: Cannot call a value of type `int`.'}
+    ${'stdout.florp'}  | ${'`.florp`: Cannot get `.florp` of `stdout`: it has no such getter.'}
+    ${'stdout.f(1)'}   | ${'`.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
+    ${'stdout[0]'}     | ${'`[0]`: Cannot index `stdout`: it has no method `op []`.'}
+    ${'stdout()'}      | ${'`()`: Cannot call `stdout`: it has no method `op ()`.'}
+    ${'iota.sequence'} | ${'`.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
+    ${'(1)()'}         | ${'`()`: Cannot call a value of type `int`.'}
   `('is reported of the object: $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(message);
   });
 
   test.each`
     text             | message
-    ${'thing.florp'} | ${'In getter call `.florp`: Cannot get `.florp` of an object which has no such getter.'}
-    ${'thing.f(1)'}  | ${'In method call `.f(1)`: Cannot call `.f()` on an object which has no such method.'}
-    ${'thing[0]'}    | ${'In bracket form `[0]`: Cannot index an object which has no method `op []`.'}
-    ${'thing()'}     | ${'In call `()`: Cannot call an object which has no method `op ()`.'}
+    ${'thing.florp'} | ${'`.florp`: Cannot get `.florp` of an object which has no such getter.'}
+    ${'thing.f(1)'}  | ${'`.f(1)`: Cannot call `.f()` on an object which has no such method.'}
+    ${'thing[0]'}    | ${'`[0]`: Cannot index an object which has no method `op []`.'}
+    ${'thing()'}     | ${'`()`: Cannot call an object which has no method `op ()`.'}
   `('is reported of an object with no name: $text', ({ text, message }) => {
     const thing = new FabricStream(new FabricIota(0n), QUIET_SINK);
     const env   = new Vat().globalEnvironment.with('thing', thing);

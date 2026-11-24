@@ -5,6 +5,11 @@ import { Variable } from '@this/flan-ast';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
+ * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * node's span (see the manual's page on Flan AST types).
+ */
+
+/**
  * The executable form of a `Variable`: what evaluating a variable reference
  * does, which is to produce the value its name is bound to in the
  * environment. One of the internal objects that `Translator` makes from a
@@ -14,6 +19,9 @@ export class VariableExec {
   /** @type {string} The name. */
   #name;
 
+  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  #span;
+
   /**
    * Constructs an instance.
    *
@@ -21,6 +29,7 @@ export class VariableExec {
    */
   constructor(variable) {
     this.#name = variable.name;
+    this.#span = variable.span;
     Object.freeze(this);
   }
 
@@ -35,8 +44,10 @@ export class VariableExec {
     const result = env.lookupElseNull(this.#name);
 
     if (result === null) {
-      throw FabrivalRuntimeError.unboundVariable(
-        Variable.referenceTextOf(this.#name));
+      throw FabrivalRuntimeError.withSpan(
+        FabrivalRuntimeError.unboundVariable(
+          Variable.referenceTextOf(this.#name)),
+        this.#span);
     }
 
     return result;

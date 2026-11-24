@@ -53,7 +53,8 @@ export class Translator {
   static translateExpression(expression) {
     return new ExpressionExec(
       Translator.#translatePrimary(expression.primary),
-      expression.accesses.map((access) => Translator.#translateAccess(access)));
+      expression.accesses.map((access) => Translator.#translateAccess(access)),
+      expression.span);
   }
 
   /**
@@ -64,7 +65,7 @@ export class Translator {
    */
   static translateProgram(program) {
     return new ProgramExec(program.statements.map((statement) =>
-      Translator.#translateStatement(statement)));
+      Translator.#translateStatement(statement)), program.span);
   }
 
   /**
@@ -192,9 +193,8 @@ export class Translator {
       }
 
       case 'voidWrangler': {
-        return new VoidWranglerExec(primary,
-          primary.operands.map((operand) =>
-            Translator.translateExpression(operand)));
+        return new VoidWranglerExec(primary.operands.map((operand) =>
+          Translator.translateExpression(operand)));
       }
 
       default: {

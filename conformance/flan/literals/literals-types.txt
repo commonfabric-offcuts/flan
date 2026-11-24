@@ -64,7 +64,7 @@ $ fvi --write-format=compact \
 $ fvi --write-format=compact '#T@1 [1, 2][0]' < null.fval
 --
 stderr:
-fvi: stdin: In bracket form `[0]`: Cannot index a value of type `instance`.
+fvi: stdin: program:1:12: Cannot index a value of type `instance`.
 --
 exit 1
 
@@ -110,7 +110,7 @@ $ fvi --write-format=compact '1.7976931348623157e308; 5e-324; 0.000e-400' < null
 $ fvi --write-format=compact '1[0]' < null.fval
 --
 stderr:
-fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
+fvi: stdin: program:1:2: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -152,7 +152,7 @@ $ fvi --write-format=compact '[1, 2].length' < empty.fval
 $ fvi '[1][5]' < null.fval
 --
 stderr:
-fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
+fvi: stdin: program:1:4: Index 5 out of range (length 1).
 --
 exit 1
 
