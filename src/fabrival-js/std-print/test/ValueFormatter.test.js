@@ -267,9 +267,11 @@ describe('ValuePrinter', () => {
   });
 
   test('checks its arguments', () => {
+    // @ts-expect-error: a plain object for a `PrintFormat`, on purpose
     expect(() => new ValuePrinter({ format: 'fval1' })).toThrow(
       '`format` must be of type `PrintFormat`.');
     expect(() => new ValuePrinter(PrintFormat.DEFAULT)
+      // @ts-expect-error: `null` for a function, on purpose
       .writeTo(VALUES[0], null)).toThrow('`write` must be of type `function`.');
   });
 

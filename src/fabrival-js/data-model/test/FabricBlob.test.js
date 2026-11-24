@@ -23,6 +23,7 @@ describe('FabricBlob.copyInto()', () => {
   });
 
   test('throws an argument error for a non-array target', () => {
+    // @ts-expect-error: an empty array for a `Uint8Array`, on purpose
     expect(() => blob.copyInto([])).toThrow(FabrivalArgumentError);
   });
 
@@ -35,6 +36,7 @@ describe('FabricBlob.copyInto()', () => {
     ${[new Uint8Array(5), 1]}
     ${[new Uint8Array(5), 0.5]}
   `('throws an argument error for out-of-range arguments $args', ({ args }) => {
+    // @ts-expect-error: argument lists of wrong lengths and values, on purpose
     expect(() => blob.copyInto(...args)).toThrow(FabrivalArgumentError);
   });
 
@@ -142,6 +144,7 @@ describe('FabricBlob._unsafe_adoptBuffer()', () => {
   });
 
   test('throws an argument error for a non-array', () => {
+    // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
     expect(() => FabricBlob._unsafe_adoptBuffer([1, 2]))
       .toThrow(FabrivalArgumentError);
   });
@@ -156,6 +159,7 @@ describe('string-taking constructors', () => {
   });
 
   test('throws an argument error for other things', () => {
+    // @ts-expect-error: a number for a symbol's name, on purpose
     expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
   });
 });
@@ -173,8 +177,10 @@ describe('tag-taking constructors', () => {
     const blob = new FabricBlob(new Uint8Array([1]));
 
     for (const tag of [null, undefined, 'Abc@1', new FabricString('Abc@1')]) {
+      // @ts-expect-error: tags which are not symbols, on purpose
       expect(() => new FabricInstance(tag, FabricString.from('x')))
         .toThrow(FabrivalArgumentError);
+      // @ts-expect-error: tags which are not symbols, on purpose
       expect(() => new FabricHash(tag, blob)).toThrow(FabrivalArgumentError);
     }
   });
@@ -183,6 +189,7 @@ describe('tag-taking constructors', () => {
     const s = new FabricString('q');
     expect(FabricString.from(s)).toBe(s);
     expect(FabricString.from('q').equals(s)).toBe(true);
+    // @ts-expect-error: a bigint for a string, on purpose
     expect(() => FabricString.from(1n)).toThrow(FabrivalArgumentError);
   });
 });

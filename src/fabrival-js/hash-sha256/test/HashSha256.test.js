@@ -58,7 +58,9 @@ describe('HashSha256', () => {
   });
 
   test('throws an argument error for a non-value', () => {
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => HashSha256.hash(null)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a `Uint8Array` for a value, on purpose
     expect(() => HashSha256.hash(new Uint8Array(1)))
       .toThrow(FabrivalArgumentError);
   });

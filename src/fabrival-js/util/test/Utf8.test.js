@@ -34,7 +34,9 @@ describe('Utf8.decode()', () => {
   });
 
   test('throws an argument error for a non-array', () => {
+    // @ts-expect-error: a string for a `Uint8Array`, on purpose
     expect(() => Utf8.decode('abc')).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
     expect(() => Utf8.problemOf([0x61])).toThrow(FabrivalArgumentError);
   });
 });
@@ -92,6 +94,7 @@ describe('Utf8Problem', () => {
   test('throws an argument error for a negative or non-integer part', () => {
     expect(() => new Utf8Problem(-1, 1, 1)).toThrow(FabrivalArgumentError);
     expect(() => new Utf8Problem(0, 1.5, 1)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a number, on purpose
     expect(() => new Utf8Problem(0, 1, 'x')).toThrow(FabrivalArgumentError);
   });
 });
@@ -144,6 +147,7 @@ describe('Utf8.encode()', () => {
   });
 
   test('throws an argument error for a non-string', () => {
+    // @ts-expect-error: bytes for a string, on purpose
     expect(() => Utf8.encode(bytes(0x61))).toThrow(FabrivalArgumentError);
   });
 });

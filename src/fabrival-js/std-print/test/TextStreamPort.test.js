@@ -5,6 +5,7 @@ import {
 
 describe('TextStreamPort', () => {
   test('checks its argument', () => {
+    // @ts-expect-error: `null` for a function, on purpose
     expect(() => new TextStreamPort(null)).toThrow(FabrivalArgumentError);
   });
 

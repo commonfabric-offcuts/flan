@@ -72,6 +72,7 @@ describe('Style', () => {
     expect(filled.gives('bold')).toBe(false);
     expect(filled.unsets('dim')).toBe(false);
     expect(Style.EMPTY.withDefaults(Style.EMPTY).isEmpty).toBe(true);
+    // @ts-expect-error: `null` for a `Style`, on purpose
     expect(() => own.withDefaults(null)).toThrow(FabrivalArgumentError);
   });
 
@@ -88,6 +89,7 @@ describe('Style', () => {
     expect(base.layer(Style.EMPTY)).toStrictEqual(base);
     expect(Style.EMPTY.layer(over).background).toBe(Color.WHITE);
     expect(Style.EMPTY.layer(new Style({ color: null })).isEmpty).toBe(true);
+    // @ts-expect-error: `null` for a `Style`, on purpose
     expect(() => base.layer(null)).toThrow(FabrivalArgumentError);
   });
 

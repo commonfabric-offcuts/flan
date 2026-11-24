@@ -26,6 +26,7 @@ describe('ArgFormat', () => {
   });
 
   test('throws an argument error for a non-string', () => {
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => ArgFormat.parse(null)).toThrow(FabrivalArgumentError);
   });
 });

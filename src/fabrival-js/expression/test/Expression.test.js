@@ -355,8 +355,10 @@ describe('literals', () => {
 
   test('may be evaluated in the empty environment; the environment is checked', () => {
     expect(Expression.parse('[1].length').evaluate(Environment.EMPTY).value).toBe(1n);
+    // @ts-expect-error: `null` for an `Environment`, on purpose
     expect(() => Expression.parse('[1]').evaluate(null))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a value for an `Environment`, on purpose
     expect(() => Expression.parse('[1]').evaluate(Fval1Parser.parseOne('1')))
       .toThrow(FabrivalArgumentError);
     expect(() => Expression.parse('value').evaluate(Environment.EMPTY))
@@ -618,6 +620,7 @@ describe('evaluate()', () => {
   });
 
   test('throws an argument error for a non-value', () => {
+    // @ts-expect-error: a bigint for an `Environment`, on purpose
     expect(() => Expression.parse('value').evaluate(1n)).toThrow(FabrivalArgumentError);
   });
 

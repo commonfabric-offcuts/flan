@@ -15,8 +15,10 @@ describe('WriteFormat', () => {
 
     expect(() => new WriteFormat('fval', true, false))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new WriteFormat('fval1', 'yes', false))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a boolean, on purpose
     expect(() => new WriteFormat('fval1', true, null))
       .toThrow(FabrivalArgumentError);
     expect(() => new WriteFormat('fvj1', true, false))
@@ -101,6 +103,7 @@ describe('WriteFormat', () => {
   });
 
   test('requires a string', () => {
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => WriteFormat.parse(null)).toThrow(FabrivalArgumentError);
   });
 });

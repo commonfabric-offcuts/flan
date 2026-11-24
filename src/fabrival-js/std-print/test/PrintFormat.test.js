@@ -45,8 +45,10 @@ describe('PrintFormat', () => {
   test('checks its arguments', () => {
     expect(() => new PrintFormat('florp', true, false))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a boolean, on purpose
     expect(() => new PrintFormat('json', 1, false))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a boolean, on purpose
     expect(() => new PrintFormat('json', true, 1))
       .toThrow(FabrivalArgumentError);
     expect(() => new PrintFormat('fvj1', true, false))
@@ -111,6 +113,7 @@ describe('PrintFormat', () => {
     expect(new PrintFormat('fval1', true, false, null).style).toBeNull();
     expect(new PrintFormat('fval1', true, false, style).style).toBe(style);
     expect(PrintFormat.DEFAULT.style).toBeNull();
+    // @ts-expect-error: an empty object for a `PrintStyle`, on purpose
     expect(() => new PrintFormat('fval1', true, false, {}))
       .toThrow(FabrivalArgumentError);
   });
@@ -127,6 +130,7 @@ describe('PrintFormat', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new PrintFormat('fval1', true, false, null, -Infinity))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a number, on purpose
     expect(() => new PrintFormat('fval1', true, false, null, '80'))
       .toThrow(FabrivalArgumentError);
   });

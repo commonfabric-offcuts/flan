@@ -30,9 +30,12 @@ describe('AnsiRenderer', () => {
   });
 
   test('checks its arguments', () => {
+    // @ts-expect-error: `null` for a `Palette`, on purpose
     expect(() => new AnsiRenderer(null)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: strings for spans, on purpose
     expect(() => new AnsiRenderer(palette).render(['x']))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a `Style`, on purpose
     expect(() => new AnsiRenderer(palette).sequenceFor(null))
       .toThrow(FabrivalArgumentError);
   });

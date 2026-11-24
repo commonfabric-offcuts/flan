@@ -415,7 +415,9 @@ describe('stringify()', () => {
   });
 
   test('throws an argument error for a non-value', () => {
+    // @ts-expect-error: a bigint for a value, on purpose
     expect(() => Fval1Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => Fval1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 

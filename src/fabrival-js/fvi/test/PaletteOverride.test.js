@@ -89,6 +89,7 @@ describe('PaletteOverride', () => {
   });
 
   test('checks its arguments', () => {
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => new PaletteOverride('x', null))
       .toThrow(FabrivalArgumentError);
     expect(() => new PaletteOverride(parse('{ florp: {} }'), null))
@@ -97,6 +98,7 @@ describe('PaletteOverride', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => read('{}').recordForMode('auto'))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => PaletteOverride.fromValue(null))
       .toThrow(FabrivalArgumentError);
     expect(new PaletteOverride(null, null).forMode('dark', 'rgb')).toBeNull();

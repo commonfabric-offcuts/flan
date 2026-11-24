@@ -80,7 +80,9 @@ describe('JsonStringifier.stringify()', () => {
   });
 
   test('requires a value', () => {
+    // @ts-expect-error: a number for a value, on purpose
     expect(() => JsonStringifier.stringify(1)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => JsonStringifier.spans(null)).toThrow(FabrivalArgumentError);
   });
 });

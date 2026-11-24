@@ -160,7 +160,9 @@ describe('DebugStringifier', () => {
   });
 
   test('throws an argument error for a non-value', () => {
+    // @ts-expect-error: a bigint for a value, on purpose
     expect(() => DebugStringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => DebugStringifier.spans('x')).toThrow(FabrivalArgumentError);
   });
 });

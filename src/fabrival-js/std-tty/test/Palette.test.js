@@ -45,12 +45,16 @@ describe('Palette', () => {
 
     expect(() => new Palette([['florp', bold]]))
       .toThrow('Unknown span kind: `florp`.');
+    // @ts-expect-error: a `SpanKind` for a kind name, on purpose
     expect(() => new Palette([[SpanKind.KEY, bold]]))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a style, on purpose
     expect(() => new Palette([['key', 'bold']]))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `undefined` for a style, on purpose
     expect(() => new Palette([['key', undefined]]))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a `SpanKind`, on purpose
     expect(() => new Palette([]).styleFor('key'))
       .toThrow(FabrivalArgumentError);
   });
@@ -72,6 +76,7 @@ describe('Palette', () => {
     expect(base.styleFor(SpanKind.STRING)).toStrictEqual(red);
     expect(mixed.entries.map(([name]) => name))
       .toStrictEqual(['key', 'string', 'type']);
+    // @ts-expect-error: `null` for a `Palette`, on purpose
     expect(() => base.withOverrides(null)).toThrow(FabrivalArgumentError);
   });
 

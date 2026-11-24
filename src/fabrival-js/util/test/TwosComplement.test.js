@@ -204,10 +204,13 @@ describe('TwosComplement', () => {
   });
 
   test('throws an argument error for bad arguments', () => {
+    // @ts-expect-error: a number for a bigint, on purpose
     expect(() => TwosComplement.fromBigint(5)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
     expect(() => TwosComplement.toBigint([5])).toThrow(FabrivalArgumentError);
     expect(() => TwosComplement.toBigint(bytes()))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a `Uint8Array`, on purpose
     expect(() => TwosComplement.isMinimal('x')).toThrow(FabrivalArgumentError);
   });
 });

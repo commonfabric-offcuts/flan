@@ -52,7 +52,9 @@ describe('TextWidth', () => {
   });
 
   test('checks its arguments', () => {
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => TextWidth.of(1)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => TextWidth.cells(null)).toThrow(FabrivalArgumentError);
     expect(() => new TextCell('', 1)).toThrow(FabrivalArgumentError);
     expect(() => new TextCell('a', 3)).toThrow(FabrivalArgumentError);

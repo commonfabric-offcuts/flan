@@ -130,6 +130,7 @@ describe('Utf8Decoder', () => {
   });
 
   test('throws an argument error for a non-array chunk', () => {
+    // @ts-expect-error: a string for bytes, on purpose
     expect(() => new Utf8Decoder().decode('abc'))
       .toThrow(FabrivalArgumentError);
   });
@@ -144,6 +145,7 @@ describe('Utf8Decoder', () => {
   });
 
   test('throws an argument error for a non-string path', () => {
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => new Utf8Decoder(5)).toThrow(FabrivalArgumentError);
   });
 });

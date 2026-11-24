@@ -33,16 +33,20 @@ describe('JsonNode and JsonEntry', () => {
 
     expect(() => new JsonNode('float', 1, at))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a `Token`, on purpose
     expect(() => new JsonNode('number', 1, null))
       .toThrow(FabrivalArgumentError);
     const location = /** @type {*} */ ({ line: 1, column: 1 });
     expect(() => new JsonNode('number', 1, location))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: numbers for child nodes, on purpose
     expect(() => new JsonNode('array', null, at, notNodes))
       .toThrow(FabrivalArgumentError);
     expect(() => new JsonNode('object', null, at, [], notEntry))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => new JsonEntry(1, at, one)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a child node, on purpose
     expect(() => new JsonEntry('a', at, 1)).toThrow(FabrivalArgumentError);
   });
 });

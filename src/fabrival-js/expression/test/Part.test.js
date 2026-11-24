@@ -10,8 +10,10 @@ describe('Part', () => {
 
     expect(() => new Part('bogus', '(1)', expression))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => new Part('element', 1, expression))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a `FabricInt` for an `Expression`, on purpose
     expect(() => new Part('element', '(1)', new FabricInt(1n)))
       .toThrow(FabrivalArgumentError);
 

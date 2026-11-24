@@ -183,10 +183,14 @@ describe('CharStream', () => {
   });
 
   test('takes a string or an iterator of chunks, and throws an argument error for anything else', () => {
+    // @ts-expect-error: a number for the text, on purpose
     expect(() => new CharStream(123)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a function for the text, on purpose
     expect(() => new CharStream(() => 'x')).toThrow(FabrivalArgumentError);
     // An iterable is not an iterator.
+    // @ts-expect-error: an iterable which is not an iterator, on purpose
     expect(() => new CharStream(['a', 'b'])).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: an iterator of numbers, on purpose
     expect(() => new CharStream([5][Symbol.iterator]()).peek())
       .toThrow(FabrivalArgumentError);
     expect(() => new CharStream(['', 'x'][Symbol.iterator]()).peek()).toThrow(FabrivalArgumentError);

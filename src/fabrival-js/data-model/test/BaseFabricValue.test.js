@@ -485,6 +485,7 @@ describe('BaseFabricValue', () => {
     expect(parse('@a').equals(parse('@"a"'))).toBe(true);
     expect(parse('{ a: 1 }').equals(parse('{ "a": 1 }'))).toBe(true);
     expect(parse('{ a: 1 }').equals(parse('{ a: 1, b: 2 }'))).toBe(false);
+    // @ts-expect-error: a bigint for a value, on purpose
     expect(() => int(1).equals(1n)).toThrow(FabrivalArgumentError);
   });
 });
@@ -498,26 +499,39 @@ describe('singletons and constructors', () => {
     expect(FabricBoolean.from(false)).toBe(FabricBoolean.FALSE);
     expect(FabricBoolean.TRUE.value).toBe(true);
     expect(FabricBoolean.FALSE.value).toBe(false);
+    // @ts-expect-error: a number for a boolean, on purpose
     expect(() => FabricBoolean.from(1)).toThrow(FabrivalArgumentError);
   });
 
   test('constructors validate their arguments', () => {
+    // @ts-expect-error: a number for a bigint, on purpose
     expect(() => new FabricInt(1)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a bigint for a number, on purpose
     expect(() => new FabricFloat(1n)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => new FabricString(1)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
     expect(() => new FabricBlob([1])).toThrow(FabrivalArgumentError);
     expect(() => new FabricArray([1n])).toThrow(FabrivalArgumentError);
     expect(() => new FabricRecord([[1, int(1)]]))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricRecord([['a', 1n]])).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a symbol's name, on purpose
     expect(() => new FabricSymbol(1)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a bigint for a value, on purpose
     expect(() => new FabricInstance(sym('T'), 1n)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a symbol, on purpose
     expect(() => new FabricInstance(1, int(1))).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a symbol, on purpose
     expect(() => new FabricInstance('T', int(1))).toThrow('`tag` must be of type `FabricSymbol`.');
+    // @ts-expect-error: a `FabricString` for a symbol, on purpose
     expect(() => new FabricInstance(str('T'), int(1))).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a `Uint8Array` for a blob, on purpose
     expect(() => new FabricHash(sym('h'), new Uint8Array([1]))).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a symbol, on purpose
     expect(() => new FabricHash('h', new FabricBlob(new Uint8Array([1]))))
       .toThrow('`tag` must be of type `FabricSymbol`.');
+    // @ts-expect-error: a `FabricString` for a symbol, on purpose
     expect(() => new FabricHash(str('h'), new FabricBlob(new Uint8Array([1]))))
       .toThrow(FabrivalArgumentError);
   });
@@ -588,8 +602,10 @@ describe('methods', () => {
     expect(() => BaseFabricValue.registerHashAlgorithm(Fid1)).not.toThrow();
     expect(() => BaseFabricValue.registerHashAlgorithm(Other))
       .toThrow('Hash algorithm `fid1` is already registered to a different class.');
+    // @ts-expect-error: an algorithm with no `NAME`, on purpose
     expect(() => BaseFabricValue.registerHashAlgorithm({ hash: Fid1.hash }))
       .toThrow('`hasher` must have a `NAME` of type `string`.');
+    // @ts-expect-error: an algorithm with no `hash`, on purpose
     expect(() => BaseFabricValue.registerHashAlgorithm({ NAME: 'x' }))
       .toThrow('`hasher` must have a `hash` of type `function`.');
 
@@ -628,6 +644,7 @@ describe('methods', () => {
       .toThrow(FabrivalRuntimeError);
     expect(() => value._model_hash(FabricNull.INSTANCE))
       .toThrow(FabrivalRuntimeError);
+    // @ts-expect-error: a JS string for a value, on purpose
     expect(() => value._model_hash('fid1')).toThrow(FabrivalArgumentError);
   });
 });

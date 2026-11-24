@@ -80,12 +80,16 @@ describe('FabricStream', () => {
   test('checks its arguments', () => {
     const iota = new FabricIota(-7n);
 
+    // @ts-expect-error: a bigint for an `iota`, on purpose
     expect(() => new FabricStream(-7n, QUIET_PORT))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a port, on purpose
     expect(() => new FabricStream(iota, null))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: an empty object for a port, on purpose
     expect(() => new FabricStream(iota, {}))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a port with no `printValue`, on purpose
     expect(() => new FabricStream(iota, { printStr: () => null }))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricObject(iota))

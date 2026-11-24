@@ -53,13 +53,18 @@ describe('Fabrival.init()', () => {
   });
 
   test('throws an argument error for malformed options', () => {
+    // @ts-expect-error: `null` for the options, on purpose
     expect(() => Fabrival.init(null)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a misspelled option, on purpose
     expect(() => Fabrival.init({ hashAlgorithm: [Fid1] }))
       .toThrow('`options` has unrecognized option `hashAlgorithm`.');
+    // @ts-expect-error: an unknown option, on purpose
     expect(() => Fabrival.init({ hashAlgorithms: [Fid1], florp: 1 }))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: one algorithm, not an array, on purpose
     expect(() => Fabrival.init({ hashAlgorithms: Fid1 }))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: an empty object for an algorithm, on purpose
     expect(() => Fabrival.init({ hashAlgorithms: [{}] }))
       .toThrow(FabrivalArgumentError);
   });

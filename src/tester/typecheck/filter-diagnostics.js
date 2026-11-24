@@ -11,9 +11,12 @@
  *
  * Policy. A diagnostic is kept, and fails the check, unless it is in a
  * suppressed category: a pattern each instance of which only an inline type
- * annotation in the source (a cast comment or a `@ts-expect-error`) would fix,
- * suppressed as a whole rather than annotated at each instance. Each
- * suppressed category:
+ * assertion in the source (a cast comment) or a redundant guard would fix,
+ * suppressed as a whole rather than annotated at each instance. (A deliberate
+ * type error in a test, such as a wrong argument passed to assert that the
+ * library rejects it, is marked where it is, with `@ts-expect-error`; the
+ * compiler then reports nothing there, or reports the directive itself if
+ * the line has no error, which this script keeps.) Each suppressed category:
  *
  * * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
  *   `X` is a member (getter, method, field, or static) of some value class
@@ -25,15 +28,15 @@
  *   misnamed property and is kept. Also TS2345 where an argument of a
  *   `BaseFabricValue` type is passed where a specific value class is
  *   expected, for the same reason.
- * * `tests-misuse`: TS2345, TS2353, TS2554, TS2556, TS2561, TS2739, and TS2740
- *   in test files, which pass wrong argument types, shapes, counts, or option
- *   keys on purpose to assert that the library throws an argument error for
- *   them (or spread `test.each` rows); its only fix would be `@ts-expect-error`
- *   on each such line.
  * * `nullability`: TS18046, TS18048, TS2531, TS2532, and TS2488, where a value
  *   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
  *   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
  *   the code's logic; its only fix would be a redundant guard or a cast.
+ *
+ * Directives. The only `@ts-` comment the source may carry is
+ * `// @ts-expect-error: <reason>`, in a test file, with a reason. This script
+ * scans the source for comments that start with a `@ts-` directive and keeps
+ * a problem for each one that is anything else, or is in any other file.
  *
  * Ratchet. The baseline file records the count of suppressed diagnostics per
  * category. A category whose count exceeds its baseline fails the check, so
@@ -74,8 +77,20 @@ const VALUE_CLASS_DIRS = [
   'fabrival-js/std-core/export'
 ];
 
-/** @type {Set<string>} Codes suppressed in test files only. */
-const TEST_MISUSE_CODES = new Set(['TS2345', 'TS2554', 'TS2556', 'TS2739', 'TS2740', 'TS2353', 'TS2561']);
+/**
+ * @type {Array<string>} The trees scanned for `@ts-` directives, relative to
+ * `<src-dir>`.
+ */
+const DIRECTIVE_TREES = ['fabrival-js', 'tester'];
+
+/**
+ * @type {RegExp} Matcher for a comment line which starts with a `@ts-`
+ * directive: the directive's name, and the rest of the line.
+ */
+const DIRECTIVE_REGEX = /^\s*(?:\/\/|\/\*+|\*)\s*@ts-([-a-z]*)(.*)$/;
+
+/** @type {RegExp} Matcher for the path of a test file. */
+const TEST_FILE_REGEX = /(^|\/)test\/[^/]+\.test\.[cm]?js$/;
 
 /** @type {Set<string>} Codes suppressed everywhere. */
 const NULLABILITY_CODES =
@@ -133,8 +148,6 @@ function scanValueClasses(srcDir) {
  *   kept.
  */
 function categoryOf(d, valueClasses) {
-  const inTest = /\/test\/[^/]+\.test\.[cm]?js$/.test(d.file);
-
   if (NULLABILITY_CODES.has(d.code)) {
     return 'nullability';
   }
@@ -162,11 +175,60 @@ function categoryOf(d, valueClasses) {
     }
   }
 
-  if (inTest && TEST_MISUSE_CODES.has(d.code)) {
-    return 'tests-misuse';
+  return null;
+}
+
+/**
+ * Finds the `@ts-` directives which the source may not carry: every one but
+ * `// @ts-expect-error: <reason>` in a test file.
+ *
+ * @param {string} srcDir The source directory.
+ * @returns {Array<string>} The problems, one per directive, each as
+ *   `<file>(<line>): <message>`.
+ */
+function directiveProblemsOf(srcDir) {
+  const problems = [];
+
+  for (const tree of DIRECTIVE_TREES) {
+    const treeDir = join(srcDir, tree);
+    const names   = /** @type {Array<string>} */
+      (readdirSync(treeDir, { recursive: true }));
+
+    for (const name of names.sort()) {
+      if (!/\.[cm]?js$/.test(name)
+          || name.split('/').includes('node_modules')) {
+        continue;
+      }
+
+      const file  = `${tree}/${name}`;
+      const lines = readFileSync(join(treeDir, name), 'utf-8').split('\n');
+
+      for (let i = 0; i < lines.length; i++) {
+        const match = DIRECTIVE_REGEX.exec(lines[i]);
+
+        if (!match) {
+          continue;
+        }
+
+        const [, directive, rest] = match;
+        let   problem             = null;
+
+        if (directive !== 'expect-error') {
+          problem = `\`@ts-${directive}\` is not allowed.`;
+        } else if (!TEST_FILE_REGEX.test(file)) {
+          problem = '`@ts-expect-error` is allowed only in tests.';
+        } else if (!/^: \S/.test(rest)) {
+          problem = '`@ts-expect-error` needs a reason: `: <reason>`.';
+        }
+
+        if (problem !== null) {
+          problems.push(`${file}(${i + 1}): ${problem}`);
+        }
+      }
+    }
   }
 
-  return null;
+  return problems;
 }
 
 /**
@@ -206,8 +268,8 @@ async function main() {
 
   const valueClasses = scanValueClasses(srcDir);
   const input        = await readStdin();
-  const kept         = [];
-  const suppressed   = { 'dispatch': 0, 'tests-misuse': 0, 'nullability': 0 };
+  const kept         = directiveProblemsOf(srcDir);
+  const suppressed   = { dispatch: 0, nullability: 0 };
 
   for (const line of input.split('\n')) {
     const match = DIAGNOSTIC_REGEX.exec(line);

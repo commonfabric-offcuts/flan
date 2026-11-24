@@ -224,9 +224,13 @@ type lacks is reported. Type syntax inside the braces is TypeScript's:
 `?T` for nullable, `import('#p/X').T` for a type from another module, and
 `@typedef` for a named shape. Closure's `function(new:X)` is not used. An
 inline type assertion, `/** @type {X} */ (expr)`, is acceptable where the
-compiler cannot follow what the code establishes. The source carries no `@ts-`
-comments. A few patterns of diagnostic, each instance of which only an inline
-annotation would silence, are suppressed as a whole by policy in
+compiler cannot follow what the code establishes. A test file marks each
+deliberate type error, such as a wrong argument passed to assert that the
+library rejects it, with `// @ts-expect-error: <reason>` on the line before it,
+always with a reason. That is the only `@ts-` comment the source carries: no
+other one anywhere, and no `@ts-expect-error` outside tests. Two patterns of
+diagnostic, each instance of which only a cast or a redundant guard would
+silence, are suppressed as a whole by policy in
 `src/tester/typecheck/filter-diagnostics.js`, rather than annotated at each
 instance.
 

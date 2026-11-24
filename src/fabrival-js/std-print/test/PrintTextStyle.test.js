@@ -21,9 +21,13 @@ describe('PrintTextStyle', () => {
   test('checks its arguments', () => {
     expect(() => new PrintTextStyle(parse('[1]')))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => new PrintTextStyle(null)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a JS object for a value, on purpose
     expect(() => new PrintTextStyle({})).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => new PrintTextStyle('rgb')).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => PrintTextStyle.fromOptions(null))
       .toThrow(FabrivalArgumentError);
     expect(() => PrintTextStyle.fromOptions(parse('[1]')))

@@ -26,8 +26,11 @@ describe('PrintStyle', () => {
     const array = Fval1Parser.parseOne('[1]');
 
     expect(() => new PrintStyle(array)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => new PrintStyle(null)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a JS object for a value, on purpose
     expect(() => new PrintStyle({})).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => new PrintStyle('rgb')).toThrow(FabrivalArgumentError);
   });
 });

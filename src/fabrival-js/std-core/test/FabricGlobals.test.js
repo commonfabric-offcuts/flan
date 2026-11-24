@@ -100,6 +100,7 @@ describe('FabricGlobals', () => {
     bad(() => new FabricGlobals(env, parse('[1]'), args));
     bad(() => new FabricGlobals(env, holey, args));
     bad(() => new FabricGlobals(env, argv, holey));
+    // @ts-expect-error: a JS object for a record, on purpose
     bad(() => new FabricGlobals({}, argv, args));
     bad(() => FabricGlobals.from({ ...plain(), argv: /** @type {*} */ (['fvi', 1]) }));
     bad(() => FabricGlobals.from({ ...plain(), args: /** @type {*} */ (['a']) }));

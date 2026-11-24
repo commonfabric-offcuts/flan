@@ -32,8 +32,10 @@ describe('Environment', () => {
     const badName  = [[1, new FabricInt(1n)]];
     const badValue = [['a', 1]];
 
+    // @ts-expect-error: a number for a name, on purpose
     expect(() => Environment.fromBindings(badName))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a value, on purpose
     expect(() => Environment.fromBindings(badValue))
       .toThrow(FabrivalArgumentError);
   });
@@ -121,9 +123,12 @@ describe('Environment', () => {
 
   test('throws an argument error for a name which is not a string, and a non-value', () => {
     for (const name of [7, null]) {
+      // @ts-expect-error: a number for a name, on purpose
       expect(() => Environment.EMPTY.with(name, new FabricInt(1n)))
         .toThrow(FabrivalArgumentError);
+      // @ts-expect-error: a number for a name, on purpose
       expect(() => Environment.EMPTY.has(name)).toThrow(FabrivalArgumentError);
+      // @ts-expect-error: a number for a name, on purpose
       expect(() => Environment.EMPTY.lookup(name))
         .toThrow(FabrivalArgumentError);
     }
@@ -131,7 +136,9 @@ describe('Environment', () => {
       expect(() => Environment.referenceTextOf(name))
         .toThrow(FabrivalArgumentError);
     }
+    // @ts-expect-error: a bigint for a value, on purpose
     expect(() => Environment.EMPTY.with('a', 1n)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => Environment.EMPTY.with('a', null))
       .toThrow(FabrivalArgumentError);
   });

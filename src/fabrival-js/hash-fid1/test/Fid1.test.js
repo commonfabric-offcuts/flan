@@ -174,7 +174,9 @@ describe('Fid1', () => {
   });
 
   test('throws an argument error for a non-value', () => {
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => Fid1.streamOf('hello')).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a value, on purpose
     expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
   });
 
@@ -264,6 +266,7 @@ describe('Fid1', () => {
   test('`hash()` checks the algorithm name', () => {
     expect(() => str('x').hash('md5')).toThrow(FabrivalRuntimeError);
     expect(() => str('x').hash('md5')).toThrow('Unknown hash algorithm: `md5`.');
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => str('x').hash(1)).toThrow(FabrivalArgumentError);
   });
 });

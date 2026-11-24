@@ -178,6 +178,7 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test('requires a value', () => {
+    // @ts-expect-error: a string for a value, on purpose
     expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 

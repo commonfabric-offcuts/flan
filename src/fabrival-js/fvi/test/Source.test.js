@@ -25,6 +25,7 @@ describe('Source', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Source('x', null, null, true))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new Source('x', 'a', null, 'yes'))
       .toThrow(FabrivalArgumentError);
   });

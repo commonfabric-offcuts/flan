@@ -23,8 +23,10 @@ describe('ReadFormat', () => {
 
     expect(() => new ReadFormat('fval', true, null))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new ReadFormat('fval1', 'yes', null))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new ReadFormat('fval1', true, null, 'no'))
       .toThrow(FabrivalArgumentError);
     // A separator belongs to `string` with `multi` only, and is required
@@ -104,6 +106,7 @@ describe('ReadFormat', () => {
   });
 
   test('throws an argument error for a non-string', () => {
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => ReadFormat.parse(null)).toThrow(FabrivalArgumentError);
   });
 });

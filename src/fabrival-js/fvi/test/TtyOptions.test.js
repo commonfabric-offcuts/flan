@@ -337,6 +337,7 @@ describe('TtyOptions', () => {
     });
 
     test('checks its argument', () => {
+      // @ts-expect-error: a string for a `WriteFormat`, on purpose
       expect(() => new TtyOptions().printOptions('fval1', facts(false)))
         .toThrow(FabrivalArgumentError);
     });

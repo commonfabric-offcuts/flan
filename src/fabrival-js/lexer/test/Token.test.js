@@ -17,6 +17,7 @@ describe('Token', () => {
   test('requires a kind', () => {
     const stream = new CharStream('x');
     expect(() => new Token('', 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
     expect(new Token('word', 'x', null, 0, stream).isIdentifier).toBe(false);
     expect(new Token('word', 'x', null, 0, stream, true).isIdentifier).toBe(true);

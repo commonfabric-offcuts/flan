@@ -343,15 +343,18 @@ describe('construction', () => {
     expect(() => new FabricArray([int(1), undefined]))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricArray(sparse)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for an array, on purpose
     expect(() => new FabricArray('abc')).toThrow(FabrivalArgumentError);
   });
 
   test('the builder throws an argument error for what is not an element or a count', () => {
     const builder = new FabricArray.Builder();
 
+    // @ts-expect-error: a bigint for a value, on purpose
     expect(() => builder.addElement(1n)).toThrow(FabrivalArgumentError);
     expect(() => builder.addHoles(-1)).toThrow(FabrivalArgumentError);
     expect(() => builder.addHoles(1.5)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a bigint for a number, on purpose
     expect(() => builder.addHoles(1n)).toThrow(FabrivalArgumentError);
     expect(() => builder.addHoles(2 ** 53)).toThrow(FabrivalArgumentError);
     expect(builder.length).toBe(0);
@@ -380,6 +383,7 @@ describe('construction', () => {
   test('the builder throws an argument error for an array that is not one or would pass the bound', () => {
     const builder = new FabricArray.Builder();
 
+    // @ts-expect-error: a JS array for a `FabricArray`, on purpose
     expect(() => builder.addArray([int(1)])).toThrow(FabrivalArgumentError);
     builder.addHoles(MAX - 1);
     expect(() => builder.addArray(build(int(1), int(2))))

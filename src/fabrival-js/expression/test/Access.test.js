@@ -73,6 +73,7 @@ describe('Access', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Access('other', '', null, null))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => Access.getter(5, 'x')).toThrow(FabrivalArgumentError);
   });
 });
@@ -169,6 +170,7 @@ describe('Access.method()', () => {
   test('a bracket form\'s key is not a spread', () => {
     const spread = new Spread('argument', '...a', Expression.parse('a'));
 
+    // @ts-expect-error: a `Spread` for a key, on purpose
     expect(() => Access.bracket('[...a]', spread))
       .toThrow(FabrivalArgumentError);
   });
@@ -187,8 +189,10 @@ describe('Access.method()', () => {
   test('throws an argument error for non-value arguments and mismatched parts', () => {
     const notValues = [1n];
 
+    // @ts-expect-error: bigints for arguments, on purpose
     expect(() => Access.method('.f(1)', 'f', notValues))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for the arguments, on purpose
     expect(() => Access.method('.f()', 'f', null)).toThrow(FabrivalArgumentError);
     expect(() => new Access('getter', '.f', 'f', []))
       .toThrow(FabrivalArgumentError);

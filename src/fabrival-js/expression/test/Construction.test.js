@@ -779,6 +779,7 @@ describe('Construction', () => {
   test('checks its arguments', () => {
     expect(() => new Construction('bogus', []))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for an array, on purpose
     expect(() => new Construction('array', 'x'))
       .toThrow(FabrivalArgumentError);
   });

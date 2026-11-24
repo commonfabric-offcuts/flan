@@ -80,7 +80,9 @@ describe('Sha256', () => {
     });
 
     test('throws an argument error for a non-byte-array', () => {
+      // @ts-expect-error: a string for a `Uint8Array`, on purpose
       expect(() => Sha256.digest('abc')).toThrow(FabrivalArgumentError);
+      // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
       expect(() => Sha256.create().update([1, 2]))
         .toThrow(FabrivalArgumentError);
     });

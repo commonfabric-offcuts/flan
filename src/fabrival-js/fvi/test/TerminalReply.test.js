@@ -152,7 +152,9 @@ describe('TerminalReply', () => {
   });
 
   test('checks its argument', () => {
+    // @ts-expect-error: a string for a `Uint8Array`, on purpose
     expect(() => TerminalReply.scan('abc')).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a `Uint8Array`, on purpose
     expect(() => TerminalReply.scan(null)).toThrow(FabrivalArgumentError);
   });
 });

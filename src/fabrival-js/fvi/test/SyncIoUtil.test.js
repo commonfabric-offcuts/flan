@@ -191,10 +191,13 @@ describe('SyncIoUtil.writeAll()', () => {
   test('throws an argument error for bad arguments', () => {
     const noop = () => 0;
 
+    // @ts-expect-error: a string for a `Uint8Array`, on purpose
     expect(() => SyncIoUtil.writeAll('x', noop, noop))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.writeAll(new Uint8Array(1), null, noop))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.writeAll(new Uint8Array(1), noop, null))
       .toThrow(FabrivalArgumentError);
   });
@@ -236,8 +239,10 @@ describe('SyncIoUtil.readSome()', () => {
   });
 
   test('throws an argument error for bad arguments', () => {
+    // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.readSome(null, () => 0))
       .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.readSome(() => 0, null))
       .toThrow(FabrivalArgumentError);
   });

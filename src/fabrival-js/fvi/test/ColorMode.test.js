@@ -41,6 +41,7 @@ describe('ColorMode', () => {
   });
 
   test('checks its arguments', () => {
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => ColorMode.parseOscReply(null)).toThrow(FabrivalArgumentError);
     expect(() => ColorMode.modeOf({ r: -1, g: 0, b: 0 }))
       .toThrow(FabrivalArgumentError);

@@ -760,15 +760,20 @@ source.
 
 `src/tester/typecheck/filter-diagnostics.js` filters the diagnostics. A
 diagnostic is kept, and fails the check, unless it is in a suppressed category:
-a pattern each instance of which only an inline annotation in the source (a cast
-or a `@ts-expect-error`) would fix, suppressed as a whole rather than annotated
-at each instance. The suppressed categories, each explained in that script's
-header, are: the `typeName`-dispatch pattern (a member of a specific value class
-used after the type has been checked by name), deliberate misuse in tests (wrong
-argument types or counts passed to assert that the library throws an argument
-error), and nullability the compiler cannot see past (a `catch` binding,
-`codePointAt()`). A property that exists on no value class, a wrong argument in
-library code, and a wrong JSDoc annotation are all kept.
+a pattern each instance of which only a cast or a redundant guard in the source
+would fix, suppressed as a whole rather than annotated at each instance. The
+suppressed categories, each explained in that script's header, are: the
+`typeName`-dispatch pattern (a member of a specific value class used after the
+type has been checked by name), and nullability the compiler cannot see past (a
+`catch` binding, `codePointAt()`). A property that exists on no value class, a
+wrong argument in library code, and a wrong JSDoc annotation are all kept.
+
+A deliberate type error in a test (a wrong argument passed to assert that the
+library rejects it) is marked where it is, with `// @ts-expect-error: <reason>`
+on the line before it. The compiler reports such a directive when its line has
+no error, and that report is kept, so a directive cannot outlive its error. The
+script also scans the source for `@ts-` directives and keeps a problem for each
+one that is not a `@ts-expect-error` with a reason in a test file.
 
 The suppressed counts are ratcheted: `scripts/lib/typecheck-baseline.json`
 records them, and a category that grows fails the check, so a new instance

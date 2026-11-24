@@ -38,6 +38,7 @@ describe('WhitespaceTokenizer', () => {
   });
 
   test('requires a stream', () => {
+    // @ts-expect-error: a string for a `CharStream`, on purpose
     expect(() => new WhitespaceTokenizer('x')).toThrow(FabrivalArgumentError);
   });
 });
