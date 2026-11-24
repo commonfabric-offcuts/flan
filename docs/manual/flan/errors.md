@@ -392,8 +392,8 @@ Each of these is located at the start of the offending token.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
-  alone is wanted, as from the library's `Expression.parse()`. Located at
-  the word.
+  alone is wanted, as from the library's `FlanParser.parseExpression()`.
+  Located at the word.
 * `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). `<prefix>` is as

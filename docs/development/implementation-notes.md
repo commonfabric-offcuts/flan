@@ -165,8 +165,8 @@ FVJ1 encoding's JSON reader) sets the pattern:
   two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
-  syntax error) and Flan's literals (`LangValueParser`, which admits the broad
-  tag forms, and which the parser inside `Expression` extends for
+  syntax error) and Flan's literals (`LanguageValueParser`, which admits the
+  broad tag forms, and which Flan's parser, `LanguageParser`, extends for
   expressions). They sit on a shared token-level base (`BaseParser`), which also
   implements the one rule for syntax errors: a wrong token present is reported
   as `Unexpected token ...; expected ...`, and the end of the text where

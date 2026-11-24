@@ -1,6 +1,6 @@
 import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, FlanParser } from '@this/expression';
 
 import { Access } from '#p/Access';
 import { Part } from '#p/Part';
@@ -25,7 +25,7 @@ describe('Access', () => {
   });
 
   test('a bracket form may hold a part as its key', () => {
-    const key  = new Part('bracketKey', 'k', Expression.parse('k'));
+    const key  = new Part('bracketKey', 'k', FlanParser.parseExpression('k'));
     const access = Access.bracket('[k]', key);
 
     expect(access.key).toBe(key);
@@ -81,7 +81,7 @@ describe('Access', () => {
 describe('Access.call()', () => {
   test('a call holds its arguments and calls the method `op ()`', () => {
     const one  = new FabricInt(1n);
-    const part = new Part('callArgument', 'k', Expression.parse('k'));
+    const part = new Part('callArgument', 'k', FlanParser.parseExpression('k'));
     const access = Access.call('(1, k)', [one, part]);
 
     expect(access.kind).toBe('call');
@@ -100,7 +100,7 @@ describe('Access.call()', () => {
   });
 
   test('a call may have no arguments, or a spread among them', () => {
-    const spread = new Spread('argument', '...a', Expression.parse('a'));
+    const spread = new Spread('argument', '...a', FlanParser.parseExpression('a'));
 
     expect(Access.call('()', []).args).toStrictEqual([]);
     expect(Access.call('()', []).argsAreValues).toBe(true);
@@ -135,10 +135,10 @@ describe('Access.method()', () => {
     const one     = new FabricInt(1n);
     const literal = Access.method('.f(1)', 'f', [one]);
     const env     = Environment.EMPTY.with('a', new FabricInt(2n));
-    const part    = new Part('methodArgument', 'a', Expression.parse('a'));
+    const part    = new Part('methodArgument', 'a', FlanParser.parseExpression('a'));
     const mixed   = Access.method('.f(1, a)', 'f', [one, part]);
     const key     = Access.bracket('[a]', new Part('bracketKey', 'a',
-      Expression.parse('a')));
+      FlanParser.parseExpression('a')));
 
     expect(literal.argValues(Environment.EMPTY)).toBe(literal.args);
     expect(Access.bracket('[1]', one).keyValue(Environment.EMPTY))
@@ -150,10 +150,10 @@ describe('Access.method()', () => {
   });
 
   test('places a spread\'s elements among the arguments', () => {
-    const spread = new Spread('argument', '...a', Expression.parse('a'));
+    const spread = new Spread('argument', '...a', FlanParser.parseExpression('a'));
     const access   = Access.method('.f(1, ...a, 4)', 'f',
       [new FabricInt(1n), spread, new FabricInt(4n)]);
-    const env    = Environment.EMPTY.with('a', Expression.parse('[2, 3]')
+    const env    = Environment.EMPTY.with('a', FlanParser.parseExpression('[2, 3]')
       .evaluate(Environment.EMPTY));
     const values = access.argValues(env);
 
@@ -168,7 +168,7 @@ describe('Access.method()', () => {
   });
 
   test('a bracket form\'s key is not a spread', () => {
-    const spread = new Spread('argument', '...a', Expression.parse('a'));
+    const spread = new Spread('argument', '...a', FlanParser.parseExpression('a'));
 
     // @ts-expect-error: a `Spread` for a key, on purpose
     expect(() => Access.bracket('[...a]', spread))
@@ -177,7 +177,7 @@ describe('Access.method()', () => {
 
   test('lists the free variables of its arguments, each once', () => {
     const part = (text) =>
-      new Part('methodArgument', text, Expression.parse(text));
+      new Part('methodArgument', text, FlanParser.parseExpression(text));
     const access = Access.method('.f(a, 1, b.g(a))', 'f',
       [part('a'), new FabricInt(1n), part('b.g(a)')]);
 

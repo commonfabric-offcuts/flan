@@ -54,8 +54,8 @@ order, each depending only on those before it:
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
   value production, with the tag check (`_impl_checkTag()`) left to a subclass.
   The two grammars are `@this/codec-fval1`'s `Fval1Parser` (FVAL1) and
-  `@this/expression`'s private `LangValueParser` (Flan's literals). Private to
-  the package: the tokenizers over the stream (`ValueTokenizer` for ordinary
+  `@this/expression`'s private `LanguageValueParser` (Flan's literals). Private
+  to the package: the tokenizers over the stream (`ValueTokenizer` for ordinary
   syntax, `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash
   payload, `StringTokenizer` for the contents of a string literal,
   `WhitespaceTokenizer` for whitespace and comments).
@@ -117,8 +117,10 @@ order, each depending only on those before it:
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
-* `expression/` (`@this/expression`): `Expression`, expression parsing and
-  evaluation, in an `Environment`; `Program`, a parsed statement list
+* `expression/` (`@this/expression`): `FlanParser`, the parsing of Flan
+  text (`parseProgram()`, `parseExpression()`, by the private
+  `LanguageParser`); `Expression`, expression evaluation, in an
+  `Environment`; `Program`, a parsed statement list
   (expressions and `const` declarations), whose `results()` evaluates the
   statements in order and yields each expression's result; and `Vat`, which
   has the vat's `IotaFactory` and makes the standard global environment from
@@ -130,9 +132,9 @@ order, each depending only on those before it:
   a stream given none is not bound. `Expression#evaluate()`
   returns a value, and throws if the expression produces none;
   `evaluateElseNull()` returns `null` then, for a caller which accepts that.
-  An expression's literals are read by the private `LangValueParser`, Flan's
-  value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and an
-  unquoted tag with a prefix and no version).
+  An expression's literals are read by the private `LanguageValueParser`,
+  Flan's value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and
+  an unquoted tag with a prefix and no version).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and

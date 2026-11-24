@@ -1,11 +1,15 @@
 @this/expression
 ================
 
-`Expression`: parsing and evaluation of expressions in an `Environment`, an
+`FlanParser`: the parsing of Flan text, `parseProgram()` for a statement
+list and `parseExpression()` for one expression (by the private
+`LanguageParser`, which extends `LanguageValueParser`); `Expression`:
+evaluation of expressions in an `Environment`, an
 immutable set of bindings of variable names to values; `Program`, a parsed
 statement list, each statement an `Expression` or a `const` declaration (a
 `Declaration`, private, with a `name` and the `expression` whose value the
-name is bound to): `Program.parse()` reads one, `freeVariables` lists the
+name is bound to): `FlanParser.parseProgram()` reads one, `freeVariables`
+lists the
 names its environment must bind (those a statement refers to with no
 declaration before it, scoping being lexical), and `results(env)` evaluates
 the statements in order, yielding each expression's result (`null` for one
@@ -40,7 +44,7 @@ an object which is a function has; and a prefix operator's form, such as
 `!a`, is a call of the method `op` and the operator, `(a)."op !"()`, which
 the parser makes as written out. An argument that is anything
 but a literal is a `Part` (private) of the `Access`, as an expression in a
-construction is. The literals are read by `LangValueParser` (private), a
+construction is. The literals are read by `LanguageValueParser` (private), a
 subclass of
 `@this/fval-syntax`'s `BaseValueParser` that admits every tag the base reads but
 an unquoted instance tag that is a single identifier with no version, and fills

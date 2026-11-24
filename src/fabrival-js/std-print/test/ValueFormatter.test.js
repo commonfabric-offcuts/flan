@@ -1,5 +1,5 @@
 import {
-  AnsiRenderer, Expression, FabrivalRuntimeError, Fval1Parser, PrintFormat,
+  AnsiRenderer, FabrivalRuntimeError, FlanParser, Fval1Parser, PrintFormat,
   PrintStyle, PrintTextStyle, SpanKind, TextStreamPort, ValueFormatter,
   ValuePrinter, Vat
 } from '@this/fabrival';
@@ -59,7 +59,7 @@ const printed = (text) => {
   const out = [];
   const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
 
-  Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
+  FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
 
   return out.join('');
 };
@@ -312,7 +312,7 @@ describe('ValuePrinter', () => {
 
   test('writes what was made of a value which cannot be written, then throws', () => {
     const vat   = new Vat();
-    const value = Expression.parse('[1, iota]')
+    const value = FlanParser.parseExpression('[1, iota]')
       .evaluate(vat.globalEnvironment);
 
     // Plain text goes on as it is made; a rendering, a whole line at a time.
@@ -465,7 +465,7 @@ describe('a stream printing a string in a style', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
+      FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printStr("x", { color: @rgb })'))
       .toThrow('Unknown print option: `color`.');
@@ -561,7 +561,7 @@ describe('a stream printing by a style', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      Expression.parse(text).evaluateElseNull(vat.globalEnvironment);
+      FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printValue(1, { color: @rgb, palette: {} })'))
       .toThrow('Unknown print option: `color`.');

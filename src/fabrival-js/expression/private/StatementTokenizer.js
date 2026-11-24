@@ -20,8 +20,9 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * Inside a delimiter a line break is whitespace, so an opening `(`, `[`, or `{`
  * turns the mode off (noted as the whitespace before it is skipped, so peeking
  * at the opener does too), and the parser turns it back on where it is again
- * outside every delimiter ({@link #resumeAtLineBreaks} after a closing `)` that
- * `LangValueParser` reads, and {@link #endAtLineBreaks} after anything else).
+ * outside every delimiter ({@link #resumeAtLineBreaks} after a closing `)`
+ * that `LanguageValueParser` reads, and {@link #endAtLineBreaks} after
+ * anything else).
  * Outside line mode it reads exactly as the ordinary tokenizer does, except
  * that its punctuation includes Flan's `...`, `??`, `=`, the comparison
  * operators, and the prefix operators ({@link #PUNCTUATION_SET}), and that a

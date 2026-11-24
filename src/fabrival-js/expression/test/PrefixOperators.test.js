@@ -1,5 +1,5 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
-import { Expression, Program, Vat } from '@this/expression';
+import { FlanParser, Vat } from '@this/expression';
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -21,7 +21,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for no value.
  */
-const run = (text) => Expression.parse(text).evaluateElseNull(
+const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
   newVat().globalEnvironment
     .with('t', FabricBoolean.TRUE)
     .with('n', new FabricInt(5n)));
@@ -33,7 +33,7 @@ const run = (text) => Expression.parse(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...Program.parse(text).results(newVat().globalEnvironment)]
+  [...FlanParser.parseProgram(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the prefix operators', () => {
@@ -126,10 +126,10 @@ describe('the prefix operators', () => {
   });
 
   test('refer to no variable of their own', () => {
-    expect(Expression.parse('!t').freeVariables).toStrictEqual(['t']);
-    expect(Expression.parse('~n == ~m').freeVariables)
+    expect(FlanParser.parseExpression('!t').freeVariables).toStrictEqual(['t']);
+    expect(FlanParser.parseExpression('~n == ~m').freeVariables)
       .toStrictEqual(['op ==', 'n', 'm']);
-    expect(Expression.parse('!true').freeVariables).toStrictEqual([]);
+    expect(FlanParser.parseExpression('!true').freeVariables).toStrictEqual([]);
   });
 
   test('apply to the operand after them, with all that follows it', () => {
@@ -237,7 +237,7 @@ describe('the prefix operators', () => {
     ${'{ -a: 1 }'}  | ${'1:3: Unexpected token `-`; expected a record key.'}
     ${'{ -1: 1 }'}  | ${'1:3: Invalid record key: `-1`.'}
   `('reports $message for $source', ({ source, message }) => {
-    expect(() => Expression.parse(source)).toThrow(message);
+    expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
   test.each`
@@ -248,7 +248,7 @@ describe('the prefix operators', () => {
     ${'-\n1'}       | ${'1:2: Expected an expression.'}
     ${'+ // c\n1'}  | ${'1:7: Expected an expression.'}
   `('end at a line break in a list, like any expression: $source', ({ source, message }) => {
-    expect(() => Program.parse(source)).toThrow(message);
+    expect(() => FlanParser.parseProgram(source)).toThrow(message);
   });
 
   test.each`

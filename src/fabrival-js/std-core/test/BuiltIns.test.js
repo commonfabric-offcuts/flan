@@ -2,7 +2,7 @@ import {
   FabricBoolean, FabricFunction, FabricIota, IotaFactory
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Expression, Vat } from '@this/expression';
+import { FlanParser, Vat } from '@this/expression';
 import { BuiltIns, FabricStream } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -27,7 +27,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @returns {*} The result.
  */
 const evaluate = (vat, text) =>
-  Expression.parse(text).evaluate(vat.globalEnvironment);
+  FlanParser.parseExpression(text).evaluate(vat.globalEnvironment);
 
 describe('BuiltIns', () => {
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
@@ -412,10 +412,10 @@ describe('BuiltIns', () => {
     }
 
     const func = /** @type {*} */ (
-      Expression.parse(`#ident("op <=>")(${a}, ${b})`)
+      FlanParser.parseExpression(`#ident("op <=>")(${a}, ${b})`)
         .evaluateElseNull(vat.globalEnvironment));
     const meth = /** @type {*} */ (
-      Expression.parse(`(${a})."op <=>"(${b})`)
+      FlanParser.parseExpression(`(${a})."op <=>"(${b})`)
         .evaluateElseNull(vat.globalEnvironment));
 
     expect((func === null) ? null : func.string).toBe(want);
@@ -513,7 +513,8 @@ describe('BuiltIns', () => {
     });
     const vat = new Vat({ stdout: port('out'), stderr: port('err') });
     const env = vat.globalEnvironment;
-    const run = (text) => Expression.parse(text).evaluateElseNull(env);
+    const run = (text) =>
+      FlanParser.parseExpression(text).evaluateElseNull(env);
 
     expect(run('stdout.printStr("a\\n")')).toBeNull();
     expect(run('stderr.printStr("b")')).toBeNull();

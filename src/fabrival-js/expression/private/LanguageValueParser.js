@@ -46,7 +46,7 @@ import { Variable } from '#p/Variable';
  * an expression of a list; a part's `)` turns it back on if the part's `(`
  * turned it off.
  */
-export class LangValueParser extends BaseValueParser {
+export class LanguageValueParser extends BaseValueParser {
   /**
    * @type {?StatementTokenizer} The tokenizer for ordinary syntax, which
    * {@link #_impl_newTokenizer} made; `null` if a subclass made another kind,
@@ -173,7 +173,7 @@ export class LangValueParser extends BaseValueParser {
 
     const mark       = this._prot_mark();
     const expression = this._impl_parseEntryExpression(
-      LangValueParser.#closerAt(position), primary);
+      LanguageValueParser.#closerAt(position), primary);
     const rest       = mark.textSince();
 
     // The value's own text is kept for locating errors, from which we take
@@ -211,7 +211,7 @@ export class LangValueParser extends BaseValueParser {
    *   there.
    */
   _impl_parseAtValuePosition(token, position) {
-    if (!LangValueParser.#beginsExpressionAt(token, position)) {
+    if (!LanguageValueParser.#beginsExpressionAt(token, position)) {
       return null;
     }
 
@@ -235,7 +235,7 @@ export class LangValueParser extends BaseValueParser {
 
     const mark       = this._prot_mark();
     const expression =
-      this._impl_parseEntryExpression(LangValueParser.#closerAt(position));
+      this._impl_parseEntryExpression(LanguageValueParser.#closerAt(position));
 
     return new Part(position, mark.textSince().trimEnd(), expression);
   }
@@ -387,7 +387,7 @@ export class LangValueParser extends BaseValueParser {
       }
 
       case 'punctuation': {
-        return LangValueParser.#EXPRESSION_OPENERS.includes(token.text);
+        return LanguageValueParser.#EXPRESSION_OPENERS.includes(token.text);
       }
 
       default: {

@@ -5,7 +5,7 @@ import {
 import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, FlanParser } from '@this/expression';
 
 import { Construction } from '#p/Construction';
 
@@ -51,7 +51,7 @@ const thrownBy = (fn) => {
  */
 const run = (text, bindings = {}) =>
   Fval1Stringifier.stringify(
-    Expression.parse(text).evaluate(envOf(bindings)),
+    FlanParser.parseExpression(text).evaluate(envOf(bindings)),
     Fval1Stringifier.COMPACT);
 
 describe('parsing', () => {
@@ -59,7 +59,8 @@ describe('parsing', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
       '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
-      expect(Expression.parse(text).primary).toBeInstanceOf(BaseFabricValue);
+      expect(FlanParser.parseExpression(text).primary)
+        .toBeInstanceOf(BaseFabricValue);
     }
   });
 
@@ -85,14 +86,14 @@ describe('parsing', () => {
     ${'#Abc@1 { a: void }'}              | ${'instance'}
     ${'#Abc@1({ a: void })'}             | ${'instance'}
   `('a literal with a part or a `void` entry inside is a construction: $text', ({ text, type }) => {
-    const primary = Expression.parse(text).primary;
+    const primary = FlanParser.parseExpression(text).primary;
 
     expect(primary).toBeInstanceOf(Construction);
     expect(/** @type {Construction} */ (primary).type).toBe(type);
   });
 
   test('a nested literal with no parts stays a value inside a construction', () => {
-    const primary = /** @type {Construction} */ (Expression.parse('[(1), [2]]').primary);
+    const primary = /** @type {Construction} */ (FlanParser.parseExpression('[(1), [2]]').primary);
     const result =
       /** @type {FabricArray} */ (primary.evaluate(Environment.EMPTY));
 
@@ -129,10 +130,11 @@ describe('parsing', () => {
     ${'{ void }'}                 | ${'1:8: Unexpected token `}`; expected `:`.'}
   `('parses $text, or throws a syntax error for it', ({ text, message }) => {
     if (message === null) {
-      expect(() => Expression.parse(text)).not.toThrow();
+      expect(() => FlanParser.parseExpression(text)).not.toThrow();
     } else {
-      expect(() => Expression.parse(text)).toThrow(message);
-      expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
     }
   });
 
@@ -177,7 +179,7 @@ describe('evaluation', () => {
   });
 
   test('a construction is evaluated anew in each environment', () => {
-    const expression = Expression.parse('{ n: (value.length) }');
+    const expression = FlanParser.parseExpression('{ n: (value.length) }');
 
     for (const [text, expected] of [['[1, 2]', '{n:2}'], ['"abc"', '{n:3}']]) {
       const env = envOf({ value: text });
@@ -210,8 +212,9 @@ describe('evaluation', () => {
       ${'[{ a: void }, { a: 1, a: 2 }]'} | ${'1:23: Duplicate key: `a`.'}
       ${'[(1), { a: 1, a: 2 }]'}       | ${'1:15: Duplicate key: `a`.'}
     `('in a literal, even inside a construction, a syntax error: $text', ({ text, message }) => {
-      expect(() => Expression.parse(text)).toThrow(message);
-      expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
     });
   });
 
@@ -247,7 +250,7 @@ describe('evaluation', () => {
         ['{ a: void }', '{}'],
         ['{ x: 1, (k): void }', '{ x: 1 }']
       ]) {
-        expect(Expression.parse(text).evaluate(env)
+        expect(FlanParser.parseExpression(text).evaluate(env)
           .equals(Fval1Parser.parseOne(plain))).toBe(true);
       }
     });
@@ -282,7 +285,7 @@ describe('evaluation', () => {
 
     const env = new TracingEnvironment(bindings);
 
-    Expression.parse('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
+    FlanParser.parseExpression('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
     expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
@@ -341,7 +344,7 @@ describe('free variables', () => {
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
     ${'x."op []"([(y)])'}                        | ${['x', 'y']}
   `('$text has $names', ({ text, names }) => {
-    expect(Expression.parse(text).freeVariables).toStrictEqual(names);
+    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
   });
 });
 
@@ -376,7 +379,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[...x]'}                    | ${false}
     ${'{ a: void }'}               | ${false}
   `('$text is a value: $isValue', ({ text, isValue }) => {
-    const primary = Expression.parse(text).primary;
+    const primary = FlanParser.parseExpression(text).primary;
 
     if (isValue) {
       expect(primary).toBeInstanceOf(BaseFabricValue);
@@ -417,10 +420,11 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ x: x, (x): x }'}   | ${null}
   `('parses $text, or throws a syntax error for it', ({ text, message }) => {
     if (message === null) {
-      expect(() => Expression.parse(text)).not.toThrow();
+      expect(() => FlanParser.parseExpression(text)).not.toThrow();
     } else {
-      expect(() => Expression.parse(text)).toThrow(message);
-      expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
     }
   });
 
@@ -460,8 +464,9 @@ describe('expressions written as they stand at value positions', () => {
       ['{ a: x[0] }', '{ a: (x[0]) }'], ['[void * n]', '[void * (n)]'],
       ['#T@1 [x]', '#T@1 [(x)]']
     ]) {
-      expect(Expression.parse(bare).evaluate(env)
-        .equals(Expression.parse(parenthesized).evaluate(env))).toBe(true);
+      expect(FlanParser.parseExpression(bare).evaluate(env)
+        .equals(FlanParser.parseExpression(parenthesized).evaluate(env)))
+        .toBe(true);
     }
   });
 
@@ -496,7 +501,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ a: x, (k): v, b: [1][0] }'}    | ${['x', 'k', 'v']}
     ${'[void * n, #T@1 [p]]'}           | ${['n', 'p']}
   `('free variables of $text are $names', ({ text, names }) => {
-    expect(Expression.parse(text).freeVariables).toStrictEqual(names);
+    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
   });
 });
 
@@ -526,7 +531,7 @@ describe('spread entries', () => {
     ${'[...[1, 2]]'}              | ${'array'}
     ${'{ ...{ a: 1 } }'}          | ${'record'}
   `('a literal with a spread entry inside is a construction: $text', ({ text, type }) => {
-    const primary = Expression.parse(text).primary;
+    const primary = FlanParser.parseExpression(text).primary;
 
     expect(primary).toBeInstanceOf(Construction);
     expect(/** @type {Construction} */ (primary).type).toBe(type);
@@ -581,10 +586,11 @@ describe('spread entries', () => {
     ${'[...#Abc@1(1)]'}     | ${null}
   `('parses $text, or throws a syntax error for it', ({ text, message }) => {
     if (message === null) {
-      expect(() => Expression.parse(text)).not.toThrow();
+      expect(() => FlanParser.parseExpression(text)).not.toThrow();
     } else {
-      expect(() => Expression.parse(text)).toThrow(message);
-      expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
     }
   });
 
@@ -627,7 +633,7 @@ describe('spread entries', () => {
       const env = envOf(bindings);
 
       for (const name of ['r', 's', 'o', 'v']) {
-        expect(Expression.parse(`{ ...${name} }`).evaluate(env)
+        expect(FlanParser.parseExpression(`{ ...${name} }`).evaluate(env)
           .equals(env.lookup(name))).toBe(true);
       }
     });
@@ -672,13 +678,13 @@ describe('spread entries', () => {
       const env = envOf(bindings);
 
       for (const name of ['a', 'h', 'e']) {
-        expect(Expression.parse(`[...${name}]`).evaluate(env)
+        expect(FlanParser.parseExpression(`[...${name}]`).evaluate(env)
           .equals(env.lookup(name))).toBe(true);
       }
     });
 
     test('a long run of holes is copied as a run', () => {
-      const result = /** @type {FabricArray} */ (Expression.parse(
+      const result = /** @type {FabricArray} */ (FlanParser.parseExpression(
         '[...x, 1, ...x]').evaluate(envOf({ x: '[void * 2000000000]' })));
 
       expect(result.length).toBe(4000000001);
@@ -723,7 +729,7 @@ describe('spread entries', () => {
   });
 
   test('a spread at the bound is not an error', () => {
-    const result = Expression.parse('[...c]')
+    const result = FlanParser.parseExpression('[...c]')
       .evaluate(envOf({ c: '[void * 4294967294, 1]' }));
 
     expect(result.equals(Fval1Parser.parseOne('[void * 4294967294, 1]')))
@@ -749,7 +755,7 @@ describe('spread entries', () => {
       values.set(name, Fval1Parser.parseOne(text));
     }
 
-    Expression.parse('{ (z): [...x, (z), ...x], ...y, b: { ...y } }')
+    FlanParser.parseExpression('{ (z): [...x, (z), ...x], ...y, b: { ...y } }')
       .evaluate(new TracingEnvironment(values));
 
     expect(looked).toStrictEqual(['z', 'x', 'z', 'x', 'y', 'y']);
@@ -762,7 +768,7 @@ describe('spread entries', () => {
     ${'{ ...r, a: (s), ...{ ...t } }'}     | ${['r', 's', 't']}
     ${'#Abc@1 [...p]'}                     | ${['p']}
   `('free variables of $text are $names', ({ text, names }) => {
-    expect(Expression.parse(text).freeVariables).toStrictEqual(names);
+    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
   });
 });
 

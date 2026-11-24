@@ -1,6 +1,6 @@
 import { FabricInt } from '@this/data-model';
 import { FabrivalError, FabrivalRuntimeError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, FlanParser } from '@this/expression';
 
 describe('FabrivalRuntimeError', () => {
   test('factories make instances of the class', () => {
@@ -36,7 +36,7 @@ describe('FabrivalRuntimeError', () => {
     let caught = null;
 
     try {
-      Expression.parse('value[1]')
+      FlanParser.parseExpression('value[1]')
         .evaluate(Environment.EMPTY.with('value', new FabricInt(1n)));
     } catch (e) {
       caught = e;

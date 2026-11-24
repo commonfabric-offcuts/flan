@@ -1,9 +1,9 @@
 import {
   AnsiRenderer, BaseFabricValue, Environment, FabricGlobals, FabricString,
   FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
-  FabrivalSyntaxError, Fval1Parser, Fvj1Parser, JsonParser, JsoncParser,
-  PrintFormat, Program, StringUtil, Utf8Decoder, ValueFormatter, ValuePrinter,
-  Vat
+  FabrivalSyntaxError, FlanParser, Fval1Parser, Fvj1Parser, JsonParser,
+  JsoncParser, PrintFormat, Program, StringUtil, Utf8Decoder, ValueFormatter,
+  ValuePrinter, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -461,7 +461,7 @@ evaluated; 2 for a usage error.`;
     try {
       // A program from the command line has no path, so its errors are
       // located in `program`, as an input's are in its source.
-      program = Program.parse(
+      program = FlanParser.parseProgram(
         options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL);
     } catch (e) {
       if (e instanceof FabrivalError) {

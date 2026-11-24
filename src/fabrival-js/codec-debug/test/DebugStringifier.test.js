@@ -5,7 +5,7 @@ import {
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, Expression, Vat } from '@this/expression';
+import { Environment, FlanParser, Vat } from '@this/expression';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url } from '@this/util';
@@ -27,7 +27,8 @@ const compact = (value) =>
   DebugStringifier.stringify(value, DebugStringifier.COMPACT);
 
 // A value as Flan reads it: the odd tags are a syntax error in FVAL1.
-const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
+const program = (text) =>
+  FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
 const parsed  = (text) => compact(program(text));
 
 describe('DebugStringifier', () => {
@@ -228,7 +229,7 @@ describe('DebugStringifier.write()', () => {
   test('writes an `iota` by its sequence number and a function by its name', () => {
     // Each in a vat of its own, so that every count starts at 0.
     const result = (text) =>
-      Expression.parse(text).evaluate(newVat().globalEnvironment);
+      FlanParser.parseExpression(text).evaluate(newVat().globalEnvironment);
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(result('iota()'), format))

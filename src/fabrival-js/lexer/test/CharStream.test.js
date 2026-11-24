@@ -1,6 +1,6 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
-import { Expression } from '@this/expression';
+import { FlanParser } from '@this/expression';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
@@ -265,7 +265,7 @@ describe('CharStream over a chunk source', () => {
       const chunky  = compact(Fval1Parser.parseOne(chunkySource(text)));
       expect(chunky).toBe(whole);
     }
-    expect(Expression.parse(chunkySource('value [ 1 ] . length')).accessCount).toBe(2);
+    expect(FlanParser.parseExpression(chunkySource('value [ 1 ] . length')).accessCount).toBe(2);
   });
 
   test('peeks and resets across chunk boundaries', () => {

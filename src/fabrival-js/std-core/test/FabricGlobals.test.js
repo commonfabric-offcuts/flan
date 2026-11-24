@@ -5,7 +5,7 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, FlanParser } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricGlobals } from '@this/std-core';
@@ -14,7 +14,8 @@ const str   = (s) => new FabricString(s);
 const parse = (text) => Fval1Parser.parseOne(text);
 
 // A value as Flan reads it: the tag `core.Globals` is a syntax error in FVAL1.
-const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
+const program = (text) =>
+  FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
 
 beforeAll(async () => {
   if (!BaseFabricValue.HASH_ALGORITHMS.includes('fid1')) {
@@ -159,7 +160,7 @@ describe('FabricGlobals', () => {
   test('has the instance getters and the three shortcuts, no others', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
-    const run     = (text) => Expression.parse(text).evaluate(env);
+    const run     = (text) => FlanParser.parseExpression(text).evaluate(env);
 
     expect(run('globals.type').equals(new FabricSymbol('instance'))).toBe(true);
     expect(run('globals.tag').equals(new FabricSymbol('core.Globals'))).toBe(true);
@@ -181,10 +182,10 @@ describe('FabricGlobals', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
 
-    expect(Expression.parse('globals.hash(@fid1).type').evaluate(env)
+    expect(FlanParser.parseExpression('globals.hash(@fid1).type').evaluate(env)
       .equals(new FabricSymbol('hash')))
       .toBe(true);
-    expect(Expression.parse('globals.hash(@fid1)').evaluate(env)
+    expect(FlanParser.parseExpression('globals.hash(@fid1)').evaluate(env)
       .equals(globals.hash('fid1'))).toBe(true);
   });
 });

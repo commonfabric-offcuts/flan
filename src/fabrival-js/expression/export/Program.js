@@ -9,8 +9,8 @@ import { Expression } from '#x/Expression';
 /**
  * A parsed statement list, per the manual's Flan page: one or more
  * statements, each an expression or a `const` declaration, to be evaluated in
- * order in one environment. {@link Program.parse} makes one from text, and
- * {@link #results} evaluates it.
+ * order in one environment. `FlanParser.parseProgram()` makes one from
+ * text, and {@link #results} evaluates it.
  *
  * Flan's scoping is lexical: a name refers to the binding in scope where the
  * name is written, which in a list is the nearest declaration of it before
@@ -27,8 +27,8 @@ export class Program {
   #statements;
 
   /**
-   * Constructs an instance. Use {@link Program.parse} rather than calling
-   * this directly.
+   * Constructs an instance. Use `FlanParser.parseProgram()` rather than
+   * calling this directly.
    *
    * @param {Array<Expression|Declaration>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
@@ -57,10 +57,6 @@ export class Program {
     this.#statements = Object.freeze([...statements]);
     Object.freeze(this);
   }
-
-  //
-  // Instance members
-  //
 
   /**
    * @returns {ReadonlyArray<string>} The names the environment must bind for
@@ -128,30 +124,6 @@ export class Program {
         yield statement.evaluateElseNull(current);
       }
     }
-  }
-
-  //
-  // Static members
-  //
-
-  /**
-   * Parses statement-list text, per the manual's Flan page: one or more
-   * statements, each an expression or a `const` declaration, each ended by a
-   * `;` or by a line break outside every delimiter and comment, with a single
-   * `;` allowed at the end. Line breaks between statements are whitespace. An
-   * empty list, an empty element, and a second declaration of a name are
-   * syntax errors.
-   *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
-   * @param {?string} [path] The file path or other designation of the
-   *   source, for error locations; `null` if it has none.
-   * @returns {Program} The parsed program.
-   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
-   *   valid statement list.
-   */
-  static parse(source, path = null) {
-    return new Program(Expression.parseStatements(source, path));
   }
 
   static {

@@ -23,7 +23,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricRecord, FabricString
 } from '@this/data-model';
-import { Environment, Expression, Program } from '@this/expression';
+import { Environment, Expression, FlanParser } from '@this/expression';
 
 /**
  * Writes a value as compact FVAL1.
@@ -81,7 +81,7 @@ function constructionOf(value) {
  * @returns {Array<Expression>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<Expression>} */ (Program.parse(text).statements);
+  /** @type {Array<Expression>} */ (FlanParser.parseProgram(text).statements);
 
 /**
  * Parses a statement list and evaluates each expression.
@@ -222,7 +222,7 @@ export const CASES = Object.freeze([
     kind:   'call',
     inputs: ACCESS_EXPRESSIONS,
     run:    (text, count) => {
-      const expression = Expression.parse(text);
+      const expression = FlanParser.parseExpression(text);
       let   result     = 0;
 
       for (let i = 0; i < count; i++) {

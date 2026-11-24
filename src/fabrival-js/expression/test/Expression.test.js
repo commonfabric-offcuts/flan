@@ -3,13 +3,14 @@ import {
   BaseFabricValue, FabricArray, FabricFunction, FabricIota
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Environment, Expression, Program } from '@this/expression';
+import { Environment, Expression, FlanParser } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 
 const env = (text) => Environment.EMPTY.with('value', Fval1Parser.parseOne(text));
 
-const evaluate = (expr, text) => Expression.parse(expr).evaluate(env(text));
+const evaluate = (expr, text) =>
+  FlanParser.parseExpression(expr).evaluate(env(text));
 
 /**
  * Parses a statement list whose statements are all expressions.
@@ -18,7 +19,7 @@ const evaluate = (expr, text) => Expression.parse(expr).evaluate(env(text));
  * @returns {Array<Expression>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<Expression>} */ (Program.parse(text).statements);
+  /** @type {Array<Expression>} */ (FlanParser.parseProgram(text).statements);
 
 /**
  * Gets the name of the variable an expression begins with.
@@ -36,7 +37,7 @@ beforeAll(async () => {
 
 describe('parse()', () => {
   test('accepts whitespace between tokens', () => {
-    expect(Expression.parse(' value [ 1 ] . length ').accessCount).toBe(2);
+    expect(FlanParser.parseExpression(' value [ 1 ] . length ').accessCount).toBe(2);
   });
 
   test.each([
@@ -52,7 +53,7 @@ describe('parse()', () => {
     ['value.1abc'],
     ['value[1 2]']
   ])('throws a syntax error for %s', (text) => {
-    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseExpression(text)).toThrow(FabrivalSyntaxError);
   });
 
   test.each`
@@ -76,11 +77,11 @@ describe('parse()', () => {
     ${'value[1 2]'} | ${'1:9: Unexpected token `2`; expected `]`.'}
     ${'value 1'}  | ${'1:7: Unexpected token `1` after the expression.'}
   `('reports $message for $text', ({ text, message }) => {
-    expect(() => Expression.parse(text)).toThrow(message);
+    expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 });
 
-describe('a statement list (`Program.parse()`)', () => {
+describe('a statement list (`FlanParser.parseProgram()`)', () => {
   test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
     expect(expressionsOf('value').map((e) => e.accessCount))
       .toStrictEqual([0]);
@@ -115,7 +116,7 @@ describe('a statement list (`Program.parse()`)', () => {
   });
 
   test('`parse()` takes exactly one expression', () => {
-    expect(() => Expression.parse('value; value'))
+    expect(() => FlanParser.parseExpression('value; value'))
       .toThrow('Unexpected token `;` after the expression.');
   });
 });
@@ -233,8 +234,8 @@ describe('line breaks in a statement list', () => {
   });
 
   test('`parse()` takes a line break as whitespace', () => {
-    expect(Expression.parse('value\n["a"]\n.length').accessCount).toBe(2);
-    expect(Expression.parse('value.hash\n(@fid1)').accessCount).toBe(1);
+    expect(FlanParser.parseExpression('value\n["a"]\n.length').accessCount).toBe(2);
+    expect(FlanParser.parseExpression('value.hash\n(@fid1)').accessCount).toBe(1);
   });
 });
 
@@ -265,7 +266,7 @@ describe('literals', () => {
     ${'1. .type'}                      | ${'symbol'}    | ${1}
     ${' /* c */ [ 1 /* d */ ] .length '} | ${'int'}     | ${1}
   `('parses $text as a literal with $count form(s) applied', ({ text, typeName, count }) => {
-    const expression = Expression.parse(text);
+    const expression = FlanParser.parseExpression(text);
 
     expect(expression.primary).toBeInstanceOf(BaseFabricValue);
     expect(expression.accessCount).toBe(count);
@@ -290,7 +291,7 @@ describe('literals', () => {
     ${'("x".displayWidth)'}      | ${0}  | ${'1'}
   `('parses $text as a parenthesized expression with $count form(s) applied',
     ({ text, count, result }) => {
-      const expression = Expression.parse(text);
+      const expression = FlanParser.parseExpression(text);
 
       expect(expression.primary).toBeInstanceOf(Expression);
       expect(expression.accessCount).toBe(count);
@@ -317,18 +318,18 @@ describe('literals', () => {
     ${'1 ?? ]'}   | ${'1:6: Unmatched `]`.'}
     ${'[1, )'}    | ${'1:5: Unexpected token `)`; expected a value.'}
   `('throws a syntax error for $text: $message', ({ text, message }) => {
-    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
-    expect(() => Expression.parse(text)).toThrow(message);
+    expect(() => FlanParser.parseExpression(text)).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
   test('a parenthesized variable is a reference; a literal is not', () => {
-    expect(Expression.parse('(value).type').freeVariables).toStrictEqual(['value']);
-    expect(Expression.parse('((x["a"]))').freeVariables).toStrictEqual(['x']);
-    expect(Expression.parse('(1).type').freeVariables).toStrictEqual([]);
-    expect(Expression.parse('value').freeVariables).toStrictEqual(['value']);
-    expect(Expression.parse('[1]').freeVariables).toStrictEqual([]);
-    expect(Expression.parse('((1))').evaluate(Environment.EMPTY).value).toBe(1n);
-    expect(() => Expression.parse('(value)').evaluate(Environment.EMPTY))
+    expect(FlanParser.parseExpression('(value).type').freeVariables).toStrictEqual(['value']);
+    expect(FlanParser.parseExpression('((x["a"]))').freeVariables).toStrictEqual(['x']);
+    expect(FlanParser.parseExpression('(1).type').freeVariables).toStrictEqual([]);
+    expect(FlanParser.parseExpression('value').freeVariables).toStrictEqual(['value']);
+    expect(FlanParser.parseExpression('[1]').freeVariables).toStrictEqual([]);
+    expect(FlanParser.parseExpression('((1))').evaluate(Environment.EMPTY).value).toBe(1n);
+    expect(() => FlanParser.parseExpression('(value)').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `value`.');
   });
 
@@ -342,26 +343,26 @@ describe('literals', () => {
   });
 
   test('`value` is a variable like any other', () => {
-    expect(variableName(Expression.parse('value'))).toBe('value');
-    expect(variableName(Expression.parse('value.type'))).toBe('value');
+    expect(variableName(FlanParser.parseExpression('value'))).toBe('value');
+    expect(variableName(FlanParser.parseExpression('value.type'))).toBe('value');
   });
 
   test('evaluates from the literal, ignoring the given value', () => {
     expect(evaluate('[10, 20][1]', '[1, 2]').value).toBe(20n);
     expect(evaluate('{ a: 1 }["a"]', '"x"').value).toBe(1n);
-    expect(Expression.parse('"abc"').primary.equals(Fval1Parser.parseOne('"abc"')))
+    expect(FlanParser.parseExpression('"abc"').primary.equals(Fval1Parser.parseOne('"abc"')))
       .toBe(true);
   });
 
   test('may be evaluated in the empty environment; the environment is checked', () => {
-    expect(Expression.parse('[1].length').evaluate(Environment.EMPTY).value).toBe(1n);
+    expect(FlanParser.parseExpression('[1].length').evaluate(Environment.EMPTY).value).toBe(1n);
     // @ts-expect-error: `null` for an `Environment`, on purpose
-    expect(() => Expression.parse('[1]').evaluate(null))
+    expect(() => FlanParser.parseExpression('[1]').evaluate(null))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: a value for an `Environment`, on purpose
-    expect(() => Expression.parse('[1]').evaluate(Fval1Parser.parseOne('1')))
+    expect(() => FlanParser.parseExpression('[1]').evaluate(Fval1Parser.parseOne('1')))
       .toThrow(FabrivalArgumentError);
-    expect(() => Expression.parse('value').evaluate(Environment.EMPTY))
+    expect(() => FlanParser.parseExpression('value').evaluate(Environment.EMPTY))
       .toThrow(FabrivalRuntimeError);
   });
 
@@ -402,11 +403,11 @@ describe('record keys in the tag syntax', () => {
   });
 
   test('are syntax errors in the generic ways when not in the tag syntax', () => {
-    expect(() => Expression.parse('{ a.b: 1 }'))
+    expect(() => FlanParser.parseExpression('{ a.b: 1 }'))
       .toThrow('1:3: Invalid record key: `a.b`.');
-    expect(() => Expression.parse('{ (value): 1, a .b@1: 1 }'))
+    expect(() => FlanParser.parseExpression('{ (value): 1, a .b@1: 1 }'))
       .toThrow('1:17: Unexpected token `.`; expected `:`.');
-    expect(() => Expression.parse('{ @sym: 1 }'))
+    expect(() => FlanParser.parseExpression('{ @sym: 1 }'))
       .toThrow('1:3: Unexpected token `@sym`; expected a record key.');
   });
 });
@@ -417,7 +418,7 @@ describe('variables', () => {
     ['a_b'], ['_'], ['__'], ['_x'], ['_1'], ['x_'], ['a__b'], ['_true'],
     ['true_'], ['__proto__']
   ])('parses %s as a variable', (name) => {
-    const expression = Expression.parse(`${name}.type`);
+    const expression = FlanParser.parseExpression(`${name}.type`);
 
     expect(variableName(expression)).toBe(name);
     expect(expression.freeVariables).toStrictEqual([name]);
@@ -429,7 +430,7 @@ describe('variables', () => {
     ['true', 'boolean'], ['false', 'boolean'], ['null', 'null'],
     ['undefined', 'undefined'], ['infinity', 'float'], ['nan', 'float']
   ])('keeps the reserved word %s a literal', (word, typeName) => {
-    const expression = Expression.parse(`${word}.type`);
+    const expression = FlanParser.parseExpression(`${word}.type`);
 
     expect(expression.primary).toBeInstanceOf(BaseFabricValue);
     expect(expression.freeVariables).toStrictEqual([]);
@@ -437,13 +438,13 @@ describe('variables', () => {
   });
 
   test('`void` is reserved, not a variable', () => {
-    expect(() => Expression.parse('void')).toThrow('Unexpected word: `void`.');
-    expect(() => Expression.parse('void.type')).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseExpression('void')).toThrow('Unexpected word: `void`.');
+    expect(() => FlanParser.parseExpression('void.type')).toThrow(FabrivalSyntaxError);
   });
 
   test('a word which is not an identifier is a syntax error', () => {
-    expect(() => Expression.parse('a@b')).toThrow('Not an identifier: `a@b`.');
-    expect(() => Expression.parse('Tag@1')).toThrow('Not an identifier: `Tag@1`.');
+    expect(() => FlanParser.parseExpression('a@b')).toThrow('Not an identifier: `a@b`.');
+    expect(() => FlanParser.parseExpression('Tag@1')).toThrow('Not an identifier: `Tag@1`.');
   });
 
   test.each`
@@ -461,11 +462,11 @@ describe('variables', () => {
     const value       = Fval1Parser.parseOne('[1]');
     const environment = Environment.EMPTY.with(name, value);
 
-    expect(Expression.parse(name).evaluate(environment)).toBe(value);
-    expect(Expression.parse(`${name}.type`).freeVariables).toStrictEqual([name]);
-    expect(() => Expression.parse(`${name}v.type`))
+    expect(FlanParser.parseExpression(name).evaluate(environment)).toBe(value);
+    expect(FlanParser.parseExpression(`${name}.type`).freeVariables).toStrictEqual([name]);
+    expect(() => FlanParser.parseExpression(`${name}v.type`))
       .toThrow(`1:1: Not an identifier: \`${name}v\`.`);
-    expect(() => Expression.parse(`(${name}v)`))
+    expect(() => FlanParser.parseExpression(`(${name}v)`))
       .toThrow(`1:2: Not an identifier: \`${name}v\`.`);
   });
 
@@ -482,9 +483,9 @@ describe('variables', () => {
       .with('a', Fval1Parser.parseOne('[10, 20]'))
       .with('b', Fval1Parser.parseOne('{ x: "y" }'));
 
-    expect(Expression.parse('a[1]').evaluate(environment).value).toBe(20n);
-    expect(Expression.parse('b["x"]').evaluate(environment).value).toBe('y');
-    expect(Expression.parse('(a).length').evaluate(environment).value).toBe(2n);
+    expect(FlanParser.parseExpression('a[1]').evaluate(environment).value).toBe(20n);
+    expect(FlanParser.parseExpression('b["x"]').evaluate(environment).value).toBe('y');
+    expect(FlanParser.parseExpression('(a).length').evaluate(environment).value).toBe(2n);
   });
 
   test.each`
@@ -501,7 +502,7 @@ describe('variables', () => {
     ${'#ident("""\nx\n""")'}          | ${'x\n'}
   `('`#ident` names a variable by a string literal: $text', ({ text, name }) => {
     const value       = Fval1Parser.parseOne('[1, 2]');
-    const expression  = Expression.parse(text);
+    const expression  = FlanParser.parseExpression(text);
     const environment = Environment.EMPTY.with(name, value);
 
     expect(variableName(expression)).toBe(name);
@@ -515,7 +516,7 @@ describe('variables', () => {
       .with('a b', Fval1Parser.parseOne('[10, 20]'))
       .with('f', new FabricFunction(iota, 1, (x) => x));
     const is = (text, want) => {
-      const got = Expression.parse(text).evaluate(environment);
+      const got = FlanParser.parseExpression(text).evaluate(environment);
 
       expect(got.equals(Fval1Parser.parseOne(want))).toBe(true);
     };
@@ -533,12 +534,13 @@ describe('variables', () => {
     is('[...#ident("a b")].length', '2');
     is('#ident("f")(#ident("a b"))[1]', '20');
     is('#ident("f")(1) ?? #ident("unbound")', '1');
-    expect(Expression.parse('[#ident("p"), q, #ident("p"), #ident("r s")]')
+    expect(FlanParser.parseExpression('[#ident("p"), q, #ident("p"), #ident("r s")]')
       .freeVariables).toStrictEqual(['p', 'q', 'r s']);
   });
 
   test('a `#ident` reference is unbound as the variable is, shown as written', () => {
-    const run = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
+    const run = (text) =>
+      FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
 
     expect(() => run('#ident("b")')).toThrow('Unbound variable: `b`.');
     expect(() => run('#ident("b").type')).toThrow('Unbound variable: `b`.');
@@ -567,26 +569,26 @@ describe('variables', () => {
     ${'#idents("x")'}      | ${'1:2: The instance tag `idents` must be quoted: write `#"idents"`.'}
     ${'#Ident("x")'}       | ${'1:2: The instance tag `Ident` must be quoted: write `#"Ident"`.'}
   `('a malformed `#ident` is a syntax error: $text', ({ text, message }) => {
-    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
-    expect(() => Expression.parse(text)).toThrow(message);
+    expect(() => FlanParser.parseExpression(text)).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
   test('`#ident` with more of a tag after it is an instance, as before', () => {
-    const value = Expression.parse('#ident@1("x")').evaluate(Environment.EMPTY);
+    const value = FlanParser.parseExpression('#ident@1("x")').evaluate(Environment.EMPTY);
 
     expect(value.typeName).toBe('instance');
-    expect(Expression.parse('#ident.x@1("x")').evaluate(Environment.EMPTY)
+    expect(FlanParser.parseExpression('#ident.x@1("x")').evaluate(Environment.EMPTY)
       .typeName).toBe('instance');
   });
 
   test('an unbound variable is a runtime error, with no context', () => {
     const environment = Environment.EMPTY.with('a', Fval1Parser.parseOne('1'));
 
-    expect(() => Expression.parse('b').evaluate(environment))
+    expect(() => FlanParser.parseExpression('b').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
-    expect(() => Expression.parse('b.type').evaluate(environment))
+    expect(() => FlanParser.parseExpression('b.type').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
-    expect(() => Expression.parse('(b).type').evaluate(environment))
+    expect(() => FlanParser.parseExpression('(b).type').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
   });
 });
@@ -621,7 +623,7 @@ describe('evaluate()', () => {
 
   test('throws an argument error for a non-value', () => {
     // @ts-expect-error: a bigint for an `Environment`, on purpose
-    expect(() => Expression.parse('value').evaluate(1n)).toThrow(FabrivalArgumentError);
+    expect(() => FlanParser.parseExpression('value').evaluate(1n)).toThrow(FabrivalArgumentError);
   });
 
   test.each([
@@ -641,12 +643,12 @@ describe('evaluate()', () => {
 
 describe('method calls', () => {
   test('parse with any value as an argument, and whitespace', () => {
-    expect(Expression.parse('value.hash(@fid1)').accessCount).toBe(1);
-    expect(Expression.parse('value . hash ( @fid1 )').accessCount).toBe(1);
-    expect(Expression.parse('value.f()').accessCount).toBe(1);
-    expect(Expression.parse('value.f(1, "a", [1, { b: 2 }], @s)').accessCount)
+    expect(FlanParser.parseExpression('value.hash(@fid1)').accessCount).toBe(1);
+    expect(FlanParser.parseExpression('value . hash ( @fid1 )').accessCount).toBe(1);
+    expect(FlanParser.parseExpression('value.f()').accessCount).toBe(1);
+    expect(FlanParser.parseExpression('value.f(1, "a", [1, { b: 2 }], @s)').accessCount)
       .toBe(1);
-    expect(Expression.parse('value.f(#T@1(1)).g["x"].h(1)').accessCount)
+    expect(FlanParser.parseExpression('value.f(#T@1(1)).g["x"].h(1)').accessCount)
       .toBe(4);
   });
 
@@ -673,8 +675,8 @@ describe('method calls', () => {
     ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
     ${'value.f(1)x'}      | ${'1:11: Unexpected token `x` after the expression.'}
   `('reports $message for $text', ({ text, message }) => {
-    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
-    expect(() => Expression.parse(text)).toThrow(message);
+    expect(() => FlanParser.parseExpression(text)).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
   test('hashes with the named algorithm after checking the argument', () => {
@@ -712,9 +714,9 @@ describe('method calls', () => {
       .toThrow('In method call `."op []"(1, 2)`: Method `."op []"()` takes 1 argument; got 2.');
     expect(() => evaluate('value[1]', '1'))
       .toThrow('In bracket form `[1]`: Cannot index a value of type `int`.');
-    expect(() => Expression.parse('value.('))
+    expect(() => FlanParser.parseExpression('value.('))
       .toThrow('Unexpected token `(`; expected an identifier or a string.');
-    expect(() => Expression.parse('value."x'))
+    expect(() => FlanParser.parseExpression('value."x'))
       .toThrow(FabrivalSyntaxError);
   });
 
@@ -756,7 +758,8 @@ describe('method calls', () => {
 
     const both     = new Both(7n);
     const bindings = Environment.EMPTY.with('value', both);
-    const run      = (text) => Expression.parse(text).evaluate(bindings);
+    const run      = (text) =>
+      FlanParser.parseExpression(text).evaluate(bindings);
 
     expect(run('value.twice[0]')).toBe(both);
     expect(run('value."get twice"()[1]')).toBe(both);
@@ -772,9 +775,9 @@ describe('method calls', () => {
       .toThrow(`In getter call \`.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
     expect(() => evaluate(`value.${name}()`, '[1]'))
       .toThrow(`In method call \`.${name}()\`: Cannot call \`.${name}()\` on a value of type \`array\`.`);
-    expect(() => Expression.parse(`value.${name}n`))
+    expect(() => FlanParser.parseExpression(`value.${name}n`))
       .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
-    expect(() => Expression.parse(`value.${name}n()`))
+    expect(() => FlanParser.parseExpression(`value.${name}n()`))
       .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
   });
 
@@ -783,12 +786,12 @@ describe('method calls', () => {
     const value = Fval1Parser.parseOne('[1]');
 
     expect(name.length).toBe(100);
-    expect(Fval1Stringifier.stringify(Expression.parse(`${name}.type`)
+    expect(Fval1Stringifier.stringify(FlanParser.parseExpression(`${name}.type`)
       .evaluate(Environment.EMPTY.with(name, value)), Fval1Stringifier.COMPACT))
       .toBe('@array');
-    expect(() => Expression.parse(`_${name}`))
+    expect(() => FlanParser.parseExpression(`_${name}`))
       .toThrow(`1:1: Not an identifier: \`_${name}\`.`);
-    expect(() => Expression.parse(`value._${name}`))
+    expect(() => FlanParser.parseExpression(`value._${name}`))
       .toThrow(`1:7: Not an identifier: \`_${name}\`.`);
   });
 
@@ -799,7 +802,7 @@ describe('method calls', () => {
     ${'value.x@0()'}    | ${'1:7: Not an identifier: `x@0`.'}
     ${'value.type.a1@'} | ${'1:12: Not an identifier: `a1@`.'}
   `('a word almost an identifier after `.` is a syntax error: $text', ({ text, message }) => {
-    expect(() => Expression.parse(text)).toThrow(message);
+    expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
   test.each`
@@ -869,7 +872,8 @@ describe('calls', () => {
    * @returns {string} The result.
    */
   const run = (text) => Fval1Stringifier.stringify(
-    Expression.parse(text).evaluate(callEnv()), Fval1Stringifier.COMPACT);
+    FlanParser.parseExpression(text).evaluate(callEnv()),
+    Fval1Stringifier.COMPACT);
 
   beforeEach(() => {
     calls = [];
@@ -889,7 +893,7 @@ describe('calls', () => {
     ${'f\n(1)'}                     | ${1}
     ${'f(...a, 1, ...b)'}           | ${1}
   `('parses $text with $count form(s) applied', ({ text, count }) => {
-    expect(Expression.parse(text).accessCount).toBe(count);
+    expect(FlanParser.parseExpression(text).accessCount).toBe(count);
   });
 
   test.each`
@@ -904,8 +908,8 @@ describe('calls', () => {
     ${'f(1]'}         | ${'1:4: Unexpected token `]`; expected `,` or `)`.'}
     ${'f()x'}         | ${'1:4: Unexpected token `x` after the expression.'}
   `('reports $message for $text', ({ text, message }) => {
-    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
-    expect(() => Expression.parse(text)).toThrow(message);
+    expect(() => FlanParser.parseExpression(text)).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
   test('in a statement list, a `(` on a new line begins an expression', () => {
@@ -918,7 +922,7 @@ describe('calls', () => {
   });
 
   test('names the variables in the arguments as free', () => {
-    expect(Expression.parse('f(a, [b], ...c)(a)').freeVariables)
+    expect(FlanParser.parseExpression('f(a, [b], ...c)(a)').freeVariables)
       .toStrictEqual(['f', 'a', 'b', 'c']);
   });
 
@@ -1012,7 +1016,7 @@ describe('arguments and keys', () => {
    */
   const run = (text, bindings) =>
     Fval1Stringifier.stringify(
-      Expression.parse(text).evaluate(envOf(bindings)),
+      FlanParser.parseExpression(text).evaluate(envOf(bindings)),
       Fval1Stringifier.COMPACT);
 
   const bindings = {
@@ -1206,7 +1210,7 @@ describe('arguments and keys', () => {
       const big = new FabricArray(new Array(1_000_000).fill(one));
       const environment = Environment.EMPTY.with('big', big);
 
-      expect(() => Expression.parse('[1].hash(...big)')
+      expect(() => FlanParser.parseExpression('[1].hash(...big)')
         .evaluate(environment))
         .toThrow('Method `.hash()` takes 1 argument; got 1000000.');
       expect(() => run('arr.hash(1, ...[void * 4000000000])', bindings))
@@ -1224,7 +1228,7 @@ describe('arguments and keys', () => {
     ${'[1][b]'}                    | ${['b']}
     ${'a.f(...b, c, ...[d])'}      | ${['a', 'b', 'c', 'd']}
   `('free variables of $text are $names', ({ text, names }) => {
-    expect(Expression.parse(text).freeVariables).toStrictEqual(names);
+    expect(FlanParser.parseExpression(text).freeVariables).toStrictEqual(names);
   });
 });
 

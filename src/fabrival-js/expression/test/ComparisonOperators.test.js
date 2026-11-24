@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
-import { Environment, Expression, Program, Vat } from '@this/expression';
+import { Environment, FlanParser, Vat } from '@this/expression';
 
 import { Variable } from '#p/Variable';
 
@@ -24,7 +24,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for no value.
  */
-const run = (text) => Expression.parse(text).evaluateElseNull(
+const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
   newVat().globalEnvironment.with('x', new FabricInt(7n)));
 
 /**
@@ -34,7 +34,7 @@ const run = (text) => Expression.parse(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...Program.parse(text).results(newVat().globalEnvironment)]
+  [...FlanParser.parseProgram(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the comparison operators', () => {
@@ -64,26 +64,26 @@ describe('the comparison operators', () => {
   });
 
   test('are the calls they are defined as', () => {
-    const sugared = Expression.parse('x.type :==: [1][0]');
-    const written = Expression.parse('#ident("op :==:")(x.type, [1][0])');
+    const sugared = FlanParser.parseExpression('x.type :==: [1][0]');
+    const written = FlanParser.parseExpression('#ident("op :==:")(x.type, [1][0])');
 
     expect(sugared.primary).toBeInstanceOf(Variable);
     expect(/** @type {Variable} */ (sugared.primary).name).toBe('op :==:');
     expect(/** @type {Variable} */ (written.primary).name).toBe('op :==:');
     expect(sugared.freeVariables).toStrictEqual(written.freeVariables);
     expect(sugared.freeVariables).toStrictEqual(['op :==:', 'x']);
-    expect(Expression.parse('1 :!=: 2').freeVariables)
+    expect(FlanParser.parseExpression('1 :!=: 2').freeVariables)
       .toStrictEqual(['op :!=:']);
   });
 
   test('call whatever the name is bound to, with the two operands', () => {
     const env = newVat().globalEnvironment;
 
-    expect(() => Expression.parse('1 :==: [2, 3].length')
+    expect(() => FlanParser.parseExpression('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
       .toThrow('In call `:==: [2, 3].length`: Function `iota` takes 0 '
         + 'arguments; got 2.');
-    expect(() => Expression.parse('1 :==: 2')
+    expect(() => FlanParser.parseExpression('1 :==: 2')
       .evaluate(env.with('op :==:', new FabricInt(5n))))
       .toThrow('In call `:==: 2`: Cannot call a value of type `int`.');
   });
@@ -142,7 +142,7 @@ describe('the comparison operators', () => {
     ${'{ a:==: 1 }'}       | ${'1:4: Unexpected token `:==:`; expected `:`.'}
     ${'{ "a" :==: "b": 1 }'} | ${'1:7: Unexpected token `:==:`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
-    expect(() => Expression.parse(source)).toThrow(message);
+    expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
   test('leave a `:` what it was where no operator is written', () => {
@@ -151,14 +151,14 @@ describe('the comparison operators', () => {
   });
 
   test('end at a line break in a list, like any expression', () => {
-    expect(() => Program.parse('1 :==:\n2'))
+    expect(() => FlanParser.parseProgram('1 :==:\n2'))
       .toThrow('1:7: Expected an expression.');
-    expect(() => Program.parse('1\n:==: 2'))
+    expect(() => FlanParser.parseProgram('1\n:==: 2'))
       .toThrow('2:1: Unexpected token `:==:`; expected an expression.');
-    expect(() => Program.parse('1 :==: 2 3'))
+    expect(() => FlanParser.parseProgram('1 :==: 2 3'))
       .toThrow('1:10: Unexpected token `3`; expected an expression operator '
         + 'or end of statement.');
-    expect(Program.parse('(1 :==:\n2)\n3 :!=: 4; 5').statements)
+    expect(FlanParser.parseProgram('(1 :==:\n2)\n3 :!=: 4; 5').statements)
       .toHaveLength(3);
     expect(runProgram('[1 :==:\n1][0]\n2 :!=: [\n2\n].length'))
       .toStrictEqual([true, true]);
@@ -170,9 +170,9 @@ describe('the comparison operators', () => {
       .toStrictEqual([false, false]);
     expect(runProgram('1 :==: 1\nconst #ident("op :==:") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(Program.parse('1 :==: 2; it :!=: 3').freeVariables)
+    expect(FlanParser.parseProgram('1 :==: 2; it :!=: 3').freeVariables)
       .toStrictEqual(['op :==:', 'op :!=:', 'it']);
-    expect(() => Expression.parse('1 :==: 1').evaluate(Environment.EMPTY))
+    expect(() => FlanParser.parseExpression('1 :==: 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op :==:")`.');
   });
 
@@ -191,7 +191,7 @@ describe('the comparison operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = 'x.type :==: [1, 2 :!=: 3]';
     const chunks = [...text][Symbol.iterator]();
-    const parsed = Expression.parse(chunks);
+    const parsed = FlanParser.parseExpression(chunks);
 
     expect(parsed.freeVariables).toStrictEqual(['op :==:', 'x', 'op :!=:']);
     expect(parsed.evaluate(
@@ -245,8 +245,8 @@ describe('the ordering operators', () => {
   test.each([':<:', ':<=:', ':>:', ':>=:', ':<=>:'])(
     '`%s` is the call it is defined as', (operator) => {
       const name    = `op ${operator}`;
-      const sugared = Expression.parse(`x.type ${operator} [1][0]`);
-      const written = Expression.parse(`#ident("${name}")(x.type, [1][0])`);
+      const sugared = FlanParser.parseExpression(`x.type ${operator} [1][0]`);
+      const written = FlanParser.parseExpression(`#ident("${name}")(x.type, [1][0])`);
 
       expect(sugared.primary).toBeInstanceOf(Variable);
       expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
@@ -256,7 +256,7 @@ describe('the ordering operators', () => {
       const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
       expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
-      expect(() => Expression.parse(`1 ${operator} 2`)
+      expect(() => FlanParser.parseExpression(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
         .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
           + '`int`.');
@@ -295,7 +295,7 @@ describe('the ordering operators', () => {
     ${'{ a:<: 1 }'}        | ${'1:4: Unexpected token `:<:`; expected `:`.'}
     ${'{ a:<=>:1 }'}       | ${'1:4: Unexpected token `:<=>:`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
-    expect(() => Expression.parse(source)).toThrow(message);
+    expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
   test('refer to the variable in scope where they are written', () => {
@@ -304,9 +304,9 @@ describe('the ordering operators', () => {
       .toStrictEqual([false, false]);
     expect(runProgram('1 :<: 2\nconst #ident("op :<:") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(Program.parse('1 :<: 2; it :<=>: 3; 4 :>=: 5').freeVariables)
+    expect(FlanParser.parseProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5').freeVariables)
       .toStrictEqual(['op :<:', 'op :<=>:', 'it', 'op :>=:']);
-    expect(() => Expression.parse('1 :<=>: 1').evaluate(Environment.EMPTY))
+    expect(() => FlanParser.parseExpression('1 :<=>: 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op :<=>:")`.');
   });
 
@@ -324,10 +324,10 @@ describe('the ordering operators', () => {
     const text   = '[x :<=>: 7, x:<:8, x :>=: 8, x :<=: 7, x :>: 7]';
     const chunks = [...text][Symbol.iterator]();
     const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
-    const result = Expression.parse(chunks).evaluate(env);
+    const result = FlanParser.parseExpression(chunks).evaluate(env);
 
     expect(result.equals(
-      Expression.parse('[@"==", true, false, true, false]').evaluate(env)))
+      FlanParser.parseExpression('[@"==", true, false, true, false]').evaluate(env)))
       .toBe(true);
   });
 });
@@ -361,8 +361,8 @@ describe('the intra-type equality operators', () => {
 
   test.each(['==', '!='])('`%s` is the call it is defined as', (operator) => {
     const name    = `op ${operator}`;
-    const sugared = Expression.parse(`x.type ${operator} [@int][0]`);
-    const written = Expression.parse(`#ident("${name}")(x.type, [@int][0])`);
+    const sugared = FlanParser.parseExpression(`x.type ${operator} [@int][0]`);
+    const written = FlanParser.parseExpression(`#ident("${name}")(x.type, [@int][0])`);
 
     expect(sugared.primary).toBeInstanceOf(Variable);
     expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
@@ -372,7 +372,7 @@ describe('the intra-type equality operators', () => {
     const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
     expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
-    expect(() => Expression.parse(`1 ${operator} 2`)
+    expect(() => FlanParser.parseExpression(`1 ${operator} 2`)
       .evaluate(env.with(name, new FabricInt(5n))))
       .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
         + '`int`.');
@@ -411,7 +411,7 @@ describe('the intra-type equality operators', () => {
     ${'{ a == 1 }'}        | ${'1:5: Unexpected token `==`; expected `:`.'}
     ${'{ a: 1 == }'}       | ${'1:11: Unexpected token `}`; expected an expression.'}
   `('reports $message for $source', ({ source, message }) => {
-    expect(() => Expression.parse(source)).toThrow(message);
+    expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
   test('leave `=` what it was in a `const` declaration', () => {
@@ -419,11 +419,11 @@ describe('the intra-type equality operators', () => {
     expect(runProgram('const a =1; a')).toStrictEqual([1n]);
     expect(runProgram('const a = 1 == 1; a')).toStrictEqual([true]);
     expect(runProgram('const a = 1 != 1; a')).toStrictEqual([false]);
-    expect(() => Program.parse('const a == 1'))
+    expect(() => FlanParser.parseProgram('const a == 1'))
       .toThrow('1:9: Unexpected token `==`; expected `=`.');
-    expect(() => Program.parse('const a ==1'))
+    expect(() => FlanParser.parseProgram('const a ==1'))
       .toThrow('1:9: Unexpected token `==`; expected `=`.');
-    expect(() => Program.parse('const a != 1'))
+    expect(() => FlanParser.parseProgram('const a != 1'))
       .toThrow('1:9: Unexpected token `!=`; expected `=`.');
   });
 
@@ -433,9 +433,9 @@ describe('the intra-type equality operators', () => {
       .toStrictEqual([true, true]);
     expect(runProgram('1 == 1\nconst #ident("op ==") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(Program.parse('1 == 2; it != 3').freeVariables)
+    expect(FlanParser.parseProgram('1 == 2; it != 3').freeVariables)
       .toStrictEqual(['op ==', 'op !=', 'it']);
-    expect(() => Expression.parse('1 == 1').evaluate(Environment.EMPTY))
+    expect(() => FlanParser.parseExpression('1 == 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op ==")`.');
   });
 
@@ -458,10 +458,10 @@ describe('the intra-type equality operators', () => {
     const text   = '[x == 7, x!=7, x == 8, x != 8]';
     const chunks = [...text][Symbol.iterator]();
     const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
-    const result = Expression.parse(chunks).evaluate(env);
+    const result = FlanParser.parseExpression(chunks).evaluate(env);
 
     expect(result.equals(
-      Expression.parse('[true, false, false, true]').evaluate(env)))
+      FlanParser.parseExpression('[true, false, false, true]').evaluate(env)))
       .toBe(true);
   });
 });
@@ -528,9 +528,9 @@ describe('the intra-type ordering operators', () => {
   test.each(['<', '<=', '>', '>=', '<=>'])(
     '`%s` is the call it is defined as', (operator) => {
       const name    = `op ${operator}`;
-      const sugared = Expression.parse(`x.sequence ${operator} [7][0]`);
+      const sugared = FlanParser.parseExpression(`x.sequence ${operator} [7][0]`);
       const written =
-        Expression.parse(`#ident("${name}")(x.sequence, [7][0])`);
+        FlanParser.parseExpression(`#ident("${name}")(x.sequence, [7][0])`);
 
       expect(sugared.primary).toBeInstanceOf(Variable);
       expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
@@ -540,7 +540,7 @@ describe('the intra-type ordering operators', () => {
       const env = newVat().globalEnvironment.with('x', newVat().makeIota());
 
       expect(sugared.evaluate(env).equals(written.evaluate(env))).toBe(true);
-      expect(() => Expression.parse(`1 ${operator} 2`)
+      expect(() => FlanParser.parseExpression(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
         .toThrow(`In call \`${operator} 2\`: Cannot call a value of type `
           + '`int`.');
@@ -580,7 +580,7 @@ describe('the intra-type ordering operators', () => {
     ${'{ a < 1 }'}         | ${'1:5: Unexpected token `<`; expected `:`.'}
     ${'{ a <=> 1 }'}       | ${'1:5: Unexpected token `<=>`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
-    expect(() => Expression.parse(source)).toThrow(message);
+    expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
   test('refer to the variable in scope where they are written', () => {
@@ -589,10 +589,10 @@ describe('the intra-type ordering operators', () => {
       .toStrictEqual([false, false]);
     expect(runProgram('1 < 2\nconst #ident("op <") = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(Program.parse('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')
+    expect(FlanParser.parseProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')
       .freeVariables)
       .toStrictEqual(['op <', 'op <=>', 'it', 'op >=', 'op <=', 'op >']);
-    expect(() => Expression.parse('1 <=> 1').evaluate(Environment.EMPTY))
+    expect(() => FlanParser.parseExpression('1 <=> 1').evaluate(Environment.EMPTY))
       .toThrow('Unbound variable: `#ident("op <=>")`.');
   });
 
@@ -617,10 +617,10 @@ describe('the intra-type ordering operators', () => {
     const text   = '[x < 8, x<=7, x > 7, x>=8, x <=> 7, x<=>8]';
     const chunks = [...text][Symbol.iterator]();
     const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
-    const result = Expression.parse(chunks).evaluate(env);
+    const result = FlanParser.parseExpression(chunks).evaluate(env);
 
     expect(result.equals(
-      Expression.parse('[true, true, false, false, @"==", @"<"]')
+      FlanParser.parseExpression('[true, true, false, false, @"==", @"<"]')
         .evaluate(env)))
       .toBe(true);
   });

@@ -6,13 +6,13 @@ import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/fval-syntax';
 
 import { Construction } from '#p/Construction';
-import { LangValueParser } from '#p/LangValueParser';
+import { LanguageValueParser } from '#p/LanguageValueParser';
 
-const parse = (text) => new LangValueParser(text).parseValue();
+const parse = (text) => new LanguageValueParser(text).parseValue();
 
-describe('LangValueParser', () => {
+describe('LanguageValueParser', () => {
   test('is a value parser', () => {
-    expect(new LangValueParser('1')).toBeInstanceOf(BaseValueParser);
+    expect(new LanguageValueParser('1')).toBeInstanceOf(BaseValueParser);
   });
 
   test.each`

@@ -1,12 +1,12 @@
 import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, FlanParser } from '@this/expression';
 
 import { Part } from '#p/Part';
 
 describe('Part', () => {
   test('checks its arguments', () => {
-    const expression = Expression.parse('1');
+    const expression = FlanParser.parseExpression('1');
 
     expect(() => new Part('bogus', '(1)', expression))
       .toThrow(FabrivalArgumentError);
@@ -25,7 +25,7 @@ describe('Part', () => {
   });
 
   test('wraps an error from its expression only if it has its text', () => {
-    const failing = Expression.parse('[1][5]');
+    const failing = FlanParser.parseExpression('[1][5]');
     const env     = Environment.EMPTY;
 
     expect(() => new Part('callArgument', '[1][5]', failing).evaluate(env))

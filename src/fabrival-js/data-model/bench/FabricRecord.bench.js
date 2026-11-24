@@ -12,7 +12,7 @@
  */
 
 import {
-  Environment, Expression, Fabrival, Fid1, Fval1Parser, Fval1Stringifier,
+  Environment, Fabrival, Fid1, FlanParser, Fval1Parser, Fval1Stringifier,
   Fvj1Parser, JsonParser
 } from '@this/fabrival';
 
@@ -374,7 +374,7 @@ export const CASES = Object.freeze([
     ({ value, key }) => ((value.getElseNull(key) === null) ? 0 : 1)),
   callCase('record-lookup-bracket', 1000,
     lookupInputs(LOOKUP_SIZES, ['first', 'last'], (record, key) => ({
-      expression: Expression.parse(`value["${key}"]`),
+      expression: FlanParser.parseExpression(`value["${key}"]`),
       env:        Environment.EMPTY.with('value', record.value)
     })),
     ({ expression, env }) => expression.evaluate(env).typeName.length),

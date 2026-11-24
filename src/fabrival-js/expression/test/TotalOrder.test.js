@@ -3,7 +3,7 @@ import {
   FabricInt, FabricIota, FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
-import { Expression, Vat } from '@this/expression';
+import { FlanParser, Vat } from '@this/expression';
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -26,7 +26,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @returns {*} The result.
  */
 const evaluate = (vat, text) =>
-  Expression.parse(text).evaluate(vat.globalEnvironment);
+  FlanParser.parseExpression(text).evaluate(vat.globalEnvironment);
 
 /**
  * Values in the total order, least first: each entry is the texts of values
