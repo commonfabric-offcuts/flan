@@ -323,9 +323,13 @@ written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,
 and a `-` before the closing run if the string does not end with a newline.
-A line of the string too long for 80 columns is split, each piece but the
-last ending with the `\` that suppresses the line break, and a line that
-would read as a terminator has its first `-` written as `\u{2d}`.
+A run of code points which take a `\u{...}` escape is written as one escape,
+as FVAL1's indented layout writes it (`\u{1, 1f}`). A line of the string too
+long for 80 columns is split, each piece but the last ending with the `\` that
+suppresses the line break; a split falls between escapes, never inside one,
+except that a run's escape which does not fit is ended between two of its
+code points and continued as an escape of its own on the next line. A line
+that would read as a terminator has its first `-` written as `\u{2d}`.
 The review of an update is `git diff`: this is for a code change that
 warrants new expectations, not for making a failing case pass without
 thought.

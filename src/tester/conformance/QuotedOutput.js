@@ -101,11 +101,15 @@ export class QuotedOutput {
    * quotes unindented (after a `-` if the string does not end with a
    * newline), a line of the string per line, in which a line too long to
    * fit is split with a backslash at the end of each piece but the last.
-   * Splits never fall inside an escape sequence (`\\e`, `\\u{...}`,
-   * and the rest); the preferred split points are, in order, right after
-   * the `m` ending an SGR sequence (`\\e[...m`), after a space, and anywhere
-   * else. A line which would read as a case file's block terminator has its
-   * first `-` written as an escape.
+   * A run of code points which take a `\\u{...}` escape is written as one
+   * escape, as FVAL1's indented layout writes it (`\\u{1, 1f}`). Splits never
+   * fall inside an escape sequence (`\\e`, `\\u{...}`, and the rest), except
+   * that a run's escape which does not fit is ended between two code points
+   * and continued as an escape of its own on the next line; the preferred
+   * split points are, in order, right after the `m` ending an SGR sequence
+   * (`\\e[...m`), after a space, and anywhere else. A line which would read
+   * as a case file's block terminator has its first `-` written as an
+   * escape.
    *
    * @param {string} content The string.
    * @param {number} [max] The maximum line length, in columns (UTF-16 code
@@ -183,14 +187,31 @@ export class QuotedOutput {
       }
 
       // Grow a candidate piece, remembering the best split point that fits
-      // along with the backslash.
+      // along with the backslash. A run of code points written as one
+      // `\u{...}` escape which does not fit whole may be split: its first
+      // code points end this piece, as an escape of their own, and the rest
+      // begins the next.
       let best = null;
       let text = '';
 
       for (let j = start; j < units.length; j++) {
-        const { text: unit, sgrEnd } = units[j];
+        const { text: unit, sgrEnd, hexes } = units[j];
 
         if ((text.length + unit.length + 1) > max) {
+          const room = max - 1 - text.length;
+          const head = (hexes.length > 1)
+            ? QuotedOutput.#runHeadFitting(hexes, room)
+            : 0;
+
+          if ((head !== 0) && ((best === null) || (best.priority === 0))) {
+            best = {
+              priority: 0,
+              next:     j,
+              text:     text + QuotedOutput.#runText(hexes.slice(0, head)),
+              rest:     QuotedOutput.#runUnit(hexes.slice(head))
+            };
+          }
+
           break;
         }
 
@@ -214,20 +235,76 @@ export class QuotedOutput {
       }
 
       pieces.push(`${best.text}\\`);
-      left  -= best.text.length;
-      start  = best.next;
+      start = best.next;
+
+      if (best.rest) {
+        units[start] = best.rest;
+      }
+
+      left = 0;
+
+      for (let j = start; j < units.length; j++) {
+        left += units[j].text.length;
+      }
     }
   }
 
   /**
-   * Splits a line of a string into indivisible units of its text as a
-   * multi-line string writes it: a code point as itself, or the escape for
-   * one that needs it (a backslash, a control character, an unpaired
-   * surrogate), each noting whether it is the `m` that ends an SGR sequence.
-   * A quote is itself.
+   * Gets the number of code points at the head of a run whose escape fits in
+   * the given room.
+   *
+   * @param {Array<string>} hexes The run's code points, in hex.
+   * @param {number} room The room, in columns.
+   * @returns {number} The number, `0` if not even one fits.
+   */
+  static #runHeadFitting(hexes, room) {
+    let count = 0;
+
+    while ((count < hexes.length)
+        && (QuotedOutput.#runText(hexes.slice(0, count + 1)).length <= room)) {
+      count++;
+    }
+
+    return count;
+  }
+
+  /**
+   * Gets the escape for a run of code points, as the indented layout of FVAL1
+   * writes it: `\u{...}` with the code points separated by a comma and a
+   * space.
+   *
+   * @param {Array<string>} hexes The code points, in hex.
+   * @returns {string} The escape.
+   */
+  static #runText(hexes) {
+    return `\\u{${hexes.join(', ')}}`;
+  }
+
+  /**
+   * Makes the unit of a run of code points written as one escape.
+   *
+   * @param {Array<string>} hexes The code points, in hex.
+   * @returns {{ text: string, sgrEnd: boolean, hexes: Array<string> }} The
+   *   unit.
+   */
+  static #runUnit(hexes) {
+    return { text: QuotedOutput.#runText(hexes), sgrEnd: false, hexes };
+  }
+
+  /**
+   * Splits a line of a string into the units of its text as a multi-line
+   * string writes it: a code point as itself, the escape with a form of its
+   * own for one that has one (a backslash, a carriage return, a tab, an
+   * escape character), or, for a run of code points which need a `\u{...}`
+   * escape (other control characters, unpaired surrogates), one escape for
+   * the whole run. Each unit notes whether it is the `m` that ends an SGR
+   * sequence, and a run's unit lists its code points in hex. A quote is
+   * itself. A unit is not split, except that {@link #piecesOf} may split a
+   * run's escape into two.
    *
    * @param {string} line The line, with no newline in it.
-   * @returns {Array<{ text: string, sgrEnd: boolean }>} The units.
+   * @returns {Array<{ text: string, sgrEnd: boolean, hexes: Array<string> }>}
+   *   The units, `hexes` being empty for all but a run's.
    */
   static #unitsOf(line) {
     const result = [];
@@ -244,7 +321,21 @@ export class QuotedOutput {
         text = /** @type {string} */ (QuotedOutput.#ESCAPES.get(ch));
       } else if ((code < 0x20) || (code === 0x7f)
           || ((code >= 0xd800) && (code <= 0xdfff))) {
-        text = `\\u{${code.toString(16)}}`;
+        const hex  = code.toString(16);
+        const last = result[result.length - 1];
+
+        // Not part of an SGR sequence, which this ends if one is open.
+        inSgr  = false;
+        wasEsc = false;
+
+        if (last && (last.hexes.length !== 0)) {
+          result[result.length - 1] =
+            QuotedOutput.#runUnit([...last.hexes, hex]);
+        } else {
+          result.push(QuotedOutput.#runUnit([hex]));
+        }
+
+        continue;
       }
 
       if (wasEsc && (ch === '[')) {
@@ -257,7 +348,7 @@ export class QuotedOutput {
       }
 
       wasEsc = isEsc;
-      result.push({ text, sgrEnd: isEnd });
+      result.push({ text, sgrEnd: isEnd, hexes: [] });
     }
 
     return result;

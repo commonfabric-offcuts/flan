@@ -101,6 +101,36 @@ describe('expectationLines()', () => {
     }
   });
 
+  test('writes a run of code points which take `\\u{...}` as one escape', () => {
+    expect(QuotedOutput.expectationLines('a\u{1}\u{1f}\u{7f}b'))
+      .toStrictEqual(['"a\\u{1, 1f, 7f}b"']);
+    expect(QuotedOutput.expectationLines('\u{1}\t\u{2}x\u{3}\u{d800}'))
+      .toStrictEqual(['"\\u{1}\\t\\u{2}x\\u{3, d800}"']);
+    expect(QuotedOutput.expectationLines('\u{2}\x1b[0m\u{3}\u{4}'))
+      .toStrictEqual(['"\\u{2}\\e[0m\\u{3, 4}"']);
+  });
+
+  test('splits a run\'s escape which does not fit into one escape per piece', () => {
+    const content  = `ab${'\u{1}'.repeat(10)}cd`;
+    const lines    = QuotedOutput.expectationLines(content, 12);
+    const inner    = lines.slice(1, -1);
+    const pointsOf = (all_unused, hexes) => hexes.split(', ')
+      .map((h) => String.fromCodePoint(parseInt(h, 16)))
+      .join('');
+    const decode   = (text) => text.replace(/\\u\{([^}]*)\}/g, pointsOf);
+
+    for (const piece of inner) {
+      expect(piece.length).toBeLessThanOrEqual(12);
+      expect((piece.match(/\\u\{/g) ?? []).length)
+        .toBe((piece.match(/\}/g) ?? []).length);
+    }
+    expect(inner[0]).toBe('ab\\u{1, 1}\\');
+    expect(lines[lines.length - 1]).toBe('-"""');
+    expect(decode(inner.map((piece, i) =>
+      (i === (inner.length - 1)) ? piece : piece.slice(0, -1)).join('')))
+      .toBe(content);
+  });
+
   test('honors a smaller maximum', () => {
     const lines = QuotedOutput.expectationLines('ab '.repeat(20), 12);
 
