@@ -1,8 +1,21 @@
 import { BaseFabricValue, FabricArray, FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser } from '@this/expression';
+import { Environment, FlanParser, FreeVariables } from '@this/expression';
 
 import { Spread } from '#p/Spread';
+import { SpreadExec } from '#p/SpreadExec';
+import { Translator } from '#p/Translator';
+
+/**
+ * Evaluates a spread, as its construction or access does.
+ *
+ * @param {Spread} spread The spread.
+ * @param {Environment} env The environment.
+ * @returns {*} The value.
+ */
+const evaluateSpread = (spread, env) =>
+  new SpreadExec(spread, Translator.translateExpression(spread.expression))
+    .evaluate(env);
 
 describe('Spread', () => {
   test('checks its arguments', () => {
@@ -30,13 +43,14 @@ describe('Spread', () => {
     const spread = new Spread('record', '...x', FlanParser.parseExpression('x'));
     const env    = Environment.EMPTY.with('x', new FabricInt(1n));
 
-    expect(spread.freeVariables).toStrictEqual(['x']);
-    expect(() => spread.evaluate(env)).toThrow(FabrivalRuntimeError);
-    expect(() => spread.evaluate(env)).toThrow('In record spread `...x`: Record spread must be a value of type `record`; got `int`.');
-    expect(new Spread('array', '...[1]', FlanParser.parseExpression('[1]'))
-      .evaluate(env).typeName).toBe('array');
-    expect(() => new Spread('argument', '...x', FlanParser.parseExpression('x'))
-      .evaluate(env))
+    expect(FreeVariables.of(spread)).toStrictEqual(['x']);
+    expect(() => evaluateSpread(spread, env)).toThrow(FabrivalRuntimeError);
+    expect(() => evaluateSpread(spread, env)).toThrow('In record spread `...x`: Record spread must be a value of type `record`; got `int`.');
+    expect(evaluateSpread(
+      new Spread('array', '...[1]', FlanParser.parseExpression('[1]')), env)
+      .typeName).toBe('array');
+    expect(() => evaluateSpread(
+      new Spread('argument', '...x', FlanParser.parseExpression('x')), env))
       .toThrow('In argument spread `...x`: Argument spread must be a value of type `array`; got `int`.');
   });
 
@@ -49,14 +63,14 @@ describe('Spread', () => {
   `('as an argument, has no holes: $array has one at $index', ({ array, index }) => {
     const spread = new Spread('argument', `...${array}`, FlanParser.parseExpression(array));
 
-    expect(() => spread.evaluate(Environment.EMPTY))
+    expect(() => evaluateSpread(spread, Environment.EMPTY))
       .toThrow(`In argument spread \`...${array}\`: Argument spread must not have holes; index ${index} is a hole.`);
   });
 
   test('as an array entry, may have holes', () => {
     const spread = new Spread('array', '...[void]', FlanParser.parseExpression('[void]'));
     const result =
-      /** @type {FabricArray} */ (spread.evaluate(Environment.EMPTY));
+      /** @type {FabricArray} */ (evaluateSpread(spread, Environment.EMPTY));
 
     expect(result).toBeInstanceOf(FabricArray);
     expect(result.length).toBe(1);

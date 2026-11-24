@@ -32,7 +32,7 @@ export class FlanParser {
 
     const { primary, accesses } = parser.parseExpression(false);
 
-    return new Expression(primary, accesses);
+    return Expression.of(primary, accesses);
   }
 
   /**
@@ -61,7 +61,7 @@ export class FlanParser {
       statements.push(parser.parseStatement());
 
       if (!parser.consumeSeparator()) {
-        return new Program(statements);
+        return Program.of(statements);
       }
     }
   }

@@ -1,9 +1,9 @@
 import {
   AnsiRenderer, BaseFabricValue, Environment, FabricGlobals, FabricString,
   FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
-  FabrivalSyntaxError, FlanParser, Fval1Parser, Fvj1Parser, JsonParser,
-  JsoncParser, PrintFormat, Program, StringUtil, Utf8Decoder, ValueFormatter,
-  ValuePrinter, Vat
+  FabrivalSyntaxError, FlanParser, FlanRuntime, FreeVariables, Fval1Parser,
+  Fvj1Parser, JsonParser, JsoncParser, PreparedProgram, PrintFormat,
+  StringUtil, Utf8Decoder, ValueFormatter, ValuePrinter, Variable, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -43,7 +43,10 @@ export class FviRunner {
   /** @type {Options} The options. */
   #options;
 
-  /** @type {Program} The program: the statements to evaluate. */
+  /**
+   * @type {PreparedProgram} The program, ready to evaluate: the statements
+   * to evaluate.
+   */
   #program;
 
   /**
@@ -101,7 +104,7 @@ export class FviRunner {
    * @param {Destination} output Where the results go.
    * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
-   * @param {Program} program The program.
+   * @param {PreparedProgram} program The program, ready to evaluate.
    * @param {ValuePrinter} printer What prints the results.
    * @param {boolean} isTerminal Whether the output is treated as a
    *   terminal.
@@ -498,13 +501,13 @@ evaluated; 2 for a usage error.`;
       ...(noRead ? [] : [FviRunner.#ITEM_VARIABLE])
     ];
 
-    for (const name of program.freeVariables) {
+    for (const name of FreeVariables.of(program)) {
       if (!bound.includes(name)) {
         const hint = (noRead && (name === FviRunner.#ITEM_VARIABLE))
           ? ' (there is no input with `--no-read`)'
           : '';
         FviRunner.#usageError(io, 'Unbound variable: '
-          + `\`${Environment.referenceTextOf(name)}\`${hint}.`);
+          + `\`${Variable.referenceTextOf(name)}\`${hint}.`);
       }
     }
 
@@ -528,8 +531,10 @@ evaluated; 2 for a usage error.`;
     const buffer     =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
+    // The program is translated once, here, for every input it runs over.
     const runner = new FviRunner(FviRunner.#bufferedIo(io, buffer), output,
-      buffer, options, program, printer, isTerminal, baseEnv);
+      buffer, options, FlanRuntime.prepareProgram(program), printer,
+      isTerminal, baseEnv);
 
     late.runner = runner;
 

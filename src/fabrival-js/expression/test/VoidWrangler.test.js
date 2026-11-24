@@ -1,8 +1,20 @@
 import { BaseFabricValue, FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, Expression, FlanParser, Vat } from '@this/expression';
+import {
+  Environment, Expression, FlanParser, FlanRuntime, FreeVariables, Vat
+} from '@this/expression';
 
 import { VoidWrangler } from '#p/VoidWrangler';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -24,7 +36,7 @@ const newVat = () => new Vat({ stdout: QUIET_PORT, stderr: QUIET_PORT });
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for no value.
  */
-const run = (text) => FlanParser.parseExpression(text).evaluateElseNull(
+const run = (text) => prepare(text).evaluateElseNull(
   newVat().globalEnvironment.with('x', new FabricInt(7n)));
 
 /**
@@ -83,17 +95,17 @@ describe('VoidWrangler', () => {
     expect(wrangler.operands.map((o) => o.accessCount))
       .toStrictEqual([0, 1, 1]);
     expect(wrangler.texts).toStrictEqual(['y.z', '[1][0]']);
-    expect(expression.freeVariables).toStrictEqual(['x', 'y']);
-    expect(Object.isFrozen(expression.freeVariables)).toBe(true);
+    expect(FreeVariables.of(expression)).toStrictEqual(['x', 'y']);
+    expect(Object.isFrozen(FreeVariables.of(expression))).toBe(true);
     expect(() => new Expression(wrangler, [
       /** @type {*} */ (FlanParser.parseExpression('x.y')).primary
     ])).toThrow(FabrivalArgumentError);
   });
 
   test('lists each variable once, in order of first appearance', () => {
-    expect(wranglerOf('b ?? a ?? b[c] ?? a').freeVariables)
+    expect(FreeVariables.of(wranglerOf('b ?? a ?? b[c] ?? a')))
       .toStrictEqual(['b', 'a', 'c']);
-    expect(wranglerOf('1 ?? 2').freeVariables).toStrictEqual([]);
+    expect(FreeVariables.of(wranglerOf('1 ?? 2'))).toStrictEqual([]);
   });
 
   test('produces what the first operand to produce a value does', () => {
@@ -113,7 +125,7 @@ describe('VoidWrangler', () => {
   test('produces no value when no operand does', () => {
     expect(run('iota().name ?? iota().name')).toBeNull();
     expect(run('iota().name ?? iota().name ?? iota().name')).toBeNull();
-    expect(() => FlanParser.parseExpression('iota().name ?? iota().name')
+    expect(() => prepare('iota().name ?? iota().name')
       .evaluate(newVat().globalEnvironment))
       .toThrow('Cannot use an expression which produces no value as a result.');
   });
@@ -147,7 +159,7 @@ describe('VoidWrangler', () => {
   });
 
   test('is evaluated in the environment it is given', () => {
-    expect(() => FlanParser.parseExpression('x ?? 1').evaluate(Environment.EMPTY))
+    expect(() => prepare('x ?? 1').evaluate(Environment.EMPTY))
       .toThrow(FabrivalRuntimeError);
   });
 });

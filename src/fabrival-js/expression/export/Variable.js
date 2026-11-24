@@ -9,14 +9,16 @@ import { Declaration } from '#p/Declaration';
  * of a binding in the environment the expression is evaluated in. The name
  * is any string. A program writes a reference as the name itself where the
  * name is an identifier which is not a reserved word, and as
- * `#ident("<name>")` for any name; the two mean the same.
+ * `#ident("<name>")` for any name; the two mean the same. Make one with
+ * {@link Variable.of}.
  */
 export class Variable {
   /** @type {string} The name. */
   #name;
 
   /**
-   * Constructs an instance.
+   * Constructs an instance. Use {@link Variable.of} rather than calling this
+   * directly.
    *
    * @param {string} name The name.
    */
@@ -33,6 +35,11 @@ export class Variable {
   // Instance members
   //
 
+  /** @returns {'variable'} The kind of node this is. */
+  get kind() {
+    return 'variable';
+  }
+
   /** @returns {string} The name. */
   get name() {
     return this.#name;
@@ -47,6 +54,16 @@ export class Variable {
    * reference which takes any name: `#ident("<name>")`.
    */
   static FORM_WORD = 'ident';
+
+  /**
+   * Makes an instance.
+   *
+   * @param {string} name The name.
+   * @returns {Variable} The instance.
+   */
+  static of(name) {
+    return new Variable(name);
+  }
 
   /**
    * Gets the text of a reference to the variable of the given name, as a

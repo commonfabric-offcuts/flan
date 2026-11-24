@@ -117,24 +117,30 @@ order, each depending only on those before it:
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
-* `expression/` (`@this/expression`): `FlanParser`, the parsing of Flan
-  text (`parseProgram()`, `parseExpression()`, by the private
-  `LanguageParser`); `Expression`, expression evaluation, in an
-  `Environment`; `Program`, a parsed statement list
-  (expressions and `const` declarations), whose `results()` evaluates the
-  statements in order and yields each expression's result; and `Vat`, which
-  has the vat's `IotaFactory` and makes the standard global environment from
-  `@this/std-core`'s `BuiltIns`. A program evaluates in environments made
-  from `new Vat().globalEnvironment`. `new Vat({ stdout, stderr })` gives the
-  vat's streams their ports, where what a program prints goes
-  (`@this/std-print`'s `TextStreamPort` is one over a function that takes
+* `expression/` (`@this/expression`): Flan's parsed form, its parsing, and
+  its evaluation, kept apart. `Program` (a parsed statement list, of
+  expressions and `const` declarations), `Expression`, `Variable`, and the
+  private node classes are the AST, data which does nothing, with
+  `FreeVariables.of()` listing the names a program or expression refers to;
+  `FlanParser` makes them from Flan text (`parseProgram()`,
+  `parseExpression()`, by the private `LanguageParser`). `FlanRuntime`
+  prepares one for evaluation, translating it once into private internal
+  objects which carry the behavior: `prepareProgram()` makes a
+  `PreparedProgram`, whose `results(env)` evaluates the statements in order
+  and yields each expression's result, and `prepareExpression()` makes a
+  `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
+  the expression produces none, and whose `evaluateElseNull(env)` returns
+  `null` then, for a caller which accepts that. An `Environment` holds the
+  bindings; `Vat` has the vat's `IotaFactory` and makes the standard global
+  environment from `@this/std-core`'s `BuiltIns`. A program evaluates in
+  environments made from `new Vat().globalEnvironment`. `new Vat({ stdout,
+  stderr })` gives the vat's streams their ports, where what a program prints
+  goes (`@this/std-print`'s `TextStreamPort` is one over a function that takes
   text, which styles a printed value when the program's options ask for it);
-  a stream given none is not bound. `Expression#evaluate()`
-  returns a value, and throws if the expression produces none;
-  `evaluateElseNull()` returns `null` then, for a caller which accepts that.
-  An expression's literals are read by the private `LanguageValueParser`,
-  Flan's value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and
-  an unquoted tag with a prefix and no version).
+  a stream given none is not bound. An expression's literals are read by the
+  private `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad
+  tag forms (any quoted tag, and an unquoted tag with a prefix and no
+  version).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and

@@ -1,7 +1,17 @@
 import {
-  FabrivalArgumentError, FlanParser, Fval1Parser, PrintFormat, TextStreamPort,
-  ValueFormatter, Vat
+  FabrivalArgumentError, FlanParser, FlanRuntime, Fval1Parser, PrintFormat,
+  TextStreamPort, ValueFormatter, Vat
 } from '@this/fabrival';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 describe('TextStreamPort', () => {
   test('checks its argument', () => {
@@ -18,7 +28,7 @@ describe('TextStreamPort', () => {
     });
     const env = vat.globalEnvironment;
     const run = (text) =>
-      FlanParser.parseExpression(text).evaluateElseNull(env);
+      prepare(text).evaluateElseNull(env);
 
     run('stdout.printStr("a")');
     run('stdout.printValue([1, "x"])');
@@ -35,7 +45,7 @@ describe('TextStreamPort', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(vat.globalEnvironment);
 
     expect(() => run('stdout.printValue(iota, { format: @fval1 })')).toThrow(
       'Cannot write a value of type `object` as FVAL1.');
@@ -46,7 +56,7 @@ describe('TextStreamPort', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextStreamPort((t) => out.push(t)) });
     const run = (text) =>
-      FlanParser.parseExpression(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(vat.globalEnvironment);
 
     run('stdout.printValue([1, "x"], { format: @fval1, layout: @compact, incrementalWrites: true })');
     expect(out.join('')).toBe('[1,"x"]\n');

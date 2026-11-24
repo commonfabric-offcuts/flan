@@ -1,8 +1,18 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricFunction, FabricIota } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, FlanParser, Vat } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime, Vat } from '@this/expression';
 import { BuiltIns, FabricStream } from '@this/std-core';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -18,7 +28,7 @@ const QUIET_PORT = Object.freeze({
  * @returns {*} The result.
  */
 const evaluate = (vat, text) =>
-  FlanParser.parseExpression(text).evaluate(vat.globalEnvironment);
+  prepare(text).evaluate(vat.globalEnvironment);
 
 describe('Vat', () => {
   test('the standard global environment binds the built-in objects', () => {
@@ -71,9 +81,9 @@ describe('Vat', () => {
     const expression = FlanParser.parseExpression('[iota().sequence, iota().sequence]');
     const env        = vat.globalEnvironment;
 
-    expect(expression.evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
+    expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
       .toBe(true);
-    expect(expression.evaluate(env).equals(Fval1Parser.parseOne('[2, 3]')))
+    expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[2, 3]')))
       .toBe(true);
   });
 
@@ -106,12 +116,14 @@ describe('an expression which produces no value', () => {
   test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
     const expression = FlanParser.parseExpression('stdout.printStr("a")');
 
-    expect(expression.evaluateElseNull(env())).toBeNull();
-    expect(() => expression.evaluate(env())).toThrow(
-      'Cannot use an expression which produces no value as a result.');
-    expect(FlanParser.parseExpression('(stdout.printStr("a"))').evaluateElseNull(env()))
+    expect(FlanRuntime.prepareExpression(expression).evaluateElseNull(env()))
       .toBeNull();
-    expect(FlanParser.parseExpression('1').evaluateElseNull(env())).not.toBeNull();
+    expect(() => FlanRuntime.prepareExpression(expression).evaluate(env()))
+      .toThrow(
+        'Cannot use an expression which produces no value as a result.');
+    expect(prepare('(stdout.printStr("a"))').evaluateElseNull(env()))
+      .toBeNull();
+    expect(prepare('1').evaluateElseNull(env())).not.toBeNull();
   });
 
   test.each`
@@ -123,7 +135,7 @@ describe('an expression which produces no value', () => {
     ${'{ a: stdout.printStr("a") }'}   | ${'In record value `stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
     ${'[...stdout.printStr("a")]'}     | ${'In array spread `...stdout.printStr("a")`: Cannot use an expression which produces no value as the operand of an array spread.'}
   `('is an error where a value is required: $text', ({ text, message }) => {
-    expect(() => FlanParser.parseExpression(text).evaluateElseNull(env()))
+    expect(() => prepare(text).evaluateElseNull(env()))
       .toThrow(message);
   });
 
@@ -132,14 +144,14 @@ describe('an expression which produces no value', () => {
       () => null);
 
     expect(quiet.call([])).toBeNull();
-    expect(FlanParser.parseExpression('quiet()')
+    expect(prepare('quiet()')
       .evaluateElseNull(env().with('quiet', quiet))).toBeNull();
   });
 });
 
 describe('a method with an optional argument', () => {
   const port = { printStr: () => null, printValue: () => null };
-  const run  = (text) => FlanParser.parseExpression(text)
+  const run  = (text) => prepare(text)
     .evaluateElseNull(new Vat({ stdout: port }).globalEnvironment);
 
   test('takes the required arguments alone, or with the optional one', () => {
@@ -161,7 +173,7 @@ describe('a method with an optional argument', () => {
 
 describe('a method an object lacks', () => {
   const run = (text) =>
-    FlanParser.parseExpression(text).evaluate(
+    prepare(text).evaluate(
       new Vat({ stdout: QUIET_PORT }).globalEnvironment);
 
   test.each`
@@ -186,7 +198,7 @@ describe('a method an object lacks', () => {
     const thing = new FabricStream(new FabricIota(0n), QUIET_PORT);
     const env   = new Vat().globalEnvironment.with('thing', thing);
 
-    expect(() => FlanParser.parseExpression(text).evaluate(env))
+    expect(() => prepare(text).evaluate(env))
       .toThrow(message);
   });
 
@@ -194,7 +206,7 @@ describe('a method an object lacks', () => {
     const vat = new Vat();
 
     expect(vat.makeIota().name).toBeNull();
-    expect(FlanParser.parseExpression('iota().name')
+    expect(prepare('iota().name')
       .evaluateElseNull(vat.globalEnvironment)).toBeNull();
   });
 });

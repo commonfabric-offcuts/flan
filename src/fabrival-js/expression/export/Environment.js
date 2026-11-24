@@ -1,7 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-
-import { Variable } from '#p/Variable';
+import { FabrivalArgumentError } from '@this/error';
 
 /**
  * An environment: the bindings of variable names to values that an
@@ -9,7 +7,9 @@ import { Variable } from '#p/Variable';
  * new one from an existing one. The context that evaluates expressions
  * decides what is bound (`fvi` binds `it` to the value read, or does not bind
  * `it` at all with `--no-read`), and an expression that refers to an unbound
- * name fails with a runtime error when it is evaluated.
+ * name fails with a runtime error when it is evaluated. An environment is a
+ * general facility, names and values and nothing of Flan's syntax: Flan's
+ * errors are worded where Flan is evaluated.
  */
 export class Environment {
   /** @type {Map<string, BaseFabricValue>} The bindings. */
@@ -48,21 +48,31 @@ export class Environment {
   }
 
   /**
-   * Gets the value bound to the given name.
+   * Gets the value bound to the given name, which must be bound.
    *
    * @param {string} name The name.
    * @returns {BaseFabricValue} Its value.
-   * @throws {FabrivalRuntimeError} Thrown if the name is not bound.
+   * @throws {FabrivalArgumentError} Thrown if the name is not bound.
    */
   lookup(name) {
-    const result = this.#bindings.get(Environment.#checkName(name));
+    const result = this.lookupElseNull(name);
 
-    if (result === undefined) {
-      throw FabrivalRuntimeError.unboundVariable(
-        Variable.referenceTextOf(name));
+    if (result === null) {
+      throw FabrivalArgumentError.unboundName(name);
     }
 
     return result;
+  }
+
+  /**
+   * Gets the value bound to the given name, or else `null` if it is not
+   * bound.
+   *
+   * @param {string} name The name.
+   * @returns {?BaseFabricValue} Its value, or `null` if it is not bound.
+   */
+  lookupElseNull(name) {
+    return this.#bindings.get(Environment.#checkName(name)) ?? null;
   }
 
   /**
@@ -110,19 +120,6 @@ export class Environment {
     }
 
     return new Environment(result);
-  }
-
-  /**
-   * Gets the text of a reference to the variable of the given name, as a
-   * program writes it and as an error message shows it: the name itself
-   * where that is a reference to it (an identifier which is not a reserved
-   * word), and otherwise the `#ident("<name>")` form.
-   *
-   * @param {string} name The name.
-   * @returns {string} The text.
-   */
-  static referenceTextOf(name) {
-    return Variable.referenceTextOf(name);
   }
 
   /**

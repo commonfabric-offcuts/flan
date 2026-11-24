@@ -5,10 +5,20 @@ import {
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, FlanParser, Vat } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime, Vat } from '@this/expression';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url } from '@this/util';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 /** A stream port which prints nothing. */
 const QUIET_PORT = Object.freeze({
@@ -28,7 +38,7 @@ const compact = (value) =>
 
 // A value as Flan reads it: the odd tags are a syntax error in FVAL1.
 const program = (text) =>
-  FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
+  prepare(text).evaluate(Environment.EMPTY);
 const parsed  = (text) => compact(program(text));
 
 describe('DebugStringifier', () => {
@@ -229,7 +239,7 @@ describe('DebugStringifier.write()', () => {
   test('writes an `iota` by its sequence number and a function by its name', () => {
     // Each in a vat of its own, so that every count starts at 0.
     const result = (text) =>
-      FlanParser.parseExpression(text).evaluate(newVat().globalEnvironment);
+      prepare(text).evaluate(newVat().globalEnvironment);
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(result('iota()'), format))

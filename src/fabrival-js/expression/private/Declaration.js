@@ -1,16 +1,14 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError } from '@this/error';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#x/Environment').Environment} Environment */
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
  * A `const` declaration, per the manual's Flan page: a statement which binds
  * a name to the value of an expression, for the statements after it. It holds
  * the name, the expression, and the expression's source text, for errors.
- * Evaluating it evaluates the expression, which must produce a value; binding
- * the name is the work of whatever runs the statements (`Program`), since the
- * binding is for the statements which follow this one and not for this one.
+ * The expression must produce a value; the binding is for the statements
+ * which follow this one and not for this one. Make one with
+ * {@link Declaration.of}.
  */
 export class Declaration {
   /** @type {string} The name, which may be any string. */
@@ -23,7 +21,8 @@ export class Declaration {
   #expression;
 
   /**
-   * Constructs an instance.
+   * Constructs an instance. Use {@link Declaration.of} rather than calling
+   * this directly.
    *
    * @param {string} name The name.
    * @param {string} text The source text of the expression.
@@ -34,7 +33,7 @@ export class Declaration {
       throw FabrivalArgumentError.mustBe('name', 'string');
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
-    } else if (typeof expression?.evaluateElseNull !== 'function') {
+    } else if (expression?.kind !== 'expression') {
       // Not `instanceof`, which would make an import cycle.
       throw FabrivalArgumentError.mustBe('expression', 'Expression');
     }
@@ -54,15 +53,9 @@ export class Declaration {
     return this.#expression;
   }
 
-  /**
-   * @returns {ReadonlyArray<string>} The names of the variables the
-   * expression refers to, as `Expression#freeVariables` gives them. The
-   * declaration's own name is one of them only if the expression refers to
-   * it, in which case it is a reference to an earlier binding of that name:
-   * this declaration's binding begins after it.
-   */
-  get freeVariables() {
-    return this.#expression.freeVariables;
+  /** @returns {'declaration'} The kind of node this is. */
+  get kind() {
+    return 'declaration';
   }
 
   /** @returns {string} The name. */
@@ -75,34 +68,6 @@ export class Declaration {
     return this.#text;
   }
 
-  /**
-   * Evaluates the expression in the given environment, for the value the name
-   * is to be bound to. Wraps a runtime error, from the expression or from its
-   * producing no value, in one that names the declaration's value.
-   *
-   * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The value.
-   * @throws {FabrivalRuntimeError} Thrown if the expression fails or produces
-   *   no value.
-   */
-  evaluate(env) {
-    try {
-      const value = this.#expression.evaluateElseNull(env);
-
-      if (value === null) {
-        throw FabrivalRuntimeError.noValueFor(Declaration.#VALUE_USE);
-      }
-
-      return value;
-    } catch (e) {
-      if (e instanceof FabrivalRuntimeError) {
-        throw FabrivalRuntimeError.inPart(
-          Declaration.VALUE_NAME, this.#text, e);
-      }
-      throw e;
-    }
-  }
-
   //
   // Static members
   //
@@ -111,16 +76,16 @@ export class Declaration {
   static KEYWORD = 'const';
 
   /**
-   * @type {string} What a declaration's value is called in an error which
-   * names one.
+   * Makes an instance.
+   *
+   * @param {string} name The name.
+   * @param {string} text The source text of the expression.
+   * @param {Expression} expression The expression.
+   * @returns {Declaration} The instance.
    */
-  static VALUE_NAME = '`const` value';
-
-  /**
-   * @type {string} What a declaration's value is for, with its article, in
-   * the error for an expression which produces none.
-   */
-  static #VALUE_USE = 'the value of a `const`';
+  static of(name, text, expression) {
+    return new Declaration(name, text, expression);
+  }
 
   static {
     Object.freeze(this);

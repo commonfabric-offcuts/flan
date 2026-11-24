@@ -5,17 +5,27 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, FlanParser } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricGlobals } from '@this/std-core';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 const str   = (s) => new FabricString(s);
 const parse = (text) => Fval1Parser.parseOne(text);
 
 // A value as Flan reads it: the tag `core.Globals` is a syntax error in FVAL1.
 const program = (text) =>
-  FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
+  prepare(text).evaluate(Environment.EMPTY);
 
 beforeAll(async () => {
   if (!BaseFabricValue.HASH_ALGORITHMS.includes('fid1')) {
@@ -160,7 +170,7 @@ describe('FabricGlobals', () => {
   test('has the instance getters and the three shortcuts, no others', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
-    const run     = (text) => FlanParser.parseExpression(text).evaluate(env);
+    const run     = (text) => prepare(text).evaluate(env);
 
     expect(run('globals.type').equals(new FabricSymbol('instance'))).toBe(true);
     expect(run('globals.tag').equals(new FabricSymbol('core.Globals'))).toBe(true);
@@ -182,10 +192,10 @@ describe('FabricGlobals', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
 
-    expect(FlanParser.parseExpression('globals.hash(@fid1).type').evaluate(env)
+    expect(prepare('globals.hash(@fid1).type').evaluate(env)
       .equals(new FabricSymbol('hash')))
       .toBe(true);
-    expect(FlanParser.parseExpression('globals.hash(@fid1)').evaluate(env)
+    expect(prepare('globals.hash(@fid1)').evaluate(env)
       .equals(globals.hash('fid1'))).toBe(true);
   });
 });

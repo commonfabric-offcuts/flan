@@ -3,17 +3,18 @@ import { FabrivalSyntaxError } from '@this/error';
 import { IdentifierUtil } from '@this/util';
 
 import { Access } from '#p/Access';
-import { Construction } from '#p/Construction';
 import { Declaration } from '#p/Declaration';
 import { LanguageValueParser } from '#p/LanguageValueParser';
+import { Literal } from '#p/Literal';
 import { Part } from '#p/Part';
 import { Spread } from '#p/Spread';
-import { Variable } from '#p/Variable';
 import { VoidWrangler } from '#p/VoidWrangler';
 import { Expression } from '#x/Expression';
+import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/lexer').Mark} Mark */
 /** @typedef {import('@this/lexer').Token} Token */
+/** @typedef {import('#p/Construction').Construction} Construction */
 
 /**
  * Parser for Flan text: a statement list, and the expressions and `const`
@@ -68,7 +69,7 @@ export class LanguageParser extends LanguageValueParser {
       this.parseExpression(true, null, false,
         this.#primaryFrom(first, null, true, false));
 
-    return new Expression(primary, accesses);
+    return Expression.of(primary, accesses);
   }
 
   /**
@@ -104,12 +105,12 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [commaEnds] Whether a `,` ends the expression too, as
    *   it does among the entries of a compound literal and among a method
    *   call's or a call's arguments.
-   * @param {?(Variable|BaseFabricValue|Construction|Expression)}
+   * @param {?(Variable|Literal|Construction|Expression)}
    *   [givenPrimary] The `primary` of the expression (of its first
    *   operand), if it has been read already, in which case what follows it
    *   is read from the next token.
    * @returns {{ primary:
-   *   Variable|BaseFabricValue|Construction|Expression|VoidWrangler,
+   *   Variable|Literal|Construction|Expression|VoidWrangler,
    *   accesses: Array<Access> }} What `Expression`'s constructor takes: the
    *   `primary` and what follows it, or a `void` wrangler and nothing.
    */
@@ -156,7 +157,7 @@ export class LanguageParser extends LanguageValueParser {
   _impl_parseExpression() {
     const { primary, accesses } = this.parseExpression(false, ')');
 
-    return new Expression(primary, accesses);
+    return Expression.of(primary, accesses);
   }
 
   /**
@@ -165,7 +166,7 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @override
    * @param {string} closer The closing bracket of the literal: `]` or `}`.
-   * @param {?(BaseFabricValue|Construction|Expression)} [givenPrimary] The
+   * @param {?(Literal|Construction|Expression)} [givenPrimary] The
    *   `primary`, if it has been read already.
    * @returns {Expression} The expression.
    */
@@ -173,7 +174,7 @@ export class LanguageParser extends LanguageValueParser {
     const { primary, accesses } =
       this.parseExpression(false, closer, true, givenPrimary);
 
-    return new Expression(primary, accesses);
+    return Expression.of(primary, accesses);
   }
 
   /**
@@ -227,7 +228,7 @@ export class LanguageParser extends LanguageValueParser {
     // it only now.
     this.#declared.add(name);
 
-    return new Declaration(name, text, new Expression(primary, accesses));
+    return Declaration.of(name, text, Expression.of(primary, accesses));
   }
 
   /**
@@ -243,9 +244,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @param {?(Variable|BaseFabricValue|Construction|Expression)}
+   * @param {?(Variable|Literal|Construction|Expression)}
    *   givenPrimary The `primary`, if it has been read already.
-   * @returns {{ primary: Variable|BaseFabricValue|Construction|Expression,
+   * @returns {{ primary: Variable|Literal|Construction|Expression,
    *   accesses: Array<Access>, operator: ?string }} The `primary`, what
    *   follows it, and the binary operator the operand ended at, or `null`
    *   if it ended with the expression.
@@ -328,7 +329,7 @@ export class LanguageParser extends LanguageValueParser {
    * used (the form produces a value or fails), where `!(a ?? b)` is what
    * was most likely meant. So we take it as mixing the two operators.
    *
-   * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
+   * @param {{ primary: Variable|Literal|Construction|Expression,
    *   accesses: Array<Access>, operator: ?string }} first The first
    *   operand, as {@link #parseOperand} returned it, with its operator.
    * @param {boolean} inList Whether the expression is one of a list.
@@ -345,7 +346,7 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseComparison(first, inList, closer, commaEnds);
     }
 
-    const operands = [new Expression(first.primary, first.accesses)];
+    const operands = [Expression.of(first.primary, first.accesses)];
     const texts    = [];
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
@@ -365,11 +366,11 @@ export class LanguageParser extends LanguageValueParser {
       const mark = this.#markOperand(inList);
 
       operand = this.#parseOperand(inList, closer, commaEnds, null);
-      operands.push(new Expression(operand.primary, operand.accesses));
+      operands.push(Expression.of(operand.primary, operand.accesses));
       texts.push(mark.textSince().trimEnd());
     }
 
-    return { primary: new VoidWrangler(operands, texts), accesses: [] };
+    return { primary: VoidWrangler.of(operands, texts), accesses: [] };
   }
 
   /**
@@ -389,7 +390,7 @@ export class LanguageParser extends LanguageValueParser {
    * one), so an error from the first is reported as within the call and no
    * more closely.
    *
-   * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
+   * @param {{ primary: Variable|Literal|Construction|Expression,
    *   accesses: Array<Access>, operator: ?string }} first The first
    *   operand, as {@link #parseOperand} returned it, with its operator.
    * @param {boolean} inList Whether the expression is one of a list.
@@ -425,7 +426,7 @@ export class LanguageParser extends LanguageValueParser {
     ];
 
     return {
-      primary:  new Variable(functionName),
+      primary:  Variable.of(functionName),
       accesses: [Access.call(`${operator} ${text}`, args)]
     };
   }
@@ -496,7 +497,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} closer What closing delimiter ends the expression, as
    *   {@link #parseExpression} takes it.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Variable|BaseFabricValue|Construction|Expression} The
+   * @returns {Variable|Literal|Construction|Expression} The
    *   `primary`.
    */
   #parsePrimary(inList, closer, commaEnds) {
@@ -535,10 +536,10 @@ export class LanguageParser extends LanguageValueParser {
     const { primary, accesses } = operand;
     const receiver = (accesses.length === 0)
       ? primary
-      : new Expression(primary, accesses);
+      : Expression.of(primary, accesses);
 
     const form =
-      new Expression(receiver, [Access.method(text, methodName, [])]);
+      Expression.of(receiver, [Access.method(text, methodName, [])]);
 
     this.#prefixForms.set(form, operator.text);
 
@@ -566,7 +567,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation(')');
 
-    return new Variable(nameToken.value);
+    return Variable.of(nameToken.value);
   }
 
   /**
@@ -582,7 +583,7 @@ export class LanguageParser extends LanguageValueParser {
    *   prefix operator's operand.
    * @param {boolean} commaEnds Whether a `,` ends the expression too, for a
    *   prefix operator's operand.
-   * @returns {Variable|BaseFabricValue|Construction|Expression} The
+   * @returns {Variable|Literal|Construction|Expression} The
    *   `primary`.
    */
   #primaryFrom(token, closer, inList, commaEnds) {
@@ -607,7 +608,7 @@ export class LanguageParser extends LanguageValueParser {
           throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
         }
 
-        return new Variable(token.text);
+        return Variable.of(token.text);
       }
 
       case 'punctuation': {
@@ -632,9 +633,12 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    // This grammar's value parser yields values and constructions.
-    return /** @type {BaseFabricValue|Construction} */ (
+    // This grammar's value parser yields values and constructions; a value
+    // is a literal.
+    const value = /** @type {BaseFabricValue|Construction} */ (
       this._prot_valueFrom(token));
+
+    return (value instanceof BaseFabricValue) ? Literal.of(value) : value;
   }
 
   /**
@@ -648,7 +652,7 @@ export class LanguageParser extends LanguageValueParser {
    * {@link Spread}, `...` and an expression; in a bracket form, a `...` is
    * a syntax error of its own.
    *
-   * @param {Array<BaseFabricValue|Construction|Part|Spread>} args The
+   * @param {Array<Literal|Construction|Part|Spread>} args The
    *   arguments so far, to which this one is added.
    * @param {string} closer The closing delimiter of the argument list or
    *   the bracket form: `)` or `]`.
@@ -675,8 +679,8 @@ export class LanguageParser extends LanguageValueParser {
       const { primary, accesses } =
         this.parseExpression(false, closer, true);
 
-      args.push(new Spread('argument', mark.textSince().trimEnd(),
-        new Expression(primary, accesses)));
+      args.push(Spread.of('argument', mark.textSince().trimEnd(),
+        Expression.of(primary, accesses)));
 
       // The expression ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
@@ -684,8 +688,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const primary = this.#primaryFrom(token, closer, false, commaEnds);
 
-    if ((primary instanceof BaseFabricValue)
-        || (primary instanceof Construction)) {
+    if ((primary.kind === 'literal') || (primary.kind === 'construction')) {
       // A literal: if what ends the argument follows it, the literal is the
       // argument.
       const next = this._prot_next();
@@ -713,11 +716,11 @@ export class LanguageParser extends LanguageValueParser {
     // expression as it stands.
     const expression =
       ((parsed.accesses.length === 0)
-        && (parsed.primary instanceof Expression))
+        && (parsed.primary.kind === 'expression'))
         ? parsed.primary
-        : new Expression(parsed.primary, parsed.accesses);
+        : Expression.of(parsed.primary, parsed.accesses);
 
-    args.push(new Part(position, text, expression));
+    args.push(Part.of(position, text, expression));
 
     // The expression ended at a `,` or the closing delimiter.
     return this._prot_next().isPunctuation(closer);
@@ -730,7 +733,7 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {string} position The position of each argument which is a
    *   part: `methodArgument` or `callArgument`.
-   * @returns {Array<BaseFabricValue|Construction|Part|Spread>} The
+   * @returns {Array<Literal|Construction|Part|Spread>} The
    *   arguments.
    */
   #parseArguments(position) {
@@ -752,7 +755,7 @@ export class LanguageParser extends LanguageValueParser {
    * argument of the method `op []`, which the bracket form calls, read as a
    * method's argument is (see {@link #parseArgumentInto}).
    *
-   * @returns {BaseFabricValue|Construction|Part} The key.
+   * @returns {Literal|Construction|Part} The key.
    */
   #parseKey() {
     const args = [];
@@ -852,31 +855,31 @@ export class LanguageParser extends LanguageValueParser {
    * (see {@link #parseArgumentInto}), a literal by itself is the argument,
    * and anything else is a part at the position `callArgument`.
    *
-   * @param {{ primary: Variable|BaseFabricValue|Construction|Expression,
+   * @param {{ primary: Variable|Literal|Construction|Expression,
    *   accesses: Array<Access> }} operand The operand, as
    *   {@link #parseOperand} returned it.
    * @param {?string} text The operand's source text, or `null` if it was not
    *   kept.
-   * @returns {BaseFabricValue|Construction|Part} The argument.
+   * @returns {Literal|Construction|Part} The argument.
    */
   static #operandArgument(operand, text) {
     const { primary, accesses } = operand;
 
     if (accesses.length !== 0) {
-      return new Part('callArgument', text,
-        new Expression(primary, accesses));
-    } else if ((primary instanceof BaseFabricValue)
-        || (primary instanceof Construction)) {
+      return Part.of('callArgument', text,
+        Expression.of(primary, accesses));
+    } else if ((primary.kind === 'literal')
+        || (primary.kind === 'construction')) {
       return primary;
     }
 
     // A parenthesized expression with nothing after it is the argument's
     // expression as it stands.
-    const expression = (primary instanceof Expression)
+    const expression = (primary.kind === 'expression')
       ? primary
-      : new Expression(primary, []);
+      : Expression.of(primary, []);
 
-    return new Part('callArgument', text, expression);
+    return Part.of('callArgument', text, expression);
   }
 
   /**

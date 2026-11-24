@@ -5,10 +5,20 @@ import {
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricGlobals } from '@this/std-core';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
 
 const env = (value) => Environment.EMPTY.with('value', value);
 
@@ -86,7 +96,7 @@ describe('BaseFabricValue', () => {
 
     for (const [value, names] of cases) {
       for (const name of names) {
-        expect(() => FlanParser.parseExpression(`value.${name}`).evaluate(env(value)))
+        expect(() => prepare(`value.${name}`).evaluate(env(value)))
           .toThrow(`Cannot get \`.${name}\` of a value of type \`${value.typeName}\`.`);
       }
     }
@@ -117,9 +127,9 @@ describe('BaseFabricValue', () => {
 
       expect(names.has('type')).toBe(true);
       for (const name of names) {
-        const result = FlanParser.parseExpression(`value.${name}`).evaluate(env(value));
+        const result = prepare(`value.${name}`).evaluate(env(value));
         const called =
-          FlanParser.parseExpression(`value."get ${name}"()`).evaluate(env(value));
+          prepare(`value."get ${name}"()`).evaluate(env(value));
         expect(result).toBeInstanceOf(BaseFabricValue);
         expect(result.equals(value[`_model_get ${name}`]())).toBe(true);
         expect(called.equals(result)).toBe(true);
@@ -134,11 +144,11 @@ describe('BaseFabricValue', () => {
       if (name === 'length') {
         continue; // An array does have `.length`.
       }
-      expect(() => FlanParser.parseExpression(`value.${name}`).evaluate(env(value)))
+      expect(() => prepare(`value.${name}`).evaluate(env(value)))
         .toThrow(`Cannot get \`.${name}\` of a value of type \`array\`.`);
     }
     for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals', 'bracket']) {
-      expect(() => FlanParser.parseExpression(`value.${name}()`).evaluate(env(value)))
+      expect(() => prepare(`value.${name}()`).evaluate(env(value)))
         .toThrow(`Cannot call \`.${name}()\` on a value of type \`array\`.`);
     }
   });
@@ -458,7 +468,7 @@ describe('BaseFabricValue', () => {
 
   test('bracket access checks the key type', () => {
     expect('_model_op []' in int(1)).toBe(false);
-    expect(() => FlanParser.parseExpression('value[0]').evaluate(env(int(1)))).toThrow(FabrivalRuntimeError);
+    expect(() => prepare('value[0]').evaluate(env(int(1)))).toThrow(FabrivalRuntimeError);
     expect(() => parse('{ 1: "x" }')['_model_op []'](int(1))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')['_model_op []'](str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('"ab"')['_model_op []'](str('0'))).toThrow(FabrivalRuntimeError);
@@ -621,9 +631,9 @@ describe('methods', () => {
     const value = new FabricInt(1n);
 
     expect(typeof value._model_hash).toBe('function');
-    expect(FlanParser.parseExpression('value.hash(@fid1)').evaluate(env(value))
+    expect(prepare('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
-    expect(() => FlanParser.parseExpression('value.hash').evaluate(env(value)))
+    expect(() => prepare('value.hash').evaluate(env(value)))
       .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `int`.');
   });
 

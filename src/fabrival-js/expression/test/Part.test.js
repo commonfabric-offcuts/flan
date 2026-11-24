@@ -3,6 +3,19 @@ import { FabrivalArgumentError } from '@this/error';
 import { Environment, FlanParser } from '@this/expression';
 
 import { Part } from '#p/Part';
+import { PartExec } from '#p/PartExec';
+import { Translator } from '#p/Translator';
+
+/**
+ * Evaluates a part, as its construction or access does.
+ *
+ * @param {Part} part The part.
+ * @param {Environment} env The environment.
+ * @returns {*} The value.
+ */
+const evaluatePart = (part, env) =>
+  new PartExec(part, Translator.translateExpression(part.expression))
+    .evaluate(env);
 
 describe('Part', () => {
   test('checks its arguments', () => {
@@ -28,11 +41,11 @@ describe('Part', () => {
     const failing = FlanParser.parseExpression('[1][5]');
     const env     = Environment.EMPTY;
 
-    expect(() => new Part('callArgument', '[1][5]', failing).evaluate(env))
+    expect(() => evaluatePart(new Part('callArgument', '[1][5]', failing), env))
       .toThrow('In call argument `[1][5]`: In bracket form `[5]`: Index 5 '
         + 'out of range (length 1).');
     expect(new Part('callArgument', null, failing).text).toBeNull();
-    expect(() => new Part('callArgument', null, failing).evaluate(env))
+    expect(() => evaluatePart(new Part('callArgument', null, failing), env))
       .toThrow(/^In bracket form `\[5\]`: Index 5 out of range/);
   });
 });

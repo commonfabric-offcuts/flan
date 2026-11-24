@@ -5,14 +5,24 @@ import {
   FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser, Vat } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
 // A value as Flan reads it, which may have tags FVAL1 cannot carry.
 const program = (text) =>
-  FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
+  prepare(text).evaluate(Environment.EMPTY);
 
 const kindsOf = (text, format) => Fval1Stringifier
   .spans(Fval1Parser.parseOne(text), format)
@@ -936,7 +946,7 @@ describe('write()', () => {
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      FlanParser.parseExpression(text).evaluate(new Vat().globalEnvironment);
+      prepare(text).evaluate(new Vat().globalEnvironment);
 
     for (const format of Fval1Stringifier.FORMATS) {
       expect(() => Fval1Stringifier.stringify(value, format))

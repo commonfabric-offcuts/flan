@@ -5,14 +5,24 @@ import {
   FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser, Vat } from '@this/expression';
+import { Environment, FlanParser, FlanRuntime, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';
 
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
 // A value as Flan reads it, which may have tags FVAL1 cannot carry.
 const program = (text) =>
-  FlanParser.parseExpression(text).evaluate(Environment.EMPTY);
+  prepare(text).evaluate(Environment.EMPTY);
 
 /**
  * Runs a function which is expected to throw, and returns what it threw.
@@ -424,7 +434,7 @@ describe('Fvj1Stringifier.write()', () => {
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      FlanParser.parseExpression(text).evaluate(new Vat().globalEnvironment);
+      prepare(text).evaluate(new Vat().globalEnvironment);
 
     expect(() => Fvj1Stringifier.stringify(value))
       .toThrow(FabrivalRuntimeError);
