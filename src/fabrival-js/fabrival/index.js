@@ -6,7 +6,7 @@ export * from '@this/codec-fvj1';
 export * from '@this/codec-json';
 export * from '@this/data-model';
 export * from '@this/error';
-export { Expression, FreeVariables, Program, Variable } from '@this/flan-ast';
+export * from '@this/flan-ast';
 export * from '@this/flan-exec';
 export * from '@this/flan-parse';
 export * from '@this/fval-syntax';
