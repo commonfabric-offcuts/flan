@@ -918,7 +918,8 @@ function that prepares that text (to UTF-8 bytes, say), and a function that
 reads it back; those are the readers of the same formats, with each `errors`
 read option (`-read` located, `-read-minimal`), and reading bytes as `fvi`
 does, in 64 KiB chunks through the UTF-8 decoder (`-read-bytes`); and
-reading a document as a Flan program (`@this/expression`), one
+reading a document as a Flan program (`@this/flan-parse` and
+`@this/flan-exec`), one
 expression per value, parsed and evaluated, with each value written as its
 literal (`lang-literal-read`) or as a construction, every array element and
 record value parenthesized (`lang-construction-read`); and `fvi`'s

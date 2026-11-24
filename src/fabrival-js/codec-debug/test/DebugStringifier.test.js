@@ -5,7 +5,8 @@ import {
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, FlanParser, FlanRuntime, Vat } from '@this/expression';
+import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url } from '@this/util';

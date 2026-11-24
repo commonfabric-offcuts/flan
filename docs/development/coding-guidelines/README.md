@@ -212,7 +212,7 @@ defaulting to the JSON or JavaScript answer.
   cannot be a call of a method of an operand which produces no value.
 * **Binary operators.** An expression's operands are read with no binary
   operator in them, and joined by one kind of operator (see
-  `#parseOperatorChain()` in `@this/expression`'s `LanguageParser`), so that no
+  `#parseOperatorChain()` in `@this/flan-parse`'s `LanguageParser`), so that no
   operator has a precedence with another by how the parser is written: a new
   binary operator is added to the parser's list of them, and an expression
   which mixes it with another is the syntax error it should be until a rule
@@ -228,7 +228,7 @@ defaulting to the JSON or JavaScript answer.
 * **Prefix operators.** A prefix operator is part of an operand, not a
   binary operator: where the parser would read an operand's `primary`, it
   reads the operator and then a whole operand (see `#parsePrefixRest()` in
-  `@this/expression`'s `LanguageParser`), so that the operator binds tighter
+  `@this/flan-parse`'s `LanguageParser`), so that the operator binds tighter
   than every binary operator by the shape of the grammar, with no
   precedence to state, and belongs to no cluster. The one rule beside a
   binary operator: a prefix operator's form directly before a `??` is a

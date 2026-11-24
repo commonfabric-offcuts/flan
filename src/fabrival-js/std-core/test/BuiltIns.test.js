@@ -2,7 +2,8 @@ import {
   FabricBoolean, FabricFunction, FabricIota, IotaFactory
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { FlanParser, FlanRuntime, Vat } from '@this/expression';
+import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
 import { BuiltIns, FabricStream } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 

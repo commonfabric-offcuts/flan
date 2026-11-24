@@ -12,7 +12,7 @@ position
 entry (`_impl_parseSpread()`), with the constructions they make
 (`_impl_construct()`). The concrete value grammars live with their users: FVAL1
 in `@this/codec-fval1` (`Fval1Parser`), and Flan's literals in
-`@this/expression`. The tokenizers for the value syntax are private to this
+`@this/flan-parse`. The tokenizers for the value syntax are private to this
 package, except `ValueTokenizer`, the one for ordinary syntax, which a grammar
 whose tokens differ in some context extends (`BaseParser`'s
 `_impl_newTokenizer()`); they are built on `@this/lexer`. Every character and

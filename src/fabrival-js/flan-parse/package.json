@@ -1,0 +1,23 @@
+{
+  "name": "@this/flan-parse",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+
+  "dependencies": {
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/flan-ast": "*",
+    "@this/fval-syntax": "*",
+    "@this/lexer": "*",
+    "@this/util": "*"
+  }
+}

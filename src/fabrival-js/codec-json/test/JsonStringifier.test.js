@@ -4,7 +4,8 @@ import {
   FabricArray, FabricFloat, FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { FlanParser, FlanRuntime, Vat } from '@this/expression';
+import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';

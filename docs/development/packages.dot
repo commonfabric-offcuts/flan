@@ -16,8 +16,10 @@ digraph packages {
   "codec-json";
   "data-model";
   "error";
-  "expression";
   "fabrival";
+  "flan-ast";
+  "flan-exec";
+  "flan-parse";
   "fval-syntax";
   "fvi";
   "hash-fid1";
@@ -43,10 +45,14 @@ digraph packages {
   "codec-json" -> "output";
   "data-model" -> "text-width";
   "data-model" -> "util";
-  "expression" -> "std-core";
-  "fabrival" -> "expression";
+  "fabrival" -> "flan-exec";
+  "fabrival" -> "flan-parse";
   "fabrival" -> "hash-flan";
   "fabrival" -> "hash-sha256";
+  "flan-ast" -> "fval-syntax";
+  "flan-exec" -> "flan-ast";
+  "flan-exec" -> "std-core";
+  "flan-parse" -> "flan-ast";
   "fval-syntax" -> "data-model";
   "fval-syntax" -> "lexer";
   "fvi" -> "fabrival";

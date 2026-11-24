@@ -1,0 +1,36 @@
+@this/flan-exec
+===============
+
+Flan's evaluation, of the AST of `@this/flan-ast`. `FlanRuntime` prepares a
+parsed program or expression for evaluation: `prepareProgram()` makes a
+`PreparedProgram`, whose `results(env)` evaluates the statements in order,
+yielding each expression's result (`null` for one which produces no value)
+and nothing for a declaration, whose name is bound for the statements after
+it by threading the environment from statement to statement; and
+`prepareExpression()` makes a `PreparedExpression`, whose `evaluate(env)`
+requires the expression to produce a value and whose `evaluateElseNull(env)`
+returns `null` for one which produces none, as the top level of a program
+allows. Preparing translates the AST, once, into internal objects which
+carry the behavior, one for each node: the private `Translator`, the one
+place which tells nodes apart by their `kind`, makes an `ExpressionExec` for
+an `Expression`, an `AccessExec` for an `Access`, and so on (all private),
+each evaluating its own part, polymorphically. `AccessExec` is where a
+method's name becomes the member of a value's model protocol that it calls.
+An `Environment` is an immutable set of bindings of names to values, with
+nothing of Flan's syntax in it. `Vat` makes the standard global environment
+(the bindings of the built-in objects, from `@this/std-core`'s `BuiltIns`,
+the streams `stdout` and `stderr` among them where its constructor is given
+their ports) and has the `IotaFactory` that gives the `iota`s made in it
+their sequence numbers.
+
+This package does not depend on `@this/flan-parse`: what it evaluates is an
+AST, however it was made.
+
+## References
+
+* The manual's `docs/manual/flan/README.md`: the evaluation rules this
+  package implements.
+* The manual's `docs/manual/runtime/README.md`: vats, the standard global
+  environment, and identity-bearing objects, which `Vat` implements.
+* `docs/development/implementation-notes.md`, "Flan's parsed form and its
+  evaluation".

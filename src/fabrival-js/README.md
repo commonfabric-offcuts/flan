@@ -54,7 +54,7 @@ order, each depending only on those before it:
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
   value production, with the tag check (`_impl_checkTag()`) left to a subclass.
   The two grammars are `@this/codec-fval1`'s `Fval1Parser` (FVAL1) and
-  `@this/expression`'s private `LanguageValueParser` (Flan's literals). Private
+  `@this/flan-parse`'s private `LanguageValueParser` (Flan's literals). Private
   to the package: the tokenizers over the stream (`ValueTokenizer` for ordinary
   syntax, `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash
   payload, `StringTokenizer` for the contents of a string literal,
@@ -117,14 +117,19 @@ order, each depending only on those before it:
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
-* `expression/` (`@this/expression`): Flan's parsed form, its parsing, and
-  its evaluation, kept apart. `Program` (a parsed statement list, of
-  expressions and `const` declarations), `Expression`, `Variable`, and the
-  private node classes are the AST, data which does nothing, with
-  `FreeVariables.of()` listing the names a program or expression refers to;
-  `FlanParser` makes them from Flan text (`parseProgram()`,
-  `parseExpression()`, by the private `LanguageParser`). `FlanRuntime`
-  prepares one for evaluation, translating it once into private internal
+* `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
+  does nothing. `Program` (a parsed statement list, of expressions and
+  `const` declarations, each a `Declaration`), `Expression`, `Variable`,
+  `Literal`, `Construction`, `Part`, `Spread`, `VoidEntry`, `Access`, and
+  `VoidWrangler`, each with a `kind` and a static factory;
+  `FreeVariables.of()` lists the names a program or expression refers to.
+* `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
+  text (`parseProgram()`, `parseExpression()`, by the private
+  `LanguageParser`). An expression's literals are read by the private
+  `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag
+  forms (any quoted tag, and an unquoted tag with a prefix and no version).
+* `flan-exec/` (`@this/flan-exec`): Flan's evaluation. `FlanRuntime`
+  prepares an AST for evaluation, translating it once into private internal
   objects which carry the behavior: `prepareProgram()` makes a
   `PreparedProgram`, whose `results(env)` evaluates the statements in order
   and yields each expression's result, and `prepareExpression()` makes a
@@ -137,10 +142,7 @@ order, each depending only on those before it:
   stderr })` gives the vat's streams their ports, where what a program prints
   goes (`@this/std-print`'s `TextStreamPort` is one over a function that takes
   text, which styles a printed value when the program's options ask for it);
-  a stream given none is not bound. An expression's literals are read by the
-  private `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad
-  tag forms (any quoted tag, and an unquoted tag with a prefix and no
-  version).
+  a stream given none is not bound. It does not depend on `@this/flan-parse`.
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and

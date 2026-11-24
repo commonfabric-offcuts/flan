@@ -898,7 +898,7 @@ export default [
   // The language runtime: the one place that reads `_model_*` members on
   // arbitrary values. Same rules as the library block, minus that selector.
   {
-    files: [...inTrees('expression/export/**/*.{js,mjs,cjs}'), ...inTrees('expression/private/**/*.{js,mjs,cjs}')],
+    files: [...inTrees('flan-exec/export/**/*.{js,mjs,cjs}'), ...inTrees('flan-exec/private/**/*.{js,mjs,cjs}')],
     rules: {
       'no-restricted-syntax': [
         'error',

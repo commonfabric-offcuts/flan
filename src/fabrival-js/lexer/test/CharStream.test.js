@@ -1,6 +1,6 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
-import { FlanParser } from '@this/expression';
+import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';

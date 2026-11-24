@@ -5,7 +5,8 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, FlanParser, FlanRuntime } from '@this/expression';
+import { Environment, FlanRuntime } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricGlobals } from '@this/std-core';

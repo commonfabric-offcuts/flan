@@ -1,0 +1,834 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import {
+  BaseFabricValue, FabricArray, FabricInt, FabricString
+} from '@this/data-model';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+} from '@this/error';
+import { Expression, FreeVariables } from '@this/flan-ast';
+import { Environment, FlanRuntime } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+import { Construction } from '#x/Construction';
+import { Literal } from '#x/Literal';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
+/**
+ * Evaluates a construction, as the `primary` of an expression.
+ *
+ * @param {Construction} construction The construction.
+ * @param {Environment} env The environment.
+ * @returns {BaseFabricValue} The value.
+ */
+const evaluateConstruction = (construction, env) =>
+  FlanRuntime.prepareExpression(Expression.of(construction, [])).evaluate(env);
+
+/**
+ * Makes an environment binding the given names to the values the given FVAL1
+ * texts denote.
+ *
+ * @param {object} bindings Map from name to FVAL1 text.
+ * @returns {Environment} The environment.
+ */
+const envOf = (bindings = {}) => {
+  let env = Environment.EMPTY;
+
+  for (const [name, text] of Object.entries(bindings)) {
+    env = env.with(name, Fval1Parser.parseOne(text));
+  }
+
+  return env;
+};
+
+/**
+ * Gets what a function throws.
+ *
+ * @param {() => *} fn The function.
+ * @returns {*} What it throws, or `null` if it returns.
+ */
+const thrownBy = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+
+  return null;
+};
+
+/**
+ * Evaluates an expression and writes the result as compact FVAL1.
+ *
+ * @param {string} text The expression.
+ * @param {object} [bindings] Map from name to FVAL1 text.
+ * @returns {string} The result.
+ */
+const run = (text, bindings = {}) =>
+  Fval1Stringifier.stringify(
+    prepare(text).evaluate(envOf(bindings)),
+    Fval1Stringifier.COMPACT);
+
+describe('parsing', () => {
+  test('a literal with no parts is a value, as it always was', () => {
+    for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
+      '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
+      '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
+      const primary = FlanParser.parseExpression(text).primary;
+
+      expect(primary.kind).toBe('literal');
+      expect(/** @type {Literal} */ (primary).value)
+        .toBeInstanceOf(BaseFabricValue);
+    }
+  });
+
+  test.each`
+    text                                 | type
+    ${'[(1)]'}                           | ${'array'}
+    ${'[[[(1)]]]'}                       | ${'array'}
+    ${'{ a: (1) }'}                      | ${'record'}
+    ${'{ (k): 1 }'}                      | ${'record'}
+    ${'{ a: [(1)] }'}                    | ${'record'}
+    ${'#(t)(1)'}                         | ${'instance'}
+    ${'#Abc@1((1))'}                     | ${'instance'}
+    ${'#Abc@1(x)'}                       | ${'instance'}
+    ${'#Abc@1(x.length)'}                | ${'instance'}
+    ${'#Abc@1(1 .type)'}                 | ${'instance'}
+    ${'#Abc@1([(1)])'}                   | ${'instance'}
+    ${'#EpochDay@1(x)'}                  | ${'instance'}
+    ${'#Unavailable@1 { reason: (r) }'}  | ${'instance'}
+    ${'#Abc@1 { a: (1) }'}               | ${'instance'}
+    ${'[void * (2)]'}                    | ${'array'}
+    ${'{ a: void }'}                     | ${'record'}
+    ${'[{ a: void }]'}                   | ${'array'}
+    ${'#Abc@1 { a: void }'}              | ${'instance'}
+    ${'#Abc@1({ a: void })'}             | ${'instance'}
+  `('a literal with a part or a `void` entry inside is a construction: $text', ({ text, type }) => {
+    const primary = FlanParser.parseExpression(text).primary;
+
+    expect(primary).toBeInstanceOf(Construction);
+    expect(/** @type {Construction} */ (primary).type).toBe(type);
+  });
+
+  test('a nested literal with no parts stays a value inside a construction', () => {
+    const primary = /** @type {Construction} */ (FlanParser.parseExpression('[(1), [2]]').primary);
+    const result =
+      /** @type {FabricArray} */
+      (evaluateConstruction(primary, Environment.EMPTY));
+
+    expect(result.getElseNull(1)).toBeInstanceOf(FabricArray);
+  });
+
+  test.each`
+    text                         | message
+    ${'[()]'}                    | ${'1:3: Unexpected token `)`; expected an expression.'}
+    ${'[(1; 2)]'}                | ${'1:4: Unexpected token `;`; expected `)`.'}
+    ${'[(1]'}                    | ${'1:4: Unexpected token `]`; expected `)`.'}
+    ${'[(x) y]'}                 | ${'1:6: Unexpected token `y`; expected `,` or `]`.'}
+    ${'(1)'}                     | ${null}
+    ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected an expression.'}
+    ${'#base64 [fid1: (e)]'}     | ${'1:16: Unexpected token `(`; expected base64 digits or `]`.'}
+    ${'#0x [fid1: 01 (e)]'}      | ${'1:15: Unexpected token `(`; expected hex digits or `]`.'}
+    ${'#0x [(t): 01]'}           | ${'1:6: Unexpected token `(`; expected hex digits, a tag, or `]`.'}
+    ${'#base64[(t):]'}           | ${'1:9: Unexpected token `(`; expected base64 digits, a tag, or `]`.'}
+    ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected an expression.'}
+    ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `)`.'}
+    ${'#T@1 [x]'}                | ${null}
+    ${'#KeyPair@1(#T@1(x))'}     | ${null}
+    ${'#EpochDay@1((1))'}        | ${null}
+    ${'#Unavailable@1 { reason: ("pending") }'} | ${null}
+    ${'#"/x"(("y"))'}            | ${null}
+    ${'value.f((1))'}            | ${null}
+    ${'value[(1)]'}              | ${null}
+    ${'{ a: void }'}             | ${null}
+    ${'{ (k): void }'}           | ${null}
+    ${'{ a: (void) }'}           | ${'1:7: Unexpected word: `void`.'}
+    ${'{ a: void * 2 }'}         | ${'1:11: Unexpected token `*`; expected `,` or `}`.'}
+    ${'{ a: void.size }'}        | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
+    ${'void'}                    | ${'1:1: Unexpected word: `void`.'}
+    ${'{ void }'}                 | ${'1:8: Unexpected token `}`; expected `:`.'}
+  `('parses $text, or throws a syntax error for it', ({ text, message }) => {
+    if (message === null) {
+      expect(() => FlanParser.parseExpression(text)).not.toThrow();
+    } else {
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
+    }
+  });
+
+  test('a part keeps its source text, comments and whitespace included', () => {
+    expect(() => run('[( x /* c */ [5] )]', { x: '[1]' }))
+      .toThrow('In array element `( x /* c */ [5] )`: In bracket form `/* c */ [5]`: Index 5 out of range (length 1).');
+  });
+});
+
+describe('evaluation', () => {
+  test.each`
+    text                                    | expected
+    ${'[1, (2)]'}                           | ${'[1,2]'}
+    ${'[1, (x), (x.length)]'}               | ${'[1,[7,8],2]'}
+    ${'[((x)), ((x[0]))]'}                  | ${'[[7,8],7]'}
+    ${'[(x[0]), ([1, (x[1])])]'}            | ${'[7,[1,8]]'}
+    ${'[[[(x[1])]]]'}                       | ${'[[[8]]]'}
+    ${'{ a: (x), b: 2 }'}                   | ${'{a:[7,8],b:2}'}
+    ${'{ (k): 1 }'}                         | ${'{key:1}'}
+    ${'{ ((k)): (k) }'}                     | ${'{key:"key"}'}
+    ${'{ ("x y"): 1 }'}                     | ${'{"x y":1}'}
+    ${'#(t)((x))'}                          | ${'#Abc@1[7,8]'}
+    ${'#(t)(x)'}                            | ${'#Abc@1[7,8]'}
+    ${'#Abc@1(x.length)'}                   | ${'#Abc@1(2)'}
+    ${'#Abc@1(x[1])'}                       | ${'#Abc@1(8)'}
+    ${'#Abc@1([(x[0]), 9])'}                | ${'#Abc@1[7,9]'}
+    ${'#Abc@1 { a: (x[0]) }'}               | ${'#Abc@1{a:7}'}
+    ${'#(@T@1) [(1)]'}                      | ${'#T@1[1]'}
+    ${'#EpochDay@1(x[0])'}                  | ${'#EpochDay@1(7)'}
+    ${'#EpochDay@1((x[1]))'}                | ${'#EpochDay@1(8)'}
+    ${'#Unavailable@1 { reason: ("pending") }'} | ${'#Unavailable@1{reason:"pending"}'}
+    ${'[#EpochDay@1(x[0]), (x[1])]'}        | ${'[#EpochDay@1(7),8]'}
+    ${'[void * (2), 1]'}                    | ${'[void*2,1]'}
+    ${'[void * (x.length), (x[0])]'}        | ${'[void*2,7]'}
+    ${'[void * (1)]'}                       | ${'[void]'}
+    ${'[void, void * (1), void * 2]'}       | ${'[void*4]'}
+    ${'[(x)].length'}                       | ${'1'}
+    ${'[(x)][0][1]'}                        | ${'8'}
+  `('$text evaluates to $expected', ({ text, expected }) => {
+    expect(run(text, { x: '[7, 8]', k: '"key"', t: '@Abc@1' }))
+      .toBe(expected);
+  });
+
+  test('a construction is evaluated anew in each environment', () => {
+    const expression = FlanParser.parseExpression('{ n: (value.length) }');
+
+    for (const [text, expected] of [['[1, 2]', '{n:2}'], ['"abc"', '{n:3}']]) {
+      const env = envOf({ value: text });
+
+      expect(Fval1Stringifier.stringify(
+        FlanRuntime.prepareExpression(expression).evaluate(env),
+        Fval1Stringifier.COMPACT)).toBe(expected);
+    }
+  });
+
+  test('a tag is not checked against the FVAL1 tag syntax', () => {
+    expect(run('#(@"Odd Tag")(1).tag')).toBe('@"Odd Tag"');
+    expect(run('#base64 [a.b: AQ].tag')).toBe('@a.b');
+  });
+
+  describe('duplicate record keys', () => {
+    test.each`
+      text                             | expected
+      ${'{ (k): 1, (k): 2 }'}          | ${'{a:2}'}
+      ${'{ (("a")): 1, a: 2 }'}        | ${'{a:2}'}
+      ${'{ a: 1, (k): 2 }'}            | ${'{a:2}'}
+      ${'{ a: (1), a: 2 }'}            | ${'{a:2}'}
+      ${'{ a: 1, a: 2, b: [(1)] }'}    | ${'{a:2,b:[1]}'}
+    `('in a construction, the later wins: $text', ({ text, expected }) => {
+      expect(run(text, { k: '"a"' })).toBe(expected);
+    });
+
+    test.each`
+      text                             | message
+      ${'{ a: 1, a: 2 }'}              | ${'1:9: Duplicate key: `a`.'}
+      ${'[{ a: void }, { a: 1, a: 2 }]'} | ${'1:23: Duplicate key: `a`.'}
+      ${'[(1), { a: 1, a: 2 }]'}       | ${'1:15: Duplicate key: `a`.'}
+    `('in a literal, even inside a construction, a syntax error: $text', ({ text, message }) => {
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
+    });
+  });
+
+  describe('`void` record entries', () => {
+    test.each`
+      text                                  | expected
+      ${'{ a: void }'}                      | ${'{}'}
+      ${'{ a: 1, a: void }'}                | ${'{}'}
+      ${'{ a: void, a: 1 }'}                | ${'{a:1}'}
+      ${'{ a: 1, b: 2, a: void }'}          | ${'{b:2}'}
+      ${'{ a: 1, a: void, a: 3 }'}          | ${'{a:3}'}
+      ${'{ b: 2, a: void }'}                | ${'{b:2}'}
+      ${'{ a: 1, b: 2, (k): void }'}        | ${'{b:2}'}
+      ${'{ (k): 1, a: void }'}              | ${'{}'}
+      ${'{ a: (x), (k): void, c: 3 }'}      | ${'{c:3}'}
+      ${'{ void: 1, true: void }'}          | ${'{void:1}'}
+      ${'{ a: 1, a: 2, b: { c: void } }'}   | ${'{a:2,b:{}}'}
+      ${'[{ a: void }, { b: 1 }]'}          | ${'[{},{b:1}]'}
+      ${'#Abc@1 { a: 1, a: void }'}         | ${'#Abc@1{}'}
+      ${'#Abc@1({ a: void, b: (x[0]) })'}   | ${'#Abc@1{b:7}'}
+      ${'[({ a: 1, a: void })]'}            | ${'[{}]'}
+      ${'{ a: [void], b: void }'}           | ${'{a:[void]}'}
+      ${'{ a: void }.size'}                 | ${'0'}
+    `('$text evaluates to $expected', ({ text, expected }) => {
+      expect(run(text, { x: '[7, 8]', k: '"a"' })).toBe(expected);
+    });
+
+    test('the result equals the record written without the entry', () => {
+      const env = envOf({ k: '"a"' });
+
+      for (const [text, plain] of [
+        ['{ a: 1, b: 2, a: void }', '{ b: 2 }'],
+        ['{ a: void }', '{}'],
+        ['{ x: 1, (k): void }', '{ x: 1 }']
+      ]) {
+        expect(prepare(text).evaluate(env)
+          .equals(Fval1Parser.parseOne(plain))).toBe(true);
+      }
+    });
+
+    test('a key is evaluated even when its entry is `void`, in order', () => {
+      expect(() => run('{ (q): void, a: (r) }'))
+        .toThrow('In record key `(q)`: Unbound variable: `q`.');
+      expect(() => run('{ (1): void }'))
+        .toThrow('In record key `(1)`: Record key must be a value of type `string`; got `int`.');
+    });
+  });
+
+  test('evaluates parts left to right, each once', () => {
+    const looked = [];
+
+    /** An environment which notes each name looked up. */
+    class TracingEnvironment extends Environment {
+      /** @override */
+      lookupElseNull(name) {
+        looked.push(name);
+        return super.lookupElseNull(name);
+      }
+    }
+
+    /** @type {Map<string, BaseFabricValue>} */
+    const bindings = new Map();
+
+    bindings.set('k', new FabricString('a'));
+    bindings.set('x', new FabricInt(1n));
+    bindings.set('y', new FabricInt(2n));
+    bindings.set('z', new FabricInt(3n));
+
+    const env = new TracingEnvironment(bindings);
+
+    prepare('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
+      .evaluate(env);
+
+    expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
+  });
+});
+
+describe('runtime errors', () => {
+  test.each`
+    text                               | message
+    ${'{ (1): 1 }'}                    | ${'In record key `(1)`: Record key must be a value of type `string`; got `int`.'}
+    ${'{ (k): 1 }'}                    | ${'In record key `(k)`: Record key must be a value of type `string`; got `int`.'}
+    ${'#(1)(1)'}                       | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
+    ${'#("Abc@1")(1)'}                 | ${'In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
+    ${'[void * ("2")]'}                | ${'In hole count `("2")`: Hole count must be a value of type `int`; got `string`.'}
+    ${'[void * (2.0)]'}                | ${'In hole count `(2.0)`: Hole count must be a value of type `int`; got `float`.'}
+    ${'[void * (0)]'}                  | ${'In hole count `(0)`: Hole count must be a positive integer.'}
+    ${'[void * (-1)]'}                 | ${'In hole count `(-1)`: Hole count must be a positive integer.'}
+    ${'[void * (4294967296)]'}         | ${'Array too long: more than 4294967295 elements.'}
+    ${'[(k), void * (4294967295)]'}    | ${'Array too long: more than 4294967295 elements.'}
+    ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In bracket form `[5]`: Cannot index a value of type `int`.'}
+    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In getter call `.length`: Cannot get `.length` of a value of type `int`.'}
+    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
+    ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
+    ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
+    ${'[(q), (k[0])]'}                 | ${'In array element `(q)`: Unbound variable: `q`.'}
+    ${'[(1)].length.x'}                | ${'In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
+  `('$text fails with: $message', ({ text, message }) => {
+    const caught = thrownBy(() => run(text, { k: '1' }));
+
+    expect(caught).toBeInstanceOf(FabrivalRuntimeError);
+    expect(caught.message).toBe(message);
+  });
+
+  test('a wrapped error keeps its cause', () => {
+    const caught = thrownBy(() => run('[((1).x)]'));
+
+    expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
+    expect(caught.cause.message)
+      .toBe('In getter call `.x`: Cannot get `.x` of a value of type `int`.');
+  });
+});
+
+describe('free variables', () => {
+  test.each`
+    text                                         | names
+    ${'[1, 2]'}                                  | ${[]}
+    ${'[(1), (2)]'}                              | ${[]}
+    ${'[(x), (y), (x)]'}                         | ${['x', 'y']}
+    ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
+    ${'{ (k): void, a: void, b: (v) }'}          | ${['k', 'v']}
+    ${'#(t)((p))'}                               | ${['t', 'p']}
+    ${'#(t)(p.length)'}                          | ${['t', 'p']}
+    ${'[void * (n)]'}                            | ${['n']}
+    ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
+    ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
+    ${'x."op []"([(y)])'}                        | ${['x', 'y']}
+  `('$text has $names', ({ text, names }) => {
+    expect(FreeVariables.of(FlanParser.parseExpression(text)))
+      .toStrictEqual(names);
+  });
+});
+
+describe('expressions written as they stand at value positions', () => {
+  const bindings = { x: '[7, 8]', s: '"abc"', n: '2', r: '{ a: 1 }', k: '"a"' };
+
+  test.each`
+    text                           | isValue
+    ${'[1, "a", @s, null, true]'}  | ${true}
+    ${'[infinity, nan, undefined]'} | ${true}
+    ${'[[1], { a: [2] }]'}         | ${true}
+    ${'{ a: 1, b: [2] }'}          | ${true}
+    ${'#T@1 [1]'}                  | ${true}
+    ${'#T@1 { a: 1 }'}             | ${true}
+    ${'#T@1(1)'}                   | ${true}
+    ${'#T@1([1])'}                 | ${true}
+    ${'[void * 3, 1]'}             | ${true}
+    ${'[x]'}                       | ${false}
+    ${'[1, x.length]'}             | ${false}
+    ${'[[1, 2][0]]'}               | ${false}
+    ${'["abc".length]'}            | ${false}
+    ${'[(1)]'}                     | ${false}
+    ${'[[x]]'}                     | ${false}
+    ${'{ a: x }'}                  | ${false}
+    ${'{ a: [1][0] }'}             | ${false}
+    ${'{ (k): 1 }'}                | ${false}
+    ${'#T@1 [x]'}                  | ${false}
+    ${'#T@1 { a: x }'}             | ${false}
+    ${'#T@1(x)'}                   | ${false}
+    ${'[void * n]'}                | ${false}
+    ${'[void * (n)]'}              | ${false}
+    ${'[...x]'}                    | ${false}
+    ${'{ a: void }'}               | ${false}
+  `('$text is a value: $isValue', ({ text, isValue }) => {
+    const primary = FlanParser.parseExpression(text).primary;
+
+    if (isValue) {
+      expect(primary.kind).toBe('literal');
+      expect(/** @type {Literal} */ (primary).value)
+        .toBeInstanceOf(BaseFabricValue);
+    } else {
+      expect(primary).toBeInstanceOf(Construction);
+    }
+  });
+
+  test.each`
+    text                    | message
+    ${'[a@b]'}              | ${'1:2: Not an identifier: `a@b`.'}
+    ${'{ a: Tag@1 }'}       | ${'1:6: Not an identifier: `Tag@1`.'}
+    ${'[x y]'}              | ${'1:4: Unexpected token `y`; expected `,` or `]`.'}
+    ${'[1 2]'}              | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
+    ${'{ a: 1 b: 2 }'}      | ${'1:8: Unexpected token `b`; expected `,` or `}`.'}
+    ${'{ a: x ]'}           | ${'1:8: Unexpected token `]`; expected `,` or `}`.'}
+    ${'[x.]'}               | ${'1:4: Unexpected token `]`; expected an identifier or a string.'}
+    ${'[x'}                 | ${'1:3: Expected `,` or `]`.'}
+    ${'[1'}                 | ${'1:3: Expected `,` or `]`.'}
+    ${'[x,]'}               | ${'1:4: Unexpected token `]`; expected a value.'}
+    ${'[x[a]]'}             | ${null}
+    ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `,` or `]`.'}
+    ${'[void * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
+    ${'[void * 3 .x]'}      | ${'1:11: Unexpected token `.`; expected `,` or `]`.'}
+    ${'[void .x]'}          | ${'1:7: Unexpected token `.`; expected `,` or `]`.'}
+    ${'{ a: void.x }'}      | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
+    ${'[void * 0]'}         | ${'1:9: Hole count must be a positive integer.'}
+    ${'[void * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
+    ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
+    ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
+    ${'#x [1]'}             | ${'1:2: The instance tag `x` must be quoted: write `#"x"`.'}
+    ${'[x.f(y)]'}           | ${null}
+    ${'[x.f(y z)]'}         | ${'1:8: Unexpected token `z`; expected `,` or `)`.'}
+    ${'[x[y,]]'}            | ${'1:5: Unexpected token `,`; expected `]`.'}
+    ${'[x]'}                | ${null}
+    ${'[x\n,\nx\n]'}        | ${null}
+    ${'[x /* c */ .length]'} | ${null}
+    ${'{ x: x, (x): x }'}   | ${null}
+  `('parses $text, or throws a syntax error for it', ({ text, message }) => {
+    if (message === null) {
+      expect(() => FlanParser.parseExpression(text)).not.toThrow();
+    } else {
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
+    }
+  });
+
+  test.each`
+    text                                     | expected
+    ${'[x, 1]'}                              | ${'[[7,8],1]'}
+    ${'[x[0], x.length, s.length]'}          | ${'[7,2,3]'}
+    ${'[x [1], s .length]'}                  | ${'[8,3]'}
+    ${'[[1, 2][0], "abc".length]'}           | ${'[1,3]'}
+    ${'[#T@1 [1, 2].payload[1]]'}            | ${'[2]'}
+    ${'[{ a: 1 }["a"], [(x)][0][1]]'}        | ${'[1,8]'}
+    ${'[(x), (x).length, ((x))[0]]'}         | ${'[[7,8],2,7]'}
+    ${'{ a: x, b: x[1], c: r["a"] }'}        | ${'{a:[7,8],b:8,c:1}'}
+    ${'{ a: x, a: 1 }'}                      | ${'{a:1}'}
+    ${'{ n: "abc".length, (k): s }'}         | ${'{a:"abc",n:3}'}
+    ${'{ a: [x, [x[0]]] }'}                  | ${'{a:[[7,8],[7]]}'}
+    ${'#T@1 [x[0], n]'}                      | ${'#T@1[7,2]'}
+    ${'#T@1 { r: r, n: n }'}                 | ${'#T@1{n:2,r:{a:1}}'}
+    ${'[void * n, 1]'}                       | ${'[void*2,1]'}
+    ${'[void * x.length]'}                   | ${'[void*2]'}
+    ${'[void * x[1], void * (n)]'}           | ${'[void*10]'}
+    ${'[void * (x).length, void * ((n))]'}   | ${'[void*4]'}
+    ${'[void * "ab".length]'}                | ${'[void*2]'}
+    ${'[void * [3][0]]'}                     | ${'[void*3]'}
+    ${'[void * 3]'}                          | ${'[void*3]'}
+    ${'[x, ...x, (x)]'}                      | ${'[[7,8],7,8,[7,8]]'}
+    ${'[true, null, infinity, x[0]]'}        | ${'[true,null,infinity,7]'}
+  `('$text evaluates to $expected', ({ text, expected }) => {
+    expect(run(text, bindings)).toBe(expected);
+  });
+
+  test('a parenthesized expression means what the same expression written bare means', () => {
+    const env = envOf(bindings);
+
+    for (const [bare, parenthesized] of [
+      ['[x]', '[(x)]'], ['[x.length, s]', '[(x.length), (s)]'],
+      ['{ a: x[0] }', '{ a: (x[0]) }'], ['[void * n]', '[void * (n)]'],
+      ['#T@1 [x]', '#T@1 [(x)]']
+    ]) {
+      expect(prepare(bare).evaluate(env)
+        .equals(prepare(parenthesized).evaluate(env)))
+        .toBe(true);
+    }
+  });
+
+  test.each`
+    text                    | message
+    ${'[q]'}                | ${'In array element `q`: Unbound variable: `q`.'}
+    ${'[x[5]]'}             | ${'In array element `x[5]`: In bracket form `[5]`: Index 5 out of range (length 2).'}
+    ${'[x /* c */ [5]]'}    | ${'In array element `x /* c */ [5]`: In bracket form `/* c */ [5]`: Index 5 out of range (length 2).'}
+    ${'[[1, 2][5]]'}        | ${'In array element `[1, 2][5]`: In bracket form `[5]`: Index 5 out of range (length 2).'}
+    ${'{ a: s.payload }'}   | ${'In record value `s.payload`: In getter call `.payload`: Cannot get `.payload` of a value of type `string`.'}
+    ${'{ a: 1 .x }'}        | ${'In record value `1 .x`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[void * s]'}         | ${'In hole count `s`: Hole count must be a value of type `int`; got `string`.'}
+    ${'[void * "x"]'}       | ${'In hole count `"x"`: Hole count must be a value of type `int`; got `string`.'}
+    ${'[void * x[0].type]'} | ${'In hole count `x[0].type`: Hole count must be a value of type `int`; got `symbol`.'}
+    ${'[void * (n - 1)]'}   | ${null}
+    ${'[[x[9]]]'}           | ${'In array element `x[9]`: In bracket form `[9]`: Index 9 out of range (length 2).'}
+  `('$text fails with: $message', ({ text, message }) => {
+    if (message === null) {
+      expect(() => run(text, bindings)).toThrow(FabrivalSyntaxError);
+      return;
+    }
+
+    const caught = thrownBy(() => run(text, bindings));
+
+    expect(caught).toBeInstanceOf(FabrivalRuntimeError);
+    expect(caught.message).toBe(message);
+  });
+
+  test.each`
+    text                                | names
+    ${'[x, y.z, [w]]'}                  | ${['x', 'y', 'w']}
+    ${'{ a: x, (k): v, b: [1][0] }'}    | ${['x', 'k', 'v']}
+    ${'[void * n, #T@1 [p]]'}           | ${['n', 'p']}
+  `('free variables of $text are $names', ({ text, names }) => {
+    expect(FreeVariables.of(FlanParser.parseExpression(text)))
+      .toStrictEqual(names);
+  });
+});
+
+describe('spread entries', () => {
+  const bindings = {
+    a: '[1, void, 2]',
+    h: '[void * 3]',
+    e: '[]',
+    r: '{ a: 1, b: 2 }',
+    s: '{ b: 3, c: 4 }',
+    o: '{}',
+    v: '{ items: [5, void], name: "n" }',
+    n: '2'
+  };
+
+  test.each`
+    text                          | type
+    ${'[...a]'}                   | ${'array'}
+    ${'[1, ...a, 2]'}             | ${'array'}
+    ${'[[...a]]'}                 | ${'array'}
+    ${'{ ...r }'}                 | ${'record'}
+    ${'{ a: 1, ...r, b: 2 }'}     | ${'record'}
+    ${'{ a: { ...r } }'}          | ${'record'}
+    ${'#Abc@1 [...a]'}            | ${'instance'}
+    ${'#Abc@1 { ...r, x: 1 }'}    | ${'instance'}
+    ${'#Abc@1([...a])'}           | ${'instance'}
+    ${'[...[1, 2]]'}              | ${'array'}
+    ${'{ ...{ a: 1 } }'}          | ${'record'}
+  `('a literal with a spread entry inside is a construction: $text', ({ text, type }) => {
+    const primary = FlanParser.parseExpression(text).primary;
+
+    expect(primary).toBeInstanceOf(Construction);
+    expect(/** @type {Construction} */ (primary).type).toBe(type);
+  });
+
+  test.each`
+    text                    | message
+    ${'[...]'}              | ${'1:5: Unexpected token `]`; expected an expression.'}
+    ${'[..., 1]'}           | ${'1:5: Unexpected token `,`; expected an expression.'}
+    ${'{ ... }'}            | ${'1:7: Unexpected token `}`; expected an expression.'}
+    ${'{ ..., a: 1 }'}      | ${'1:6: Unexpected token `,`; expected an expression.'}
+    ${'[...'}               | ${'1:5: Expected an expression.'}
+    ${'[...a'}              | ${'1:6: Expected `,` or `]`.'}
+    ${'{ ...r'}             | ${'1:7: Expected `,` or `}`.'}
+    ${'[...a b]'}           | ${'1:7: Unexpected token `b`; expected `,` or `]`.'}
+    ${'[...a }'}            | ${'1:7: Unexpected token `}`; expected `,` or `]`.'}
+    ${'{ ...r ]'}           | ${'1:8: Unexpected token `]`; expected `,` or `}`.'}
+    ${'[...a; 1]'}          | ${'1:6: Unexpected token `;`; expected `,` or `]`.'}
+    ${'[...a,]'}            | ${'1:7: Unexpected token `]`; expected a value.'}
+    ${'{ ...r, }'}          | ${'1:9: Unexpected token `}`; expected a record key.'}
+    ${'[..a]'}              | ${'1:2: Unexpected token `.`; expected a value.'}
+    ${'{ ..r }'}            | ${'1:3: Unexpected token `.`; expected a record key.'}
+    ${'[....a]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
+    ${'[... ...a]'}         | ${'1:6: Unexpected token `...`; expected an expression.'}
+    ${'[1 ...a]'}           | ${'1:4: Unexpected token `...`; expected `,` or `]`.'}
+    ${'{ a: ...r }'}        | ${'1:6: Unexpected token `...`; expected a value.'}
+    ${'{ ...r : 1 }'}       | ${'1:8: Unexpected token `:`; expected `,` or `}`.'}
+    ${'{ ...r: 1 }'}        | ${'1:6: Cannot use the format prefix `r:` in an expression.'}
+    ${'{ (...r): 1 }'}      | ${'1:4: Unexpected token `...`; expected an expression.'}
+    ${'[void * ...a]'}      | ${'1:9: Unexpected token `...`; expected a number.'}
+    ${'#Abc@1(...a)'}       | ${'1:8: Unexpected token `...`; expected an expression.'}
+    ${'#...a [1]'}          | ${'1:2: Unexpected token `...`; expected a tag.'}
+    ${'#0x[...]'}           | ${'1:5: Unexpected token `.`; expected hex digits, a tag, or `]`.'}
+    ${'#base64[...]'}       | ${'1:9: Unexpected token `.`; expected base64 digits, a tag, or `]`.'}
+    ${'#quant[...: 1]'}     | ${'1:8: Unexpected token `...`; expected a unit.'}
+    ${'...a'}               | ${'1:1: Unexpected token `...`; expected an expression.'}
+    ${'(...a)'}             | ${'1:2: Unexpected token `...`; expected an expression.'}
+    ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected an expression.'}
+    ${'a.f(...b)'}          | ${null}
+    ${'a.f(1, ...b)'}       | ${null}
+    ${'a[...b]'}            | ${'1:3: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
+    ${'a...b'}              | ${'1:2: Unexpected token `...` after the expression.'}
+    ${'[...value]'}         | ${null}
+    ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
+    ${'[...a, ...a]'}       | ${null}
+    ${'{ ...r, ...r }'}     | ${null}
+    ${'[... /* c */ a]'}    | ${null}
+    ${'[...\na,\n...\na]'}  | ${null}
+    ${'[....5]'}            | ${null}
+    ${'[...(a)]'}           | ${null}
+    ${'[...a[0].type]'}     | ${null}
+    ${'[...#Abc@1(1)]'}     | ${null}
+  `('parses $text, or throws a syntax error for it', ({ text, message }) => {
+    if (message === null) {
+      expect(() => FlanParser.parseExpression(text)).not.toThrow();
+    } else {
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow(FabrivalSyntaxError);
+    }
+  });
+
+  test('a spread keeps its source text, from its `...` to its expression\'s end', () => {
+    expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
+      .toThrow('In array spread `... /* c */ x [5]`: In bracket form `[5]`: Index 5 out of range (length 1).');
+    expect(() => run('{ ...x }', { x: '1' }))
+      .toThrow('In record spread `...x`: Record spread must be a value of type `record`; got `int`.');
+  });
+
+  describe('in records', () => {
+    test.each`
+      text                              | expected
+      ${'{ ...r }'}                     | ${'{a:1,b:2}'}
+      ${'{ ...o }'}                     | ${'{}'}
+      ${'{ ...{} }'}                    | ${'{}'}
+      ${'{ ...r, b: 3 }'}               | ${'{a:1,b:3}'}
+      ${'{ b: 3, ...r }'}               | ${'{a:1,b:2}'}
+      ${'{ a: 9, ...r }'}               | ${'{a:1,b:2}'}
+      ${'{ ...r, a: void }'}            | ${'{b:2}'}
+      ${'{ a: void, ...r }'}            | ${'{a:1,b:2}'}
+      ${'{ ...r, ...s }'}               | ${'{a:1,b:3,c:4}'}
+      ${'{ ...s, ...r }'}               | ${'{a:1,b:2,c:4}'}
+      ${'{ ...r, ...r }'}               | ${'{a:1,b:2}'}
+      ${'{ ...r, (k): 7 }'}             | ${'{a:7,b:2}'}
+      ${'{ ...r, (k): void, ...s }'}    | ${'{b:3,c:4}'}
+      ${'{ ...{ a: 1, a: void } }'}     | ${'{}'}
+      ${'{ ...v, items: void }'}        | ${'{name:"n"}'}
+      ${'{ x: { ...r }, ...s }'}        | ${'{b:3,c:4,x:{a:1,b:2}}'}
+      ${'[{ ...r }, { ...s }]'}         | ${'[{a:1,b:2},{b:3,c:4}]'}
+      ${'#Abc@1 { ...r, x: 1 }'}        | ${'#Abc@1{a:1,b:2,x:1}'}
+      ${'#Abc@1({ ...s })'}             | ${'#Abc@1{b:3,c:4}'}
+      ${'{ ...(r) }'}                   | ${'{a:1,b:2}'}
+      ${'{ ...r }.size'}                | ${'2'}
+    `('$text evaluates to $expected', ({ text, expected }) => {
+      expect(run(text, { ...bindings, k: '"a"' })).toBe(expected);
+    });
+
+    test('`{ ...r }` equals `r`', () => {
+      const env = envOf(bindings);
+
+      for (const name of ['r', 's', 'o', 'v']) {
+        expect(prepare(`{ ...${name} }`).evaluate(env)
+          .equals(env.lookup(name))).toBe(true);
+      }
+    });
+  });
+
+  describe('in arrays', () => {
+    test.each`
+      text                                  | expected
+      ${'[...a]'}                           | ${'[1,void,2]'}
+      ${'[...e]'}                           | ${'[]'}
+      ${'[...[]]'}                          | ${'[]'}
+      ${'[...h]'}                           | ${'[void*3]'}
+      ${'[...[void * 3]]'}                  | ${'[void*3]'}
+      ${'[0, ...a, 3]'}                     | ${'[0,1,void,2,3]'}
+      ${'[...a, ...a]'}                     | ${'[1,void,2,1,void,2]'}
+      ${'[...[1, void, 2], ...[void, void], 3]'} | ${'[1,void,2,void*2,3]'}
+      ${'[void, ...[void], void]'}          | ${'[void*3]'}
+      ${'[...h, void]'}                     | ${'[void*4]'}
+      ${'[void * 2, ...h]'}                 | ${'[void*5]'}
+      ${'[...h, ...h]'}                     | ${'[void*6]'}
+      ${'[...[void, 1], ...[2, void]]'}     | ${'[void,1,2,void]'}
+      ${'[void * (n), ...a, void * (n)]'}   | ${'[void*2,1,void,2,void*2]'}
+      ${'[...e, ...h, ...e]'}               | ${'[void*3]'}
+      ${'[[...a], ...[[...h]]]'}            | ${'[[1,void,2],[void*3]]'}
+      ${'[...v["items"]]'}                  | ${'[5,void]'}
+      ${'#Abc@1 [...a]'}                    | ${'#Abc@1[1,void,2]'}
+      ${'#Abc@1([...h, 1])'}                | ${'#Abc@1[void*3,1]'}
+      ${'[...(a)]'}                         | ${'[1,void,2]'}
+      ${'[...a].length'}                    | ${'3'}
+      ${'[...a].size'}                      | ${'2'}
+      ${'[1, ...a][3]'}                     | ${'2'}
+    `('$text evaluates to $expected', ({ text, expected }) => {
+      expect(run(text, bindings)).toBe(expected);
+    });
+
+    test('a hole stays a hole: reading it is the error a hole is', () => {
+      expect(() => run('[0, ...a][2]', bindings))
+        .toThrow('In bracket form `[2]`: Cannot get index 2: it is a hole.');
+    });
+
+    test('`[...x]` equals `x`', () => {
+      const env = envOf(bindings);
+
+      for (const name of ['a', 'h', 'e']) {
+        expect(prepare(`[...${name}]`).evaluate(env)
+          .equals(env.lookup(name))).toBe(true);
+      }
+    });
+
+    test('a long run of holes is copied as a run', () => {
+      const result = /** @type {FabricArray} */ (prepare(
+        '[...x, 1, ...x]').evaluate(envOf({ x: '[void * 2000000000]' })));
+
+      expect(result.length).toBe(4000000001);
+      expect(result.size).toBe(1);
+      expect(result.getElseNull(2000000000)).not.toBeNull();
+    });
+  });
+
+  test.each`
+    text                                     | message
+    ${'[...r]'}                              | ${'In array spread `...r`: Array spread must be a value of type `array`; got `record`.'}
+    ${'[..."abc"]'}                          | ${'In array spread `..."abc"`: Array spread must be a value of type `array`; got `string`.'}
+    ${'[...#0x[01]]'}                        | ${'In array spread `...#0x[01]`: Array spread must be a value of type `array`; got `blob`.'}
+    ${'[...#Abc@1 [1]]'}                     | ${'In array spread `...#Abc@1 [1]`: Array spread must be a value of type `array`; got `instance`.'}
+    ${'[...null]'}                           | ${'In array spread `...null`: Array spread must be a value of type `array`; got `null`.'}
+    ${'[...undefined]'}                      | ${'In array spread `...undefined`: Array spread must be a value of type `array`; got `undefined`.'}
+    ${'[....5]'}                             | ${'In array spread `....5`: Array spread must be a value of type `array`; got `float`.'}
+    ${'{ ...a }'}                            | ${'In record spread `...a`: Record spread must be a value of type `record`; got `array`.'}
+    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'In record spread `...#Abc@1 { x: 1 }`: Record spread must be a value of type `record`; got `instance`.'}
+    ${'{ ...null }'}                         | ${'In record spread `...null`: Record spread must be a value of type `record`; got `null`.'}
+    ${'{ ...undefined }'}                    | ${'In record spread `...undefined`: Record spread must be a value of type `record`; got `undefined`.'}
+    ${'{ ..."x" }'}                          | ${'In record spread `..."x"`: Record spread must be a value of type `record`; got `string`.'}
+    ${'[...q]'}                              | ${'In array spread `...q`: Unbound variable: `q`.'}
+    ${'[...a[1]]'}                           | ${'In array spread `...a[1]`: In bracket form `[1]`: Cannot get index 1: it is a hole.'}
+    ${'{ ...r["x"] }'}                       | ${'In record spread `...r["x"]`: In bracket form `["x"]`: No such key: `x`.'}
+    ${'{ ...v["items"][0].type }'}           | ${'In record spread `...v["items"][0].type`: Record spread must be a value of type `record`; got `symbol`.'}
+    ${'[...[(a[1])]]'}                       | ${'In array spread `...[(a[1])]`: In array element `(a[1])`: In bracket form `[1]`: Cannot get index 1: it is a hole.'}
+    ${'[[...r]]'}                            | ${'In array spread `...r`: Array spread must be a value of type `array`; got `record`.'}
+    ${'{ x: (1 .x), ...a }'}                 | ${'In record value `(1 .x)`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'{ ...a, x: (1 .x) }'}                 | ${'In record spread `...a`: Record spread must be a value of type `record`; got `array`.'}
+    ${'[...b, ...b]'}                        | ${'Array too long: more than 4294967295 elements.'}
+    ${'[1, ...c]'}                           | ${'Array too long: more than 4294967295 elements.'}
+    ${'[...c, void]'}                        | ${'Array too long: more than 4294967295 elements.'}
+    ${'[...c, void * (n)]'}                  | ${'Array too long: more than 4294967295 elements.'}
+  `('$text fails with: $message', ({ text, message }) => {
+    const caught = thrownBy(() => run(text, {
+      ...bindings, b: '[void * 2147483648]', c: '[void * 4294967295]'
+    }));
+
+    expect(caught).toBeInstanceOf(FabrivalRuntimeError);
+    expect(caught.message).toBe(message);
+  });
+
+  test('a spread at the bound is not an error', () => {
+    const result = prepare('[...c]')
+      .evaluate(envOf({ c: '[void * 4294967294, 1]' }));
+
+    expect(result.equals(Fval1Parser.parseOne('[void * 4294967294, 1]')))
+      .toBe(true);
+  });
+
+  test('evaluates spreads in order with parts, each once', () => {
+    const looked = [];
+
+    /** An environment which notes each name looked up. */
+    class TracingEnvironment extends Environment {
+      /** @override */
+      lookupElseNull(name) {
+        looked.push(name);
+        return super.lookupElseNull(name);
+      }
+    }
+
+    /** @type {Map<string, BaseFabricValue>} */
+    const values = new Map();
+
+    for (const [name, text] of [['x', '[1]'], ['y', '{}'], ['z', '"a"']]) {
+      values.set(name, Fval1Parser.parseOne(text));
+    }
+
+    prepare('{ (z): [...x, (z), ...x], ...y, b: { ...y } }')
+      .evaluate(new TracingEnvironment(values));
+
+    expect(looked).toStrictEqual(['z', 'x', 'z', 'x', 'y', 'y']);
+  });
+
+  test.each`
+    text                                   | names
+    ${'[...x]'}                            | ${['x']}
+    ${'[...x, (y), ...x.f([(z)]), ...[(w)]]'} | ${['x', 'y', 'z', 'w']}
+    ${'{ ...r, a: (s), ...{ ...t } }'}     | ${['r', 's', 't']}
+    ${'#Abc@1 [...p]'}                     | ${['p']}
+  `('free variables of $text are $names', ({ text, names }) => {
+    expect(FreeVariables.of(FlanParser.parseExpression(text)))
+      .toStrictEqual(names);
+  });
+});
+
+describe('method arguments', () => {
+  test('may be constructions, evaluated before the call', () => {
+    expect(() => run('[1]."op []"([(q)])'))
+      .toThrow('In method call `."op []"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
+    expect(() => run('[1]."op []"([(k)])', { k: '1' }))
+      .toThrow('In method call `."op []"([(k)])`: Index must be an `int`; got a value of type `array`.');
+  });
+});
+
+describe('Construction', () => {
+  test('checks its arguments', () => {
+    expect(() => new Construction('bogus', []))
+      .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for an array, on purpose
+    expect(() => new Construction('array', 'x'))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('is not a value, and is frozen', () => {
+    const construction = new Construction('array', []);
+
+    expect(construction).not.toBeInstanceOf(BaseFabricValue);
+    expect(Object.isFrozen(construction)).toBe(true);
+    expect(evaluateConstruction(construction, Environment.EMPTY)
+      .equals(new FabricArray([]))).toBe(true);
+  });
+});

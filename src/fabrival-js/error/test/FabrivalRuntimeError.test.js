@@ -1,6 +1,7 @@
 import { FabricInt } from '@this/data-model';
 import { FabrivalError, FabrivalRuntimeError } from '@this/error';
-import { Environment, FlanParser, FlanRuntime } from '@this/expression';
+import { Environment, FlanRuntime } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
 
 /**
  * Parses the text of an expression and prepares it for evaluation.

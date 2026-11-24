@@ -1,0 +1,237 @@
+/**
+ * Benchmark cases for `Expression`, reading a document as a program: an
+ * statement list, one expression per value, each ending with `;`, parsed
+ * and then evaluated in the empty environment. `lang-literal-read` writes
+ * each value as its literal, which is parsed once into the value (the fast
+ * path: evaluating it does nothing more); `lang-construction-read` writes
+ * each value as a construction, with every array element and record value
+ * parenthesized at every depth, which is built anew by each evaluation.
+ * `scripts/dev-bench` times them over its documents; see
+ * `src/tester/bench/`.
+ *
+ * Two call cases. `lang-identifier-parse` parses (without evaluating) a
+ * program that is mostly identifiers: variables, getter calls, and method
+ * calls, with names of a few lengths, up to the longest an identifier may
+ * be. It reports nanoseconds per program parsed. `lang-access-eval` evaluates
+ * (without parsing) an expression of bracket forms and method calls on a
+ * variable, with literal keys and arguments, the common case, and with keys
+ * and arguments computed from variables, in an environment binding them. It
+ * reports nanoseconds per evaluation.
+ */
+
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import {
+  FabricArray, FabricRecord, FabricString
+} from '@this/data-model';
+import { Expression } from '@this/flan-ast';
+import { Environment, FlanRuntime } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Writes a value as compact FVAL1.
+ *
+ * @param {*} value The value.
+ * @returns {string} The text.
+ */
+function compactOf(value) {
+  return Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+}
+
+/**
+ * Writes a value as a construction: an array or a record with each element
+ * or property value written this way in parentheses; anything else as
+ * compact FVAL1.
+ *
+ * @param {*} value The value.
+ * @returns {string} The text.
+ */
+function constructionOf(value) {
+  if (value instanceof FabricArray) {
+    const elements = [];
+    const items    = value.items();
+
+    while (items.next()) {
+      const count = items.holeCount;
+
+      if (count === 0) {
+        elements.push(`(${constructionOf(items.element)})`);
+      } else {
+        elements.push((count === 1) ? 'void' : `void*${count}`);
+      }
+    }
+
+    return `[${elements.join(',')}]`;
+  } else if (value instanceof FabricRecord) {
+    const properties = [];
+
+    for (const [key, member] of value.entries()) {
+      const keyText = compactOf(new FabricString(key));
+
+      properties.push(`${keyText}:(${constructionOf(member)})`);
+    }
+
+    return `{${properties.join(',')}}`;
+  }
+
+  return compactOf(value);
+}
+
+/**
+ * Parses a statement list whose statements are all expressions.
+ *
+ * @param {string} text The statement list.
+ * @returns {Array<Expression>} The expressions.
+ */
+const expressionsOf = (text) =>
+  /** @type {Array<Expression>} */ (FlanParser.parseProgram(text).statements);
+
+/**
+ * Parses a statement list and evaluates each expression.
+ *
+ * @param {string} text The text.
+ * @returns {number} How many expressions were evaluated.
+ */
+function readAll(text) {
+  let count = 0;
+
+  for (const expression of expressionsOf(text)) {
+    FlanRuntime.prepareExpression(expression).evaluate(Environment.EMPTY);
+    count++;
+  }
+
+  return count;
+}
+
+/**
+ * Writes an identifier-dense program: a statement list of 100
+ * expressions, each a variable followed by getter calls and method calls, every
+ * name taken in turn from the given ones.
+ *
+ * @param {ReadonlyArray<string>} names The names, each an identifier.
+ * @returns {string} The program.
+ */
+function identifierProgramOf(names) {
+  const expressions = [];
+  let   at          = 0;
+  const next        = () => names[at++ % names.length];
+
+  for (let i = 0; i < 100; i++) {
+    expressions.push(`${next()}.${next()}.${next()}(1).${next()}`
+      + `.${next()}("a", 2).${next()};`);
+  }
+
+  return expressions.join('\n');
+}
+
+/**
+ * Makes `count` names of the given length, each an identifier.
+ *
+ * @param {number} count How many.
+ * @param {number} length The length of each.
+ * @returns {ReadonlyArray<string>} The names.
+ */
+function namesOf(count, length) {
+  return Object.freeze(Array.from({ length: count }, (_unused, i) =>
+    `${String.fromCharCode(97 + i)}${'propertyName1'.repeat(8)}`
+      .slice(0, length)));
+}
+
+/**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs
+ *   `lang-identifier-parse` parses, each with its name for the report: names
+ *   of one or two characters, of typical lengths, and of exactly the longest
+ *   an identifier may be (100 characters).
+ */
+const IDENTIFIER_PROGRAMS = Object.freeze([
+  {
+    name:  'short',
+    input: identifierProgramOf(['a', 'b', 'x', 'y', 'id', 'n', 'v'])
+  },
+  {
+    name:  'typical',
+    input: identifierProgramOf(['value', 'firstName', 'elements', 'length',
+      'toString', 'propertyName', 'items', 'type', 'getElseNull'])
+  },
+  {
+    name:  'long100',
+    input: identifierProgramOf(namesOf(7, 100))
+  }
+].map((i) => Object.freeze(i)));
+
+/**
+ * @type {Environment} The environment `lang-access-eval` evaluates in.
+ */
+const STEP_ENVIRONMENT = Environment.EMPTY
+  .with('value', Fval1Parser.parseOne(
+    '{ a: [{ b: [1, 2], c: "x" }], k: "a", n: 1 }'))
+  .with('k', Fval1Parser.parseOne('"a"'))
+  .with('i', Fval1Parser.parseOne('0'));
+
+/**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The expressions
+ *   `lang-access-eval` evaluates, each with its name for the report: literal
+ *   keys in brackets, the same calls written as method calls with literal
+ *   arguments, and keys computed from variables and from other expressions.
+ */
+const ACCESS_EXPRESSIONS = Object.freeze([
+  { name: 'literal-keys', input: 'value["a"][0]["b"][1]' },
+  {
+    name:  'literal-args',
+    input: 'value."op []"("a")."op []"(0)."op []"("b")."op []"(1)'
+  },
+  { name: 'variable-keys', input: 'value[k][i]["b"][value["n"]]' }
+].map((i) => Object.freeze(i)));
+
+/**
+ * @type {ReadonlyArray<{ name: string, kind: string,
+ *   write?: (value: *) => string, read?: (text: string) => number,
+ *   inputs?: ReadonlyArray<{ name: string, input: string }>,
+ *   callsPerRun?: number,
+ *   run?: (text: string, count: number) => number }>} The cases: each a
+ *   name, and for a reading case, the writing function that makes the text
+ *   to read and the reading function; for the call case, the programs and
+ *   the function that parses one of them the given number of times and sums
+ *   the expression counts.
+ */
+export const CASES = Object.freeze([
+  {
+    name:  'lang-literal-read',
+    kind:  'read',
+    write: (v) => `${compactOf(v)};`,
+    read:  (text) => readAll(text)
+  },
+  {
+    name:  'lang-construction-read',
+    kind:  'read',
+    write: (v) => `${constructionOf(v)};`,
+    read:  (text) => readAll(text)
+  },
+  {
+    name:        'lang-identifier-parse',
+    kind:        'call',
+    callsPerRun: 10,
+    inputs:      IDENTIFIER_PROGRAMS,
+    run:         (text, count) => {
+      let result = 0;
+      for (let i = 0; i < count; i++) {
+        result += expressionsOf(text).length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-access-eval',
+    kind:   'call',
+    inputs: ACCESS_EXPRESSIONS,
+    run:    (text, count) => {
+      const expression =
+        FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+      let   result     = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += expression.evaluate(STEP_ENVIRONMENT).typeName.length;
+      }
+      return result;
+    }
+  }
+].map((c) => Object.freeze(c)));
