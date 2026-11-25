@@ -43,9 +43,11 @@ name the first time it needs one. The `type` values are cached and shared.
 Where the project defines data of its own (AST payloads, runtime values,
 options records), a `symbol` holds names and other things meant for programs,
 and a `string` holds text meant for people. So a Flan AST's variable, getter,
-and method names are `symbol`s, and a span's `path` is a `string`. A
-`record`'s keys are `string`s today whatever they hold, which is a known
-exception, to be revisited.
+and method names are `symbol`s, and a span's `path` is a `string`; and a
+`record`'s keys are `symbol`s. A key is kept as its name, a JS string, inside
+`FabricRecord` and in its JS API, since a symbol is its name; that costs the
+codecs nothing, and `op []` and Flan's computed keys take a `symbol` or,
+for familiarity, a `string` naming the same key.
 
 ## Flan's parsed form and its evaluation
 

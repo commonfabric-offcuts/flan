@@ -9,16 +9,20 @@ and corresponds to the plain object of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model
 (`FabricPlainObject`).
 
-Property keys are always strings, and a record has at most one property per
-key. Properties have no inherent order. (On output they are sorted, so that the
+Property keys are [`symbol`](symbol.md)s, and a record has at most one
+property per key. Since a symbol is identified by its name, which may be any
+string, a key is equally well given by its name: the key `@a` and the key
+named `"a"` are the same key. Every format writes a key as its name, and
+reads a key from a name, so a record's text is unaffected by this. Properties
+have no inherent order. (On output they are sorted by key name, so that the
 text of a record is fully determined.)
 
 Two records are [equal](README.md#equality) when they have the same keys, and
 equal values under each key.
 
 Two records are [ordered](README.md#order) by the first property at which
-they differ, taking each one's properties in the order of their keys: by the
-two keys if those differ, and otherwise by the two values. A record whose
+they differ, taking each one's properties in the order of their keys' names:
+by the two keys' names if those differ, and otherwise by the two values. A record whose
 properties are the first ones of another is before it.
 
 A record's keys are its [shape](README.md#shape) for the
@@ -45,13 +49,15 @@ recordKey ::= tag | wholeNumber | string
   prefixed name with no version is not a tag, so `{ a.b: 1 }` is a syntax
   error. An unquoted key is one token, as a tag always is: `{ a .b@1: 1 }` is
   a syntax error too.
-* Unquoted keys are nonetheless strings: `{ 10: "x" }` has the single key
-  `"10"`, and `{ Tag@1: 1 }` the single key `"Tag@1"`. The words the value
+* A key, written quoted or not, is the symbol of that name: `{ 10: "x" }`
+  has the single key `@"10"`, `{ Tag@1: 1 }` the single key `@Tag@1`, and
+  `{ "a b": 1 }` the single key `@"a b"`. A quoted key looks like a
+  [`string`](string.md) but is a symbol all the same. The words the value
   syntax reserves are keys like any other identifier: `{ true: 1 }` has the
-  key `"true"`.
-* Quoted [`string`](string.md) syntax for keys can be used to represent
-  arbitrary string keys, including ones with spaces or other characters
-  outside the unquoted syntax, and the empty string.
+  key `@true`.
+* Quoted [`string`](string.md) syntax for keys can be used to write any key
+  name, including ones with spaces or other characters outside the unquoted
+  syntax, and the empty name.
 * A key may appear only once, however it is written: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
   [FVJ1](../formats/fvj1.md) and [JSON](../formats/json.md) text.
@@ -69,9 +75,9 @@ Examples:
 ## Canonical output syntax
 
 * An empty record is always written as `{}`, no matter the output form.
-* Keys are always sorted by Unicode code point order.
-* A key is written unquoted if it fits either unquoted syntax (the tag syntax
-  or a minimal whole number), and quoted otherwise. A key that was quoted on
+* Keys are always sorted by their names, in Unicode code point order.
+* A key is written as its name: unquoted if the name fits either unquoted
+  syntax (the tag syntax or a minimal whole number), and quoted otherwise. A key that was quoted on
   input but didn't need to be is unquoted on output, so a key read from
   [JSON](../formats/json.md) or [FVJ1](../formats/fvj1.md) as `"x@1"` is
   written `x@1`.
@@ -111,12 +117,13 @@ spread   ::= "..." expression
 ```
 
 * A literal key is FVAL1's, in any of its forms: `{ Tag@1: v }`. A word there
-  is the key itself, `{ value: 1 }` having the key `"value"`, so a key
+  is the key itself, `{ value: 1 }` having the key `@value`, so a key
   computed by an expression is written in parentheses.
-* A key may be a part, `{ (k): 1 }`, which takes a `string`, whose content is
-  the key. Nothing is converted to a key: `{ (1): 1 }` is a runtime error
-  (``In record key `(1)`: Record key must be a value of type `string`; got
-  `int`.``), not `{ 1: 1 }`.
+* A key may be a part, `{ (k): 1 }`, which takes a `symbol`, the key itself,
+  or, for familiarity, a `string`, whose content names the key: `{ (@a): 1 }`
+  and `{ ("a"): 1 }` are both `{ a: 1 }`. Nothing else is converted to a key:
+  `{ (1): 1 }` is a runtime error (``Record key must be a value of type
+  `symbol` or `string`; got `int`.``), not `{ 1: 1 }`.
 * A value may be any expression, `{ n: it.length, first: it[0] }`,
   which takes a value of any type.
 * A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
@@ -130,13 +137,13 @@ spread   ::= "..." expression
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. Any other result, an instance with a record payload
-  included, is a runtime error: ``In record spread `...[]`: Record spread
-  must be a value of type `record`; got `array`.``
+  included, is a runtime error: ``Record spread must be a value of type
+  `record`; got `array`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
   for a key wins: a property sets it, a `void` entry removes it, if it is
   there, and a spread entry sets each of its record's properties.
-  `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `"a"`, and so is
+  `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `@a` or `"a"`, and so is
   `{ a: k, a: 2 }`; `{ a: 1, a: void }` is `{}`, `{ a: void, a: 1 }` is
   `{ a: 1 }`, and `{ a: 1, b: 2, (k): void }` is `{ b: 2 }` when `k` is
   `"a"`. With `r` bound to `{ a: 1, b: 2 }`: `{ a: 3, ...r }` is `r`, and
@@ -179,9 +186,11 @@ Besides the [universal methods](README.md#universal-methods), under which
 a record's `.type` is `@record`, a record has:
 
 * `["key"]` -- Gets the value of the property with the given key, which must
-  be a string. A key that isn't present is an error. Because keys are always
-  strings, an `int` in the brackets is also an error: `it[10]` on a record
-  is not the same as `it["10"]`, but an error.
+  be a `symbol` or, for familiarity, a `string` naming the key: `it[@x]` and
+  `it["x"]` are the same property. A key that isn't present is an error.
+  Nothing else names a key, so an `int` in the brackets is an error:
+  `it[10]` on a record is not the same as `it["10"]` (or `it[@"10"]`), but an
+  error.
 * `.size` -- Gets the count of properties.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
@@ -199,10 +208,15 @@ $ fvi 'it.size' <<<'{ x: 10.2, y: 56.7 }'
 
 $ fvi 'it["10"]' <<<'{ 10: "ten" }'
 "ten"
+
+$ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
+10.2
 ```
 
 ## References
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.2 and
-  1.5: the plain object.
+  1.5: the plain object. There, a key is a string; here, it is the symbol
+  of that name. The two correspond one for one, by name, so the difference
+  is in description only: every format, and every hash, is the same.

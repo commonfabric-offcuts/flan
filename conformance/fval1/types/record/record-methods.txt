@@ -80,24 +80,30 @@ $ fvi --write-format=compact 'it.type; it.size; it["1"]; it["a"]' \
 2
 --
 
+$ fvi --write-format=compact 'it[@"1"]; it[@a]; it[@a] == it["a"]' < value-3.fval
+"one"
+2
+true
+--
+
 $ fvi 'it[1]' < value-3.fval
 --
 stderr:
-stdin: program:1:3: Record key must be a `string`; got a value of type `int`.
+stdin: program:1:3: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-3.fval
 --
 stderr:
-stdin: program:1:3: Record key must be a `string`; got a value of type `int`.
+stdin: program:1:3: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[-1]' < value-3.fval
 --
 stderr:
-stdin: program:1:3: Record key must be a `string`; got a value of type `int`.
+stdin: program:1:3: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 

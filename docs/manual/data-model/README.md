@@ -126,16 +126,16 @@ Two values of one type are in the order the type defines:
   values are in the order of any two values, so of two `quant`s of one unit,
   one with a `float` value is before one with an `int` value.
 * [`record`](record.md) -- By the first property at which the two differ,
-  taking each record's properties in the order of their keys: if the two
-  keys differ, the record with the key which is before the other's is before
-  the other, and if the keys are the same, the two values are in their own
-  order. A record whose properties are the first ones of another is before
+  taking each record's properties in the order of their keys (as symbols
+  are ordered, by name): if the two keys differ, the record with the key
+  which is before the other's is before the other, and if the keys are the
+  same, the two values are in their own order. A record whose properties are the first ones of another is before
   it.
 * [`string`](string.md) -- By the first code point at which the two differ,
   the lesser code point first, an unpaired surrogate being a code point like
-  any other. A string which is the beginning of another is before it. This
-  is the order a record's keys are in.
-* [`symbol`](symbol.md) -- As the two symbols' strings are.
+  any other. A string which is the beginning of another is before it.
+* [`symbol`](symbol.md) -- As the two symbols' strings are. This is the
+  order a record's keys are in.
 
 A value's parts are compared by this same definition, each with the part at
 its position in the other value: two parts of different types are in the
@@ -482,9 +482,9 @@ writes, and a method the type does not have is a runtime error. A method
 means the same wherever it applies:
 
 * `[key]`, the method `op []`, gets an element or property by key or index:
-  a record's by its string key, and an array's, a string's, or a `blob`'s by
-  a zero-based index, an `int`. A key or index that does not exist is an
-  error, and so is one of the wrong type.
+  a record's by its key, a `symbol` (or a `string` naming it), and an
+  array's, a string's, or a `blob`'s by a zero-based index, an `int`. A key
+  or index that does not exist is an error, and so is one of the wrong type.
 * `.length`, the method `get length`, is the length of a value whose
   elements have a defined order: an array, a string, or a `blob`.
 * `.size`, the method `get size`, is the count of elements in a value that
@@ -578,7 +578,7 @@ possibilities, not commitments.
 * `set`: an unordered collection of distinct values, possibly written
   `#[item, item]`.
 * `map`: an unordered collection of key-value pairs where the keys may be any
-  value (unlike `record`, whose keys are strings), possibly written
+  value (unlike `record`, whose keys are symbols), possibly written
   `#{key: value, key: value}`.
 
 ## References

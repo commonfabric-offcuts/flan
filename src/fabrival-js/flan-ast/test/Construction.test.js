@@ -186,6 +186,9 @@ describe('evaluation', () => {
     ${'{ (k): 1 }'}                         | ${'{key:1}'}
     ${'{ ((k)): (k) }'}                     | ${'{key:"key"}'}
     ${'{ ("x y"): 1 }'}                     | ${'{"x y":1}'}
+    ${'{ (@key): 1 }'}                      | ${'{key:1}'}
+    ${'{ (@"x y"): 1 }'}                    | ${'{"x y":1}'}
+    ${'{ (t): 1 }'}                         | ${'{Abc@1:1}'}
     ${'#(t)((x))'}                          | ${'#Abc@1[7,8]'}
     ${'#(t)(x)'}                            | ${'#Abc@1[7,8]'}
     ${'#Abc@1(x.length)'}                   | ${'#Abc@1(2)'}
@@ -260,6 +263,8 @@ describe('evaluation', () => {
       ${'{ b: 2, a: void }'}                | ${'{b:2}'}
       ${'{ a: 1, b: 2, (k): void }'}        | ${'{b:2}'}
       ${'{ (k): 1, a: void }'}              | ${'{}'}
+      ${'{ a: 1, (@a): void }'}             | ${'{}'}
+      ${'{ (@a): 1, ("a"): 2 }'}            | ${'{a:2}'}
       ${'{ a: (x), (k): void, c: 3 }'}      | ${'{c:3}'}
       ${'{ void: 1, true: void }'}          | ${'{void:1}'}
       ${'{ a: 1, a: 2, b: { c: void } }'}   | ${'{a:2,b:{}}'}
@@ -290,7 +295,7 @@ describe('evaluation', () => {
       expect(() => run('{ (q): void, a: (r) }'))
         .toThrow('`q`: Unbound variable: `q`.');
       expect(() => run('{ (1): void }'))
-        .toThrow('`(1)`: Record key must be a value of type `string`; got `int`.');
+        .toThrow('`(1)`: Record key must be a value of type `symbol` or `string`; got `int`.');
     });
   });
 
@@ -326,8 +331,8 @@ describe('evaluation', () => {
 describe('runtime errors', () => {
   test.each`
     text                               | message
-    ${'{ (1): 1 }'}                    | ${'`(1)`: Record key must be a value of type `string`; got `int`.'}
-    ${'{ (k): 1 }'}                    | ${'`(k)`: Record key must be a value of type `string`; got `int`.'}
+    ${'{ (1): 1 }'}                    | ${'`(1)`: Record key must be a value of type `symbol` or `string`; got `int`.'}
+    ${'{ (k): 1 }'}                    | ${'`(k)`: Record key must be a value of type `symbol` or `string`; got `int`.'}
     ${'#(1)(1)'}                       | ${'`(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
     ${'#("Abc@1")(1)'}                 | ${'`("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
     ${'[void * ("2")]'}                | ${'`("2")`: Hole count must be a value of type `int`; got `string`.'}

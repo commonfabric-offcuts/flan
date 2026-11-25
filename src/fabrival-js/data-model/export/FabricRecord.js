@@ -4,11 +4,18 @@ import { StringUtil } from '@this/util';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInt } from '#x/FabricInt';
 
+/** @typedef {import('#x/FabricString').FabricString} FabricString */
+/** @typedef {import('#x/FabricSymbol').FabricSymbol} FabricSymbol */
+
 /**
  * A `FabricValue` of type `record`: an unordered collection of properties,
- * each a string key mapped to a `FabricValue`. Keys are always strings, so the
- * bracket form requires a string key. Iteration order (and output order) is
- * by key, in code point order.
+ * each a key mapped to a `FabricValue`. A key is a `symbol`, which is the
+ * same as saying that it is a string, its name: a symbol's identity is its
+ * name. So the properties are kept, and this class's JS API takes and gives
+ * keys, as plain JS strings, the keys' names, while the model method
+ * `op []` takes a key as a `symbol` (or, for familiarity, a `string` of the
+ * same name). Iteration order (and output order) is by key name, in code
+ * point order.
  *
  * The properties are stored in a `Map`, inserted in key order. A `Map`
  * iterates in the order of insertion, as ECMAScript specifies, so iterating
@@ -240,22 +247,23 @@ export class FabricRecord extends BaseFabricValue {
   /**
    * Gets the property with the given key.
    *
-   * @param {BaseFabricValue} key The key, a string.
+   * @param {BaseFabricValue} key The key: a `symbol`, or a `string` naming
+   *   the same key.
    * @returns {BaseFabricValue} The property's value.
-   * @throws {FabrivalRuntimeError} Thrown if `key` is not a string or if there
-   *   is no such property.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is neither a `symbol` nor a
+   *   `string`, or if there is no such property.
    */
   ['_model_op []'](key) {
-    BaseFabricValue.mustBeValue(key);
+    const name = FabricRecord.keyNameElseNull(key);
 
-    if (key.typeName !== 'string') {
-      throw FabrivalRuntimeError.recordKeyNotString(key.typeName);
+    if (name === null) {
+      throw FabrivalRuntimeError.recordKeyWrongType(key.typeName);
     }
 
-    const result = this.getElseNull(key.value);
+    const result = this.getElseNull(name);
 
     if (result === null) {
-      throw FabrivalRuntimeError.noSuchKey(key.value);
+      throw FabrivalRuntimeError.noSuchKey(name);
     }
 
     return result;
@@ -276,6 +284,32 @@ export class FabricRecord extends BaseFabricValue {
    * record, shared. Never changed.
    */
   static #EMPTY = new Map();
+
+  /**
+   * Gets the name of the record key that a value gives: a `symbol`'s string,
+   * or a `string`'s content, which names the same key (accepted for
+   * familiarity); or `null` for a value of any other type.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {?string} The key's name, or `null` if `value` gives no key.
+   */
+  static keyNameElseNull(value) {
+    BaseFabricValue.mustBeValue(value);
+
+    switch (value.typeName) {
+      case 'symbol': {
+        return /** @type {FabricSymbol} */ (value).string;
+      }
+
+      case 'string': {
+        return /** @type {FabricString} */ (value).value;
+      }
+
+      default: {
+        return null;
+      }
+    }
+  }
 
   /**
    * Checks that two records have the same key set, which is their shape for

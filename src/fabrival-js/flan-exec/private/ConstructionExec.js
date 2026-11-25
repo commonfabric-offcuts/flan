@@ -9,7 +9,6 @@ import { SpreadExec } from '#p/SpreadExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
-/** @typedef {import('@this/data-model').FabricString} FabricString */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -33,9 +32,9 @@ import { SpreadExec } from '#p/SpreadExec';
  * `null`: for `array`, the elements, each a run of holes (its count, a plain
  * number), a part, a spread, or something else which evaluates to the
  * element, where a `holeCount` part is a run of holes; for `record`, the
- * entries, each a spread or a `[key, value]` pair, the key a plain string or
- * a part, and the value `null` for `void`; and for `instance`,
- * `[tag, payload]`.
+ * entries, each a spread or a `[key, value]` pair, the key a plain string
+ * (the key's name) or a part, and the value `null` for `void`; and for
+ * `instance`, `[tag, payload]`.
  */
 export class ConstructionExec {
   /** @type {string} The type, one of `Construction.TYPES`. */
@@ -128,15 +127,19 @@ export class ConstructionExec {
               continue;
             }
 
+            // A computed key's part takes only a `symbol` or a `string`, so
+            // it always names a key.
             const [key, value] = entry;
-            const keyString = (key instanceof PartExec)
-              ? /** @type {FabricString} */ (key.evaluate(env)).value
-              : key;
+            const keyValue =
+              (key instanceof PartExec) ? key.evaluate(env) : null;
+            const keyName  = (keyValue === null)
+              ? key
+              : /** @type {string} */ (FabricRecord.keyNameElseNull(keyValue));
 
             if (value === null) {
-              properties.delete(keyString);
+              properties.delete(keyName);
             } else {
-              properties.set(keyString,
+              properties.set(keyName,
                 /** @type {ValueExec} */ (value).evaluate(env));
             }
           }

@@ -1065,8 +1065,18 @@ describe('arguments and keys', () => {
     ${'arr."op []"([i][0])'}          | ${'20'}
     ${'[0, 1, 2, 3]."op []"(arr."op []"(0) .type.string.length)'} | ${'3'}
     ${'[0, 1, 2, 3][arr[0] .type.string.length]'} | ${'3'}
+    ${'r[@a]'}                        | ${'[7,8]'}
+    ${'r[@k]'}                        | ${'"no"'}
+    ${'r."op []"(@a)'}                | ${'[7,8]'}
+    ${'{ int: 5 }[i.type]'}           | ${'5'}
   `('$text evaluates to $result', ({ text, result }) => {
     expect(run(text, bindings)).toBe(result);
+  });
+
+  test('a `symbol` and a `string` of one name are the same record key', () => {
+    expect(run('r[@a]', bindings)).toBe(run('r["a"]', bindings));
+    expect(() => run('r[k.type]', bindings))
+      .toThrow('`[k.type]`: No such key: `string`.');
   });
 
   test('a variable in brackets is a reference to a binding, not a literal key', () => {
@@ -1123,10 +1133,10 @@ describe('arguments and keys', () => {
     ${'arr[1.5]'}   | ${'`[1.5]`: Index must be an `int`; got a value of type `float`.'}
     ${'arr[null]'}  | ${'`[null]`: Index must be an `int`; got a value of type `null`.'}
     ${'arr[s]'}     | ${'`[s]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'r[1]'}       | ${'`[1]`: Record key must be a `string`; got a value of type `int`.'}
-    ${'r[i]'}       | ${'`[i]`: Record key must be a `string`; got a value of type `int`.'}
-    ${'r[[k]]'}     | ${'`[[k]]`: Record key must be a `string`; got a value of type `array`.'}
-    ${'r[k.type]'}  | ${'`[k.type]`: Record key must be a `string`; got a value of type `symbol`.'}
+    ${'r[1]'}       | ${'`[1]`: Record key must be a `symbol` or `string`; got a value of type `int`.'}
+    ${'r[i]'}       | ${'`[i]`: Record key must be a `symbol` or `string`; got a value of type `int`.'}
+    ${'r[[k]]'}     | ${'`[[k]]`: Record key must be a `symbol` or `string`; got a value of type `array`.'}
+    ${'r[null]'}    | ${'`[null]`: Record key must be a `symbol` or `string`; got a value of type `null`.'}
     ${'arr[i.type]'} | ${'`[i.type]`: Index must be an `int`; got a value of type `symbol`.'}
   `('a key of the wrong type is a runtime error, literal or computed: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FabrivalRuntimeError);

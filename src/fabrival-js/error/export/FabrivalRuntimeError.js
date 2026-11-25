@@ -265,20 +265,25 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * A part of a construction whose value is of a type its position does not
-   * take, such as a record key which is not a string.
+   * take, such as a record key which is neither a symbol nor a string.
    *
    * @param {string} partName What the part is, in words, such as `record
    *   key`; its first letter is capitalized in the message.
-   * @param {string} expectedTypeName The type the part must have.
+   * @param {string|ReadonlyArray<string>} expectedTypeNames The type the part
+   *   must have, or the types it may have, named in the message joined by
+   *   `or`.
    * @param {string} actualTypeName The type it has.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static partWrongType(partName, expectedTypeName, actualTypeName) {
-    const name = partName[0].toUpperCase() + partName.slice(1);
+  static partWrongType(partName, expectedTypeNames, actualTypeName) {
+    const name     = partName[0].toUpperCase() + partName.slice(1);
+    const expected = (typeof expectedTypeNames === 'string')
+      ? [expectedTypeNames]
+      : expectedTypeNames;
+    const types    = expected.map((t) => `\`${t}\``).join(' or ');
 
     return new FabrivalRuntimeError(
-      `${name} must be a value of type \`${expectedTypeName}\`;`
-      + ` got \`${actualTypeName}\`.`);
+      `${name} must be a value of type ${types}; got \`${actualTypeName}\`.`);
   }
 
   /**
@@ -778,13 +783,13 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A bracket-form key on a record which is not a string.
+   * A bracket-form key on a record which is neither a symbol nor a string.
    *
    * @param {string} keyTypeName Type name of the key that was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static recordKeyNotString(keyTypeName) {
-    return new FabrivalRuntimeError(`Record key must be a \`string\`; got a value of type \`${keyTypeName}\`.`);
+  static recordKeyWrongType(keyTypeName) {
+    return new FabrivalRuntimeError(`Record key must be a \`symbol\` or \`string\`; got a value of type \`${keyTypeName}\`.`);
   }
 
   /**

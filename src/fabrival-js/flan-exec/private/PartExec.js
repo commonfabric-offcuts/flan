@@ -100,13 +100,15 @@ export class PartExec {
   ]);
 
   /**
-   * @type {Map<string, string>} The type each position which takes only one
-   * requires; a position not here takes any value.
+   * @type {Map<string, ReadonlyArray<string>>} The types each position which
+   * restricts its value's type takes; a position not here takes any value. A
+   * record key may be a `string`, naming the same key as the `symbol` of
+   * that name.
    */
   static #TYPES = new Map([
-    ['holeCount',   'int'],
-    ['recordKey',   'string'],
-    ['instanceTag', 'symbol']
+    ['holeCount',   Object.freeze(['int'])],
+    ['recordKey',   Object.freeze(['symbol', 'string'])],
+    ['instanceTag', Object.freeze(['symbol'])]
   ]);
 
   /**
@@ -117,13 +119,13 @@ export class PartExec {
    * @throws {FabrivalRuntimeError} Thrown if the position does not take it.
    */
   static #check(position, value) {
-    const type = PartExec.#TYPES.get(position);
+    const types = PartExec.#TYPES.get(position);
 
-    if (type === undefined) {
+    if (types === undefined) {
       return;
-    } else if (value.typeName !== type) {
+    } else if (!types.includes(value.typeName)) {
       throw FabrivalRuntimeError.partWrongType(
-        PartExec.#nameOf(position), type, value.typeName);
+        PartExec.#nameOf(position), types, value.typeName);
     }
 
     if ((position === 'holeCount')

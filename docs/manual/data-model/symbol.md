@@ -24,6 +24,11 @@ string is the type's name (`@int`), and
 symbol. A tag is written in its own syntax after an instance's `#` and
 before a hash's `:`, never as a symbol literal there.
 
+A [`record`](record.md)'s keys are symbols too. A key is written as its
+name, in a record's own key syntax (`{ a: 1, "x y": 2 }`), never as a
+symbol literal, so a quoted key looks like a string but is the symbol of
+that name.
+
 ## FVAL1 syntax
 
 ```

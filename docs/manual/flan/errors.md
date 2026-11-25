@@ -575,9 +575,12 @@ unbound variable:
   `<index>` and `<length>` are plain decimal.
 * `Cannot get index <index>: it is a hole.` -- An in-range array index at
   which the array has a hole.
-* `Record key must be a `string`; got a value of type `<keyType>`.` -- A
-  bracket form on a record whose key is not a string.
-* `No such key: `<key>`.` -- A string key not present in the record.
+* `Record key must be a `symbol` or `string`; got a value of type
+  `<keyType>`.` -- A bracket form on a record whose key is neither a symbol
+  nor a string. (A record's keys are symbols; a string names the key of the
+  same name.)
+* `No such key: `<key>`.` -- A key not present in the record. `<key>` is the
+  key's name.
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
   whose `<name>` is not a method the value's type has. (A method exists only
   as a type's method, under its whole name: a method call with the name from
@@ -635,13 +638,13 @@ unbound variable:
   expression of a construction whose result is of a type its position does
   not take. `<Part>` is the position's name with its first
   letter capitalized, and `<expected>` is what it takes: `Record key` takes
-  `string`, `Instance tag` takes `symbol`, `Hole count` takes `int`,
-  `Array spread` and `Argument spread` take `array`, and `Record spread`
-  takes `record`. So
-  `{ (1): 1 }` reports `` In record key `(1)`:
-  Record key must be a value of type `string`; got `int`. ``, and
-  `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
-  value of type `record`; got `array`. ``
+  `symbol` or `string` (named `` `symbol` or `string` ``), `Instance tag`
+  takes `symbol`, `Hole count` takes `int`, `Array spread` and
+  `Argument spread` take `array`, and `Record spread` takes `record`. So
+  `{ (1): 1 }` reports `` Record key must be a value of type `symbol` or
+  `string`; got `int`. `` at the part `(1)`, and `{ ...[] }` reports
+  `` Record spread must be a value of type `record`; got `array`. `` at the
+  spread.
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-functions)
   (the function `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, or

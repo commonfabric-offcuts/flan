@@ -44,6 +44,11 @@ $ fvi --no-read --write-format=compact \
 {}
 --
 
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2, (@a): void }; { (@b): 1, ("b"): void }'
+{b:2}
+{}
+--
+
 keys.fval:
 { keep: 1, drop: 2, name: "drop" }
 --

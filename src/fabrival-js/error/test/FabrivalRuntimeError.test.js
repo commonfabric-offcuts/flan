@@ -58,8 +58,18 @@ describe('FabrivalRuntimeError', () => {
   });
 
   test('`partWrongType()` names the part, capitalized', () => {
-    expect(FabrivalRuntimeError.partWrongType('record key', 'string', 'int').message)
-      .toBe('Record key must be a value of type `string`; got `int`.');
+    expect(FabrivalRuntimeError.partWrongType('hole count', 'int', 'string').message)
+      .toBe('Hole count must be a value of type `int`; got `string`.');
+  });
+
+  test('`partWrongType()` names each type a part may have', () => {
+    expect(FabrivalRuntimeError.partWrongType('record key', ['symbol', 'string'], 'int').message)
+      .toBe('Record key must be a value of type `symbol` or `string`; got `int`.');
+  });
+
+  test('`recordKeyWrongType()` names both key types', () => {
+    expect(FabrivalRuntimeError.recordKeyWrongType('int').message)
+      .toBe('Record key must be a `symbol` or `string`; got a value of type `int`.');
   });
 
   test('the runtime gives the error the span of where it arose', () => {

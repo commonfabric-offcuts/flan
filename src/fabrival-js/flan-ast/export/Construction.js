@@ -30,9 +30,9 @@ import { AstPayload } from '#p/AstPayload';
  * for `array`, the elements, each a literal, a run of holes (its count, a
  * plain number), a part, a spread, or a construction, where a `holeCount`
  * part is a run of holes; for `record`, the entries, each a spread or a
- * `[key, value]` pair, the key a plain string or a part, and the value a
- * literal, a part, a construction, or a `VoidEntry`; and for `instance`,
- * `[tag, payload]`, each a literal or a part.
+ * `[key, value]` pair, the key a plain string (the key's name) or a part,
+ * and the value a literal, a part, a construction, or a `VoidEntry`; and for
+ * `instance`, `[tag, payload]`, each a literal or a part.
  *
  * As a value, it is the instance
  * `core.flan.ast.Construction@1 { type, parts }` (see the manual's page on
@@ -133,7 +133,7 @@ export class Construction extends FabricInstance {
   /**
    * Gets the value which stands for a part in the payload's `parts`: a node
    * as it is, a run of holes as an `int`, and a record entry's
-   * `[key, value]` as an `array`, its key a `string` if it is a plain one.
+   * `[key, value]` as an `array`, its key a `symbol` if it is a plain one.
    *
    * @param {*} part The part.
    * @returns {BaseFabricValue} The value.
@@ -145,7 +145,7 @@ export class Construction extends FabricInstance {
       const [key, value] = part;
 
       return AstPayload.array([
-        (typeof key === 'string') ? AstPayload.string(key) : key,
+        (typeof key === 'string') ? AstPayload.symbol(key) : key,
         value
       ]);
     }

@@ -46,8 +46,8 @@ describe('Flan AST nodes as values', () => {
         + 'position:@element},2],type:@array}}'],
       ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
         `#${T}.Expression@1{accesses:[],primary:#${T}.Construction@1{parts:[`
-        + `["a",#${T}.Part@1{expression:${ex},position:@recordValue}],`
-        + `["b",#${T}.VoidEntry@1{}],`
+        + `[@a,#${T}.Part@1{expression:${ex},position:@recordValue}],`
+        + `[@b,#${T}.VoidEntry@1{}],`
         + `#${T}.Spread@1{expression:${ex},position:@record},`
         + `[#${T}.Part@1{expression:${ex},position:@recordKey},`
         + `#${T}.Literal@1{value:1}]],type:@record}}`],

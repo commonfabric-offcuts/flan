@@ -6,7 +6,8 @@ Parsing a Flan program or expression produces an **abstract syntax tree**
 holds the nodes of the pieces inside it. Every node is a value of the
 [data model](../data-model/README.md): an
 [`instance`](../data-model/instance.md) whose tag names the node's type and
-whose payload is a `record` of the node's fields. A node does nothing; it is
+whose payload is a `record` of the node's fields, each field's name a key (a
+`symbol`, as every record key is). A node does nothing; it is
 data, and it is the same data whichever implementation parsed the text. Each
 implementation evaluates a program by turning its AST into whatever form of
 its own suits evaluation.
@@ -135,8 +136,10 @@ binary operator of its own, or the operand of a prefix operator.
   these.
 
 Every value that stands in an AST as itself is in a `Literal`. So anywhere
-else, an `int`, `string`, or `array` in a field is never a value of the
-program, but one of the plain pieces of data described for `Construction`.
+else, an `int`, `symbol`, `string`, or `array` in a field is never a value
+of the program, but plain data: one of the field values described for the
+node's type, such as a `Construction`'s runs of holes and literal record
+keys.
 
 ### Construction
 
@@ -151,8 +154,9 @@ any depth, which makes a new value each time it is evaluated.
     or a `Spread` (at position `@array`); or an `int`, at least `1`, for a run
     of that many holes.
   * For `@record`, the entries: each a `Spread` (at position `@record`), or an
-    `array` of two elements, the key and the value. The key is a `string`, or
-    a `Part` (at position `@recordKey`); the value is a `Literal`, a
+    `array` of two elements, the key and the value. The key is a `symbol`
+    (a literal key, which is the symbol of its name), or a `Part` (at
+    position `@recordKey`); the value is a `Literal`, a
     `Construction`, a `Part` (at position `@recordValue`), or a `VoidEntry`.
   * For `@instance`, exactly two elements, the tag and the payload. The tag is
     a `Literal` whose value is a `symbol`, or a `Part` (at position
