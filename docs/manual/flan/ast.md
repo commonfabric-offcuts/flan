@@ -91,7 +91,7 @@ plain `string` or `symbol` are noted where they occur.
 `core.flan.ast.VarDef@1`: a
 [`const` declaration](./README.md#const-declarations).
 
-* `name`: a `string`, the name declared, which may be any string.
+* `name`: a `symbol`, the name declared, which may be any string.
 * `expression`: an `Expression`, the expression whose value the name is bound
   to.
 
@@ -113,7 +113,7 @@ binary operator of its own, or the operand of a prefix operator.
 [getter call, method call, bracket form, or call](./README.md#getter-calls-method-calls-bracket-forms-and-calls).
 
 * `form`: a `symbol`: `@getter`, `@method`, `@bracket`, or `@call`.
-* `name`: a `string`, the name of the getter or the method. Present for
+* `name`: a `symbol`, the name of the getter or the method. Present for
   `@getter` and `@method` only.
 * `args`: an `array` of arguments, each a `Literal`, a `Construction`, a
   `Part`, or a `Spread`. Present for `@method`, `@bracket`, and `@call` only.
@@ -124,7 +124,7 @@ binary operator of its own, or the operand of a prefix operator.
 
 `core.flan.ast.VarRef@1`: a variable reference.
 
-* `name`: a `string`, the name referred to, which may be any string.
+* `name`: a `symbol`, the name referred to, which may be any string.
 
 ### Literal
 
@@ -237,11 +237,11 @@ FVAL1, with the spans left out):
     #core.flan.ast.VarDef@1 {
       expression: #core.flan.ast.Expression@1 {
         accesses: [
-          #core.flan.ast.Access@1 { form: @getter, name: "length" }
+          #core.flan.ast.Access@1 { form: @getter, name: @length }
         ],
-        primary: #core.flan.ast.VarRef@1 { name: "it" }
+        primary: #core.flan.ast.VarRef@1 { name: @it }
       },
-      name: "n"
+      name: @n
     },
     #core.flan.ast.Expression@1 {
       accesses: [],
@@ -250,14 +250,14 @@ FVAL1, with the spans left out):
           #core.flan.ast.Part@1 {
             expression: #core.flan.ast.Expression@1 {
               accesses: [],
-              primary: #core.flan.ast.VarRef@1 { name: "n" }
+              primary: #core.flan.ast.VarRef@1 { name: @n }
             },
             position: @element
           },
           #core.flan.ast.Part@1 {
             expression: #core.flan.ast.Expression@1 {
               accesses: [],
-              primary: #core.flan.ast.VarRef@1 { name: "n" }
+              primary: #core.flan.ast.VarRef@1 { name: @n }
             },
             position: @element
           }

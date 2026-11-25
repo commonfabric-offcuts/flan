@@ -17,7 +17,9 @@ import { VarDef } from '#x/VarDef';
  * {@link VarRef.of}.
  *
  * As a value, it is the instance `core.flan.ast.VarRef@1 { name }` (see the
- * manual's page on Flan AST types).
+ * manual's page on Flan AST types), whose `name` is a `symbol`; the getter
+ * {@link #name} gives it as a plain JS string, as {@link VarRef.of} takes
+ * it.
  */
 export class VarRef extends FabricInstance {
   /** @type {string} The name. */
@@ -41,7 +43,7 @@ export class VarRef extends FabricInstance {
     const theSpan = AstPayload.spanOf(span);
 
     super(VarRef.TAG,
-      AstPayload.payload([['name', AstPayload.string(name)]], theSpan));
+      AstPayload.payload([['name', AstPayload.symbol(name)]], theSpan));
 
     this.#name = name;
     this.#span = theSpan;

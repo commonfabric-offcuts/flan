@@ -16,7 +16,8 @@ import { AstPayload } from '#p/AstPayload';
  *
  * As a value, it is the instance
  * `core.flan.ast.VarDef@1 { name, expression }` (see the manual's page on
- * Flan AST types).
+ * Flan AST types), whose `name` is a `symbol`; the getter {@link #name}
+ * gives it as a plain JS string, as {@link VarDef.of} takes it.
  */
 export class VarDef extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -48,7 +49,7 @@ export class VarDef extends FabricInstance {
 
     super(VarDef.TAG, AstPayload.payload([
       ['expression', expression],
-      ['name',       AstPayload.string(name)]
+      ['name',       AstPayload.symbol(name)]
     ], theSpan));
 
     this.#name       = name;

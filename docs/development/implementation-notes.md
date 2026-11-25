@@ -40,6 +40,13 @@ the dependency check forbids), so each concrete class registers itself with
 the base in its static block, and the base looks up the string class by type
 name the first time it needs one. The `type` values are cached and shared.
 
+Where the project defines data of its own (AST payloads, runtime values,
+options records), a `symbol` holds names and other things meant for programs,
+and a `string` holds text meant for people. So a Flan AST's variable, getter,
+and method names are `symbol`s, and a span's `path` is a `string`. A
+`record`'s keys are `string`s today whatever they hold, which is a known
+exception, to be revisited.
+
 ## Flan's parsed form and its evaluation
 
 Parsing a Flan program or expression produces an AST whose nodes are data:

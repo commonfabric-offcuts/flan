@@ -34,7 +34,8 @@ import { AstPayload } from '#p/AstPayload';
  *
  * As a value, it is the instance
  * `core.flan.ast.Access@1 { form, name, args }` (see the manual's page on
- * Flan AST types).
+ * Flan AST types), whose `name` is a `symbol`; the getter {@link #name}
+ * gives it as a plain JS string, as the factories take it.
  */
 export class Access extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -107,7 +108,7 @@ export class Access extends FabricInstance {
     const fields  = [['form', AstPayload.symbol(form)]];
 
     if (isNamed) {
-      fields.push(['name', AstPayload.string(/** @type {string} */ (name))]);
+      fields.push(['name', AstPayload.symbol(/** @type {string} */ (name))]);
     }
 
     if (theArgs !== null) {

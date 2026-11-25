@@ -1,8 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { FabricInstance, FabricRecord } from '@this/data-model';
+import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import {
-  FlanAst, Literal, Program, VarRef, VoidEntry
+  Access, Expression, FlanAst, Literal, Program, VarDef, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -20,7 +20,7 @@ const T = 'core.flan.ast';
 
 describe('Flan AST nodes as values', () => {
   describe('each type is an instance with its tag and payload', () => {
-    const x  = `#${T}.VarRef@1{name:"x"}`;
+    const x  = `#${T}.VarRef@1{name:@x}`;
     const ex = `#${T}.Expression@1{accesses:[],primary:${x}}`;
 
     test.each([
@@ -28,7 +28,7 @@ describe('Flan AST nodes as values', () => {
       ['a literal', '1',
         `#${T}.Expression@1{accesses:[],primary:#${T}.Literal@1{value:1}}`],
       ['a getter call', 'x.a',
-        `#${T}.Expression@1{accesses:[#${T}.Access@1{form:@getter,name:"a"}],`
+        `#${T}.Expression@1{accesses:[#${T}.Access@1{form:@getter,name:@a}],`
         + `primary:${x}}`],
       ['a bracket form', 'x[0]',
         `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
@@ -39,7 +39,7 @@ describe('Flan AST nodes as values', () => {
       ['a method call with a spread', 'x.f(1, ...x)',
         `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
         + `#${T}.Literal@1{value:1},#${T}.Spread@1{expression:${ex},`
-        + `position:@argument}],form:@method,name:"f"}],primary:${x}}`],
+        + `position:@argument}],form:@method,name:@f}],primary:${x}}`],
       ['an array construction, with a run of holes', '[1, (x), void * 2]',
         `#${T}.Expression@1{accesses:[],primary:#${T}.Construction@1{parts:[`
         + `#${T}.Literal@1{value:1},#${T}.Part@1{expression:${ex},`
@@ -61,13 +61,13 @@ describe('Flan AST nodes as values', () => {
         + `primary:#${T}.Literal@1{value:1}}]}}`],
       ['a prefix operator', '!x',
         `#${T}.Expression@1{accesses:[],primary:#${T}.Expression@1{`
-        + `accesses:[#${T}.Access@1{args:[],form:@method,name:"op !"}],`
+        + `accesses:[#${T}.Access@1{args:[],form:@method,name:@"op !"}],`
         + `primary:${x}}}`],
       ['a comparison operator', 'x == 1',
         `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
         + `#${T}.Part@1{expression:${ex},position:@callArgument},`
         + `#${T}.Literal@1{value:1}],form:@call}],`
-        + `primary:#${T}.VarRef@1{name:"op =="}}`]
+        + `primary:#${T}.VarRef@1{name:@"op =="}}`]
     ])('%s', (name_unused, source, expected) => {
       const node = FlanParser.parseExpression(source);
 
@@ -80,9 +80,9 @@ describe('Flan AST nodes as values', () => {
 
       expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.Program@1{statements:[`
         + `#${T}.VarDef@1{expression:#${T}.Expression@1{accesses:[],`
-        + `primary:#${T}.Literal@1{value:1}},name:"a"},`
+        + `primary:#${T}.Literal@1{value:1}},name:@a},`
         + `#${T}.Expression@1{accesses:[],`
-        + `primary:#${T}.VarRef@1{name:"a"}}]}`);
+        + `primary:#${T}.VarRef@1{name:@a}}]}`);
     });
   });
 
@@ -103,6 +103,24 @@ describe('Flan AST nodes as values', () => {
     }
   });
 
+  test('holds names as symbols, which the getters give as strings', () => {
+    const ref    = VarRef.of('two words');
+    const def    = VarDef.of('n', Expression.of(ref, []));
+    const getter = Access.getter('length');
+    const method = Access.method('op !', []);
+
+    for (const node of [ref, def, getter, method]) {
+      const payload = /** @type {FabricRecord} */ (node.payload);
+      const name    = payload.getElseNull('name');
+
+      expect(name).toBeInstanceOf(FabricSymbol);
+      expect(/** @type {FabricSymbol} */ (name).string).toBe(node.name);
+      expect(typeof node.name).toBe('string');
+    }
+
+    expect(fval1(ref)).toBe(`#${T}.VarRef@1{name:@"two words"}`);
+  });
+
   test('is equal to a plain instance with its tag and payload', () => {
     const node  = VarRef.of('x');
     const plain = new FabricInstance(VarRef.TAG, node.payload);
@@ -121,7 +139,7 @@ describe('Flan AST nodes as values', () => {
 
     expect(literal.value).toBe(inner);
     expect(fval1(literal))
-      .toBe(`#${T}.Literal@1{value:#${T}.VarRef@1{name:"x"}}`);
+      .toBe(`#${T}.Literal@1{value:#${T}.VarRef@1{name:@x}}`);
 
     const back = /** @type {FabricInstance} */ (Fval1Parser.parseOne(
       Fval1Stringifier.stringify(literal)));
@@ -172,7 +190,7 @@ describe('Flan AST nodes as values', () => {
     }
 
     expect(fval1(VarRef.of('x', { start: 2 })))
-      .toBe(`#${T}.VarRef@1{name:"x",span:{start:2}}`);
+      .toBe(`#${T}.VarRef@1{name:@x,span:{start:2}}`);
     expect(VarRef.of('x', {}).span).toBe(null);
     expect(VarRef.of('x', {}).equals(VarRef.of('x'))).toBe(true);
   });
