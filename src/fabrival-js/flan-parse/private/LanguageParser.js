@@ -10,7 +10,7 @@ import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 
 /** @typedef {import('@this/lexer').Token} Token */
-/** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
+/** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
  * @typedef {{ primary: VarRef|Literal|Construction|Expression|VoidWrangler,
@@ -808,7 +808,7 @@ export class LanguageParser extends LanguageValueParser {
    *   `null` if it is not known.
    * @param {number} [end] The end (exclusive), likewise; the stream's
    *   current position by default.
-   * @returns {?FlanSpan} The span, or `null` for none.
+   * @returns {?TextSpan} The span, or `null` for none.
    */
   #spanOf(start, end = this._prot_stream.position) {
     return (start === null) ? null : this._prot_spanOf(start, end);

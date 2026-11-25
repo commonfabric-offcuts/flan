@@ -26,11 +26,15 @@ gives the first variable node of each, with its span.
 Each node is also a value of the data model: a `FabricInstance` tagged
 `core.flan.ast.<ClassName>@1` (each class's `TAG`) whose payload is a record
 of the node's fields, as the manual's page on Flan AST types specifies, with
-an optional `span` (each node's `span` getter). The classes add getters over
-those fields and no `_model_` members, so a node is equal to, and does just
-what, a plain instance with its tag and payload does. No node keeps its
-source text; its span stands in for it. `FlanAst.withoutSpans()` gives a node
-with every span taken out.
+an optional `span` (each node's `span` getter), each of whose fields is
+optional too, a node without a `path` inheriting the nearest enclosing
+node's. The classes add getters over those fields and no `_model_` members,
+so a node is equal to, and does just what, a plain instance with its tag and
+payload does. No node keeps its source text; its span stands in for it.
+`FlanAst.withoutSpans()` gives a node with every span taken out,
+`FlanAst.withSpan()` one with another span of its own, and
+`FlanAst.withPath()` one whose span names a path, for a node taken out of a
+tree it inherited its path from.
 
 `@this/flan-parse` makes these trees, and `@this/flan-exec` evaluates them;
 neither of those depends on the other, and this package depends on neither.

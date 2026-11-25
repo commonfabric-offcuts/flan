@@ -6,10 +6,11 @@ import { FabrivalError } from '#x/FabrivalError';
  */
 
 /**
- * @typedef {{ path: string, start: number, length: number }} ErrorSpan Where
- * in a Flan program's source the problem arose: the source's path, and the
- * text's start and length in code points, as the span of a Flan AST node
- * gives them (see the manual's page on Flan AST types).
+ * @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan
+ * Where in a Flan program's source the problem arose: the source's path, and
+ * the text's start and length in code points, as the span of a Flan AST node
+ * gives them (see the manual's page on Flan AST types), each of which may be
+ * absent.
  */
 
 /**

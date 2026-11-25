@@ -24,8 +24,8 @@ describe('Spread', () => {
 
     expect(() => new Spread('instance', expression))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a string for a span, on purpose
-    expect(() => new Spread('array', expression, 'p:0'))
+    // @ts-expect-error: a number for a span, on purpose
+    expect(() => new Spread('array', expression, 7))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: a `FabricInt` for an `Expression`, on purpose
     expect(() => new Spread('array', new FabricInt(1n)))

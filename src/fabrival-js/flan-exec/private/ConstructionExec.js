@@ -15,7 +15,7 @@ import { SpreadExec } from '#p/SpreadExec';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 /**
@@ -53,11 +53,14 @@ export class ConstructionExec {
    * @param {Construction} construction The construction.
    * @param {Array<*>} parts Its parts, translated, as the class header
    *   describes them.
+   * @param {?FlanSpan} [span] The span to report errors with: the node's
+   *   own by default, which translation gives in its place with any path it
+   *   inherits filled in.
    */
-  constructor(construction, parts) {
+  constructor(construction, parts, span = construction.span) {
     this.#type  = construction.type;
     this.#parts = Object.freeze([...parts]);
-    this.#span  = construction.span;
+    this.#span  = span;
     Object.freeze(this);
   }
 

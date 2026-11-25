@@ -89,8 +89,10 @@ describe('Program', () => {
     const first = /** @type {VarDef} */ (statements[0]);
 
     expect(first.name).toBe('a');
-    expect(first.expression.span)
-      .toStrictEqual({ path: 'p', start: 10, length: 6 });
+    // The path is the program's alone, which its nodes inherit.
+    expect(FlanParser.parseProgram('a', 'p').span)
+      .toStrictEqual({ path: 'p', start: 0, length: 1 });
+    expect(first.expression.span).toStrictEqual({ start: 10, length: 6 });
     expect(first.expression.accessCount).toBe(1);
   });
 

@@ -26,7 +26,8 @@ of its tag, apart from the evaluation of a parsed program.
 ## Spans
 
 Every node may have a field `span`, which says where in its source the text of
-the node is. It is a `record` of three fields:
+the node is. It is a `record` of up to three fields, each of which may be left
+out:
 
 * `path`: a `string`, the source's path as it was used when the source was
   read, or, for a program with no file, the name that its syntax errors give
@@ -35,27 +36,41 @@ the node is. It is a `record` of three fields:
   the start of the source, starting at `0`.
 * `length`: an `int`, the number of code points the node's text takes.
 
+A span with `start` and `length` locates the node's text exactly; one with
+`start` alone, its first character; and one with `path` alone, just its
+source. A span with `length` but no `start` says nothing useful and is best not
+written, though nothing rejects it.
+
+A node whose span has no `path`, or which has no span, takes its path from
+the nearest node enclosing it whose span has one: the path is **inherited**.
+So a tree from one source needs the path at its root alone, which is how a
+parse gives it. A node's span may also give a `path` which another one
+encloses, the same or not; nothing requires that a path be written only where
+it differs from the inherited one. Inheritance stops at a [literal](#literal):
+an AST held as a literal's value is data, not part of the tree around it, and
+its spans are its own.
+
 The text a span covers is the node's own, from its first token through its
 last, with no whitespace before or after it. For a [part](#part) written in
 parentheses, it starts at the `(`; for a [spread](#spread), at the `...`; and
-for a [declaration](#vardef), at the word `const`. The nodes an operator
-parses to (see [below](#from-text-to-nodes)) have spans in the operator's
-text: for a comparison operator's access, the operator and its right
-operand, and for the variable naming its function, the operator; for a
-prefix operator's access and the expression it is in, the operator and its
-operand.
+for a [declaration](#vardef), at the word `const`. Inside a construction, a
+literal, a nested construction, an instance's tag and payload, and a `void`
+entry each cover their own text likewise. The nodes an operator parses to
+(see [below](#from-text-to-nodes)) have spans in the operator's text: for a
+comparison operator's access, the operator and its right operand, and for the
+variable naming its function, the operator; for a prefix operator's access
+and the expression it is in, the operator and its operand.
 
-A span is optional. This implementation's parser gives a span to every node
-when the source has a path, other than to a literal value or a construction
-inside a compound literal (unless something follows it there, making it the
-start of an expression), and to a `void` entry; with no path, it gives none.
-Two ASTs that differ only in their spans are different values; to compare
-the trees alone, compare them with every span taken out.
+A span is optional, and so is each of its fields. Parsing gives every node a
+span with `start` and `length`, and gives the root the source's path, if it
+has one. Two ASTs that differ only in their spans, or only in where their
+paths are written, are different values; to compare the trees alone, compare
+them with every span taken out.
 
 No node holds its source text. A span stands in for it: a
 [runtime error](./errors.md#runtime-errors) carries the span of the
-innermost node with one that was being evaluated when it arose, and whoever
-has the source finds the text there.
+innermost node with one that was being evaluated when it arose, with the path
+it inherits, and whoever has the source finds the text there.
 
 ## Types
 

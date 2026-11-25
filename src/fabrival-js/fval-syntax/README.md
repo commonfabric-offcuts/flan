@@ -10,7 +10,9 @@ expression after a value there (`_impl_continueValue()`), a part at a key
 position
 (`_impl_parsePart()`), a `void` entry (`_impl_voidEntry()`), and a spread
 entry (`_impl_parseSpread()`), with the constructions they make
-(`_impl_construct()`). The concrete value grammars live with their users: FVAL1
+(`_impl_construct()`), given the positions of their items if the grammar asks
+for them (`_impl_wantsItemPositions()`; FVAL1 does not, and keeps no
+positions). The concrete value grammars live with their users: FVAL1
 in `@this/codec-fval1` (`Fval1Parser`), and Flan's literals in
 `@this/flan-parse`. The tokenizers for the value syntax are private to this
 package, except `ValueTokenizer`, the one for ordinary syntax, which a grammar

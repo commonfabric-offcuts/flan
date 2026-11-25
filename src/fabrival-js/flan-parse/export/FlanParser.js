@@ -1,16 +1,18 @@
-import { Program } from '@this/flan-ast';
+import { FlanAst, Program } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Expression} Expression */
-/** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
+/** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
  * The parsing of Flan text, per the manual's Flan page: a statement list,
  * which is what a program is, or the text of one expression. Each method
  * parses one text; a syntax error in it throws a `FabrivalSyntaxError`,
- * located in the text.
+ * located in the text. Every node of the result has a span (see the
+ * manual's page on Flan AST types); the source's path, if it has one, is in
+ * the root's span alone, and the other nodes inherit it.
  */
 export class FlanParser {
   //
@@ -34,7 +36,8 @@ export class FlanParser {
   static parseExpression(source, path = null) {
     const parser = new LanguageParser(source, path);
 
-    return parser.expressionOf(parser.parseExpression(false));
+    return FlanParser.#rooted(
+      parser.expressionOf(parser.parseExpression(false)), path);
   }
 
   /**
@@ -63,28 +66,38 @@ export class FlanParser {
       statements.push(parser.parseStatement());
 
       if (!parser.consumeSeparator()) {
-        return Program.of(statements, FlanParser.#spanCovering(statements));
+        return FlanParser.#rooted(
+          Program.of(statements, FlanParser.#spanCovering(statements)), path);
       }
     }
   }
 
   /**
-   * Gets the span from the start of the first of some nodes through the end
-   * of the last, or `null` if either has none.
+   * Gives the root of a parse the source's path, if there is one, which the
+   * nodes inside it inherit.
    *
-   * @param {Array<Expression|VarDef>} nodes The nodes, at least one.
-   * @returns {?FlanSpan} The span, or `null` for none.
+   * @template {Program|Expression} T
+   * @param {T} root The root.
+   * @param {?string} path The path, or `null` for none.
+   * @returns {T} The root, with the path in its span if there is one.
+   */
+  static #rooted(root, path) {
+    return (path === null) ? root : FlanAst.withPath(root, path);
+  }
+
+  /**
+   * Gets the span from the start of the first of some nodes through the end
+   * of the last.
+   *
+   * @param {Array<Expression|VarDef>} nodes The nodes, at least one, each
+   *   with a span from the parser.
+   * @returns {TextSpan} The span.
    */
   static #spanCovering(nodes) {
-    const first = nodes[0].span;
-    const last  = nodes[nodes.length - 1].span;
-
-    if ((first === null) || (last === null)) {
-      return null;
-    }
+    const first = /** @type {TextSpan} */ (nodes[0].span);
+    const last  = /** @type {TextSpan} */ (nodes[nodes.length - 1].span);
 
     return {
-      path:   first.path,
       start:  first.start,
       length: (last.start + last.length) - first.start
     };

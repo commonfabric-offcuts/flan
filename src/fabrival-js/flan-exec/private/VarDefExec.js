@@ -5,7 +5,7 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 
@@ -39,11 +39,17 @@ export class VarDefExec {
    * @param {VarDef} declaration The declaration.
    * @param {ExpressionExec} expression The declaration's expression,
    *   translated.
+   * @param {?FlanSpan} [span] The span to report errors with: the node's
+   *   own by default, which translation gives in its place with any path it
+   *   inherits filled in.
+   * @param {?FlanSpan} [expressionSpan] The span of the declaration's
+   *   expression, likewise.
    */
-  constructor(declaration, expression) {
+  constructor(declaration, expression, span = declaration.span,
+      expressionSpan = declaration.expression.span) {
     this.#name           = declaration.name;
-    this.#span           = declaration.span;
-    this.#expressionSpan = declaration.expression.span;
+    this.#span           = span;
+    this.#expressionSpan = expressionSpan;
     this.#expression     = expression;
     Object.freeze(this);
   }

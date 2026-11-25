@@ -7,7 +7,7 @@ import { VarDefExec } from '#p/VarDefExec';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 

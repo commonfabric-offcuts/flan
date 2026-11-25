@@ -10,6 +10,7 @@ import { Base64UrlPayload } from '#p/Base64UrlPayload';
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexPayload } from '#p/HexPayload';
 import { HexTokenizer } from '#p/HexTokenizer';
+import { PositionedFrame } from '#p/PositionedFrame';
 import { ValueFrame } from '#p/ValueFrame';
 import { BaseParser } from '#x/BaseParser';
 
@@ -90,6 +91,13 @@ export class BaseValueParser extends BaseParser {
   #nonValueCount = 0;
 
   /**
+   * @type {boolean} Whether the grammar asks for the positions of the items
+   * of a compound literal which is a construction (see
+   * {@link #_impl_wantsItemPositions}).
+   */
+  #itemPositions;
+
+  /**
    * Constructs an instance.
    *
    * @param {string|Iterator<string>} source The text to parse, or an iterator
@@ -107,6 +115,7 @@ export class BaseValueParser extends BaseParser {
 
     this.#hexTokenizer       = new HexTokenizer(stream, tokenizer);
     this.#base64UrlTokenizer = new Base64UrlTokenizer(stream, tokenizer);
+    this.#itemPositions      = this._impl_wantsItemPositions();
   }
 
   //
@@ -153,13 +162,27 @@ export class BaseValueParser extends BaseParser {
    * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a construction.
    *
+   * If the grammar asks for item positions (see
+   * {@link #_impl_wantsItemPositions}), this class gives the positions too,
+   * as the stream counts them: the construction's own, from its opening
+   * token (the `[`, the `{`, or the instance's `#`) through its closing one,
+   * and a start and an end (exclusive) for each item, flattened into one
+   * array, in order: for an array, one pair per item other than a run of
+   * holes; for a record, one per `[key, value]` pair, for its value (none
+   * for a spread entry); and for an instance, one for the tag and one for
+   * the payload. Each item's range runs from its first token through its
+   * last.
+   *
    * @abstract
    * @param {string} type_unused The type: `array`, `record`, or
    *   `instance`.
    * @param {Array<*>} parts_unused The parts, as above.
+   * @param {?{ start: number, end: number, items: Array<number> }}
+   *   positions_unused The positions, as above, or `null` if the grammar does
+   *   not ask for them.
    * @returns {object} The construction, which must not be a value.
    */
-  _impl_construct(type_unused, parts_unused) {
+  _impl_construct(type_unused, parts_unused, positions_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_construct');
   }
 
@@ -296,6 +319,20 @@ export class BaseValueParser extends BaseParser {
    */
   _impl_voidEntry() {
     return null;
+  }
+
+  /**
+   * Indicates whether this grammar asks for the positions of the items of a
+   * compound literal which is a construction, which this class then keeps as
+   * it reads and gives to {@link #_impl_construct}. Asked once, as the
+   * instance is constructed, so it must depend on nothing the subclass sets
+   * up. A grammar which admits no parts leaves this unimplemented: this
+   * default returns `false`, and nothing is kept.
+   *
+   * @returns {boolean} `true` iff the grammar asks for item positions.
+   */
+  _impl_wantsItemPositions() {
+    return false;
   }
 
   //
@@ -650,6 +687,49 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Makes the frame for a container about to open: a `PositionedFrame` if
+   * the grammar asks for item positions, and else a plain `ValueFrame`.
+   *
+   * @param {string} kind What is opening; see `ValueFrame`.
+   * @param {number} depth The nesting depth; see `ValueFrame`.
+   * @param {Token} open The container's opening token.
+   * @returns {ValueFrame} The frame.
+   */
+  #newFrame(kind, depth, open) {
+    return this.#itemPositions
+      ? new PositionedFrame(kind, depth, open.position)
+      : new ValueFrame(kind, depth);
+  }
+
+  /**
+   * Notes the position of an item of an open array, when the grammar asks
+   * for item positions (see {@link #notePosition}). A run of holes, whose
+   * count is the item, has none.
+   *
+   * @param {ValueFrame} frame The array, a `PositionedFrame`.
+   * @param {*} item The item.
+   * @param {number} start The position of its first token.
+   */
+  #noteItem(frame, item, start) {
+    if (typeof item !== 'number') {
+      this.#notePosition(frame, start);
+    }
+  }
+
+  /**
+   * Notes the position of an item of an open container, when the grammar
+   * asks for item positions: from its first token through the stream's
+   * current position, just past its last.
+   *
+   * @param {ValueFrame} frame The container, a `PositionedFrame`.
+   * @param {number} start The position of the item's first token.
+   */
+  #notePosition(frame, start) {
+    /** @type {PositionedFrame} */ (frame).spans.push(
+      start, this._prot_stream.position);
+  }
+
+  /**
    * Parses a part at a key position, after its `(`, if the grammar admits
    * one there (see {@link #_impl_parsePart}), counting it.
    *
@@ -669,6 +749,25 @@ export class BaseValueParser extends BaseParser {
     }
 
     return part;
+  }
+
+  /**
+   * Gets the positions of a container to give {@link #_impl_construct},
+   * when the grammar asks for them: the container's own, through the stream's
+   * current position, just past its closing token, and its items'.
+   *
+   * @param {ValueFrame} frame The container.
+   * @returns {?{ start: number, end: number, items: Array<number> }} The
+   *   positions, or `null` if the grammar does not ask for them.
+   */
+  #positionsOf(frame) {
+    if (!this.#itemPositions) {
+      return null;
+    }
+
+    const { start, spans } = /** @type {PositionedFrame} */ (frame);
+
+    return { start, end: this._prot_stream.position, items: spans };
   }
 
   /**
@@ -708,7 +807,7 @@ export class BaseValueParser extends BaseParser {
       return new FabricArray.Builder().build();
     }
 
-    const frame = new ValueFrame('array', depth);
+    const frame = this.#newFrame('array', depth, open);
 
     frame.builder = new FabricArray.Builder();
     stack.push(frame);
@@ -763,7 +862,7 @@ export class BaseValueParser extends BaseParser {
 
     return (frame.items === null)
       ? /** @type {ArrayBuilder} */ (frame.builder).build()
-      : this._impl_construct('array', frame.items);
+      : this._impl_construct('array', frame.items, this.#positionsOf(frame));
   }
 
   /**
@@ -777,6 +876,10 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The array, finished, or {@link #PARSE_VALUE}.
    */
   #arrayFeed(frame, item, stack) {
+    if (this.#itemPositions) {
+      this.#noteItem(frame, item, /** @type {Token} */ (frame.token).position);
+    }
+
     let separator = this._prot_next();
 
     if (!separator.isPunctuation(',') && !separator.isPunctuation(']')) {
@@ -819,7 +922,12 @@ export class BaseValueParser extends BaseParser {
       let separator;
 
       if ((token.kind === 'word') && (token.text === 'void')) {
-        item      = this.#parseHoleRunRest(frame.length);
+        item = this.#parseHoleRunRest(frame.length);
+
+        if (this.#itemPositions) {
+          this.#noteItem(frame, item, token.position);
+        }
+
         separator = this._prot_next();
       } else {
         item = BaseValueParser.#leafFrom(token);
@@ -828,6 +936,10 @@ export class BaseValueParser extends BaseParser {
           frame.token    = token;
           frame.position = 'element';
           return BaseValueParser.#PARSE_VALUE;
+        }
+
+        if (this.#itemPositions) {
+          this.#noteItem(frame, item, token.position);
         }
 
         separator = this._prot_next();
@@ -1261,10 +1373,17 @@ export class BaseValueParser extends BaseParser {
 
     this.#expectAdjacent(hash, 'a tag');
 
-    const frame = new ValueFrame('instance', depth);
+    const frame = this.#newFrame('instance', depth, hash);
+
+    const tagToken = this._prot_next();
 
     frame.nonValues = this.#nonValueCount;
-    frame.tag       = this.#tagFrom(this._prot_next(), 'instance');
+    frame.tag       = this.#tagFrom(tagToken, 'instance');
+
+    if (this.#itemPositions) {
+      this.#notePosition(frame, tagToken.position);
+    }
+
     stack.push(frame);
 
     return this.#payloadAt(frame, stack);
@@ -1338,6 +1457,10 @@ export class BaseValueParser extends BaseParser {
         this.#nonValueCount++;
       }
 
+      if (this.#itemPositions) {
+        this.#notePosition(frame, open.position);
+      }
+
       return this.#payloadEnd(frame, admitted, stack);
     }
 
@@ -1361,7 +1484,8 @@ export class BaseValueParser extends BaseParser {
       ? new FabricInstance(
         /** @type {FabricSymbol} */ (frame.tag),
         /** @type {BaseFabricValue} */ (payload))
-      : this._impl_construct('instance', [frame.tag, payload]);
+      : this._impl_construct(
+        'instance', [frame.tag, payload], this.#positionsOf(frame));
   }
 
   /**
@@ -1374,6 +1498,10 @@ export class BaseValueParser extends BaseParser {
    * @returns {BaseFabricValue|object} The value, or the construction.
    */
   #payloadFeed(frame, payload, stack) {
+    if (this.#itemPositions) {
+      this.#notePosition(frame, /** @type {Token} */ (frame.token).position);
+    }
+
     if (frame.closeParen) {
       this._prot_expectPunctuation(')');
     }
@@ -1403,7 +1531,7 @@ export class BaseValueParser extends BaseParser {
       return new FabricRecord([]);
     }
 
-    const frame = new ValueFrame('record', depth);
+    const frame = this.#newFrame('record', depth, open);
 
     frame.nonValues = nonValues;
     frame.entries   = [];
@@ -1426,7 +1554,7 @@ export class BaseValueParser extends BaseParser {
     stack.pop();
 
     if (this.#nonValueCount !== frame.nonValues) {
-      return this._impl_construct('record', entries);
+      return this._impl_construct('record', entries, this.#positionsOf(frame));
     }
 
     const record = new FabricRecord(entries);
@@ -1486,6 +1614,10 @@ export class BaseValueParser extends BaseParser {
           return BaseValueParser.#PARSE_VALUE;
         }
 
+        if (this.#itemPositions) {
+          this.#notePosition(frame, first.position);
+        }
+
         separator = this._prot_next();
 
         if (!isVoid && !separator.isPunctuation(',')
@@ -1518,6 +1650,10 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
    */
   #recordFeed(frame, value, stack) {
+    if (this.#itemPositions) {
+      this.#notePosition(frame, /** @type {Token} */ (frame.token).position);
+    }
+
     let separator = this._prot_next();
 
     if (!separator.isPunctuation(',') && !separator.isPunctuation('}')) {

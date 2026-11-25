@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import {
-  Construction, Literal, Part, Spread, VarRef, VoidEntry
+  Construction, FlanAst, Literal, Part, Spread, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
@@ -13,7 +13,7 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
 /** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('@this/flan-ast').Expression} Expression */
-/** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
+/** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
  * Parser for Flan's value grammar, the literals of an expression, per the
@@ -68,7 +68,7 @@ export class LanguageValueParser extends BaseValueParser {
    *   carried into syntax errors' locations; `null` if the source has none.
    */
   constructor(source, path = null) {
-    const sourceText = new SourceText(path);
+    const sourceText = new SourceText();
 
     super(sourceText.chunksOf(source), path);
 
@@ -144,21 +144,67 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Makes a construction from the parts the base class hands over, with each
    * literal value among them (an array element, a record entry's value, an
-   * instance's tag or payload) in a {@link Literal}.
+   * instance's tag or payload) in a {@link Literal}, and with a span for the
+   * construction and for each node in it which the base class's positions
+   * give one to (a literal, a nested construction, or a `void` entry; the
+   * other nodes have theirs already).
    *
    * @override
    * @param {string} type The type.
    * @param {Array<*>} parts The parts.
+   * @param {?{ start: number, end: number, items: Array<number> }} positions
+   *   The positions, which this grammar asks for (see
+   *   {@link #_impl_wantsItemPositions}).
    * @returns {NodeBox} The construction, in a box.
    */
-  _impl_construct(type, parts) {
-    const nodeOf = LanguageValueParser.#nodeOf;
+  _impl_construct(type, parts, positions) {
+    const items = /** @type {Array<number>} */ (positions?.items ?? []);
+    let   at    = 0;
 
-    return new NodeBox(Construction.of(type, (type === 'record')
-      ? parts.map((entry) => (Array.isArray(entry)
-        ? [nodeOf(entry[0]), nodeOf(entry[1])]
-        : nodeOf(entry)))
-      : parts.map(nodeOf)));
+    /**
+     * Gets a node for the next part which has a position: the part as a
+     * node, given the span the position makes if it has none of its own.
+     *
+     * @param {*} part The part.
+     * @returns {*} The node.
+     */
+    const nodeAt = (part) => {
+      const span = (at < items.length)
+        ? this._prot_spanOf(items[at], items[at + 1])
+        : null;
+
+      at += 2;
+
+      return LanguageValueParser.#nodeOf(part, span);
+    };
+
+    let nodes;
+
+    switch (type) {
+      case 'array': {
+        nodes = parts.map((part) =>
+          ((typeof part === 'number') ? part : nodeAt(part)));
+        break;
+      }
+
+      case 'record': {
+        nodes = parts.map((entry) => (Array.isArray(entry)
+          ? [LanguageValueParser.#nodeOf(entry[0], null), nodeAt(entry[1])]
+          : LanguageValueParser.#nodeOf(entry, null)));
+        break;
+      }
+
+      default: {
+        nodes = parts.map(nodeAt);
+        break;
+      }
+    }
+
+    const span = (positions === null)
+      ? null
+      : this._prot_spanOf(positions.start, positions.end);
+
+    return new NodeBox(Construction.of(type, nodes, span));
   }
 
   /**
@@ -178,7 +224,7 @@ export class LanguageValueParser extends BaseValueParser {
    *   of those.
    */
   _impl_continueValue(value, start, position) {
-    const node = LanguageValueParser.#nodeOf(value);
+    const node = LanguageValueParser.#nodeOf(value, null);
 
     if (!((node instanceof Literal) || (node instanceof Construction)
         || (node instanceof Part))) {
@@ -371,6 +417,17 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Asks the base class for the positions of the items of a construction,
+   * so that each node in it gets a span.
+   *
+   * @override
+   * @returns {boolean} `true`, always.
+   */
+  _impl_wantsItemPositions() {
+    return true;
+  }
+
+  /**
    * Turns on the tokenizer's line mode (see {@link StatementTokenizer}): from
    * the next token on, a line break outside a comment ends the text, until an
    * opening delimiter turns the mode off.
@@ -388,7 +445,7 @@ export class LanguageValueParser extends BaseValueParser {
    *   counts position.
    * @param {number} [end] The end (exclusive), likewise; the stream's
    *   current position by default.
-   * @returns {?FlanSpan} The span, or `null` if the source has no path.
+   * @returns {TextSpan} The span.
    */
   _prot_spanOf(start, end = this._prot_stream.position) {
     return this.#sourceText.spanOf(start, end);
@@ -459,18 +516,25 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * Puts a part of a construction which is a literal value in a
-   * {@link Literal}, and leaves any other part (a node, or a run of holes,
-   * which is a plain number) as it is.
+   * {@link Literal}, and leaves any other part (a node, a key string, or a
+   * run of holes, which is a plain number) as it is; giving a node made
+   * here, or one which has no span of its own, the given span.
    *
    * @param {*} part The part.
+   * @param {?TextSpan} span The span for it, or `null` for none.
    * @returns {*} The part, as a construction holds it.
    */
-  static #nodeOf(part) {
+  static #nodeOf(part, span) {
     if (part instanceof NodeBox) {
-      return part.node;
+      // A node in a box, which the box types as a value.
+      const node = /** @type {*} */ (part.node);
+
+      return ((node.span === null) && (span !== null))
+        ? FlanAst.withSpan(node, span)
+        : node;
     }
 
-    return (part instanceof BaseFabricValue) ? Literal.of(part) : part;
+    return (part instanceof BaseFabricValue) ? Literal.of(part, span) : part;
   }
 
   static {

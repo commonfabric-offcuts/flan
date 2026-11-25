@@ -1,23 +1,20 @@
-import { FabrivalArgumentError } from '@this/error';
-
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
- * node's span, as `@this/flan-ast` defines it.
+ * @typedef {{ start: number, length: number }} TextSpan The position part of
+ * a node's span, as `@this/flan-ast` defines it: the start and length in code
+ * points.
  */
 
 /**
  * The text of a Flan source as it is parsed, kept for the parse alone, so
  * that the parser can give each node its span (see the manual's page on Flan
- * AST types): the source's path, and the node's start and length in code
- * points. The stream the parser reads positions text in UTF-16 code units;
+ * AST types): the node's start and length in code points. (The source's
+ * path goes in the root's span alone, from which the other nodes inherit
+ * it.) The stream the parser reads positions text in UTF-16 code units;
  * this turns a range of those into a span. A source given as chunks is
  * passed through {@link #chunksOf}, which keeps each chunk as the stream
  * takes it. Nothing here outlives the parse: the AST keeps only the spans.
  */
 export class SourceText {
-  /** @type {?string} The path, or `null` if there is none. */
-  #path;
-
   /** @type {string} The text taken so far. */
   #text = '';
 
@@ -30,19 +27,7 @@ export class SourceText {
   /** @type {number} How much of {@link #text} has been scanned for pairs. */
   #scanned = 0;
 
-  /**
-   * Constructs an instance.
-   *
-   * @param {?string} path The source's path (or other designation), or
-   *   `null` for none, in which case nodes get no spans.
-   */
-  constructor(path) {
-    if ((path !== null) && (typeof path !== 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('path', ['string', 'null']);
-    }
-
-    this.#path = path;
-  }
+  // @defaultConstructor
 
   /**
    * Takes the source, and gives what the parser's stream is to read: the
@@ -66,17 +51,13 @@ export class SourceText {
 
   /**
    * Gets the span of the text from one position to another, less any
-   * whitespace at its start and end, or `null` if the source has no path.
+   * whitespace at its start and end.
    *
    * @param {number} start The start, in UTF-16 code units.
    * @param {number} end The end (exclusive), likewise.
-   * @returns {?FlanSpan} The span, or `null` if there is no path.
+   * @returns {TextSpan} The span.
    */
   spanOf(start, end) {
-    if (this.#path === null) {
-      return null;
-    }
-
     const raw       = this.#text.slice(start, end);
     const trimStart = raw.length - raw.trimStart().length;
     const from      = start + trimStart;
@@ -84,7 +65,6 @@ export class SourceText {
     const cpFrom    = this.#codePointsBefore(from);
 
     return Object.freeze({
-      path:   this.#path,
       start:  cpFrom,
       length: this.#codePointsBefore(to) - cpFrom
     });

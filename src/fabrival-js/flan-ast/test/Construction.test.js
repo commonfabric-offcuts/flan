@@ -754,7 +754,7 @@ describe('spread entries', () => {
     ${'[1, ...c]'}                           | ${'`[1, ...c]`: Array too long: more than 4294967295 elements.'}
     ${'[...c, void]'}                        | ${'`[...c, void]`: Array too long: more than 4294967295 elements.'}
     ${'[...c, void * (n)]'}                  | ${'`[...c, void * (n)]`: Array too long: more than 4294967295 elements.'}
-    ${'[1, [...b, ...b]]'}                   | ${'`[1, [...b, ...b]]`: Array too long: more than 4294967295 elements.'}
+    ${'[1, [...b, ...b]]'}                   | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}
   `('$text fails with: $message', ({ text, message }) => {
     const caught = thrownBy(() => run(text, {
       ...bindings, b: '[void * 2147483648]', c: '[void * 4294967295]'
@@ -762,6 +762,24 @@ describe('spread entries', () => {
 
     expect(caught).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.message).toBe(message);
+  });
+
+  test('an error at a node with no span has the nearest enclosing one', () => {
+    const text  = '[1, [...b, ...b]]';
+    const parse = FlanParser.parseExpression(text, 'test');
+    const outer = /** @type {Construction} */ (parse.primary);
+    const inner = /** @type {Construction} */ (outer.parts[1]);
+    const ast   = Expression.of(
+      Construction.of('array',
+        [outer.parts[0], Construction.of('array', inner.parts)], outer.span),
+      [], parse.span);
+    const caught = thrownBy(() =>
+      withSpanText(text, FlanRuntime.prepareExpression(ast))
+        .evaluate(envOf({ b: '[void * 2147483648]' })));
+
+    expect(caught).toBeInstanceOf(FabrivalRuntimeError);
+    expect(caught.message).toBe(
+      '`[1, [...b, ...b]]`: Array too long: more than 4294967295 elements.');
   });
 
   test('a spread at the bound is not an error', () => {

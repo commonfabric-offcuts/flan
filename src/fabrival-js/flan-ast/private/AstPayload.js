@@ -5,10 +5,11 @@ import {
 import { FabrivalArgumentError } from '@this/error';
 
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan
  * Where a node's source text is, per the manual's page on Flan AST types:
  * the source's path, and the node's first code point and its length in code
- * points, counted from the start of the source.
+ * points, counted from the start of the source. Each field is optional; a
+ * node whose span has no `path` takes the nearest enclosing node's.
  */
 
 /**
@@ -61,7 +62,8 @@ export class AstPayload {
 
   /**
    * Checks a span given to a node's constructor, and makes the frozen copy
-   * the node keeps.
+   * the node keeps, with just the fields given. A span with none of the
+   * fields is no span.
    *
    * @param {*} span The span, or `null` (or `undefined`) for none.
    * @returns {?FlanSpan} The span, or `null` for none.
@@ -69,18 +71,34 @@ export class AstPayload {
   static spanOf(span) {
     if ((span === null) || (span === undefined)) {
       return null;
+    } else if (typeof span !== 'object') {
+      throw AstPayload.#badSpan();
     }
 
     const { path, start, length } = span;
 
-    if ((typeof path !== 'string') || !AstPayload.#isCount(start)
-        || !AstPayload.#isCount(length)) {
-      throw FabrivalArgumentError.mustBe('span',
-        '`{ path: string, start: number, length: number }`, counts whole and '
-        + 'not negative');
+    if (((path !== undefined) && (typeof path !== 'string'))
+        || ((start !== undefined) && !AstPayload.#isCount(start))
+        || ((length !== undefined) && !AstPayload.#isCount(length))) {
+      throw AstPayload.#badSpan();
     }
 
-    return Object.freeze({ path, start, length });
+    /** @type {FlanSpan} */
+    const result = {};
+
+    if (path !== undefined) {
+      result.path = path;
+    }
+
+    if (start !== undefined) {
+      result.start = start;
+    }
+
+    if (length !== undefined) {
+      result.length = length;
+    }
+
+    return (Object.keys(result).length === 0) ? null : Object.freeze(result);
   }
 
   /**
@@ -114,6 +132,17 @@ export class AstPayload {
   }
 
   /**
+   * Makes the error for a span which is not one.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static #badSpan() {
+    return FabrivalArgumentError.mustBe('span',
+      '`{ path?: string, start?: number, length?: number }`, counts whole '
+      + 'and not negative');
+  }
+
+  /**
    * Indicates whether a value is a whole, non-negative, safe JS number.
    *
    * @param {*} value The value.
@@ -130,11 +159,22 @@ export class AstPayload {
    * @returns {FabricRecord} The record.
    */
   static #spanValue(span) {
-    return new FabricRecord([
-      ['length', AstPayload.int(span.length)],
-      ['path',   AstPayload.string(span.path)],
-      ['start',  AstPayload.int(span.start)]
-    ]);
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const fields = [];
+
+    if (span.length !== undefined) {
+      fields.push(['length', AstPayload.int(span.length)]);
+    }
+
+    if (span.path !== undefined) {
+      fields.push(['path', AstPayload.string(span.path)]);
+    }
+
+    if (span.start !== undefined) {
+      fields.push(['start', AstPayload.int(span.start)]);
+    }
+
+    return new FabricRecord(fields);
   }
 
   static {

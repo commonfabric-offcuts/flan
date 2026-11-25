@@ -72,13 +72,13 @@ describe('Flan AST nodes as values', () => {
       const node = FlanParser.parseExpression(source);
 
       expect(node).toBeInstanceOf(FabricInstance);
-      expect(fval1(node)).toBe(expected);
+      expect(fval1(FlanAst.withoutSpans(node))).toBe(expected);
     });
 
     test('a program with a declaration', () => {
       const program = FlanParser.parseProgram('const a = 1; a');
 
-      expect(fval1(program)).toBe(`#${T}.Program@1{statements:[`
+      expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.Program@1{statements:[`
         + `#${T}.VarDef@1{expression:#${T}.Expression@1{accesses:[],`
         + `primary:#${T}.Literal@1{value:1}},name:"a"},`
         + `#${T}.Expression@1{accesses:[],`
@@ -147,7 +147,7 @@ describe('Flan AST nodes as values', () => {
       { path: 1, start: 0, length: 0 },
       { path: 'p', start: -1, length: 0 },
       { path: 'p', start: 0, length: 1.5 },
-      { path: 'p', start: 0 },
+      { start: '0' },
       'p:0:1'
     ]) {
       expect(() => VarRef.of('x', /** @type {*} */ (span)))
@@ -158,6 +158,38 @@ describe('Flan AST nodes as values', () => {
 
     expect(span).toStrictEqual({ path: 'p', start: 2, length: 1 });
     expect(Object.isFrozen(span)).toBe(true);
+  });
+
+  test('takes a span with any of its fields', () => {
+    for (const span of [
+      { path: 'p' }, { start: 2 }, { start: 2, length: 1 }, { length: 1 },
+      { path: 'p', start: 2 }
+    ]) {
+      const node = VarRef.of('x', span);
+
+      expect(node.span).toStrictEqual(span);
+      expect(Object.isFrozen(node.span)).toBe(true);
+    }
+
+    expect(fval1(VarRef.of('x', { start: 2 })))
+      .toBe(`#${T}.VarRef@1{name:"x",span:{start:2}}`);
+    expect(VarRef.of('x', {}).span).toBe(null);
+    expect(VarRef.of('x', {}).equals(VarRef.of('x'))).toBe(true);
+  });
+
+  test('gives a node another span, its inside unchanged', () => {
+    const program = FlanParser.parseProgram('it.a(1); [(it), 2]');
+    const moved   = FlanAst.withSpan(program, { path: 'q', start: 7 });
+    const pathed  = FlanAst.withPath(program.statements[1], 'r');
+
+    expect(moved).toBeInstanceOf(Program);
+    expect(moved.span).toStrictEqual({ path: 'q', start: 7 });
+    expect(moved.statements).toStrictEqual(program.statements);
+    expect(FlanAst.withSpan(program, null).span).toBe(null);
+    expect(pathed.span)
+      .toStrictEqual({ path: 'r', ...program.statements[1].span });
+    expect(FlanAst.withoutSpans(pathed)
+      .equals(FlanAst.withoutSpans(program.statements[1]))).toBe(true);
   });
 
   describe('spans', () => {
@@ -213,8 +245,9 @@ describe('Flan AST nodes as values', () => {
         'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
         'expression: [1, (it), void * 2, { a: void, b: it.c }]',
         'construction: [1, (it), void * 2, { a: void, b: it.c }]',
-        'literal', 'part: (it)', 'expression: it', 'varRef: it',
-        'construction', 'voidEntry', 'part: it.c', 'expression: it.c',
+        'literal: 1', 'part: (it)', 'expression: it', 'varRef: it',
+        'construction: { a: void, b: it.c }', 'voidEntry: void',
+        'part: it.c', 'expression: it.c',
         'varRef: it', 'access: .c', 'expression: x.length', 'varRef: x',
         'access: .length'
       ]],
@@ -229,6 +262,19 @@ describe('Flan AST nodes as values', () => {
         'varRef: it', 'access: !it', 'expression: 1 ==  it', 'varRef: ==',
         'access: ==  it', 'literal: 1', 'part: it', 'expression: it',
         'varRef: it'
+      ]],
+      ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
+        'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
+        'expression: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
+          + '#"u" (5)]',
+        'construction: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
+          + '#"u" (5)]',
+        'literal: [1, 2]', 'construction: #"t" ([3, (it)])', 'literal: "t"',
+        'part: ([3, (it)])', 'expression: [3, (it)]',
+        'construction: [3, (it)]', 'literal: 3', 'part: (it)',
+        'expression: it', 'varRef: it',
+        'construction: { a: [4], b: (it) }', 'literal: [4]', 'part: (it)',
+        'expression: it', 'varRef: it', 'literal: #"u" (5)'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
         'program: it.f(\n  1,\n  it.g\n)', 'expression: it.f(\n  1,\n  it.g\n)',
@@ -245,7 +291,9 @@ describe('Flan AST nodes as values', () => {
         if (span === null) {
           got.push(kind);
         } else {
-          expect(span.path).toBe('the/path');
+          // The program alone has the path, which the others inherit.
+          expect(span.path).toBe(
+            (kind === 'program') ? 'the/path' : undefined);
           got.push(`${kind}: ${textOf(source, span)}`);
         }
       });
@@ -275,7 +323,7 @@ describe('Flan AST nodes as values', () => {
       const [access]   = /** @type {*} */ (expression).accesses;
 
       expect(program.span).toStrictEqual({ path: 'p', start: 0, length: 6 });
-      expect(access.span).toStrictEqual({ path: 'p', start: 4, length: 2 });
+      expect(access.span).toStrictEqual({ start: 4, length: 2 });
     });
 
     test('come from a source given in chunks as from the whole text', () => {
@@ -288,11 +336,13 @@ describe('Flan AST nodes as values', () => {
       expect(chunks.equals(whole)).toBe(true);
     });
 
-    test('are absent from a parse with no path', () => {
-      const program = FlanParser.parseProgram('it.a; it[0] ?? 1');
+    test('have no path in a parse with no path', () => {
+      const program = FlanParser.parseProgram('it.a; it[0] ?? [1, (it)]');
 
       walk(program, (node) => {
-        expect(node.span).toBe(null);
+        expect(node.span).not.toBe(null);
+        expect(node.span.path).toBeUndefined();
+        expect(typeof node.span.start).toBe('number');
       });
     });
 
@@ -302,7 +352,8 @@ describe('Flan AST nodes as values', () => {
       const bare    = FlanAst.withoutSpans(program);
 
       expect(bare.equals(program)).toBe(false);
-      expect(bare.equals(FlanParser.parseProgram(source))).toBe(true);
+      expect(bare.equals(FlanAst.withoutSpans(FlanParser.parseProgram(
+        `  ${source}`, 'q')))).toBe(true);
       expect(fval1(bare)).not.toContain('span');
       expect(bare.statements[0].kind).toBe(program.statements[0].kind);
     });

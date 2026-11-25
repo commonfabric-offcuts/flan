@@ -6,7 +6,7 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('@this/flan-ast').Spread} Spread */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 
@@ -33,10 +33,13 @@ export class SpreadExec {
    *
    * @param {Spread} spread The spread.
    * @param {ExpressionExec} expression The spread's expression, translated.
+   * @param {?FlanSpan} [span] The span to report errors with: the node's
+   *   own by default, which translation gives in its place with any path it
+   *   inherits filled in.
    */
-  constructor(spread, expression) {
+  constructor(spread, expression, span = spread.span) {
     this.#position   = spread.position;
-    this.#span       = spread.span;
+    this.#span       = span;
     this.#expression = expression;
     Object.freeze(this);
   }

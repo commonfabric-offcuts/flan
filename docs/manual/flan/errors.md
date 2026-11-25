@@ -518,8 +518,11 @@ program the error arose, in the form a syntax error's
 has the program's source, as `fvi` does. Where a host has only the
 [span](./ast.md#spans) of the program's AST and not the source, the location
 is `<path>@<start>`, the span's start as a count of code points from the start
-of the source. With no span at all (an AST built without them), the message is
-`<message>` alone.
+of the source, with the path the span gives or
+[inherits](./ast.md#spans). Where the span has no path to give, nor any
+inherited, the location is `@<start>`; where it has no start, `<path>`. With
+no span at all (an AST built without them), the message is `<message>`
+alone.
 
 The location is the start of the innermost part of the program being
 evaluated when the error arose, among those with a span: the getter call,
@@ -529,13 +532,14 @@ method call `.hash(@fid1)`, or, for the method call a
 `!it[0]`); the expression of a [construction](./README.md#expressions) or an
 [argument](./README.md#expressions) whose value is not one its position
 takes (a part from its `(`, a spread entry from its `...`); a variable with no
-binding; or the `const` declaration whose expression produces no value. A
-part with no span of its own (a literal or a construction inside a compound
-literal, or a `void` entry) is located by the nearest part around it which has
-one. So `[it[5]]`, `it.hash(it[5])`, `iota().name ?? it[5]`, and
-`const x = it[5]` against `[1]` each report `Index 5 out of range (length 1).`
-located at the `[` of `[5]`: `program:1:4`, `program:1:11`, `program:1:18`,
-and `program:1:13`.
+binding; or the expression of a `const` declaration which produces no value.
+A construction inside a compound literal is located by itself, as any part of
+a program with a span is. A part with no span of its own (which parsing never
+makes, but an AST built otherwise may hold) is located by the nearest part
+around it which has one. So `[it[5]]`, `it.hash(it[5])`,
+`iota().name ?? it[5]`, and `const x = it[5]` against `[1]` each report
+`Index 5 out of range (length 1).` located at the `[` of `[5]`:
+`program:1:4`, `program:1:11`, `program:1:18`, and `program:1:13`.
 
 The one runtime error that is about a name rather than an operation is an
 unbound variable:

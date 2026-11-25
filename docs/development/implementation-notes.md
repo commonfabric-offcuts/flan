@@ -192,6 +192,14 @@ FVJ1 encoding's JSON reader) sets the pattern:
   as `Unexpected token ...; expected ...`, and the end of the text where
   something is required as `Expected ...`. The manual's errors page is the
   specification of the messages.
+* Sharing code between FVAL1 and Flan serves both, but never at Flan's
+  expense: where sharing would cost Flan a language feature or sensible
+  source positions, Flan's code separates. So `BaseValueParser` keeps the
+  positions of a compound literal's items, which Flan's AST gives as spans,
+  only for a grammar which asks for them (`_impl_wantsItemPositions()`); FVAL1
+  does not ask, and reads as fast as with no such option. If that ever cost
+  FVAL1's reading measurably, Flan's compound literals would get a reader of
+  their own.
 * The two standard instance tags are known in one place,
   `StandardInstanceTag` (in `@this/standard-instances`): the fields of the
   record payload each takes. It describes what is wrong with a payload as a

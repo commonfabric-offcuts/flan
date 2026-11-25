@@ -22,6 +22,10 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Expression} Expression */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
+/**
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
+ * node's span, as `@this/flan-ast` defines it.
+ */
 
 /**
  * The translation of a parsed program or expression (an AST, whose nodes are
@@ -35,7 +39,9 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * what parsing a program produces, whatever runs it.
  *
  * Translation depends on nothing but the AST, so the same translation serves
- * any number of evaluations, in any environments.
+ * any number of evaluations, in any environments. A node's span may leave its
+ * `path` to be inherited from the nearest enclosing node's; translation
+ * fills each one in, so that what an error reports names its source.
  */
 export class Translator {
   // @defaultConstructor
@@ -48,13 +54,19 @@ export class Translator {
    * Translates an expression.
    *
    * @param {Expression} expression The expression.
+   * @param {?string} [path] The path its span inherits, or `null` for
+   *   none.
    * @returns {ExpressionExec} Its translation.
    */
-  static translateExpression(expression) {
+  static translateExpression(expression, path = null) {
+    const span  = Translator.#spanOf(expression, path);
+    const inner = span?.path ?? path;
+
     return new ExpressionExec(
-      Translator.#translatePrimary(expression.primary),
-      expression.accesses.map((access) => Translator.#translateAccess(access)),
-      expression.span);
+      Translator.#translatePrimary(expression.primary, inner),
+      expression.accesses.map((access) =>
+        Translator.#translateAccess(access, inner)),
+      span);
   }
 
   /**
@@ -64,22 +76,28 @@ export class Translator {
    * @returns {ProgramExec} Its translation.
    */
   static translateProgram(program) {
+    const span  = Translator.#spanOf(program, null);
+    const inner = span?.path ?? null;
+
     return new ProgramExec(program.statements.map((statement) =>
-      Translator.#translateStatement(statement)), program.span);
+      Translator.#translateStatement(statement, inner)), span);
   }
 
   /**
    * Translates a getter call, a method call, a bracket form, or a call.
    *
    * @param {Access} access The access.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {AccessExec} Its translation.
    */
-  static #translateAccess(access) {
-    const args = (access.form === 'getter')
+  static #translateAccess(access, path) {
+    const span  = Translator.#spanOf(access, path);
+    const inner = span?.path ?? path;
+    const args  = (access.form === 'getter')
       ? []
-      : access.args.map((arg) => Translator.#translateArgument(arg));
+      : access.args.map((arg) => Translator.#translateArgument(arg, inner));
 
-    return new AccessExec(access, args);
+    return new AccessExec(access, args, span);
   }
 
   /**
@@ -87,13 +105,14 @@ export class Translator {
    * key.
    *
    * @param {Literal|Construction|Part|Spread} arg The argument.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {LiteralExec|ConstructionExec|PartExec|SpreadExec} Its
    *   translation.
    */
-  static #translateArgument(arg) {
+  static #translateArgument(arg, path) {
     switch (arg.kind) {
       case 'construction': {
-        return Translator.#translateConstruction(arg);
+        return Translator.#translateConstruction(arg, path);
       }
 
       case 'literal': {
@@ -101,11 +120,11 @@ export class Translator {
       }
 
       case 'part': {
-        return Translator.#translatePart(arg);
+        return Translator.#translatePart(arg, path);
       }
 
       case 'spread': {
-        return Translator.#translateSpread(arg);
+        return Translator.#translateSpread(arg, path);
       }
 
       default: {
@@ -118,9 +137,12 @@ export class Translator {
    * Translates a construction, with its parts.
    *
    * @param {Construction} construction The construction.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {ConstructionExec} Its translation.
    */
-  static #translateConstruction(construction) {
+  static #translateConstruction(construction, path) {
+    const span  = Translator.#spanOf(construction, path);
+    const inner = span?.path ?? path;
     const parts = construction.parts.map((part) => {
       if (typeof part === 'number') {
         // A run of holes.
@@ -130,15 +152,17 @@ export class Translator {
         const [key, value] = part;
 
         return [
-          (typeof key === 'string') ? key : Translator.#translatePart(key),
-          Translator.#translateEntryValue(value)
+          (typeof key === 'string')
+            ? key
+            : Translator.#translatePart(key, inner),
+          Translator.#translateEntryValue(value, inner)
         ];
       }
 
-      return Translator.#translateEntryValue(part);
+      return Translator.#translateEntryValue(part, inner);
     });
 
-    return new ConstructionExec(construction, parts);
+    return new ConstructionExec(construction, parts, span);
   }
 
   /**
@@ -146,24 +170,29 @@ export class Translator {
    * element, a record value, a spread, or an instance tag or payload.
    *
    * @param {Literal|Construction|Part|Spread|VoidEntry} value The value.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {?(LiteralExec|ConstructionExec|PartExec|SpreadExec)} Its
    *   translation, or `null` for a `void` entry.
    */
-  static #translateEntryValue(value) {
+  static #translateEntryValue(value, path) {
     return (value.kind === 'voidEntry')
       ? null
-      : Translator.#translateArgument(value);
+      : Translator.#translateArgument(value, path);
   }
 
   /**
    * Translates an expression at a position, or an argument.
    *
    * @param {Part} part The part.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {PartExec} Its translation.
    */
-  static #translatePart(part) {
+  static #translatePart(part, path) {
+    const span = Translator.#spanOf(part, path);
+
     return new PartExec(part,
-      Translator.translateExpression(part.expression));
+      Translator.translateExpression(part.expression, span?.path ?? path),
+      span);
   }
 
   /**
@@ -171,17 +200,18 @@ export class Translator {
    *
    * @param {VarRef|Literal|Construction|Expression|VoidWrangler} primary
    *   The `primary`.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {VarRefExec|LiteralExec|ConstructionExec|ExpressionExec
    *   |VoidWranglerExec} Its translation.
    */
-  static #translatePrimary(primary) {
+  static #translatePrimary(primary, path) {
     switch (primary.kind) {
       case 'construction': {
-        return Translator.#translateConstruction(primary);
+        return Translator.#translateConstruction(primary, path);
       }
 
       case 'expression': {
-        return Translator.translateExpression(primary);
+        return Translator.translateExpression(primary, path);
       }
 
       case 'literal': {
@@ -189,12 +219,14 @@ export class Translator {
       }
 
       case 'varRef': {
-        return new VarRefExec(primary);
+        return new VarRefExec(primary, Translator.#spanOf(primary, path));
       }
 
       case 'voidWrangler': {
+        const inner = Translator.#spanOf(primary, path)?.path ?? path;
+
         return new VoidWranglerExec(primary.operands.map((operand) =>
-          Translator.translateExpression(operand)));
+          Translator.translateExpression(operand, inner)));
       }
 
       default: {
@@ -207,28 +239,53 @@ export class Translator {
    * Translates a spread.
    *
    * @param {Spread} spread The spread.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {SpreadExec} Its translation.
    */
-  static #translateSpread(spread) {
+  static #translateSpread(spread, path) {
+    const span = Translator.#spanOf(spread, path);
+
     return new SpreadExec(spread,
-      Translator.translateExpression(spread.expression));
+      Translator.translateExpression(spread.expression, span?.path ?? path),
+      span);
+  }
+
+  /**
+   * Gets a node's span with the path it inherits filled in, if it has none
+   * of its own: what an error at the node reports.
+   *
+   * @param {{ span: ?FlanSpan }} node The node.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @returns {?FlanSpan} The span, or `null` if the node has none.
+   */
+  static #spanOf(node, path) {
+    const span = node.span;
+
+    return ((span === null) || (path === null) || (span.path !== undefined))
+      ? span
+      : Object.freeze({ ...span, path });
   }
 
   /**
    * Translates a statement of a program.
    *
    * @param {Expression|VarDef} statement The statement.
+   * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {ExpressionExec|VarDefExec} Its translation.
    */
-  static #translateStatement(statement) {
+  static #translateStatement(statement, path) {
     switch (statement.kind) {
       case 'varDef': {
+        const span  = Translator.#spanOf(statement, path);
+        const inner = span?.path ?? path;
+
         return new VarDefExec(statement,
-          Translator.translateExpression(statement.expression));
+          Translator.translateExpression(statement.expression, inner),
+          span, Translator.#spanOf(statement.expression, inner));
       }
 
       case 'expression': {
-        return Translator.translateExpression(statement);
+        return Translator.translateExpression(statement, path);
       }
 
       default: {

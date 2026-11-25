@@ -7,7 +7,7 @@ import { SpreadExec } from '#p/SpreadExec';
 
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 
@@ -77,14 +77,17 @@ export class AccessExec {
    * @param {Access} access The access.
    * @param {Array<ArgumentExec>} args Its arguments (for the bracket form, its
    *   key, as the one argument), translated; none for a getter call.
+   * @param {?FlanSpan} [span] The span to report errors with: the node's
+   *   own by default, which translation gives in its place with any path it
+   *   inherits filled in.
    */
-  constructor(access, args) {
+  constructor(access, args, span = access.span) {
     const form       = access.form;
     const isNamed    = (form === 'getter') || (form === 'method');
     const methodName = access.methodName;
 
     this.#form          = form;
-    this.#span          = access.span;
+    this.#span          = span;
     this.#name          = isNamed ? access.name : null;
     this.#methodName    = methodName;
     this.#member        = `${AccessExec.#MEMBER_PREFIX}${methodName}`;

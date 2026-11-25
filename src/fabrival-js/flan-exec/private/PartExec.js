@@ -6,7 +6,7 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('@this/flan-ast').Part} Part */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 
@@ -32,10 +32,13 @@ export class PartExec {
    *
    * @param {Part} part The part.
    * @param {ExpressionExec} expression The part's expression, translated.
+   * @param {?FlanSpan} [span] The span to report errors with: the node's
+   *   own by default, which translation gives in its place with any path it
+   *   inherits filled in.
    */
-  constructor(part, expression) {
+  constructor(part, expression, span = part.span) {
     this.#position   = part.position;
-    this.#span       = part.span;
+    this.#span       = span;
     this.#expression = expression;
     Object.freeze(this);
   }

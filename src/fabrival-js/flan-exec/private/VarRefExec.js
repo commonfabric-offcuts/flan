@@ -5,7 +5,7 @@ import { VarRef } from '@this/flan-ast';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * @typedef {{ path: string, start: number, length: number }} FlanSpan A
+ * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
  * node's span (see the manual's page on Flan AST types).
  */
 
@@ -26,10 +26,13 @@ export class VarRefExec {
    * Constructs an instance.
    *
    * @param {VarRef} variable The variable reference.
+   * @param {?FlanSpan} [span] The span to report errors with: the node's
+   *   own by default, which translation gives in its place with any path it
+   *   inherits filled in.
    */
-  constructor(variable) {
+  constructor(variable, span = variable.span) {
     this.#name = variable.name;
-    this.#span = variable.span;
+    this.#span = span;
     Object.freeze(this);
   }
 

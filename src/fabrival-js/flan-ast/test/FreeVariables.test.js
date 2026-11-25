@@ -47,11 +47,12 @@ describe('occurrencesOf()', () => {
     expect(first.span?.start).toBe(13);
   });
 
-  test('gives variables with no span when the parse had no path', () => {
-    const result = FreeVariables.occurrencesOf(FlanParser.parseExpression('x'));
+  test('gives variables a span with no path when the parse had none', () => {
+    const result =
+      FreeVariables.occurrencesOf(FlanParser.parseExpression('[1, x]'));
 
     expect(result.map((v) => v.name)).toStrictEqual(['x']);
-    expect(result[0].span).toBeNull();
+    expect(result[0].span).toStrictEqual({ start: 4, length: 1 });
   });
 
   test('gives a frozen empty list for a node with no variables', () => {
