@@ -34,10 +34,10 @@ type, rather than host types passed around, and the same split between the
 model protocol and the implementation's own API.
 
 In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
-`BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
-class cannot import `FabricString` without a file-level import cycle (which
+`BaseFabricValue`. One wrinkle: `.type` yields a symbol value, but the base
+class cannot import `FabricSymbol` without a file-level import cycle (which
 the dependency check forbids), so each concrete class registers itself with
-the base in its static block, and the base looks up the string class by type
+the base in its static block, and the base looks up the symbol class by type
 name the first time it needs one. The `type` values are cached and shared.
 
 Where the project defines data of its own (AST payloads, runtime values,
