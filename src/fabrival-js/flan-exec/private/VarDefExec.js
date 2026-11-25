@@ -1,7 +1,7 @@
 import { FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan-ast').Declaration} Declaration */
+/** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /**
@@ -10,14 +10,14 @@ import { FabrivalRuntimeError } from '@this/error';
  */
 
 /**
- * The executable form of a `Declaration`: what evaluating a `const`
+ * The executable form of a `VarDef`: what evaluating a `const`
  * declaration does, which is to evaluate its expression, which must produce a
  * value, for the value its name is to be bound to. Binding the name is the
  * work of whatever runs the statements (`ProgramExec`), since the binding is
  * for the statements which follow this one and not for this one. One of the
  * internal objects that `Translator` makes from a parsed program.
  */
-export class DeclarationExec {
+export class VarDefExec {
   /** @type {string} The name, which may be any string. */
   #name;
 
@@ -36,7 +36,7 @@ export class DeclarationExec {
   /**
    * Constructs an instance.
    *
-   * @param {Declaration} declaration The declaration.
+   * @param {VarDef} declaration The declaration.
    * @param {ExpressionExec} expression The declaration's expression,
    *   translated.
    */
@@ -74,7 +74,7 @@ export class DeclarationExec {
 
       if (value === null) {
         throw FabrivalRuntimeError.withSpan(
-          FabrivalRuntimeError.noValueFor(DeclarationExec.#VALUE_USE),
+          FabrivalRuntimeError.noValueFor(VarDefExec.#VALUE_USE),
           this.#expressionSpan);
       }
 

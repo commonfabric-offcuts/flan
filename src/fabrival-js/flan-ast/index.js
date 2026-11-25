@@ -1,6 +1,5 @@
 export { Access } from '#x/Access';
 export { Construction } from '#x/Construction';
-export { Declaration } from '#x/Declaration';
 export { Expression } from '#x/Expression';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
@@ -8,6 +7,7 @@ export { Literal } from '#x/Literal';
 export { Part } from '#x/Part';
 export { Program } from '#x/Program';
 export { Spread } from '#x/Spread';
-export { Variable } from '#x/Variable';
+export { VarDef } from '#x/VarDef';
+export { VarRef } from '#x/VarRef';
 export { VoidEntry } from '#x/VoidEntry';
 export { VoidWrangler } from '#x/VoidWrangler';

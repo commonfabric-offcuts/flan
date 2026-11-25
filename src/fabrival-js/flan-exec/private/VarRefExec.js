@@ -1,5 +1,5 @@
 import { FabrivalRuntimeError } from '@this/error';
-import { Variable } from '@this/flan-ast';
+import { VarRef } from '@this/flan-ast';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -10,12 +10,12 @@ import { Variable } from '@this/flan-ast';
  */
 
 /**
- * The executable form of a `Variable`: what evaluating a variable reference
+ * The executable form of a `VarRef`: what evaluating a variable reference
  * does, which is to produce the value its name is bound to in the
  * environment. One of the internal objects that `Translator` makes from a
  * parsed expression.
  */
-export class VariableExec {
+export class VarRefExec {
   /** @type {string} The name. */
   #name;
 
@@ -25,7 +25,7 @@ export class VariableExec {
   /**
    * Constructs an instance.
    *
-   * @param {Variable} variable The variable reference.
+   * @param {VarRef} variable The variable reference.
    */
   constructor(variable) {
     this.#name = variable.name;
@@ -46,7 +46,7 @@ export class VariableExec {
     if (result === null) {
       throw FabrivalRuntimeError.withSpan(
         FabrivalRuntimeError.unboundVariable(
-          Variable.referenceTextOf(this.#name)),
+          VarRef.referenceTextOf(this.#name)),
         this.#span);
     }
 

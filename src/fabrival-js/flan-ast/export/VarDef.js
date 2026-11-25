@@ -12,13 +12,13 @@ import { AstPayload } from '#p/AstPayload';
  * a name to the value of an expression, for the statements after it. It holds
  * the name and the expression. The expression must produce a value; the
  * binding is for the statements which follow this one and not for this one.
- * Make one with {@link Declaration.of}.
+ * Make one with {@link VarDef.of}.
  *
  * As a value, it is the instance
- * `core.flan.ast.Declaration@1 { name, expression }` (see the manual's page on
+ * `core.flan.ast.VarDef@1 { name, expression }` (see the manual's page on
  * Flan AST types).
  */
-export class Declaration extends FabricInstance {
+export class VarDef extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -29,7 +29,7 @@ export class Declaration extends FabricInstance {
   #expression;
 
   /**
-   * Constructs an instance. Use {@link Declaration.of} rather than calling
+   * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
    *
    * @param {string} name The name.
@@ -46,7 +46,7 @@ export class Declaration extends FabricInstance {
 
     const theSpan = AstPayload.spanOf(span);
 
-    super(Declaration.TAG, AstPayload.payload([
+    super(VarDef.TAG, AstPayload.payload([
       ['expression', expression],
       ['name',       AstPayload.string(name)]
     ], theSpan));
@@ -65,9 +65,9 @@ export class Declaration extends FabricInstance {
     return this.#expression;
   }
 
-  /** @returns {'declaration'} The kind of node this is. */
+  /** @returns {'varDef'} The kind of node this is. */
   get kind() {
-    return 'declaration';
+    return 'varDef';
   }
 
   /** @returns {string} The name. */
@@ -88,7 +88,7 @@ export class Declaration extends FabricInstance {
   static KEYWORD = 'const';
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
-  static TAG = AstPayload.tag('Declaration');
+  static TAG = AstPayload.tag('VarDef');
 
   /**
    * Makes an instance.
@@ -96,10 +96,10 @@ export class Declaration extends FabricInstance {
    * @param {string} name The name.
    * @param {Expression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @returns {Declaration} The instance.
+   * @returns {VarDef} The instance.
    */
   static of(name, expression, span = null) {
-    return new Declaration(name, expression, span);
+    return new VarDef(name, expression, span);
   }
 
   static {

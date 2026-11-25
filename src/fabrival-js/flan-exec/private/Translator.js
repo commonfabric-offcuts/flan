@@ -2,18 +2,18 @@ import { FabrivalInternalError } from '@this/error';
 
 import { AccessExec } from '#p/AccessExec';
 import { ConstructionExec } from '#p/ConstructionExec';
-import { DeclarationExec } from '#p/DeclarationExec';
 import { ExpressionExec } from '#p/ExpressionExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { PartExec } from '#p/PartExec';
 import { ProgramExec } from '#p/ProgramExec';
 import { SpreadExec } from '#p/SpreadExec';
-import { VariableExec } from '#p/VariableExec';
+import { VarDefExec } from '#p/VarDefExec';
+import { VarRefExec } from '#p/VarRefExec';
 import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /** @typedef {import('@this/flan-ast').Access} Access */
 /** @typedef {import('@this/flan-ast').Construction} Construction */
-/** @typedef {import('@this/flan-ast').Declaration} Declaration */
+/** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Part} Part */
 /** @typedef {import('@this/flan-ast').Spread} Spread */
@@ -21,7 +21,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('@this/flan-ast').Expression} Expression */
 /** @typedef {import('@this/flan-ast').Program} Program */
-/** @typedef {import('@this/flan-ast').Variable} Variable */
+/** @typedef {import('@this/flan-ast').VarRef} VarRef */
 
 /**
  * The translation of a parsed program or expression (an AST, whose nodes are
@@ -169,9 +169,9 @@ export class Translator {
   /**
    * Translates an expression's `primary`.
    *
-   * @param {Variable|Literal|Construction|Expression|VoidWrangler} primary
+   * @param {VarRef|Literal|Construction|Expression|VoidWrangler} primary
    *   The `primary`.
-   * @returns {VariableExec|LiteralExec|ConstructionExec|ExpressionExec
+   * @returns {VarRefExec|LiteralExec|ConstructionExec|ExpressionExec
    *   |VoidWranglerExec} Its translation.
    */
   static #translatePrimary(primary) {
@@ -188,8 +188,8 @@ export class Translator {
         return new LiteralExec(primary.value);
       }
 
-      case 'variable': {
-        return new VariableExec(primary);
+      case 'varRef': {
+        return new VarRefExec(primary);
       }
 
       case 'voidWrangler': {
@@ -217,13 +217,13 @@ export class Translator {
   /**
    * Translates a statement of a program.
    *
-   * @param {Expression|Declaration} statement The statement.
-   * @returns {ExpressionExec|DeclarationExec} Its translation.
+   * @param {Expression|VarDef} statement The statement.
+   * @returns {ExpressionExec|VarDefExec} Its translation.
    */
   static #translateStatement(statement) {
     switch (statement.kind) {
-      case 'declaration': {
-        return new DeclarationExec(statement,
+      case 'varDef': {
+        return new VarDefExec(statement,
           Translator.translateExpression(statement.expression));
       }
 

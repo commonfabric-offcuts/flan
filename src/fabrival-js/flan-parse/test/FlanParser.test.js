@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Declaration, Expression, FreeVariables, Program
+  Expression, FreeVariables, Program, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
@@ -62,7 +62,7 @@ describe('FlanParser', () => {
 
       expect(program).toBeInstanceOf(Program);
       expect(program.statements).toHaveLength(3);
-      expect(program.statements[0]).toBeInstanceOf(Declaration);
+      expect(program.statements[0]).toBeInstanceOf(VarDef);
       expect(program.statements[1]).toBeInstanceOf(Expression);
       expect(program.statements[2]).toBeInstanceOf(Expression);
       expect(FreeVariables.of(program)).toStrictEqual(['x']);

@@ -2,7 +2,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
 /** @typedef {import('#x/Access').Access} Access */
 /** @typedef {import('#x/Construction').Construction} Construction */
-/** @typedef {import('#x/Declaration').Declaration} Declaration */
+/** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Part').Part} Part */
 /** @typedef {import('#x/Spread').Spread} Spread */
@@ -10,11 +10,11 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 /** @typedef {import('#x/Expression').Expression} Expression */
 /** @typedef {import('#x/Program').Program} Program */
-/** @typedef {import('#x/Variable').Variable} Variable */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
- * @typedef {Access|Construction|Declaration|Expression|Literal|Part|Program
- *   |Spread|Variable|VoidEntry|VoidWrangler} FlanNode
+ * @typedef {Access|Construction|VarDef|Expression|Literal|Part|Program
+ *   |Spread|VarRef|VoidEntry|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -36,7 +36,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
  */
 export class FreeVariables {
   /**
-   * @type {Map<string, Variable>} The first occurrence of each variable
+   * @type {Map<string, VarRef>} The first occurrence of each variable
    * gathered so far, by name, in order.
    */
   #variables = new Map();
@@ -77,7 +77,7 @@ export class FreeVariables {
         break;
       }
 
-      case 'declaration':
+      case 'varDef':
       case 'part':
       case 'spread': {
         this.#add(node.expression);
@@ -103,7 +103,7 @@ export class FreeVariables {
         break;
       }
 
-      case 'variable': {
+      case 'varRef': {
         if (!this.#variables.has(node.name)) {
           this.#variables.set(node.name, node);
         }
@@ -144,7 +144,7 @@ export class FreeVariables {
         }
       }
 
-      if (statement.kind === 'declaration') {
+      if (statement.kind === 'varDef') {
         declared.add(statement.name);
       }
     }
@@ -180,7 +180,7 @@ export class FreeVariables {
    * written if it has one.
    *
    * @param {FlanNode} node The node.
-   * @returns {ReadonlyArray<Variable>} The variable nodes, one per name, in
+   * @returns {ReadonlyArray<VarRef>} The variable nodes, one per name, in
    *   the order {@link #of} gives the names; frozen.
    */
   static occurrencesOf(node) {
@@ -195,7 +195,7 @@ export class FreeVariables {
    * Gathers the first occurrence of each variable a node refers to.
    *
    * @param {FlanNode} node The node.
-   * @returns {Map<string, Variable>} The variable nodes, by name, in order.
+   * @returns {Map<string, VarRef>} The variable nodes, by name, in order.
    */
   static #gather(node) {
     if (typeof node?.kind !== 'string') {

@@ -1,8 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Access, Construction, Declaration, Expression, Literal, Part, Spread,
-  Variable, VoidWrangler
+  Access, Construction, Expression, Literal, Part, Spread, VarDef, VarRef,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -13,7 +13,7 @@ import { NodeBox } from '#p/NodeBox';
 /** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
 
 /**
- * @typedef {{ primary: Variable|Literal|Construction|Expression|VoidWrangler,
+ * @typedef {{ primary: VarRef|Literal|Construction|Expression|VoidWrangler,
  * accesses: Array<Access>, start: ?number, end: number }} ParsedExpression
  * What {@link LanguageParser#parseExpression} parses: what `Expression`'s
  * constructor takes, and the positions (as the stream counts them) where the
@@ -55,7 +55,7 @@ export class LanguageParser extends LanguageValueParser {
    * begins with that word, and otherwise an expression, through the `;`,
    * line break, or end of text that ends it, which is left unconsumed.
    *
-   * @returns {Expression|Declaration} The statement.
+   * @returns {Expression|VarDef} The statement.
    */
   parseStatement() {
     this._prot_endAtLineBreaks();
@@ -65,7 +65,7 @@ export class LanguageParser extends LanguageValueParser {
     // costs an expression nothing.
     const first = this._prot_next();
 
-    if ((first.kind === 'word') && (first.text === Declaration.KEYWORD)) {
+    if ((first.kind === 'word') && (first.text === VarDef.KEYWORD)) {
       return this.#parseDeclaration(first);
     }
 
@@ -107,7 +107,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [commaEnds] Whether a `,` ends the expression too, as
    *   it does among the entries of a compound literal and among a method
    *   call's or a call's arguments.
-   * @param {?(Variable|Literal|Construction|Expression)}
+   * @param {?(VarRef|Literal|Construction|Expression)}
    *   [givenPrimary] The `primary` of the expression (of its first
    *   operand), if it has been read already, in which case what follows it
    *   is read from the next token.
@@ -199,7 +199,7 @@ export class LanguageParser extends LanguageValueParser {
    * We keep the expression's source text for errors.
    *
    * @param {Token} keyword The `const`.
-   * @returns {Declaration} The declaration.
+   * @returns {VarDef} The declaration.
    */
   #parseDeclaration(keyword) {
     this._prot_endAtLineBreaks();
@@ -208,7 +208,7 @@ export class LanguageParser extends LanguageValueParser {
     let   name      = nameToken.text;
 
     if (nameToken.isPunctuation('#')
-        && this._prot_wordFormAhead(Variable.FORM_WORD)) {
+        && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
       // The name as `#ident("<name>")`, which may be any name.
       name = this.#parseVariableFormRest(nameToken).name;
     } else if (nameToken.kind !== 'word') {
@@ -221,7 +221,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this.#declared.has(name)) {
       throw FabrivalSyntaxError.redeclaration(
-        Variable.referenceTextOf(name), nameToken.location);
+        VarRef.referenceTextOf(name), nameToken.location);
     }
 
     this._prot_endAtLineBreaks();
@@ -238,7 +238,7 @@ export class LanguageParser extends LanguageValueParser {
     // it only now.
     this.#declared.add(name);
 
-    return Declaration.of(name, this.expressionOf(parsed),
+    return VarDef.of(name, this.expressionOf(parsed),
       this.#spanOf(keyword.position));
   }
 
@@ -255,7 +255,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @param {?(Variable|Literal|Construction|Expression)}
+   * @param {?(VarRef|Literal|Construction|Expression)}
    *   givenPrimary The `primary`, if it has been read already.
    * @param {?number} givenStart The position of the given `primary`'s first
    *   token, if there is one.
@@ -459,7 +459,7 @@ export class LanguageParser extends LanguageValueParser {
     const opStart      = opToken.position;
 
     return {
-      primary:  Variable.of(functionName,
+      primary:  VarRef.of(functionName,
         this.#spanOf(opStart, opStart + opToken.text.length)),
       accesses: [Access.call(args, this.#spanOf(opStart, second.end))],
       start:    first.start,
@@ -558,10 +558,10 @@ export class LanguageParser extends LanguageValueParser {
    * the parentheses is not an expression.
    *
    * @param {Token} hash The `#`.
-   * @returns {Variable} The reference.
+   * @returns {VarRef} The reference.
    */
   #parseVariableFormRest(hash) {
-    this._prot_stream.advance(Variable.FORM_WORD.length);
+    this._prot_stream.advance(VarRef.FORM_WORD.length);
     this._prot_expectPunctuation('(');
 
     const nameToken = this._prot_next();
@@ -572,7 +572,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation(')');
 
-    return Variable.of(nameToken.value, this.#spanOf(hash.position));
+    return VarRef.of(nameToken.value, this.#spanOf(hash.position));
   }
 
   /**
@@ -587,7 +587,7 @@ export class LanguageParser extends LanguageValueParser {
    *   prefix operator's operand.
    * @param {boolean} commaEnds Whether a `,` ends the expression too, for a
    *   prefix operator's operand.
-   * @returns {Variable|Literal|Construction|Expression} The
+   * @returns {VarRef|Literal|Construction|Expression} The
    *   `primary`.
    */
   #primaryFrom(token, closer, inList, commaEnds) {
@@ -604,7 +604,7 @@ export class LanguageParser extends LanguageValueParser {
         if (prefix !== null) {
           throw FabrivalSyntaxError.formatPrefixInExpression(
             prefix, token.location);
-        } else if (token.text === Declaration.KEYWORD) {
+        } else if (token.text === VarDef.KEYWORD) {
           throw FabrivalSyntaxError.constNotStatement(token.location);
         } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)) {
           break;
@@ -612,7 +612,7 @@ export class LanguageParser extends LanguageValueParser {
           throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
         }
 
-        return Variable.of(token.text, this.#spanOf(token.position));
+        return VarRef.of(token.text, this.#spanOf(token.position));
       }
 
       case 'punctuation': {
@@ -622,7 +622,7 @@ export class LanguageParser extends LanguageValueParser {
           this._prot_expectPunctuation(')');
           return inner;
         } else if (token.isPunctuation('#')
-            && this._prot_wordFormAhead(Variable.FORM_WORD)) {
+            && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
           return this.#parseVariableFormRest(token);
         } else if (LanguageParser.#PREFIX_OPERATORS.has(token.text)) {
           return this.#parsePrefixRest(token, inList, closer, commaEnds);
@@ -921,7 +921,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff it is reserved.
    */
   static #isReservedWord(word) {
-    return (word === Declaration.KEYWORD)
+    return (word === VarDef.KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
-import { FreeVariables, Variable } from '@this/flan-ast';
+import { FreeVariables, VarRef } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
@@ -93,9 +93,9 @@ describe('the comparison operators', () => {
     const sugared = FlanParser.parseExpression('x.type :==: [1][0]');
     const written = FlanParser.parseExpression('#ident("op :==:")(x.type, [1][0])');
 
-    expect(sugared.primary).toBeInstanceOf(Variable);
-    expect(/** @type {Variable} */ (sugared.primary).name).toBe('op :==:');
-    expect(/** @type {Variable} */ (written.primary).name).toBe('op :==:');
+    expect(sugared.primary).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (sugared.primary).name).toBe('op :==:');
+    expect(/** @type {VarRef} */ (written.primary).name).toBe('op :==:');
     expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
     expect(FreeVariables.of(sugared)).toStrictEqual(['op :==:', 'x']);
     expect(FreeVariables.of(FlanParser.parseExpression('1 :!=: 2')))
@@ -274,8 +274,8 @@ describe('the ordering operators', () => {
       const sugared = FlanParser.parseExpression(`x.type ${operator} [1][0]`);
       const written = FlanParser.parseExpression(`#ident("${name}")(x.type, [1][0])`);
 
-      expect(sugared.primary).toBeInstanceOf(Variable);
-      expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
+      expect(sugared.primary).toBeInstanceOf(VarRef);
+      expect(/** @type {VarRef} */ (sugared.primary).name).toBe(name);
       expect(FreeVariables.of(sugared))
         .toStrictEqual(FreeVariables.of(written));
       expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
@@ -393,8 +393,8 @@ describe('the intra-type equality operators', () => {
     const sugared = FlanParser.parseExpression(`x.type ${operator} [@int][0]`);
     const written = FlanParser.parseExpression(`#ident("${name}")(x.type, [@int][0])`);
 
-    expect(sugared.primary).toBeInstanceOf(Variable);
-    expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
+    expect(sugared.primary).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (sugared.primary).name).toBe(name);
     expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
     expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
 
@@ -563,8 +563,8 @@ describe('the intra-type ordering operators', () => {
       const written =
         FlanParser.parseExpression(`#ident("${name}")(x.sequence, [7][0])`);
 
-      expect(sugared.primary).toBeInstanceOf(Variable);
-      expect(/** @type {Variable} */ (sugared.primary).name).toBe(name);
+      expect(sugared.primary).toBeInstanceOf(VarRef);
+      expect(/** @type {VarRef} */ (sugared.primary).name).toBe(name);
       expect(FreeVariables.of(sugared))
         .toStrictEqual(FreeVariables.of(written));
       expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);

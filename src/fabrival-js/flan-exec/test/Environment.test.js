@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Variable } from '@this/flan-ast';
+import { VarRef } from '@this/flan-ast';
 import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
@@ -135,7 +135,7 @@ describe('Environment', () => {
       prepare(text)
         .evaluate(Environment.EMPTY);
 
-    expect(Variable.referenceTextOf(name)).toBe(text);
+    expect(VarRef.referenceTextOf(name)).toBe(text);
     expect(evaluate).toThrow(FabrivalRuntimeError);
     expect(evaluate).toThrow(`Unbound variable: \`${text}\`.`);
   });
@@ -152,7 +152,7 @@ describe('Environment', () => {
         .toThrow(FabrivalArgumentError);
     }
     for (const name of /** @type {Array<*>} */ ([7, null, undefined, ['a']])) {
-      expect(() => Variable.referenceTextOf(name))
+      expect(() => VarRef.referenceTextOf(name))
         .toThrow(FabrivalArgumentError);
     }
     // @ts-expect-error: a bigint for a value, on purpose

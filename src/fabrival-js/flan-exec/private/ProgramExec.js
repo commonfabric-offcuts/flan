@@ -1,6 +1,6 @@
 import { FabrivalRuntimeError } from '@this/error';
 
-import { DeclarationExec } from '#p/DeclarationExec';
+import { VarDefExec } from '#p/VarDefExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
@@ -19,7 +19,7 @@ import { DeclarationExec } from '#p/DeclarationExec';
  */
 export class ProgramExec {
   /**
-   * @type {ReadonlyArray<ExpressionExec|DeclarationExec>} The statements,
+   * @type {ReadonlyArray<ExpressionExec|VarDefExec>} The statements,
    * translated, in order.
    */
   #statements;
@@ -30,7 +30,7 @@ export class ProgramExec {
   /**
    * Constructs an instance.
    *
-   * @param {Array<ExpressionExec|DeclarationExec>} statements The program's
+   * @param {Array<ExpressionExec|VarDefExec>} statements The program's
    *   statements, translated, in order.
    * @param {?FlanSpan} span The program's span, or `null` if it has none.
    */
@@ -63,7 +63,7 @@ export class ProgramExec {
       let result;
 
       try {
-        if (statement instanceof DeclarationExec) {
+        if (statement instanceof VarDefExec) {
           current = current.with(statement.name, statement.evaluate(current));
           continue;
         }

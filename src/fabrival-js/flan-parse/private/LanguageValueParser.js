@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import {
-  Construction, Literal, Part, Spread, Variable, VoidEntry
+  Construction, Literal, Part, Spread, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
@@ -281,7 +281,7 @@ export class LanguageValueParser extends BaseValueParser {
    *   value.
    */
   _impl_parseHashFormAt(token, position) {
-    return this._prot_wordFormAhead(Variable.FORM_WORD)
+    return this._prot_wordFormAhead(VarRef.FORM_WORD)
       ? this._impl_parseAtValuePosition(token, position)
       : null;
   }

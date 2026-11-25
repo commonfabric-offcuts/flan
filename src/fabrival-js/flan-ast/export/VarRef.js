@@ -4,7 +4,7 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { AstPayload } from '#p/AstPayload';
-import { Declaration } from '#x/Declaration';
+import { VarDef } from '#x/VarDef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -14,12 +14,12 @@ import { Declaration } from '#x/Declaration';
  * is any string. A program writes a reference as the name itself where the
  * name is an identifier which is not a reserved word, and as
  * `#ident("<name>")` for any name; the two mean the same. Make one with
- * {@link Variable.of}.
+ * {@link VarRef.of}.
  *
- * As a value, it is the instance `core.flan.ast.Variable@1 { name }` (see the
+ * As a value, it is the instance `core.flan.ast.VarRef@1 { name }` (see the
  * manual's page on Flan AST types).
  */
-export class Variable extends FabricInstance {
+export class VarRef extends FabricInstance {
   /** @type {string} The name. */
   #name;
 
@@ -27,7 +27,7 @@ export class Variable extends FabricInstance {
   #span;
 
   /**
-   * Constructs an instance. Use {@link Variable.of} rather than calling this
+   * Constructs an instance. Use {@link VarRef.of} rather than calling this
    * directly.
    *
    * @param {string} name The name.
@@ -40,7 +40,7 @@ export class Variable extends FabricInstance {
 
     const theSpan = AstPayload.spanOf(span);
 
-    super(Variable.TAG,
+    super(VarRef.TAG,
       AstPayload.payload([['name', AstPayload.string(name)]], theSpan));
 
     this.#name = name;
@@ -51,9 +51,9 @@ export class Variable extends FabricInstance {
   // Instance members
   //
 
-  /** @returns {'variable'} The kind of node this is. */
+  /** @returns {'varRef'} The kind of node this is. */
   get kind() {
-    return 'variable';
+    return 'varRef';
   }
 
   /** @returns {string} The name. */
@@ -77,17 +77,17 @@ export class Variable extends FabricInstance {
   static FORM_WORD = 'ident';
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
-  static TAG = AstPayload.tag('Variable');
+  static TAG = AstPayload.tag('VarRef');
 
   /**
    * Makes an instance.
    *
    * @param {string} name The name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @returns {Variable} The instance.
+   * @returns {VarRef} The instance.
    */
   static of(name, span = null) {
-    return new Variable(name, span);
+    return new VarRef(name, span);
   }
 
   /**
@@ -105,12 +105,12 @@ export class Variable extends FabricInstance {
     }
 
     const isBare = IdentifierUtil.isIdentifier(name)
-      && (name !== Declaration.KEYWORD)
+      && (name !== VarDef.KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     return isBare
       ? name
-      : `#${Variable.FORM_WORD}(${
+      : `#${VarRef.FORM_WORD}(${
         StringUtil.quoted(StringUtil.escapeContent(name))})`;
   }
 

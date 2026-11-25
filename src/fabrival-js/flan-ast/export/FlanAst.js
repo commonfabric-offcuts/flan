@@ -3,13 +3,13 @@ import { FabrivalInternalError } from '@this/error';
 import { AstPayload } from '#p/AstPayload';
 import { Access } from '#x/Access';
 import { Construction } from '#x/Construction';
-import { Declaration } from '#x/Declaration';
 import { Expression } from '#x/Expression';
 import { Literal } from '#x/Literal';
 import { Part } from '#x/Part';
 import { Program } from '#x/Program';
 import { Spread } from '#x/Spread';
-import { Variable } from '#x/Variable';
+import { VarDef } from '#x/VarDef';
+import { VarRef } from '#x/VarRef';
 import { VoidEntry } from '#x/VoidEntry';
 import { VoidWrangler } from '#x/VoidWrangler';
 
@@ -98,8 +98,8 @@ export class FlanAst {
         return Construction.of(node.type, parts);
       }
 
-      case 'declaration': {
-        return Declaration.of(node.name,
+      case 'varDef': {
+        return VarDef.of(node.name,
           /** @type {Expression} */ (strip(node.expression)));
       }
 
@@ -127,8 +127,8 @@ export class FlanAst {
           /** @type {Expression} */ (strip(node.expression)));
       }
 
-      case 'variable': {
-        return Variable.of(node.name);
+      case 'varRef': {
+        return VarRef.of(node.name);
       }
 
       case 'voidEntry': {

@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInstance, FabricRecord } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import {
-  FlanAst, Literal, Program, Variable, VoidEntry
+  FlanAst, Literal, Program, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -20,7 +20,7 @@ const T = 'core.flan.ast';
 
 describe('Flan AST nodes as values', () => {
   describe('each type is an instance with its tag and payload', () => {
-    const x  = `#${T}.Variable@1{name:"x"}`;
+    const x  = `#${T}.VarRef@1{name:"x"}`;
     const ex = `#${T}.Expression@1{accesses:[],primary:${x}}`;
 
     test.each([
@@ -67,7 +67,7 @@ describe('Flan AST nodes as values', () => {
         `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
         + `#${T}.Part@1{expression:${ex},position:@callArgument},`
         + `#${T}.Literal@1{value:1}],form:@call}],`
-        + `primary:#${T}.Variable@1{name:"op =="}}`]
+        + `primary:#${T}.VarRef@1{name:"op =="}}`]
     ])('%s', (name_unused, source, expected) => {
       const node = FlanParser.parseExpression(source);
 
@@ -79,10 +79,10 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseProgram('const a = 1; a');
 
       expect(fval1(program)).toBe(`#${T}.Program@1{statements:[`
-        + `#${T}.Declaration@1{expression:#${T}.Expression@1{accesses:[],`
+        + `#${T}.VarDef@1{expression:#${T}.Expression@1{accesses:[],`
         + `primary:#${T}.Literal@1{value:1}},name:"a"},`
         + `#${T}.Expression@1{accesses:[],`
-        + `primary:#${T}.Variable@1{name:"a"}}]}`);
+        + `primary:#${T}.VarRef@1{name:"a"}}]}`);
     });
   });
 
@@ -104,24 +104,24 @@ describe('Flan AST nodes as values', () => {
   });
 
   test('is equal to a plain instance with its tag and payload', () => {
-    const node  = Variable.of('x');
-    const plain = new FabricInstance(Variable.TAG, node.payload);
+    const node  = VarRef.of('x');
+    const plain = new FabricInstance(VarRef.TAG, node.payload);
 
-    expect(node.tag.string).toBe(`${T}.Variable@1`);
+    expect(node.tag.string).toBe(`${T}.VarRef@1`);
     expect(node.equals(plain)).toBe(true);
     expect(plain.equals(node)).toBe(true);
-    expect(node.equals(Variable.of('y'))).toBe(false);
-    expect(node.equals(Variable.of('x', { path: 'p', start: 0, length: 1 })))
+    expect(node.equals(VarRef.of('y'))).toBe(false);
+    expect(node.equals(VarRef.of('x', { path: 'p', start: 0, length: 1 })))
       .toBe(false);
   });
 
   test('holds a literal\'s value as it is, a node included', () => {
-    const inner   = Variable.of('x');
+    const inner   = VarRef.of('x');
     const literal = Literal.of(inner);
 
     expect(literal.value).toBe(inner);
     expect(fval1(literal))
-      .toBe(`#${T}.Literal@1{value:#${T}.Variable@1{name:"x"}}`);
+      .toBe(`#${T}.Literal@1{value:#${T}.VarRef@1{name:"x"}}`);
 
     const back = /** @type {FabricInstance} */ (Fval1Parser.parseOne(
       Fval1Stringifier.stringify(literal)));
@@ -150,11 +150,11 @@ describe('Flan AST nodes as values', () => {
       { path: 'p', start: 0 },
       'p:0:1'
     ]) {
-      expect(() => Variable.of('x', /** @type {*} */ (span)))
+      expect(() => VarRef.of('x', /** @type {*} */ (span)))
         .toThrow(FabrivalArgumentError);
     }
 
-    const span = Variable.of('x', { path: 'p', start: 2, length: 1 }).span;
+    const span = VarRef.of('x', { path: 'p', start: 2, length: 1 }).span;
 
     expect(span).toStrictEqual({ path: 'p', start: 2, length: 1 });
     expect(Object.isFrozen(span)).toBe(true);
@@ -202,38 +202,38 @@ describe('Flan AST nodes as values', () => {
     test.each([
       ['it.f(1, (it), ...it[2])', [
         'program: it.f(1, (it), ...it[2])',
-        'expression: it.f(1, (it), ...it[2])', 'variable: it',
+        'expression: it.f(1, (it), ...it[2])', 'varRef: it',
         'access: .f(1, (it), ...it[2])', 'literal: 1', 'part: (it)',
-        'expression: it', 'variable: it', 'spread: ...it[2]',
-        'expression: it[2]', 'variable: it', 'access: [2]', 'literal: 2'
+        'expression: it', 'varRef: it', 'spread: ...it[2]',
+        'expression: it[2]', 'varRef: it', 'access: [2]', 'literal: 2'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
         'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
           + 'x.length',
-        'declaration: const x = [1, (it), void * 2, { a: void, b: it.c }]',
+        'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
         'expression: [1, (it), void * 2, { a: void, b: it.c }]',
         'construction: [1, (it), void * 2, { a: void, b: it.c }]',
-        'literal', 'part: (it)', 'expression: it', 'variable: it',
+        'literal', 'part: (it)', 'expression: it', 'varRef: it',
         'construction', 'voidEntry', 'part: it.c', 'expression: it.c',
-        'variable: it', 'access: .c', 'expression: x.length', 'variable: x',
+        'varRef: it', 'access: .c', 'expression: x.length', 'varRef: x',
         'access: .length'
       ]],
       ['it[0] ?? 5 ?? it.q', [
         'program: it[0] ?? 5 ?? it.q', 'expression: it[0] ?? 5 ?? it.q',
         'voidWrangler: it[0] ?? 5 ?? it.q', 'expression: it[0]',
-        'variable: it', 'access: [0]', 'literal: 0', 'expression: 5',
-        'literal: 5', 'expression: it.q', 'variable: it', 'access: .q'
+        'varRef: it', 'access: [0]', 'literal: 0', 'expression: 5',
+        'literal: 5', 'expression: it.q', 'varRef: it', 'access: .q'
       ]],
       ['!it; 1 ==  it', [
         'program: !it; 1 ==  it', 'expression: !it', 'expression: !it',
-        'variable: it', 'access: !it', 'expression: 1 ==  it', 'variable: ==',
+        'varRef: it', 'access: !it', 'expression: 1 ==  it', 'varRef: ==',
         'access: ==  it', 'literal: 1', 'part: it', 'expression: it',
-        'variable: it'
+        'varRef: it'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
         'program: it.f(\n  1,\n  it.g\n)', 'expression: it.f(\n  1,\n  it.g\n)',
-        'variable: it', 'access: .f(\n  1,\n  it.g\n)', 'literal: 1',
-        'part: it.g', 'expression: it.g', 'variable: it', 'access: .g'
+        'varRef: it', 'access: .f(\n  1,\n  it.g\n)', 'literal: 1',
+        'part: it.g', 'expression: it.g', 'varRef: it', 'access: .g'
       ]]
     ])('give each node of `%s` the text it is parsed from', (source, expected) => {
       const program = FlanParser.parseProgram(source, 'the/path');

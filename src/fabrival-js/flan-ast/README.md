@@ -5,8 +5,8 @@ Flan's parsed form: the AST. A parsed program or expression is a tree of
 nodes which are data and do nothing, each with a `kind` naming what it is and
 a static factory, `of()` (or, for an `Access`, one per form). `Program` is a
 parsed statement list, each statement an `Expression` or a `const`
-declaration (a `Declaration`, with a `name` and the `expression` whose value
-the name is bound to). An expression's `primary` is a `Variable` (a name the
+declaration (a `VarDef`, with a `name` and the `expression` whose value
+the name is bound to). An expression's `primary` is a `VarRef` (a name the
 environment must bind, written as an identifier or as `#ident("<name>")`;
 its static `referenceTextOf()` gives that written form), a `Literal` (a
 value in Flan, which is FVAL1's plus the broad tag forms FVAL1 cannot carry,

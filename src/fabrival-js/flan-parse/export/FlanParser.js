@@ -2,7 +2,7 @@ import { Program } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
-/** @typedef {import('@this/flan-ast').Declaration} Declaration */
+/** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Expression} Expression */
 /** @typedef {import('#p/SourceText').FlanSpan} FlanSpan */
 
@@ -72,7 +72,7 @@ export class FlanParser {
    * Gets the span from the start of the first of some nodes through the end
    * of the last, or `null` if either has none.
    *
-   * @param {Array<Expression|Declaration>} nodes The nodes, at least one.
+   * @param {Array<Expression|VarDef>} nodes The nodes, at least one.
    * @returns {?FlanSpan} The span, or `null` for none.
    */
   static #spanCovering(nodes) {

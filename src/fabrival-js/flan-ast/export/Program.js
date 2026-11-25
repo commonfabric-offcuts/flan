@@ -5,7 +5,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/Declaration').Declaration} Declaration */
+/** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
@@ -32,7 +32,7 @@ export class Program extends FabricInstance {
   #span;
 
   /**
-   * @type {ReadonlyArray<Expression|Declaration>} The statements, in order.
+   * @type {ReadonlyArray<Expression|VarDef>} The statements, in order.
    */
   #statements;
 
@@ -40,20 +40,20 @@ export class Program extends FabricInstance {
    * Constructs an instance. Use {@link Program.of} (or
    * `FlanParser.parseProgram()`) rather than calling this directly.
    *
-   * @param {Array<Expression|Declaration>} statements The statements, in
+   * @param {Array<Expression|VarDef>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
   constructor(statements, span = null) {
     if (!Array.isArray(statements) || (statements.length === 0)) {
       throw FabrivalArgumentError.mustBe(
-        'statements', 'non-empty Array<Expression|Declaration>');
+        'statements', 'non-empty Array<Expression|VarDef>');
     }
 
     const declared = new Set();
 
     for (const statement of statements) {
-      if (statement?.kind === 'declaration') {
+      if (statement?.kind === 'varDef') {
         if (declared.has(statement.name)) {
           throw FabrivalArgumentError.mustBe(
             'statements', 'without two declarations of one name');
@@ -61,7 +61,7 @@ export class Program extends FabricInstance {
         declared.add(statement.name);
       } else if (statement?.kind !== 'expression') {
         throw FabrivalArgumentError.mustBe(
-          'statements', 'non-empty Array<Expression|Declaration>');
+          'statements', 'non-empty Array<Expression|VarDef>');
       }
     }
 
@@ -90,7 +90,7 @@ export class Program extends FabricInstance {
   }
 
   /**
-   * @returns {ReadonlyArray<Expression|Declaration>} The statements, in
+   * @returns {ReadonlyArray<Expression|VarDef>} The statements, in
    * order.
    */
   get statements() {
@@ -107,7 +107,7 @@ export class Program extends FabricInstance {
   /**
    * Makes an instance.
    *
-   * @param {Array<Expression|Declaration>} statements The statements, in
+   * @param {Array<Expression|VarDef>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Program} The instance.

@@ -9,7 +9,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Construction').Construction} Construction */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
-/** @typedef {import('#x/Variable').Variable} Variable */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
  * A parsed expression, per the manual's Flan page: a variable (an identifier
@@ -47,7 +47,7 @@ export class Expression extends FabricInstance {
   #span;
 
   /**
-   * @type {Variable|Literal|Construction|Expression|VoidWrangler} The
+   * @type {VarRef|Literal|Construction|Expression|VoidWrangler} The
    * `primary`: a variable, a literal, a construction, or a parenthesized
    * expression; or the `void` wrangler which this expression is.
    */
@@ -60,7 +60,7 @@ export class Expression extends FabricInstance {
    * Constructs an instance. Use {@link Expression.of} (or
    * `FlanParser.parseExpression()`) rather than calling this directly.
    *
-   * @param {Variable|Literal|Construction|Expression|VoidWrangler} primary
+   * @param {VarRef|Literal|Construction|Expression|VoidWrangler} primary
    *   The `primary`: a variable, a literal, a construction, or a
    *   parenthesized expression; or the `void` wrangler which the expression
    *   is.
@@ -71,7 +71,7 @@ export class Expression extends FabricInstance {
   constructor(primary, accesses, span = null) {
     if (!Expression.#PRIMARY_KINDS.includes(primary?.kind)) {
       throw FabrivalArgumentError.mustBe('primary',
-        'Variable, Literal, Construction, Expression, or VoidWrangler');
+        'VarRef, Literal, Construction, Expression, or VoidWrangler');
     } else if (!accesses.every((access) => access?.kind === 'access')) {
       throw FabrivalArgumentError.mustBe('accesses', 'Array<Access>');
     } else if ((primary.kind === 'voidWrangler') && (accesses.length !== 0)) {
@@ -118,7 +118,7 @@ export class Expression extends FabricInstance {
   }
 
   /**
-   * @returns {Variable|Literal|Construction|Expression|VoidWrangler} The
+   * @returns {VarRef|Literal|Construction|Expression|VoidWrangler} The
    * `primary`: a variable, a literal, a construction, or a parenthesized
    * expression; or the `void` wrangler which this expression is.
    */
@@ -140,12 +140,12 @@ export class Expression extends FabricInstance {
 
   /** @type {ReadonlyArray<string>} The kinds of node a `primary` may be. */
   static #PRIMARY_KINDS = Object.freeze(
-    ['variable', 'literal', 'construction', 'expression', 'voidWrangler']);
+    ['varRef', 'literal', 'construction', 'expression', 'voidWrangler']);
 
   /**
    * Makes an instance.
    *
-   * @param {Variable|Literal|Construction|Expression|VoidWrangler} primary
+   * @param {VarRef|Literal|Construction|Expression|VoidWrangler} primary
    *   The `primary`.
    * @param {Array<Access>} accesses What follows it, in order.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.

@@ -6,7 +6,7 @@ import { FabrivalRuntimeError } from '@this/error';
  * @typedef {import('#p/ConstructionExec').ConstructionExec} ConstructionExec
  */
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
-/** @typedef {import('#p/VariableExec').VariableExec} VariableExec */
+/** @typedef {import('#p/VarRefExec').VarRefExec} VarRefExec */
 /**
  * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
  */
@@ -17,7 +17,7 @@ import { FabrivalRuntimeError } from '@this/error';
  */
 
 /**
- * @typedef {VariableExec|LiteralExec|ConstructionExec|ExpressionExec
+ * @typedef {VarRefExec|LiteralExec|ConstructionExec|ExpressionExec
  *   |VoidWranglerExec} PrimaryExec
  * An expression's `primary`, translated.
  */

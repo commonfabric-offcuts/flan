@@ -1,5 +1,5 @@
 import {
-  FabricGlobals, FreeVariables, ValuePrinter, Variable, Vat
+  FabricGlobals, FreeVariables, ValuePrinter, VarRef, Vat
 } from '@this/fabrival';
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
@@ -120,7 +120,7 @@ export class RunEnvironment {
           ? ' (there is no input with `--no-read`)'
           : '';
         const message = 'Unbound variable: '
-          + `\`${Variable.referenceTextOf(name)}\`${hint}.`;
+          + `\`${VarRef.referenceTextOf(name)}\`${hint}.`;
 
         return { message, span: variable.span };
       }

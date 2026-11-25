@@ -3,14 +3,14 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Declaration, Expression, FreeVariables, Program
+  Expression, FreeVariables, Program, VarDef
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
-import { DeclarationExec } from '#p/DeclarationExec';
 import { Translator } from '#p/Translator';
+import { VarDefExec } from '#p/VarDefExec';
 
 /**
  * Parses the text of a statement list, from a source named `test`, and
@@ -28,12 +28,12 @@ const prepareProgram = (text) => withSpanText(text,
  * Evaluates a declaration, as its program does, for the value its name is to
  * be bound to.
  *
- * @param {Declaration} declaration The declaration.
+ * @param {VarDef} declaration The declaration.
  * @param {Environment} env The environment.
  * @returns {*} The value.
  */
 const evaluateDeclaration = (declaration, env) =>
-  new DeclarationExec(declaration,
+  new VarDefExec(declaration,
     Translator.translateExpression(declaration.expression)).evaluate(env);
 
 /**
@@ -57,14 +57,14 @@ const run = (text) => [...prepareProgram(text).results(env())].map(
 describe('Program', () => {
   test('checks its arguments', () => {
     const one  = FlanParser.parseExpression('1');
-    const decl = new Declaration('a', one);
+    const decl = new VarDef('a', one);
     const bad  = (/** @type {*} */ thing) => thing;
 
     expect(() => new Program([])).toThrow(FabrivalArgumentError);
     expect(() => new Program(bad('1'))).toThrow(FabrivalArgumentError);
     expect(() => new Program([bad(new FabricInt(1n))]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Program([decl, new Declaration('a', one)]))
+    expect(() => new Program([decl, new VarDef('a', one)]))
       .toThrow(FabrivalArgumentError);
 
     const program = new Program([decl, one]);
@@ -81,12 +81,12 @@ describe('Program', () => {
       FlanParser.parseProgram('const a = x.type; a; const b = 2\nb', 'p');
 
     expect(statements).toHaveLength(4);
-    expect(statements[0]).toBeInstanceOf(Declaration);
+    expect(statements[0]).toBeInstanceOf(VarDef);
     expect(statements[1]).toBeInstanceOf(Expression);
-    expect(statements[2]).toBeInstanceOf(Declaration);
+    expect(statements[2]).toBeInstanceOf(VarDef);
     expect(statements[3]).toBeInstanceOf(Expression);
 
-    const first = /** @type {Declaration} */ (statements[0]);
+    const first = /** @type {VarDef} */ (statements[0]);
 
     expect(first.name).toBe('a');
     expect(first.expression.span)
@@ -264,34 +264,34 @@ describe('FlanParser.parseExpression() and a declaration', () => {
   });
 });
 
-describe('Declaration', () => {
+describe('VarDef', () => {
   test('checks its arguments', () => {
     const one = FlanParser.parseExpression('1');
     const bad = (/** @type {*} */ thing) => thing;
 
-    expect(new Declaration('1a', one).name).toBe('1a');
-    expect(new Declaration('', one).name).toBe('');
-    expect(() => new Declaration(bad(1), one))
+    expect(new VarDef('1a', one).name).toBe('1a');
+    expect(new VarDef('', one).name).toBe('');
+    expect(() => new VarDef(bad(1), one))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Declaration('a', one, bad('p:0')))
+    expect(() => new VarDef('a', one, bad('p:0')))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Declaration('a', bad(new FabricInt(1n))))
+    expect(() => new VarDef('a', bad(new FabricInt(1n))))
       .toThrow(FabrivalArgumentError);
 
-    const declaration = new Declaration('a_1', one);
+    const declaration = new VarDef('a_1', one);
 
     expect(declaration.name).toBe('a_1');
     expect(declaration.span).toBe(null);
     expect(declaration.expression).toBe(one);
     expect(Object.isFrozen(declaration)).toBe(true);
-    expect(Declaration.KEYWORD).toBe('const');
-    expect(new Declaration('a', one, { path: 'p', start: 0, length: 9 }).span)
+    expect(VarDef.KEYWORD).toBe('const');
+    expect(new VarDef('a', one, { path: 'p', start: 0, length: 9 }).span)
       .toStrictEqual({ path: 'p', start: 0, length: 9 });
   });
 
   test('evaluates its expression, and binds nothing itself', () => {
     const declaration =
-      new Declaration('a', FlanParser.parseExpression('x.type', 'p'));
+      new VarDef('a', FlanParser.parseExpression('x.type', 'p'));
     const environment = env();
 
     expect(/** @type {*} */ (evaluateDeclaration(declaration, environment))

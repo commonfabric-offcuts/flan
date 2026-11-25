@@ -38,7 +38,7 @@ the node is. It is a `record` of three fields:
 The text a span covers is the node's own, from its first token through its
 last, with no whitespace before or after it. For a [part](#part) written in
 parentheses, it starts at the `(`; for a [spread](#spread), at the `...`; and
-for a [declaration](#declaration), at the word `const`. The nodes an operator
+for a [declaration](#vardef), at the word `const`. The nodes an operator
 parses to (see [below](#from-text-to-nodes)) have spans in the operator's
 text: for a comparison operator's access, the operator and its right
 operand, and for the variable naming its function, the operator; for a
@@ -68,12 +68,12 @@ plain `string` or `symbol` are noted where they occur.
 
 `core.flan.ast.Program@1`: a [statement list](./README.md#statement-lists).
 
-* `statements`: an `array` of `Expression` and `Declaration` nodes, in order,
-  at least one; no two `Declaration`s of one name.
+* `statements`: an `array` of `Expression` and `VarDef` nodes, in order,
+  at least one; no two `VarDef`s of one name.
 
-### Declaration
+### VarDef
 
-`core.flan.ast.Declaration@1`: a
+`core.flan.ast.VarDef@1`: a
 [`const` declaration](./README.md#const-declarations).
 
 * `name`: a `string`, the name declared, which may be any string.
@@ -85,7 +85,7 @@ plain `string` or `symbol` are noted where they occur.
 `core.flan.ast.Expression@1`: an [expression](./README.md#expressions) with no
 binary operator of its own, or the operand of a prefix operator.
 
-* `primary`: what the expression starts with: a `Variable`, a `Literal`, a
+* `primary`: what the expression starts with: a `VarRef`, a `Literal`, a
   `Construction`, an `Expression` (one in parentheses, or a prefix operator
   and its operand), or a `VoidWrangler`.
 * `accesses`: an `array` of `Access` nodes, in order: what is applied to the
@@ -105,9 +105,9 @@ binary operator of its own, or the operand of a prefix operator.
   For `@bracket`, it has exactly one element, the key, which is not a
   `Spread`.
 
-### Variable
+### VarRef
 
-`core.flan.ast.Variable@1`: a variable reference.
+`core.flan.ast.VarRef@1`: a variable reference.
 
 * `name`: a `string`, the name referred to, which may be any string.
 
@@ -182,13 +182,13 @@ with `??` between each and the next.
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
 * A statement list is a `Program`, each statement in it an `Expression` or a
-  `Declaration`. An expression parsed by itself, not as a statement, is an
+  `VarDef`. An expression parsed by itself, not as a statement, is an
   `Expression`.
 * An expression is an `Expression`. With a binary operator in it, its
   `primary` is what the operators make (below), and its `accesses` are empty
   for a `??`.
 * A variable reference, written as a name or as `#ident("<name>")`, is a
-  `Variable`.
+  `VarRef`.
 * A literal with no expression, spread, or `void` entry anywhere in it is a
   `Literal` holding its value, even if it is a compound literal. One with any
   of them is a `Construction`.
@@ -201,7 +201,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * `a ?? b ?? c` is a `VoidWrangler` of the operands' `Expression`s, as the
   `primary` of an `Expression` with no accesses.
 * A [comparison operator](./README.md#comparison-operators), `a == b` for
-  instance, is the `Variable` naming its function (`op ==`), as the
+  instance, is the `VarRef` naming its function (`op ==`), as the
   `primary`, and one `Access` of form `@call`, whose two arguments are the
   operands, each as an argument written by itself would be (at position
   `@callArgument`).
@@ -219,12 +219,12 @@ FVAL1, with the spans left out):
 ```
 #core.flan.ast.Program@1 {
   statements: [
-    #core.flan.ast.Declaration@1 {
+    #core.flan.ast.VarDef@1 {
       expression: #core.flan.ast.Expression@1 {
         accesses: [
           #core.flan.ast.Access@1 { form: @getter, name: "length" }
         ],
-        primary: #core.flan.ast.Variable@1 { name: "it" }
+        primary: #core.flan.ast.VarRef@1 { name: "it" }
       },
       name: "n"
     },
@@ -235,14 +235,14 @@ FVAL1, with the spans left out):
           #core.flan.ast.Part@1 {
             expression: #core.flan.ast.Expression@1 {
               accesses: [],
-              primary: #core.flan.ast.Variable@1 { name: "n" }
+              primary: #core.flan.ast.VarRef@1 { name: "n" }
             },
             position: @element
           },
           #core.flan.ast.Part@1 {
             expression: #core.flan.ast.Expression@1 {
               accesses: [],
-              primary: #core.flan.ast.Variable@1 { name: "n" }
+              primary: #core.flan.ast.VarRef@1 { name: "n" }
             },
             position: @element
           }
