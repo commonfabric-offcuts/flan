@@ -36,16 +36,14 @@ $ fvi --no-read --read-format=string:null-terminated --write-format=compact '"x"
 $ fvi --no-read it
 --
 stderr:
-fvi: Unbound variable: `it` (there is no input with `--no-read`).
-Try `fvi --help`.
+program:1:1: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
 $ fvi --no-read '[1].length; it.type'
 --
 stderr:
-fvi: Unbound variable: `it` (there is no input with `--no-read`).
-Try `fvi --help`.
+program:1:13: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 

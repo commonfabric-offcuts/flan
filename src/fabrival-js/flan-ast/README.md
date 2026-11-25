@@ -20,7 +20,8 @@ and the next. An argument that is anything but a literal is a `Part` of the
 `Access`, as an expression in a construction is. `FreeVariables.of()` lists
 the names a program or expression refers to, which the environment it is
 evaluated in must bind: for a program, those a statement refers to with no
-declaration before it, scoping being lexical.
+declaration before it, scoping being lexical. `FreeVariables.occurrencesOf()`
+gives the first variable node of each, with its span.
 
 Each node is also a value of the data model: a `FabricInstance` tagged
 `core.flan.ast.<ClassName>@1` (each class's `TAG`) whose payload is a record

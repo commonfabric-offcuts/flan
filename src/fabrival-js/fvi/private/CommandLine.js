@@ -407,9 +407,10 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Reports an error which has a position to cite (a syntax error in the
-   * program, or in an argument's value) as `usageError()` reports one in the
-   * command line, with the same status, but without `fvi:` before it: the
-   * message begins with its location instead.
+   * program or in an argument's value, or a variable the program does not
+   * bind) with the status `usageError()` gives one in the command line, but
+   * without `fvi:` before it, the message beginning with its location
+   * instead, and without the pointer to `--help`, which is no help with it.
    *
    * @param {object} io The I/O environment.
    * @param {string} message The message, its location first.
@@ -417,7 +418,7 @@ evaluated; 2 for a usage error.`;
    * @throws {Exit} Always, with status 2.
    */
   static locatedError(io, message) {
-    io.write(2, `${message}\nTry \`fvi --help\`.\n`);
+    io.write(2, `${message}\n`);
     throw new Exit(2);
   }
 
@@ -488,9 +489,14 @@ evaluated; 2 for a usage error.`;
         : InputReader.wholeTextOf(InputReader.readChunks(
           CommandLine.openOptionFile(io, 'tty', path), path));
 
-      return TtyOptions.fromValue(Fval1Parser.parseOne(text));
+      // A syntax error is located in the file, if there is one, as an
+      // input's is in its source; in the option's own text, by its line and
+      // column alone.
+      return TtyOptions.fromValue(Fval1Parser.parseOne(text, path));
     } catch (e) {
-      if (e instanceof FabrivalError) {
+      if (e instanceof FabrivalSyntaxError) {
+        return CommandLine.usageError(io, `--tty: ${e.message}`);
+      } else if (e instanceof FabrivalError) {
         const where = (path === null) ? '' : `${path}: `;
 
         return CommandLine.usageError(io, `--tty: ${where}${e.message}`);

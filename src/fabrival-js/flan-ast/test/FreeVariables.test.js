@@ -1,0 +1,70 @@
+import { FabrivalArgumentError } from '@this/error';
+import { FlanParser } from '@this/flan-parse';
+
+import { FreeVariables } from '#x/FreeVariables';
+
+describe('of()', () => {
+  test('gives each name once, in order of first appearance', () => {
+    const program = FlanParser.parseProgram('b; a.x(b, [c]); a', 'test');
+
+    expect(FreeVariables.of(program)).toStrictEqual(['b', 'a', 'c']);
+  });
+
+  test('leaves out a name declared before the statement that uses it', () => {
+    const program = FlanParser.parseProgram('const a = b; a; c', 'test');
+
+    expect(FreeVariables.of(program)).toStrictEqual(['b', 'c']);
+  });
+
+  test('gives a frozen empty list for a node with no variables', () => {
+    const result = FreeVariables.of(FlanParser.parseExpression('[1, 2]'));
+
+    expect(result).toStrictEqual([]);
+    expect(Object.isFrozen(result)).toBe(true);
+  });
+
+  test('rejects what is not a node', () => {
+    // @ts-expect-error: a string for a node, on purpose
+    expect(() => FreeVariables.of('x')).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('occurrencesOf()', () => {
+  test('gives the first occurrence of each, in the order `of()` gives names', () => {
+    const program = FlanParser.parseProgram('b; a.x(b, [c]); a', 'test');
+    const result  = FreeVariables.occurrencesOf(program);
+
+    expect(result.map((v) => v.name)).toStrictEqual(FreeVariables.of(program));
+    expect(result.map((v) => v.span?.start)).toStrictEqual([0, 3, 11]);
+    expect(Object.isFrozen(result)).toBe(true);
+  });
+
+  test('locates a name used before a later declaration at its first use', () => {
+    const program = FlanParser.parseProgram('const a = 1; b; const b = 2; b', 'test');
+    const [first] = FreeVariables.occurrencesOf(program);
+
+    expect(first.name).toBe('b');
+    expect(first.span?.start).toBe(13);
+  });
+
+  test('gives variables with no span when the parse had no path', () => {
+    const result = FreeVariables.occurrencesOf(FlanParser.parseExpression('x'));
+
+    expect(result.map((v) => v.name)).toStrictEqual(['x']);
+    expect(result[0].span).toBeNull();
+  });
+
+  test('gives a frozen empty list for a node with no variables', () => {
+    const result =
+      FreeVariables.occurrencesOf(FlanParser.parseExpression('[1, 2]'));
+
+    expect(result).toStrictEqual([]);
+    expect(Object.isFrozen(result)).toBe(true);
+  });
+
+  test('rejects what is not a node', () => {
+    // @ts-expect-error: `null` for a node, on purpose
+    expect(() => FreeVariables.occurrencesOf(null))
+      .toThrow(FabrivalArgumentError);
+  });
+});

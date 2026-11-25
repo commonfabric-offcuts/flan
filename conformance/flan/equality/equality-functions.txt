@@ -236,14 +236,12 @@ $ fvi --no-read '1 = 1'
 --
 stderr:
 program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
 $ fvi --no-read 'op :==:(1)'
 --
 stderr:
-fvi: Unbound variable: `op`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `op`.
 --
 exit 2

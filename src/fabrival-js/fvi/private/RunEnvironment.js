@@ -101,22 +101,28 @@ export class RunEnvironment {
    * @param {Program} program The program.
    * @param {Environment} globalEnv The standard global environment.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
-   * @returns {?string} The usage error message for the first variable which
-   *   is not bound, or `null` if every one is.
+   * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}
+   *   The error for the first variable which is not bound (its message, and
+   *   the span of where the variable is first written, or `null` if the
+   *   parser gave it none), or `null` if every one is bound.
    */
-  static unboundMessage(program, globalEnv, noRead) {
+  static unboundOf(program, globalEnv, noRead) {
     const bound = [
       ...globalEnv.names, 'globals',
       ...(noRead ? [] : [RunEnvironment.ITEM_VARIABLE])
     ];
 
-    for (const name of FreeVariables.of(program)) {
+    for (const variable of FreeVariables.occurrencesOf(program)) {
+      const name = variable.name;
+
       if (!bound.includes(name)) {
         const hint = (noRead && (name === RunEnvironment.ITEM_VARIABLE))
           ? ' (there is no input with `--no-read`)'
           : '';
-        return 'Unbound variable: '
+        const message = 'Unbound variable: '
           + `\`${Variable.referenceTextOf(name)}\`${hint}.`;
+
+        return { message, span: variable.span };
       }
     }
 

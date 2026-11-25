@@ -79,15 +79,13 @@ $ fvi --load-from=bad.flan < value.fval
 --
 stderr:
 bad.flan:3:1: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
 $ fvi --no-read --load-from=prog.flan
 --
 stderr:
-fvi: Unbound variable: `it` (there is no input with `--no-read`).
-Try `fvi --help`.
+prog.flan:2:1: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 

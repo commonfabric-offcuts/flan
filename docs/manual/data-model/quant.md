@@ -181,7 +181,6 @@ $ fvi --no-read --write-format=debug '#quant["abc def": -5]'
 
 $ fvi --no-read '#quant[si.meter@1: (1)]'
 program:1:20: Unexpected token `(`; expected a number.
-Try `fvi --help`.
 ```
 
 ## Methods

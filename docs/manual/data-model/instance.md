@@ -221,7 +221,6 @@ $ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@
 
 $ fvi --no-read '#widget(1)'
 program:1:2: The instance tag `widget` must be quoted: write `#"widget"`.
-Try `fvi --help`.
 ```
 
 ## Methods

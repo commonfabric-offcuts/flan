@@ -11,7 +11,6 @@ $ fvi 'it(' < null.fval
 --
 stderr:
 program:1:4: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -19,7 +18,6 @@ $ fvi 'it(1' < null.fval
 --
 stderr:
 program:1:5: Expected `,` or `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -27,7 +25,6 @@ $ fvi 'it(1,' < null.fval
 --
 stderr:
 program:1:6: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -35,7 +32,6 @@ $ fvi 'it(1,)' < null.fval
 --
 stderr:
 program:1:6: Unexpected token `)`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -43,7 +39,6 @@ $ fvi 'it(,)' < null.fval
 --
 stderr:
 program:1:4: Unexpected token `,`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -51,7 +46,6 @@ $ fvi 'it(1 2)' < null.fval
 --
 stderr:
 program:1:6: Unexpected token `2`; expected `,` or `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -59,7 +53,6 @@ $ fvi 'it(1; 2)' < null.fval
 --
 stderr:
 program:1:5: Unexpected token `;`; expected `,` or `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -67,7 +60,6 @@ $ fvi 'it(1]' < null.fval
 --
 stderr:
 program:1:5: Unexpected token `]`; expected `,` or `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -75,7 +67,6 @@ $ fvi 'it(...)' < null.fval
 --
 stderr:
 program:1:7: Unexpected token `)`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -83,7 +74,6 @@ $ fvi 'it(...it it)' < null.fval
 --
 stderr:
 program:1:10: Unexpected token `it`; expected `,` or `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -91,7 +81,6 @@ $ fvi 'it()it' < null.fval
 --
 stderr:
 program:1:5: Unexpected token `it`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -99,6 +88,5 @@ $ fvi 'it())' < null.fval
 --
 stderr:
 program:1:5: Unmatched `)`.
-Try `fvi --help`.
 --
 exit 2

@@ -13,7 +13,6 @@ $ fvi --no-read '1 :==: 2 :==: 3'
 --
 stderr:
 program:1:10: Cannot chain comparison operators.
-Try `fvi --help`.
 --
 exit 2
 
@@ -21,7 +20,6 @@ $ fvi --no-read '1 :==: 2 :!=: 3'
 --
 stderr:
 program:1:10: Cannot chain comparison operators.
-Try `fvi --help`.
 --
 exit 2
 
@@ -29,7 +27,6 @@ $ fvi --no-read '1 :!=: 2 :==: 3'
 --
 stderr:
 program:1:10: Cannot chain comparison operators.
-Try `fvi --help`.
 --
 exit 2
 
@@ -37,7 +34,6 @@ $ fvi --no-read '(1 :==: 2) :==: 3 :!=: 4'
 --
 stderr:
 program:1:19: Cannot chain comparison operators.
-Try `fvi --help`.
 --
 exit 2
 
@@ -45,7 +41,6 @@ $ fvi --no-read '[1 :==: 2 :==: 3]'
 --
 stderr:
 program:1:11: Cannot chain comparison operators.
-Try `fvi --help`.
 --
 exit 2
 
@@ -58,7 +53,6 @@ $ fvi --no-read '1 ?? 2 :==: 3'
 --
 stderr:
 program:1:8: Cannot mix `??` with `:==:` without parentheses.
-Try `fvi --help`.
 --
 exit 2
 
@@ -66,7 +60,6 @@ $ fvi --no-read '1 :==: 2 ?? 3'
 --
 stderr:
 program:1:10: Cannot mix `:==:` with `??` without parentheses.
-Try `fvi --help`.
 --
 exit 2
 
@@ -74,7 +67,6 @@ $ fvi --no-read '1 ?? 2 ?? 3 :!=: 4'
 --
 stderr:
 program:1:13: Cannot mix `??` with `:!=:` without parentheses.
-Try `fvi --help`.
 --
 exit 2
 
@@ -82,7 +74,6 @@ $ fvi --no-read '[...[1] :==: [1] ?? []]'
 --
 stderr:
 program:1:18: Cannot mix `:==:` with `??` without parentheses.
-Try `fvi --help`.
 --
 exit 2
 
@@ -90,7 +81,6 @@ $ fvi --no-read 'iota(1 :!=: 2 ?? 3)'
 --
 stderr:
 program:1:15: Cannot mix `:!=:` with `??` without parentheses.
-Try `fvi --help`.
 --
 exit 2
 
@@ -102,7 +92,6 @@ $ fvi --no-read '1 :==:'
 --
 stderr:
 program:1:7: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -110,7 +99,6 @@ $ fvi --no-read ':==: 1'
 --
 stderr:
 program:1:1: Unexpected token `:==:`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -118,7 +106,6 @@ $ fvi --no-read ':!=: 1'
 --
 stderr:
 program:1:1: Unexpected token `:!=:`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -126,7 +113,6 @@ $ fvi --no-read '1 :==: :==: 2'
 --
 stderr:
 program:1:8: Unexpected token `:==:`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -134,7 +120,6 @@ $ fvi --no-read '[1 :==:]'
 --
 stderr:
 program:1:8: Unexpected token `]`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -142,7 +127,6 @@ $ fvi --no-read '[:==: 1]'
 --
 stderr:
 program:1:2: Unexpected token `:==:`; expected a value.
-Try `fvi --help`.
 --
 exit 2
 
@@ -150,7 +134,6 @@ $ fvi --no-read 'void :==: 1'
 --
 stderr:
 program:1:1: Unexpected word: `void`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -162,7 +145,6 @@ $ fvi --no-read '1 :== 1'
 --
 stderr:
 program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -170,7 +152,6 @@ $ fvi --no-read '1 : ==: 1'
 --
 stderr:
 program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -178,7 +159,6 @@ $ fvi --no-read '1 :=: 1'
 --
 stderr:
 program:1:3: Unexpected token `:`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -186,7 +166,6 @@ $ fvi --no-read '1 ==: 1'
 --
 stderr:
 program:1:5: Unexpected token `:`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -194,7 +173,6 @@ $ fvi --no-read '1 = 1'
 --
 stderr:
 program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -202,7 +180,6 @@ $ fvi --no-read '1 ! 1'
 --
 stderr:
 program:1:3: Unexpected token `!`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -215,7 +192,6 @@ $ fvi --no-read '{ a:==: 1 }'
 --
 stderr:
 program:1:4: Unexpected token `:==:`; expected `:`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -223,7 +199,6 @@ $ fvi --no-read '{ "a" :==: "b": 1 }'
 --
 stderr:
 program:1:7: Unexpected token `:==:`; expected `:`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -231,7 +206,6 @@ $ fvi --no-read '{ ("a" :==: "b").type.string: 1 }'
 --
 stderr:
 program:1:17: Unexpected token `.`; expected `:`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -248,7 +222,6 @@ $ fvi --no-read --load-from=operatorLast.flan
 --
 stderr:
 operatorLast.flan:1:7: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -261,7 +234,6 @@ $ fvi --no-read --load-from=operatorFirst.flan
 --
 stderr:
 operatorFirst.flan:2:1: Unexpected token `:==:`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 

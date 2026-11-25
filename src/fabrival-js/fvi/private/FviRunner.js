@@ -200,7 +200,7 @@ export class FviRunner {
     let message = error.message;
 
     if ((error instanceof FabrivalRuntimeError) && (error.span !== null)) {
-      const location = this.#locationOf(error.span);
+      const location = FviRunner.#locationOf(this.#options, error.span);
 
       if (location !== null) {
         message = `${location}: ${error.catalogMessage}`;
@@ -210,51 +210,6 @@ export class FviRunner {
     return (source === null) ? message : `${source}: ${message}`;
   }
 
-  /**
-   * Gets the location of the start of a span in the program, as
-   * `<path>:<line>:<column>`, counted as a syntax error's location is.
-   *
-   * @param {{ path?: string, start?: number }} span The span.
-   * @returns {?string} The location, or `null` if the span is not in the
-   *   program.
-   */
-  #locationOf(span) {
-    const { expression, loadFrom } = this.#options;
-    const path = loadFrom ?? FviRunner.#PROGRAM_LABEL;
-
-    // A span with no path is taken to be in the program, which is the only
-    // source of the run's nodes; one with no start locates only the source.
-    if ((span.path ?? path) !== path) {
-      return null;
-    } else if ((span.start ?? null) === null) {
-      return path;
-    }
-
-    let line   = 1;
-    let column = 1;
-    let count  = 0;
-    let prev   = '';
-
-    for (const char of expression) {
-      if (count === span.start) {
-        break;
-      }
-
-      if ((char === '\n') && (prev === '\r')) {
-        // The second of a `\r\n`, which with the first is one line break.
-      } else if ((char === '\n') || (char === '\r')) {
-        line++;
-        column = 1;
-      } else {
-        column++;
-      }
-
-      prev = char;
-      count++;
-    }
-
-    return `${path}:${line}:${column}`;
-  }
 
   //
   // Static members
@@ -313,10 +268,20 @@ export class FviRunner {
     const globalEnv = RunEnvironment.globalEnvironment(
       () => /** @type {ResultsOutput} */ (late.results));
     const unbound   =
-      RunEnvironment.unboundMessage(program, globalEnv, options.noRead);
+      RunEnvironment.unboundOf(program, globalEnv, options.noRead);
 
     if (unbound !== null) {
-      CommandLine.usageError(io, unbound);
+      // An unbound variable is written somewhere in the program, which is
+      // where its error is located; there is no `fvi:` for it.
+      const location = (unbound.span === null)
+        ? null
+        : FviRunner.#locationOf(options, unbound.span);
+
+      if (location === null) {
+        CommandLine.usageError(io, unbound.message);
+      } else {
+        CommandLine.locatedError(io, `${location}: ${unbound.message}`);
+      }
     }
 
     // We make the arguments after the expression into values before reading
@@ -407,6 +372,54 @@ export class FviRunner {
     };
 
     return Object.freeze({ ...io, write, writeOutside, openSource });
+  }
+
+  /**
+   * Gets the location of the start of a span in the program, as
+   * `<path>:<line>:<column>`, counted as a syntax error's location is.
+   *
+   * @param {Options} options The run's options, for the program's text and
+   *   path.
+   * @param {{ path?: string, start?: number }} span The span.
+   * @returns {?string} The location, or `null` if the span is not in the
+   *   program.
+   */
+  static #locationOf(options, span) {
+    const { expression, loadFrom } = options;
+    const path = loadFrom ?? FviRunner.#PROGRAM_LABEL;
+
+    // A span with no path is taken to be in the program, which is the only
+    // source of the run's nodes; one with no start locates only the source.
+    if ((span.path ?? path) !== path) {
+      return null;
+    } else if ((span.start ?? null) === null) {
+      return path;
+    }
+
+    let line   = 1;
+    let column = 1;
+    let count  = 0;
+    let prev   = '';
+
+    for (const char of expression) {
+      if (count === span.start) {
+        break;
+      }
+
+      if ((char === '\n') && (prev === '\r')) {
+        // The second of a `\r\n`, which with the first is one line break.
+      } else if ((char === '\n') || (char === '\r')) {
+        line++;
+        column = 1;
+      } else {
+        column++;
+      }
+
+      prev = char;
+      count++;
+    }
+
+    return `${path}:${line}:${column}`;
   }
 
   /**

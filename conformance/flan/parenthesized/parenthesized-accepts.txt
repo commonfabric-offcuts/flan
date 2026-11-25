@@ -74,8 +74,7 @@ $ fvi --no-read '((1)).type'
 $ fvi --no-read '(it).type'
 --
 stderr:
-fvi: Unbound variable: `it` (there is no input with `--no-read`).
-Try `fvi --help`.
+program:1:2: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 

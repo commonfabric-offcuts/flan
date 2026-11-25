@@ -123,7 +123,8 @@ order, each depending only on those before it:
   expressions and `const` declarations, each a `Declaration`), `Expression`,
   `Variable`, `Literal`, `Construction`, `Part`, `Spread`, `VoidEntry`,
   `Access`, and `VoidWrangler`, each with a `kind` and a static factory;
-  `FreeVariables.of()` lists the names a program or expression refers to, and
+  `FreeVariables.of()` lists the names a program or expression refers to (and
+  `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
 * `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
   text (`parseProgram()`, `parseExpression()`, by the private

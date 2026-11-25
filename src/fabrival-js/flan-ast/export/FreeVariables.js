@@ -28,12 +28,18 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
  * declaration of it in a statement before that one (a declaration's own
  * expression is before its binding, so a name it refers to is one of these
  * unless an earlier statement declares it), which is Flan's scoping rule
- * applied to the text alone. Get them with {@link FreeVariables.of}, which
- * makes an instance to gather them in.
+ * applied to the text alone. Get their names with {@link FreeVariables.of},
+ * or the first occurrence of each, as a variable node (with the span of
+ * where it is written, if it has one), with
+ * {@link FreeVariables.occurrencesOf}; each makes an instance to gather them
+ * in.
  */
 export class FreeVariables {
-  /** @type {Set<string>} The names gathered so far, in order. */
-  #names = new Set();
+  /**
+   * @type {Map<string, Variable>} The first occurrence of each variable
+   * gathered so far, by name, in order.
+   */
+  #variables = new Map();
 
   // @defaultConstructor
 
@@ -98,7 +104,9 @@ export class FreeVariables {
       }
 
       case 'variable': {
-        this.#names.add(node.name);
+        if (!this.#variables.has(node.name)) {
+          this.#variables.set(node.name, node);
+        }
         break;
       }
 
@@ -130,9 +138,9 @@ export class FreeVariables {
 
       inner.#add(statement);
 
-      for (const name of inner.#names) {
-        if (!declared.has(name)) {
-          this.#names.add(name);
+      for (const [name, variable] of inner.#variables) {
+        if (!declared.has(name) && !this.#variables.has(name)) {
+          this.#variables.set(name, variable);
         }
       }
 
@@ -146,7 +154,7 @@ export class FreeVariables {
   // Static members
   //
 
-  /** @type {ReadonlyArray<string>} Empty, for a node which refers to none. */
+  /** @type {ReadonlyArray<never>} Empty, for a node which refers to none. */
   static #NO_VARIABLES = Object.freeze([]);
 
   /**
@@ -158,6 +166,38 @@ export class FreeVariables {
    * @returns {ReadonlyArray<string>} The names; frozen.
    */
   static of(node) {
+    const variables = FreeVariables.#gather(node);
+
+    return (variables.size === 0)
+      ? FreeVariables.#NO_VARIABLES
+      : Object.freeze([...variables.keys()]);
+  }
+
+  /**
+   * Gets the first occurrence of each variable a parsed program or expression
+   * (or any node of one) refers to, as {@link #of} gets their names: the
+   * variable node, as the parser made it, with the span of where it is
+   * written if it has one.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {ReadonlyArray<Variable>} The variable nodes, one per name, in
+   *   the order {@link #of} gives the names; frozen.
+   */
+  static occurrencesOf(node) {
+    const variables = FreeVariables.#gather(node);
+
+    return (variables.size === 0)
+      ? FreeVariables.#NO_VARIABLES
+      : Object.freeze([...variables.values()]);
+  }
+
+  /**
+   * Gathers the first occurrence of each variable a node refers to.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {Map<string, Variable>} The variable nodes, by name, in order.
+   */
+  static #gather(node) {
     if (typeof node?.kind !== 'string') {
       throw FabrivalArgumentError.mustBe('node', 'a node of a parsed program');
     }
@@ -166,9 +206,7 @@ export class FreeVariables {
 
     result.#add(node);
 
-    return (result.#names.size === 0)
-      ? FreeVariables.#NO_VARIABLES
-      : Object.freeze([...result.#names]);
+    return result.#variables;
   }
 
   static {

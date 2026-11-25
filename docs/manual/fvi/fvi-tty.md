@@ -84,6 +84,10 @@ the reason when the record is from a file, is any of:
   width comes out unlimited.
 * A file which cannot be opened or read.
 
+Text which does not parse is located in it: `<line>:<column>: ` comes before
+the reason, or `<path>:<line>:<column>: ` in place of `<path>: ` when the
+record is from a file.
+
 `--tty` with no value or an empty one (``fvi: `--tty` needs a record.``),
 `--tty` given twice, and `--tty=@-` are usage errors too.
 

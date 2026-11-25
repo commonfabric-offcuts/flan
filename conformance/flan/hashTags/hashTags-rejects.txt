@@ -12,7 +12,6 @@ $ fvi --no-read --load-from=reject-1.flan
 --
 stderr:
 reject-1.flan:1:14: Unexpected token `AA`; expected `:`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -31,7 +30,6 @@ $ fvi --no-read --load-from=reject-2.flan
 --
 stderr:
 reject-2.flan:1:11: Invalid hex digits: `0g`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -52,7 +50,6 @@ $ fvi --no-read '#0b64[AQID]'
 --
 stderr:
 program:1:2: Invalid tag: `0b64`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -60,7 +57,6 @@ $ fvi --no-read '#Base64[AQID]'
 --
 stderr:
 program:1:2: The instance tag `Base64` must be quoted: write `#"Base64"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -68,7 +64,6 @@ $ fvi --no-read '#base64s(1)'
 --
 stderr:
 program:1:2: The instance tag `base64s` must be quoted: write `#"base64s"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -76,7 +71,6 @@ $ fvi --no-read '#base64(1)'
 --
 stderr:
 program:1:8: Unexpected token `(`; expected `[`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -84,7 +78,6 @@ $ fvi --no-read '#base64'
 --
 stderr:
 program:1:8: Expected `[`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -110,6 +103,5 @@ $ fvi --no-read --load-from=reject-3.flan
 --
 stderr:
 reject-3.flan:1:8: Expected `[`.
-Try `fvi --help`.
 --
 exit 2

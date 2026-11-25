@@ -247,7 +247,6 @@ exit 1
 $ fvi --no-read 'nope :==: 1'
 --
 stderr:
-fvi: Unbound variable: `nope`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `nope`.
 --
 exit 2

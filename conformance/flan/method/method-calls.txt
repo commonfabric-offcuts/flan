@@ -330,6 +330,5 @@ $ fvi 'it.(' < value-10.fval
 --
 stderr:
 program:1:4: Unexpected token `(`; expected an identifier or a string.
-Try `fvi --help`.
 --
 exit 2

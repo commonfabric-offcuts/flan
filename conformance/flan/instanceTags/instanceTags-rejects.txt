@@ -16,7 +16,6 @@ $ fvi --no-read --load-from=reject-1.flan
 --
 stderr:
 reject-1.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -35,7 +34,6 @@ $ fvi --no-read --load-from=reject-2.flan
 --
 stderr:
 reject-2.flan:1:2: The instance tag `x1` must be quoted: write `#"x1"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -54,7 +52,6 @@ $ fvi --no-read --load-from=reject-3.flan
 --
 stderr:
 reject-3.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -73,7 +70,6 @@ $ fvi --no-read --load-from=reject-4.flan
 --
 stderr:
 reject-4.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -92,7 +88,6 @@ $ fvi --no-read --load-from=reject-5.flan
 --
 stderr:
 reject-5.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -111,7 +106,6 @@ $ fvi --no-read --load-from=reject-6.flan
 --
 stderr:
 reject-6.flan:1:2: The instance tag `foo` must be quoted: write `#"foo"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -130,7 +124,6 @@ $ fvi --no-read --load-from=reject-7.flan
 --
 stderr:
 reject-7.flan:1:7: The instance tag `widget` must be quoted: write `#"widget"`.
-Try `fvi --help`.
 --
 exit 2
 

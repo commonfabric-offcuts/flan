@@ -52,6 +52,5 @@ $ fvi --load-from=broken.flan < input.fval
 --
 stderr:
 broken.flan:2:3: Unexpected token `it`; expected `,` or `)`.
-Try `fvi --help`.
 --
 exit 2

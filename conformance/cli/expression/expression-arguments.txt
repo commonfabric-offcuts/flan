@@ -13,7 +13,6 @@ $ fvi 'it[' < value.fval
 --
 stderr:
 program:1:4: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -103,7 +102,6 @@ $ fvi 'it.type; it[' < value.fval
 --
 stderr:
 program:1:13: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 

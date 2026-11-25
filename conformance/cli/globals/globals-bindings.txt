@@ -151,7 +151,6 @@ $ fvi --arg-format=fval1 'globals.args' 1 x < value.fval
 --
 stderr:
 argument #2:1:1: Unexpected word: `x`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -159,7 +158,6 @@ $ fvi --no-read --arg-format=json 'globals.args' '[1,]'
 --
 stderr:
 argument #1:1:4: Unexpected token `]`; expected a value.
-Try `fvi --help`.
 --
 exit 2
 

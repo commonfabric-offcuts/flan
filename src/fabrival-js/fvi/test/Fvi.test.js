@@ -94,20 +94,24 @@ describe('variables', () => {
   });
 
   test('is a usage error for an unbound variable, naming the first in source order', () => {
-    for (const [expression, name] of [
-      ['foo', 'foo'],
-      ['foo.length', 'foo'],
-      ['(foo)', 'foo'],
-      ['it; foo', 'foo'],
-      ['bar; foo; it', 'bar'],
-      ['(it["a"]).length; (x)[0]; y', 'x']
-    ]) {
+    /** @type {Array<[string, string, number]>} */
+    const cases = [
+      ['foo', 'foo', 1],
+      ['foo.length', 'foo', 1],
+      ['(foo)', 'foo', 2],
+      ['it; foo', 'foo', 5],
+      ['bar; foo; it', 'bar', 1],
+      ['(it["a"]).length; (x)[0]; y', 'x', 20],
+      ['x; x; y', 'x', 1]
+    ];
+
+    for (const [expression, name, column] of cases) {
       const result = run(['--read-from=in.fval', expression], { 'in.fval': '[1]' });
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        `fvi: Unbound variable: \`${name}\`.\nTry \`fvi --help\`.\n`);
+        `program:1:${column}: Unbound variable: \`${name}\`.\n`);
     }
   });
 
@@ -159,14 +163,16 @@ describe('--no-read', () => {
   });
 
   test('is a usage error for an expression which mentions `it`', () => {
-    for (const expression of ['it', '[1].length; it.type', '(it)']) {
+    /** @type {Array<[string, number]>} */
+    const cases = [['it', 1], ['[1].length; it.type', 13], ['(it)', 2]];
+
+    for (const [expression, column] of cases) {
       const result = run(['--no-read', expression]);
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(
-        'fvi: Unbound variable: `it` (there is no input with `--no-read`).\n'
-        + 'Try `fvi --help`.\n');
+      expect(result.stderr).toBe(`program:1:${column}: Unbound variable: `
+        + '`it` (there is no input with `--no-read`).\n');
     }
   });
 
@@ -175,8 +181,7 @@ describe('--no-read', () => {
 
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe(
-      'fvi: Unbound variable: `foo`.\nTry `fvi --help`.\n');
+    expect(result.stderr).toBe('program:1:13: Unbound variable: `foo`.\n');
   });
 
   test('is a usage error without an expression', () => {
@@ -709,7 +714,7 @@ describe('--tty', () => {
           expect(result.status).toBe(2);
           expect(result.stdout).toBe('');
           expect(result.stderr).toMatch(
-            new RegExp(`^fvi: --tty: ${name}: .+\\nTry `));
+            new RegExp(`^fvi: --tty: ${name}(:\\d+:\\d+)?: .+\\nTry `));
         }
       });
 
@@ -718,7 +723,8 @@ describe('--tty', () => {
         { 'bin.fval': new Uint8Array([0x7b, 0xff, 0x7d]) });
 
       expect(result.status).toBe(2);
-      expect(result.stderr).toMatch(/^fvi: --tty: bin\.fval: /);
+      expect(result.stderr).toBe('fvi: --tty: bin.fval:1:2: '
+        + 'Invalid UTF-8 byte sequence at byte 1.\nTry `fvi --help`.\n');
     });
 
     test('gives the inline form the same error without a file name', () => {
@@ -1342,7 +1348,7 @@ describe('globals', () => {
       const result = run(['--no-read', ...args]);
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(`${message}\nTry \`fvi --help\`.\n`);
+      expect(result.stderr).toBe(`${message}\n`);
     }
   });
 
@@ -1417,7 +1423,7 @@ describe('--load-from', () => {
     status: 2, stdout: '', stderr: `fvi: ${message}\nTry \`fvi --help\`.\n`
   });
   const located = (message) => ({
-    status: 2, stdout: '', stderr: `${message}\nTry \`fvi --help\`.\n`
+    status: 2, stdout: '', stderr: `${message}\n`
   });
 
   test('loads the program from a file, every non-option argument an arg', () => {
@@ -1455,7 +1461,7 @@ describe('--load-from', () => {
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });
     expect(run(['--no-read', '--load-from=prog.flan'], prog))
-      .toStrictEqual(usage('Unbound variable: `it` '
+      .toStrictEqual(located('prog.flan:1:1: Unbound variable: `it` '
         + '(there is no input with `--no-read`).'));
   });
 

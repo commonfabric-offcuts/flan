@@ -139,7 +139,6 @@ $ fvi --no-read --write-format=debug '#base64[com.example.digest: AA]'
 
 $ fvi --no-read '#0x[(@sha256): 0102]'
 program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
-Try `fvi --help`.
 ```
 
 ## Methods

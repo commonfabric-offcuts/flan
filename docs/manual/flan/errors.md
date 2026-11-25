@@ -543,7 +543,8 @@ unbound variable:
 * `Unbound variable: `<reference>`.` -- A variable with no binding in scope:
   no [declaration](./README.md#const-declarations) of the name in a statement
   before the one it is in, and none in the environment. (`fvi` finds this
-  before evaluating anything and reports it as a usage error instead.)
+  before evaluating anything and reports it as a usage error instead, located
+  where the variable first appears.)
   `<reference>` is the variable as a program writes it: the name, or
   `#ident("<name>")` for a name which is not an identifier or which is a
   reserved word.
@@ -823,9 +824,10 @@ which begins with where the error is: for a syntax error in the input,
 `<source>: <program>:<line>:<column>: <message>`, where `<program>` is
 `program`, or the program file's path, and the line and column are of the
 program's text (with `--no-read`, there is no `<source>: `). A program that
-does not parse is a usage error, reported as `program:<line>:<column>:
-<message>`, with the file's path in place of `program` when the program is
-loaded from a file (`--load-from`). A message with a position to cite has no
+does not parse, or which mentions a variable that nothing binds, is a usage
+error, reported as `program:<line>:<column>: <message>`, with the file's path
+in place of `program` when the program is loaded from a file (`--load-from`),
+and with no pointer to `--help`, which is for errors in the options. A message with a position to cite has no
 `fvi:` before it; `fvi:` begins only those with nothing to locate, such as a
 usage error in the options or a file that cannot be opened. See the
 [`fvi` manual](../fvi/README.md).

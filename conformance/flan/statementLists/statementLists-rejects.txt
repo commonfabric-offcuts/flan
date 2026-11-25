@@ -20,7 +20,6 @@ $ fvi --load-from=leadingDot.flan < value.fval
 --
 stderr:
 leadingDot.flan:2:3: Unexpected token `.`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -33,7 +32,6 @@ $ fvi --load-from=leadingDotAfterLiteral.flan < value.fval
 --
 stderr:
 leadingDotAfterLiteral.flan:2:1: Unexpected token `.`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -51,7 +49,6 @@ $ fvi --load-from=trailingDot.flan < value.fval
 --
 stderr:
 trailingDot.flan:1:4: Expected an identifier or a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -64,7 +61,6 @@ $ fvi --load-from=trailingDotComment.flan < value.fval
 --
 stderr:
 trailingDotComment.flan:1:37: Expected an identifier or a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -77,7 +73,6 @@ $ fvi --load-from=instancePayload.flan < value.fval
 --
 stderr:
 instancePayload.flan:1:5: Expected `(`, `[`, or `{`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -90,7 +85,6 @@ $ fvi --load-from=instancePartTag.flan < value.fval
 --
 stderr:
 instancePartTag.flan:1:8: Expected `(`, `[`, or `{`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -103,7 +97,6 @@ $ fvi --load-from=blobDigits.flan < value.fval
 --
 stderr:
 blobDigits.flan:1:4: Expected `[`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -121,7 +114,6 @@ $ fvi --load-from=closeParen.flan < value.fval
 --
 stderr:
 closeParen.flan:2:1: Unmatched `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -138,7 +130,6 @@ $ fvi --load-from=sameLine.flan < value.fval
 --
 stderr:
 sameLine.flan:1:9: Unexpected token `it`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -150,7 +141,6 @@ $ fvi --load-from=blockComment.flan < value.fval
 --
 stderr:
 blockComment.flan:1:17: Unexpected token `it`; expected an expression operator or end of statement.
-Try `fvi --help`.
 --
 exit 2
 
@@ -169,7 +159,6 @@ $ fvi --load-from=leadingSemicolon.flan < value.fval
 --
 stderr:
 leadingSemicolon.flan:2:1: Unexpected token `;`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -183,7 +172,6 @@ $ fvi --load-from=emptyElement.flan < value.fval
 --
 stderr:
 emptyElement.flan:2:1: Unexpected token `;`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -196,7 +184,6 @@ $ fvi --load-from=leading.flan < value.fval
 --
 stderr:
 leading.flan:1:1: Unexpected token `;`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -208,7 +195,6 @@ $ fvi --load-from=doubled.flan < value.fval
 --
 stderr:
 doubled.flan:1:9: Unexpected token `;`; expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -225,7 +211,6 @@ $ fvi --load-from=empty.flan < value.fval
 --
 stderr:
 empty.flan:3:1: Expected an expression.
-Try `fvi --help`.
 --
 exit 2
 
@@ -243,6 +228,5 @@ $ fvi --load-from=parenList.flan < value.fval
 --
 stderr:
 parenList.flan:2:1: Unexpected token `it`; expected `)`.
-Try `fvi --help`.
 --
 exit 2

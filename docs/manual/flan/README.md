@@ -196,12 +196,10 @@ are those of the
   [7,7]
 
   $ fvi --no-read '#ident("two words")'
-  fvi: Unbound variable: `#ident("two words")`.
-  Try `fvi --help`.
+  program:1:1: Unbound variable: `#ident("two words")`.
 
   $ fvi --no-read '#ident(it)'
   program:1:8: Unexpected token `it`; expected a string.
-  Try `fvi --help`.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
@@ -655,11 +653,9 @@ program:1:5: Cannot compare arrays of different lengths: 1, 2.
 
 $ fvi --no-read '1 :==: 2 :==: false'
 program:1:10: Cannot chain comparison operators.
-Try `fvi --help`.
 
 $ fvi --no-read 'iota().name ?? 1 :==: 1'
 program:1:18: Cannot mix `??` with `:==:` without parentheses.
-Try `fvi --help`.
 
 $ fvi --no-read '1 :==: [1][5]'
 program:1:11: Index 5 out of range (length 1).
@@ -769,7 +765,6 @@ program:1:1: Cannot use an expression which produces no value as the receiver of
 
 $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
-Try `fvi --help`.
 ```
 
 ### Statement lists
@@ -904,16 +899,13 @@ $ fvi --write-format=compact 'const it = it["a"]; it; it.length' <<<'{ a: [1, 2]
 2
 
 $ fvi --no-read 'x; const x = 1'
-fvi: Unbound variable: `x`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `x`.
 
 $ fvi --no-read 'const x = 1; const x = 2'
 program:1:20: Cannot declare `x` twice.
-Try `fvi --help`.
 
 $ fvi --no-read '[const x = 1]'
 program:1:2: Cannot use `const` except to begin a statement.
-Try `fvi --help`.
 ```
 
 ### Examples

@@ -153,7 +153,7 @@ exit 2
 $ fvi --write-format=compact --tty=@cut-short.fval < one.fval
 --
 stderr:
-fvi: --tty: cut-short.fval: 2:1: Expected `,` or `}`.
+fvi: --tty: cut-short.fval:2:1: Expected `,` or `}`.
 Try `fvi --help`.
 --
 exit 2
@@ -161,7 +161,7 @@ exit 2
 $ fvi --write-format=compact --tty=@two-values.fval < one.fval
 --
 stderr:
-fvi: --tty: two-values.fval: 1:4: Unexpected token `{` after the value.
+fvi: --tty: two-values.fval:1:4: Unexpected token `{` after the value.
 Try `fvi --help`.
 --
 exit 2

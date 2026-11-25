@@ -132,64 +132,56 @@ $ fvi --write-format=compact 'const it = #ident("it")[0]; it; #ident("it")' < ar
 $ fvi --no-read '#ident("x")'
 --
 stderr:
-fvi: Unbound variable: `x`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `x`.
 --
 exit 2
 
 $ fvi --no-read 'stdout.printStr("not printed"); #ident("two words")(1, 2)'
 --
 stderr:
-fvi: Unbound variable: `#ident("two words")`.
-Try `fvi --help`.
+program:1:33: Unbound variable: `#ident("two words")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("const")'
 --
 stderr:
-fvi: Unbound variable: `#ident("const")`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `#ident("const")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("void").type'
 --
 stderr:
-fvi: Unbound variable: `#ident("void")`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `#ident("void")`.
 --
 exit 2
 
 $ fvi --no-read '[#ident("")]'
 --
 stderr:
-fvi: Unbound variable: `#ident("")`.
-Try `fvi --help`.
+program:1:2: Unbound variable: `#ident("")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("a\"b\n")'
 --
 stderr:
-fvi: Unbound variable: `#ident("a\"b\n")`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `#ident("a\"b\n")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("it")'
 --
 stderr:
-fvi: Unbound variable: `it` (there is no input with `--no-read`).
-Try `fvi --help`.
+program:1:1: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
 $ fvi --no-read '#ident("n"); const n = 1'
 --
 stderr:
-fvi: Unbound variable: `n`.
-Try `fvi --help`.
+program:1:1: Unbound variable: `n`.
 --
 exit 2
 
@@ -202,7 +194,6 @@ $ fvi --no-read '#ident()'
 --
 stderr:
 program:1:8: Unexpected token `)`; expected a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -210,7 +201,6 @@ $ fvi '#ident(it)' < array.fval
 --
 stderr:
 program:1:8: Unexpected token `it`; expected a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -218,7 +208,6 @@ $ fvi --no-read '#ident(1)'
 --
 stderr:
 program:1:8: Unexpected token `1`; expected a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -226,7 +215,6 @@ $ fvi --no-read '#ident(@"it")'
 --
 stderr:
 program:1:8: Unexpected token `@"it"`; expected a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -234,7 +222,6 @@ $ fvi --no-read '#ident(("it"))'
 --
 stderr:
 program:1:8: Unexpected token `(`; expected a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -242,7 +229,6 @@ $ fvi --no-read '#ident("i" "t")'
 --
 stderr:
 program:1:12: Unexpected token `"t"`; expected `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -250,7 +236,6 @@ $ fvi --no-read '#ident("it", "it")'
 --
 stderr:
 program:1:12: Unexpected token `,`; expected `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -258,7 +243,6 @@ $ fvi --no-read '#ident("it".length)'
 --
 stderr:
 program:1:12: Unexpected token `.`; expected `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -266,7 +250,6 @@ $ fvi --no-read '#ident("it"'
 --
 stderr:
 program:1:12: Expected `)`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -274,7 +257,6 @@ $ fvi --no-read '[#ident(1)]'
 --
 stderr:
 program:1:9: Unexpected token `1`; expected a string.
-Try `fvi --help`.
 --
 exit 2
 
@@ -286,7 +268,6 @@ $ fvi --no-read '#ident'
 --
 stderr:
 program:1:7: Expected `(`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -294,7 +275,6 @@ $ fvi --no-read '#ident it'
 --
 stderr:
 program:1:8: Unexpected token `it`; expected `(`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -302,7 +282,6 @@ $ fvi --no-read '#ident["it"]'
 --
 stderr:
 program:1:7: Unexpected token `[`; expected `(`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -315,7 +294,6 @@ $ fvi --load-from=noParenthesis.flan < array.fval
 --
 stderr:
 noParenthesis.flan:1:7: Expected `(`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -329,7 +307,6 @@ $ fvi --no-read '# ident("it")'
 --
 stderr:
 program:1:2: Expected a tag.
-Try `fvi --help`.
 --
 exit 2
 
@@ -337,7 +314,6 @@ $ fvi --no-read '#idents("it")'
 --
 stderr:
 program:1:2: The instance tag `idents` must be quoted: write `#"idents"`.
-Try `fvi --help`.
 --
 exit 2
 
@@ -345,7 +321,6 @@ $ fvi --no-read '#varref("it")'
 --
 stderr:
 program:1:2: The instance tag `varref` must be quoted: write `#"varref"`.
-Try `fvi --help`.
 --
 exit 2
 

@@ -324,7 +324,6 @@ $ fvi --no-read --write-format=compact 'globals.args' one '[2]'
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' one '[2]'
 argument #1:1:1: Unexpected word: `one`.
-Try `fvi --help`.
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
 ["one",[2]]
@@ -443,9 +442,9 @@ run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
 
 A variable in the statement list which neither of those nor the standard
 global environment binds, and which no declaration before it in the list
-declares, is a usage error, ``Unbound variable:
-`<name>`.``, naming the first such variable in the order written and found
-before any input is read. (A declaration may give a name which is bound
+declares, is a usage error, ``program:<line>:<column>: Unbound variable:
+`<name>`.``, naming the first such variable in the order written, located
+where it first appears, and found before any input is read. (A declaration may give a name which is bound
 already, `it` included, for the statements after it.) Passing no expression argument is the same as just
 passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
@@ -905,7 +904,20 @@ Try `fvi --help`.
 
 A file that cannot be opened is reported as `fvi: <path>: Cannot open file.`
 
-`fvi:` begins only these messages, which have nothing to locate. An error with
+Three of the usage errors above have a position to cite: an argument that
+does not parse, a variable `fvi` does not bind, and an expression that cannot
+be parsed. Each is reported as one line on stderr, which begins with that
+position, with no `fvi:` and no pointer to `--help`:
+
+```
+argument #<N>:<line>:<column>: <message>   (an argument that does not parse)
+<program>:<line>:<column>: <message>       (an unbound variable, or a syntax
+                                            error in the expression)
+```
+
+where an unbound variable is located at its first appearance.
+
+`fvi:` begins only the messages which have nothing to locate. An error with
 a position to cite begins with that position instead. So a language-level
 error (a value in the input that does not parse, an expression that cannot be
 evaluated, or a result that cannot be written) is reported as one line on
