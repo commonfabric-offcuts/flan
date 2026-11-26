@@ -4,7 +4,7 @@ Runtime library: functions
 A function is an [`object`](./object.md) that can be called: `f(1, 2)` calls
 the function `f` with two arguments (see
 [calls](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)).
-The functions there are today are the built-in ones, which the
+The one function there is today is the built-in one, `iota`, which the
 [standard global environment](./README.md#the-standard-global-environment)
 binds.
 

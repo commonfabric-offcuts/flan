@@ -110,8 +110,10 @@ order, each depending only on those before it:
   options ask (by a `ValuePrinter` for a value, and by `ValueFormatter` for a
   string with a `PrintTextStyle`).
 * `std-core/` (`@this/std-core`): the runtime library's built-in objects,
-  streams, and `globals`: `BuiltIns`, the table of the built-in objects,
-  which makes a vat's; `FabricStream`, the `stream` object, a place to print
+  streams, the intrinsics object, and `globals`: `BuiltIns`, the table of the
+  built-in objects, which makes a vat's; `FabricIntrinsics`, the intrinsics
+  object, whose methods the comparison operators and computed instances
+  call; `FabricStream`, the `stream` object, a place to print
   to (such as the standard output) which hands what a program prints to its
   print sink; and
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`

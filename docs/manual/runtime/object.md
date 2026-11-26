@@ -6,7 +6,7 @@ identity, and the object is whatever else it is besides. The objects there
 are today are the built-in ones, which the
 [standard global environment](./README.md#the-standard-global-environment)
 binds: the function `iota`, the streams `stdout` and `stderr`, and the
-[comparison functions](./comparison.md).
+[intrinsics object](./intrinsics.md).
 
 ## The value
 
@@ -30,6 +30,7 @@ The classes there are:
 
 * `@function` -- A [function](./function.md).
 * `@stream` -- A [stream](./streams.md).
+* `@intrinsics` -- The [intrinsics object](./intrinsics.md).
 
 That a class is a [`symbol`](../data-model/symbol.md) is a placeholder
 implementation: what is settled is that every object has a class and that

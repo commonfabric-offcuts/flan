@@ -163,11 +163,11 @@ export class BaseFabricValue {
 
   /**
    * Indicates whether this value is equal to another. This is the one
-   * implementation of "are these two values equal," which the built-in
-   * functions `op :==:` and `op :!=:` call, and which every type whose
-   * equality involves other values calls for each pair of them: values of
-   * different types are not equal, and for two of one type, the answer is that
-   * of this value's method `op :==:`, given the other.
+   * implementation of "are these two values equal," which the intrinsics
+   * object's methods `infix :==:` and `infix :!=:` call, and which every type
+   * whose equality involves other values calls for each pair of them: values
+   * of different types are not equal, and for two of one type, the answer is
+   * that of this value's method `op :==:`, given the other.
    *
    * So the equality of a value with parts is its method's doing, which is
    * each part's method's doing in turn: a recursion, one set of calls per
@@ -203,12 +203,12 @@ export class BaseFabricValue {
   /**
    * Compares this value with another in the total order over all values, the
    * one whose equality is {@link #equals}. This is the one implementation of
-   * "how are these two values ordered," which the built-in functions
-   * `op :<=>:`, `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` call, and which
-   * every type whose order involves other values calls for each pair of them:
-   * values of different types are in the order of their type names, and for
-   * two of one type, the answer is that of this value's method `op :<=>:`,
-   * given the other.
+   * "how are these two values ordered," which the intrinsics object's methods
+   * `infix :<=>:`, `infix :<:`, `infix :<=:`, `infix :>:`, and `infix :>=:`
+   * call, and which every type whose order involves other values calls for
+   * each pair of them: values of different types are in the order of their
+   * type names, and for two of one type, the answer is that of this value's
+   * method `op :<=>:`, given the other.
    *
    * So, like equality, the order of a value with parts is its method's
    * doing, which is each part's method's doing in turn: a recursion, one
@@ -243,10 +243,10 @@ export class BaseFabricValue {
 
   /**
    * Indicates whether this value is equal to another by the intra-type rule:
-   * the answer of this value's method `op ==`, given the other. The built-in
-   * functions `op ==` and `op !=` call this, the second for the opposite of
-   * its answer, and every type whose equality by the rule involves other
-   * values calls it for each pair of them.
+   * the answer of this value's method `op ==`, given the other. The
+   * intrinsics object's methods `infix ==` and `infix !=` call this, the
+   * second for the opposite of its answer, and every type whose equality by
+   * the rule involves other values calls it for each pair of them.
    *
    * The rule is "same shape, or an error." Two values of different types are
    * of different shapes, as are two arrays of different lengths, two records
@@ -280,9 +280,9 @@ export class BaseFabricValue {
   /**
    * Compares this value with another for order by the intra-type rule: the
    * answer of this value's method `op <=>`, the quaternary compare, given the
-   * other. The built-in functions `op <`, `op <=`, `op >`, and `op >=` call
-   * this, and every type whose order by the rule involves other values calls
-   * it for each pair of them.
+   * other. The intrinsics object's methods `infix <`, `infix <=`, `infix >`,
+   * and `infix >=` call this, and every type whose order by the rule involves
+   * other values calls it for each pair of them.
    *
    * Shape is as {@link #equalsIntraType} has it, and two values of
    * different shapes are an error, wherever the difference is. Two values of
@@ -426,7 +426,7 @@ export class BaseFabricValue {
    * equal to itself, and otherwise the answer is the type's own
    * ({@link #_impl_compare}). {@link #compare} calls this once it has found
    * the two to be of one type; deciding between values of two types is its
-   * doing, and the built-in functions', not this method's.
+   * doing, and the intrinsics object's methods', not this method's.
    *
    * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
    * level of nesting, counted and limited as the method `op :==:` does, in

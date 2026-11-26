@@ -1,7 +1,7 @@
 #
 # The universal method `op :<=>:`, the trinary compare, which takes an
 # argument of the receiver's type and yields `@"<"`, `@"=="`, or `@">"`. It
-# is the one method of the ordering functions: there are no methods `op :<:`,
+# is the one method of the ordering intrinsics: there are no methods `op :<:`,
 # `op :<=:`, `op :>:`, and `op :>=:`.
 #
 
@@ -39,9 +39,8 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 #
 
 agrees.flan:
-const eq = #ident("op :==:")
-[eq((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), eq(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
-[eq((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), eq([1, void]."op :<=>:"([1, void]), @"=="), [1, void]."op :==:"([1, void])]
+[intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
+[intrinsics."infix :==:"((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), intrinsics."infix :==:"([1, void]."op :<=>:"([1, void]), @"=="), [1, void]."op :==:"([1, void])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=agrees.flan
@@ -50,7 +49,7 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 --
 
 #
-# An argument of another type is an error: the functions are what order
+# An argument of another type is an error: the intrinsics are what order
 # values of two types.
 #
 
@@ -111,7 +110,7 @@ program:1:1-17: Cannot compare values of different types: `record`, `array`.
 exit 1
 
 #
-# The four boolean functions are not methods.
+# The four boolean intrinsics are not methods.
 #
 
 $ fvi --no-read '(1)."op :<:"(2)'

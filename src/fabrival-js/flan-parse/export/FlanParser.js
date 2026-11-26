@@ -5,6 +5,7 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Construction} Construction */
+/** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
@@ -33,8 +34,8 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @returns {Literal|VarRef|Construction|Call|VoidWrangler} The parsed
-   *   expression's node.
+   * @returns {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics} The
+   *   parsed expression's node.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid expression.
    */
@@ -81,7 +82,8 @@ export class FlanParser {
    * Gives the root of a parse the source's path, if there is one, which the
    * nodes inside it inherit.
    *
-   * @template {Program|Literal|VarRef|Construction|Call|VoidWrangler} T
+   * @template {Program|Literal|VarRef|Construction|Call|VoidWrangler
+   *   |Intrinsics} T
    * @param {T} root The root.
    * @param {?string} path The path, or `null` for none.
    * @returns {T} The root, with the path in its span if there is one.

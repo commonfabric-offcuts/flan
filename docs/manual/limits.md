@@ -196,10 +196,10 @@ alike (see [nesting depth](#nesting-depth)).
   spread's operand, a method call's or a call's arguments, a bracket form's
   key), is not counted; it
   recurses, and is bounded by the engine's call stack, as below.
-* **Comparing values.** Equality (the functions `op :==:` and `op :!=:`, the
+* **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, and the library's `equals()`, which are one
-  implementation) and the order (the functions `op :<=>:`, `op :<:`,
-  `op :<=:`, `op :>:`, and `op :>=:`, the method `op :<=>:`, and the
+  implementation) and the order (the comparisons `:<=>:`, `:<:`, `:<=:`,
+  `:>:`, and `:>=:`, the method `op :<=>:`, and the
   library's `compare()`, likewise one) each go through 512 levels of nesting, counted
   as the readers count them, so that values which can be read and written can be compared.
   Comparing values nested deeper is a runtime error, thrown when the
@@ -214,9 +214,9 @@ alike (see [nesting depth](#nesting-depth)).
   the comparison is called with at least that much of the stack free, as from
   a program's top level. Without the limit, such a call would reach the end of
   the stack at about 1,650 levels of records, 2,500 of arrays, or 2,850 of
-  instances. The intra-type comparisons (the functions `op ==`, `op !=`,
-  `op <`, `op <=`, `op >`, `op >=`, and `op <=>`, and the methods `op ==` and
-  `op <=>`) have the same limit, in the same count, and are recursive in
+  instances. The intra-type comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`,
+  and `<=>`, and the methods `op ==` and `op <=>`) have the same limit, in
+  the same count, and are recursive in
   the same way. They go through the whole of both values, whatever they
   find on the way, so for them a value nested deeper than the limit is an
   error to compare with any value of its shape, itself included.

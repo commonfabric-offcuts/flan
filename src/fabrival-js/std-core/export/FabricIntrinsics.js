@@ -1,0 +1,259 @@
+import {
+  BaseFabricValue, FabricBoolean, FabricInstance, FabricIota, FabricObject,
+  FabricSymbol
+} from '@this/data-model';
+import { FabrivalRuntimeError } from '@this/error';
+
+/**
+ * The intrinsics object, per the manual's runtime chapter: an `object` of
+ * class `intrinsics` whose methods are what the forms of Flan which are not
+ * method calls of a value parse to calls of. Those are the comparison
+ * operators, each a method named `infix ` followed by the operator, of two
+ * arguments, the operands (the names differ from the operators' own so as not
+ * to collide with the universal methods `op ==` and `op <=>`, which every
+ * value has, this object included); and `newInstance`, which an instance with
+ * an expression in it parses to a call of. A Flan AST's `Intrinsics` node
+ * evaluates to it, and the standard global environment binds it as
+ * `intrinsics`.
+ *
+ * Its methods use no state of a vat, so there is one instance, shared by
+ * every vat ({@link FabricIntrinsics.INSTANCE}). Its `iota` has the sequence
+ * number of its place among the built-in objects (see `BuiltIns`), the same
+ * in every vat, as every built-in object's is; and since nothing tells the
+ * objects of two vats apart, sharing the one instance is indistinguishable
+ * from each vat having its own.
+ */
+export class FabricIntrinsics extends FabricObject {
+  // @defaultConstructor
+
+  //
+  // Instance members
+  //
+
+  /**
+   * The method `infix :==:`: whether two values are equal, by the inter-type
+   * rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix :==:'](a, b) {
+    return FabricBoolean.from(a.equals(b));
+  }
+
+  /**
+   * The method `infix :!=:`: whether two values are not equal, by the
+   * inter-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix :!=:'](a, b) {
+    return FabricBoolean.from(!a.equals(b));
+  }
+
+  /**
+   * The method `infix ==`: whether two values of one shape are equal, by the
+   * intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix =='](a, b) {
+    return FabricBoolean.from(a.equalsIntraType(b));
+  }
+
+  /**
+   * The method `infix !=`: whether two values of one shape are not equal, by
+   * the intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix !='](a, b) {
+    return FabricBoolean.from(!a.equalsIntraType(b));
+  }
+
+  /**
+   * The method `infix :<:`: whether one value is before another, by the
+   * total order.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix :<:'](a, b) {
+    return FabricBoolean.from(a.compare(b) < 0);
+  }
+
+  /**
+   * The method `infix :<=:`: whether one value is before another or equal to
+   * it, by the total order.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix :<=:'](a, b) {
+    return FabricBoolean.from(a.compare(b) <= 0);
+  }
+
+  /**
+   * The method `infix :>:`: whether one value is after another, by the total
+   * order.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix :>:'](a, b) {
+    return FabricBoolean.from(a.compare(b) > 0);
+  }
+
+  /**
+   * The method `infix :>=:`: whether one value is after another or equal to
+   * it, by the total order.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix :>=:'](a, b) {
+    return FabricBoolean.from(a.compare(b) >= 0);
+  }
+
+  /**
+   * The method `infix :<=>:`, the trinary compare: the order of two values,
+   * by the total order.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {?FabricSymbol} The answer: `@less`, `@equal`, or `@more`.
+   */
+  ['_model_infix :<=>:'](a, b) {
+    return FabricIntrinsics.#orderSymbolElseNull(a.compare(b));
+  }
+
+  /**
+   * The method `infix <`: whether one value of a shape is before another, by
+   * the intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix <'](a, b) {
+    return FabricBoolean.from(a.compareIntraType(b) < 0);
+  }
+
+  /**
+   * The method `infix <=`: whether one value of a shape is before another or
+   * equal to it, by the intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix <='](a, b) {
+    return FabricBoolean.from(a.compareIntraType(b) <= 0);
+  }
+
+  /**
+   * The method `infix >`: whether one value of a shape is after another, by
+   * the intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix >'](a, b) {
+    return FabricBoolean.from(a.compareIntraType(b) > 0);
+  }
+
+  /**
+   * The method `infix >=`: whether one value of a shape is after another or
+   * equal to it, by the intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_infix >='](a, b) {
+    return FabricBoolean.from(a.compareIntraType(b) >= 0);
+  }
+
+  /**
+   * The method `infix <=>`, the quaternary compare: the order of two values
+   * of one shape, by the intra-type rule.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {?FabricSymbol} The answer: `@less`, `@equal`, or `@more`, or
+   *   no value (`null`) if the two are unordered.
+   */
+  ['_model_infix <=>'](a, b) {
+    return FabricIntrinsics.#orderSymbolElseNull(a.compareIntraType(b));
+  }
+
+  /**
+   * The method `newInstance`: makes an instance from a tag, which must be a
+   * `symbol`, and a payload of any type.
+   *
+   * @param {BaseFabricValue} tag The tag.
+   * @param {BaseFabricValue} payload The payload.
+   * @returns {FabricInstance} The instance.
+   * @throws {FabrivalRuntimeError} Thrown if the tag is not a `symbol`.
+   */
+  _model_newInstance(tag, payload) {
+    // A program's value, so checked: what it is is not known by construction.
+    if (!(tag instanceof FabricSymbol)) {
+      throw FabrivalRuntimeError.partWrongType(
+        'instance tag', ['symbol'], tag.typeName);
+    }
+
+    return new FabricInstance(tag, payload);
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {string} The class name, which `.class` gives as a symbol. */
+  static CLASS_NAME = 'intrinsics';
+
+  /** @type {string} The name it is bound under, and its `iota`'s name. */
+  static NAME = 'intrinsics';
+
+  /**
+   * @type {bigint} The sequence number of its `iota`: its place among the
+   * built-in objects (see `BuiltIns`).
+   */
+  static SEQUENCE = -4n;
+
+  /** @type {FabricIntrinsics} The intrinsics object. */
+  static INSTANCE = new FabricIntrinsics(
+    new FabricIota(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+
+  /**
+   * Gets the symbol for a comparison's answer, as the trinary and quaternary
+   * compares produce it.
+   *
+   * @param {number} order `-1`, `0`, or `1` if the first value is before the
+   *   second, equal to it, or after it, or `NaN` if the two are unordered.
+   * @returns {?FabricSymbol} The answer's symbol, or `null` (no value) for
+   *   an unordered pair.
+   */
+  static #orderSymbolElseNull(order) {
+    return Number.isNaN(order)
+      ? null
+      : new FabricSymbol(BaseFabricValue.ORDER_NAMES[order + 1]);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

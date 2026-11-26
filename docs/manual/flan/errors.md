@@ -615,13 +615,13 @@ unbound variable:
   argument`, `a call argument`, `a bracket key`; `an array element`, `a hole
   count`, `a record key`, `a record value`; `the operand of an array spread`
   (or of `a record spread`, `an argument spread`); ``the value of a
-  `const` ``; and, from the library's `evaluate()`, `a result`. (An
-  instance's tag and payload are a call's arguments: see
-  [`newInstance`](../data-model/instance.md#the-function-newinstance).)
+  `const` ``; and, from the library's `evaluate()`, `a result`. (The
+  operands of a comparison operator, and an instance's tag and payload, are
+  method arguments: see [`intrinsics`](../runtime/intrinsics.md).)
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry:
-  `` Function `op :==:` takes 2 arguments; got 1. ``
+  `` Function `iota` takes 0 arguments; got 1. ``
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
@@ -653,30 +653,31 @@ unbound variable:
   `` Record key must be a value of type `symbol` or `string`; got `int`. ``
   at the part `(1)`, and `{ ...[] }` reports
   `` Record spread must be a value of type `record`; got `array`. `` at the
-  spread. The [function `newInstance`](../data-model/instance.md#the-function-newinstance)
+  spread. The
+  [method `newInstance`](../data-model/instance.md#the-method-newinstance)
   reports a tag which is not a `symbol` the same way, as `Instance tag`, at
   the call: `#(1)(2)` reports
   `` Instance tag must be a value of type `symbol`; got `int`. ``
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
-  [intra-type comparison](../runtime/comparison.md#the-intra-type-functions)
-  (the function `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, or
-  `op <=>`, each of which the operator of its name calls, or the method
-  `op ==` or `op <=>`) of two values of different types, the first
-  value's (the method's receiver's) type named first: those compare only two
-  values of one shape. So `1 == 1.` reports `` In call `== 1.`: Cannot
-  compare values of different types: `int`, `float`. `` The two values may be
+  [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
+  (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics
+  object's methods of those names with `infix ` before them, or the method
+  `op ==` or `op <=>` of a value) of two values of different types, the
+  first value's (the method's receiver's) type named first: those compare
+  only two values of one shape. So `1 == 1.` reports `` Cannot compare
+  values of different types: `int`, `float`. `` The two values may be
   parts of the values compared, at any depth: `[1, "x"] == [2, 5]` reports
-  the error for `"x"` and `5`. (The inter-type functions compare values of
-  any two types.) The method `op :<=>:` reports the same for an argument
+  the error for `"x"` and `5`. (The inter-type comparisons compare values
+  of any two types.) The method `op :<=>:` reports the same for an argument
   which is not of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering
-  functions order values of any two types.)
+  comparisons order values of any two types.)
 * ``Cannot compare arrays of different lengths: <length>, <length>.`` -- An
   intra-type comparison of two arrays of different lengths, the first
   array's length first, or of two values with such arrays as corresponding
   parts: an array's length is its
   [shape](../data-model/README.md#shape). So `[1, 2] == [1, 2, 3]` reports
-  `` In call `== [1, 2, 3]`: Cannot compare arrays of different lengths:
-  2, 3. `` (`[1, 2] :==: [1, 2, 3]` is `false`.)
+  `` Cannot compare arrays of different lengths: 2, 3. ``
+  (`[1, 2] :==: [1, 2, 3]` is `false`.)
 * ``Cannot compare records of different keys: only one has `<key>`.`` -- An
   intra-type comparison of two records whose keys are not the same, or of
   two values with such records as corresponding parts: a record's keys are
@@ -691,19 +692,18 @@ unbound variable:
   intra-type comparison of two [`quant`](../data-model/quant.md)s whose
   units differ, the first value's unit named first, or of two values with
   such `quant`s as corresponding parts. So
-  `#ident("op ==")(#quant[m: 1.], #quant[s: 1.])` reports ``Cannot compare
-  quants of different units: `m`, `s`.`` Two of one unit whose values are an
+  `#quant[m: 1.] == #quant[s: 1.]` reports ``Cannot compare quants of
+  different units: `m`, `s`.`` Two of one unit whose values are an
   `int` and a `float` report the error of two types, above, for those
   values.
 * ``Cannot compare objects of different classes: `<class>`, `<class>`.`` --
   An intra-type comparison of two [objects](../runtime/object.md) of
   different classes, the first object's class first, or of two values with
-  such objects as corresponding parts. So `stdout == iota` reports `` In
-  call `== iota`: Cannot compare objects of different classes: `stream`,
-  `function`. ``
+  such objects as corresponding parts. So `stdout == iota` reports
+  `` Cannot compare objects of different classes: `stream`, `function`. ``
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
-  A comparison function, of either set, or the method `op :==:`,
-  `op :<=>:`, `op ==`, or `op <=>`, on two values whose comparison goes more
+  A comparison, of either set, or the method `op :==:`, `op :<=>:`,
+  `op ==`, or `op <=>`, on two values whose comparison goes more
   than 512 levels down, each array, record, and instance a level: an
   implementation
   [limit](../limits.md#nesting-depth).

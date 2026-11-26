@@ -1,33 +1,29 @@
 #
-# The trinary compare, the function `op :<=>:`: `@"<"` for a first value
-# which is before the second, `@"=="` for two which are equal, and `@">"` for
-# a first value which is after the second.
+# The trinary compare, the intrinsics object's method `infix :<=>:`, which
+# the operator `:<=>:` calls: `@"<"` for a first value which is before the
+# second, `@"=="` for two which are equal, and `@">"` for a first value which
+# is after the second.
 #
 
 #
-# The function is an object bound in the standard global environment, with
-# the sequence number -12, named for itself. A result is a `symbol`.
+# A result is a `symbol`.
 #
 
 object.flan:
-const cmp = #ident("op :<=>:")
-[cmp.type, cmp.iota.type, cmp.iota.name, cmp.iota.sequence]
-[cmp(1, 2), cmp(2, 2), cmp(3, 2)]
-[cmp(1, 2).type, cmp(1, 2).string, cmp(2, 2).string, cmp(3, 2).string]
+[intrinsics."infix :<=>:"(1, 2), intrinsics."infix :<=>:"(2, 2), intrinsics."infix :<=>:"(3, 2)]
+[intrinsics."infix :<=>:"(1, 2).type, intrinsics."infix :<=>:"(1, 2).string, intrinsics."infix :<=>:"(2, 2).string, intrinsics."infix :<=>:"(3, 2).string]
 --
 
 $ fvi --no-read --write-format=compact --load-from=object.flan
-[@object,@iota,"op :<=>:",-12]
 [@"<",@"==",@">"]
 [@symbol,"<","==",">"]
 --
 
 #
-# A call written out, through the method `op ()`, and with spread
-# arguments.
+# A call written out, and with spread arguments.
 #
 
-$ fvi --no-read --write-format=compact '#ident("op :<=>:")(1, 2); #ident("op :<=>:")."op ()"("b", "a"); #ident("op :<=>:")(...[2, 2]); #ident("op :<=>:")(...[2], 3)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :<=>:"(1, 2); intrinsics."infix :<=>:"("b", "a"); intrinsics."infix :<=>:"(...[2, 2]); intrinsics."infix :<=>:"(...[2], 3)'
 @"<"
 @">"
 @"=="
@@ -41,21 +37,20 @@ $ fvi --no-read --write-format=compact '#ident("op :<=>:")(1, 2); #ident("op :<=
 #
 
 types.flan:
-const cmp = #ident("op :<=>:")
-[cmp([9], [9]), cmp([9], #0x[ff]), cmp([9], true), cmp([9], 1e300), cmp([9], #0x[z: ff]), cmp([9], #Z@9(9)), cmp([9], -5), cmp([9], null), cmp([9], iota), cmp([9], #quant[a: 0]), cmp([9], {}), cmp([9], ""), cmp([9], @a), cmp([9], undefined)]
-[cmp(#0x[ff], [9]), cmp(#0x[ff], #0x[ff]), cmp(#0x[ff], true), cmp(#0x[ff], 1e300), cmp(#0x[ff], #0x[z: ff]), cmp(#0x[ff], #Z@9(9)), cmp(#0x[ff], -5), cmp(#0x[ff], null), cmp(#0x[ff], iota), cmp(#0x[ff], #quant[a: 0]), cmp(#0x[ff], {}), cmp(#0x[ff], ""), cmp(#0x[ff], @a), cmp(#0x[ff], undefined)]
-[cmp(true, [9]), cmp(true, #0x[ff]), cmp(true, true), cmp(true, 1e300), cmp(true, #0x[z: ff]), cmp(true, #Z@9(9)), cmp(true, -5), cmp(true, null), cmp(true, iota), cmp(true, #quant[a: 0]), cmp(true, {}), cmp(true, ""), cmp(true, @a), cmp(true, undefined)]
-[cmp(1e300, [9]), cmp(1e300, #0x[ff]), cmp(1e300, true), cmp(1e300, 1e300), cmp(1e300, #0x[z: ff]), cmp(1e300, #Z@9(9)), cmp(1e300, -5), cmp(1e300, null), cmp(1e300, iota), cmp(1e300, #quant[a: 0]), cmp(1e300, {}), cmp(1e300, ""), cmp(1e300, @a), cmp(1e300, undefined)]
-[cmp(#0x[z: ff], [9]), cmp(#0x[z: ff], #0x[ff]), cmp(#0x[z: ff], true), cmp(#0x[z: ff], 1e300), cmp(#0x[z: ff], #0x[z: ff]), cmp(#0x[z: ff], #Z@9(9)), cmp(#0x[z: ff], -5), cmp(#0x[z: ff], null), cmp(#0x[z: ff], iota), cmp(#0x[z: ff], #quant[a: 0]), cmp(#0x[z: ff], {}), cmp(#0x[z: ff], ""), cmp(#0x[z: ff], @a), cmp(#0x[z: ff], undefined)]
-[cmp(#Z@9(9), [9]), cmp(#Z@9(9), #0x[ff]), cmp(#Z@9(9), true), cmp(#Z@9(9), 1e300), cmp(#Z@9(9), #0x[z: ff]), cmp(#Z@9(9), #Z@9(9)), cmp(#Z@9(9), -5), cmp(#Z@9(9), null), cmp(#Z@9(9), iota), cmp(#Z@9(9), #quant[a: 0]), cmp(#Z@9(9), {}), cmp(#Z@9(9), ""), cmp(#Z@9(9), @a), cmp(#Z@9(9), undefined)]
-[cmp(-5, [9]), cmp(-5, #0x[ff]), cmp(-5, true), cmp(-5, 1e300), cmp(-5, #0x[z: ff]), cmp(-5, #Z@9(9)), cmp(-5, -5), cmp(-5, null), cmp(-5, iota), cmp(-5, #quant[a: 0]), cmp(-5, {}), cmp(-5, ""), cmp(-5, @a), cmp(-5, undefined)]
-[cmp(null, [9]), cmp(null, #0x[ff]), cmp(null, true), cmp(null, 1e300), cmp(null, #0x[z: ff]), cmp(null, #Z@9(9)), cmp(null, -5), cmp(null, null), cmp(null, iota), cmp(null, #quant[a: 0]), cmp(null, {}), cmp(null, ""), cmp(null, @a), cmp(null, undefined)]
-[cmp(iota, [9]), cmp(iota, #0x[ff]), cmp(iota, true), cmp(iota, 1e300), cmp(iota, #0x[z: ff]), cmp(iota, #Z@9(9)), cmp(iota, -5), cmp(iota, null), cmp(iota, iota), cmp(iota, #quant[a: 0]), cmp(iota, {}), cmp(iota, ""), cmp(iota, @a), cmp(iota, undefined)]
-[cmp(#quant[a: 0], [9]), cmp(#quant[a: 0], #0x[ff]), cmp(#quant[a: 0], true), cmp(#quant[a: 0], 1e300), cmp(#quant[a: 0], #0x[z: ff]), cmp(#quant[a: 0], #Z@9(9)), cmp(#quant[a: 0], -5), cmp(#quant[a: 0], null), cmp(#quant[a: 0], iota), cmp(#quant[a: 0], #quant[a: 0]), cmp(#quant[a: 0], {}), cmp(#quant[a: 0], ""), cmp(#quant[a: 0], @a), cmp(#quant[a: 0], undefined)]
-[cmp({}, [9]), cmp({}, #0x[ff]), cmp({}, true), cmp({}, 1e300), cmp({}, #0x[z: ff]), cmp({}, #Z@9(9)), cmp({}, -5), cmp({}, null), cmp({}, iota), cmp({}, #quant[a: 0]), cmp({}, {}), cmp({}, ""), cmp({}, @a), cmp({}, undefined)]
-[cmp("", [9]), cmp("", #0x[ff]), cmp("", true), cmp("", 1e300), cmp("", #0x[z: ff]), cmp("", #Z@9(9)), cmp("", -5), cmp("", null), cmp("", iota), cmp("", #quant[a: 0]), cmp("", {}), cmp("", ""), cmp("", @a), cmp("", undefined)]
-[cmp(@a, [9]), cmp(@a, #0x[ff]), cmp(@a, true), cmp(@a, 1e300), cmp(@a, #0x[z: ff]), cmp(@a, #Z@9(9)), cmp(@a, -5), cmp(@a, null), cmp(@a, iota), cmp(@a, #quant[a: 0]), cmp(@a, {}), cmp(@a, ""), cmp(@a, @a), cmp(@a, undefined)]
-[cmp(undefined, [9]), cmp(undefined, #0x[ff]), cmp(undefined, true), cmp(undefined, 1e300), cmp(undefined, #0x[z: ff]), cmp(undefined, #Z@9(9)), cmp(undefined, -5), cmp(undefined, null), cmp(undefined, iota), cmp(undefined, #quant[a: 0]), cmp(undefined, {}), cmp(undefined, ""), cmp(undefined, @a), cmp(undefined, undefined)]
+[intrinsics."infix :<=>:"([9], [9]), intrinsics."infix :<=>:"([9], #0x[ff]), intrinsics."infix :<=>:"([9], true), intrinsics."infix :<=>:"([9], 1e300), intrinsics."infix :<=>:"([9], #0x[z: ff]), intrinsics."infix :<=>:"([9], #Z@9(9)), intrinsics."infix :<=>:"([9], -5), intrinsics."infix :<=>:"([9], null), intrinsics."infix :<=>:"([9], iota), intrinsics."infix :<=>:"([9], #quant[a: 0]), intrinsics."infix :<=>:"([9], {}), intrinsics."infix :<=>:"([9], ""), intrinsics."infix :<=>:"([9], @a), intrinsics."infix :<=>:"([9], undefined)]
+[intrinsics."infix :<=>:"(#0x[ff], [9]), intrinsics."infix :<=>:"(#0x[ff], #0x[ff]), intrinsics."infix :<=>:"(#0x[ff], true), intrinsics."infix :<=>:"(#0x[ff], 1e300), intrinsics."infix :<=>:"(#0x[ff], #0x[z: ff]), intrinsics."infix :<=>:"(#0x[ff], #Z@9(9)), intrinsics."infix :<=>:"(#0x[ff], -5), intrinsics."infix :<=>:"(#0x[ff], null), intrinsics."infix :<=>:"(#0x[ff], iota), intrinsics."infix :<=>:"(#0x[ff], #quant[a: 0]), intrinsics."infix :<=>:"(#0x[ff], {}), intrinsics."infix :<=>:"(#0x[ff], ""), intrinsics."infix :<=>:"(#0x[ff], @a), intrinsics."infix :<=>:"(#0x[ff], undefined)]
+[intrinsics."infix :<=>:"(true, [9]), intrinsics."infix :<=>:"(true, #0x[ff]), intrinsics."infix :<=>:"(true, true), intrinsics."infix :<=>:"(true, 1e300), intrinsics."infix :<=>:"(true, #0x[z: ff]), intrinsics."infix :<=>:"(true, #Z@9(9)), intrinsics."infix :<=>:"(true, -5), intrinsics."infix :<=>:"(true, null), intrinsics."infix :<=>:"(true, iota), intrinsics."infix :<=>:"(true, #quant[a: 0]), intrinsics."infix :<=>:"(true, {}), intrinsics."infix :<=>:"(true, ""), intrinsics."infix :<=>:"(true, @a), intrinsics."infix :<=>:"(true, undefined)]
+[intrinsics."infix :<=>:"(1e300, [9]), intrinsics."infix :<=>:"(1e300, #0x[ff]), intrinsics."infix :<=>:"(1e300, true), intrinsics."infix :<=>:"(1e300, 1e300), intrinsics."infix :<=>:"(1e300, #0x[z: ff]), intrinsics."infix :<=>:"(1e300, #Z@9(9)), intrinsics."infix :<=>:"(1e300, -5), intrinsics."infix :<=>:"(1e300, null), intrinsics."infix :<=>:"(1e300, iota), intrinsics."infix :<=>:"(1e300, #quant[a: 0]), intrinsics."infix :<=>:"(1e300, {}), intrinsics."infix :<=>:"(1e300, ""), intrinsics."infix :<=>:"(1e300, @a), intrinsics."infix :<=>:"(1e300, undefined)]
+[intrinsics."infix :<=>:"(#0x[z: ff], [9]), intrinsics."infix :<=>:"(#0x[z: ff], #0x[ff]), intrinsics."infix :<=>:"(#0x[z: ff], true), intrinsics."infix :<=>:"(#0x[z: ff], 1e300), intrinsics."infix :<=>:"(#0x[z: ff], #0x[z: ff]), intrinsics."infix :<=>:"(#0x[z: ff], #Z@9(9)), intrinsics."infix :<=>:"(#0x[z: ff], -5), intrinsics."infix :<=>:"(#0x[z: ff], null), intrinsics."infix :<=>:"(#0x[z: ff], iota), intrinsics."infix :<=>:"(#0x[z: ff], #quant[a: 0]), intrinsics."infix :<=>:"(#0x[z: ff], {}), intrinsics."infix :<=>:"(#0x[z: ff], ""), intrinsics."infix :<=>:"(#0x[z: ff], @a), intrinsics."infix :<=>:"(#0x[z: ff], undefined)]
+[intrinsics."infix :<=>:"(#Z@9(9), [9]), intrinsics."infix :<=>:"(#Z@9(9), #0x[ff]), intrinsics."infix :<=>:"(#Z@9(9), true), intrinsics."infix :<=>:"(#Z@9(9), 1e300), intrinsics."infix :<=>:"(#Z@9(9), #0x[z: ff]), intrinsics."infix :<=>:"(#Z@9(9), #Z@9(9)), intrinsics."infix :<=>:"(#Z@9(9), -5), intrinsics."infix :<=>:"(#Z@9(9), null), intrinsics."infix :<=>:"(#Z@9(9), iota), intrinsics."infix :<=>:"(#Z@9(9), #quant[a: 0]), intrinsics."infix :<=>:"(#Z@9(9), {}), intrinsics."infix :<=>:"(#Z@9(9), ""), intrinsics."infix :<=>:"(#Z@9(9), @a), intrinsics."infix :<=>:"(#Z@9(9), undefined)]
+[intrinsics."infix :<=>:"(-5, [9]), intrinsics."infix :<=>:"(-5, #0x[ff]), intrinsics."infix :<=>:"(-5, true), intrinsics."infix :<=>:"(-5, 1e300), intrinsics."infix :<=>:"(-5, #0x[z: ff]), intrinsics."infix :<=>:"(-5, #Z@9(9)), intrinsics."infix :<=>:"(-5, -5), intrinsics."infix :<=>:"(-5, null), intrinsics."infix :<=>:"(-5, iota), intrinsics."infix :<=>:"(-5, #quant[a: 0]), intrinsics."infix :<=>:"(-5, {}), intrinsics."infix :<=>:"(-5, ""), intrinsics."infix :<=>:"(-5, @a), intrinsics."infix :<=>:"(-5, undefined)]
+[intrinsics."infix :<=>:"(null, [9]), intrinsics."infix :<=>:"(null, #0x[ff]), intrinsics."infix :<=>:"(null, true), intrinsics."infix :<=>:"(null, 1e300), intrinsics."infix :<=>:"(null, #0x[z: ff]), intrinsics."infix :<=>:"(null, #Z@9(9)), intrinsics."infix :<=>:"(null, -5), intrinsics."infix :<=>:"(null, null), intrinsics."infix :<=>:"(null, iota), intrinsics."infix :<=>:"(null, #quant[a: 0]), intrinsics."infix :<=>:"(null, {}), intrinsics."infix :<=>:"(null, ""), intrinsics."infix :<=>:"(null, @a), intrinsics."infix :<=>:"(null, undefined)]
+[intrinsics."infix :<=>:"(iota, [9]), intrinsics."infix :<=>:"(iota, #0x[ff]), intrinsics."infix :<=>:"(iota, true), intrinsics."infix :<=>:"(iota, 1e300), intrinsics."infix :<=>:"(iota, #0x[z: ff]), intrinsics."infix :<=>:"(iota, #Z@9(9)), intrinsics."infix :<=>:"(iota, -5), intrinsics."infix :<=>:"(iota, null), intrinsics."infix :<=>:"(iota, iota), intrinsics."infix :<=>:"(iota, #quant[a: 0]), intrinsics."infix :<=>:"(iota, {}), intrinsics."infix :<=>:"(iota, ""), intrinsics."infix :<=>:"(iota, @a), intrinsics."infix :<=>:"(iota, undefined)]
+[intrinsics."infix :<=>:"(#quant[a: 0], [9]), intrinsics."infix :<=>:"(#quant[a: 0], #0x[ff]), intrinsics."infix :<=>:"(#quant[a: 0], true), intrinsics."infix :<=>:"(#quant[a: 0], 1e300), intrinsics."infix :<=>:"(#quant[a: 0], #0x[z: ff]), intrinsics."infix :<=>:"(#quant[a: 0], #Z@9(9)), intrinsics."infix :<=>:"(#quant[a: 0], -5), intrinsics."infix :<=>:"(#quant[a: 0], null), intrinsics."infix :<=>:"(#quant[a: 0], iota), intrinsics."infix :<=>:"(#quant[a: 0], #quant[a: 0]), intrinsics."infix :<=>:"(#quant[a: 0], {}), intrinsics."infix :<=>:"(#quant[a: 0], ""), intrinsics."infix :<=>:"(#quant[a: 0], @a), intrinsics."infix :<=>:"(#quant[a: 0], undefined)]
+[intrinsics."infix :<=>:"({}, [9]), intrinsics."infix :<=>:"({}, #0x[ff]), intrinsics."infix :<=>:"({}, true), intrinsics."infix :<=>:"({}, 1e300), intrinsics."infix :<=>:"({}, #0x[z: ff]), intrinsics."infix :<=>:"({}, #Z@9(9)), intrinsics."infix :<=>:"({}, -5), intrinsics."infix :<=>:"({}, null), intrinsics."infix :<=>:"({}, iota), intrinsics."infix :<=>:"({}, #quant[a: 0]), intrinsics."infix :<=>:"({}, {}), intrinsics."infix :<=>:"({}, ""), intrinsics."infix :<=>:"({}, @a), intrinsics."infix :<=>:"({}, undefined)]
+[intrinsics."infix :<=>:"("", [9]), intrinsics."infix :<=>:"("", #0x[ff]), intrinsics."infix :<=>:"("", true), intrinsics."infix :<=>:"("", 1e300), intrinsics."infix :<=>:"("", #0x[z: ff]), intrinsics."infix :<=>:"("", #Z@9(9)), intrinsics."infix :<=>:"("", -5), intrinsics."infix :<=>:"("", null), intrinsics."infix :<=>:"("", iota), intrinsics."infix :<=>:"("", #quant[a: 0]), intrinsics."infix :<=>:"("", {}), intrinsics."infix :<=>:"("", ""), intrinsics."infix :<=>:"("", @a), intrinsics."infix :<=>:"("", undefined)]
+[intrinsics."infix :<=>:"(@a, [9]), intrinsics."infix :<=>:"(@a, #0x[ff]), intrinsics."infix :<=>:"(@a, true), intrinsics."infix :<=>:"(@a, 1e300), intrinsics."infix :<=>:"(@a, #0x[z: ff]), intrinsics."infix :<=>:"(@a, #Z@9(9)), intrinsics."infix :<=>:"(@a, -5), intrinsics."infix :<=>:"(@a, null), intrinsics."infix :<=>:"(@a, iota), intrinsics."infix :<=>:"(@a, #quant[a: 0]), intrinsics."infix :<=>:"(@a, {}), intrinsics."infix :<=>:"(@a, ""), intrinsics."infix :<=>:"(@a, @a), intrinsics."infix :<=>:"(@a, undefined)]
+[intrinsics."infix :<=>:"(undefined, [9]), intrinsics."infix :<=>:"(undefined, #0x[ff]), intrinsics."infix :<=>:"(undefined, true), intrinsics."infix :<=>:"(undefined, 1e300), intrinsics."infix :<=>:"(undefined, #0x[z: ff]), intrinsics."infix :<=>:"(undefined, #Z@9(9)), intrinsics."infix :<=>:"(undefined, -5), intrinsics."infix :<=>:"(undefined, null), intrinsics."infix :<=>:"(undefined, iota), intrinsics."infix :<=>:"(undefined, #quant[a: 0]), intrinsics."infix :<=>:"(undefined, {}), intrinsics."infix :<=>:"(undefined, ""), intrinsics."infix :<=>:"(undefined, @a), intrinsics."infix :<=>:"(undefined, undefined)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=types.flan
@@ -80,13 +75,12 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 #
 
 sameType.flan:
-const cmp = #ident("op :<=>:")
-[cmp(false, true), cmp(-5, 5), cmp(1180591620717411303424, 5), cmp(-0., 0.), cmp(0., 0.0), cmp(infinity, nan), cmp(nan, nan), cmp(nan, 1.)]
-[cmp("a", "ab"), cmp("\u{ffff}", "\u{1f600}"), cmp("\u{d800}", "\u{e000}"), cmp("b", "a"), cmp(@a, @b), cmp(#0x[00], #0x[0000]), cmp(#0x[ff], #0x[00ff])]
-[cmp(#0x[a: ff], #0x[b: 00]), cmp(#quant[a: 5.], #quant[a: -1]), cmp(#quant[b: 0], #quant[a: 9]), cmp(#A@1(9), #B@1(0)), cmp(#B@1(1), #B@1(1))]
-[cmp([], [void]), cmp([void], [0]), cmp([1], [1, 0]), cmp([1, "a"], [1, 2]), cmp([1, void, 2], [1, void, 2]), cmp([void * 1000000000, 1], [void * 1000000000, 0])]
-[cmp({}, { a: 1 }), cmp({ a: 1, b: 2 }, { b: 2, a: 1 }), cmp({ a: 9 }, { b: 0 }), cmp({ a: 1. }, { a: 1 }), cmp({ b: 0 }, { a: 1, c: 1 })]
-[cmp(iota(), iota()), cmp(stdout, stderr), cmp(stderr, stdout), cmp(stdout, stdout), cmp(iota.iota, iota().sequence), cmp(iota.iota, stdout.iota)]
+[intrinsics."infix :<=>:"(false, true), intrinsics."infix :<=>:"(-5, 5), intrinsics."infix :<=>:"(1180591620717411303424, 5), intrinsics."infix :<=>:"(-0., 0.), intrinsics."infix :<=>:"(0., 0.0), intrinsics."infix :<=>:"(infinity, nan), intrinsics."infix :<=>:"(nan, nan), intrinsics."infix :<=>:"(nan, 1.)]
+[intrinsics."infix :<=>:"("a", "ab"), intrinsics."infix :<=>:"("\u{ffff}", "\u{1f600}"), intrinsics."infix :<=>:"("\u{d800}", "\u{e000}"), intrinsics."infix :<=>:"("b", "a"), intrinsics."infix :<=>:"(@a, @b), intrinsics."infix :<=>:"(#0x[00], #0x[0000]), intrinsics."infix :<=>:"(#0x[ff], #0x[00ff])]
+[intrinsics."infix :<=>:"(#0x[a: ff], #0x[b: 00]), intrinsics."infix :<=>:"(#quant[a: 5.], #quant[a: -1]), intrinsics."infix :<=>:"(#quant[b: 0], #quant[a: 9]), intrinsics."infix :<=>:"(#A@1(9), #B@1(0)), intrinsics."infix :<=>:"(#B@1(1), #B@1(1))]
+[intrinsics."infix :<=>:"([], [void]), intrinsics."infix :<=>:"([void], [0]), intrinsics."infix :<=>:"([1], [1, 0]), intrinsics."infix :<=>:"([1, "a"], [1, 2]), intrinsics."infix :<=>:"([1, void, 2], [1, void, 2]), intrinsics."infix :<=>:"([void * 1000000000, 1], [void * 1000000000, 0])]
+[intrinsics."infix :<=>:"({}, { a: 1 }), intrinsics."infix :<=>:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :<=>:"({ a: 9 }, { b: 0 }), intrinsics."infix :<=>:"({ a: 1. }, { a: 1 }), intrinsics."infix :<=>:"({ b: 0 }, { a: 1, c: 1 })]
+[intrinsics."infix :<=>:"(iota(), iota()), intrinsics."infix :<=>:"(stdout, stderr), intrinsics."infix :<=>:"(stderr, stdout), intrinsics."infix :<=>:"(stdout, stdout), intrinsics."infix :<=>:"(iota.iota, iota().sequence), intrinsics."infix :<=>:"(iota.iota, stdout.iota)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=sameType.flan
@@ -99,18 +93,15 @@ $ fvi --no-read --write-format=compact --load-from=sameType.flan
 --
 
 #
-# The trinary compare agrees with the four boolean functions and with
-# `op :==:`: it answers `@"=="` exactly when `op :==:` answers `true`.
+# The trinary compare agrees with the four boolean methods and with
+# `infix :==:`: it answers `@"=="` exactly when `infix :==:` answers `true`.
 #
 
 agrees.flan:
-const cmp = #ident("op :<=>:")
-const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
-[eq(cmp(1, 2), @"<"), lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2), eq(1, 2), ne(1, 2)]
-[eq(cmp(2, 2), @"=="), lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2), eq(2, 2), ne(2, 2)]
-[eq(cmp(3, 2), @">"), lt(3, 2), le(3, 2), gt(3, 2), ge(3, 2), eq(3, 2), ne(3, 2)]
-[eq(cmp(nan, nan), @"=="), eq(nan, nan), eq(cmp(-0., 0.), @"<"), eq(-0., 0.), eq(cmp(1, 1.), @">"), eq(1, 1.)]
+[intrinsics."infix :==:"(intrinsics."infix :<=>:"(1, 2), @"<"), intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2), intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)]
+[intrinsics."infix :==:"(intrinsics."infix :<=>:"(2, 2), @"=="), intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2), intrinsics."infix :==:"(2, 2), intrinsics."infix :!=:"(2, 2)]
+[intrinsics."infix :==:"(intrinsics."infix :<=>:"(3, 2), @">"), intrinsics."infix :<:"(3, 2), intrinsics."infix :<=:"(3, 2), intrinsics."infix :>:"(3, 2), intrinsics."infix :>=:"(3, 2), intrinsics."infix :==:"(3, 2), intrinsics."infix :!=:"(3, 2)]
+[intrinsics."infix :==:"(intrinsics."infix :<=>:"(nan, nan), @"=="), intrinsics."infix :==:"(nan, nan), intrinsics."infix :==:"(intrinsics."infix :<=>:"(-0., 0.), @"<"), intrinsics."infix :==:"(-0., 0.), intrinsics."infix :==:"(intrinsics."infix :<=>:"(1, 1.), @">"), intrinsics."infix :==:"(1, 1.)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=agrees.flan
@@ -122,27 +113,27 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 
 #
 # The argument count; an argument which produces no value; and the operator
-# which calls the function has colons, without which it is a syntax error.
+# which calls the method has colons, without which it is a syntax error.
 #
 
-$ fvi --no-read '#ident("op :<=>:")(1)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1)'
 --
 stderr:
-program:1:1-21: Function `op :<=>:` takes 2 arguments; got 1.
+program:1:1-27: Method `."infix :<=>:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :<=>:")(1, 2, 3)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1, 2, 3)'
 --
 stderr:
-program:1:1-27: Function `op :<=>:` takes 2 arguments; got 3.
+program:1:1-33: Method `."infix :<=>:"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :<=>:")(1, iota().name)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1, iota().name)'
 --
 stderr:
-program:1:23-33: Cannot use an expression which produces no value as a call argument.
+program:1:29-39: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

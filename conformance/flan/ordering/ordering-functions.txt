@@ -1,28 +1,9 @@
 #
-# The inter-type ordering functions `op :<:`, `op :<=:`, `op :>:`, and
-# `op :>=:` as built-in objects, and their errors.
+# The intrinsics object's inter-type ordering methods `infix :<:`,
+# `infix :<=:`, `infix :>:`, and `infix :>=:`, which the operators `:<:`,
+# `:<=:`, `:>:`, and `:>=:` call, and their errors. (The intrinsics object
+# itself is in `intrinsics/`.)
 #
-
-#
-# The functions are objects bound in the standard global environment, with
-# the sequence numbers -8 to -11, each named for itself.
-#
-
-objects.flan:
-const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
-[lt.type, lt.iota.type, lt.iota.name, lt.iota.sequence]
-[le.iota.name, le.iota.sequence, gt.iota.name, gt.iota.sequence, ge.iota.name, ge.iota.sequence]
---
-
-$ fvi --no-read --write-format=compact --load-from=objects.flan
-[@object,@iota,"op :<:",-8]
-["op :<=:",-9,"op :>:",-10,"op :>=:",-11]
---
-
-$ fvi --no-read --write-format=debug:compact '#ident("op :<:"); [#ident("op :>=:"), #ident("op :<=:").iota]'
-#object("op :<:")
-[#object("op :>=:"),#iota("op :<=:")]
---
 
 #
 # The four, of a first value before the second, after it, and equal to it;
@@ -31,13 +12,12 @@ $ fvi --no-read --write-format=debug:compact '#ident("op :<:"); [#ident("op :>=:
 #
 
 four.flan:
-const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
-[lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2)]
-[lt(2, 1), le(2, 1), gt(2, 1), ge(2, 1)]
-[lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2)]
-[lt("a", 1), le("a", 1), gt("a", 1), ge("a", 1)]
-[lt(1, "a"), le(1, "a"), gt(1, "a"), ge(1, "a")]
-lt(1, 2).type
+[intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2)]
+[intrinsics."infix :<:"(2, 1), intrinsics."infix :<=:"(2, 1), intrinsics."infix :>:"(2, 1), intrinsics."infix :>=:"(2, 1)]
+[intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2)]
+[intrinsics."infix :<:"("a", 1), intrinsics."infix :<=:"("a", 1), intrinsics."infix :>:"("a", 1), intrinsics."infix :>=:"("a", 1)]
+[intrinsics."infix :<:"(1, "a"), intrinsics."infix :<=:"(1, "a"), intrinsics."infix :>:"(1, "a"), intrinsics."infix :>=:"(1, "a")]
+intrinsics."infix :<:"(1, 2).type
 --
 
 $ fvi --no-read --write-format=compact --load-from=four.flan
@@ -50,11 +30,10 @@ $ fvi --no-read --write-format=compact --load-from=four.flan
 --
 
 #
-# A call written out, with no `const`; a call through the method `op ()`
-# and with spread arguments.
+# A call written out, and a call with spread arguments.
 #
 
-$ fvi --no-read --write-format=compact '#ident("op :<:")(1, 2); #ident("op :>:")(1, 2); #ident("op :<:")."op ()"("a", "b"); #ident("op :<=:")(...[2, 2]); #ident("op :>=:")(...[2], 3)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix :>:"(1, 2); intrinsics."infix :<:"("a", "b"); intrinsics."infix :<=:"(...[2, 2]); intrinsics."infix :>=:"(...[2], 3)'
 true
 false
 true
@@ -63,14 +42,12 @@ false
 --
 
 #
-# The four agree with each other and with `op :==:`.
+# The four agree with each other and with `infix :==:`.
 #
 
 consistent.flan:
-const lt = #ident("op :<:"); const le = #ident("op :<=:"); const gt = #ident("op :>:"); const ge = #ident("op :>=:")
-const eq = #ident("op :==:")
-[eq(le(1, 2), eq(lt(1, 2), true)), eq(ge(1, 2), lt(2, 1)), eq(gt(1, 2), lt(2, 1)), eq(le(2, 2), eq(2, 2))]
-[eq(lt(nan, nan), false), le(nan, nan), ge(nan, nan), eq(nan, nan)]
+[intrinsics."infix :==:"(intrinsics."infix :<=:"(1, 2), intrinsics."infix :==:"(intrinsics."infix :<:"(1, 2), true)), intrinsics."infix :==:"(intrinsics."infix :>=:"(1, 2), intrinsics."infix :<:"(2, 1)), intrinsics."infix :==:"(intrinsics."infix :>:"(1, 2), intrinsics."infix :<:"(2, 1)), intrinsics."infix :==:"(intrinsics."infix :<=:"(2, 2), intrinsics."infix :==:"(2, 2))]
+[intrinsics."infix :==:"(intrinsics."infix :<:"(nan, nan), false), intrinsics."infix :<=:"(nan, nan), intrinsics."infix :>=:"(nan, nan), intrinsics."infix :==:"(nan, nan)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=consistent.flan
@@ -82,44 +59,44 @@ $ fvi --no-read --write-format=compact --load-from=consistent.flan
 # The argument count, and an argument which produces no value.
 #
 
-$ fvi --no-read '#ident("op :<:")(1)'
+$ fvi --no-read 'intrinsics."infix :<:"(1)'
 --
 stderr:
-program:1:1-19: Function `op :<:` takes 2 arguments; got 1.
+program:1:1-25: Method `."infix :<:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :<=:")()'
+$ fvi --no-read 'intrinsics."infix :<=:"()'
 --
 stderr:
-program:1:1-19: Function `op :<=:` takes 2 arguments; got 0.
+program:1:1-25: Method `."infix :<=:"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :>:")(1, 2, 3)'
+$ fvi --no-read 'intrinsics."infix :>:"(1, 2, 3)'
 --
 stderr:
-program:1:1-25: Function `op :>:` takes 2 arguments; got 3.
+program:1:1-31: Method `."infix :>:"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :>=:")(1, iota().name)'
+$ fvi --no-read 'intrinsics."infix :>=:"(1, iota().name)'
 --
 stderr:
-program:1:22-32: Cannot use an expression which produces no value as a call argument.
+program:1:28-38: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :<:")(iota().name, 1)'
+$ fvi --no-read 'intrinsics."infix :<:"(iota().name, 1)'
 --
 stderr:
-program:1:18-28: Cannot use an expression which produces no value as a call argument.
+program:1:24-34: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 #
-# The operators which call the functions have colons: without them the
-# operators are those of the intra-type set, which call other functions.
+# The operators which call these methods have colons: without them the
+# operators are those of the intra-type set, which call other methods.
 #
 
 $ fvi --no-read --write-format=compact '[1 :<: 1., 1. :<: 1]'

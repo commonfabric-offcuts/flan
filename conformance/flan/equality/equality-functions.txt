@@ -1,57 +1,34 @@
 #
-# The comparison functions `op :==:` and `op :!=:` as built-in objects, the
-# universal method `op :==:`, and their errors.
+# The intrinsics object's methods `infix :==:` and `infix :!=:`, which the
+# operators `:==:` and `:!=:` call, the universal method `op :==:`, and their
+# errors. (The intrinsics object itself is in `intrinsics/`.)
 #
 
 #
-# The functions are objects bound in the standard global environment, with
-# the sequence numbers -4 and -5, each named for itself.
+# A call written out; a result is a `boolean`; and a call with spread
+# arguments.
 #
 
-objects.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
-[eq.type, eq.iota.type, eq.iota.name, eq.iota.sequence]
-[ne.type, ne.iota.type, ne.iota.name, ne.iota.sequence]
-[#ident("op :==:").iota.sequence, #ident("op :!=:").iota.name]
---
-
-$ fvi --no-read --write-format=compact --load-from=objects.flan
-[@object,@iota,"op :==:",-4]
-[@object,@iota,"op :!=:",-5]
-[-4,"op :!=:"]
---
-
-$ fvi --no-read --write-format=debug:compact '#ident("op :==:"); [#ident("op :!=:"), #ident("op :==:").iota]'
-#object("op :==:")
-[#object("op :!=:"),#iota("op :==:")]
---
-
-#
-# A call written out, with no `const`; a result is a `boolean`; and a call
-# through the method `op ()` and with spread arguments.
-#
-
-$ fvi --no-read --write-format=compact '#ident("op :==:")(1, 1); #ident("op :!=:")(1, 1); #ident("op :==:")(1, 1).type; #ident("op :!=:")("a", 1).type'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"(1, 1); intrinsics."infix :!=:"(1, 1); intrinsics."infix :==:"(1, 1).type; intrinsics."infix :!=:"("a", 1).type'
 true
 false
 @boolean
 @boolean
 --
 
-$ fvi --no-read --write-format=compact '#ident("op :==:")."op ()"([1], [1]); #ident("op :==:")(...[2, 2]); #ident("op :!=:")(...[2], 3)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1], [1]); intrinsics."infix :==:"(...[2, 2]); intrinsics."infix :!=:"(...[2], 3)'
 true
 true
 true
 --
 
 #
-# `op :!=:` is the opposite of `op :==:`, and comparing the two answers says
-# so.
+# `infix :!=:` is the opposite of `infix :==:`, and comparing the two
+# answers says so.
 #
 
 opposite.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
-ne(eq(1, 2), ne(1, 2)); ne(eq(1, 1), ne(1, 1)); eq(eq(1, 1), true); eq(ne("a", @a), true)
+intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)); intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1)); intrinsics."infix :==:"(intrinsics."infix :==:"(1, 1), true); intrinsics."infix :==:"(intrinsics."infix :!=:"("a", @a), true)
 --
 
 $ fvi --no-read --write-format=compact --load-from=opposite.flan
@@ -62,57 +39,41 @@ true
 --
 
 #
-# A `const` of a function's own name shadows the function from the next
-# statement on, and the function is as it was under another name.
+# The methods take two arguments.
 #
 
-shadow.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
-const #ident("op :==:") = 5
-#ident("op :==:"); eq(1, 1)
---
-
-$ fvi --no-read --write-format=compact --load-from=shadow.flan
-5
-true
---
-
-#
-# The functions take two arguments.
-#
-
-$ fvi --no-read '#ident("op :==:")()'
+$ fvi --no-read 'intrinsics."infix :==:"()'
 --
 stderr:
-program:1:1-19: Function `op :==:` takes 2 arguments; got 0.
+program:1:1-25: Method `."infix :==:"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :==:")(1)'
+$ fvi --no-read 'intrinsics."infix :==:"(1)'
 --
 stderr:
-program:1:1-20: Function `op :==:` takes 2 arguments; got 1.
+program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :==:")(1, 2, 3)'
+$ fvi --no-read 'intrinsics."infix :==:"(1, 2, 3)'
 --
 stderr:
-program:1:1-26: Function `op :==:` takes 2 arguments; got 3.
+program:1:1-32: Method `."infix :==:"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :!=:")(1)'
+$ fvi --no-read 'intrinsics."infix :!=:"(1)'
 --
 stderr:
-program:1:1-20: Function `op :!=:` takes 2 arguments; got 1.
+program:1:1-26: Method `."infix :!=:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :!=:")(...[1, 2, 3, 4])'
+$ fvi --no-read 'intrinsics."infix :!=:"(...[1, 2, 3, 4])'
 --
 stderr:
-program:1:1-34: Function `op :!=:` takes 2 arguments; got 4.
+program:1:1-40: Method `."infix :!=:"()` takes 2 arguments; got 4.
 --
 exit 1
 
@@ -120,32 +81,31 @@ exit 1
 # Each argument must be a value.
 #
 
-$ fvi --no-read '#ident("op :==:")(iota().name, 1)'
+$ fvi --no-read 'intrinsics."infix :==:"(iota().name, 1)'
 --
 stderr:
-program:1:19-29: Cannot use an expression which produces no value as a call argument.
+program:1:25-35: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
-$ fvi --no-read '#ident("op :!=:")(1, stdout.printStr(""))'
+$ fvi --no-read 'intrinsics."infix :!=:"(1, stdout.printStr(""))'
 --
 stderr:
-program:1:22-40: Cannot use an expression which produces no value as a call argument.
+program:1:28-46: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 #
-# With an alternative that is an `iota` kept in a `const`, the function tells
+# With an alternative that is an `iota` kept in a `const`, the method tells
 # a `void` wrangler's result from every value the first operand could have
 # produced.
 #
 
 sentinel.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
 const none = iota()
 const found = iota().name ?? none
 const other = stdout.iota.name ?? none
-[eq(found, none), eq(other, none), ne(other, none), other]
+[intrinsics."infix :==:"(found, none), intrinsics."infix :==:"(other, none), intrinsics."infix :!=:"(other, none), other]
 --
 
 $ fvi --no-read --write-format=compact --load-from=sentinel.flan
@@ -228,8 +188,9 @@ program:1:1-19: Cannot get `."op :==:"` of a value of type `int`.
 exit 1
 
 #
-# The names are not identifiers. (The operators which call the functions are
-# in `equality-operators.txt`, and `=` is not one of them.)
+# `op :==:` is not an identifier, nor a global binding. (The operators which
+# call the methods are in `equality-operators.txt`, and `=` is not one of
+# them.)
 #
 
 $ fvi --no-read '1 = 1'

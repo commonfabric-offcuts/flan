@@ -155,7 +155,7 @@ describe('the prefix operators', () => {
   test('refer to no variable of their own', () => {
     expect(FreeVariables.of(FlanParser.parseExpression('!t'))).toStrictEqual(['t']);
     expect(FreeVariables.of(FlanParser.parseExpression('~n == ~m')))
-      .toStrictEqual(['op ==', 'n', 'm']);
+      .toStrictEqual(['n', 'm']);
     expect(FreeVariables.of(FlanParser.parseExpression('!true'))).toStrictEqual([]);
   });
 
@@ -187,7 +187,7 @@ describe('the prefix operators', () => {
     expect(value('[...[!t]][0]')).toBe(false);
     expect(value('[10, 20][~-2]')).toBe(20n);
     expect(value('{ ((!t).type.string): 8 }["boolean"]')).toBe(8n);
-    expect(value('#ident("op ==")(~n, -6)')).toBe(true);
+    expect(value('intrinsics."infix =="(~n, -6)')).toBe(true);
     expect(value('[-n, +n][0]')).toBe(-5n);
     expect(value('{ a: -n, b: +n }["b"]')).toBe(5n);
     expect(value('[void * +n].length')).toBe(5n);

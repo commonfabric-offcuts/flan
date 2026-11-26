@@ -20,14 +20,14 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to.
-* [Comparison functions](./comparison.md): the functions `op :==:` and
-  `op :!=:`, which say whether two values are equal; `op :<=>:`, `op :<:`,
-  `op :<=:`, `op :>:`, and `op :>=:`, which say how two values are ordered;
-  and `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, and `op <=>`,
-  which compare two values of one shape.
-* [`newInstance`](../data-model/instance.md#the-function-newinstance): the
-  function which makes an [instance](../data-model/instance.md) from a tag
-  and a payload, which an instance with an expression in it calls.
+* [`intrinsics`](./intrinsics.md): the object whose methods the
+  comparison operators and instance literals with expressions in them
+  call.
+* [Comparisons](./comparison.md): the intrinsics object's comparison
+  methods, which the comparison operators call: `:==:` and `:!=:`, which say
+  whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
+  which say how two values are ordered; and `==`, `!=`, `<`, `<=`, `>`,
+  `>=`, and `<=>`, which compare two values of one shape.
 
 ## Runtime values
 
@@ -86,32 +86,17 @@ binding, and the object itself is as it was.
 
 The built-in objects, each with its name:
 
-| Name       | What it is |
-|:-----------|:-----------|
-| `iota`     | A function: [`iota`](./iota.md#the-function-iota) |
-| `stdout`   | A stream: [the standard output](./streams.md), where the context has one |
-| `stderr`   | A stream: [the standard error](./streams.md), where the context has one |
-| `op :==:`  | A function: [equal](./comparison.md) |
-| `op :!=:`  | A function: [not equal](./comparison.md) |
-| `op ==`    | A function: [equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op !=`    | A function: [not equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op :<:`   | A function: [before](./comparison.md#the-ordering-functions) |
-| `op :<=:`  | A function: [before or equal](./comparison.md#the-ordering-functions) |
-| `op :>:`   | A function: [after](./comparison.md#the-ordering-functions) |
-| `op :>=:`  | A function: [after or equal](./comparison.md#the-ordering-functions) |
-| `op :<=>:` | A function: [the trinary compare](./comparison.md#the-ordering-functions) |
-| `op <`     | A function: [before, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op <=`    | A function: [before or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op >`     | A function: [after, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op >=`    | A function: [after or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
-| `op <=>`   | A function: [the quaternary compare](./comparison.md#the-intra-type-functions) |
-| `newInstance` | A function: [makes an instance](../data-model/instance.md#the-function-newinstance) |
+| Name         | What it is |
+|:-------------|:-----------|
+| `iota`       | A function: [`iota`](./iota.md#the-function-iota) |
+| `stdout`     | A stream: [the standard output](./streams.md), where the context has one |
+| `stderr`     | A stream: [the standard error](./streams.md), where the context has one |
+| `intrinsics` | An object: [the intrinsics object](./intrinsics.md) |
 
-A name which is not an identifier, such as `op :==:`, is referred to with
-[`#ident("<name>")`](../flan/README.md#expressions). All of these but `iota`,
-`stdout`, and `stderr` are also the
-[intrinsics](../flan/ast.md#intrinsics) of Flan's AST: the operators and
-computed instance literals parse to calls of them.
+The comparison operators and instance literals with expressions in them
+call the intrinsics object's methods without looking `intrinsics` up (see
+[Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's binding of the
+name does not change what they do.
 
 ## Identity-bearing objects
 
@@ -126,9 +111,9 @@ of them:
   it may have a name, which `.name` yields.
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
   and the object's sequence number is that `iota`'s. A
-  [function](./function.md) is an object, and so is a
-  [stream](./streams.md); which of them an object is, is its class, which
-  `.class` yields.
+  [function](./function.md) is an object, and so are a
+  [stream](./streams.md) and the [intrinsics object](./intrinsics.md); which
+  of them an object is, is its class, which `.class` yields.
 
 Sequence numbers are given out by the vat. The first `iota` a program makes
 has the number `0`, and each one after it the number one more than the one

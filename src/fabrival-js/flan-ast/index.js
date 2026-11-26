@@ -3,6 +3,7 @@ export { Construction } from '#x/Construction';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
 export { Holes } from '#x/Holes';
+export { Intrinsics } from '#x/Intrinsics';
 export { Literal } from '#x/Literal';
 export { Program } from '#x/Program';
 export { Spread } from '#x/Spread';

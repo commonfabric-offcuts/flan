@@ -4,11 +4,10 @@
 #
 
 iotas.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
 const a = iota(); const b = iota()
-[eq(a, a), ne(a, a), eq(a, b), ne(a, b), eq(b, a)]
-[eq(iota(), iota()), ne(iota(), iota())]
-[a.sequence, b.sequence, eq(a.sequence, 0), eq(a, a.sequence)]
+[intrinsics."infix :==:"(a, a), intrinsics."infix :!=:"(a, a), intrinsics."infix :==:"(a, b), intrinsics."infix :!=:"(a, b), intrinsics."infix :==:"(b, a)]
+[intrinsics."infix :==:"(iota(), iota()), intrinsics."infix :!=:"(iota(), iota())]
+[a.sequence, b.sequence, intrinsics."infix :==:"(a.sequence, 0), intrinsics."infix :==:"(a, a.sequence)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
@@ -22,12 +21,11 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 #
 
 builtIns.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
-[eq(iota, iota), eq(stdout, stdout), eq(stderr, stderr), eq(eq, eq), eq(ne, ne)]
-[eq(iota, stdout), eq(stdout, stderr), eq(eq, ne), ne(eq, ne), eq(eq, #ident("op :==:"))]
-[eq(iota.iota, iota.iota), eq(stdout.iota, stdout.iota), eq(stdout.iota, stderr.iota)]
-[eq(iota, iota.iota), ne(iota, iota.iota), eq(iota.iota, iota), eq(stdout, stdout.iota)]
-[eq(stdout.iota.name, "stdout"), eq(stdout.iota, "stdout"), eq(iota.iota.sequence, -1), eq(iota.iota, -1)]
+[intrinsics."infix :==:"(iota, iota), intrinsics."infix :==:"(stdout, stdout), intrinsics."infix :==:"(stderr, stderr), intrinsics."infix :==:"(intrinsics, intrinsics), intrinsics."infix :==:"(iota, iota)]
+[intrinsics."infix :==:"(iota, stdout), intrinsics."infix :==:"(stdout, stderr), intrinsics."infix :==:"(intrinsics, iota), intrinsics."infix :!=:"(intrinsics, iota), intrinsics."infix :==:"(intrinsics, intrinsics)]
+[intrinsics."infix :==:"(iota.iota, iota.iota), intrinsics."infix :==:"(stdout.iota, stdout.iota), intrinsics."infix :==:"(stdout.iota, stderr.iota)]
+[intrinsics."infix :==:"(iota, iota.iota), intrinsics."infix :!=:"(iota, iota.iota), intrinsics."infix :==:"(iota.iota, iota), intrinsics."infix :==:"(stdout, stdout.iota)]
+[intrinsics."infix :==:"(stdout.iota.name, "stdout"), intrinsics."infix :==:"(stdout.iota, "stdout"), intrinsics."infix :==:"(iota.iota.sequence, -1), intrinsics."infix :==:"(iota.iota, -1)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=builtIns.flan
@@ -44,10 +42,9 @@ $ fvi --no-read --write-format=compact --load-from=builtIns.flan
 #
 
 held.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
 const out = stdout; const mine = iota()
-[eq(out, stdout), eq([out], [stdout]), eq({ a: mine }, { a: mine }), eq({ a: mine }, { a: iota() })]
-[eq(#T@1(mine), #T@1(mine)), ne(#T@1(mine), #T@1(iota())), eq([mine, 1], [mine, 1.])]
+[intrinsics."infix :==:"(out, stdout), intrinsics."infix :==:"([out], [stdout]), intrinsics."infix :==:"({ a: mine }, { a: mine }), intrinsics."infix :==:"({ a: mine }, { a: iota() })]
+[intrinsics."infix :==:"(#T@1(mine), #T@1(mine)), intrinsics."infix :!=:"(#T@1(mine), #T@1(iota())), intrinsics."infix :==:"([mine, 1], [mine, 1.])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=held.flan
@@ -65,9 +62,8 @@ pair.fval:
 
 
 perValue.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
 const mine = iota()
-[it, mine.sequence, eq(mine, mine), eq(mine, iota())]
+[it, mine.sequence, intrinsics."infix :==:"(mine, mine), intrinsics."infix :==:"(mine, iota())]
 --
 
 $ fvi --write-format=compact --load-from=perValue.flan < pair.fval

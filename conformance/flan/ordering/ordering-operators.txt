@@ -1,7 +1,8 @@
 #
 # The ordering operators `:<:`, `:<=:`, `:>:`, `:>=:`, and the trinary
-# compare operator `:<=>:`, each of which is a call of the function named
-# `op ` and then the operator, with the operands as its arguments.
+# compare operator `:<=>:`, each of which is a call of the intrinsics object's
+# method named `infix ` and then the operator, with the operands as its
+# arguments.
 #
 
 #
@@ -10,20 +11,17 @@
 #
 
 types.flan:
-const lt = #ident("op :<:"); const le = #ident("op :<=:")
-const gt = #ident("op :>:"); const ge = #ident("op :>=:")
-const cmp = #ident("op :<=>:")
-[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2, 1 :<=>: 2, lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2), cmp(1, 2)]
-[2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2, 2 :<=>: 2, lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2), cmp(2, 2)]
-[3 :<: 2, 3 :<=: 2, 3 :>: 2, 3 :>=: 2, 3 :<=>: 2, lt(3, 2), le(3, 2), gt(3, 2), ge(3, 2), cmp(3, 2)]
-[1 :<: 1., 1 :>=: 1., 1 :<=>: 1., lt(1, 1.), ge(1, 1.), cmp(1, 1.)]
-[nan :<=>: nan, nan :>: infinity, -0. :<: 0., -0. :<=>: 0., cmp(nan, nan), gt(nan, infinity), lt(-0., 0.), cmp(-0., 0.)]
-["a" :<: "b", "b" :<=>: "a", "a" :<: @a, "\u{ffff}" :<: "\u{10000}", lt("a", "b"), cmp("b", "a"), lt("a", @a), lt("\u{ffff}", "\u{10000}")]
-[null :<=>: null, null :<: undefined, false :<: true, true :>=: true, cmp(null, null), lt(null, undefined), lt(false, true), ge(true, true)]
-[[1] :<: [1, 0], [void, 1] :<: [0, 1], [1, "a"] :<=>: [1, 2], lt([1], [1, 0]), lt([void, 1], [0, 1]), cmp([1, "a"], [1, 2])]
-[{ a: 1, b: 2 } :<: { a: 1, c: 0 }, { b: 2, a: 1 } :<=>: { a: 1, b: 2 }, lt({ a: 1, b: 2 }, { a: 1, c: 0 }), cmp({ b: 2, a: 1 }, { a: 1, b: 2 })]
-[#T@1[1] :<: #T@2[0], #T@1[1] :>: #T@1[0], lt(#T@1[1], #T@2[0]), gt(#T@1[1], #T@1[0])]
-[#quant[m: 1] :<: #quant[m: 2], #quant[m: 1.] :<: #quant[m: 1], #quant[m: 9] :<: #quant[s: 1], lt(#quant[m: 1], #quant[m: 2]), lt(#quant[m: 1.], #quant[m: 1]), lt(#quant[m: 9], #quant[s: 1])]
+[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2, 1 :<=>: 2, intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2), intrinsics."infix :<=>:"(1, 2)]
+[2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2, 2 :<=>: 2, intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2), intrinsics."infix :<=>:"(2, 2)]
+[3 :<: 2, 3 :<=: 2, 3 :>: 2, 3 :>=: 2, 3 :<=>: 2, intrinsics."infix :<:"(3, 2), intrinsics."infix :<=:"(3, 2), intrinsics."infix :>:"(3, 2), intrinsics."infix :>=:"(3, 2), intrinsics."infix :<=>:"(3, 2)]
+[1 :<: 1., 1 :>=: 1., 1 :<=>: 1., intrinsics."infix :<:"(1, 1.), intrinsics."infix :>=:"(1, 1.), intrinsics."infix :<=>:"(1, 1.)]
+[nan :<=>: nan, nan :>: infinity, -0. :<: 0., -0. :<=>: 0., intrinsics."infix :<=>:"(nan, nan), intrinsics."infix :>:"(nan, infinity), intrinsics."infix :<:"(-0., 0.), intrinsics."infix :<=>:"(-0., 0.)]
+["a" :<: "b", "b" :<=>: "a", "a" :<: @a, "\u{ffff}" :<: "\u{10000}", intrinsics."infix :<:"("a", "b"), intrinsics."infix :<=>:"("b", "a"), intrinsics."infix :<:"("a", @a), intrinsics."infix :<:"("\u{ffff}", "\u{10000}")]
+[null :<=>: null, null :<: undefined, false :<: true, true :>=: true, intrinsics."infix :<=>:"(null, null), intrinsics."infix :<:"(null, undefined), intrinsics."infix :<:"(false, true), intrinsics."infix :>=:"(true, true)]
+[[1] :<: [1, 0], [void, 1] :<: [0, 1], [1, "a"] :<=>: [1, 2], intrinsics."infix :<:"([1], [1, 0]), intrinsics."infix :<:"([void, 1], [0, 1]), intrinsics."infix :<=>:"([1, "a"], [1, 2])]
+[{ a: 1, b: 2 } :<: { a: 1, c: 0 }, { b: 2, a: 1 } :<=>: { a: 1, b: 2 }, intrinsics."infix :<:"({ a: 1, b: 2 }, { a: 1, c: 0 }), intrinsics."infix :<=>:"({ b: 2, a: 1 }, { a: 1, b: 2 })]
+[#T@1[1] :<: #T@2[0], #T@1[1] :>: #T@1[0], intrinsics."infix :<:"(#T@1[1], #T@2[0]), intrinsics."infix :>:"(#T@1[1], #T@1[0])]
+[#quant[m: 1] :<: #quant[m: 2], #quant[m: 1.] :<: #quant[m: 1], #quant[m: 9] :<: #quant[s: 1], intrinsics."infix :<:"(#quant[m: 1], #quant[m: 2]), intrinsics."infix :<:"(#quant[m: 1.], #quant[m: 1]), intrinsics."infix :<:"(#quant[m: 9], #quant[s: 1])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=types.flan
@@ -132,7 +130,7 @@ const less = 1 :<: 2
 #T@1(1 :<=>: 1)
 [...[[1] :<: [2]], ...(iota().name ?? [2 :>: 2])]
 [4, 5][[1 :<: 2].length]
-#ident("op :==:")(1 :<=>: 2, @"<")
+intrinsics."infix :==:"(1 :<=>: 2, @"<")
 (iota().name ?? 1) :<: 2
 iota().name ?? (1 :>=: 2)
 --
@@ -170,31 +168,24 @@ true
 --
 
 #
-# An operator is a reference to the variable of its name, in scope where it
-# is written: a program's own declaration of the name changes what the
-# operator calls in the statements after it, and not before.
+# The operator calls the intrinsics object's method directly, without looking
+# up any variable, so no declaration changes what it calls: neither one of a
+# name such as `op ==`, nor one of `intrinsics`.
 #
 
 shadow.flan:
 1 :<: 2
-const #ident("op :<:") = #ident("op :>:")
+const #ident("op :<:") = 5
+const intrinsics = 6
 1 :<: 2
-const #ident("op :<=>:") = #ident("op :==:")
 [1 :<=>: 1, 1 :<=>: 2, 1 :<=: 2]
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
 true
-false
-[true,false,true]
+true
+[@"==",@"<",true]
 --
-
-$ fvi --no-read 'const #ident("op :>=:") = iota; 1 :>=: 2'
---
-stderr:
-program:1:33-40: Function `iota` takes 0 arguments; got 2.
---
-exit 1
 
 #
 # An operand which produces no value, and an error in an operand: the call
@@ -204,14 +195,14 @@ exit 1
 $ fvi --no-read '1 :<: iota().name'
 --
 stderr:
-program:1:7-17: Cannot use an expression which produces no value as a call argument.
+program:1:7-17: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name :<=>: 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces no value as a call argument.
+program:1:1-11: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
@@ -230,7 +221,7 @@ program:1:1-6: Index 5 out of range (length 1).
 exit 1
 
 #
-# Compound operands are compared as the functions compare them.
+# Compound operands are compared as the intrinsics compare them.
 #
 
 $ fvi --no-read --write-format=compact '[[[1]]] :<: [[[2]]]; [[[1]]] :<=>: [[[1]]]'

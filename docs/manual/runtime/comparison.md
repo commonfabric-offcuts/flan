@@ -1,22 +1,26 @@
-Runtime library: comparison functions
-=====================================
+Runtime library: comparisons
+============================
 
-The comparison functions say whether two values are equal, and how two
-values are ordered. There are two sets of them, for the two ways of
-comparing values which the [data model](../data-model/README.md#equality)
-defines:
+The comparisons say whether two values are equal, and how two values are
+ordered. Each is a method of the [intrinsics object](./intrinsics.md), and
+each is what a [comparison operator](../flan/README.md#comparison-operators)
+of Flan calls: the method of each is named `infix ` and then its operator,
+so `<a> :==: <b>` is `intrinsics."infix :==:"(<a>, <b>)` (with the
+intrinsics object itself, whatever a program binds the name `intrinsics`
+to). There are two sets of them, for the two ways of comparing values which
+the [data model](../data-model/README.md#equality) defines:
 
-* **The inter-type functions** take any two values at all, of the same type
-  or of different types, and every pair has an answer: no pair of values is
-  an error to compare. `op :==:` and `op :!=:` say whether two values are
-  [equal](../data-model/README.md#equality), and
-  [the ordering functions](#the-ordering-functions) `op :<=>:`, `op :<:`,
-  `op :<=:`, `op :>:`, and `op :>=:` say how two values stand in the
+* **The inter-type comparisons** take any two values at all, of the same
+  type or of different types, and every pair has an answer: no pair of
+  values is an error to compare. `:==:` and `:!=:` say whether two values
+  are [equal](../data-model/README.md#equality), and
+  [the ordering comparisons](#the-ordering-comparisons) `:<=>:`, `:<:`,
+  `:<=:`, `:>:`, and `:>=:` say how two values stand in the
   [order](../data-model/README.md#order) of all values.
-* **The intra-type functions**, `op ==`, `op !=`, `op <`, `op <=`, `op >`,
-  `op >=`, and `op <=>`, are the
-  [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons):
-  they compare two values of one
+* **The intra-type comparisons**, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
+  `<=>`, are the
+  [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons)
+  of the data model: they compare two values of one
   [shape](../data-model/README.md#shape), like with like, and two values of
   different shapes are an error to compare. Two values of different types
   are of different shapes, and so are two arrays of different lengths, two
@@ -27,32 +31,23 @@ defines:
   before nor after anything, and `-0.` is equal to `0.`.
 
 ```
-$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
-[same(nan, nan), eq(nan, nan)]; [same(-0., 0.), eq(-0., 0.)]; [same(1., 1.0), eq(1., 1.0)]'
+$ fvi --no-read --write-format=compact '[nan :==: nan, nan == nan]; [-0. :==: 0., -0. == 0.]; [1. :==: 1.0, 1. == 1.0]'
 [true,false]
 [false,true]
 [true,true]
 
-$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
-same(1, 1.); eq(1, 1.)'
+$ fvi --no-read --write-format=compact '1 :==: 1.; 1 == 1.'
 false
-program:2:14-22: Cannot compare values of different types: `int`, `float`.
+program:1:12-18: Cannot compare values of different types: `int`, `float`.
 ```
 
-## The inter-type equality functions
+## The inter-type equality comparisons
 
-Both are [built-in functions](./README.md#the-standard-global-environment),
-and each is what a
-[comparison operator](../flan/README.md#comparison-operators) of Flan calls.
-Each is bound under a name which is not an identifier, so a program which
-refers to the function itself does so with
-[`#ident("<name>")`](../flan/README.md#expressions):
-
-* `<a> :==: <b>`, which is `#ident("op :==:")(<a>, <b>)` -- The function
-  `op :==:`: `true` if the two values are equal, and `false` if not.
-* `<a> :!=: <b>`, which is `#ident("op :!=:")(<a>, <b>)` -- The function
-  `op :!=:`: `false` if the two values are equal, and `true` if not. It is
-  the opposite of `op :==:` for every pair.
+* `<a> :==: <b>`, which is `intrinsics."infix :==:"(<a>, <b>)` -- `true`
+  if the two values are equal, and `false` if not.
+* `<a> :!=: <b>`, which is `intrinsics."infix :!=:"(<a>, <b>)` -- `false`
+  if the two values are equal, and `true` if not. It is the opposite of
+  `:==:` for every pair.
 
 ```
 $ fvi --no-read --write-format=compact '[1, "a"] :==: [1, "a"]; 1 :==: 2; 1 :!=: 2'
@@ -60,32 +55,20 @@ true
 false
 true
 
-$ fvi --no-read --write-format=compact '#ident("op :==:")([1, "a"], [1, "a"]); #ident("op :==:")(1, 2); #ident("op :!=:")(1, 2)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1, "a"], [1, "a"]); intrinsics."infix :!=:"(1, 2)'
 true
-false
 true
 ```
 
-A [`const` declaration](../flan/README.md#const-declarations) gives one a
-name which is an identifier:
+### What the inter-type equality comparisons do
 
-```
-$ fvi --no-read --write-format=compact 'const eq = #ident("op :==:")
-eq("a", "a"); eq(nan, nan); eq(-0., 0.)'
-true
-true
-false
-```
-
-### What the inter-type equality functions do
-
-Each function takes two arguments, each of which must be a value: a call
+Each method takes two arguments, each of which must be a value: a call
 with any other number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and so is an
 argument which [produces no value](../flan/README.md#no-value). The result
 is a [`boolean`](../data-model/boolean.md).
 
-`op :==:` looks first at the types of the two values:
+`:==:` looks first at the types of the two values:
 
 * If the types differ, the values are not equal, and that is the answer. So
   an `int` is never equal to a `float` (`1` is not equal to `1.`), a string
@@ -94,12 +77,11 @@ is a [`boolean`](../data-model/boolean.md).
 * If the types are the same, the answer is what the method `op :==:` of the
   first value yields when given the second.
 
-`op :!=:` does the same and yields the opposite answer. There is no method
+`:!=:` does the same and yields the opposite answer. No value has a method
 `op :!=:`.
 
 ```
-$ fvi --no-read --write-format=compact 'const eq = #ident("op :==:")
-eq(1, 1.); eq("abc", @abc); eq(null, undefined); eq(iota, iota.iota)'
+$ fvi --no-read --write-format=compact '1 :==: 1.; "abc" :==: @abc; null :==: undefined; iota :==: iota.iota'
 false
 false
 false
@@ -112,8 +94,7 @@ are not equal, and that is not an error; two of one type are compared by the
 method `op :==:` of the first.
 
 ```
-$ fvi --no-read --write-format=compact 'const eq = #ident("op :==:")
-eq({ a: [1, 2.] }, { a: [1, 2] }); eq({ a: [1, 2.], b: nan }, { b: nan, a: [1, 2.0] })'
+$ fvi --no-read --write-format=compact '{ a: [1, 2.] } :==: { a: [1, 2] }; { a: [1, 2.], b: nan } :==: { b: nan, a: [1, 2.0] }'
 false
 true
 ```
@@ -122,8 +103,8 @@ An [identity-bearing object](./README.md#identity-bearing-objects) is equal
 only to itself:
 
 ```
-$ fvi --no-read --write-format=compact 'const eq = #ident("op :==:"); const mine = iota()
-eq(mine, mine); eq(mine, iota()); eq(stdout, stdout); eq(stdout, stderr)'
+$ fvi --no-read --write-format=compact 'const mine = iota()
+mine :==: mine; mine :==: iota(); stdout :==: stdout; stdout :==: stderr'
 true
 false
 true
@@ -145,57 +126,48 @@ false
 false
 ```
 
-## The ordering functions
+## The ordering comparisons
 
-The five are [built-in functions](./README.md#the-standard-global-environment),
-and each is what a
-[comparison operator](../flan/README.md#comparison-operators) of Flan calls.
-Each is bound under a name which is not an identifier, so a program which
-refers to the function itself does so with
-[`#ident("<name>")`](../flan/README.md#expressions). Each says how its two
-arguments stand in the [order](../data-model/README.md#order) of all values:
+Each says how its two operands stand in the
+[order](../data-model/README.md#order) of all values:
 
-* `#ident("op :<=>:")(<a>, <b>)` -- The function `op :<=>:`, the **trinary
-  compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="` if the two
-  are equal, and `@">"` if `<a>` is after `<b>`.
-* `#ident("op :<:")(<a>, <b>)` -- The function `op :<:`: `true` if `<a>` is
-  before `<b>`, and `false` if not.
-* `#ident("op :<=:")(<a>, <b>)` -- The function `op :<=:`: `true` if `<a>` is
-  before `<b>` or equal to it, and `false` if not.
-* `#ident("op :>:")(<a>, <b>)` -- The function `op :>:`: `true` if `<a>` is
-  after `<b>`, and `false` if not.
-* `#ident("op :>=:")(<a>, <b>)` -- The function `op :>=:`: `true` if `<a>` is
-  after `<b>` or equal to it, and `false` if not.
+* `<a> :<=>: <b>`, which is `intrinsics."infix :<=>:"(<a>, <b>)` -- The
+  **trinary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
+  if the two are equal, and `@">"` if `<a>` is after `<b>`.
+* `<a> :<: <b>`, which is `intrinsics."infix :<:"(<a>, <b>)` -- `true` if
+  `<a>` is before `<b>`, and `false` if not.
+* `<a> :<=: <b>`, which is `intrinsics."infix :<=:"(<a>, <b>)` -- `true` if
+  `<a>` is before `<b>` or equal to it, and `false` if not.
+* `<a> :>: <b>`, which is `intrinsics."infix :>:"(<a>, <b>)` -- `true` if
+  `<a>` is after `<b>`, and `false` if not.
+* `<a> :>=: <b>`, which is `intrinsics."infix :>=:"(<a>, <b>)` -- `true` if
+  `<a>` is after `<b>` or equal to it, and `false` if not.
 
 ```
-$ fvi --no-read --write-format=compact 'const cmp = #ident("op :<=>:")
-cmp(1, 2); cmp(2, 2); cmp(3, 2)'
+$ fvi --no-read --write-format=compact '1 :<=>: 2; 2 :<=>: 2; 3 :<=>: 2'
 @"<"
 @"=="
 @">"
 
-$ fvi --no-read --write-format=compact 'const lt = #ident("op :<:"); const le = #ident("op :<=:")
-const gt = #ident("op :>:"); const ge = #ident("op :>=:")
-[lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2)]; [lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2)]'
+$ fvi --no-read --write-format=compact '[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2]; [2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2]'
 [true,true,false,false]
 [false,true,false,true]
 ```
 
 The order is total, so the trinary compare has an answer for every two
-values, and the answer is `@"=="` exactly when `op :==:` says the two are
+values, and the answer is `@"=="` exactly when `:==:` says the two are
 equal. `nan` is equal to itself and after every other `float`, and `-0.` is
 before `0.`:
 
 ```
-$ fvi --no-read --write-format=compact 'const cmp = #ident("op :<=>:")
-[cmp(-0., 0.), cmp(0., -0.), cmp(+infinity, nan), cmp(nan, nan)]'
+$ fvi --no-read --write-format=compact '[-0. :<=>: 0., 0. :<=>: -0., +infinity :<=>: nan, nan :<=>: nan]'
 [@"<",@">",@"<",@"=="]
 ```
 
-### What the ordering functions do
+### What the ordering comparisons do
 
-Each function takes two arguments, each of which must be a value, as the
-equality functions do. The result of `op :<=>:` is a
+Each method takes two arguments, each of which must be a value, as the
+equality methods do. The result of `:<=>:` is a
 [`symbol`](../data-model/symbol.md), and that of each of the others is a
 [`boolean`](../data-model/boolean.md). Each looks first at the types of the
 two values:
@@ -206,14 +178,13 @@ two values:
   `object`, `quant`, `record`, `string`, `symbol`, `undefined`. So every
   `float` is before every `int`, whatever the two numbers.
 * If the types are the same, the answer is from what the method `op :<=>:`
-  of the first value yields when given the second: `op :<=>:` yields that
-  itself, `op :<:` yields `true` for `@"<"`, `op :<=:` for `@"<"` and
-  `@"=="`, `op :>:` for `@">"`, and `op :>=:` for `@">"` and `@"=="`.
+  of the first value yields when given the second: `:<=>:` yields that
+  itself, `:<:` yields `true` for `@"<"`, `:<=:` for `@"<"` and `@"=="`,
+  `:>:` for `@">"`, and `:>=:` for `@">"` and `@"=="`.
 
 ```
-$ fvi --no-read --write-format=compact 'const cmp = #ident("op :<=>:"); const lt = #ident("op :<:")
-[cmp(2., 1), cmp(1, 2.), cmp([9], "a"), cmp("z", @a), cmp(null, undefined)]
-[lt(2., 1), lt(1, 2.), lt([9], "a"), lt("z", @a), lt(null, undefined)]'
+$ fvi --no-read --write-format=compact '[2. :<=>: 1, 1 :<=>: 2., [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined]
+[2. :<: 1, 1 :<: 2., [9] :<: "a", "z" :<: @a, null :<: undefined]'
 [@"<",@">",@"<",@"<",@"<"]
 [true,false,true,true,true]
 ```
@@ -225,10 +196,9 @@ are in the order of their types' names, which is not an error, and two of
 one type are ordered by the method `op :<=>:` of the first.
 
 ```
-$ fvi --no-read --write-format=compact 'const lt = #ident("op :<:")
-[lt([1, 2], [1, 3]), lt([1], [1, 0]), lt([void, 5], [0, 5]), lt([1, "a"], [1, 2])]
-[lt({ a: 1 }, { a: 2 }), lt({ a: 9 }, { b: 0 }), lt({ a: 1 }, { a: 1, b: 0 })]
-[lt("abc", "abd"), lt("ab", "abc"), lt(#quant[m: 2.], #quant[m: 1])]'
+$ fvi --no-read --write-format=compact '[[1, 2] :<: [1, 3], [1] :<: [1, 0], [void, 5] :<: [0, 5], [1, "a"] :<: [1, 2]]
+[{ a: 1 } :<: { a: 2 }, { a: 9 } :<: { b: 0 }, { a: 1 } :<: { a: 1, b: 0 }]
+["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.] :<: #quant[m: 1]]'
 [true,true,true,false]
 [true,true,true]
 [true,true,true]
@@ -239,8 +209,8 @@ ordered by sequence number, an object by that of its `iota`. Those made by a
 program count up from `0`, and the built-in ones have negative numbers:
 
 ```
-$ fvi --no-read --write-format=compact 'const lt = #ident("op :<:"); const one = iota(); const two = iota()
-[lt(one, two), lt(two, one), lt(iota.iota, one)]'
+$ fvi --no-read --write-format=compact 'const one = iota(); const two = iota()
+[one :<: two, two :<: one, iota.iota :<: one]'
 [true,false,true]
 ```
 
@@ -256,7 +226,7 @@ when the receiver's method `op :==:` yields `true` for the same argument.
 
 An argument of another type is a
 [runtime error](../flan/errors.md#runtime-error-catalog): ordering values of
-two types is what the functions do, and the method does not do it over.
+two types is what the comparisons do, and the method does not do it over.
 
 ```
 $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); "b"."op :<=>:"("a"); nan."op :<=>:"(nan); [1]."op :<=>:"([1, 0])'
@@ -269,58 +239,47 @@ $ fvi --no-read '(1)."op :<=>:"(2.)'
 program:1:1-18: Cannot compare values of different types: `int`, `float`.
 ```
 
-`op :==:` and `op :<=>:` are the only methods of the inter-type functions:
-`op :!=:`, `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` are functions and
-not methods, and so are `op !=`, `op <`, `op <=`, `op >`, and `op >=`: the
-methods are `op :==:` and `op :<=>:`, and `op ==` and `op <=>`.
+Of the comparisons, values have only the methods `op :==:` and `op :<=>:`,
+and `op ==` and `op <=>`: the others are the intrinsics object's alone.
 
 ```
 $ fvi --no-read '(1)."op :<:"(2)'
 program:1:1-15: Cannot call `."op :<:"()` on a value of type `int`.
 ```
 
-## The intra-type functions
+## The intra-type comparisons
 
-All seven are
-[built-in functions](./README.md#the-standard-global-environment). Each is
-bound under a name which is not an identifier, so a program refers to one
-with [`#ident("<name>")`](../flan/README.md#expressions). Each is what a
-[comparison operator](../flan/README.md#comparison-operators) of Flan calls:
-
-* `<a> == <b>`, which is `#ident("op ==")(<a>, <b>)` -- The function
-  `op ==`: `true` if the two values, which must be of one shape, are
+* `<a> == <b>`, which is `intrinsics."infix =="(<a>, <b>)` -- `true` if the
+  two values, which must be of one shape, are
   [equal by the intra-type comparison](../data-model/README.md#equality-within-a-shape),
   and `false` if not.
-* `<a> != <b>`, which is `#ident("op !=")(<a>, <b>)` -- The function
-  `op !=`: the opposite of `op ==` for two values of one shape, and the
-  error `op ==` is for two of different shapes.
+* `<a> != <b>`, which is `intrinsics."infix !="(<a>, <b>)` -- The opposite
+  of `==` for two values of one shape, and the error `==` is for two of
+  different shapes.
 
 The other five say how two values of one shape stand in the
 [intra-type order](../data-model/README.md#order-within-a-shape), in which
 two values are equal, or one is before the other, or the two are unordered:
 
-* `<a> <=> <b>`, which is `#ident("op <=>")(<a>, <b>)` -- The function
-  `op <=>`, **the quaternary compare**: the symbol `@"<"` if `<a>` is before
-  `<b>`, `@"=="` if the two are equal, and `@">"` if `<a>` is after `<b>`;
-  and [no value](../flan/README.md#the-void-wrangler) if the two are
-  unordered.
-* `<a> < <b>`, which is `#ident("op <")(<a>, <b>)` -- The function `op <`:
-  `true` if `<a>` is before `<b>`, and `false` if not.
-* `<a> <= <b>`, which is `#ident("op <=")(<a>, <b>)` -- The function
-  `op <=`: `true` if `<a>` is before `<b>` or the two are equal, and `false`
-  if not.
-* `<a> > <b>`, which is `#ident("op >")(<a>, <b>)` -- The function `op >`:
-  `true` if `<a>` is after `<b>`, and `false` if not.
-* `<a> >= <b>`, which is `#ident("op >=")(<a>, <b>)` -- The function
-  `op >=`: `true` if `<a>` is after `<b>` or the two are equal, and `false`
-  if not.
+* `<a> <=> <b>`, which is `intrinsics."infix <=>"(<a>, <b>)` -- **The
+  quaternary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
+  if the two are equal, and `@">"` if `<a>` is after `<b>`; and
+  [no value](../flan/README.md#the-void-wrangler) if the two are unordered.
+* `<a> < <b>`, which is `intrinsics."infix <"(<a>, <b>)` -- `true` if `<a>`
+  is before `<b>`, and `false` if not.
+* `<a> <= <b>`, which is `intrinsics."infix <="(<a>, <b>)` -- `true` if
+  `<a>` is before `<b>` or the two are equal, and `false` if not.
+* `<a> > <b>`, which is `intrinsics."infix >"(<a>, <b>)` -- `true` if `<a>`
+  is after `<b>`, and `false` if not.
+* `<a> >= <b>`, which is `intrinsics."infix >="(<a>, <b>)` -- `true` if
+  `<a>` is after `<b>` or the two are equal, and `false` if not.
 
-The trinary compare `op :<=>:` has three answers because the order of all
+The trinary compare `:<=>:` has three answers because the order of all
 values is total: of any two values, one is before the other or they are
 equal. The quaternary compare has a fourth, because the intra-type order is
 partial: a `nan` is neither before, nor equal to, nor after any `float`. So
-all four of `op <`, `op <=`, `op >`, and `op >=` are `false` for an
-unordered pair, and "not before" does not mean "equal or after."
+all four of `<`, `<=`, `>`, and `>=` are `false` for an unordered pair, and
+"not before" does not mean "equal or after."
 
 ```
 $ fvi --no-read --write-format=compact '"a" == "a"; 1 == 2; 1 != 2; [1, 2] == [1, 2]'
@@ -333,29 +292,22 @@ $ fvi --no-read --write-format=compact '[1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 
 [nan < 1., nan >= 1., (nan <=> 1.) ?? @unordered]'
 [true,false,@"<",@"==",@">"]
 [false,false,@unordered]
-
-$ fvi --no-read --write-format=compact 'const lt = #ident("op <"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt(1, 2), ge(1, 2), cmp(1, 2), cmp(2, 2), cmp(3, 2)]
-[lt(nan, 1.), ge(nan, 1.), cmp(nan, 1.) ?? @unordered]'
-[true,false,@"<",@"==",@">"]
-[false,false,@unordered]
 ```
 
 An operator and a `??` together need parentheses, so the quaternary compare
 operator with a default for an unordered pair is written
 `(<a> <=> <b>) ?? <default>`.
 
-### What the intra-type functions do
+### What the intra-type comparisons do
 
-Each function takes two arguments, each of which must be a value, as the
-inter-type functions do. The answer of `op ==` is what the method `op ==`
-of the first value yields when given the second, and the answer of `op !=`
-is the opposite of that. The answer of `op <=>` is what the method `op <=>`
-of the first value yields when given the second, and the other four answer
-from that method too: `op <` is `true` for `@"<"`; `op <=` for `@"<"` or
-`@"=="`; `op >` for `@">"`; `op >=` for `@">"` or `@"=="`; and each is
-`false` otherwise, no value included. An error from the method is the error
-of the function.
+Each method takes two arguments, each of which must be a value, as the
+inter-type methods do. The answer of `==` is what the method `op ==` of the
+first value yields when given the second, and the answer of `!=` is the
+opposite of that. The answer of `<=>` is what the method `op <=>` of the
+first value yields when given the second, and the other four answer from
+that method too: `<` is `true` for `@"<"`; `<=` for `@"<"` or `@"=="`; `>`
+for `@">"`; `>=` for `@">"` or `@"=="`; and each is `false` otherwise, no
+value included. An error from the method is the error of the comparison.
 
 Two values of different types are a
 [runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
@@ -365,11 +317,11 @@ with a `float`, a string with a symbol, or an [object](./object.md) with
 its own `iota`.
 
 ```
-$ fvi --no-read '#ident("op !=")("abc", @abc)'
-program:1:1-28: Cannot compare values of different types: `string`, `symbol`.
+$ fvi --no-read '"abc" != @abc'
+program:1:1-13: Cannot compare values of different types: `string`, `symbol`.
 
-$ fvi --no-read '#ident("op <")(1, 1.)'
-program:1:1-21: Cannot compare values of different types: `int`, `float`.
+$ fvi --no-read '1 < 1.'
+program:1:1-6: Cannot compare values of different types: `int`, `float`.
 ```
 
 Two values of one type, type by type:
@@ -378,12 +330,12 @@ Two values of one type, type by type:
   [`boolean`](../data-model/boolean.md), [`int`](../data-model/int.md),
   [`string`](../data-model/string.md), [`symbol`](../data-model/symbol.md),
   [`blob`](../data-model/blob.md), [`hash`](../data-model/hash.md), and
-  [`iota`](./iota.md) -- As the inter-type functions compare them. Any two
+  [`iota`](./iota.md) -- As the inter-type comparisons compare them. Any two
   values of one of these types are of one shape: two strings or two `blob`s
   of different lengths, and two hashes of different algorithm tags.
 * [`float`](../data-model/float.md) -- As IEEE 754 compares them.
 * [`quant`](../data-model/quant.md) -- The two must be of one unit, and are
-  compared as their values are by these functions: so two with `float`
+  compared as their values are by these comparisons: so two with `float`
   values, as those `float`s are. Two of different units are a runtime
   error, ``Cannot compare quants of different units: `<unit>`, `<unit>`.``,
   and two of one unit whose values are an `int` and a `float` are the error
@@ -406,11 +358,11 @@ Two values of one type, type by type:
   error: ``Cannot compare objects of different classes: `<class>`,
   `<class>`.``
 
-The parts of two values are compared by these same functions' rule, each by
-the method of the part of the first value. So a difference of shape between
-two parts is the error it would be for the parts alone, wherever the parts
-are; and it is the error whatever else is so of the two values, an earlier
-part which already differs included.
+The parts of two values are compared by these same comparisons' rule, each
+by the method of the part of the first value. So a difference of shape
+between two parts is the error it would be for the parts alone, wherever
+the parts are; and it is the error whatever else is so of the two values,
+an earlier part which already differs included.
 
 ```
 $ fvi --no-read '[1, 2] == [1, 2, 3]'
@@ -422,8 +374,8 @@ program:1:1-38: Cannot compare records of different keys: only one has `b`.
 $ fvi --no-read '[1, "x"] == [2, 5]'
 program:1:1-18: Cannot compare values of different types: `string`, `int`.
 
-$ fvi --no-read '#ident("op ==")(#quant[m: 1.], #quant[s: 1.])'
-program:1:1-45: Cannot compare quants of different units: `m`, `s`.
+$ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
+program:1:1-30: Cannot compare quants of different units: `m`, `s`.
 
 $ fvi --no-read 'stdout == iota'
 program:1:1-14: Cannot compare objects of different classes: `stream`, `function`.
@@ -434,24 +386,22 @@ is, and are ordered by the first pair which is not equal: so a `nan` makes
 two values unordered only where it is in that pair.
 
 ```
-$ fvi --no-read --write-format=compact 'const lt = #ident("op <"); const cmp = #ident("op <=>")
-[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]]
-[lt([1, 2], [1, 3]), lt({ a: 1, b: 9 }, { a: 2, b: 0 }), lt([void, 2], [0, 1]), cmp(#T@1(2), #T@1(1))]
-[[nan] == [nan], lt([1, nan], [2, nan]), lt([nan, 1], [nan, 2]), cmp([nan, 1], [nan, 2]) ?? @unordered]'
+$ fvi --no-read --write-format=compact '[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]]
+[[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [void, 2] < [0, 1], #T@1(2) <=> #T@1(1)]
+[[nan] == [nan], [1, nan] < [2, nan], [nan, 1] < [nan, 2], ([nan, 1] <=> [nan, 2]) ?? @unordered]'
 [true,true,true,false]
 [true,true,true,@">"]
 [false,true,false,@unordered]
 ```
 
 `float`s, and `quant`s whose values are `float`s, beside what the inter-type
-functions say of them:
+comparisons say of them:
 
 ```
-$ fvi --no-read --write-format=compact 'const same = #ident("op :==:"); const eq = #ident("op ==")
-[same(nan, nan), eq(nan, nan), nan != nan]
-[same(-0., 0.), eq(-0., 0.)]
-[same(#quant[m: nan], #quant[m: nan]), eq(#quant[m: nan], #quant[m: nan])]
-[same(#quant[m: -0.], #quant[m: 0.]), eq(#quant[m: -0.], #quant[m: 0.])]'
+$ fvi --no-read --write-format=compact '[nan :==: nan, nan == nan, nan != nan]
+[-0. :==: 0., -0. == 0.]
+[#quant[m: nan] :==: #quant[m: nan], #quant[m: nan] == #quant[m: nan]]
+[#quant[m: -0.] :==: #quant[m: 0.], #quant[m: -0.] == #quant[m: 0.]]'
 [true,false,true]
 [false,true]
 [true,false]
@@ -463,7 +413,7 @@ shape: they are unequal, and ordered by their tags.
 
 ```
 $ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256); const two = #0x[01].hash(@flan)
-[one == two, #ident("op <")(two, one)]'
+[one == two, two < one]'
 [false,true]
 ```
 
@@ -471,8 +421,8 @@ An [identity-bearing object](./README.md#identity-bearing-objects) is equal
 only to itself, and is ordered by its sequence number:
 
 ```
-$ fvi --no-read --write-format=compact 'const eq = #ident("op =="); const mine = iota()
-eq(mine, mine); eq(mine, iota()); eq(stdout, stdout); eq(stdout, stderr); #ident("op <")(stderr, stdout)'
+$ fvi --no-read --write-format=compact 'const mine = iota()
+mine == mine; mine == iota(); stdout == stdout; stdout == stderr; stderr < stdout'
 true
 false
 true
@@ -489,7 +439,7 @@ one argument, which must be of the receiver's shape. `op ==` yields a
 comparison; and `op <=>`, the quaternary compare, yields `@"<"`, `@"=="`, or
 `@">"`, or no value if the two are unordered. `op <=>` yields `@"=="`
 exactly when `op ==` yields `true`. An argument of another shape is the
-runtime error the functions give.
+runtime error the comparisons give.
 
 ```
 $ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op <=>"("b"); nan."op =="(nan); nan."op <=>"(nan) ?? @unordered'
@@ -505,7 +455,8 @@ $ fvi --no-read '[1]."op <=>"([2, 3])'
 program:1:1-20: Cannot compare arrays of different lengths: 1, 2.
 ```
 
-`op !=`, `op <`, `op <=`, `op >`, and `op >=` are functions and not methods.
+No value has a method `op !=`, `op <`, `op <=`, `op >`, or `op >=`: those
+are the intrinsics object's alone.
 
 ```
 $ fvi --no-read '(1)."op !="(2)'
@@ -517,30 +468,24 @@ program:1:1-13: Cannot call `."op <"()` on a value of type `int`.
 
 ## Errors
 
+An operand which produces no value is a runtime error, as is a direct call
+of one of the methods with any number of arguments but two:
+
 ```
 $ fvi --no-read '1 :!=: iota().name'
-program:1:8-18: Cannot use an expression which produces no value as a call argument.
+program:1:8-18: Cannot use an expression which produces no value as a method argument.
 
-$ fvi --no-read '#ident("op :==:")(1)'
-program:1:1-20: Function `op :==:` takes 2 arguments; got 1.
+$ fvi --no-read 'intrinsics."infix :==:"(1)'
+program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
 
-$ fvi --no-read '#ident("op :!=:")(1, iota().name)'
-program:1:22-32: Cannot use an expression which produces no value as a call argument.
-```
-
-The intra-type functions report the argument count and an argument which
-produces no value the same way:
-
-```
-$ fvi --no-read '#ident("op ==")(1)'
-program:1:1-18: Function `op ==` takes 2 arguments; got 1.
+$ fvi --no-read 'intrinsics."infix =="(1)'
+program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and
-instance a level) by any of the comparison functions or methods is a
-runtime error, when the comparison gets that far down: `Cannot compare the
-values: nesting too deep: more than 512 levels.` A comparison by the
-inter-type functions which is settled before that (by a difference above
-that level, say) is not an error; one by the intra-type functions goes
-through the whole of both values. This is one of the
-implementation's [limits](../limits.md#nesting-depth).
+instance a level) by any of the comparisons or methods is a runtime error,
+when the comparison gets that far down: `Cannot compare the values: nesting
+too deep: more than 512 levels.` An inter-type comparison which is settled
+before that (by a difference above that level, say) is not an error; an
+intra-type comparison goes through the whole of both values. This is one of
+the implementation's [limits](../limits.md#nesting-depth).

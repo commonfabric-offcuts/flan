@@ -69,6 +69,15 @@ that tells nodes apart by their `kind`. The internal objects are particular to
 an implementation, and differ between this project's implementations as they
 may between any others; the AST is what they share.
 
+The forms which are not calls of a value's own methods (the comparison
+operators, and instance literals with expressions in them) are calls of the
+intrinsics object's methods, with an `Intrinsics` node as the target. The
+translation turns that node into the object itself, so evaluating it looks
+up no name. The intrinsics object uses no state of a vat, so in JS there is
+one (`FabricIntrinsics.INSTANCE`, in `@this/std-core`), which every vat's
+standard global environment also binds as `intrinsics`; since nothing tells
+the objects of two vats apart, that is indistinguishable from one per vat.
+
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,
 that sees it (`FabrivalRuntimeError.withSpan()`, which an outer one does not
@@ -83,9 +92,7 @@ compatibility guarantee: it is there so that conformance cases which show
 the numbers (`debug` output, the order of identity-bearing objects, `flan`
 hashes) agree across the implementations of one version. The convention is
 that the built-in objects are numbered from `-1` down, in this order:
-`iota`, `stdout`, `stderr`, `op :==:`, `op :!=:`, `op ==`, `op !=`,
-`op :<:`, `op :<=:`, `op :>:`, `op :>=:`, `op :<=>:`, `op <`, `op <=`,
-`op >`, `op >=`, `op <=>`, `newInstance`. A stream which a vat has no print
+`iota`, `stdout`, `stderr`, `intrinsics`. A stream which a vat has no print
 sink for keeps its number, unused, so that the others do not move; and a new
 built-in object goes at the end, which changes no existing number or case. In JS the order
 is `@this/std-core`'s `BuiltIns.NAMES`.

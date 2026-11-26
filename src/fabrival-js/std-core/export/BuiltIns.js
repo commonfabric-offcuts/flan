@@ -1,10 +1,10 @@
-import {
-  BaseFabricValue, FabricBoolean, FabricFunction, FabricInstance, FabricIota,
-  FabricSymbol
-} from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabricFunction, FabricIota } from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
 
+import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricStream } from '#x/FabricStream';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/FabricStream').PrintSink} PrintSink */
@@ -24,13 +24,11 @@ import { FabricStream } from '#x/FabricStream';
 
 /**
  * The built-in objects, per the manual's runtime chapter: the function
- * `iota`, the streams `stdout` and `stderr`, the equality functions
- * `op :==:`, `op :!=:`, `op ==`, and `op !=`, and the ordering functions
- * `op :<:`, `op :<=:`, `op :>:`, `op :>=:`, `op :<=>:`, `op <`, `op <=`,
- * `op >`, `op >=`, and `op <=>`, and the function `newInstance`, which an
- * instance with an expression in it desugars to a call of. Each vat makes
- * its own, as the bindings of
- * its standard global environment ({@link BuiltIns.make}).
+ * `iota`, the streams `stdout` and `stderr`, and the intrinsics object
+ * (`FabricIntrinsics`), whose methods the comparison operators and instances
+ * with expressions in them parse to calls of. Each vat makes its own, as the
+ * bindings of its standard global environment ({@link BuiltIns.make}), but
+ * for the intrinsics object, which is the one every vat shares.
  *
  * The `iota` of a built-in object has a negative sequence number, `-1` for
  * the first in {@link BuiltIns.NAMES} and one less for each after it,
@@ -74,36 +72,13 @@ export class BuiltIns {
           : new FabricStream(iota, sinks.stderr);
       }
     }),
-    BuiltIns.#function2('op :==:',
-      (a, b) => FabricBoolean.from(a.equals(b))),
-    BuiltIns.#function2('op :!=:',
-      (a, b) => FabricBoolean.from(!a.equals(b))),
-    BuiltIns.#function2('op ==',
-      (a, b) => FabricBoolean.from(a.equalsIntraType(b))),
-    BuiltIns.#function2('op !=',
-      (a, b) => FabricBoolean.from(!a.equalsIntraType(b))),
-    BuiltIns.#function2('op :<:',
-      (a, b) => FabricBoolean.from(a.compare(b) < 0)),
-    BuiltIns.#function2('op :<=:',
-      (a, b) => FabricBoolean.from(a.compare(b) <= 0)),
-    BuiltIns.#function2('op :>:',
-      (a, b) => FabricBoolean.from(a.compare(b) > 0)),
-    BuiltIns.#function2('op :>=:',
-      (a, b) => FabricBoolean.from(a.compare(b) >= 0)),
-    BuiltIns.#function2('op :<=>:',
-      (a, b) => BuiltIns.#orderSymbolElseNull(a.compare(b))),
-    BuiltIns.#function2('op <',
-      (a, b) => FabricBoolean.from(a.compareIntraType(b) < 0)),
-    BuiltIns.#function2('op <=',
-      (a, b) => FabricBoolean.from(a.compareIntraType(b) <= 0)),
-    BuiltIns.#function2('op >',
-      (a, b) => FabricBoolean.from(a.compareIntraType(b) > 0)),
-    BuiltIns.#function2('op >=',
-      (a, b) => FabricBoolean.from(a.compareIntraType(b) >= 0)),
-    BuiltIns.#function2('op <=>',
-      (a, b) => BuiltIns.#orderSymbolElseNull(a.compareIntraType(b))),
-    BuiltIns.#function2('newInstance',
-      (tag, payload) => BuiltIns.#newInstance(tag, payload))
+    Object.freeze({
+      name: FabricIntrinsics.NAME,
+      // The one shared object, whose `iota` has this place's sequence
+      // number (`FabricIntrinsics.SEQUENCE`), and so stands in for the one
+      // made here.
+      make: () => FabricIntrinsics.INSTANCE
+    })
   ]);
 
   /**
@@ -154,58 +129,6 @@ export class BuiltIns {
     }
 
     return result;
-  }
-
-  /**
-   * Makes the table entry for a built-in function of two arguments.
-   *
-   * @param {string} name The function's name.
-   * @param {(a: BaseFabricValue, b: BaseFabricValue) => ?BaseFabricValue}
-   *   call What a call of it does.
-   * @returns {TypeBuiltIn} The entry.
-   */
-  static #function2(name, call) {
-    return Object.freeze({
-      name,
-      make: (/** @type {IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota) => {
-        return new FabricFunction(iota, 2, call);
-      }
-    });
-  }
-
-  /**
-   * Makes an instance, as the function `newInstance` does: from a tag, which
-   * must be a `symbol`, and a payload of any type.
-   *
-   * @param {BaseFabricValue} tag The tag.
-   * @param {BaseFabricValue} payload The payload.
-   * @returns {FabricInstance} The instance.
-   * @throws {FabrivalRuntimeError} Thrown if the tag is not a `symbol`.
-   */
-  static #newInstance(tag, payload) {
-    // A program's value, so checked: what it is is not known by construction.
-    if (!(tag instanceof FabricSymbol)) {
-      throw FabrivalRuntimeError.partWrongType(
-        'instance tag', ['symbol'], tag.typeName);
-    }
-
-    return new FabricInstance(tag, payload);
-  }
-
-  /**
-   * Gets the symbol for a comparison's answer, as the trinary and quaternary
-   * compares produce it.
-   *
-   * @param {number} order `-1`, `0`, or `1` if the first value is before the
-   *   second, equal to it, or after it, or `NaN` if the two are unordered.
-   * @returns {?FabricSymbol} The answer's symbol, or `null` (no value) for
-   *   an unordered pair.
-   */
-  static #orderSymbolElseNull(order) {
-    return Number.isNaN(order)
-      ? null
-      : new FabricSymbol(BaseFabricValue.ORDER_NAMES[order + 1]);
   }
 
   static {

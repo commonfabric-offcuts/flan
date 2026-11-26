@@ -14,8 +14,11 @@ the broad tag forms FVAL1 cannot carry, with no format prefix), a
 `void` entries, each a `VoidEntry`, `Spread` entries, or runs of holes counted
 by an expression, each a `Holes`), a `Call` (a call of the method `name` of
 the value of `target`, with `args`: every getter call, method call, bracket
-form, call, and prefix or comparison operator is one), or a `VoidWrangler`
-(two or more expressions with a `??` between each and the next).
+form, call, and prefix or comparison operator is one, and a comparison
+operator's target, like a computed instance literal's, is an `Intrinsics`),
+a `VoidWrangler` (two or more expressions with a `??` between each and the
+next), or an `Intrinsics` (the intrinsics object itself, which a runtime
+evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses
 leave no node. `FreeVariables.of()` lists
 the names a program or expression refers to, which the environment it is

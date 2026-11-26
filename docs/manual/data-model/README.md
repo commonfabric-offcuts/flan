@@ -88,9 +88,9 @@ The types of the [runtime library](../runtime/README.md) which are not data,
 [identity-bearing](../runtime/README.md#identity-bearing-objects): a value of
 either is equal only to itself.
 
-In Flan, the [comparison functions](../runtime/comparison.md) `op :==:` and
-`op :!=:` say whether two values are equal, and so does the universal
-method [`op :==:`](#universal-methods).
+In Flan, the [comparisons](../runtime/comparison.md) `:==:` and `:!=:` say
+whether two values are equal, and so does the universal method
+[`op :==:`](#universal-methods).
 
 ## Order
 
@@ -152,9 +152,9 @@ The limit on nesting which [equality](#equality) has applies to the order
 too: values nested more than 512 levels are a runtime error to compare, if
 the comparison gets that far down.
 
-In Flan, the [comparison functions](../runtime/comparison.md) `op :<=>:`
-(the trinary compare), `op :<:`, `op :<=:`, `op :>:`, and `op :>=:` say how
-two values are ordered, and so does the universal method
+In Flan, the [comparisons](../runtime/comparison.md) `:<=>:` (the trinary
+compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered,
+and so does the universal method
 [`op :<=>:`](#universal-methods) for two values of one type.
 
 ## The intra-type comparisons
@@ -252,10 +252,10 @@ intra-type comparisons too: values nested more than 512 levels are a
 runtime error to compare, a value with itself included.
 
 In Flan, the [comparison operators](../flan/README.md#comparison-operators)
-`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, which call the
-[comparison functions](../runtime/comparison.md) `op ==`, `op !=`, `op <`,
-`op <=`, `op >`, `op >=`, and `op <=>` (the quaternary compare), are the
-intra-type comparisons, and so are the universal methods
+`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which
+call the [intrinsics object](../runtime/intrinsics.md)'s
+[comparison methods](../runtime/comparison.md), are the intra-type
+comparisons, and so are the universal methods
 [`op ==` and `op <=>`](#universal-methods).
 
 ## Types
@@ -513,26 +513,26 @@ Every type has these six:
   error.
 * `."op :==:"(<other>)` -- The method `op :==:`: whether the value is
   [equal](#equality) to `<other>`, as a [`boolean`](boolean.md). For an
-  argument of another type, that is `false`. The function `op :==:`, one of
-  the [comparison functions](../runtime/comparison.md), calls this method
-  when its two arguments are of one type, and the method of a value with
-  parts compares each pair of parts as that function does.
+  argument of another type, that is `false`. The
+  [comparison](../runtime/comparison.md) `:==:` calls this method when its
+  two operands are of one type, and the method of a value with parts
+  compares each pair of parts as that comparison does.
 * `."op :<=>:"(<other>)` -- The method `op :<=>:`, the trinary compare: how
   the value and `<other>` stand in the [order](#order), as a
   [`symbol`](symbol.md): `@"<"` if the value is before `<other>`, `@"=="` if
   the two are equal, and `@">"` if the value is after it. `<other>` must be
   of the value's type: an argument of another type is an error. (The
-  functions are what order values of two types.) The answer is `@"=="`
-  exactly when the method `op :==:` yields `true`. The ordering functions,
-  among the [comparison functions](../runtime/comparison.md), call this
-  method when their two arguments are of one type, and the method of a value
-  with parts orders each pair of parts as those functions do.
+  comparisons are what order values of two types.) The answer is `@"=="`
+  exactly when the method `op :==:` yields `true`. The ordering
+  [comparisons](../runtime/comparison.md) call this method when their two
+  operands are of one type, and the method of a value with parts orders
+  each pair of parts as those comparisons do.
 * `."op =="(<other>)` -- The method `op ==`: whether the value is
   [equal to `<other>` by the intra-type comparison](#equality-within-a-shape),
   as a `boolean`. `<other>` must be of the value's
-  [shape](#shape): an argument of another shape is an error. The functions
-  `op ==` and `op !=` call this method, the second for the opposite of what
-  it yields. (There is no method `op !=`.)
+  [shape](#shape): an argument of another shape is an error. The
+  comparisons `==` and `!=` call this method, the second for the opposite
+  of what it yields. (There is no method `op !=`.)
 * `."op <=>"(<other>)` -- The method `op <=>`, the quaternary compare: how
   the value and `<other>` stand in the
   [intra-type order](#order-within-a-shape), as a `symbol`: `@"<"` if the
@@ -540,8 +540,8 @@ Every type has these six:
   value is after it; and no value if the two are unordered. `<other>` must
   be of the value's shape: an argument of another shape is an error. The
   answer is `@"=="` exactly when the method `op ==` yields `true`. The
-  functions `op <`, `op <=`, `op >`, `op >=`, and `op <=>` call this method.
-  (There are no methods of the first four names.)
+  comparisons `<`, `<=`, `>`, `>=`, and `<=>` call this method. (There are
+  no methods `op <`, `op <=`, `op >`, or `op >=`.)
 
 The methods `op ==` and `op <=>` of a value with parts compare each pair of
 parts by that part's own method of the same name.

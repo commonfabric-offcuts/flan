@@ -1,39 +1,19 @@
 #
-# The intra-type ordering functions `op <`, `op <=`, `op >`, and `op >=`, and
-# the quaternary compare `op <=>`: built-in functions of two arguments, the
-# next in the list of built-in objects. The quaternary compare answers `@"<"`,
-# `@"=="`, or `@">"`, or produces no value if the two are unordered; the
-# other four answer `true` or `false`, from the first argument's method
-# `op <=>`.
+# The intrinsics object's intra-type ordering methods `infix <`, `infix <=`,
+# `infix >`, and `infix >=`, and the quaternary compare `infix <=>`, each of
+# two arguments, which the operators `<`, `<=`, `>`, `>=`, and `<=>` call.
+# (The intrinsics object itself is in `intrinsics/`.) The quaternary compare
+# answers `@"<"`, `@"=="`, or `@">"`, or produces no value if the two are
+# unordered; the other four answer `true` or `false`, from the first
+# argument's method `op <=>`.
 #
 
-names.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt.iota.sequence, le.iota.sequence, gt.iota.sequence, ge.iota.sequence, cmp.iota.sequence]
-[lt.iota.name, le.iota.name, gt.iota.name, ge.iota.name, cmp.iota.name]
-[lt.class, cmp.type]
---
-
-$ fvi --no-read --write-format=compact --load-from=names.flan
-[-13,-14,-15,-16,-17]
-["op <","op <=","op >","op >=","op <=>"]
-[@function,@object]
---
-
-$ fvi --no-read --write-format=debug '[#ident("op <"), #ident("op <=>")]'
-[
-  #object("op <"),
-  #object("op <=>")
-]
---
-
 answers.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt(1, 2), le(1, 2), gt(1, 2), ge(1, 2), cmp(1, 2) ?? @unordered, cmp(2, 1) ?? @unordered]
-[lt(2, 2), le(2, 2), gt(2, 2), ge(2, 2), cmp(2, 2) ?? @unordered, cmp(2, 2) ?? @unordered]
-[lt(3, 2), le(3, 2), gt(3, 2), ge(3, 2), cmp(3, 2) ?? @unordered, cmp(2, 3) ?? @unordered]
-[lt(nan, 2.), le(nan, 2.), gt(nan, 2.), ge(nan, 2.), cmp(nan, 2.) ?? @unordered, cmp(2., nan) ?? @unordered]
-[cmp(1, 2).type, (1)."op <=>"(2), (2)."op <=>"(2), (3)."op <=>"(2), nan."op <=>"(2.) ?? @unordered]
+[intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
+[intrinsics."infix <"(2, 2), intrinsics."infix <="(2, 2), intrinsics."infix >"(2, 2), intrinsics."infix >="(2, 2), intrinsics."infix <=>"(2, 2) ?? @unordered, intrinsics."infix <=>"(2, 2) ?? @unordered]
+[intrinsics."infix <"(3, 2), intrinsics."infix <="(3, 2), intrinsics."infix >"(3, 2), intrinsics."infix >="(3, 2), intrinsics."infix <=>"(3, 2) ?? @unordered, intrinsics."infix <=>"(2, 3) ?? @unordered]
+[intrinsics."infix <"(nan, 2.), intrinsics."infix <="(nan, 2.), intrinsics."infix >"(nan, 2.), intrinsics."infix >="(nan, 2.), intrinsics."infix <=>"(nan, 2.) ?? @unordered, intrinsics."infix <=>"(2., nan) ?? @unordered]
+[intrinsics."infix <=>"(1, 2).type, (1)."op <=>"(2), (2)."op <=>"(2), (3)."op <=>"(2), nan."op <=>"(2.) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=answers.flan
@@ -49,33 +29,33 @@ $ fvi --no-read --write-format=compact --load-from=answers.flan
 # and which is an error where a value is needed.
 #
 
-$ fvi --no-read --write-format=compact '#ident("op <=>")(nan, 1.)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.)'
 --
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op <=>")(nan, 1.); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <=>"(nan, 1.); "after"'
 "before"
 "after"
 --
 
-$ fvi --no-read --write-format=compact '[#ident("op <=>")(nan, 1.)]'
+$ fvi --no-read --write-format=compact '[intrinsics."infix <=>"(nan, 1.)]'
 --
 stderr:
-program:1:2-26: Cannot use an expression which produces no value as an array element.
+program:1:2-32: Cannot use an expression which produces no value as an array element.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'const c = #ident("op <=>")(nan, 1.); c'
+$ fvi --no-read --write-format=compact 'const c = intrinsics."infix <=>"(nan, 1.); c'
 --
 stderr:
-program:1:11-35: Cannot use an expression which produces no value as the value of a `const`.
+program:1:11-41: Cannot use an expression which produces no value as the value of a `const`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op <=>")(nan, 1.) ?? "unordered"'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.) ?? "unordered"'
 "unordered"
 --
 
-$ fvi --no-read --write-format=compact '#ident("op <=>")(1., 2.) ?? "unordered"'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1., 2.) ?? "unordered"'
 @"<"
 --
 
@@ -83,59 +63,59 @@ $ fvi --no-read --write-format=compact '#ident("op <=>")(1., 2.) ?? "unordered"'
 # Arity, and arguments which produce no value.
 #
 
-$ fvi --no-read --write-format=compact '#ident("op <")(1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"(1)'
 --
 stderr:
-program:1:1-17: Function `op <` takes 2 arguments; got 1.
+program:1:1-23: Method `."infix <"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op <=")(1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <="(1)'
 --
 stderr:
-program:1:1-18: Function `op <=` takes 2 arguments; got 1.
+program:1:1-24: Method `."infix <="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op >")(1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix >"(1)'
 --
 stderr:
-program:1:1-17: Function `op >` takes 2 arguments; got 1.
+program:1:1-23: Method `."infix >"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op >=")(1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix >="(1)'
 --
 stderr:
-program:1:1-18: Function `op >=` takes 2 arguments; got 1.
+program:1:1-24: Method `."infix >="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op <=>")(1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1)'
 --
 stderr:
-program:1:1-19: Function `op <=>` takes 2 arguments; got 1.
+program:1:1-25: Method `."infix <=>"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op <")(1, 2, 3)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"(1, 2, 3)'
 --
 stderr:
-program:1:1-23: Function `op <` takes 2 arguments; got 3.
+program:1:1-29: Method `."infix <"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op <")()'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"()'
 --
 stderr:
-program:1:1-16: Function `op <` takes 2 arguments; got 0.
+program:1:1-22: Method `."infix <"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '#ident("op <=>")(iota().name, 1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(iota().name, 1)'
 --
 stderr:
-program:1:18-28: Cannot use an expression which produces no value as a call argument.
+program:1:24-34: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
@@ -154,8 +134,8 @@ program:1:1-18: Method `."op <=>"()` takes 1 argument; got 2.
 exit 1
 
 #
-# Only `op ==` and `op <=>` are methods: the four ordering answers and
-# `op !=` are functions only.
+# Of the values' methods there are only `op ==` and `op <=>`: the four
+# ordering answers and `!=` are the intrinsics object's methods only.
 #
 
 $ fvi --no-read --write-format=compact '(1)."op <"(2)'
@@ -193,15 +173,7 @@ program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
 --
 exit 1
 
-#
-# The functions are variables like any other.
-#
-
-$ fvi --no-read --write-format=compact 'const #ident("op <") = #ident("op >"); #ident("op <")(1, 2)'
-false
---
-
-$ fvi --no-read --write-format=compact 'const before = #ident("op <"); [before(1, 2), before("b", "a")]'
+$ fvi --no-read --write-format=compact '[intrinsics."infix <"(1, 2), intrinsics."infix <"("b", "a")]'
 [true,false]
 --
 

@@ -1,26 +1,26 @@
 #
 # The comparison operators `==` and `!=`, each of which is a call of the
-# function `op ==` or `op !=` with the operands as its arguments.
+# intrinsics object's method `infix ==` or `infix !=`, with the operands as
+# its arguments.
 #
 
 #
-# Each operator over the types whose values the functions compare, with the
+# Each operator over the types whose values the intrinsics compare, with the
 # call it is defined as beside it: the two columns of each result are the
 # same.
 #
 
 types.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[1 == 1, eq(1, 1), 1 != 1, ne(1, 1)]
-[1 == 2, eq(1, 2), 1 != 2, ne(1, 2)]
-[1.5 == 1.5, eq(1.5, 1.5), 1.5 != 2.5, ne(1.5, 2.5)]
-["a" == "a", eq("a", "a"), "a" != "b", ne("a", "b")]
-[@a == @a, eq(@a, @a), @a != @b, ne(@a, @b)]
-[null == null, eq(null, null), undefined != undefined, ne(undefined, undefined)]
-[true == true, eq(true, true), true != false, ne(true, false)]
-[#0x[01 02] == #0x[01 02], eq(#0x[01 02], #0x[01 02]), #0x[01] != #0x[02], ne(#0x[01], #0x[02])]
-[#0x[h: 01] == #0x[h: 01], eq(#0x[h: 01], #0x[h: 01]), #0x[h: 01] != #0x[h: 02], ne(#0x[h: 01], #0x[h: 02])]
-[#quant[m: 1] == #quant[m: 1], eq(#quant[m: 1], #quant[m: 1]), #quant[m: 1.] != #quant[m: 2.], ne(#quant[m: 1.], #quant[m: 2.])]
+[1 == 1, intrinsics."infix =="(1, 1), 1 != 1, intrinsics."infix !="(1, 1)]
+[1 == 2, intrinsics."infix =="(1, 2), 1 != 2, intrinsics."infix !="(1, 2)]
+[1.5 == 1.5, intrinsics."infix =="(1.5, 1.5), 1.5 != 2.5, intrinsics."infix !="(1.5, 2.5)]
+["a" == "a", intrinsics."infix =="("a", "a"), "a" != "b", intrinsics."infix !="("a", "b")]
+[@a == @a, intrinsics."infix =="(@a, @a), @a != @b, intrinsics."infix !="(@a, @b)]
+[null == null, intrinsics."infix =="(null, null), undefined != undefined, intrinsics."infix !="(undefined, undefined)]
+[true == true, intrinsics."infix =="(true, true), true != false, intrinsics."infix !="(true, false)]
+[#0x[01 02] == #0x[01 02], intrinsics."infix =="(#0x[01 02], #0x[01 02]), #0x[01] != #0x[02], intrinsics."infix !="(#0x[01], #0x[02])]
+[#0x[h: 01] == #0x[h: 01], intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), #0x[h: 01] != #0x[h: 02], intrinsics."infix !="(#0x[h: 01], #0x[h: 02])]
+[#quant[m: 1] == #quant[m: 1], intrinsics."infix =="(#quant[m: 1], #quant[m: 1]), #quant[m: 1.] != #quant[m: 2.], intrinsics."infix !="(#quant[m: 1.], #quant[m: 2.])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=types.flan
@@ -139,7 +139,7 @@ places.flan:
 const a = 1 == 1; const b =1!=1
 [a, b]
 [4, 5][[1 == 1].length]
-#ident("op ==")(1 == 1, true)
+intrinsics."infix =="(1 == 1, true)
 --
 
 $ fvi --no-read --write-format=compact --load-from=places.flan
@@ -181,32 +181,27 @@ true
 --
 
 #
-# The operator refers to the variable in scope where it is written: a
-# declaration of the name changes what the operator calls from there on.
+# The operator calls the intrinsics object's method directly, without looking
+# up any variable, so no declaration changes what it calls: neither one of a
+# name such as `op ==`, nor one of `intrinsics`.
 #
 
 shadow.flan:
 1 == 2
-const #ident("op ==") = #ident("op !=")
+const #ident("op ==") = 5
+const intrinsics = 6
 1 == 2
 1 != 2
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
 false
+false
 true
-true
 --
-
-$ fvi --no-read --write-format=compact 'const #ident("op !=") = iota; (1 != 2).sequence'
---
-stderr:
-program:1:32-37: Function `iota` takes 0 arguments; got 2.
---
-exit 1
 
 #
-# The errors of the functions, as the operators give them: two types; two
+# The errors of the intrinsics, as the operators give them: two types; two
 # `quant`s of different units, or of one unit with an `int` and a `float`;
 # two arrays of different lengths, or with elements of different types; two
 # records of different key sets; two instances of different tags; and two
@@ -312,14 +307,14 @@ exit 1
 $ fvi --no-read '1 == iota().name'
 --
 stderr:
-program:1:6-16: Cannot use an expression which produces no value as a call argument.
+program:1:6-16: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name != 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces no value as a call argument.
+program:1:1-11: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
@@ -338,10 +333,11 @@ program:1:6-11: Index 5 out of range (length 1).
 exit 1
 
 #
-# `op !=` is the function the operator `!=` calls, and is not a method.
+# The operator `!=` calls the intrinsics object's method `infix !=`; no
+# value has a method `op !=`.
 #
 
-$ fvi --no-read --write-format=compact '(1 != 2); #ident("op !=")(1, 2); (1)."op =="(2)'
+$ fvi --no-read --write-format=compact '(1 != 2); intrinsics."infix !="(1, 2); (1)."op =="(2)'
 true
 true
 false

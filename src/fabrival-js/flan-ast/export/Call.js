@@ -6,13 +6,15 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Construction').Construction} Construction */
+/** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Spread').Spread} Spread */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|VoidWrangler} FlanExpression
+ * @typedef {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * no value).
  */
@@ -25,10 +27,12 @@ import { AstPayload } from '#p/AstPayload';
  * a call of the method `get <name>` with no arguments; the bracket form
  * `[<key>]`, of the method `op []` with the key; a call `(<arguments>)`, of
  * the method `op ()`; a method call `.<name>(<arguments>)`, of the method it
- * names; and a prefix or comparison operator, of the method or the function
- * it is defined as calling. Each argument is an expression node or a
- * {@link Spread}, which stands for the elements of its array. Make one with
- * {@link Call.of}.
+ * names; a prefix operator, of the operand's method it is defined as
+ * calling; and a comparison operator, or an instance literal with an
+ * expression in it, of the intrinsics object's method it is defined as
+ * calling, with an {@link Intrinsics} node as the target. Each argument is an
+ * expression node or a {@link Spread}, which stands for the elements of its
+ * array. Make one with {@link Call.of}.
  *
  * As a value, it is the instance `core.flan.ast.Call@1 { target, name, args }`
  * (see the manual's page on Flan AST types), whose `name` is a `symbol`; the

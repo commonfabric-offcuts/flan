@@ -1,7 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Call, Construction, Literal, Spread, VarDef, VarRef, VoidWrangler
+  Call, Construction, Intrinsics, Literal, Spread, VarDef, VarRef,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -12,7 +13,8 @@ import { NodeBox } from '#p/NodeBox';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|VoidWrangler} FlanExpression
+ * @typedef {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ *   FlanExpression
  * An expression node.
  */
 
@@ -374,13 +376,13 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
    * @returns {ParsedExpression} What the operators make, a `void` wrangler
-   *   or the call of the comparison's function, and where the text of all
+   *   or the call of the comparison's intrinsic, and where the text of all
    *   of it starts and ends.
    */
   #parseOperatorChain(first, inList, closer, commaEnds) {
     const operator = /** @type {string} */ (first.operator);
 
-    if (LanguageParser.#functionOf(operator) !== null) {
+    if (LanguageParser.#methodOf(operator) !== null) {
       return this.#parseComparison(first, inList, closer, commaEnds);
     }
 
@@ -422,29 +424,29 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of an expression whose first operand ended at a
    * comparison operator: the operator and the one other operand. The two
-   * make a call of the function the operator names, which is how the
-   * manual defines the form: `a :==: b` is `#ident("op :==:")(a, b)`, a
-   * reference to the variable of that name and a call with the operands as
-   * its arguments, and it is exactly that which we return. Comparison
-   * operators do not chain, so another operator after the second operand is
-   * a syntax error, whichever cluster it is of.
+   * make a call of the intrinsics object's method the operator names, which
+   * is how the manual defines the form: `a :==: b` is
+   * `intrinsics."infix :==:"(a, b)`, but with the intrinsics object itself
+   * as the target (an `Intrinsics` node), not a variable, and it is exactly
+   * that which we return. Comparison operators do not chain, so another
+   * operator after the second operand is a syntax error, whichever cluster
+   * it is of.
    *
-   * The call's span covers both operands and the operator, and the
-   * variable's covers the operator.
+   * The call's span covers both operands and the operator.
    *
    * @param {ParsedExpression & { operator: ?string }} first The first
    *   operand, as {@link #parseOperand} returned it, with its operator.
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {ParsedExpression} The call of the function, and where the
+   * @returns {ParsedExpression} The call of the intrinsic, and where the
    *   text of both operands and the operator starts and ends.
    */
   #parseComparison(first, inList, closer, commaEnds) {
     const operator = /** @type {string} */ (first.operator);
 
     // The operator.
-    const opToken = this._prot_next();
+    this._prot_next();
 
     this.#skipToOperand(inList);
 
@@ -459,16 +461,13 @@ export class LanguageParser extends LanguageValueParser {
           operator, second.operator, location);
     }
 
-    const functionName =
-      /** @type {string} */ (LanguageParser.#functionOf(operator));
-    const opStart      = opToken.position;
-    const fn           = VarRef.of(functionName,
-      this.#spanOf(opStart, opStart + opToken.text.length));
-    const { start }    = first;
-    const { end }      = second;
+    const methodName =
+      /** @type {string} */ (LanguageParser.#methodOf(operator));
+    const { start }  = first;
+    const { end }    = second;
 
     return {
-      node: Call.of(fn, Call.CALL_METHOD,
+      node: Call.of(Intrinsics.of(), methodName,
         [this.expressionOf(first), this.expressionOf(second)],
         this.#spanOf(start, end)),
       bare: false,
@@ -640,8 +639,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     // This grammar's value parser yields values and (boxed) constructions,
-    // and calls of `newInstance` for instances with expressions in them; a
-    // value is a literal.
+    // and calls of the intrinsic `newInstance` for instances with
+    // expressions in them; a value is a literal.
     const value = /** @type {BaseFabricValue|NodeBox} */ (
       this._prot_valueFrom(token));
     const span  = this.#spanOf(token.position);
@@ -779,30 +778,31 @@ export class LanguageParser extends LanguageValueParser {
   //
 
   /**
-   * @type {ReadonlyMap<string, { cluster: string, functionName: ?string }>}
+   * @type {ReadonlyMap<string, { cluster: string, methodName: ?string }>}
    * The binary operators: for each, the cluster it belongs to, and the name
-   * of the function it calls, or `null` if it is not defined as a call. An
-   * expression has operators of one cluster only (see
+   * of the intrinsics object's method it calls, or `null` if it is not
+   * defined as a call. An expression has operators of one cluster only (see
    * {@link #parseOperatorChain}). The clusters are the `void` wrangler,
    * which is `??` alone, and the comparison operators, each of which is
-   * defined as a call of the function named `op ` and then the operator.
+   * defined as a call of the intrinsics object's method named `infix ` and
+   * then the operator.
    */
   static #BINARY_OPERATORS = new Map([
-    [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', functionName: null }],
-    [':==:',                { cluster: 'comparison', functionName: 'op :==:' }],
-    [':!=:',                { cluster: 'comparison', functionName: 'op :!=:' }],
-    [':<:',                 { cluster: 'comparison', functionName: 'op :<:' }],
-    [':<=:',                { cluster: 'comparison', functionName: 'op :<=:' }],
-    [':>:',                 { cluster: 'comparison', functionName: 'op :>:' }],
-    [':>=:',                { cluster: 'comparison', functionName: 'op :>=:' }],
-    [':<=>:',               { cluster: 'comparison', functionName: 'op :<=>:' }],
-    ['==',                  { cluster: 'comparison', functionName: 'op ==' }],
-    ['!=',                  { cluster: 'comparison', functionName: 'op !=' }],
-    ['<',                   { cluster: 'comparison', functionName: 'op <' }],
-    ['<=',                  { cluster: 'comparison', functionName: 'op <=' }],
-    ['>',                   { cluster: 'comparison', functionName: 'op >' }],
-    ['>=',                  { cluster: 'comparison', functionName: 'op >=' }],
-    ['<=>',                 { cluster: 'comparison', functionName: 'op <=>' }]
+    [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
+    [':==:',                { cluster: 'comparison', methodName: 'infix :==:' }],
+    [':!=:',                { cluster: 'comparison', methodName: 'infix :!=:' }],
+    [':<:',                 { cluster: 'comparison', methodName: 'infix :<:' }],
+    [':<=:',                { cluster: 'comparison', methodName: 'infix :<=:' }],
+    [':>:',                 { cluster: 'comparison', methodName: 'infix :>:' }],
+    [':>=:',                { cluster: 'comparison', methodName: 'infix :>=:' }],
+    [':<=>:',               { cluster: 'comparison', methodName: 'infix :<=>:' }],
+    ['==',                  { cluster: 'comparison', methodName: 'infix ==' }],
+    ['!=',                  { cluster: 'comparison', methodName: 'infix !=' }],
+    ['<',                   { cluster: 'comparison', methodName: 'infix <' }],
+    ['<=',                  { cluster: 'comparison', methodName: 'infix <=' }],
+    ['>',                   { cluster: 'comparison', methodName: 'infix >' }],
+    ['>=',                  { cluster: 'comparison', methodName: 'infix >=' }],
+    ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>' }]
   ]);
 
   /**
@@ -835,14 +835,14 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets the name of the function a binary operator calls.
+   * Gets the name of the intrinsics object's method a binary operator calls.
    *
    * @param {string} operator The operator.
    * @returns {?string} The name, or `null` if the operator is not defined
    *   as a call.
    */
-  static #functionOf(operator) {
-    return LanguageParser.#BINARY_OPERATORS.get(operator)?.functionName ?? null;
+  static #methodOf(operator) {
+    return LanguageParser.#BINARY_OPERATORS.get(operator)?.methodName ?? null;
   }
 
   /**

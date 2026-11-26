@@ -256,7 +256,7 @@ describe('a call, evaluated', () => {
     const env = new Vat().globalEnvironment
       .with('a', /** @type {FabricArray} */ (evaluate('[2, 3]')));
 
-    expect(evaluate('#ident("op :==:")(...a)', env).value).toBe(false);
+    expect(evaluate('intrinsics."infix :==:"(...a)', env).value).toBe(false);
     expect(evaluate('(1)."op :==:"(...[1])').value).toBe(true);
     expect(() => evaluate('(1)."op :==:"(1, ...a)', env))
       .toThrow('Method `."op :==:"()` takes 1 argument; got 3.');

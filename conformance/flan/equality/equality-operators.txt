@@ -1,6 +1,7 @@
 #
 # The comparison operators `:==:` and `:!=:`, each of which is a call of the
-# function `op :==:` or `op :!=:` with the operands as its arguments.
+# intrinsics object's method `infix :==:` or `infix :!=:`, with the operands
+# as its arguments.
 #
 
 #
@@ -9,18 +10,17 @@
 #
 
 types.flan:
-const eq = #ident("op :==:"); const ne = #ident("op :!=:")
-[1 :==: 1, eq(1, 1), 1 :!=: 1, ne(1, 1)]
-[1 :==: 2, eq(1, 2), 1 :!=: 2, ne(1, 2)]
-[1 :==: 1., eq(1, 1.), 1 :!=: 1., ne(1, 1.)]
-[nan :==: nan, eq(nan, nan), -0. :==: 0., eq(-0., 0.)]
-["a" :==: "a", eq("a", "a"), "a" :==: @a, eq("a", @a)]
-[null :==: null, eq(null, null), null :!=: undefined, ne(null, undefined)]
-[true :==: true, eq(true, true), true :!=: false, ne(true, false)]
-[[1, [2]] :==: [1, [2]], eq([1, [2]], [1, [2]]), [1, void] :!=: [1], ne([1, void], [1])]
-[{ a: 1, b: 2 } :==: { b: 2, a: 1 }, eq({ a: 1, b: 2 }, { b: 2, a: 1 })]
-[#T@1[1] :==: #T@1[1], eq(#T@1[1], #T@1[1]), #T@1[1] :!=: #T@2[1], ne(#T@1[1], #T@2[1])]
-[#quant[m: 1] :==: #quant[m: 1], eq(#quant[m: 1], #quant[m: 1]), #quant[m: 1] :!=: #quant[m: 1.], ne(#quant[m: 1], #quant[m: 1.])]
+[1 :==: 1, intrinsics."infix :==:"(1, 1), 1 :!=: 1, intrinsics."infix :!=:"(1, 1)]
+[1 :==: 2, intrinsics."infix :==:"(1, 2), 1 :!=: 2, intrinsics."infix :!=:"(1, 2)]
+[1 :==: 1., intrinsics."infix :==:"(1, 1.), 1 :!=: 1., intrinsics."infix :!=:"(1, 1.)]
+[nan :==: nan, intrinsics."infix :==:"(nan, nan), -0. :==: 0., intrinsics."infix :==:"(-0., 0.)]
+["a" :==: "a", intrinsics."infix :==:"("a", "a"), "a" :==: @a, intrinsics."infix :==:"("a", @a)]
+[null :==: null, intrinsics."infix :==:"(null, null), null :!=: undefined, intrinsics."infix :!=:"(null, undefined)]
+[true :==: true, intrinsics."infix :==:"(true, true), true :!=: false, intrinsics."infix :!=:"(true, false)]
+[[1, [2]] :==: [1, [2]], intrinsics."infix :==:"([1, [2]], [1, [2]]), [1, void] :!=: [1], intrinsics."infix :!=:"([1, void], [1])]
+[{ a: 1, b: 2 } :==: { b: 2, a: 1 }, intrinsics."infix :==:"({ a: 1, b: 2 }, { b: 2, a: 1 })]
+[#T@1[1] :==: #T@1[1], intrinsics."infix :==:"(#T@1[1], #T@1[1]), #T@1[1] :!=: #T@2[1], intrinsics."infix :!=:"(#T@1[1], #T@2[1])]
+[#quant[m: 1] :==: #quant[m: 1], intrinsics."infix :==:"(#quant[m: 1], #quant[m: 1]), #quant[m: 1] :!=: #quant[m: 1.], intrinsics."infix :!=:"(#quant[m: 1], #quant[m: 1.])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=types.flan
@@ -125,7 +125,7 @@ $ fvi --no-read --write-format=compact --load-from=places.flan
 [true,false]
 --
 
-$ fvi --no-read --write-format=compact '#ident("op :==:")(1 :==: 1, true); [4, 5][[1 :==: 1].length]'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"(1 :==: 1, true); [4, 5][[1 :==: 1].length]'
 true
 5
 --
@@ -182,34 +182,23 @@ true
 --
 
 #
-# The operator refers to the variable in scope where it is written: a
-# declaration of the name changes what the statements after it mean by the
-# operator, and not the statements before it.
+# The operator calls the intrinsics object's method directly, without looking
+# up any variable, so no declaration changes what it calls: neither one of a
+# name such as `op ==`, nor one of `intrinsics`.
 #
 
 shadow.flan:
 1 :==: 1
-const #ident("op :==:") = #ident("op :!=:")
+const #ident("op :==:") = 5
+const intrinsics = 6
 1 :==: 1; 1 :!=: 1
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
 true
+true
 false
-false
 --
-
-shadowNotFunction.flan:
-const #ident("op :!=:") = 5
-1 :!=: 2
---
-
-$ fvi --no-read --load-from=shadowNotFunction.flan
---
-stderr:
-shadowNotFunction.flan:2:1-8: Cannot call a value of type `int`.
---
-exit 1
 
 #
 # Runtime errors: an operand which produces no value, and an operand which
@@ -219,14 +208,14 @@ exit 1
 $ fvi --no-read '1 :==: iota().name'
 --
 stderr:
-program:1:8-18: Cannot use an expression which produces no value as a call argument.
+program:1:8-18: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name :!=: 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces no value as a call argument.
+program:1:1-11: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

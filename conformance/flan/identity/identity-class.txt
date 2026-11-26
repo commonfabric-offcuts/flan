@@ -1,16 +1,17 @@
 #
 # An object's class, which `.class` yields: a symbol saying which kind of
-# object it is. A function's is `@function`, and a stream's is `@stream`.
+# object it is. A function's is `@function`, a stream's is `@stream`, and
+# the intrinsics object's is `@intrinsics`.
 #
 
 #
-# The built-in function `iota`, a comparison function, and the two streams.
+# The built-in function `iota`, the intrinsics object, and the two streams.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.class; #ident("op :==:").class; stdout.class; stderr.class'
+  'iota.class; intrinsics.class; stdout.class; stderr.class'
 @function
-@function
+@intrinsics
 @stream
 @stream
 --
@@ -27,13 +28,14 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# Two functions have the one class, which a stream's is not. An object's
-# class is not its type, which is `object` for all of them.
+# The two streams have the one class, which a function's is not, nor the
+# intrinsics object's. An object's class is not its type, which is `object`
+# for all of them.
 #
 
 $ fvi --no-read --write-format=compact \
-  '[iota.class :==: #ident("op :<:").class, iota.class :==: stdout.class, stdout.class :==: stderr.class]; [iota.type, stdout.type]'
-[true,false,true]
+  '[iota.class :==: intrinsics.class, iota.class :==: stdout.class, stdout.class :==: stderr.class]; [iota.type, stdout.type]'
+[false,false,true]
 [@object,@object]
 --
 
@@ -42,7 +44,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'const out = stdout; const f = #ident("op :<=>:"); [out.class, f.class]'
+  'const out = stdout; const f = iota; [out.class, f.class]'
 [@stream,@function]
 --
 

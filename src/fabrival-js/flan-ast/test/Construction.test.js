@@ -12,8 +12,8 @@ import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 import { Call } from '#x/Call';
 import { Construction } from '#x/Construction';
+import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
-import { VarRef } from '#x/VarRef';
 
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
@@ -39,8 +39,7 @@ const evaluateConstruction = (construction, env) =>
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
- * texts denote, over a vat's standard global environment (which has the
- * function `newInstance`, which an instance with an expression in it calls).
+ * texts denote, over a vat's standard global environment.
  *
  * @param {object} bindings Map from name to FVAL1 text.
  * @returns {Environment} The environment.
@@ -128,13 +127,13 @@ describe('parsing', () => {
     ${'#Abc@1 { a: (1) }'}
     ${'#Abc@1 { a: void }'}
     ${'#Abc@1({ a: void })'}
-  `('an instance with an expression or `void` entry inside is a call of `newInstance`: $text', ({ text }) => {
+  `('an instance with an expression or `void` entry inside is a call of the intrinsic `newInstance`: $text', ({ text }) => {
     const primary = /** @type {Call} */ (FlanParser.parseExpression(text));
 
     expect(primary).toBeInstanceOf(Call);
-    expect(primary.target).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (primary.target).name).toBe('newInstance');
-    expect(primary.name).toBe('op ()');
+    expect(primary.target).toBeInstanceOf(Intrinsics);
+    expect(primary.target).toBe(Intrinsics.of());
+    expect(primary.name).toBe('newInstance');
     expect(primary.args.length).toBe(2);
   });
 
@@ -335,17 +334,15 @@ describe('evaluation', () => {
     bindings.set('x', new FabricInt(1n));
     bindings.set('y', new FabricInt(2n));
     bindings.set('z', new FabricInt(3n));
-    bindings.set('newInstance',
-      new Vat().globalEnvironment.lookup('newInstance'));
 
     const env = new TracingEnvironment(bindings);
 
     prepare('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
-    // An instance's function is looked up before its tag and payload are
-    // evaluated, as a call's target is before its arguments.
-    expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'newInstance', 'x']);
+    // An instance is a call of the intrinsics object's method, which looks
+    // up no variable; its tag and payload are evaluated in order.
+    expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
   });
 });
 
@@ -394,8 +391,8 @@ describe('free variables', () => {
     ${'[(x), (y), (x)]'}                         | ${['x', 'y']}
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
     ${'{ (k): void, a: void, b: (v) }'}          | ${['k', 'v']}
-    ${'#(t)((p))'}                               | ${['newInstance', 't', 'p']}
-    ${'#(t)(p.length)'}                          | ${['newInstance', 't', 'p']}
+    ${'#(t)((p))'}                               | ${['t', 'p']}
+    ${'#(t)(p.length)'}                          | ${['t', 'p']}
     ${'[void * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
@@ -444,7 +441,8 @@ describe('expressions written as they stand at value positions', () => {
       expect(/** @type {Literal} */ (primary).value)
         .toBeInstanceOf(BaseFabricValue);
     } else {
-      // A construction, or for an instance a call of `newInstance`.
+      // A construction, or for an instance a call of the intrinsic
+      // `newInstance`.
       expect(primary.kind).not.toBe('literal');
     }
   });
@@ -560,7 +558,7 @@ describe('expressions written as they stand at value positions', () => {
     text                                | names
     ${'[x, y.z, [w]]'}                  | ${['x', 'y', 'w']}
     ${'{ a: x, (k): v, b: [1][0] }'}    | ${['x', 'k', 'v']}
-    ${'[void * n, #T@1 [p]]'}           | ${['n', 'newInstance', 'p']}
+    ${'[void * n, #T@1 [p]]'}           | ${['n', 'p']}
   `('free variables of $text are $names', ({ text, names }) => {
     expect(FreeVariables.of(FlanParser.parseExpression(text)))
       .toStrictEqual(names);
@@ -594,8 +592,8 @@ describe('spread entries', () => {
     ${'{ ...{ a: 1 } }'}          | ${'record'}
   `('a literal with a spread entry inside is a construction (an instance\'s payload, for an instance): $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
-    // An instance is a call of `newInstance`, whose second argument is the
-    // payload.
+    // An instance is a call of the intrinsic `newInstance`, whose second
+    // argument is the payload.
     const construction = (primary.kind === 'call')
       ? /** @type {Call} */ (primary).args[1]
       : primary;
@@ -850,7 +848,7 @@ describe('spread entries', () => {
     ${'[...x]'}                            | ${['x']}
     ${'[...x, (y), ...x.f([(z)]), ...[(w)]]'} | ${['x', 'y', 'z', 'w']}
     ${'{ ...r, a: (s), ...{ ...t } }'}     | ${['r', 's', 't']}
-    ${'#Abc@1 [...p]'}                     | ${['newInstance', 'p']}
+    ${'#Abc@1 [...p]'}                     | ${['p']}
   `('free variables of $text are $names', ({ text, names }) => {
     expect(FreeVariables.of(FlanParser.parseExpression(text)))
       .toStrictEqual(names);

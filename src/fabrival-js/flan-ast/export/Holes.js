@@ -33,7 +33,8 @@ export class Holes extends FabricInstance {
   constructor(count, span = null) {
     if (!AstPayload.isExpression(count)) {
       throw FabrivalArgumentError.mustBe(
-        'count', 'Literal|VarRef|Construction|Call|VoidWrangler');
+        'count',
+        'Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics');
     }
 
     const theSpan = AstPayload.spanOf(span);

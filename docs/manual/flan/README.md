@@ -175,7 +175,7 @@ are those of the
   which is an identifier and not a reserved word. The two mean the same:
   `#ident("it")` is `it`, and each is the reference to the binding of that
   name which is in scope where it is written, an environment's or a
-  [declaration](#const-declarations)'s. `#ident("op ==")`,
+  [declaration](#const-declarations)'s. `#ident("a b")`,
   `#ident("const")`, and `#ident("")` are references to variables which
   have no other spelling.
 
@@ -286,8 +286,9 @@ are those of the
   position: an expression there which is a literal by itself is just that
   value, so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
   parentheses being syntax only), and any other makes the instance a
-  construction. An instance construction is a call of the function
-  [`newInstance`](../data-model/instance.md#the-function-newinstance) with
+  construction. An instance construction is a call of the
+  [intrinsics object](../runtime/intrinsics.md)'s method
+  [`newInstance`](../data-model/instance.md#the-method-newinstance) with
   its tag and payload.
 * A **parenthesized expression** is `(` then a single expression (not a
   list, so a `;` inside the parentheses is a syntax error, as is an empty
@@ -345,7 +346,7 @@ gives:
 
 A [comparison operator](#comparison-operators) is defined by a
 transformation too, as a call of a function and not of a method of an
-operand: `a :==: b` is defined as `#ident("op :==:")(a, b)`, and each of
+operand: `a :==: b` is defined as `intrinsics."infix :==:"(a, b)`, and each of
 the other thirteen likewise, with its own name.
 
 A [prefix operator](#prefix-operators) is defined by a transformation too, as
@@ -497,8 +498,7 @@ uses an alternative that no result can be equal to. An
 program makes one, keeps it with a
 [`const` declaration](#const-declarations), gives it as the alternative, and
 then asks whether the result is equal to it, with the
-[comparison operator](#comparison-operators) `:==:`, which calls the
-function `op :==:`.
+[comparison operator](#comparison-operators) `:==:`.
 
 ```
 $ fvi --no-read --write-format=compact 'const none = iota()
@@ -512,61 +512,62 @@ false
 
 ### Comparison operators
 
-There are fourteen **comparison operators**, in two groups of seven. Each is defined as a
-call of the [comparison function](../runtime/comparison.md) named `op`, one
-space, and the operator, with the two operands as its arguments. The seven
+There are fourteen **comparison operators**, in two groups of seven. Each
+is defined as a call of the [intrinsics object](../runtime/intrinsics.md)'s
+[comparison method](../runtime/comparison.md) named `infix`, one space, and
+the operator, with the two operands as its arguments. The seven
 **inter-type** operators, each written between two colons, compare any two
 values, of one type or of two, and are never an error for the types of their
 operands; the seven **intra-type** operators, written without colons, compare
 two values of one [shape](../data-model/README.md#shape), and two values of
 different shapes (of different types, or arrays of different lengths, say)
 are an error. The two groups also differ in how `float`s compare, as
-[the functions' page](../runtime/comparison.md) says.
+[the comparisons' page](../runtime/comparison.md) says.
 
 The inter-type operators:
 
-* `a :==: b` is defined as `#ident("op :==:")(a, b)`: `true` if the two
+* `a :==: b` is defined as `intrinsics."infix :==:"(a, b)`: `true` if the two
   values are [equal](../data-model/README.md#equality), and `false` if not.
-* `a :!=: b` is defined as `#ident("op :!=:")(a, b)`: the opposite.
-* `a :<: b` is defined as `#ident("op :<:")(a, b)`: `true` if `a` is before
-  `b` in the [order](../data-model/README.md#order) of all values, and
+* `a :!=: b` is defined as `intrinsics."infix :!=:"(a, b)`: the opposite.
+* `a :<: b` is defined as `intrinsics."infix :<:"(a, b)`: `true` if `a` is
+  before `b` in the [order](../data-model/README.md#order) of all values, and
   `false` if not.
-* `a :<=: b` is defined as `#ident("op :<=:")(a, b)`: `true` if `a` is
+* `a :<=: b` is defined as `intrinsics."infix :<=:"(a, b)`: `true` if `a` is
   before `b` or equal to it.
-* `a :>: b` is defined as `#ident("op :>:")(a, b)`: `true` if `a` is after
+* `a :>: b` is defined as `intrinsics."infix :>:"(a, b)`: `true` if `a` is after
   `b`.
-* `a :>=: b` is defined as `#ident("op :>=:")(a, b)`: `true` if `a` is after
-  `b` or equal to it.
-* `a :<=>: b` is defined as `#ident("op :<=>:")(a, b)`. This is the
+* `a :>=: b` is defined as `intrinsics."infix :>=:"(a, b)`: `true` if `a` is
+  after `b` or equal to it.
+* `a :<=>: b` is defined as `intrinsics."infix :<=>:"(a, b)`. This is the
   **trinary compare operator**, which says which of the three holds, as a
-  symbol: `@"<"` if `a` is before `b`, `@"=="` if the two are equal, and
-  `@">"` if `a` is after `b`.
+  symbol: `@"<"` if `a` is before `b`, `@"=="` if the two are equal, and `@">"`
+  if `a` is after `b`.
 
 The two operands may be any two values, of one type or of two. Values of
 different types are not equal, and are ordered by the names of their types:
 `1 :==: 1.` is `false`, and `1. :<: 1` is `true`, `float` being before
-`int`. The functions' page says the rest of what they do.
+`int`. The comparisons' page says the rest of what they do.
 
 The intra-type operators:
 
-* `a == b` is defined as `#ident("op ==")(a, b)`: `true` if the two values,
-  which must be of one shape, are
-  [equal by the intra-type comparison](../data-model/README.md#equality-within-a-shape),
+* `a == b` is defined as `intrinsics."infix =="(a, b)`: `true` if the two
+  values, which must be of one shape, are [equal by the intra-type
+  comparison](../data-model/README.md#equality-within-a-shape), and `false` if
+  not.
+* `a != b` is defined as `intrinsics."infix !="(a, b)`: the opposite.
+* `a < b` is defined as `intrinsics."infix <"(a, b)`: `true` if `a` is before
+  `b` in the [intra-type order](../data-model/README.md#order-within-a-shape),
   and `false` if not.
-* `a != b` is defined as `#ident("op !=")(a, b)`: the opposite.
-* `a < b` is defined as `#ident("op <")(a, b)`: `true` if `a` is before `b`
-  in the
-  [intra-type order](../data-model/README.md#order-within-a-shape), and
-  `false` if not.
-* `a <= b` is defined as `#ident("op <=")(a, b)`: `true` if `a` is before
+* `a <= b` is defined as `intrinsics."infix <="(a, b)`: `true` if `a` is before
   `b` or equal to it.
-* `a > b` is defined as `#ident("op >")(a, b)`: `true` if `a` is after `b`.
-* `a >= b` is defined as `#ident("op >=")(a, b)`: `true` if `a` is after `b`
-  or equal to it.
-* `a <=> b` is defined as `#ident("op <=>")(a, b)`. This is the
-  **quaternary compare operator**, which says which of four holds: `@"<"`
-  if `a` is before `b`, `@"=="` if the two are equal, `@">"` if `a` is
-  after `b`, and, if the two are unordered, [no value](#no-value).
+* `a > b` is defined as `intrinsics."infix >"(a, b)`: `true` if `a` is after
+  `b`.
+* `a >= b` is defined as `intrinsics."infix >="(a, b)`: `true` if `a` is after
+  `b` or equal to it.
+* `a <=> b` is defined as `intrinsics."infix <=>"(a, b)`. This is the
+  **quaternary compare operator**, which says which of four holds: `@"<"` if `a`
+  is before `b`, `@"=="` if the two are equal, `@">"` if `a` is after `b`, and,
+  if the two are unordered, [no value](#no-value).
 
 So `1 == 1` is `true`, `1 == 1.` and `[1] < [1, 2]` are runtime errors, and
 `nan == nan` is `false`, where `nan :==: nan` is `true`. Two values of one
@@ -577,12 +578,10 @@ unordered case is written `(a <=> b) ?? @unordered`.
 
 What follows holds for all fourteen:
 
-* The operator is a reference to the variable of that name, as the core form
-  is, and a variable means what is in scope where it is written. A program
-  which declares the name itself,
-  `const #ident("op :==:") = <expression>`, has given `:==:` that meaning in
-  the statements after the declaration. The name is one of the expression's
-  [variables](#evaluation), as any variable it refers to is.
+* The operator calls the intrinsics object's method directly, without
+  looking up any variable: not `intrinsics`, nor any other. So what a
+  program binds has no bearing on what an operator does, and an operator
+  adds no [variable](#evaluation) to the expression it is in.
 * The comparison operators are one cluster of operators, those of both
   groups and the trinary and quaternary compare operators among them, and
   they do not chain: an expression has at most one of them outside
@@ -859,7 +858,7 @@ one expression is wanted.
   `const`, `void`, and the keyword values (`true`, `false`, `null`,
   `undefined`, `infinity`, `nan`) name no variable. Or it is written
   [`#ident("<name>")`](#expressions), which declares any name at all, those
-  included: `const #ident("op ==") = 1` and `const #ident("void") = 2`, each
+  included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
   then referred to by the same form.
 * **The expression** is any expression, to the end of the statement: in
   `const x = a ?? b`, the name is bound to what the whole `void` wrangler
@@ -1227,20 +1226,20 @@ tag            ::= (component ".")* component ("@" version)? | string
 a.name   is defined as  a."get name"()
 a[k]     is defined as  a."op []"(k)
 f(x, y)  is defined as  f."op ()"(x, y)
-a :==: b is defined as  #ident("op :==:")(a, b)
-a :!=: b is defined as  #ident("op :!=:")(a, b)
-a :<: b  is defined as  #ident("op :<:")(a, b)
-a :<=: b is defined as  #ident("op :<=:")(a, b)
-a :>: b  is defined as  #ident("op :>:")(a, b)
-a :>=: b is defined as  #ident("op :>=:")(a, b)
-a :<=>: b is defined as  #ident("op :<=>:")(a, b)
-a == b   is defined as  #ident("op ==")(a, b)
-a != b   is defined as  #ident("op !=")(a, b)
-a < b    is defined as  #ident("op <")(a, b)
-a <= b   is defined as  #ident("op <=")(a, b)
-a > b    is defined as  #ident("op >")(a, b)
-a >= b   is defined as  #ident("op >=")(a, b)
-a <=> b  is defined as  #ident("op <=>")(a, b)
+a :==: b is defined as  intrinsics."infix :==:"(a, b)
+a :!=: b is defined as  intrinsics."infix :!=:"(a, b)
+a :<: b  is defined as  intrinsics."infix :<:"(a, b)
+a :<=: b is defined as  intrinsics."infix :<=:"(a, b)
+a :>: b  is defined as  intrinsics."infix :>:"(a, b)
+a :>=: b is defined as  intrinsics."infix :>=:"(a, b)
+a :<=>: b is defined as  intrinsics."infix :<=>:"(a, b)
+a == b   is defined as  intrinsics."infix =="(a, b)
+a != b   is defined as  intrinsics."infix !="(a, b)
+a < b    is defined as  intrinsics."infix <"(a, b)
+a <= b   is defined as  intrinsics."infix <="(a, b)
+a > b    is defined as  intrinsics."infix >"(a, b)
+a >= b   is defined as  intrinsics."infix >="(a, b)
+a <=> b  is defined as  intrinsics."infix <=>"(a, b)
 !a       is defined as  (a)."op !"()
 ~a       is defined as  (a)."op ~"()
 +a       is defined as  (a)."op +"()

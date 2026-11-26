@@ -40,6 +40,21 @@ const evaluate = (vat, text) =>
   prepare(text).evaluate(vat.globalEnvironment);
 
 /**
+ * Gets one of the intrinsics object's comparison methods, as a function of
+ * its two arguments.
+ *
+ * @param {Vat} vat The vat whose standard global environment binds the
+ *   intrinsics object.
+ * @param {string} operator The comparison's operator.
+ * @returns {(a: BaseFabricValue, b: BaseFabricValue) => *} The method.
+ */
+const intrinsic = (vat, operator) => {
+  const object = /** @type {*} */ (evaluate(vat, 'intrinsics'));
+
+  return (a, b) => object[`_model_infix ${operator}`](a, b);
+};
+
+/**
  * Values in the total order, least first: each entry is the texts of values
  * which are equal to each other, and the values of an entry are before those
  * of every later entry. The types are in the order of their names, and the
@@ -69,12 +84,11 @@ const IN_ORDER = [
   ['-1180591620717411303424'], ['-5'], ['0', '-0'], ['1'], ['2'],
   ['1180591620717411303424'],
   // iota
-  ['#ident("op :>=:").iota'], ['stderr.iota'], ['stdout.iota'], ['iota.iota'],
+  ['intrinsics.iota'], ['stderr.iota'], ['stdout.iota'], ['iota.iota'],
   // null
   ['null'],
   // object
-  ['#ident("op :>=:")'], ['#ident("op :==:")'], ['stderr'], ['stdout'],
-  ['iota'],
+  ['intrinsics'], ['stderr'], ['stdout'], ['iota'],
   // quant
   ['#quant[m: nan]'], ['#quant[m: 1]'], ['#quant[m: 2]'], ['#quant[s: -1.]'],
   ['#quant[s: 0]'],
@@ -103,11 +117,11 @@ describe('the total order', () => {
     }
   });
 
-  const lt = evaluate(vat, '#ident("op :<:")');
-  const le = evaluate(vat, '#ident("op :<=:")');
-  const gt = evaluate(vat, '#ident("op :>:")');
-  const ge = evaluate(vat, '#ident("op :>=:")');
-  const cmp = evaluate(vat, '#ident("op :<=>:")');
+  const lt  = intrinsic(vat, ':<:');
+  const le  = intrinsic(vat, ':<=:');
+  const gt  = intrinsic(vat, ':>:');
+  const ge  = intrinsic(vat, ':>=:');
+  const cmp = intrinsic(vat, ':<=>:');
 
   test('lists a value of every type', () => {
     const types = new Set(items.map(({ value }) => value.typeName));
@@ -194,7 +208,7 @@ describe('the total order', () => {
       for (const b of items) {
         const sign = Math.sign(a.rank - b.rank);
         const got  = [lt, le, gt, ge].map((func) => {
-          return func['_model_op ()'](a.value, b.value).value;
+          return func(a.value, b.value).value;
         });
 
         if ((got[0] !== (sign < 0)) || (got[1] !== (sign <= 0))
@@ -209,7 +223,7 @@ describe('the total order', () => {
     for (const a of items) {
       for (const b of items) {
         const expected = ['<', '==', '>'][Math.sign(a.rank - b.rank) + 1];
-        const got      = cmp['_model_op ()'](a.value, b.value);
+        const got      = cmp(a.value, b.value);
 
         if ((got.typeName !== 'symbol') || (got.string !== expected)) {
           throw new Error(`${a.text} against ${b.text}: ${got.string}`);
@@ -233,10 +247,10 @@ describe('the total order', () => {
   test('`op :<=:` is `op :<:` or `op :==:`, for every pair', () => {
     for (const a of items) {
       for (const b of items) {
-        const before = lt['_model_op ()'](a.value, b.value).value;
+        const before = lt(a.value, b.value).value;
         const equal  = a.value.equals(b.value);
 
-        expect(le['_model_op ()'](a.value, b.value).value)
+        expect(le(a.value, b.value).value)
           .toBe(before || equal);
         expect(before && equal).toBe(false);
       }
@@ -315,13 +329,13 @@ describe('the total order', () => {
     expect(sparse(big, [[5, 1]]).compare(sparse(7, [[5, 1]]))).toBe(1);
   });
 
-  test('the functions check their argument count', () => {
-    expect(() => evaluate(vat, '#ident("op :<:")(1)')).toThrow(
-      'Function `op :<:` takes 2 arguments; got 1.');
-    expect(() => evaluate(vat, '#ident("op :>=:")(1, 2, 3)')).toThrow(
-      'Function `op :>=:` takes 2 arguments; got 3.');
-    expect(() => evaluate(vat, '#ident("op :<=>:")()')).toThrow(
-      'Function `op :<=>:` takes 2 arguments; got 0.');
+  test('the methods check their argument count', () => {
+    expect(() => evaluate(vat, 'intrinsics."infix :<:"(1)')).toThrow(
+      'Method `."infix :<:"()` takes 2 arguments; got 1.');
+    expect(() => evaluate(vat, 'intrinsics."infix :>=:"(1, 2, 3)')).toThrow(
+      'Method `."infix :>=:"()` takes 2 arguments; got 3.');
+    expect(() => evaluate(vat, 'intrinsics."infix :<=>:"()')).toThrow(
+      'Method `."infix :<=>:"()` takes 2 arguments; got 0.');
   });
 });
 
@@ -465,8 +479,8 @@ describe('the total order of deeply nested values', () => {
   test.each([['array'], ['record'], ['instance']])(
     'compares %ss at the limit, and throws one level past it', (kind) => {
       const vat = newVat();
-      const lt  = evaluate(vat, '#ident("op :<:")');
-      const ge  = evaluate(vat, '#ident("op :>=:")');
+      const lt  = intrinsic(vat, ':<:');
+      const ge  = intrinsic(vat, ':>=:');
 
       expect(nest(kind, 1, DEPTH).compare(nest(kind, 2, DEPTH))).toBe(-1);
       expect(nest(kind, 2, DEPTH).compare(nest(kind, 1, DEPTH))).toBe(1);
@@ -478,8 +492,8 @@ describe('the total order of deeply nested values', () => {
       expect(() => one.compare(two)).toThrow(FabrivalRuntimeError);
       expect(() => one.compare(two)).toThrow(MESSAGE);
       expect(() => one['_model_op :<=>:'](two)).toThrow(MESSAGE);
-      expect(() => lt['_model_op ()'](one, two)).toThrow(MESSAGE);
-      expect(() => ge['_model_op ()'](one, two)).toThrow(MESSAGE);
+      expect(() => lt(one, two)).toThrow(MESSAGE);
+      expect(() => ge(one, two)).toThrow(MESSAGE);
 
       // The count of levels is as it was after an error, for the order and
       // for equality, which share it.

@@ -4,23 +4,22 @@
 # every pair of corresponding parts is, by the same rule, at any depth. So a
 # `float` inside compares as a `float` does: a value which holds a `nan` is not
 # equal to itself. Each line is one pair, as
-# `[eq(a, b), ne(a, b), eq(b, a), ne(b, a)]`.
+# `[a == b, a != b, b == a, b != a]`.
 #
 
 arrays.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq([], []), ne([], []), eq([], []), ne([], [])]
-[eq([1, 2], [1, 2]), ne([1, 2], [1, 2]), eq([1, 2], [1, 2]), ne([1, 2], [1, 2])]
-[eq([1, 2], [1, 3]), ne([1, 2], [1, 3]), eq([1, 3], [1, 2]), ne([1, 3], [1, 2])]
-[eq([1, 2], [2, 1]), ne([1, 2], [2, 1]), eq([2, 1], [1, 2]), ne([2, 1], [1, 2])]
-[eq(["a", [true, null]], ["a", [true, null]]), ne(["a", [true, null]], ["a", [true, null]]), eq(["a", [true, null]], ["a", [true, null]]), ne(["a", [true, null]], ["a", [true, null]])]
-[eq(["a", [true, null]], ["a", [false, null]]), ne(["a", [true, null]], ["a", [false, null]]), eq(["a", [false, null]], ["a", [true, null]]), ne(["a", [false, null]], ["a", [true, null]])]
-[eq([nan], [nan]), ne([nan], [nan]), eq([nan], [nan]), ne([nan], [nan])]
-[eq([1, nan], [1, nan]), ne([1, nan], [1, nan]), eq([1, nan], [1, nan]), ne([1, nan], [1, nan])]
-[eq([-0.], [0.]), ne([-0.], [0.]), eq([0.], [-0.]), ne([0.], [-0.])]
-[eq([1.5, [2.5]], [1.5, [2.5]]), ne([1.5, [2.5]], [1.5, [2.5]]), eq([1.5, [2.5]], [1.5, [2.5]]), ne([1.5, [2.5]], [1.5, [2.5]])]
+[intrinsics."infix =="([], []), intrinsics."infix !="([], []), intrinsics."infix =="([], []), intrinsics."infix !="([], [])]
+[intrinsics."infix =="([1, 2], [1, 2]), intrinsics."infix !="([1, 2], [1, 2]), intrinsics."infix =="([1, 2], [1, 2]), intrinsics."infix !="([1, 2], [1, 2])]
+[intrinsics."infix =="([1, 2], [1, 3]), intrinsics."infix !="([1, 2], [1, 3]), intrinsics."infix =="([1, 3], [1, 2]), intrinsics."infix !="([1, 3], [1, 2])]
+[intrinsics."infix =="([1, 2], [2, 1]), intrinsics."infix !="([1, 2], [2, 1]), intrinsics."infix =="([2, 1], [1, 2]), intrinsics."infix !="([2, 1], [1, 2])]
+[intrinsics."infix =="(["a", [true, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [true, null]]), intrinsics."infix =="(["a", [true, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [true, null]])]
+[intrinsics."infix =="(["a", [true, null]], ["a", [false, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [false, null]]), intrinsics."infix =="(["a", [false, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [false, null]], ["a", [true, null]])]
+[intrinsics."infix =="([nan], [nan]), intrinsics."infix !="([nan], [nan]), intrinsics."infix =="([nan], [nan]), intrinsics."infix !="([nan], [nan])]
+[intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan]), intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan])]
+[intrinsics."infix =="([-0.], [0.]), intrinsics."infix !="([-0.], [0.]), intrinsics."infix =="([0.], [-0.]), intrinsics."infix !="([0.], [-0.])]
+[intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]])]
 const a = [nan]; const b = [1, [2]]
-[eq(a, a), ne(a, a), eq(b, b), ne(b, b), a."op =="(a), b."op =="(b)]
+[intrinsics."infix =="(a, a), intrinsics."infix !="(a, a), intrinsics."infix =="(b, b), intrinsics."infix !="(b, b), a."op =="(a), b."op =="(b)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=arrays.flan
@@ -43,15 +42,14 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 #
 
 holes.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq([void], [void]), ne([void], [void]), eq([void], [void]), ne([void], [void])]
-[eq([void, 1], [void, 1]), ne([void, 1], [void, 1]), eq([void, 1], [void, 1]), ne([void, 1], [void, 1])]
-[eq([void, 1], [0, 1]), ne([void, 1], [0, 1]), eq([0, 1], [void, 1]), ne([0, 1], [void, 1])]
-[eq([void, 1], [undefined, 1]), ne([void, 1], [undefined, 1]), eq([undefined, 1], [void, 1]), ne([undefined, 1], [void, 1])]
-[eq([void, 1], [null, 1]), ne([void, 1], [null, 1]), eq([null, 1], [void, 1]), ne([null, 1], [void, 1])]
-[eq([1, void, void], [1, void, void]), ne([1, void, void], [1, void, void]), eq([1, void, void], [1, void, void]), ne([1, void, void], [1, void, void])]
-[eq([1, void, void], [1, void, 2]), ne([1, void, void], [1, void, 2]), eq([1, void, 2], [1, void, void]), ne([1, void, 2], [1, void, void])]
-[eq([void, nan], [void, nan]), ne([void, nan], [void, nan]), eq([void, nan], [void, nan]), ne([void, nan], [void, nan])]
+[intrinsics."infix =="([void], [void]), intrinsics."infix !="([void], [void]), intrinsics."infix =="([void], [void]), intrinsics."infix !="([void], [void])]
+[intrinsics."infix =="([void, 1], [void, 1]), intrinsics."infix !="([void, 1], [void, 1]), intrinsics."infix =="([void, 1], [void, 1]), intrinsics."infix !="([void, 1], [void, 1])]
+[intrinsics."infix =="([void, 1], [0, 1]), intrinsics."infix !="([void, 1], [0, 1]), intrinsics."infix =="([0, 1], [void, 1]), intrinsics."infix !="([0, 1], [void, 1])]
+[intrinsics."infix =="([void, 1], [undefined, 1]), intrinsics."infix !="([void, 1], [undefined, 1]), intrinsics."infix =="([undefined, 1], [void, 1]), intrinsics."infix !="([undefined, 1], [void, 1])]
+[intrinsics."infix =="([void, 1], [null, 1]), intrinsics."infix !="([void, 1], [null, 1]), intrinsics."infix =="([null, 1], [void, 1]), intrinsics."infix !="([null, 1], [void, 1])]
+[intrinsics."infix =="([1, void, void], [1, void, void]), intrinsics."infix !="([1, void, void], [1, void, void]), intrinsics."infix =="([1, void, void], [1, void, void]), intrinsics."infix !="([1, void, void], [1, void, void])]
+[intrinsics."infix =="([1, void, void], [1, void, 2]), intrinsics."infix !="([1, void, void], [1, void, 2]), intrinsics."infix =="([1, void, 2], [1, void, void]), intrinsics."infix !="([1, void, 2], [1, void, void])]
+[intrinsics."infix =="([void, nan], [void, nan]), intrinsics."infix !="([void, nan], [void, nan]), intrinsics."infix =="([void, nan], [void, nan]), intrinsics."infix !="([void, nan], [void, nan])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=holes.flan
@@ -66,16 +64,15 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 --
 
 records.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq({}, {}), ne({}, {}), eq({}, {}), ne({}, {})]
-[eq({ a: 1 }, { a: 1 }), ne({ a: 1 }, { a: 1 }), eq({ a: 1 }, { a: 1 }), ne({ a: 1 }, { a: 1 })]
-[eq({ a: 1 }, { a: 2 }), ne({ a: 1 }, { a: 2 }), eq({ a: 2 }, { a: 1 }), ne({ a: 2 }, { a: 1 })]
-[eq({ a: 1, b: 2 }, { b: 2, a: 1 }), ne({ a: 1, b: 2 }, { b: 2, a: 1 }), eq({ b: 2, a: 1 }, { a: 1, b: 2 }), ne({ b: 2, a: 1 }, { a: 1, b: 2 })]
-[eq({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), ne({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), eq({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), ne({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } })]
-[eq({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), ne({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), eq({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } }), ne({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } })]
-[eq({ a: nan }, { a: nan }), ne({ a: nan }, { a: nan }), eq({ a: nan }, { a: nan }), ne({ a: nan }, { a: nan })]
-[eq({ a: -0. }, { a: 0. }), ne({ a: -0. }, { a: 0. }), eq({ a: 0. }, { a: -0. }), ne({ a: 0. }, { a: -0. })]
-[eq({ "a b": 1 }, { "a b": 1 }), ne({ "a b": 1 }, { "a b": 1 }), eq({ "a b": 1 }, { "a b": 1 }), ne({ "a b": 1 }, { "a b": 1 })]
+[intrinsics."infix =="({}, {}), intrinsics."infix !="({}, {}), intrinsics."infix =="({}, {}), intrinsics."infix !="({}, {})]
+[intrinsics."infix =="({ a: 1 }, { a: 1 }), intrinsics."infix !="({ a: 1 }, { a: 1 }), intrinsics."infix =="({ a: 1 }, { a: 1 }), intrinsics."infix !="({ a: 1 }, { a: 1 })]
+[intrinsics."infix =="({ a: 1 }, { a: 2 }), intrinsics."infix !="({ a: 1 }, { a: 2 }), intrinsics."infix =="({ a: 2 }, { a: 1 }), intrinsics."infix !="({ a: 2 }, { a: 1 })]
+[intrinsics."infix =="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix !="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix =="({ b: 2, a: 1 }, { a: 1, b: 2 }), intrinsics."infix !="({ b: 2, a: 1 }, { a: 1, b: 2 })]
+[intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } })]
+[intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), intrinsics."infix =="({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } })]
+[intrinsics."infix =="({ a: nan }, { a: nan }), intrinsics."infix !="({ a: nan }, { a: nan }), intrinsics."infix =="({ a: nan }, { a: nan }), intrinsics."infix !="({ a: nan }, { a: nan })]
+[intrinsics."infix =="({ a: -0. }, { a: 0. }), intrinsics."infix !="({ a: -0. }, { a: 0. }), intrinsics."infix =="({ a: 0. }, { a: -0. }), intrinsics."infix !="({ a: 0. }, { a: -0. })]
+[intrinsics."infix =="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix !="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix =="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix !="({ "a b": 1 }, { "a b": 1 })]
 --
 
 $ fvi --no-read --write-format=compact --load-from=records.flan
@@ -91,14 +88,13 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 --
 
 instances.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1)), eq(#T@1(1), #T@1(1)), ne(#T@1(1), #T@1(1))]
-[eq(#T@1(1), #T@1(2)), ne(#T@1(1), #T@1(2)), eq(#T@1(2), #T@1(1)), ne(#T@1(2), #T@1(1))]
-[eq(#T@1[1, 2], #T@1[1, 2]), ne(#T@1[1, 2], #T@1[1, 2]), eq(#T@1[1, 2], #T@1[1, 2]), ne(#T@1[1, 2], #T@1[1, 2])]
-[eq(#T@1{ a: 1 }, #T@1{ a: 2 }), ne(#T@1{ a: 1 }, #T@1{ a: 2 }), eq(#T@1{ a: 2 }, #T@1{ a: 1 }), ne(#T@1{ a: 2 }, #T@1{ a: 1 })]
-[eq(#T@1(nan), #T@1(nan)), ne(#T@1(nan), #T@1(nan)), eq(#T@1(nan), #T@1(nan)), ne(#T@1(nan), #T@1(nan))]
-[eq(#T@1(#T@1(1)), #T@1(#T@1(1))), ne(#T@1(#T@1(1)), #T@1(#T@1(1))), eq(#T@1(#T@1(1)), #T@1(#T@1(1))), ne(#T@1(#T@1(1)), #T@1(#T@1(1)))]
-[eq([#T@1(1)], [#T@1(2)]), ne([#T@1(1)], [#T@1(2)]), eq([#T@1(2)], [#T@1(1)]), ne([#T@1(2)], [#T@1(1)])]
+[intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1)), intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1))]
+[intrinsics."infix =="(#T@1(1), #T@1(2)), intrinsics."infix !="(#T@1(1), #T@1(2)), intrinsics."infix =="(#T@1(2), #T@1(1)), intrinsics."infix !="(#T@1(2), #T@1(1))]
+[intrinsics."infix =="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix !="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix =="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix !="(#T@1[1, 2], #T@1[1, 2])]
+[intrinsics."infix =="(#T@1{ a: 1 }, #T@1{ a: 2 }), intrinsics."infix !="(#T@1{ a: 1 }, #T@1{ a: 2 }), intrinsics."infix =="(#T@1{ a: 2 }, #T@1{ a: 1 }), intrinsics."infix !="(#T@1{ a: 2 }, #T@1{ a: 1 })]
+[intrinsics."infix =="(#T@1(nan), #T@1(nan)), intrinsics."infix !="(#T@1(nan), #T@1(nan)), intrinsics."infix =="(#T@1(nan), #T@1(nan)), intrinsics."infix !="(#T@1(nan), #T@1(nan))]
+[intrinsics."infix =="(#T@1(#T@1(1)), #T@1(#T@1(1))), intrinsics."infix !="(#T@1(#T@1(1)), #T@1(#T@1(1))), intrinsics."infix =="(#T@1(#T@1(1)), #T@1(#T@1(1))), intrinsics."infix !="(#T@1(#T@1(1)), #T@1(#T@1(1)))]
+[intrinsics."infix =="([#T@1(1)], [#T@1(2)]), intrinsics."infix !="([#T@1(1)], [#T@1(2)]), intrinsics."infix =="([#T@1(2)], [#T@1(1)]), intrinsics."infix !="([#T@1(2)], [#T@1(1)])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=instances.flan
@@ -117,12 +113,11 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 #
 
 hashes.flan:
-const eq = #ident("op =="); const ne = #ident("op !=")
-[eq(#0x[h: 01], #0x[h: 01]), ne(#0x[h: 01], #0x[h: 01]), eq(#0x[h: 01], #0x[h: 01]), ne(#0x[h: 01], #0x[h: 01])]
-[eq(#0x[h: 01], #0x[h: 02]), ne(#0x[h: 01], #0x[h: 02]), eq(#0x[h: 02], #0x[h: 01]), ne(#0x[h: 02], #0x[h: 01])]
-[eq(#0x[h: 01], #0x[g: 01]), ne(#0x[h: 01], #0x[g: 01]), eq(#0x[g: 01], #0x[h: 01]), ne(#0x[g: 01], #0x[h: 01])]
-[eq(#0x[01].hash(@sha256), #0x[01].hash(@flan)), ne(#0x[01].hash(@sha256), #0x[01].hash(@flan)), eq(#0x[01].hash(@flan), #0x[01].hash(@sha256)), ne(#0x[01].hash(@flan), #0x[01].hash(@sha256))]
-[eq([#0x[h: 01]], [#0x[g: 01]]), ne([#0x[h: 01]], [#0x[g: 01]]), eq([#0x[g: 01]], [#0x[h: 01]]), ne([#0x[g: 01]], [#0x[h: 01]])]
+[intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01]), intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01])]
+[intrinsics."infix =="(#0x[h: 01], #0x[h: 02]), intrinsics."infix !="(#0x[h: 01], #0x[h: 02]), intrinsics."infix =="(#0x[h: 02], #0x[h: 01]), intrinsics."infix !="(#0x[h: 02], #0x[h: 01])]
+[intrinsics."infix =="(#0x[h: 01], #0x[g: 01]), intrinsics."infix !="(#0x[h: 01], #0x[g: 01]), intrinsics."infix =="(#0x[g: 01], #0x[h: 01]), intrinsics."infix !="(#0x[g: 01], #0x[h: 01])]
+[intrinsics."infix =="(#0x[01].hash(@sha256), #0x[01].hash(@flan)), intrinsics."infix !="(#0x[01].hash(@sha256), #0x[01].hash(@flan)), intrinsics."infix =="(#0x[01].hash(@flan), #0x[01].hash(@sha256)), intrinsics."infix !="(#0x[01].hash(@flan), #0x[01].hash(@sha256))]
+[intrinsics."infix =="([#0x[h: 01]], [#0x[g: 01]]), intrinsics."infix !="([#0x[h: 01]], [#0x[g: 01]]), intrinsics."infix =="([#0x[g: 01]], [#0x[h: 01]]), intrinsics."infix !="([#0x[g: 01]], [#0x[h: 01]])]
 #0x[h: 01]."op =="(#0x[g: 01])
 --
 
@@ -136,7 +131,7 @@ false
 --
 
 #
-# The inter-type functions answer otherwise for a `nan` and for the zeros.
+# The inter-type intrinsics answer otherwise for a `nan` and for the zeros.
 #
 
 $ fvi --no-read --write-format=compact '[[nan] :==: [nan], [nan] == [nan], [-0.] :==: [0.], [-0.] == [0.]]'

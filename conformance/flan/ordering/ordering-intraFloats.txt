@@ -1,32 +1,31 @@
 #
 # Intra-type order for `float`s, which is that of IEEE 754: a `nan` is
 # unordered with every `float`, itself included, so that all four ordering
-# functions answer `false` and the quaternary compare produces no value; and
+# intrinsics answer `false` and the quaternary compare produces no value; and
 # `-0.` is equal to `0.`, neither before nor after it. Each line is one pair,
-# as `[lt(a, b), le(a, b), gt(a, b), ge(a, b), cmp(a, b), cmp(b, a)]`, with
-# `@unordered` where the quaternary compare produces no value.
+# as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with `@unordered`
+# where the quaternary compare produces no value.
 #
 
 floats.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt(1.5, 2.5), le(1.5, 2.5), gt(1.5, 2.5), ge(1.5, 2.5), cmp(1.5, 2.5) ?? @unordered, cmp(2.5, 1.5) ?? @unordered]
-[lt(2.5, 1.5), le(2.5, 1.5), gt(2.5, 1.5), ge(2.5, 1.5), cmp(2.5, 1.5) ?? @unordered, cmp(1.5, 2.5) ?? @unordered]
-[lt(1.5, 1.5), le(1.5, 1.5), gt(1.5, 1.5), ge(1.5, 1.5), cmp(1.5, 1.5) ?? @unordered, cmp(1.5, 1.5) ?? @unordered]
-[lt(1., 1.0), le(1., 1.0), gt(1., 1.0), ge(1., 1.0), cmp(1., 1.0) ?? @unordered, cmp(1.0, 1.) ?? @unordered]
-[lt(-0., 0.), le(-0., 0.), gt(-0., 0.), ge(-0., 0.), cmp(-0., 0.) ?? @unordered, cmp(0., -0.) ?? @unordered]
-[lt(0., -0.), le(0., -0.), gt(0., -0.), ge(0., -0.), cmp(0., -0.) ?? @unordered, cmp(-0., 0.) ?? @unordered]
-[lt(-1., -0.), le(-1., -0.), gt(-1., -0.), ge(-1., -0.), cmp(-1., -0.) ?? @unordered, cmp(-0., -1.) ?? @unordered]
-[lt(-infinity, infinity), le(-infinity, infinity), gt(-infinity, infinity), ge(-infinity, infinity), cmp(-infinity, infinity) ?? @unordered, cmp(infinity, -infinity) ?? @unordered]
-[lt(infinity, infinity), le(infinity, infinity), gt(infinity, infinity), ge(infinity, infinity), cmp(infinity, infinity) ?? @unordered, cmp(infinity, infinity) ?? @unordered]
-[lt(1e308, infinity), le(1e308, infinity), gt(1e308, infinity), ge(1e308, infinity), cmp(1e308, infinity) ?? @unordered, cmp(infinity, 1e308) ?? @unordered]
-[lt(nan, nan), le(nan, nan), gt(nan, nan), ge(nan, nan), cmp(nan, nan) ?? @unordered, cmp(nan, nan) ?? @unordered]
-[lt(nan, 1.), le(nan, 1.), gt(nan, 1.), ge(nan, 1.), cmp(nan, 1.) ?? @unordered, cmp(1., nan) ?? @unordered]
-[lt(1., nan), le(1., nan), gt(1., nan), ge(1., nan), cmp(1., nan) ?? @unordered, cmp(nan, 1.) ?? @unordered]
-[lt(nan, infinity), le(nan, infinity), gt(nan, infinity), ge(nan, infinity), cmp(nan, infinity) ?? @unordered, cmp(infinity, nan) ?? @unordered]
-[lt(-infinity, nan), le(-infinity, nan), gt(-infinity, nan), ge(-infinity, nan), cmp(-infinity, nan) ?? @unordered, cmp(nan, -infinity) ?? @unordered]
-[lt(nan, -0.), le(nan, -0.), gt(nan, -0.), ge(nan, -0.), cmp(nan, -0.) ?? @unordered, cmp(-0., nan) ?? @unordered]
+[intrinsics."infix <"(1.5, 2.5), intrinsics."infix <="(1.5, 2.5), intrinsics."infix >"(1.5, 2.5), intrinsics."infix >="(1.5, 2.5), intrinsics."infix <=>"(1.5, 2.5) ?? @unordered, intrinsics."infix <=>"(2.5, 1.5) ?? @unordered]
+[intrinsics."infix <"(2.5, 1.5), intrinsics."infix <="(2.5, 1.5), intrinsics."infix >"(2.5, 1.5), intrinsics."infix >="(2.5, 1.5), intrinsics."infix <=>"(2.5, 1.5) ?? @unordered, intrinsics."infix <=>"(1.5, 2.5) ?? @unordered]
+[intrinsics."infix <"(1.5, 1.5), intrinsics."infix <="(1.5, 1.5), intrinsics."infix >"(1.5, 1.5), intrinsics."infix >="(1.5, 1.5), intrinsics."infix <=>"(1.5, 1.5) ?? @unordered, intrinsics."infix <=>"(1.5, 1.5) ?? @unordered]
+[intrinsics."infix <"(1., 1.0), intrinsics."infix <="(1., 1.0), intrinsics."infix >"(1., 1.0), intrinsics."infix >="(1., 1.0), intrinsics."infix <=>"(1., 1.0) ?? @unordered, intrinsics."infix <=>"(1.0, 1.) ?? @unordered]
+[intrinsics."infix <"(-0., 0.), intrinsics."infix <="(-0., 0.), intrinsics."infix >"(-0., 0.), intrinsics."infix >="(-0., 0.), intrinsics."infix <=>"(-0., 0.) ?? @unordered, intrinsics."infix <=>"(0., -0.) ?? @unordered]
+[intrinsics."infix <"(0., -0.), intrinsics."infix <="(0., -0.), intrinsics."infix >"(0., -0.), intrinsics."infix >="(0., -0.), intrinsics."infix <=>"(0., -0.) ?? @unordered, intrinsics."infix <=>"(-0., 0.) ?? @unordered]
+[intrinsics."infix <"(-1., -0.), intrinsics."infix <="(-1., -0.), intrinsics."infix >"(-1., -0.), intrinsics."infix >="(-1., -0.), intrinsics."infix <=>"(-1., -0.) ?? @unordered, intrinsics."infix <=>"(-0., -1.) ?? @unordered]
+[intrinsics."infix <"(-infinity, infinity), intrinsics."infix <="(-infinity, infinity), intrinsics."infix >"(-infinity, infinity), intrinsics."infix >="(-infinity, infinity), intrinsics."infix <=>"(-infinity, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, -infinity) ?? @unordered]
+[intrinsics."infix <"(infinity, infinity), intrinsics."infix <="(infinity, infinity), intrinsics."infix >"(infinity, infinity), intrinsics."infix >="(infinity, infinity), intrinsics."infix <=>"(infinity, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, infinity) ?? @unordered]
+[intrinsics."infix <"(1e308, infinity), intrinsics."infix <="(1e308, infinity), intrinsics."infix >"(1e308, infinity), intrinsics."infix >="(1e308, infinity), intrinsics."infix <=>"(1e308, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, 1e308) ?? @unordered]
+[intrinsics."infix <"(nan, nan), intrinsics."infix <="(nan, nan), intrinsics."infix >"(nan, nan), intrinsics."infix >="(nan, nan), intrinsics."infix <=>"(nan, nan) ?? @unordered, intrinsics."infix <=>"(nan, nan) ?? @unordered]
+[intrinsics."infix <"(nan, 1.), intrinsics."infix <="(nan, 1.), intrinsics."infix >"(nan, 1.), intrinsics."infix >="(nan, 1.), intrinsics."infix <=>"(nan, 1.) ?? @unordered, intrinsics."infix <=>"(1., nan) ?? @unordered]
+[intrinsics."infix <"(1., nan), intrinsics."infix <="(1., nan), intrinsics."infix >"(1., nan), intrinsics."infix >="(1., nan), intrinsics."infix <=>"(1., nan) ?? @unordered, intrinsics."infix <=>"(nan, 1.) ?? @unordered]
+[intrinsics."infix <"(nan, infinity), intrinsics."infix <="(nan, infinity), intrinsics."infix >"(nan, infinity), intrinsics."infix >="(nan, infinity), intrinsics."infix <=>"(nan, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, nan) ?? @unordered]
+[intrinsics."infix <"(-infinity, nan), intrinsics."infix <="(-infinity, nan), intrinsics."infix >"(-infinity, nan), intrinsics."infix >="(-infinity, nan), intrinsics."infix <=>"(-infinity, nan) ?? @unordered, intrinsics."infix <=>"(nan, -infinity) ?? @unordered]
+[intrinsics."infix <"(nan, -0.), intrinsics."infix <="(nan, -0.), intrinsics."infix >"(nan, -0.), intrinsics."infix >="(nan, -0.), intrinsics."infix <=>"(nan, -0.) ?? @unordered, intrinsics."infix <=>"(-0., nan) ?? @unordered]
 const n = nan
-[lt(n, n), le(n, n), gt(n, n), ge(n, n), cmp(n, n) ?? @unordered, n."op <=>"(n) ?? @unordered]
+[intrinsics."infix <"(n, n), intrinsics."infix <="(n, n), intrinsics."infix >"(n, n), intrinsics."infix >="(n, n), intrinsics."infix <=>"(n, n) ?? @unordered, n."op <=>"(n) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=floats.flan
@@ -54,13 +53,12 @@ $ fvi --no-read --write-format=compact --load-from=floats.flan
 #
 
 quants.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt(#quant[m: 1], #quant[m: 2]), le(#quant[m: 1], #quant[m: 2]), gt(#quant[m: 1], #quant[m: 2]), ge(#quant[m: 1], #quant[m: 2]), cmp(#quant[m: 1], #quant[m: 2]) ?? @unordered, cmp(#quant[m: 2], #quant[m: 1]) ?? @unordered]
-[lt(#quant[m: 2], #quant[m: 2]), le(#quant[m: 2], #quant[m: 2]), gt(#quant[m: 2], #quant[m: 2]), ge(#quant[m: 2], #quant[m: 2]), cmp(#quant[m: 2], #quant[m: 2]) ?? @unordered, cmp(#quant[m: 2], #quant[m: 2]) ?? @unordered]
-[lt(#quant[m: 1.5], #quant[m: 2.5]), le(#quant[m: 1.5], #quant[m: 2.5]), gt(#quant[m: 1.5], #quant[m: 2.5]), ge(#quant[m: 1.5], #quant[m: 2.5]), cmp(#quant[m: 1.5], #quant[m: 2.5]) ?? @unordered, cmp(#quant[m: 2.5], #quant[m: 1.5]) ?? @unordered]
-[lt(#quant[m: -0.], #quant[m: 0.]), le(#quant[m: -0.], #quant[m: 0.]), gt(#quant[m: -0.], #quant[m: 0.]), ge(#quant[m: -0.], #quant[m: 0.]), cmp(#quant[m: -0.], #quant[m: 0.]) ?? @unordered, cmp(#quant[m: 0.], #quant[m: -0.]) ?? @unordered]
-[lt(#quant[m: nan], #quant[m: nan]), le(#quant[m: nan], #quant[m: nan]), gt(#quant[m: nan], #quant[m: nan]), ge(#quant[m: nan], #quant[m: nan]), cmp(#quant[m: nan], #quant[m: nan]) ?? @unordered, cmp(#quant[m: nan], #quant[m: nan]) ?? @unordered]
-[lt(#quant[m: nan], #quant[m: 1.]), le(#quant[m: nan], #quant[m: 1.]), gt(#quant[m: nan], #quant[m: 1.]), ge(#quant[m: nan], #quant[m: 1.]), cmp(#quant[m: nan], #quant[m: 1.]) ?? @unordered, cmp(#quant[m: 1.], #quant[m: nan]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: 1], #quant[m: 2]), intrinsics."infix <="(#quant[m: 1], #quant[m: 2]), intrinsics."infix >"(#quant[m: 1], #quant[m: 2]), intrinsics."infix >="(#quant[m: 1], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 1], #quant[m: 2]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2], #quant[m: 1]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: 2], #quant[m: 2]), intrinsics."infix <="(#quant[m: 2], #quant[m: 2]), intrinsics."infix >"(#quant[m: 2], #quant[m: 2]), intrinsics."infix >="(#quant[m: 2], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 2], #quant[m: 2]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2], #quant[m: 2]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix <="(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix >"(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix >="(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix <=>"(#quant[m: 1.5], #quant[m: 2.5]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2.5], #quant[m: 1.5]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix <="(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix >"(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix >="(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix <=>"(#quant[m: -0.], #quant[m: 0.]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 0.], #quant[m: -0.]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: nan], #quant[m: nan]), intrinsics."infix <="(#quant[m: nan], #quant[m: nan]), intrinsics."infix >"(#quant[m: nan], #quant[m: nan]), intrinsics."infix >="(#quant[m: nan], #quant[m: nan]), intrinsics."infix <=>"(#quant[m: nan], #quant[m: nan]) ?? @unordered, intrinsics."infix <=>"(#quant[m: nan], #quant[m: nan]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: nan], #quant[m: 1.]), intrinsics."infix <="(#quant[m: nan], #quant[m: 1.]), intrinsics."infix >"(#quant[m: nan], #quant[m: 1.]), intrinsics."infix >="(#quant[m: nan], #quant[m: 1.]), intrinsics."infix <=>"(#quant[m: nan], #quant[m: 1.]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 1.], #quant[m: nan]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=quants.flan
@@ -73,7 +71,7 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 --
 
 #
-# The inter-type functions put every `float` in one order, for comparison.
+# The inter-type intrinsics put every `float` in one order, for comparison.
 #
 
 $ fvi --no-read --write-format=compact '[nan :<=>: nan, nan :<=>: infinity, -0. :<=>: 0., nan :>: 1., #quant[m: nan] :<=>: #quant[m: nan]]'

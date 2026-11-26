@@ -3,20 +3,19 @@
 # corresponding parts which is not equal decides, by the same rule, so that
 # the two are unordered if that pair is. Arrays go index by index, records
 # key by key in key order, and an instance as its payload. Each line is one
-# pair, as `[lt(a, b), le(a, b), gt(a, b), ge(a, b), cmp(a, b), cmp(b, a)]`,
-# with `@unordered` where the quaternary compare produces no value.
+# pair, as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with
+# `@unordered` where the quaternary compare produces no value.
 #
 
 arrays.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt([], []), le([], []), gt([], []), ge([], []), cmp([], []) ?? @unordered, cmp([], []) ?? @unordered]
-[lt([1], [2]), le([1], [2]), gt([1], [2]), ge([1], [2]), cmp([1], [2]) ?? @unordered, cmp([2], [1]) ?? @unordered]
-[lt([1, 2], [1, 2]), le([1, 2], [1, 2]), gt([1, 2], [1, 2]), ge([1, 2], [1, 2]), cmp([1, 2], [1, 2]) ?? @unordered, cmp([1, 2], [1, 2]) ?? @unordered]
-[lt([1, 2], [1, 3]), le([1, 2], [1, 3]), gt([1, 2], [1, 3]), ge([1, 2], [1, 3]), cmp([1, 2], [1, 3]) ?? @unordered, cmp([1, 3], [1, 2]) ?? @unordered]
-[lt([2, 0], [1, 9]), le([2, 0], [1, 9]), gt([2, 0], [1, 9]), ge([2, 0], [1, 9]), cmp([2, 0], [1, 9]) ?? @unordered, cmp([1, 9], [2, 0]) ?? @unordered]
-[lt(["a", [true]], ["a", [false]]), le(["a", [true]], ["a", [false]]), gt(["a", [true]], ["a", [false]]), ge(["a", [true]], ["a", [false]]), cmp(["a", [true]], ["a", [false]]) ?? @unordered, cmp(["a", [false]], ["a", [true]]) ?? @unordered]
-[lt([[1, 2], [3]], [[1, 2], [4]]), le([[1, 2], [3]], [[1, 2], [4]]), gt([[1, 2], [3]], [[1, 2], [4]]), ge([[1, 2], [3]], [[1, 2], [4]]), cmp([[1, 2], [3]], [[1, 2], [4]]) ?? @unordered, cmp([[1, 2], [4]], [[1, 2], [3]]) ?? @unordered]
-[lt([[1, 9], [0]], [[2, 0], [9]]), le([[1, 9], [0]], [[2, 0], [9]]), gt([[1, 9], [0]], [[2, 0], [9]]), ge([[1, 9], [0]], [[2, 0], [9]]), cmp([[1, 9], [0]], [[2, 0], [9]]) ?? @unordered, cmp([[2, 0], [9]], [[1, 9], [0]]) ?? @unordered]
+[intrinsics."infix <"([], []), intrinsics."infix <="([], []), intrinsics."infix >"([], []), intrinsics."infix >="([], []), intrinsics."infix <=>"([], []) ?? @unordered, intrinsics."infix <=>"([], []) ?? @unordered]
+[intrinsics."infix <"([1], [2]), intrinsics."infix <="([1], [2]), intrinsics."infix >"([1], [2]), intrinsics."infix >="([1], [2]), intrinsics."infix <=>"([1], [2]) ?? @unordered, intrinsics."infix <=>"([2], [1]) ?? @unordered]
+[intrinsics."infix <"([1, 2], [1, 2]), intrinsics."infix <="([1, 2], [1, 2]), intrinsics."infix >"([1, 2], [1, 2]), intrinsics."infix >="([1, 2], [1, 2]), intrinsics."infix <=>"([1, 2], [1, 2]) ?? @unordered, intrinsics."infix <=>"([1, 2], [1, 2]) ?? @unordered]
+[intrinsics."infix <"([1, 2], [1, 3]), intrinsics."infix <="([1, 2], [1, 3]), intrinsics."infix >"([1, 2], [1, 3]), intrinsics."infix >="([1, 2], [1, 3]), intrinsics."infix <=>"([1, 2], [1, 3]) ?? @unordered, intrinsics."infix <=>"([1, 3], [1, 2]) ?? @unordered]
+[intrinsics."infix <"([2, 0], [1, 9]), intrinsics."infix <="([2, 0], [1, 9]), intrinsics."infix >"([2, 0], [1, 9]), intrinsics."infix >="([2, 0], [1, 9]), intrinsics."infix <=>"([2, 0], [1, 9]) ?? @unordered, intrinsics."infix <=>"([1, 9], [2, 0]) ?? @unordered]
+[intrinsics."infix <"(["a", [true]], ["a", [false]]), intrinsics."infix <="(["a", [true]], ["a", [false]]), intrinsics."infix >"(["a", [true]], ["a", [false]]), intrinsics."infix >="(["a", [true]], ["a", [false]]), intrinsics."infix <=>"(["a", [true]], ["a", [false]]) ?? @unordered, intrinsics."infix <=>"(["a", [false]], ["a", [true]]) ?? @unordered]
+[intrinsics."infix <"([[1, 2], [3]], [[1, 2], [4]]), intrinsics."infix <="([[1, 2], [3]], [[1, 2], [4]]), intrinsics."infix >"([[1, 2], [3]], [[1, 2], [4]]), intrinsics."infix >="([[1, 2], [3]], [[1, 2], [4]]), intrinsics."infix <=>"([[1, 2], [3]], [[1, 2], [4]]) ?? @unordered, intrinsics."infix <=>"([[1, 2], [4]], [[1, 2], [3]]) ?? @unordered]
+[intrinsics."infix <"([[1, 9], [0]], [[2, 0], [9]]), intrinsics."infix <="([[1, 9], [0]], [[2, 0], [9]]), intrinsics."infix >"([[1, 9], [0]], [[2, 0], [9]]), intrinsics."infix >="([[1, 9], [0]], [[2, 0], [9]]), intrinsics."infix <=>"([[1, 9], [0]], [[2, 0], [9]]) ?? @unordered, intrinsics."infix <=>"([[2, 0], [9]], [[1, 9], [0]]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=arrays.flan
@@ -36,19 +35,18 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 #
 
 unordered.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt([nan], [nan]), le([nan], [nan]), gt([nan], [nan]), ge([nan], [nan]), cmp([nan], [nan]) ?? @unordered, cmp([nan], [nan]) ?? @unordered]
-[lt([nan], [1.]), le([nan], [1.]), gt([nan], [1.]), ge([nan], [1.]), cmp([nan], [1.]) ?? @unordered, cmp([1.], [nan]) ?? @unordered]
-[lt([1, nan], [2, nan]), le([1, nan], [2, nan]), gt([1, nan], [2, nan]), ge([1, nan], [2, nan]), cmp([1, nan], [2, nan]) ?? @unordered, cmp([2, nan], [1, nan]) ?? @unordered]
-[lt([1, nan], [1, nan]), le([1, nan], [1, nan]), gt([1, nan], [1, nan]), ge([1, nan], [1, nan]), cmp([1, nan], [1, nan]) ?? @unordered, cmp([1, nan], [1, nan]) ?? @unordered]
-[lt([nan, 1], [nan, 2]), le([nan, 1], [nan, 2]), gt([nan, 1], [nan, 2]), ge([nan, 1], [nan, 2]), cmp([nan, 1], [nan, 2]) ?? @unordered, cmp([nan, 2], [nan, 1]) ?? @unordered]
-[lt([1, nan, 2], [1, nan, 3]), le([1, nan, 2], [1, nan, 3]), gt([1, nan, 2], [1, nan, 3]), ge([1, nan, 2], [1, nan, 3]), cmp([1, nan, 2], [1, nan, 3]) ?? @unordered, cmp([1, nan, 3], [1, nan, 2]) ?? @unordered]
-[lt([1, [2, nan]], [1, [3, nan]]), le([1, [2, nan]], [1, [3, nan]]), gt([1, [2, nan]], [1, [3, nan]]), ge([1, [2, nan]], [1, [3, nan]]), cmp([1, [2, nan]], [1, [3, nan]]) ?? @unordered, cmp([1, [3, nan]], [1, [2, nan]]) ?? @unordered]
-[lt([1, [nan, 2]], [1, [nan, 3]]), le([1, [nan, 2]], [1, [nan, 3]]), gt([1, [nan, 2]], [1, [nan, 3]]), ge([1, [nan, 2]], [1, [nan, 3]]), cmp([1, [nan, 2]], [1, [nan, 3]]) ?? @unordered, cmp([1, [nan, 3]], [1, [nan, 2]]) ?? @unordered]
-[lt({ a: 1, b: nan }, { a: 2, b: nan }), le({ a: 1, b: nan }, { a: 2, b: nan }), gt({ a: 1, b: nan }, { a: 2, b: nan }), ge({ a: 1, b: nan }, { a: 2, b: nan }), cmp({ a: 1, b: nan }, { a: 2, b: nan }) ?? @unordered, cmp({ a: 2, b: nan }, { a: 1, b: nan }) ?? @unordered]
-[lt({ a: nan, b: 1 }, { a: nan, b: 2 }), le({ a: nan, b: 1 }, { a: nan, b: 2 }), gt({ a: nan, b: 1 }, { a: nan, b: 2 }), ge({ a: nan, b: 1 }, { a: nan, b: 2 }), cmp({ a: nan, b: 1 }, { a: nan, b: 2 }) ?? @unordered, cmp({ a: nan, b: 2 }, { a: nan, b: 1 }) ?? @unordered]
-[lt(#T@1[1, nan], #T@1[1, nan]), le(#T@1[1, nan], #T@1[1, nan]), gt(#T@1[1, nan], #T@1[1, nan]), ge(#T@1[1, nan], #T@1[1, nan]), cmp(#T@1[1, nan], #T@1[1, nan]) ?? @unordered, cmp(#T@1[1, nan], #T@1[1, nan]) ?? @unordered]
-[lt(#T@1[0, nan], #T@1[1, nan]), le(#T@1[0, nan], #T@1[1, nan]), gt(#T@1[0, nan], #T@1[1, nan]), ge(#T@1[0, nan], #T@1[1, nan]), cmp(#T@1[0, nan], #T@1[1, nan]) ?? @unordered, cmp(#T@1[1, nan], #T@1[0, nan]) ?? @unordered]
+[intrinsics."infix <"([nan], [nan]), intrinsics."infix <="([nan], [nan]), intrinsics."infix >"([nan], [nan]), intrinsics."infix >="([nan], [nan]), intrinsics."infix <=>"([nan], [nan]) ?? @unordered, intrinsics."infix <=>"([nan], [nan]) ?? @unordered]
+[intrinsics."infix <"([nan], [1.]), intrinsics."infix <="([nan], [1.]), intrinsics."infix >"([nan], [1.]), intrinsics."infix >="([nan], [1.]), intrinsics."infix <=>"([nan], [1.]) ?? @unordered, intrinsics."infix <=>"([1.], [nan]) ?? @unordered]
+[intrinsics."infix <"([1, nan], [2, nan]), intrinsics."infix <="([1, nan], [2, nan]), intrinsics."infix >"([1, nan], [2, nan]), intrinsics."infix >="([1, nan], [2, nan]), intrinsics."infix <=>"([1, nan], [2, nan]) ?? @unordered, intrinsics."infix <=>"([2, nan], [1, nan]) ?? @unordered]
+[intrinsics."infix <"([1, nan], [1, nan]), intrinsics."infix <="([1, nan], [1, nan]), intrinsics."infix >"([1, nan], [1, nan]), intrinsics."infix >="([1, nan], [1, nan]), intrinsics."infix <=>"([1, nan], [1, nan]) ?? @unordered, intrinsics."infix <=>"([1, nan], [1, nan]) ?? @unordered]
+[intrinsics."infix <"([nan, 1], [nan, 2]), intrinsics."infix <="([nan, 1], [nan, 2]), intrinsics."infix >"([nan, 1], [nan, 2]), intrinsics."infix >="([nan, 1], [nan, 2]), intrinsics."infix <=>"([nan, 1], [nan, 2]) ?? @unordered, intrinsics."infix <=>"([nan, 2], [nan, 1]) ?? @unordered]
+[intrinsics."infix <"([1, nan, 2], [1, nan, 3]), intrinsics."infix <="([1, nan, 2], [1, nan, 3]), intrinsics."infix >"([1, nan, 2], [1, nan, 3]), intrinsics."infix >="([1, nan, 2], [1, nan, 3]), intrinsics."infix <=>"([1, nan, 2], [1, nan, 3]) ?? @unordered, intrinsics."infix <=>"([1, nan, 3], [1, nan, 2]) ?? @unordered]
+[intrinsics."infix <"([1, [2, nan]], [1, [3, nan]]), intrinsics."infix <="([1, [2, nan]], [1, [3, nan]]), intrinsics."infix >"([1, [2, nan]], [1, [3, nan]]), intrinsics."infix >="([1, [2, nan]], [1, [3, nan]]), intrinsics."infix <=>"([1, [2, nan]], [1, [3, nan]]) ?? @unordered, intrinsics."infix <=>"([1, [3, nan]], [1, [2, nan]]) ?? @unordered]
+[intrinsics."infix <"([1, [nan, 2]], [1, [nan, 3]]), intrinsics."infix <="([1, [nan, 2]], [1, [nan, 3]]), intrinsics."infix >"([1, [nan, 2]], [1, [nan, 3]]), intrinsics."infix >="([1, [nan, 2]], [1, [nan, 3]]), intrinsics."infix <=>"([1, [nan, 2]], [1, [nan, 3]]) ?? @unordered, intrinsics."infix <=>"([1, [nan, 3]], [1, [nan, 2]]) ?? @unordered]
+[intrinsics."infix <"({ a: 1, b: nan }, { a: 2, b: nan }), intrinsics."infix <="({ a: 1, b: nan }, { a: 2, b: nan }), intrinsics."infix >"({ a: 1, b: nan }, { a: 2, b: nan }), intrinsics."infix >="({ a: 1, b: nan }, { a: 2, b: nan }), intrinsics."infix <=>"({ a: 1, b: nan }, { a: 2, b: nan }) ?? @unordered, intrinsics."infix <=>"({ a: 2, b: nan }, { a: 1, b: nan }) ?? @unordered]
+[intrinsics."infix <"({ a: nan, b: 1 }, { a: nan, b: 2 }), intrinsics."infix <="({ a: nan, b: 1 }, { a: nan, b: 2 }), intrinsics."infix >"({ a: nan, b: 1 }, { a: nan, b: 2 }), intrinsics."infix >="({ a: nan, b: 1 }, { a: nan, b: 2 }), intrinsics."infix <=>"({ a: nan, b: 1 }, { a: nan, b: 2 }) ?? @unordered, intrinsics."infix <=>"({ a: nan, b: 2 }, { a: nan, b: 1 }) ?? @unordered]
+[intrinsics."infix <"(#T@1[1, nan], #T@1[1, nan]), intrinsics."infix <="(#T@1[1, nan], #T@1[1, nan]), intrinsics."infix >"(#T@1[1, nan], #T@1[1, nan]), intrinsics."infix >="(#T@1[1, nan], #T@1[1, nan]), intrinsics."infix <=>"(#T@1[1, nan], #T@1[1, nan]) ?? @unordered, intrinsics."infix <=>"(#T@1[1, nan], #T@1[1, nan]) ?? @unordered]
+[intrinsics."infix <"(#T@1[0, nan], #T@1[1, nan]), intrinsics."infix <="(#T@1[0, nan], #T@1[1, nan]), intrinsics."infix >"(#T@1[0, nan], #T@1[1, nan]), intrinsics."infix >="(#T@1[0, nan], #T@1[1, nan]), intrinsics."infix <=>"(#T@1[0, nan], #T@1[1, nan]) ?? @unordered, intrinsics."infix <=>"(#T@1[1, nan], #T@1[0, nan]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=unordered.flan
@@ -71,15 +69,14 @@ $ fvi --no-read --write-format=compact --load-from=unordered.flan
 #
 
 holes.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt([void], [void]), le([void], [void]), gt([void], [void]), ge([void], [void]), cmp([void], [void]) ?? @unordered, cmp([void], [void]) ?? @unordered]
-[lt([void], [0]), le([void], [0]), gt([void], [0]), ge([void], [0]), cmp([void], [0]) ?? @unordered, cmp([0], [void]) ?? @unordered]
-[lt([void], [undefined]), le([void], [undefined]), gt([void], [undefined]), ge([void], [undefined]), cmp([void], [undefined]) ?? @unordered, cmp([undefined], [void]) ?? @unordered]
-[lt([void, 2], [0, 1]), le([void, 2], [0, 1]), gt([void, 2], [0, 1]), ge([void, 2], [0, 1]), cmp([void, 2], [0, 1]) ?? @unordered, cmp([0, 1], [void, 2]) ?? @unordered]
-[lt([void, 2], [void, 1]), le([void, 2], [void, 1]), gt([void, 2], [void, 1]), ge([void, 2], [void, 1]), cmp([void, 2], [void, 1]) ?? @unordered, cmp([void, 1], [void, 2]) ?? @unordered]
-[lt([1, void, void], [1, void, 2]), le([1, void, void], [1, void, 2]), gt([1, void, void], [1, void, 2]), ge([1, void, void], [1, void, 2]), cmp([1, void, void], [1, void, 2]) ?? @unordered, cmp([1, void, 2], [1, void, void]) ?? @unordered]
-[lt([void, nan], [0, nan]), le([void, nan], [0, nan]), gt([void, nan], [0, nan]), ge([void, nan], [0, nan]), cmp([void, nan], [0, nan]) ?? @unordered, cmp([0, nan], [void, nan]) ?? @unordered]
-[lt([void, nan], [void, nan]), le([void, nan], [void, nan]), gt([void, nan], [void, nan]), ge([void, nan], [void, nan]), cmp([void, nan], [void, nan]) ?? @unordered, cmp([void, nan], [void, nan]) ?? @unordered]
+[intrinsics."infix <"([void], [void]), intrinsics."infix <="([void], [void]), intrinsics."infix >"([void], [void]), intrinsics."infix >="([void], [void]), intrinsics."infix <=>"([void], [void]) ?? @unordered, intrinsics."infix <=>"([void], [void]) ?? @unordered]
+[intrinsics."infix <"([void], [0]), intrinsics."infix <="([void], [0]), intrinsics."infix >"([void], [0]), intrinsics."infix >="([void], [0]), intrinsics."infix <=>"([void], [0]) ?? @unordered, intrinsics."infix <=>"([0], [void]) ?? @unordered]
+[intrinsics."infix <"([void], [undefined]), intrinsics."infix <="([void], [undefined]), intrinsics."infix >"([void], [undefined]), intrinsics."infix >="([void], [undefined]), intrinsics."infix <=>"([void], [undefined]) ?? @unordered, intrinsics."infix <=>"([undefined], [void]) ?? @unordered]
+[intrinsics."infix <"([void, 2], [0, 1]), intrinsics."infix <="([void, 2], [0, 1]), intrinsics."infix >"([void, 2], [0, 1]), intrinsics."infix >="([void, 2], [0, 1]), intrinsics."infix <=>"([void, 2], [0, 1]) ?? @unordered, intrinsics."infix <=>"([0, 1], [void, 2]) ?? @unordered]
+[intrinsics."infix <"([void, 2], [void, 1]), intrinsics."infix <="([void, 2], [void, 1]), intrinsics."infix >"([void, 2], [void, 1]), intrinsics."infix >="([void, 2], [void, 1]), intrinsics."infix <=>"([void, 2], [void, 1]) ?? @unordered, intrinsics."infix <=>"([void, 1], [void, 2]) ?? @unordered]
+[intrinsics."infix <"([1, void, void], [1, void, 2]), intrinsics."infix <="([1, void, void], [1, void, 2]), intrinsics."infix >"([1, void, void], [1, void, 2]), intrinsics."infix >="([1, void, void], [1, void, 2]), intrinsics."infix <=>"([1, void, void], [1, void, 2]) ?? @unordered, intrinsics."infix <=>"([1, void, 2], [1, void, void]) ?? @unordered]
+[intrinsics."infix <"([void, nan], [0, nan]), intrinsics."infix <="([void, nan], [0, nan]), intrinsics."infix >"([void, nan], [0, nan]), intrinsics."infix >="([void, nan], [0, nan]), intrinsics."infix <=>"([void, nan], [0, nan]) ?? @unordered, intrinsics."infix <=>"([0, nan], [void, nan]) ?? @unordered]
+[intrinsics."infix <"([void, nan], [void, nan]), intrinsics."infix <="([void, nan], [void, nan]), intrinsics."infix >"([void, nan], [void, nan]), intrinsics."infix >="([void, nan], [void, nan]), intrinsics."infix <=>"([void, nan], [void, nan]) ?? @unordered, intrinsics."infix <=>"([void, nan], [void, nan]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=holes.flan
@@ -94,14 +91,13 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 --
 
 records.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt({}, {}), le({}, {}), gt({}, {}), ge({}, {}), cmp({}, {}) ?? @unordered, cmp({}, {}) ?? @unordered]
-[lt({ a: 1 }, { a: 2 }), le({ a: 1 }, { a: 2 }), gt({ a: 1 }, { a: 2 }), ge({ a: 1 }, { a: 2 }), cmp({ a: 1 }, { a: 2 }) ?? @unordered, cmp({ a: 2 }, { a: 1 }) ?? @unordered]
-[lt({ a: 1, b: 2 }, { b: 2, a: 1 }), le({ a: 1, b: 2 }, { b: 2, a: 1 }), gt({ a: 1, b: 2 }, { b: 2, a: 1 }), ge({ a: 1, b: 2 }, { b: 2, a: 1 }), cmp({ a: 1, b: 2 }, { b: 2, a: 1 }) ?? @unordered, cmp({ b: 2, a: 1 }, { a: 1, b: 2 }) ?? @unordered]
-[lt({ a: 1, b: 2 }, { a: 1, b: 3 }), le({ a: 1, b: 2 }, { a: 1, b: 3 }), gt({ a: 1, b: 2 }, { a: 1, b: 3 }), ge({ a: 1, b: 2 }, { a: 1, b: 3 }), cmp({ a: 1, b: 2 }, { a: 1, b: 3 }) ?? @unordered, cmp({ a: 1, b: 3 }, { a: 1, b: 2 }) ?? @unordered]
-[lt({ b: 0, a: 2 }, { a: 1, b: 9 }), le({ b: 0, a: 2 }, { a: 1, b: 9 }), gt({ b: 0, a: 2 }, { a: 1, b: 9 }), ge({ b: 0, a: 2 }, { a: 1, b: 9 }), cmp({ b: 0, a: 2 }, { a: 1, b: 9 }) ?? @unordered, cmp({ a: 1, b: 9 }, { b: 0, a: 2 }) ?? @unordered]
-[lt({ a: { b: [1] } }, { a: { b: [2] } }), le({ a: { b: [1] } }, { a: { b: [2] } }), gt({ a: { b: [1] } }, { a: { b: [2] } }), ge({ a: { b: [1] } }, { a: { b: [2] } }), cmp({ a: { b: [1] } }, { a: { b: [2] } }) ?? @unordered, cmp({ a: { b: [2] } }, { a: { b: [1] } }) ?? @unordered]
-[lt({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), le({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), gt({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), ge({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), cmp({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }) ?? @unordered, cmp({ "\u{10000}": 0, "\u{ffff}": 3 }, { "\u{10000}": 1, "\u{ffff}": 2 }) ?? @unordered]
+[intrinsics."infix <"({}, {}), intrinsics."infix <="({}, {}), intrinsics."infix >"({}, {}), intrinsics."infix >="({}, {}), intrinsics."infix <=>"({}, {}) ?? @unordered, intrinsics."infix <=>"({}, {}) ?? @unordered]
+[intrinsics."infix <"({ a: 1 }, { a: 2 }), intrinsics."infix <="({ a: 1 }, { a: 2 }), intrinsics."infix >"({ a: 1 }, { a: 2 }), intrinsics."infix >="({ a: 1 }, { a: 2 }), intrinsics."infix <=>"({ a: 1 }, { a: 2 }) ?? @unordered, intrinsics."infix <=>"({ a: 2 }, { a: 1 }) ?? @unordered]
+[intrinsics."infix <"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix <="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix >"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix >="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix <=>"({ a: 1, b: 2 }, { b: 2, a: 1 }) ?? @unordered, intrinsics."infix <=>"({ b: 2, a: 1 }, { a: 1, b: 2 }) ?? @unordered]
+[intrinsics."infix <"({ a: 1, b: 2 }, { a: 1, b: 3 }), intrinsics."infix <="({ a: 1, b: 2 }, { a: 1, b: 3 }), intrinsics."infix >"({ a: 1, b: 2 }, { a: 1, b: 3 }), intrinsics."infix >="({ a: 1, b: 2 }, { a: 1, b: 3 }), intrinsics."infix <=>"({ a: 1, b: 2 }, { a: 1, b: 3 }) ?? @unordered, intrinsics."infix <=>"({ a: 1, b: 3 }, { a: 1, b: 2 }) ?? @unordered]
+[intrinsics."infix <"({ b: 0, a: 2 }, { a: 1, b: 9 }), intrinsics."infix <="({ b: 0, a: 2 }, { a: 1, b: 9 }), intrinsics."infix >"({ b: 0, a: 2 }, { a: 1, b: 9 }), intrinsics."infix >="({ b: 0, a: 2 }, { a: 1, b: 9 }), intrinsics."infix <=>"({ b: 0, a: 2 }, { a: 1, b: 9 }) ?? @unordered, intrinsics."infix <=>"({ a: 1, b: 9 }, { b: 0, a: 2 }) ?? @unordered]
+[intrinsics."infix <"({ a: { b: [1] } }, { a: { b: [2] } }), intrinsics."infix <="({ a: { b: [1] } }, { a: { b: [2] } }), intrinsics."infix >"({ a: { b: [1] } }, { a: { b: [2] } }), intrinsics."infix >="({ a: { b: [1] } }, { a: { b: [2] } }), intrinsics."infix <=>"({ a: { b: [1] } }, { a: { b: [2] } }) ?? @unordered, intrinsics."infix <=>"({ a: { b: [2] } }, { a: { b: [1] } }) ?? @unordered]
+[intrinsics."infix <"({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), intrinsics."infix <="({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), intrinsics."infix >"({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), intrinsics."infix >="({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }), intrinsics."infix <=>"({ "\u{10000}": 1, "\u{ffff}": 2 }, { "\u{10000}": 0, "\u{ffff}": 3 }) ?? @unordered, intrinsics."infix <=>"({ "\u{10000}": 0, "\u{ffff}": 3 }, { "\u{10000}": 1, "\u{ffff}": 2 }) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=records.flan
@@ -115,14 +111,13 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 --
 
 instances.flan:
-const lt = #ident("op <"); const le = #ident("op <="); const gt = #ident("op >"); const ge = #ident("op >="); const cmp = #ident("op <=>")
-[lt(#T@1(1), #T@1(2)), le(#T@1(1), #T@1(2)), gt(#T@1(1), #T@1(2)), ge(#T@1(1), #T@1(2)), cmp(#T@1(1), #T@1(2)) ?? @unordered, cmp(#T@1(2), #T@1(1)) ?? @unordered]
-[lt(#T@1(1), #T@1(1)), le(#T@1(1), #T@1(1)), gt(#T@1(1), #T@1(1)), ge(#T@1(1), #T@1(1)), cmp(#T@1(1), #T@1(1)) ?? @unordered, cmp(#T@1(1), #T@1(1)) ?? @unordered]
-[lt(#T@1[1, 2], #T@1[1, 3]), le(#T@1[1, 2], #T@1[1, 3]), gt(#T@1[1, 2], #T@1[1, 3]), ge(#T@1[1, 2], #T@1[1, 3]), cmp(#T@1[1, 2], #T@1[1, 3]) ?? @unordered, cmp(#T@1[1, 3], #T@1[1, 2]) ?? @unordered]
-[lt(#T@1{ a: 2 }, #T@1{ a: 1 }), le(#T@1{ a: 2 }, #T@1{ a: 1 }), gt(#T@1{ a: 2 }, #T@1{ a: 1 }), ge(#T@1{ a: 2 }, #T@1{ a: 1 }), cmp(#T@1{ a: 2 }, #T@1{ a: 1 }) ?? @unordered, cmp(#T@1{ a: 1 }, #T@1{ a: 2 }) ?? @unordered]
-[lt(#T@1(nan), #T@1(nan)), le(#T@1(nan), #T@1(nan)), gt(#T@1(nan), #T@1(nan)), ge(#T@1(nan), #T@1(nan)), cmp(#T@1(nan), #T@1(nan)) ?? @unordered, cmp(#T@1(nan), #T@1(nan)) ?? @unordered]
-[lt(#T@1(#T@1("a")), #T@1(#T@1("b"))), le(#T@1(#T@1("a")), #T@1(#T@1("b"))), gt(#T@1(#T@1("a")), #T@1(#T@1("b"))), ge(#T@1(#T@1("a")), #T@1(#T@1("b"))), cmp(#T@1(#T@1("a")), #T@1(#T@1("b"))) ?? @unordered, cmp(#T@1(#T@1("b")), #T@1(#T@1("a"))) ?? @unordered]
-[lt([#T@1(2)], [#T@1(1)]), le([#T@1(2)], [#T@1(1)]), gt([#T@1(2)], [#T@1(1)]), ge([#T@1(2)], [#T@1(1)]), cmp([#T@1(2)], [#T@1(1)]) ?? @unordered, cmp([#T@1(1)], [#T@1(2)]) ?? @unordered]
+[intrinsics."infix <"(#T@1(1), #T@1(2)), intrinsics."infix <="(#T@1(1), #T@1(2)), intrinsics."infix >"(#T@1(1), #T@1(2)), intrinsics."infix >="(#T@1(1), #T@1(2)), intrinsics."infix <=>"(#T@1(1), #T@1(2)) ?? @unordered, intrinsics."infix <=>"(#T@1(2), #T@1(1)) ?? @unordered]
+[intrinsics."infix <"(#T@1(1), #T@1(1)), intrinsics."infix <="(#T@1(1), #T@1(1)), intrinsics."infix >"(#T@1(1), #T@1(1)), intrinsics."infix >="(#T@1(1), #T@1(1)), intrinsics."infix <=>"(#T@1(1), #T@1(1)) ?? @unordered, intrinsics."infix <=>"(#T@1(1), #T@1(1)) ?? @unordered]
+[intrinsics."infix <"(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix <="(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix >"(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix >="(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix <=>"(#T@1[1, 2], #T@1[1, 3]) ?? @unordered, intrinsics."infix <=>"(#T@1[1, 3], #T@1[1, 2]) ?? @unordered]
+[intrinsics."infix <"(#T@1{ a: 2 }, #T@1{ a: 1 }), intrinsics."infix <="(#T@1{ a: 2 }, #T@1{ a: 1 }), intrinsics."infix >"(#T@1{ a: 2 }, #T@1{ a: 1 }), intrinsics."infix >="(#T@1{ a: 2 }, #T@1{ a: 1 }), intrinsics."infix <=>"(#T@1{ a: 2 }, #T@1{ a: 1 }) ?? @unordered, intrinsics."infix <=>"(#T@1{ a: 1 }, #T@1{ a: 2 }) ?? @unordered]
+[intrinsics."infix <"(#T@1(nan), #T@1(nan)), intrinsics."infix <="(#T@1(nan), #T@1(nan)), intrinsics."infix >"(#T@1(nan), #T@1(nan)), intrinsics."infix >="(#T@1(nan), #T@1(nan)), intrinsics."infix <=>"(#T@1(nan), #T@1(nan)) ?? @unordered, intrinsics."infix <=>"(#T@1(nan), #T@1(nan)) ?? @unordered]
+[intrinsics."infix <"(#T@1(#T@1("a")), #T@1(#T@1("b"))), intrinsics."infix <="(#T@1(#T@1("a")), #T@1(#T@1("b"))), intrinsics."infix >"(#T@1(#T@1("a")), #T@1(#T@1("b"))), intrinsics."infix >="(#T@1(#T@1("a")), #T@1(#T@1("b"))), intrinsics."infix <=>"(#T@1(#T@1("a")), #T@1(#T@1("b"))) ?? @unordered, intrinsics."infix <=>"(#T@1(#T@1("b")), #T@1(#T@1("a"))) ?? @unordered]
+[intrinsics."infix <"([#T@1(2)], [#T@1(1)]), intrinsics."infix <="([#T@1(2)], [#T@1(1)]), intrinsics."infix >"([#T@1(2)], [#T@1(1)]), intrinsics."infix >="([#T@1(2)], [#T@1(1)]), intrinsics."infix <=>"([#T@1(2)], [#T@1(1)]) ?? @unordered, intrinsics."infix <=>"([#T@1(1)], [#T@1(2)]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=instances.flan

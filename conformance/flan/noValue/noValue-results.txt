@@ -162,14 +162,14 @@ exit 1
 $ fvi --no-read '#T@1(stdout.printStr(""))'
 --
 stderr:
-program:1:6-24: Cannot use an expression which produces no value as a call argument.
+program:1:6-24: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read '#(stdout.printStr(""))(1)'
 --
 stderr:
-program:1:3-21: Cannot use an expression which produces no value as a call argument.
+program:1:3-21: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

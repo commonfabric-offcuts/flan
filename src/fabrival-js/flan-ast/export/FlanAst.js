@@ -137,6 +137,10 @@ export class FlanAst {
           span);
       }
 
+      case 'intrinsics': {
+        return node;
+      }
+
       case 'literal': {
         return Literal.of(node.value, span);
       }

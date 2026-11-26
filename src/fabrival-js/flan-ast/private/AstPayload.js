@@ -27,8 +27,9 @@ export class AstPayload {
    * @type {ReadonlyArray<string>} The kinds of node which are expressions:
    * those which evaluate to a value (or, for some, to no value).
    */
-  static EXPRESSION_KINDS =
-    Object.freeze(['literal', 'varRef', 'construction', 'call', 'voidWrangler']);
+  static EXPRESSION_KINDS = Object.freeze([
+    'literal', 'varRef', 'construction', 'call', 'voidWrangler', 'intrinsics'
+  ]);
 
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = 'core.flan.ast';

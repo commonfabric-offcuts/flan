@@ -1,0 +1,86 @@
+#
+# The intrinsics object: an `object` of class `intrinsics`, bound in the
+# standard global environment as `intrinsics`, whose methods the comparison
+# operators and instance literals with expressions in them are calls of.
+#
+
+#
+# Its type, class, and `iota`, which is that of a built-in object.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[intrinsics.type, intrinsics.class, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
+[@object,@intrinsics,"intrinsics",true]
+--
+
+$ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'
+#object(intrinsics)
+#iota(intrinsics)
+--
+
+#
+# Its methods, called directly: the comparison methods, each named `infix `
+# and then its operator, and `newInstance`.
+#
+
+methods.flan:
+[intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1), intrinsics."infix :<=>:"("b", "a")]
+[intrinsics."infix =="(1, 1), intrinsics."infix <"(1, 2), intrinsics."infix <=>"(nan, nan) ?? @unordered]
+intrinsics.newInstance(@Pair@1, [1, 2])
+--
+
+$ fvi --no-read --write-format=compact --load-from=methods.flan
+[true,false,@">"]
+[true,true,@unordered]
+#Pair@1[1,2]
+--
+
+#
+# It has the universal methods every value has, and is equal only to itself.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: iota]'
+[true,true,@"==",false]
+--
+
+#
+# The name `intrinsics` is a variable like any other, which a program may
+# bind; the operators call the intrinsics object's methods whatever it binds.
+#
+
+$ fvi --no-read --write-format=compact 'const intrinsics = 5; [intrinsics, 1 :<: 2, 1 == 1]'
+[5,true,true]
+--
+
+#
+# A method's argument count; and a method it does not have.
+#
+
+$ fvi --no-read 'intrinsics."infix =="(1)'
+--
+stderr:
+program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.newInstance(@T@1, 1, 2)'
+--
+stderr:
+program:1:1-34: Method `.newInstance()` takes 2 arguments; got 3.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics."op =="(1, 2)'
+--
+stderr:
+program:1:1-24: Method `."op =="()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.nope()'
+--
+stderr:
+program:1:1-17: Cannot call `.nope()` on `intrinsics`: it has no such method.
+--
+exit 1

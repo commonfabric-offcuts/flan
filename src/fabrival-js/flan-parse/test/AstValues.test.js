@@ -50,15 +50,15 @@ describe('Flan AST nodes as values', () => {
         + `#${T}.Spread@1{expression:${x}},[${x},${one}]],type:@record}`],
       ['an instance with an expression in it: a call of `newInstance`',
         '#"t" (x)',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],name:@"op ()",`
-        + `target:#${T}.VarRef@1{name:@newInstance}}`],
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],`
+        + `name:@newInstance,target:#${T}.Intrinsics@1(null)}`],
       ['a `void` wrangler', 'x ?? 1',
         `#${T}.VoidWrangler@1{operands:[${x},${one}]}`],
       ['a prefix operator', '!x',
         `#${T}.Call@1{args:[],name:@"op !",target:${x}}`],
       ['a comparison operator', 'x == 1',
-        `#${T}.Call@1{args:[${x},${one}],name:@"op ()",`
-        + `target:#${T}.VarRef@1{name:@"op =="}}`]
+        `#${T}.Call@1{args:[${x},${one}],name:@"infix ==",`
+        + `target:#${T}.Intrinsics@1(null)}`]
     ])('%s', (name_unused, source, expected) => {
       const node = FlanParser.parseExpression(source);
 
@@ -256,13 +256,14 @@ describe('Flan AST nodes as values', () => {
       ]],
       ['!it; 1 ==  it', [
         'program: !it; 1 ==  it', 'call: !it', 'varRef: it', 'call: 1 ==  it',
-        'varRef: ==', 'literal: 1', 'varRef: it'
+        'intrinsics', 'literal: 1', 'varRef: it'
       ]],
       ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
         'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
         'construction: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
            + '#"u" (5)]',
-        'literal: [1, 2]', 'call: #"t" ([3, (it)])', 'varRef', 'literal: "t"',
+        'literal: [1, 2]', 'call: #"t" ([3, (it)])', 'intrinsics',
+        'literal: "t"',
         'construction: [3, (it)]', 'literal: 3', 'varRef: it',
         'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
         'literal: #"u" (5)'

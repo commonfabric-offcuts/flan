@@ -63,8 +63,8 @@ The text a span covers is the node's own, from its first token through its
 last, with no whitespace before or after it. A `Call` covers all of its text:
 its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
 operator, the operator and its operands (all of `a == b`, and all of `!a`).
-The `VarRef` naming an operator's function covers the operator. An expression
-in parentheses is its inner expression's node, whose span is the inner text,
+An `Intrinsics` node, which has no text of its own, has no span. An
+expression in parentheses is its inner expression's node, whose span is the inner text,
 without the parentheses; a `Call` applied to it starts at its `(`. A
 [spread](#spread) starts at its `...`, a run of [holes](#holes) at its
 `void` (through its count, if one is written), and a
@@ -90,8 +90,8 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is a `Literal`, a `VarRef`, a
-`Construction`, a `Call`, or a `VoidWrangler`: a node which evaluates to a
-value (or, for some, to no value).
+`Construction`, a `Call`, a `VoidWrangler`, or an `Intrinsics`: a node which
+evaluates to a value (or, for some, to no value).
 
 ### Program
 
@@ -130,15 +130,23 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
 A [comparison operator](./README.md#comparison-operators), `a == b` for
-instance, is the call of the function it names: a `Call` whose `target` is the
-`VarRef` naming the function (`op ==`), whose `name` is `@"op ()"`, and whose
+instance, is the call of the [intrinsics object](#the-intrinsics-object)'s
+method for the operator: a `Call` whose `target` is an `Intrinsics` node,
+whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
 `args` are the two operands. An instance literal with an expression in it,
-`#Tag@1(e)` or `#(t) [e]`, is likewise the call of the function
-`newInstance`: a `Call` whose `target` is the `VarRef` naming `newInstance`
-(with no span, as it has no text of its own), whose `name` is `@"op ()"`,
-and whose `args` are the tag and the payload. A chain of forms nests: in
+`#Tag@1(e)` or `#(t) [e]`, is likewise the call of the intrinsics object's
+method `newInstance`: a `Call` whose `target` is an `Intrinsics` node, whose
+`name` is `@newInstance`, and whose `args` are the tag and the payload. A
+chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
+
+### Intrinsics
+
+`core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
+the [intrinsics object](../runtime/intrinsics.md), the target of the calls
+the comparison operators and computed instance literals parse to. See
+[below](#the-intrinsics-object).
 
 ### VarRef
 
@@ -166,7 +174,8 @@ plain data: one of the field values described for the node's type, such as a
 expression, a spread, a `void` entry, or a run of holes counted by an
 expression inside it, at any depth, which makes a new value each time it is
 evaluated. (An instance literal with an expression in it is not a
-`Construction` but a `Call` of the function `newInstance`; see
+`Construction` but a `Call` of the intrinsics object's method
+`newInstance`; see
 [below](#from-text-to-nodes).)
 
 * `type`: a `symbol`: `@array` or `@record`.
@@ -230,7 +239,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   by an expression anywhere in it is a `Literal` holding its value, even if it
   is a compound literal. An array or record literal with any of them is a
   `Construction`, and an instance literal with any of them is a `Call` of the
-  function `newInstance`, as [above](#call).
+  intrinsics object's method `newInstance`, as [above](#call).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, and each prefix and
@@ -238,35 +247,29 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   with `...` is a `Spread`.
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
-## Intrinsics
+## The intrinsics object
 
-Some forms parse to a `Call` whose `target` is a `VarRef` that the text does
-not write: the comparison operators and computed instance literals, as
-[above](#call). The names those `VarRef`s refer to are the AST's
-**intrinsics**, and an AST means what its text means only where they are
-bound as specified. They are all in the
-[standard global environment](../runtime/README.md#the-standard-global-environment):
+The comparison operators and the instance literals with an expression in
+them parse to calls of the methods of the
+[intrinsics object](../runtime/intrinsics.md), whose `target` is an
+`Intrinsics` node. That node stands for the intrinsics object itself: it is
+evaluated to it without any lookup, so what an environment binds, the name
+`intrinsics` included, has no bearing on what those forms do. The methods
+the forms call are the AST's **intrinsics**:
 
-* `op :==:`, `op :!=:`: the
-  [inter-type equality functions](../runtime/comparison.md#the-inter-type-equality-functions).
-* `op :<:`, `op :<=:`, `op :>:`, `op :>=:`, `op :<=>:`: the
-  [ordering functions](../runtime/comparison.md#the-ordering-functions).
-* `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, `op <=>`: the
-  [intra-type functions](../runtime/comparison.md#the-intra-type-functions).
+* `infix :==:`, `infix :!=:`: the
+  [inter-type equality comparisons](../runtime/comparison.md#the-inter-type-equality-comparisons).
+* `infix :<:`, `infix :<=:`, `infix :>:`, `infix :>=:`, `infix :<=>:`: the
+  [ordering comparisons](../runtime/comparison.md#the-ordering-comparisons).
+* `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
+  `infix <=>`: the
+  [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
 * `newInstance`: the
-  [function `newInstance`](../data-model/instance.md#the-function-newinstance).
+  [method `newInstance`](../data-model/instance.md#the-method-newinstance).
 
-These are exactly the names that parsing introduces. The other operators and
-the access forms parse to calls of *methods* (`op !`, `op []`, `op ()`,
-`get <name>`, and so on), which the data model's types define, not to
-references to bindings; and the other built-in objects (`iota`, `stdout`,
-`stderr`) are ordinary bindings, which a node refers to only where the text
-does.
-
-An intrinsic's `VarRef` is an ordinary variable reference, resolved in the
-environment the AST is evaluated in, so a program which binds one of these
-names itself (with `#ident`, for the operators' names) changes what the
-corresponding form does.
+The other operators and the access forms parse to calls of the methods of
+the values they apply to (`op !`, `op []`, `op ()`, `get <name>`, and so
+on), which the data model's types define.
 
 ## Example
 

@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
-import { Call, FreeVariables, VarRef } from '@this/flan-ast';
+import { Call, FreeVariables, Intrinsics } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
@@ -93,27 +93,26 @@ describe('the comparison operators', () => {
     const sugared = /** @type {Call} */ (
       FlanParser.parseExpression('x.type :==: [1][0]'));
     const written = /** @type {Call} */ (
-      FlanParser.parseExpression('#ident("op :==:")(x.type, [1][0])'));
+      FlanParser.parseExpression('intrinsics."infix :==:"(x.type, [1][0])'));
 
-    expect(sugared.target).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (sugared.target).name).toBe('op :==:');
-    expect(/** @type {VarRef} */ (written.target).name).toBe('op :==:');
-    expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
-    expect(FreeVariables.of(sugared)).toStrictEqual(['op :==:', 'x']);
+    expect(sugared.target).toBeInstanceOf(Intrinsics);
+    expect(sugared.name).toBe('infix :==:');
+    expect(written.name).toBe('infix :==:');
+    expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
+    expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
     expect(FreeVariables.of(FlanParser.parseExpression('1 :!=: 2')))
-      .toStrictEqual(['op :!=:']);
+      .toStrictEqual([]);
   });
 
-  test('call whatever the name is bound to, with the two operands', () => {
+  test('call the intrinsics object\'s method, with the two operands', () => {
     const env = newVat().globalEnvironment;
 
-    expect(() => prepare('1 :==: [2, 3].length')
+    expect(prepare('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
-      .toThrow('`1 :==: [2, 3].length`: Function `iota` takes 0 '
-        + 'arguments; got 2.');
-    expect(() => prepare('1 :==: 2')
-      .evaluate(env.with('op :==:', new FabricInt(5n))))
-      .toThrow('`1 :==: 2`: Cannot call a value of type `int`.');
+      .toBe(FabricBoolean.FALSE);
+    expect(prepare('1 :==: 1')
+      .evaluate(env.with('intrinsics', new FabricInt(5n))))
+      .toBe(FabricBoolean.TRUE);
   });
 
   test('bind looser than what follows an expression', () => {
@@ -122,7 +121,7 @@ describe('the comparison operators', () => {
     expect(run('x.type :==: (7).type')?.value).toBe(true);
     expect(run('(1 :==: 1).type :==: @boolean')?.value).toBe(true);
     expect(run('iota :==: iota.iota.sequence')?.value).toBe(false);
-    expect(run('#ident("op :==:")(1, 1) :==: true')?.value).toBe(true);
+    expect(run('intrinsics."infix :==:"(1, 1) :==: true')?.value).toBe(true);
   });
 
   test('are allowed wherever an expression is', () => {
@@ -192,22 +191,22 @@ describe('the comparison operators', () => {
       .toStrictEqual([true, true]);
   });
 
-  test('refer to the variable in scope where they are written', () => {
+  test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op :==:") = #ident("op :!=:")\n1 :==: 1; 1 :!=: 1'))
-      .toStrictEqual([false, false]);
-    expect(runProgram('1 :==: 1\nconst #ident("op :==:") = iota\n2'))
+      'const #ident("op :==:") = 5\nconst intrinsics = 6\n1 :==: 2; 1 :!=: 2'))
+      .toStrictEqual([false, true]);
+    expect(runProgram('1 :==: 1\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseProgram('1 :==: 2; it :!=: 3')))
-      .toStrictEqual(['op :==:', 'op :!=:', 'it']);
-    expect(() => prepare('1 :==: 1').evaluate(Environment.EMPTY))
-      .toThrow('Unbound variable: `#ident("op :==:")`.');
+      .toStrictEqual(['it']);
+    expect(/** @type {*} */ (prepare('1 :==: 1')
+      .evaluate(Environment.EMPTY)).value).toBe(true);
   });
 
   test.each`
     source                     | message
-    ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
     ${'1 :==: [1][5]'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'[1][5] :==: 1'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'1 :==: (y)'}            | ${'`y`: Unbound variable: `y`.'}
@@ -221,7 +220,7 @@ describe('the comparison operators', () => {
     const chunks = [...text][Symbol.iterator]();
     const parsed = FlanParser.parseExpression(chunks);
 
-    expect(FreeVariables.of(parsed)).toStrictEqual(['op :==:', 'x', 'op :!=:']);
+    expect(FreeVariables.of(parsed)).toStrictEqual(['x']);
     expect(FlanRuntime.prepareExpression(parsed).evaluate(
       newVat().globalEnvironment.with('x', new FabricInt(7n))))
       .toBe(FabricBoolean.from(false));
@@ -272,27 +271,26 @@ describe('the ordering operators', () => {
 
   test.each([':<:', ':<=:', ':>:', ':>=:', ':<=>:'])(
     '`%s` is the call it is defined as', (operator) => {
-      const name    = `op ${operator}`;
+      const name    = `infix ${operator}`;
       const sugared = /** @type {Call} */ (
         FlanParser.parseExpression(`x.type ${operator} [1][0]`));
       const written = /** @type {Call} */ (
-        FlanParser.parseExpression(`#ident("${name}")(x.type, [1][0])`));
+        FlanParser.parseExpression(`intrinsics."${name}"(x.type, [1][0])`));
 
-      expect(sugared.target).toBeInstanceOf(VarRef);
-      expect(/** @type {VarRef} */ (sugared.target).name).toBe(name);
-      expect(FreeVariables.of(sugared))
-        .toStrictEqual(FreeVariables.of(written));
-      expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
+      expect(sugared.target).toBeInstanceOf(Intrinsics);
+      expect(sugared.name).toBe(name);
+      expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
+      expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
 
       const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
       expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
         .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
         .toBe(true);
-      expect(() => prepare(`1 ${operator} 2`)
-        .evaluate(env.with(name, new FabricInt(5n))))
-        .toThrow(`\`1 ${operator} 2\`: Cannot call a value of type `
-          + '`int`.');
+      expect(prepare(`1 ${operator} 2`)
+        .evaluate(env.with('intrinsics', new FabricInt(5n)))
+        .equals(prepare(`1 ${operator} 2`).evaluate(env)))
+        .toBe(true);
     });
 
   test('bind looser than what follows an expression', () => {
@@ -331,22 +329,22 @@ describe('the ordering operators', () => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
-  test('refer to the variable in scope where they are written', () => {
+  test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op :<:") = #ident("op :>:")\n1 :<: 2; 1 :>: 2'))
-      .toStrictEqual([false, false]);
-    expect(runProgram('1 :<: 2\nconst #ident("op :<:") = iota\n2'))
+      'const #ident("op :<:") = 5\nconst intrinsics = 6\n1 :<: 2; 1 :>: 2'))
+      .toStrictEqual([true, false]);
+    expect(runProgram('1 :<: 2\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
-      .toStrictEqual(['op :<:', 'op :<=>:', 'it', 'op :>=:']);
-    expect(() => prepare('1 :<=>: 1').evaluate(Environment.EMPTY))
-      .toThrow('Unbound variable: `#ident("op :<=>:")`.');
+      .toStrictEqual(['it']);
+    expect(/** @type {*} */ (prepare('1 :<=>: 1')
+      .evaluate(Environment.EMPTY)).string).toBe('==');
   });
 
   test.each`
     source                     | message
-    ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
     ${'[1][5] :>: 1'}          | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
@@ -393,26 +391,26 @@ describe('the intra-type equality operators', () => {
   });
 
   test.each(['==', '!='])('`%s` is the call it is defined as', (operator) => {
-    const name    = `op ${operator}`;
+    const name    = `infix ${operator}`;
     const sugared = /** @type {Call} */ (
       FlanParser.parseExpression(`x.type ${operator} [@int][0]`));
     const written = /** @type {Call} */ (
-      FlanParser.parseExpression(`#ident("${name}")(x.type, [@int][0])`));
+      FlanParser.parseExpression(`intrinsics."${name}"(x.type, [@int][0])`));
 
-    expect(sugared.target).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (sugared.target).name).toBe(name);
-    expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
-    expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
+    expect(sugared.target).toBeInstanceOf(Intrinsics);
+    expect(sugared.name).toBe(name);
+    expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
+    expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
 
     const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
 
     expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
       .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
       .toBe(true);
-    expect(() => prepare(`1 ${operator} 2`)
-      .evaluate(env.with(name, new FabricInt(5n))))
-      .toThrow(`\`1 ${operator} 2\`: Cannot call a value of type `
-        + '`int`.');
+    expect(prepare(`1 ${operator} 2`)
+      .evaluate(env.with('intrinsics', new FabricInt(5n)))
+      .equals(prepare(`1 ${operator} 2`).evaluate(env)))
+      .toBe(true);
   });
 
   test('bind looser than what follows an expression', () => {
@@ -464,16 +462,16 @@ describe('the intra-type equality operators', () => {
       .toThrow('1:9: Unexpected token `!=`; expected `=`.');
   });
 
-  test('refer to the variable in scope where they are written', () => {
+  test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op ==") = #ident("op !=")\n1 == 2; 1 != 2'))
-      .toStrictEqual([true, true]);
-    expect(runProgram('1 == 1\nconst #ident("op ==") = iota\n2'))
+      'const #ident("op ==") = 5\nconst intrinsics = 6\n1 == 2; 1 != 2'))
+      .toStrictEqual([false, true]);
+    expect(runProgram('1 == 1\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseProgram('1 == 2; it != 3')))
-      .toStrictEqual(['op ==', 'op !=', 'it']);
-    expect(() => prepare('1 == 1').evaluate(Environment.EMPTY))
-      .toThrow('Unbound variable: `#ident("op ==")`.');
+      .toStrictEqual(['it']);
+    expect(/** @type {*} */ (prepare('1 == 1')
+      .evaluate(Environment.EMPTY)).value).toBe(true);
   });
 
   test.each`
@@ -483,8 +481,8 @@ describe('the intra-type equality operators', () => {
     ${'[1] == [1, 2]'}                 | ${'`[1] == [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
     ${'{ a: 1 } != { b: 1 }'}          | ${'`{ a: 1 } != { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'`#quant[m: 1.] == #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
     ${'[1][5] == 1'}                   | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
@@ -559,32 +557,31 @@ describe('the intra-type ordering operators', () => {
       'Cannot use an expression which produces no value as an array element.');
     expect(() => run('(nan <=> 1.) == @"<"')).toThrow(
       '`nan <=> 1.`: Cannot use an expression which produces no value '
-      + 'as a call argument.');
+      + 'as a method argument.');
   });
 
   test.each(['<', '<=', '>', '>=', '<=>'])(
     '`%s` is the call it is defined as', (operator) => {
-      const name    = `op ${operator}`;
+      const name    = `infix ${operator}`;
       const sugared = /** @type {Call} */ (
         FlanParser.parseExpression(`x.sequence ${operator} [7][0]`));
       const written = /** @type {Call} */ (
-        FlanParser.parseExpression(`#ident("${name}")(x.sequence, [7][0])`));
+        FlanParser.parseExpression(`intrinsics."${name}"(x.sequence, [7][0])`));
 
-      expect(sugared.target).toBeInstanceOf(VarRef);
-      expect(/** @type {VarRef} */ (sugared.target).name).toBe(name);
-      expect(FreeVariables.of(sugared))
-        .toStrictEqual(FreeVariables.of(written));
-      expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
+      expect(sugared.target).toBeInstanceOf(Intrinsics);
+      expect(sugared.name).toBe(name);
+      expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
+      expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
 
       const env = newVat().globalEnvironment.with('x', newVat().makeIota());
 
       expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
         .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
         .toBe(true);
-      expect(() => prepare(`1 ${operator} 2`)
-        .evaluate(env.with(name, new FabricInt(5n))))
-        .toThrow(`\`1 ${operator} 2\`: Cannot call a value of type `
-          + '`int`.');
+      expect(prepare(`1 ${operator} 2`)
+        .evaluate(env.with('intrinsics', new FabricInt(5n)))
+        .equals(prepare(`1 ${operator} 2`).evaluate(env)))
+        .toBe(true);
     });
 
   test('bind looser than what follows an expression', () => {
@@ -624,16 +621,16 @@ describe('the intra-type ordering operators', () => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });
 
-  test('refer to the variable in scope where they are written', () => {
+  test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op <") = #ident("op >")\n1 < 2; 1 > 2'))
-      .toStrictEqual([false, false]);
-    expect(runProgram('1 < 2\nconst #ident("op <") = iota\n2'))
+      'const #ident("op <") = 5\nconst intrinsics = 6\n1 < 2; 1 > 2'))
+      .toStrictEqual([true, false]);
+    expect(runProgram('1 < 2\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
-      .toStrictEqual(['op <', 'op <=>', 'it', 'op >=', 'op <=', 'op >']);
-    expect(() => prepare('1 <=> 1').evaluate(Environment.EMPTY))
-      .toThrow('Unbound variable: `#ident("op <=>")`.');
+      .toStrictEqual(['it']);
+    expect(/** @type {*} */ (prepare('1 <=> 1')
+      .evaluate(Environment.EMPTY)).string).toBe('==');
   });
 
   test.each`
@@ -645,8 +642,8 @@ describe('the intra-type ordering operators', () => {
     ${'{ a: 1 } >= { b: 1 }'}          | ${'`{ a: 1 } >= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`#quant[m: 1.] < #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `stream`, `function`.'}
-    ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
+    ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
     ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);

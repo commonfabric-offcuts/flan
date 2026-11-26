@@ -1,4 +1,5 @@
 import { FabrivalInternalError } from '@this/error';
+import { FabricIntrinsics } from '@this/std-core';
 
 import { CallExec } from '#p/CallExec';
 import { ConstructionExec } from '#p/ConstructionExec';
@@ -12,6 +13,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Construction} Construction */
+/** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Spread} Spread */
@@ -21,7 +23,8 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|VoidWrangler} FlanExpression
+ * @typedef {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ *   FlanExpression
  * An expression node.
  */
 
@@ -73,6 +76,12 @@ export class Translator {
 
       case 'construction': {
         return Translator.#translateConstruction(node, span, inner);
+      }
+
+      case 'intrinsics': {
+        // The intrinsics object itself, as a value: an `Intrinsics` node
+        // never consults the environment.
+        return new LiteralExec(FabricIntrinsics.INSTANCE, null);
       }
 
       case 'literal': {

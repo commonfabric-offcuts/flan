@@ -1,142 +1,141 @@
 #
 # Intra-type equality for two values of different types: an error from each
-# function, which names the type of the first value and then that of the
+# intrinsic, which names the type of the first value and then that of the
 # second. The results before the error are written, and nothing after it is
 # evaluated.
 #
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")("abc", @abc); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("abc", @abc); "after"'
 "before"
 --
 stderr:
-program:1:11-38: Cannot compare values of different types: `string`, `symbol`.
+program:1:11-44: Cannot compare values of different types: `string`, `symbol`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(@abc, "abc"); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(@abc, "abc"); "after"'
 "before"
 --
 stderr:
-program:1:11-38: Cannot compare values of different types: `symbol`, `string`.
+program:1:11-44: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")("1", 1); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("1", 1); "after"'
 "before"
 --
 stderr:
-program:1:11-33: Cannot compare values of different types: `string`, `int`.
+program:1:11-39: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(null, undefined); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(null, undefined); "after"'
 "before"
 --
 stderr:
-program:1:11-42: Cannot compare values of different types: `null`, `undefined`.
+program:1:11-48: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(null, false); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(null, false); "after"'
 "before"
 --
 stderr:
-program:1:11-38: Cannot compare values of different types: `null`, `boolean`.
+program:1:11-44: Cannot compare values of different types: `null`, `boolean`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(0, false); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(0, false); "after"'
 "before"
 --
 stderr:
-program:1:11-35: Cannot compare values of different types: `int`, `boolean`.
+program:1:11-41: Cannot compare values of different types: `int`, `boolean`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")("", []); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("", []); "after"'
 "before"
 --
 stderr:
-program:1:11-33: Cannot compare values of different types: `string`, `array`.
+program:1:11-39: Cannot compare values of different types: `string`, `array`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")([], {}); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="([], {}); "after"'
 "before"
 --
 stderr:
-program:1:11-33: Cannot compare values of different types: `array`, `record`.
+program:1:11-39: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")({ a: 1 }, #T@1 { a: 1 }); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1 }, #T@1 { a: 1 }); "after"'
 "before"
 --
 stderr:
-program:1:11-50: Cannot compare values of different types: `record`, `instance`.
+program:1:11-56: Cannot compare values of different types: `record`, `instance`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[u: 1], 1); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[u: 1], 1); "after"'
 "before"
 --
 stderr:
-program:1:11-42: Cannot compare values of different types: `quant`, `int`.
+program:1:11-48: Cannot compare values of different types: `quant`, `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#0x[01], #base64 [h: AQ]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#0x[01], #base64 [h: AQ]); "after"'
 "before"
 --
 stderr:
-program:1:11-51: Cannot compare values of different types: `blob`, `hash`.
+program:1:11-57: Cannot compare values of different types: `blob`, `hash`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[epochDay: 7], #EpochDay@1(7)); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[epochDay: 7], #EpochDay@1(7)); "after"'
 "before"
 --
 stderr:
-program:1:11-62: Cannot compare values of different types: `quant`, `instance`.
+program:1:11-68: Cannot compare values of different types: `quant`, `instance`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(iota(), 0); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota(), 0); "after"'
 "before"
 --
 stderr:
-program:1:11-36: Cannot compare values of different types: `iota`, `int`.
+program:1:11-42: Cannot compare values of different types: `iota`, `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op !=")(stdout, "stdout"); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(stdout, "stdout"); "after"'
 "before"
 --
 stderr:
-program:1:11-43: Cannot compare values of different types: `object`, `string`.
+program:1:11-49: Cannot compare values of different types: `object`, `string`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#ident("op =="), iota.iota); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota, iota.iota); "after"'
 "before"
 --
 stderr:
-program:1:11-53: Cannot compare values of different types: `object`, `iota`.
+program:1:11-48: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
 #
-# The inter-type functions answer for the same pairs.
+# The inter-type intrinsics answer for the same pairs.
 #
 
 interType.flan:
-const same = #ident("op :==:"); const differ = #ident("op :!=:")
-[same("abc", @abc), differ("abc", @abc)]
-[same(@abc, "abc"), differ(@abc, "abc")]
-[same("1", 1), differ("1", 1)]
-[same(null, undefined), differ(null, undefined)]
-[same(null, false), differ(null, false)]
-[same(0, false), differ(0, false)]
+[intrinsics."infix :==:"("abc", @abc), intrinsics."infix :!=:"("abc", @abc)]
+[intrinsics."infix :==:"(@abc, "abc"), intrinsics."infix :!=:"(@abc, "abc")]
+[intrinsics."infix :==:"("1", 1), intrinsics."infix :!=:"("1", 1)]
+[intrinsics."infix :==:"(null, undefined), intrinsics."infix :!=:"(null, undefined)]
+[intrinsics."infix :==:"(null, false), intrinsics."infix :!=:"(null, false)]
+[intrinsics."infix :==:"(0, false), intrinsics."infix :!=:"(0, false)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=interType.flan
