@@ -63,34 +63,34 @@ exit 1
 $ fvi --no-read 'iota().hash(@fid1)'
 --
 stderr:
-program:1:7: Cannot hash a value of type `iota` with `fid1`.
+program:1:1: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'iota.hash(@fid1)'
 --
 stderr:
-program:1:5: Cannot hash a value of type `object` with `fid1`.
+program:1:1: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '[1, { a: [iota()] }].hash(@fid1)'
 --
 stderr:
-program:1:21: Cannot hash a value of type `iota` with `fid1`.
+program:1:1: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(iota).hash(@fid1)'
 --
 stderr:
-program:1:11: Cannot hash a value of type `object` with `fid1`.
+program:1:1: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'iota().hash(@sha256)'
 --
 stderr:
-program:1:7: Cannot hash a value of type `iota` with `sha256`.
+program:1:1: Cannot hash a value of type `iota` with `sha256`.
 --
 exit 1

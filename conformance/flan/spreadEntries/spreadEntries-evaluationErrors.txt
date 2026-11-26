@@ -146,35 +146,35 @@ exit 1
 $ fvi '[...it["q"]]' < values.fval
 --
 stderr:
-stdin: program:1:7: No such key: `q`.
+stdin: program:1:5: No such key: `q`.
 --
 exit 1
 
 $ fvi '[...it["a"][1]]' < values.fval
 --
 stderr:
-stdin: program:1:12: Index 1 out of range (length 1).
+stdin: program:1:5: Index 1 out of range (length 1).
 --
 exit 1
 
 $ fvi '{ ...it["r"].x }' < values.fval
 --
 stderr:
-stdin: program:1:13: Cannot get `.x` of a value of type `record`.
+stdin: program:1:6: Cannot get `.x` of a value of type `record`.
 --
 exit 1
 
 $ fvi '[...[(it["q"])]]' < values.fval
 --
 stderr:
-stdin: program:1:9: No such key: `q`.
+stdin: program:1:7: No such key: `q`.
 --
 exit 1
 
 $ fvi '{ a: (it["q"]), ...it["a"] }' < values.fval
 --
 stderr:
-stdin: program:1:9: No such key: `q`.
+stdin: program:1:7: No such key: `q`.
 --
 exit 1
 

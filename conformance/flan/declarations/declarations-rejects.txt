@@ -326,14 +326,14 @@ $ fvi --write-format=compact 'it["a"]; const b = it["a"][5]; 2' < record.fval
 [1,2]
 --
 stderr:
-stdin: program:1:27: Index 5 out of range (length 2).
+stdin: program:1:20: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi --write-format=compact 'const b = [it["nope"]]' < record.fval
 --
 stderr:
-stdin: program:1:14: No such key: `nope`.
+stdin: program:1:12: No such key: `nope`.
 --
 exit 1
 

@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
-import { FreeVariables, VarRef } from '@this/flan-ast';
+import { Call, FreeVariables, VarRef } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
@@ -90,12 +90,14 @@ describe('the comparison operators', () => {
   });
 
   test('are the calls they are defined as', () => {
-    const sugared = FlanParser.parseExpression('x.type :==: [1][0]');
-    const written = FlanParser.parseExpression('#ident("op :==:")(x.type, [1][0])');
+    const sugared = /** @type {Call} */ (
+      FlanParser.parseExpression('x.type :==: [1][0]'));
+    const written = /** @type {Call} */ (
+      FlanParser.parseExpression('#ident("op :==:")(x.type, [1][0])'));
 
-    expect(sugared.primary).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (sugared.primary).name).toBe('op :==:');
-    expect(/** @type {VarRef} */ (written.primary).name).toBe('op :==:');
+    expect(sugared.target).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (sugared.target).name).toBe('op :==:');
+    expect(/** @type {VarRef} */ (written.target).name).toBe('op :==:');
     expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
     expect(FreeVariables.of(sugared)).toStrictEqual(['op :==:', 'x']);
     expect(FreeVariables.of(FlanParser.parseExpression('1 :!=: 2')))
@@ -107,11 +109,11 @@ describe('the comparison operators', () => {
 
     expect(() => prepare('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
-      .toThrow('`:==: [2, 3].length`: Function `iota` takes 0 '
+      .toThrow('`1 :==: [2, 3].length`: Function `iota` takes 0 '
         + 'arguments; got 2.');
     expect(() => prepare('1 :==: 2')
       .evaluate(env.with('op :==:', new FabricInt(5n))))
-      .toThrow('`:==: 2`: Cannot call a value of type `int`.');
+      .toThrow('`1 :==: 2`: Cannot call a value of type `int`.');
   });
 
   test('bind looser than what follows an expression', () => {
@@ -206,8 +208,8 @@ describe('the comparison operators', () => {
     source                     | message
     ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
     ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'1 :==: [1][5]'}         | ${'`[5]`: Index 5 out of range (length 1).'}
-    ${'[1][5] :==: 1'}         | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'1 :==: [1][5]'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
+    ${'[1][5] :==: 1'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'1 :==: (y)'}            | ${'`y`: Unbound variable: `y`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
@@ -271,11 +273,13 @@ describe('the ordering operators', () => {
   test.each([':<:', ':<=:', ':>:', ':>=:', ':<=>:'])(
     '`%s` is the call it is defined as', (operator) => {
       const name    = `op ${operator}`;
-      const sugared = FlanParser.parseExpression(`x.type ${operator} [1][0]`);
-      const written = FlanParser.parseExpression(`#ident("${name}")(x.type, [1][0])`);
+      const sugared = /** @type {Call} */ (
+        FlanParser.parseExpression(`x.type ${operator} [1][0]`));
+      const written = /** @type {Call} */ (
+        FlanParser.parseExpression(`#ident("${name}")(x.type, [1][0])`));
 
-      expect(sugared.primary).toBeInstanceOf(VarRef);
-      expect(/** @type {VarRef} */ (sugared.primary).name).toBe(name);
+      expect(sugared.target).toBeInstanceOf(VarRef);
+      expect(/** @type {VarRef} */ (sugared.target).name).toBe(name);
       expect(FreeVariables.of(sugared))
         .toStrictEqual(FreeVariables.of(written));
       expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
@@ -287,7 +291,7 @@ describe('the ordering operators', () => {
         .toBe(true);
       expect(() => prepare(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
-        .toThrow(`\`${operator} 2\`: Cannot call a value of type `
+        .toThrow(`\`1 ${operator} 2\`: Cannot call a value of type `
           + '`int`.');
     });
 
@@ -343,7 +347,7 @@ describe('the ordering operators', () => {
     source                     | message
     ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
     ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[1][5] :>: 1'}          | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'[1][5] :>: 1'}          | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -390,11 +394,13 @@ describe('the intra-type equality operators', () => {
 
   test.each(['==', '!='])('`%s` is the call it is defined as', (operator) => {
     const name    = `op ${operator}`;
-    const sugared = FlanParser.parseExpression(`x.type ${operator} [@int][0]`);
-    const written = FlanParser.parseExpression(`#ident("${name}")(x.type, [@int][0])`);
+    const sugared = /** @type {Call} */ (
+      FlanParser.parseExpression(`x.type ${operator} [@int][0]`));
+    const written = /** @type {Call} */ (
+      FlanParser.parseExpression(`#ident("${name}")(x.type, [@int][0])`));
 
-    expect(sugared.primary).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (sugared.primary).name).toBe(name);
+    expect(sugared.target).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (sugared.target).name).toBe(name);
     expect(FreeVariables.of(sugared)).toStrictEqual(FreeVariables.of(written));
     expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
 
@@ -405,7 +411,7 @@ describe('the intra-type equality operators', () => {
       .toBe(true);
     expect(() => prepare(`1 ${operator} 2`)
       .evaluate(env.with(name, new FabricInt(5n))))
-      .toThrow(`\`${operator} 2\`: Cannot call a value of type `
+      .toThrow(`\`1 ${operator} 2\`: Cannot call a value of type `
         + '`int`.');
   });
 
@@ -472,14 +478,14 @@ describe('the intra-type equality operators', () => {
 
   test.each`
     source                             | message
-    ${'1 == 1.'}                       | ${'`== 1.`: Cannot compare values of different types: `int`, `float`.'}
-    ${'1. != 1'}                       | ${'`!= 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] == [1, 2]'}                 | ${'`== [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'{ a: 1 } != { b: 1 }'}          | ${'`!= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
-    ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'`== #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'1 == 1.'}                       | ${'`1 == 1.`: Cannot compare values of different types: `int`, `float`.'}
+    ${'1. != 1'}                       | ${'`1. != 1`: Cannot compare values of different types: `float`, `int`.'}
+    ${'[1] == [1, 2]'}                 | ${'`[1] == [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
+    ${'{ a: 1 } != { b: 1 }'}          | ${'`{ a: 1 } != { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
+    ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'`#quant[m: 1.] == #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
     ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[1][5] == 1'}                   | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'[1][5] == 1'}                   | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -552,19 +558,20 @@ describe('the intra-type ordering operators', () => {
     expect(() => run('[nan <=> 1.]')).toThrow(
       'Cannot use an expression which produces no value as an array element.');
     expect(() => run('(nan <=> 1.) == @"<"')).toThrow(
-      '`(nan <=> 1.)`: Cannot use an expression which produces no value '
+      '`nan <=> 1.`: Cannot use an expression which produces no value '
       + 'as a call argument.');
   });
 
   test.each(['<', '<=', '>', '>=', '<=>'])(
     '`%s` is the call it is defined as', (operator) => {
       const name    = `op ${operator}`;
-      const sugared = FlanParser.parseExpression(`x.sequence ${operator} [7][0]`);
-      const written =
-        FlanParser.parseExpression(`#ident("${name}")(x.sequence, [7][0])`);
+      const sugared = /** @type {Call} */ (
+        FlanParser.parseExpression(`x.sequence ${operator} [7][0]`));
+      const written = /** @type {Call} */ (
+        FlanParser.parseExpression(`#ident("${name}")(x.sequence, [7][0])`));
 
-      expect(sugared.primary).toBeInstanceOf(VarRef);
-      expect(/** @type {VarRef} */ (sugared.primary).name).toBe(name);
+      expect(sugared.target).toBeInstanceOf(VarRef);
+      expect(/** @type {VarRef} */ (sugared.target).name).toBe(name);
       expect(FreeVariables.of(sugared))
         .toStrictEqual(FreeVariables.of(written));
       expect(FreeVariables.of(sugared)).toStrictEqual([name, 'x']);
@@ -576,7 +583,7 @@ describe('the intra-type ordering operators', () => {
         .toBe(true);
       expect(() => prepare(`1 ${operator} 2`)
         .evaluate(env.with(name, new FabricInt(5n))))
-        .toThrow(`\`${operator} 2\`: Cannot call a value of type `
+        .toThrow(`\`1 ${operator} 2\`: Cannot call a value of type `
           + '`int`.');
     });
 
@@ -631,16 +638,16 @@ describe('the intra-type ordering operators', () => {
 
   test.each`
     source                             | message
-    ${'1 < 1.'}                        | ${'`< 1.`: Cannot compare values of different types: `int`, `float`.'}
-    ${'1. <=> 1'}                      | ${'`<=> 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] <= [1, 2]'}                 | ${'`<= [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'[1, "x"] > [2, 5]'}             | ${'`> [2, 5]`: Cannot compare values of different types: `string`, `int`.'}
-    ${'{ a: 1 } >= { b: 1 }'}          | ${'`>= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
-    ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`< #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'stdout < iota'}                 | ${'`< iota`: Cannot compare objects of different classes: `stream`, `function`.'}
+    ${'1 < 1.'}                        | ${'`1 < 1.`: Cannot compare values of different types: `int`, `float`.'}
+    ${'1. <=> 1'}                      | ${'`1. <=> 1`: Cannot compare values of different types: `float`, `int`.'}
+    ${'[1] <= [1, 2]'}                 | ${'`[1] <= [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
+    ${'[1, "x"] > [2, 5]'}             | ${'`[1, "x"] > [2, 5]`: Cannot compare values of different types: `string`, `int`.'}
+    ${'{ a: 1 } >= { b: 1 }'}          | ${'`{ a: 1 } >= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
+    ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`#quant[m: 1.] < #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `stream`, `function`.'}
     ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
     ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[1][5] > 1'}                    | ${'`[5]`: Index 5 out of range (length 1).'}
+    ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
     expect(() => run(source)).toThrow(message);

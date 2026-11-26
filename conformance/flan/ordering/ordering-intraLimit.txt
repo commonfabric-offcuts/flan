@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-arrays.flan:7:3: Cannot compare the values: nesting too deep: more than 512 levels.
+arrays.flan:7:1: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -43,7 +43,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-records.flan:7:3: Cannot compare the values: nesting too deep: more than 512 levels.
+records.flan:7:1: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -63,7 +63,7 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 "before"
 --
 stderr:
-instances.flan:7:3: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:7:1: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -81,7 +81,7 @@ $ fvi --no-read --write-format=compact --load-from=ordering.flan
 "before"
 --
 stderr:
-ordering.flan:6:3: Cannot compare the values: nesting too deep: more than 512 levels.
+ordering.flan:6:1: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -98,6 +98,6 @@ $ fvi --no-read --write-format=compact --load-from=quaternary.flan
 "before"
 --
 stderr:
-quaternary.flan:5:5: Cannot compare the values: nesting too deep: more than 512 levels.
+quaternary.flan:5:1: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1

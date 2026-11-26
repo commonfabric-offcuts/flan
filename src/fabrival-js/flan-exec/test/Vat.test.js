@@ -132,8 +132,8 @@ describe('an expression which produces no value', () => {
 
   test.each`
     text                               | message
-    ${'stdout.printStr("a").type'}     | ${'`.type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
-    ${'(stdout.printStr("a"))[0]'}     | ${'`[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
+    ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
+    ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
     ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
     ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as an array element.'}
     ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
@@ -182,22 +182,22 @@ describe('a method an object lacks', () => {
 
   test.each`
     text               | message
-    ${'stdout.florp'}  | ${'`.florp`: Cannot get `.florp` of `stdout`: it has no such getter.'}
-    ${'stdout.f(1)'}   | ${'`.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
-    ${'stdout[0]'}     | ${'`[0]`: Cannot index `stdout`: it has no method `op []`.'}
-    ${'stdout()'}      | ${'`()`: Cannot call `stdout`: it has no method `op ()`.'}
-    ${'iota.sequence'} | ${'`.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
-    ${'(1)()'}         | ${'`()`: Cannot call a value of type `int`.'}
+    ${'stdout.florp'}  | ${'`stdout.florp`: Cannot get `.florp` of `stdout`: it has no such getter.'}
+    ${'stdout.f(1)'}   | ${'`stdout.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
+    ${'stdout[0]'}     | ${'`stdout[0]`: Cannot index `stdout`: it has no method `op []`.'}
+    ${'stdout()'}      | ${'`stdout()`: Cannot call `stdout`: it has no method `op ()`.'}
+    ${'iota.sequence'} | ${'`iota.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
+    ${'(1)()'}         | ${'`(1)()`: Cannot call a value of type `int`.'}
   `('is reported of the object: $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(message);
   });
 
   test.each`
     text             | message
-    ${'thing.florp'} | ${'`.florp`: Cannot get `.florp` of an object which has no such getter.'}
-    ${'thing.f(1)'}  | ${'`.f(1)`: Cannot call `.f()` on an object which has no such method.'}
-    ${'thing[0]'}    | ${'`[0]`: Cannot index an object which has no method `op []`.'}
-    ${'thing()'}     | ${'`()`: Cannot call an object which has no method `op ()`.'}
+    ${'thing.florp'} | ${'`thing.florp`: Cannot get `.florp` of an object which has no such getter.'}
+    ${'thing.f(1)'}  | ${'`thing.f(1)`: Cannot call `.f()` on an object which has no such method.'}
+    ${'thing[0]'}    | ${'`thing[0]`: Cannot index an object which has no method `op []`.'}
+    ${'thing()'}     | ${'`thing()`: Cannot call an object which has no method `op ()`.'}
   `('is reported of an object with no name: $text', ({ text, message }) => {
     const thing = new FabricStream(new FabricIota(0n), QUIET_SINK);
     const env   = new Vat().globalEnvironment.with('thing', thing);

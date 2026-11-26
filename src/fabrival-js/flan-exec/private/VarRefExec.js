@@ -26,14 +26,21 @@ export class VarRefExec {
    * Constructs an instance.
    *
    * @param {VarRef} variable The variable reference.
-   * @param {?FlanSpan} [span] The span to report errors with: the node's
-   *   own by default, which translation gives in its place with any path it
-   *   inherits filled in.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(variable, span = variable.span) {
+  constructor(variable, span) {
     this.#name = variable.name;
     this.#span = span;
     Object.freeze(this);
+  }
+
+  /**
+   * @returns {?FlanSpan} The span an error about this reference carries, or
+   * `null` if it has none.
+   */
+  get span() {
+    return this.#span;
   }
 
   /**

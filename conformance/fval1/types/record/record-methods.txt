@@ -21,21 +21,21 @@ true
 $ fvi 'it["c"]' < value-1.fval
 --
 stderr:
-stdin: program:1:3: No such key: `c`.
+stdin: program:1:1: No such key: `c`.
 --
 exit 1
 
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:3: Cannot get `.length` of a value of type `record`.
+stdin: program:1:1: Cannot get `.length` of a value of type `record`.
 --
 exit 1
 
 $ fvi it.tag < value-1.fval
 --
 stderr:
-stdin: program:1:3: Cannot get `.tag` of a value of type `record`.
+stdin: program:1:1: Cannot get `.tag` of a value of type `record`.
 --
 exit 1
 
@@ -89,21 +89,21 @@ true
 $ fvi 'it[1]' < value-3.fval
 --
 stderr:
-stdin: program:1:3: Record key must be a `symbol` or `string`; got a value of type `int`.
+stdin: program:1:1: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-3.fval
 --
 stderr:
-stdin: program:1:3: Record key must be a `symbol` or `string`; got a value of type `int`.
+stdin: program:1:1: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[-1]' < value-3.fval
 --
 stderr:
-stdin: program:1:3: Record key must be a `symbol` or `string`; got a value of type `int`.
+stdin: program:1:1: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
@@ -129,6 +129,6 @@ $ fvi --write-format=compact \
 $ fvi 'it["Tag"]' < value-4.fval
 --
 stderr:
-stdin: program:1:3: No such key: `Tag`.
+stdin: program:1:1: No such key: `Tag`.
 --
 exit 1

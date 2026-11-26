@@ -22,7 +22,7 @@ exit 2
 $ fvi 'it[0]' < value.fval
 --
 stderr:
-stdin: program:1:3: Cannot index a value of type `int`.
+stdin: program:1:1: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -91,7 +91,7 @@ $ fvi 'it.type; it[0]' < value.fval
 @int
 --
 stderr:
-stdin: program:1:12: Cannot index a value of type `int`.
+stdin: program:1:10: Cannot index a value of type `int`.
 --
 exit 1
 

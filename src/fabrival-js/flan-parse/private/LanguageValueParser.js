@@ -1,7 +1,7 @@
-import { BaseFabricValue } from '@this/data-model';
+import { BaseFabricValue, FabricInt } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import {
-  Construction, FlanAst, Literal, Part, Spread, VarRef, VoidEntry
+  Construction, FlanAst, Holes, Literal, Spread, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
@@ -12,7 +12,14 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
 
 /** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
-/** @typedef {import('@this/flan-ast').Expression} Expression */
+/**
+ * @typedef {import('@this/flan-ast').Literal
+ *   |import('@this/flan-ast').VarRef
+ *   |import('@this/flan-ast').Construction
+ *   |import('@this/flan-ast').Call
+ *   |import('@this/flan-ast').VoidWrangler} FlanExpression
+ * An expression node.
+ */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
@@ -25,14 +32,16 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * (`core.Globals`, `a.b`), except that an unquoted instance tag that is a
  * single identifier with no version (`#widget`) is a syntax error
  * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And an expression
- * is admitted at each value position of a compound literal, as a {@link Part},
- * which makes the literal a {@link Construction}: written as it stands at an
- * array element, a record value, or a hole count, wherever it is anything
- * other than a literal value by itself; and in parentheses at a record
- * key or an instance tag, where a word is a literal key or tag. The
+ * is admitted at each value position of a compound literal, which makes the
+ * literal a {@link Construction}: written as it stands at an array element,
+ * a record value, or a hole count (where it makes a {@link Holes}), wherever
+ * it is anything other than a literal value by itself; and in parentheses at
+ * a record key or an instance tag, where a word is a literal key or tag. The
  * parentheses of the payload of an instance, `#<tag>(...)`, hold an
  * expression rather than a value: one which is a plain literal is that value,
- * and any other is a part. And a record entry's value may be `void`,
+ * and any other is the expression. Parentheses are syntax only: an
+ * expression in them is the expression's own node, with its own span. And a
+ * record entry's value may be `void`,
  * `{ <key>: void }`, meaning the record is without that key, which likewise
  * makes the record a construction. And an array element or a record entry
  * may be a {@link Spread}, `...` and an expression, which makes the literal a
@@ -40,7 +49,7 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * literals one value at a time, and never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
- * inside a part's parentheses ({@link #_impl_parseExpression}) and the one at
+ * inside parentheses ({@link #_impl_parseExpression}) and the one at
  * an element, a record value, a hole count, or after a spread's `...`
  * ({@link #_impl_parseEntryExpression}). Its tokenizer
  * for ordinary syntax is a {@link StatementTokenizer}, whose line mode the
@@ -94,11 +103,11 @@ export class LanguageValueParser extends BaseValueParser {
    * @abstract
    * @param {string} closer_unused The closing bracket of the literal the
    *   expression is in: `]` for an array, `}` for a record.
-   * @param {?(Literal|Construction|Expression)} [primary_unused]
+   * @param {?FlanExpression} [primary_unused]
    *   The `primary`, if it has been read already.
    * @param {?number} [start_unused] The position of the `primary`'s first
    *   token, if it has been read already.
-   * @returns {Expression} The expression.
+   * @returns {FlanExpression} The expression.
    */
   _impl_parseEntryExpression(closer_unused, primary_unused = null,
       start_unused = null) {
@@ -110,7 +119,7 @@ export class LanguageValueParser extends BaseValueParser {
    * that closes it, which is left unconsumed.
    *
    * @abstract
-   * @returns {Expression} The expression.
+   * @returns {FlanExpression} The expression.
    */
   _impl_parseExpression() {
     throw FabrivalInternalError.abstractMethod('_impl_parseExpression');
@@ -144,10 +153,13 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Makes a construction from the parts the base class hands over, with each
    * literal value among them (an array element, a record entry's value, an
-   * instance's tag or payload) in a {@link Literal}, and with a span for the
-   * construction and for each node in it which the base class's positions
-   * give one to (a literal, a nested construction, or a `void` entry; the
-   * other nodes have theirs already).
+   * instance's tag or payload) in a {@link Literal}, each run of holes whose
+   * count is a number (a plain number, as the base class hands it over) a
+   * {@link Holes} of that count, and with a span for the construction and for
+   * each node in it which the base class's positions give one to (a literal,
+   * a nested construction, a computed run of holes, or a `void` entry; the
+   * other nodes have theirs already). The base class gives no position for a
+   * run of holes whose count is a number, so its `Holes` has no span.
    *
    * @override
    * @param {string} type The type.
@@ -182,8 +194,9 @@ export class LanguageValueParser extends BaseValueParser {
 
     switch (type) {
       case 'array': {
-        nodes = parts.map((part) =>
-          ((typeof part === 'number') ? part : nodeAt(part)));
+        nodes = parts.map((part) => ((typeof part === 'number')
+          ? Holes.of(Literal.of(new FabricInt(BigInt(part))))
+          : nodeAt(part)));
         break;
       }
 
@@ -211,23 +224,22 @@ export class LanguageValueParser extends BaseValueParser {
    * Continues a literal value, or a parenthesized expression, at an array
    * element or a record value with the getter calls, method calls, bracket
    * forms, and calls that follow it, which make it an expression beginning
-   * with that value or expression, as a {@link Part} at that position. The
-   * token after it (which the base class has read) must begin one of those;
-   * anything else is the syntax error for what may follow an expression.
+   * with that value or expression. The token after it (which the base class
+   * has read) must begin one of those; anything else is the syntax error for
+   * what may follow an expression.
    *
    * @override
    * @param {BaseFabricValue|object} value The value: a literal value, a
-   *   construction, or a part holding a parenthesized expression.
+   *   construction, or a parenthesized expression.
    * @param {number} start The position of the value's first token.
    * @param {string} position The position: `element` or `recordValue`.
-   * @returns {?NodeBox} The part, in a box, or `null` if the value is none
-   *   of those.
+   * @returns {?NodeBox} The expression, in a box, or `null` if the value is
+   *   none of those.
    */
   _impl_continueValue(value, start, position) {
     const node = LanguageValueParser.#nodeOf(value, null);
 
-    if (!((node instanceof Literal) || (node instanceof Construction)
-        || (node instanceof Part))) {
+    if (!FlanAst.isExpression(node)) {
       return null;
     }
 
@@ -235,23 +247,15 @@ export class LanguageValueParser extends BaseValueParser {
 
     stream.resetToken();
 
-    // The value ends where the token after it begins.
-    const valueSpan = this._prot_spanOf(start);
-    let   primary;
+    // A literal value has no span yet; it ends where the token after it
+    // begins. A construction or a parenthesized expression has its own.
+    const valueSpan = (node.span === null) ? this._prot_spanOf(start) : null;
+    const primary   = (valueSpan === null)
+      ? node
+      : FlanAst.withSpan(node, valueSpan);
 
-    if (node instanceof Literal) {
-      primary = Literal.of(node.value, valueSpan);
-    } else if (node instanceof Construction) {
-      primary = Construction.of(node.type, node.parts, valueSpan);
-    } else {
-      primary = node.expression;
-    }
-
-    const expression = this._impl_parseEntryExpression(
-      LanguageValueParser.#closerAt(position), primary, start);
-
-    return new NodeBox(
-      Part.of(position, expression, this._prot_spanOf(start)));
+    return new NodeBox(this._impl_parseEntryExpression(
+      LanguageValueParser.#closerAt(position), primary, start));
   }
 
   /**
@@ -270,15 +274,15 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Parses an expression at a value position, beginning with the given token,
    * if the token can begin one there (see {@link #beginsExpressionAt}): the
-   * expression, up to the `,` or the closing bracket that ends it, as a
-   * {@link Part} at that position.
+   * expression, up to the `,` or the closing bracket that ends it; at a hole
+   * count, a {@link Holes} of that count.
    *
    * @override
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?NodeBox} The part, in a box, or `null` if the token begins no
-   *   expression there.
+   * @returns {?NodeBox} The expression or the `Holes`, in a box, or `null` if
+   *   the token begins no expression there.
    */
   _impl_parseAtValuePosition(token, position) {
     if (!LanguageValueParser.#beginsExpressionAt(token, position)) {
@@ -293,24 +297,23 @@ export class LanguageValueParser extends BaseValueParser {
       // expression grammar's `primary`, it would nest one more expression in
       // the call stack for each such level of a program, and cost a look at
       // the token after the `)` besides.
-      // The part's text starts at its `(`, which was just read.
-      const start      = this._prot_stream.position - 1;
       const expression = this._impl_parseExpression();
 
       this._prot_expectPunctuation(')');
 
-      return new NodeBox(
-        Part.of(position, expression, this._prot_spanOf(start)));
+      return new NodeBox(expression);
     }
 
     this._prot_stream.resetToken();
 
-    const start      = this._prot_stream.position;
     const expression =
       this._impl_parseEntryExpression(LanguageValueParser.#closerAt(position));
 
-    return new NodeBox(
-      Part.of(position, expression, this._prot_spanOf(start)));
+    // A run of holes' span is the base class's position for it (see
+    // `_impl_construct()`), from its `void`.
+    return new NodeBox((position === 'holeCount')
+      ? Holes.of(expression)
+      : expression);
   }
 
   /**
@@ -335,13 +338,13 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Parses the payload in parentheses of an instance, after the `(`: an
    * expression, then the `)`. An expression which is a literal by itself is
-   * the value it denotes; any other is a part, at the position
-   * `instancePayload`. The `)` turns the tokenizer's line mode back on as a
-   * part's does (see {@link #_impl_parsePart}).
+   * the value it denotes; any other is the expression. The `)` turns the
+   * tokenizer's line mode back on as a part's does (see
+   * {@link #_impl_parsePart}).
    *
    * @override
-   * @returns {BaseFabricValue|NodeBox} The payload: a value, or a part in a
-   *   box.
+   * @returns {BaseFabricValue|NodeBox} The payload: a value, or an
+   *   expression in a box.
    */
   _impl_parseParenthesizedPayload() {
     // The payload's `(` was just read.
@@ -351,16 +354,13 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(start);
 
-    const primary = expression.primary;
-
-    if ((expression.accessCount === 0) && (primary.kind === 'literal')) {
+    if (expression.kind === 'literal') {
       // The base class takes the literal's value, and builds an instance
       // that is a value, if the tag is one too.
-      return primary.value;
+      return expression.value;
     }
 
-    return new NodeBox(
-      Part.of('instancePayload', expression, this._prot_spanOf(start)));
+    return new NodeBox(expression);
   }
 
   /**
@@ -369,10 +369,10 @@ export class LanguageValueParser extends BaseValueParser {
    * the `)` turns it back on, since what follows is outside the part again.
    *
    * @override
-   * @param {string} position The position.
-   * @returns {NodeBox} The part, in a box.
+   * @param {string} position_unused The position.
+   * @returns {NodeBox} The expression, in a box.
    */
-  _impl_parsePart(position) {
+  _impl_parsePart(position_unused) {
     // The part's `(` was just read.
     const start      = this._prot_stream.position - 1;
     const expression = this._impl_parseExpression();
@@ -380,7 +380,7 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(start);
 
-    return new NodeBox(Part.of(position, expression, this._prot_spanOf(start)));
+    return new NodeBox(expression);
   }
 
   /**
@@ -403,7 +403,7 @@ export class LanguageValueParser extends BaseValueParser {
     const expression =
       this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
 
-    return new NodeBox(Spread.of(type, expression, this._prot_spanOf(start)));
+    return new NodeBox(Spread.of(expression, this._prot_spanOf(start)));
   }
 
   /**

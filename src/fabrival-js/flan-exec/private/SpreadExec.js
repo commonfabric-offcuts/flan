@@ -2,8 +2,7 @@ import { FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
-/** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
-/** @typedef {import('@this/flan-ast').Spread} Spread */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /**
  * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
@@ -13,14 +12,18 @@ import { FabrivalRuntimeError } from '@this/error';
 /**
  * The executable form of a `Spread`: what evaluating a spread does, which is
  * to evaluate its expression and check that the result is of the type its
- * position takes, and, among a method's arguments, that it has no hole; the
- * `ConstructionExec` or the `AccessExec` it is in places what the result
- * holds. One of the internal objects that `Translator` makes from a parsed
- * expression.
+ * place takes, and, among a call's arguments, that it has no hole; the
+ * `ConstructionExec` or the `CallExec` it is in places what the result
+ * holds. Its place is where the spread stands: in an array construction, a
+ * record construction, or a call's arguments. One of the internal objects
+ * that `Translator` makes from a parsed program or expression.
  */
 export class SpreadExec {
-  /** @type {string} The position, one of `Spread.POSITIONS`. */
-  #position;
+  /**
+   * @type {string} The place, one of {@link SpreadExec.PLACES}: `array`,
+   * `record`, or `argument`.
+   */
+  #place;
 
   /** @type {?FlanSpan} The node's span, or `null` if it has none. */
   #span;
@@ -31,14 +34,14 @@ export class SpreadExec {
   /**
    * Constructs an instance.
    *
-   * @param {Spread} spread The spread.
+   * @param {string} place Where the spread stands, one of
+   *   {@link SpreadExec.PLACES}.
    * @param {ExpressionExec} expression The spread's expression, translated.
-   * @param {?FlanSpan} [span] The span to report errors with: the node's
-   *   own by default, which translation gives in its place with any path it
-   *   inherits filled in.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(spread, expression, span = spread.span) {
-    this.#position   = spread.position;
+  constructor(place, expression, span) {
+    this.#place      = place;
     this.#span       = span;
     this.#expression = expression;
     Object.freeze(this);
@@ -50,7 +53,7 @@ export class SpreadExec {
 
   /**
    * Evaluates the expression in the given environment and checks that the
-   * result is of the type this spread's position takes, and, for an
+   * result is of the type this spread's place takes, and, for an
    * argument, that it has no hole: an argument is a value, and a hole is
    * never made one. A runtime error from the expression or the checks
    * carries the spread's span, if it does not have one already.
@@ -59,12 +62,12 @@ export class SpreadExec {
    * @returns {BaseFabricValue} The result, an `array`, or for a record
    *   literal's spread a `record`.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or its
-   *   result is not what this spread's position takes.
+   *   result is not what this spread's place takes.
    */
   evaluate(env) {
-    const position = this.#position;
-    const type     = (position === 'record') ? 'record' : 'array';
-    const name     = `${position} spread`;
+    const place = this.#place;
+    const type  = (place === 'record') ? 'record' : 'array';
+    const name  = `${place} spread`;
 
     try {
       // An expression may produce no value.
@@ -75,7 +78,7 @@ export class SpreadExec {
           `the operand of ${/^a/.test(name) ? 'an' : 'a'} ${name}`);
       } else if (value.typeName !== type) {
         throw FabrivalRuntimeError.partWrongType(name, type, value.typeName);
-      } else if (position === 'argument') {
+      } else if (place === 'argument') {
         SpreadExec.#checkNoHole(name, /** @type {FabricArray} */ (value));
       }
 
@@ -88,6 +91,13 @@ export class SpreadExec {
   //
   // Static members
   //
+
+  /**
+   * @type {ReadonlyArray<string>} The places a spread may stand: an element
+   * of an array construction, an entry of a record construction, and an
+   * argument of a call.
+   */
+  static PLACES = Object.freeze(['array', 'record', 'argument']);
 
   /**
    * Checks that an array has no hole. An array with none has as many

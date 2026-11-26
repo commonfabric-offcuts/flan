@@ -12,10 +12,11 @@ requires the expression to produce a value and whose `evaluateElseNull(env)`
 returns `null` for one which produces none, as the top level of a program
 allows. Preparing translates the AST, once, into internal objects which
 carry the behavior, one for each node: the private `Translator`, the one
-place which tells nodes apart by their `kind`, makes an `ExpressionExec` for
-an `Expression`, an `AccessExec` for an `Access`, and so on (all private),
-each evaluating its own part, polymorphically. `AccessExec` is where a
-method's name becomes the member of a value's model protocol that it calls.
+place which tells nodes apart by their `kind` and says from where a node
+stands what its value is for, makes a `CallExec` for a `Call`, a
+`ConstructionExec` for a `Construction`, and so on (all private), each
+evaluating its own part, polymorphically. `CallExec` is where a method's name
+becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values, with
 nothing of Flan's syntax in it. `Vat` makes the standard global environment
 (the bindings of the built-in objects, from `@this/std-core`'s `BuiltIns`,

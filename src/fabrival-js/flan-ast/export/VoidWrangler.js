@@ -5,7 +5,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/Expression').Expression} Expression */
+/** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
  * A `void` wrangler, per the manual's Flan page: two or more expressions with
@@ -27,22 +27,21 @@ export class VoidWrangler extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {ReadonlyArray<Expression>} The expressions, two or more. */
+  /** @type {ReadonlyArray<FlanExpression>} The expressions, two or more. */
   #operands;
 
   /**
    * Constructs an instance. Use {@link VoidWrangler.of} rather than calling
    * this directly.
    *
-   * @param {Array<Expression>} operands The expressions, two or more.
+   * @param {Array<FlanExpression>} operands The expressions, two or more.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
   constructor(operands, span = null) {
-    // Not `instanceof`, which would make an import cycle.
     if (!Array.isArray(operands) || (operands.length < 2)
-        || !operands.every((o) => o?.kind === 'expression')) {
+        || !operands.every((o) => AstPayload.isExpression(o))) {
       throw FabrivalArgumentError.mustBe(
-        'operands', 'Array<Expression> of two or more');
+        'operands', 'Array<Literal|VarRef|Construction|Call|VoidWrangler> of two or more');
     }
 
     const theOperands = Object.freeze([...operands]);
@@ -64,7 +63,7 @@ export class VoidWrangler extends FabricInstance {
     return 'voidWrangler';
   }
 
-  /** @returns {ReadonlyArray<Expression>} The expressions, two or more. */
+  /** @returns {ReadonlyArray<FlanExpression>} The expressions, two or more. */
   get operands() {
     return this.#operands;
   }
@@ -87,7 +86,7 @@ export class VoidWrangler extends FabricInstance {
   /**
    * Makes an instance.
    *
-   * @param {Array<Expression>} operands The expressions, two or more.
+   * @param {Array<FlanExpression>} operands The expressions, two or more.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {VoidWrangler} The instance.
    */

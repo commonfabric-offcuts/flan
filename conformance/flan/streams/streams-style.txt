@@ -467,84 +467,84 @@ $ fvi --write-format=compact 'stdout.printValue("a", { layout: @compact, palette
 $ fvi --no-read 'stdout.printValue(1, { color: @ansi16, palette: {} })'
 --
 stderr:
-program:1:7: Unknown print option: `color`.
+program:1:1: Unknown print option: `color`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { color: @none })'
 --
 stderr:
-program:1:7: Unknown print option: `color`.
+program:1:1: Unknown print option: `color`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, colorMode: @dark })'
 --
 stderr:
-program:1:7: Unknown print option: `colorMode`.
+program:1:1: Unknown print option: `colorMode`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { colorPalette: {} })'
 --
 stderr:
-program:1:7: Unknown print option: `colorPalette`.
+program:1:1: Unknown print option: `colorPalette`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: "{}" })'
 --
 stderr:
-program:1:7: Print option `palette` must be a value of type `record`; got `string`.
+program:1:1: Print option `palette` must be a value of type `record`; got `string`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: null })'
 --
 stderr:
-program:1:7: Print option `palette` must be a value of type `record`; got `null`.
+program:1:1: Print option `palette` must be a value of type `record`; got `null`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: { florp: {} } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: Unknown span kind: `florp`.
+program:1:1: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: { string: { color: "reddish" } } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: { string: { color: "xterm256" } } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1: Print option `palette` must be a palette record: Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: { string: { background: "#a6e2" } } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1: Print option `palette` must be a palette record: Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: { string: 1 } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
+program:1:1: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
 --
 exit 1
 
 $ fvi 'stdout.printValue(1, { palette: it })' < palette-per-mode.fval
 --
 stderr:
-stdin: program:1:7: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
+stdin: program:1:1: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
 --
 exit 1
 
@@ -556,105 +556,105 @@ exit 1
 $ fvi 'stdout.printValue("x", { palette: it })' < palette-per-depth.fval
 --
 stderr:
-stdin: program:1:7: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+stdin: program:1:1: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue("x", { palette: { string: { background: { rgb: "#5454b4" } } } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:1: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue("x", { palette: { string: { color: 28 } } })'
 --
 stderr:
-program:1:7: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
+program:1:1: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { width: 49 })'
 --
 stderr:
-program:1:7: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+program:1:1: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 10001 })'
 --
 stderr:
-program:1:7: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+program:1:1: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { width: @wide })'
 --
 stderr:
-program:1:7: Unknown print width: `wide`.
+program:1:1: Unknown print width: `wide`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: "80" })'
 --
 stderr:
-program:1:7: Print option `width` must be a value of type `int` or `symbol`; got `string`.
+program:1:1: Print option `width` must be a value of type `int` or `symbol`; got `string`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 80. })'
 --
 stderr:
-program:1:7: Print option `width` must be a value of type `int` or `symbol`; got `float`.
+program:1:1: Print option `width` must be a value of type `int` or `symbol`; got `float`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: @wide })'
 --
 stderr:
-program:1:7: Unknown print width: `wide`.
+program:1:1: Unknown print width: `wide`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 49 })'
 --
 stderr:
-program:1:7: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+program:1:1: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 10001 })'
 --
 stderr:
-program:1:7: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+program:1:1: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 0 })'
 --
 stderr:
-program:1:7: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
+program:1:1: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, { palette: {}, width: -80 })'
 --
 stderr:
-program:1:7: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
+program:1:1: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
 --
 exit 1
 
 $ fvi 'stdout.printValue(1, { palette: it })' < palette-border.fval
 --
 stderr:
-stdin: program:1:7: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+stdin: program:1:1: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
 $ fvi 'stdout.printValue(1, { palette: it, width: @none })' < palette-border.fval
 --
 stderr:
-stdin: program:1:7: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+stdin: program:1:1: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
@@ -667,13 +667,13 @@ $ fvi --no-read 'stdout.printStr("before\n"); stdout.printValue(1, { palette: { 
 before
 --
 stderr:
-program:1:36: Print option `palette` must be a palette record: Unknown span kind: `florp`.
+program:1:30: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(iota, { format: @fval1, palette: {} })'
 --
 stderr:
-program:1:7: Cannot write a value of type `object` as FVAL1.
+program:1:1: Cannot write a value of type `object` as FVAL1.
 --
 exit 1

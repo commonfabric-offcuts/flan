@@ -47,49 +47,49 @@ $ fvi --no-read --write-format=compact --load-from=objects.flan
 $ fvi --no-read --write-format=compact '#ident("op ==")(stdout, iota)'
 --
 stderr:
-program:1:16: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <")(stdout, iota)'
 --
 stderr:
-program:1:15: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <=>")(stdout, iota)'
 --
 stderr:
-program:1:17: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")(iota, stderr)'
 --
 stderr:
-program:1:16: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1: Cannot compare objects of different classes: `function`, `stream`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <")(iota, stderr)'
 --
 stderr:
-program:1:15: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1: Cannot compare objects of different classes: `function`, `stream`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op <=>")(iota, stderr)'
 --
 stderr:
-program:1:17: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1: Cannot compare objects of different classes: `function`, `stream`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'stdout."op <=>"(iota)'
 --
 stderr:
-program:1:7: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 

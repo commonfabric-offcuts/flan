@@ -525,21 +525,22 @@ no span at all (an AST built without them), the message is `<message>`
 alone.
 
 The location is the start of the innermost part of the program being
-evaluated when the error arose, among those with a span: the getter call,
-method call, bracket form, or call that failed (`.length`, `[5]`, `(1)`, the
-method call `.hash(@fid1)`, or, for the method call a
-[prefix operator](./README.md#prefix-operators) is, the operator, as in
-`!it[0]`); the expression of a [construction](./README.md#expressions) or an
-[argument](./README.md#expressions) whose value is not one its position
-takes (a part from its `(`, a spread entry from its `...`); a variable with no
-binding; or the expression of a `const` declaration which produces no value.
-A construction inside a compound literal is located by itself, as any part of
-a program with a span is. A part with no span of its own (which parsing never
-makes, but an AST built otherwise may hold) is located by the nearest part
-around it which has one. So `[it[5]]`, `it.hash(it[5])`,
-`iota().name ?? it[5]`, and `const x = it[5]` against `[1]` each report
-`Index 5 out of range (length 1).` located at the `[` of `[5]`:
-`program:1:4`, `program:1:11`, `program:1:18`, and `program:1:13`.
+evaluated when the error arose, among those with a span (see
+[Flan AST types](./ast.md#spans)): the call that failed, a getter call,
+method call, bracket form, or call, which spans all of its text, its target
+included (so `it[0].length` is located at `it`); for an operator, the whole of
+it, from its first operand, or for a
+[prefix operator](./README.md#prefix-operators), from the operator, as in
+`!it[0]`; the expression in a [construction](./README.md#expressions) or among
+[arguments](./README.md#expressions) whose value is not one its place takes
+(the expression itself, inside any parentheses, a hole count among them; a
+spread entry from its `...`); a variable with no binding; or the
+expression of a `const` declaration which produces no value. A part of a
+program with no span of its own is located by the nearest part around it
+which has one. So `[it[5]]`, `it.hash(it[5])`, `iota().name ?? it[5]`, and
+`const x = it[5]` against `[1]` each report `Index 5 out of range (length 1).`
+located at the `it` of `it[5]`: `program:1:2`, `program:1:9`, `program:1:16`,
+and `program:1:11`.
 
 The one runtime error that is about a name rather than an operation is an
 unbound variable:

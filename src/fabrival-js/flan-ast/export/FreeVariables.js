@@ -1,29 +1,28 @@
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
-/** @typedef {import('#x/Access').Access} Access */
+/** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Construction').Construction} Construction */
-/** @typedef {import('#x/VarDef').VarDef} VarDef */
+/** @typedef {import('#x/Holes').Holes} Holes */
 /** @typedef {import('#x/Literal').Literal} Literal */
-/** @typedef {import('#x/Part').Part} Part */
+/** @typedef {import('#x/Program').Program} Program */
 /** @typedef {import('#x/Spread').Spread} Spread */
+/** @typedef {import('#x/VarDef').VarDef} VarDef */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidEntry').VoidEntry} VoidEntry */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
-/** @typedef {import('#x/Expression').Expression} Expression */
-/** @typedef {import('#x/Program').Program} Program */
-/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
- * @typedef {Access|Construction|VarDef|Expression|Literal|Part|Program
- *   |Spread|VarRef|VoidEntry|VoidWrangler} FlanNode
+ * @typedef {Call|Construction|Holes|Literal|Program|Spread|VarDef|VarRef
+ *   |VoidEntry|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
 /**
  * The analysis of which variables a parsed program or expression refers to:
  * the names that the environment it is evaluated in must bind. For an
- * expression, those are the names of the variables it refers to, directly,
- * inside parentheses, inside a construction, in arguments (a method call's or
- * a call's arguments, or a bracket form's key), or in a `void` wrangler. For
+ * expression, those are the names of the variables it refers to, anywhere in
+ * it: in a call's target or arguments, inside a construction, or in a `void`
+ * wrangler. For
  * a program, they are each name which a statement refers to with no
  * declaration of it in a statement before that one (a declaration's own
  * expression is before its binding, so a name it refers to is one of these
@@ -55,7 +54,9 @@ export class FreeVariables {
    */
   #add(node) {
     switch (node.kind) {
-      case 'access': {
+      case 'call': {
+        this.#add(node.target);
+
         if (!node.argsAreLiterals) {
           for (const arg of node.args) {
             this.#add(arg);
@@ -68,28 +69,22 @@ export class FreeVariables {
         const parts = (node.type === 'record') ? node.parts.flat() : node.parts;
 
         for (const part of parts) {
-          // A run of holes is a plain number, and a literal key a plain
-          // string; neither refers to a variable.
-          if ((typeof part === 'object') && (part !== null)) {
+          // A literal key is a plain string, which refers to no variable.
+          if (typeof part === 'object') {
             this.#add(part);
           }
         }
         break;
       }
 
-      case 'varDef':
-      case 'part':
-      case 'spread': {
-        this.#add(node.expression);
+      case 'holes': {
+        this.#add(node.count);
         break;
       }
 
-      case 'expression': {
-        this.#add(node.primary);
-
-        for (const access of node.accesses) {
-          this.#add(access);
-        }
+      case 'varDef':
+      case 'spread': {
+        this.#add(node.expression);
         break;
       }
 

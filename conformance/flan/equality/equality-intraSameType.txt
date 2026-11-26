@@ -126,13 +126,13 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 $ fvi --no-read '#ident("op ==")(iota, iota.iota)'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `object`, `iota`.
+program:1:1: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
 $ fvi --no-read '#ident("op !=")(stdout.iota, stdout)'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `iota`, `object`.
+program:1:1: Cannot compare values of different types: `iota`, `object`.
 --
 exit 1

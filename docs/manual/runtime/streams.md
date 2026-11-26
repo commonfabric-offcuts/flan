@@ -132,13 +132,13 @@ $ fvi --no-read 'stdout.printValue([1.5, "x"], { format: @jsonc, layout: @compac
 [1.5,"x"]
 
 $ fvi --no-read 'stdout.printValue(1, { format: @fvj1, layout: @compact })'
-program:1:7: Cannot use the print option `layout` with the format `fvj1`.
+program:1:1: Cannot use the print option `layout` with the format `fvj1`.
 
 $ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
-program:1:7: Cannot write a value of type `int` as JSON.
+program:1:1: Cannot write a value of type `int` as JSON.
 
 $ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
-[1.5,program:1:7: Cannot write a value of type `int` as JSON.
+[1.5,program:1:1: Cannot write a value of type `int` as JSON.
 ```
 
 ## The style options
@@ -235,7 +235,7 @@ $ fvi --no-read 'stdout.printValue([1000000, 2000000, 3000000, 4000000, 5000000,
 7000000,8000000]
 
 $ fvi --no-read 'stdout.printValue(1, { palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } } })'
-program:1:7: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:1: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 ```
 
 A style option of the wrong type, a symbol which names no width, a width
@@ -277,7 +277,7 @@ $ fvi --no-read 'stdout.printStr("warning: ", { style: { bold: true, color: "red
 ^[[2;38;2;136;136;136mlines^[[0m
 
 $ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { bold: true } })'
-program:1:7: Unknown print option: `color`.
+program:1:1: Unknown print option: `color`.
 ```
 
 A key other than `style`, a value of the wrong type, or a record which is not

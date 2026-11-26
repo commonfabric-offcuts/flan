@@ -56,8 +56,13 @@ each node has a `kind`, which names what it is, and the parts it holds, and
 does nothing itself, so that the same tree is what any implementation's
 parser produces. Each node is a value of the data model, an instance in the
 `core.flan.ast` namespace, as the manual's page on Flan AST types specifies.
-Evaluation does not
-work on the AST directly. The language runtime first translates the AST, once,
+The AST is the desugared form of the program, a minimal set of node types for
+what it means: every form which applies to a value is the one `Call` it is
+defined as, and parentheses leave no node, so two texts which mean the same
+parse to the same nodes, told apart only by their spans. Where a node's place
+decides what its value must be (a record key, an instance tag, a hole count,
+a spread's operand), the node does not say so; its place does. Evaluation
+does not work on the AST directly. The language runtime first translates the AST, once,
 into internal objects, one for each node, each of a class which carries the
 behavior of its kind, and evaluates those; the translation is the one place
 that tells nodes apart by their `kind`. The internal objects are particular to

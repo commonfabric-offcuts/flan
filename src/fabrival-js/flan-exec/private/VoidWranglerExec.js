@@ -1,8 +1,8 @@
 import { FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
-/** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
@@ -15,15 +15,29 @@ export class VoidWranglerExec {
   /** @type {ReadonlyArray<ExpressionExec>} The expressions, two or more. */
   #operands;
 
+  /** @type {?FlanSpan} The span to report errors with. */
+  #span;
+
   /**
    * Constructs an instance.
    *
    * @param {Array<ExpressionExec>} operands The wrangler's expressions,
    *   translated.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(operands) {
+  constructor(operands, span) {
     this.#operands = Object.freeze([...operands]);
+    this.#span     = span;
     Object.freeze(this);
+  }
+
+  /**
+   * @returns {?FlanSpan} The span an error about this wrangler carries (that
+   * it produces no value where one is required), or `null` if it has none.
+   */
+  get span() {
+    return this.#span;
   }
 
   /**

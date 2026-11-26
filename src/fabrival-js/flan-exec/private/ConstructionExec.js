@@ -4,60 +4,52 @@ import {
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Construction } from '@this/flan-ast';
 
-import { PartExec } from '#p/PartExec';
+import { Evaluation } from '#p/Evaluation';
+import { HolesExec } from '#p/HolesExec';
 import { SpreadExec } from '#p/SpreadExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
-/** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
-
-/**
- * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
- * node's span (see the manual's page on Flan AST types).
- */
-/**
- * @typedef {LiteralExec|PartExec|ConstructionExec} ValueExec
- * Something among a construction's parts which evaluates to a value.
- */
 
 /**
  * The executable form of a `Construction`: what evaluating a construction
  * does, which is to evaluate its parts, left to right, each once, and build
- * the value. One of the internal objects that `Translator` makes from a
- * parsed expression.
+ * the value. Where a part stands says what its value is for, which an error
+ * names, and what types it may be: a record key a `symbol` or a `string`, an
+ * instance tag a `symbol`, and a run of holes' count a positive `int`. One of
+ * the internal objects that `Translator` makes from a parsed program or
+ * expression.
  *
  * The parts are a `Construction`'s, each translated, with a `VoidEntry` as
- * `null`: for `array`, the elements, each a run of holes (its count, a plain
- * number), a part, a spread, or something else which evaluates to the
- * element, where a `holeCount` part is a run of holes; for `record`, the
- * entries, each a spread or a `[key, value]` pair, the key a plain string
- * (the key's name) or a part, and the value `null` for `void`; and for
- * `instance`, `[tag, payload]`.
+ * `null`: for `array`, the elements, each an expression, a spread, or a run
+ * of holes; for `record`, the entries, each a spread or a `[key, value]`
+ * pair, the key a plain string (the key's name) or an expression, and the
+ * value an expression or `null` for `void`; and for `instance`,
+ * `[tag, payload]`.
  */
 export class ConstructionExec {
   /** @type {string} The type, one of `Construction.TYPES`. */
   #type;
 
-  /** @type {ReadonlyArray<*>} The parts, translated; frozen. */
+  /** @type {ReadonlyArray<*>} The parts, as described in the class header. */
   #parts;
 
-  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
   /**
    * Constructs an instance.
    *
-   * @param {Construction} construction The construction.
-   * @param {Array<*>} parts Its parts, translated, as the class header
-   *   describes them.
-   * @param {?FlanSpan} [span] The span to report errors with: the node's
-   *   own by default, which translation gives in its place with any path it
-   *   inherits filled in.
+   * @param {string} type The type, one of `Construction.TYPES`.
+   * @param {Array<*>} parts The parts, as described in the class header.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(construction, parts, span = construction.span) {
-    this.#type  = construction.type;
+  constructor(type, parts, span) {
+    this.#type  = type;
     this.#parts = Object.freeze([...parts]);
     this.#span  = span;
     Object.freeze(this);
@@ -68,88 +60,42 @@ export class ConstructionExec {
   //
 
   /**
-   * Evaluates this construction in the given environment: its parts, left
-   * to right, each once, then the value they make. A runtime error carries
-   * the construction's span, if it does not have one already.
+   * @returns {?FlanSpan} The span an error about this construction carries,
+   * or `null` if it has none.
+   */
+  get span() {
+    return this.#span;
+  }
+
+  /**
+   * Evaluates the parts in the given environment, left to right, and builds
+   * the value. A construction always produces a value. A runtime error
+   * carries the span of the innermost node which has one: the part's, if a
+   * part failed, and otherwise this construction's.
    *
    * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The value.
-   * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part or a
-   *   spread fails, or its result is not of a type its position takes, or an
-   *   array would be longer than `FabricArray.MAX_LENGTH`.
+   * @returns {BaseFabricValue} The value built.
+   * @throws {FabrivalRuntimeError} Thrown if a part fails, produces no
+   *   value, or produces a value of a type its place does not take, or if
+   *   the array built would be too long.
    */
-  evaluate(env) {
+  evaluateElseNull(env) {
     try {
-      const parts = this.#parts;
-
       switch (this.#type) {
         case 'array': {
-          const builder = new FabricArray.Builder();
-
-          for (const item of parts) {
-            if (typeof item === 'number') {
-              ConstructionExec.#checkRoomFor(item, builder);
-              builder.addHoles(item);
-            } else if ((item instanceof PartExec)
-                && (item.position === 'holeCount')) {
-              const count =
-                /** @type {FabricInt} */ (item.evaluate(env));
-
-              ConstructionExec.#checkRoomFor(count.value, builder);
-              builder.addHoles(Number(count.value));
-            } else if (item instanceof SpreadExec) {
-              const array =
-                /** @type {FabricArray} */ (item.evaluate(env));
-
-              ConstructionExec.#checkRoomFor(array.length, builder);
-              builder.addArray(array);
-            } else {
-              ConstructionExec.#checkRoomFor(1, builder);
-              builder.addElement(/** @type {ValueExec} */ (item).evaluate(env));
-            }
-          }
-
-          return builder.build();
+          return this.#buildArray(env);
         }
 
         case 'record': {
-          /** @type {Map<string, BaseFabricValue>} */
-          const properties = new Map();
-
-          for (const entry of parts) {
-            if (entry instanceof SpreadExec) {
-              const record =
-                /** @type {FabricRecord} */ (entry.evaluate(env));
-
-              for (const [key, value] of record.entries()) {
-                properties.set(key, value);
-              }
-              continue;
-            }
-
-            // A computed key's part takes only a `symbol` or a `string`, so
-            // it always names a key.
-            const [key, value] = entry;
-            const keyValue =
-              (key instanceof PartExec) ? key.evaluate(env) : null;
-            const keyName  = (keyValue === null)
-              ? key
-              : /** @type {string} */ (FabricRecord.keyNameElseNull(keyValue));
-
-            if (value === null) {
-              properties.delete(keyName);
-            } else {
-              properties.set(keyName,
-                /** @type {ValueExec} */ (value).evaluate(env));
-            }
-          }
-
-          return new FabricRecord([...properties]);
+          return this.#buildRecord(env);
         }
 
         case 'instance': {
-          const tag     = /** @type {ValueExec} */ (parts[0]).evaluate(env);
-          const payload = /** @type {ValueExec} */ (parts[1]).evaluate(env);
+          const [tagExec, payloadExec] = this.#parts;
+          const tag     = Evaluation.typedValueOf(
+            tagExec, env, 'instance tag', ConstructionExec.#TAG_TYPES);
+          const payload =
+            Evaluation.valueOf(payloadExec, env, 'an instance payload');
 
           return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
         }
@@ -162,28 +108,89 @@ export class ConstructionExec {
   }
 
   /**
-   * Evaluates this construction, as {@link #evaluate} does: a construction
-   * always builds a value, or fails.
+   * Builds an array from the parts.
    *
    * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The value.
+   * @returns {FabricArray} The array.
    */
-  evaluateElseNull(env) {
-    return this.evaluate(env);
+  #buildArray(env) {
+    const builder = new FabricArray.Builder();
+
+    for (const item of this.#parts) {
+      if (item instanceof HolesExec) {
+        const count = item.countIn(env);
+
+        ConstructionExec.#checkRoomFor(count, builder);
+        builder.addHoles(Number(count));
+      } else if (item instanceof SpreadExec) {
+        const array = /** @type {FabricArray} */ (item.evaluate(env));
+
+        ConstructionExec.#checkRoomFor(array.length, builder);
+        builder.addArray(array);
+      } else {
+        ConstructionExec.#checkRoomFor(1, builder);
+        builder.addElement(Evaluation.valueOf(item, env, 'an array element'));
+      }
+    }
+
+    return builder.build();
+  }
+
+  /**
+   * Builds a record from the parts.
+   *
+   * @param {Environment} env The environment.
+   * @returns {FabricRecord} The record.
+   */
+  #buildRecord(env) {
+    const properties = new Map();
+
+    for (const entry of this.#parts) {
+      if (entry instanceof SpreadExec) {
+        const record = /** @type {FabricRecord} */ (entry.evaluate(env));
+
+        for (const [key, value] of record.entries()) {
+          properties.set(key, value);
+        }
+        continue;
+      }
+
+      // A computed key takes only a `symbol` or a `string`, so it always
+      // names a key.
+      const [key, value] = entry;
+      const keyName      = (typeof key === 'string')
+        ? key
+        : /** @type {string} */ (FabricRecord.keyNameElseNull(
+          Evaluation.typedValueOf(
+            key, env, 'record key', ConstructionExec.#KEY_TYPES)));
+
+      if (value === null) {
+        properties.delete(keyName);
+      } else {
+        properties.set(keyName, Evaluation.valueOf(value, env, 'a record value'));
+      }
+    }
+
+    return new FabricRecord([...properties]);
   }
 
   //
   // Static members
   //
 
+  /** @type {ReadonlyArray<string>} The types a computed record key may be. */
+  static #KEY_TYPES = Object.freeze(['symbol', 'string']);
+
+  /** @type {ReadonlyArray<string>} The types an instance tag may be. */
+  static #TAG_TYPES = Object.freeze(['symbol']);
+
   /**
-   * Checks that an array being built has room for more elements or holes.
+   * Checks that an array being built has room for more items.
    *
-   * @param {number|bigint} count How many more, a positive integer of any
-   *   size.
-   * @param {InstanceType<typeof FabricArray.Builder>} builder The builder.
-   * @throws {FabrivalRuntimeError} Thrown if the array would be longer than
-   *   `FabricArray.MAX_LENGTH`.
+   * @param {number|bigint} count How many more.
+   * @param {InstanceType<typeof FabricArray.Builder>} builder The array so
+   *   far.
+   * @throws {FabrivalRuntimeError} Thrown if it has not.
    */
   static #checkRoomFor(count, builder) {
     // Compared as `bigint`s when the count is one, since it may be of any

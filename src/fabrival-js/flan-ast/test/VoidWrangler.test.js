@@ -1,6 +1,6 @@
 import { BaseFabricValue, FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Expression, FreeVariables } from '@this/flan-ast';
+import { Call, FlanAst, FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
@@ -49,16 +49,16 @@ const run = (text) => prepare(text).evaluateElseNull(
  * @returns {VoidWrangler} The `void` wrangler.
  */
 const wranglerOf = (text) =>
-  /** @type {VoidWrangler} */ (FlanParser.parseExpression(text).primary);
+  /** @type {VoidWrangler} */ (FlanParser.parseExpression(text));
 
 /**
  * Parses a statement list whose statements are all expressions.
  *
  * @param {string|Iterator<string>} text The statement list.
- * @returns {Array<Expression>} The expressions.
+ * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<Expression>} */ (FlanParser.parseProgram(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseProgram(text).statements);
 
 describe('VoidWrangler', () => {
   test('checks its arguments', () => {
@@ -91,22 +91,28 @@ describe('VoidWrangler', () => {
     expect(VoidWrangler.OPERATOR).toBe('??');
   });
 
-  test('is what an expression with a `??` is, and nothing follows it', () => {
+  test('is what an expression with a `??` is, and its operands are any expressions', () => {
     const expression = FlanParser.parseExpression('x ?? y.z ?? [1][0]');
     const wrangler   = wranglerOf('x ?? y.z ?? [1][0]');
 
     expect(wrangler).toBeInstanceOf(VoidWrangler);
-    expect(expression.accessCount).toBe(0);
-    expect(wrangler.operands.map((o) => o.accessCount))
-      .toStrictEqual([0, 1, 1]);
+    expect(expression.kind).toBe('voidWrangler');
+    expect(wrangler.operands.map((o) => o.kind))
+      .toStrictEqual(['varRef', 'call', 'call']);
     expect(/** @type {VoidWrangler} */ (FlanParser.parseExpression(
-      'x ?? y.z ?? [1][0]', 'p').primary).operands.map((o) => o.span?.start))
+      'x ?? y.z ?? [1][0]', 'p')).operands.map((o) => o.span?.start))
       .toStrictEqual([0, 5, 12]);
     expect(FreeVariables.of(expression)).toStrictEqual(['x', 'y']);
     expect(Object.isFrozen(FreeVariables.of(expression))).toBe(true);
-    expect(() => new Expression(wrangler, [
-      /** @type {*} */ (FlanParser.parseExpression('x.y')).primary
-    ])).toThrow(FabrivalArgumentError);
+  });
+
+  test('may be the target of a call, in parentheses', () => {
+    const call = /** @type {Call} */ (FlanParser.parseExpression('(x ?? y).z'));
+
+    expect(call.kind).toBe('call');
+    expect(call.target).toBeInstanceOf(VoidWrangler);
+    expect(FlanAst.withoutSpans(Call.of(wranglerOf('x ?? y'), 'get z', []))
+      .equals(FlanAst.withoutSpans(call))).toBe(true);
   });
 
   test('lists each variable once, in order of first appearance', () => {
@@ -149,20 +155,20 @@ describe('VoidWrangler', () => {
 
   test('leaves an error in the first operand as it is', () => {
     expect(() => run('[1][5] ?? 2'))
-      .toThrow('`[5]`: Index 5 out of range (length 1).');
+      .toThrow('`[1][5]`: Index 5 out of range (length 1).');
     expect(() => run('[1][5] ?? 2')).not.toThrow(/alternative/);
     expect(() => run('missing ?? 2')).toThrow(FabrivalRuntimeError);
   });
 
   test('locates an error in an alternative within that alternative', () => {
     expect(() => run('iota().name ?? [1][5]')).toThrow(
-      '`[5]`: Index 5 out of range (length 1).');
+      '`[1][5]`: Index 5 out of range (length 1).');
     expect(() => run('iota().name ?? iota().name ?? x.y')).toThrow(
-      '`.y`: Cannot get `.y` of a value of type `int`.');
+      '`x.y`: Cannot get `.y` of a value of type `int`.');
     expect(() => run('iota().name ?? x.y ?? 2')).toThrow(
-      /^`\.y`: /);
+      /^`x\.y`: /);
     expect(() => run('iota().name ??  /* c */ [1][5] ')).toThrow(
-      /^`\[5\]`: /);
+      /^`\[1\]\[5\]`: /);
   });
 
   test('is evaluated in the environment it is given', () => {
@@ -224,7 +230,7 @@ describe('`??` in an expression', () => {
     expect(expressionsOf('(1 ??\n2)\n3 ?? 4; 5')).toHaveLength(3);
     expect(expressionsOf('[1 ??\n2]\nx ?? [\n3\n].length'))
       .toHaveLength(2);
-    expect(FlanParser.parseExpression('1 ??\n2').primary).toBeInstanceOf(VoidWrangler);
+    expect(FlanParser.parseExpression('1 ??\n2')).toBeInstanceOf(VoidWrangler);
   });
 
   test('reads the same from text delivered a character at a time', () => {

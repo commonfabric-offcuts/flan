@@ -1,5 +1,5 @@
 /**
- * Benchmark cases for `Expression`, reading a document as a program: an
+ * Benchmark cases for Flan expressions, reading a document as a program: a
  * statement list, one expression per value, each ending with `;`, parsed
  * and then evaluated in the empty environment. `lang-literal-read` writes
  * each value as its literal, which is parsed once into the value (the fast
@@ -23,7 +23,6 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricRecord, FabricString
 } from '@this/data-model';
-import { Expression } from '@this/flan-ast';
 import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
@@ -80,10 +79,10 @@ function constructionOf(value) {
  * Parses a statement list whose statements are all expressions.
  *
  * @param {string} text The statement list.
- * @returns {Array<Expression>} The expressions.
+ * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<Expression>} */ (FlanParser.parseProgram(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseProgram(text).statements);
 
 /**
  * Parses a statement list and evaluates each expression.

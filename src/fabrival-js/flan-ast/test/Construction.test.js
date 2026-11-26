@@ -5,7 +5,7 @@ import {
 import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
-import { Expression, FreeVariables } from '@this/flan-ast';
+import { FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
@@ -26,14 +26,14 @@ const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Evaluates a construction, as the `primary` of an expression.
+ * Evaluates a construction, as an expression.
  *
  * @param {Construction} construction The construction.
  * @param {Environment} env The environment.
  * @returns {BaseFabricValue} The value.
  */
 const evaluateConstruction = (construction, env) =>
-  FlanRuntime.prepareExpression(Expression.of(construction, [])).evaluate(env);
+  FlanRuntime.prepareExpression(construction).evaluate(env);
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
@@ -84,8 +84,11 @@ describe('parsing', () => {
   test('a literal with no parts is a value, as it always was', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
-      '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
-      const primary = FlanParser.parseExpression(text).primary;
+      '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }',
+      // Parentheses are syntax only, so a payload which is a literal in
+      // parentheses is that literal.
+      '#Abc@1((1))']) {
+      const primary = FlanParser.parseExpression(text);
 
       expect(primary.kind).toBe('literal');
       expect(/** @type {Literal} */ (primary).value)
@@ -101,7 +104,6 @@ describe('parsing', () => {
     ${'{ (k): 1 }'}                      | ${'record'}
     ${'{ a: [(1)] }'}                    | ${'record'}
     ${'#(t)(1)'}                         | ${'instance'}
-    ${'#Abc@1((1))'}                     | ${'instance'}
     ${'#Abc@1(x)'}                       | ${'instance'}
     ${'#Abc@1(x.length)'}                | ${'instance'}
     ${'#Abc@1(1 .type)'}                 | ${'instance'}
@@ -115,14 +117,14 @@ describe('parsing', () => {
     ${'#Abc@1 { a: void }'}              | ${'instance'}
     ${'#Abc@1({ a: void })'}             | ${'instance'}
   `('a literal with a part or a `void` entry inside is a construction: $text', ({ text, type }) => {
-    const primary = FlanParser.parseExpression(text).primary;
+    const primary = FlanParser.parseExpression(text);
 
     expect(primary).toBeInstanceOf(Construction);
     expect(/** @type {Construction} */ (primary).type).toBe(type);
   });
 
   test('a nested literal with no parts stays a value inside a construction', () => {
-    const primary = /** @type {Construction} */ (FlanParser.parseExpression('[(1), [2]]').primary);
+    const primary = /** @type {Construction} */ (FlanParser.parseExpression('[(1), [2]]'));
     const result =
       /** @type {FabricArray} */
       (evaluateConstruction(primary, Environment.EMPTY));
@@ -168,9 +170,9 @@ describe('parsing', () => {
     }
   });
 
-  test('a part keeps its source text, comments and whitespace included', () => {
+  test('an error in an expression is at the expression, its inner comments included', () => {
     expect(() => run('[( x /* c */ [5] )]', { x: '[1]' }))
-      .toThrow('`[5]`: Index 5 out of range (length 1).');
+      .toThrow('`x /* c */ [5]`: Index 5 out of range (length 1).');
   });
 });
 
@@ -295,7 +297,7 @@ describe('evaluation', () => {
       expect(() => run('{ (q): void, a: (r) }'))
         .toThrow('`q`: Unbound variable: `q`.');
       expect(() => run('{ (1): void }'))
-        .toThrow('`(1)`: Record key must be a value of type `symbol` or `string`; got `int`.');
+        .toThrow('`1`: Record key must be a value of type `symbol` or `string`; got `int`.');
     });
   });
 
@@ -331,24 +333,24 @@ describe('evaluation', () => {
 describe('runtime errors', () => {
   test.each`
     text                               | message
-    ${'{ (1): 1 }'}                    | ${'`(1)`: Record key must be a value of type `symbol` or `string`; got `int`.'}
-    ${'{ (k): 1 }'}                    | ${'`(k)`: Record key must be a value of type `symbol` or `string`; got `int`.'}
-    ${'#(1)(1)'}                       | ${'`(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
-    ${'#("Abc@1")(1)'}                 | ${'`("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
-    ${'[void * ("2")]'}                | ${'`("2")`: Hole count must be a value of type `int`; got `string`.'}
-    ${'[void * (2.0)]'}                | ${'`(2.0)`: Hole count must be a value of type `int`; got `float`.'}
-    ${'[void * (0)]'}                  | ${'`(0)`: Hole count must be a positive integer.'}
-    ${'[void * (-1)]'}                 | ${'`(-1)`: Hole count must be a positive integer.'}
+    ${'{ (1): 1 }'}                    | ${'`1`: Record key must be a value of type `symbol` or `string`; got `int`.'}
+    ${'{ (k): 1 }'}                    | ${'`k`: Record key must be a value of type `symbol` or `string`; got `int`.'}
+    ${'#(1)(1)'}                       | ${'`1`: Instance tag must be a value of type `symbol`; got `int`.'}
+    ${'#("Abc@1")(1)'}                 | ${'`"Abc@1"`: Instance tag must be a value of type `symbol`; got `string`.'}
+    ${'[void * ("2")]'}                | ${'`"2"`: Hole count must be a value of type `int`; got `string`.'}
+    ${'[void * (2.0)]'}                | ${'`2.0`: Hole count must be a value of type `int`; got `float`.'}
+    ${'[void * (0)]'}                  | ${'`0`: Hole count must be a positive integer.'}
+    ${'[void * (-1)]'}                 | ${'`-1`: Hole count must be a positive integer.'}
     ${'[void * (4294967296)]'}         | ${'`[void * (4294967296)]`: Array too long: more than 4294967295 elements.'}
     ${'[(k), void * (4294967295)]'}    | ${'`[(k), void * (4294967295)]`: Array too long: more than 4294967295 elements.'}
-    ${'[(k[5])]'}                      | ${'`[5]`: Cannot index a value of type `int`.'}
-    ${'{ a: (k.length) }'}             | ${'`.length`: Cannot get `.length` of a value of type `int`.'}
-    ${'#T@1(k.x)'}                     | ${'`.x`: Cannot get `.x` of a value of type `int`.'}
-    ${'[[[(k[0])]]]'}                  | ${'`[0]`: Cannot index a value of type `int`.'}
-    ${'[([(k[0])][0])]'}               | ${'`[0]`: Cannot index a value of type `int`.'}
-    ${'[(k[0]), (q)]'}                 | ${'`[0]`: Cannot index a value of type `int`.'}
+    ${'[(k[5])]'}                      | ${'`k[5]`: Cannot index a value of type `int`.'}
+    ${'{ a: (k.length) }'}             | ${'`k.length`: Cannot get `.length` of a value of type `int`.'}
+    ${'#T@1(k.x)'}                     | ${'`k.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[[[(k[0])]]]'}                  | ${'`k[0]`: Cannot index a value of type `int`.'}
+    ${'[([(k[0])][0])]'}               | ${'`k[0]`: Cannot index a value of type `int`.'}
+    ${'[(k[0]), (q)]'}                 | ${'`k[0]`: Cannot index a value of type `int`.'}
     ${'[(q), (k[0])]'}                 | ${'`q`: Unbound variable: `q`.'}
-    ${'[(1)].length.x'}                | ${'`.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[(1)].length.x'}                | ${'`[(1)].length.x`: Cannot get `.x` of a value of type `int`.'}
   `('$text fails with: $message', ({ text, message }) => {
     const caught = thrownBy(() => run(text, { k: '1' }));
 
@@ -361,7 +363,7 @@ describe('runtime errors', () => {
 
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.message)
-      .toBe('`.x`: Cannot get `.x` of a value of type `int`.');
+      .toBe('`(1).x`: Cannot get `.x` of a value of type `int`.');
   });
 });
 
@@ -416,7 +418,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[...x]'}                    | ${false}
     ${'{ a: void }'}               | ${false}
   `('$text is a value: $isValue', ({ text, isValue }) => {
-    const primary = FlanParser.parseExpression(text).primary;
+    const primary = FlanParser.parseExpression(text);
 
     if (isValue) {
       expect(primary.kind).toBe('literal');
@@ -512,16 +514,16 @@ describe('expressions written as they stand at value positions', () => {
   test.each`
     text                    | message
     ${'[q]'}                | ${'`q`: Unbound variable: `q`.'}
-    ${'[x[5]]'}             | ${'`[5]`: Index 5 out of range (length 2).'}
-    ${'[x /* c */ [5]]'}    | ${'`[5]`: Index 5 out of range (length 2).'}
-    ${'[[1, 2][5]]'}        | ${'`[5]`: Index 5 out of range (length 2).'}
-    ${'{ a: s.payload }'}   | ${'`.payload`: Cannot get `.payload` of a value of type `string`.'}
-    ${'{ a: 1 .x }'}        | ${'`.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[x[5]]'}             | ${'`x[5]`: Index 5 out of range (length 2).'}
+    ${'[x /* c */ [5]]'}    | ${'`x /* c */ [5]`: Index 5 out of range (length 2).'}
+    ${'[[1, 2][5]]'}        | ${'`[1, 2][5]`: Index 5 out of range (length 2).'}
+    ${'{ a: s.payload }'}   | ${'`s.payload`: Cannot get `.payload` of a value of type `string`.'}
+    ${'{ a: 1 .x }'}        | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
     ${'[void * s]'}         | ${'`s`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * "x"]'}       | ${'`"x"`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * x[0].type]'} | ${'`x[0].type`: Hole count must be a value of type `int`; got `symbol`.'}
     ${'[void * (n - 1)]'}   | ${null}
-    ${'[[x[9]]]'}           | ${'`[9]`: Index 9 out of range (length 2).'}
+    ${'[[x[9]]]'}           | ${'`x[9]`: Index 9 out of range (length 2).'}
   `('$text fails with: $message', ({ text, message }) => {
     if (message === null) {
       expect(() => run(text, bindings)).toThrow(FabrivalSyntaxError);
@@ -571,7 +573,7 @@ describe('spread entries', () => {
     ${'[...[1, 2]]'}              | ${'array'}
     ${'{ ...{ a: 1 } }'}          | ${'record'}
   `('a literal with a spread entry inside is a construction: $text', ({ text, type }) => {
-    const primary = FlanParser.parseExpression(text).primary;
+    const primary = FlanParser.parseExpression(text);
 
     expect(primary).toBeInstanceOf(Construction);
     expect(/** @type {Construction} */ (primary).type).toBe(type);
@@ -636,7 +638,7 @@ describe('spread entries', () => {
 
   test('a spread keeps its source text, from its `...` to its expression\'s end', () => {
     expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
-      .toThrow('`[5]`: Index 5 out of range (length 1).');
+      .toThrow('`x [5]`: Index 5 out of range (length 1).');
     expect(() => run('{ ...x }', { x: '1' }))
       .toThrow('`...x`: Record spread must be a value of type `record`; got `int`.');
   });
@@ -711,7 +713,7 @@ describe('spread entries', () => {
 
     test('a hole stays a hole: reading it is the error a hole is', () => {
       expect(() => run('[0, ...a][2]', bindings))
-        .toThrow('`[2]`: Cannot get index 2: it is a hole.');
+        .toThrow('`[0, ...a][2]`: Cannot get index 2: it is a hole.');
     });
 
     test('`[...x]` equals `x`', () => {
@@ -748,12 +750,12 @@ describe('spread entries', () => {
     ${'{ ...undefined }'}                    | ${'`...undefined`: Record spread must be a value of type `record`; got `undefined`.'}
     ${'{ ..."x" }'}                          | ${'`..."x"`: Record spread must be a value of type `record`; got `string`.'}
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
-    ${'[...a[1]]'}                           | ${'`[1]`: Cannot get index 1: it is a hole.'}
-    ${'{ ...r["x"] }'}                       | ${'`["x"]`: No such key: `x`.'}
+    ${'[...a[1]]'}                           | ${'`a[1]`: Cannot get index 1: it is a hole.'}
+    ${'{ ...r["x"] }'}                       | ${'`r["x"]`: No such key: `x`.'}
     ${'{ ...v["items"][0].type }'}           | ${'`...v["items"][0].type`: Record spread must be a value of type `record`; got `symbol`.'}
-    ${'[...[(a[1])]]'}                       | ${'`[1]`: Cannot get index 1: it is a hole.'}
+    ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot get index 1: it is a hole.'}
     ${'[[...r]]'}                            | ${'`...r`: Array spread must be a value of type `array`; got `record`.'}
-    ${'{ x: (1 .x), ...a }'}                 | ${'`.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'{ x: (1 .x), ...a }'}                 | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
     ${'{ ...a, x: (1 .x) }'}                 | ${'`...a`: Record spread must be a value of type `record`; got `array`.'}
     ${'[...b, ...b]'}                        | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}
     ${'[1, ...c]'}                           | ${'`[1, ...c]`: Array too long: more than 4294967295 elements.'}
@@ -771,13 +773,11 @@ describe('spread entries', () => {
 
   test('an error at a node with no span has the nearest enclosing one', () => {
     const text  = '[1, [...b, ...b]]';
-    const parse = FlanParser.parseExpression(text, 'test');
-    const outer = /** @type {Construction} */ (parse.primary);
+    const outer = /** @type {Construction} */ (
+      FlanParser.parseExpression(text, 'test'));
     const inner = /** @type {Construction} */ (outer.parts[1]);
-    const ast   = Expression.of(
-      Construction.of('array',
-        [outer.parts[0], Construction.of('array', inner.parts)], outer.span),
-      [], parse.span);
+    const ast   = Construction.of('array',
+      [outer.parts[0], Construction.of('array', inner.parts)], outer.span);
     const caught = thrownBy(() =>
       withSpanText(text, FlanRuntime.prepareExpression(ast))
         .evaluate(envOf({ b: '[void * 2147483648]' })));
@@ -837,7 +837,7 @@ describe('method arguments', () => {
     expect(() => run('[1]."op []"([(q)])'))
       .toThrow('`q`: Unbound variable: `q`.');
     expect(() => run('[1]."op []"([(k)])', { k: '1' }))
-      .toThrow('`."op []"([(k)])`: Index must be an `int`; got a value of type `array`.');
+      .toThrow('`[1]."op []"([(k)])`: Index must be an `int`; got a value of type `array`.');
   });
 });
 

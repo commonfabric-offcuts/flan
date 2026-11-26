@@ -1,8 +1,12 @@
 import { PreparedExpression } from '#x/PreparedExpression';
 import { PreparedProgram } from '#x/PreparedProgram';
 
-/** @typedef {import('@this/flan-ast').Expression} Expression */
+/** @typedef {import('@this/flan-ast').Call} Call */
+/** @typedef {import('@this/flan-ast').Construction} Construction */
+/** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Program} Program */
+/** @typedef {import('@this/flan-ast').VarRef} VarRef */
+/** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
 /**
  * The entry point of the language runtime: it makes a parsed program or
@@ -20,8 +24,9 @@ export class FlanRuntime {
   /**
    * Prepares a parsed expression for evaluation.
    *
-   * @param {Expression} expression The expression, as
-   *   `FlanParser.parseExpression()` gives it.
+   * @param {Literal|VarRef|Construction|Call|VoidWrangler} expression The
+   *   expression, an expression node, as `FlanParser.parseExpression()`
+   *   gives it.
    * @returns {PreparedExpression} The expression, ready to evaluate.
    */
   static prepareExpression(expression) {

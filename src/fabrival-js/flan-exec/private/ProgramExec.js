@@ -3,7 +3,7 @@ import { FabrivalRuntimeError } from '@this/error';
 import { VarDefExec } from '#p/VarDefExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**

@@ -3,7 +3,7 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Expression, FreeVariables, Program, VarDef
+  FlanAst, FreeVariables, Program, VarDef
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -33,8 +33,9 @@ const prepareProgram = (text) => withSpanText(text,
  * @returns {*} The value.
  */
 const evaluateDeclaration = (declaration, env) =>
-  new VarDefExec(declaration,
-    Translator.translateExpression(declaration.expression)).evaluate(env);
+  new VarDefExec(declaration.name,
+    Translator.translateExpression(declaration.expression),
+    declaration.span).evaluate(env);
 
 /**
  * Makes an environment which binds `x` to `7`, over a new vat's standard
@@ -82,9 +83,9 @@ describe('Program', () => {
 
     expect(statements).toHaveLength(4);
     expect(statements[0]).toBeInstanceOf(VarDef);
-    expect(statements[1]).toBeInstanceOf(Expression);
+    expect(FlanAst.isExpression(statements[1])).toBe(true);
     expect(statements[2]).toBeInstanceOf(VarDef);
-    expect(statements[3]).toBeInstanceOf(Expression);
+    expect(FlanAst.isExpression(statements[3])).toBe(true);
 
     const first = /** @type {VarDef} */ (statements[0]);
 
@@ -93,7 +94,7 @@ describe('Program', () => {
     expect(FlanParser.parseProgram('a', 'p').span)
       .toStrictEqual({ path: 'p', start: 0, length: 1 });
     expect(first.expression.span).toStrictEqual({ start: 10, length: 6 });
-    expect(first.expression.accessCount).toBe(1);
+    expect(first.expression.kind).toBe('call');
   });
 
   test('yields each expression\'s result, and nothing for a declaration', () => {
@@ -174,7 +175,7 @@ describe('Program', () => {
         + 'produces no value as the value of a `const`.');
     expect(() => run('const a = iota().name')).toThrow(FabrivalRuntimeError);
     expect(() => run('1; const a = [1][5]; 2')).toThrow(
-      '`[5]`: Index 5 out of range (length 1).');
+      '`[1][5]`: Index 5 out of range (length 1).');
   });
 
   test('stops at the statement which fails', () => {

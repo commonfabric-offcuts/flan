@@ -192,7 +192,7 @@ false
 $ fvi --no-read 'const #ident("op :>=:") = iota; 1 :>=: 2'
 --
 stderr:
-program:1:35: Function `iota` takes 0 arguments; got 2.
+program:1:33: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 
@@ -218,14 +218,14 @@ exit 1
 $ fvi --no-read '1 :>=: [1][5]'
 --
 stderr:
-program:1:11: Index 5 out of range (length 1).
+program:1:8: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read '[1][5] :>: 1'
 --
 stderr:
-program:1:4: Index 5 out of range (length 1).
+program:1:1: Index 5 out of range (length 1).
 --
 exit 1
 

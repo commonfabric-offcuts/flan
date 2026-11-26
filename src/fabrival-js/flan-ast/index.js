@@ -1,10 +1,9 @@
-export { Access } from '#x/Access';
+export { Call } from '#x/Call';
 export { Construction } from '#x/Construction';
-export { Expression } from '#x/Expression';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
+export { Holes } from '#x/Holes';
 export { Literal } from '#x/Literal';
-export { Part } from '#x/Part';
 export { Program } from '#x/Program';
 export { Spread } from '#x/Spread';
 export { VarDef } from '#x/VarDef';

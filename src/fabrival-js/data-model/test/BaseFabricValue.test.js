@@ -638,7 +638,7 @@ describe('methods', () => {
     expect(prepare('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
     expect(() => prepare('value.hash').evaluate(env(value)))
-      .toThrow('`.hash`: Cannot get `.hash` of a value of type `int`.');
+      .toThrow('`value.hash`: Cannot get `.hash` of a value of type `int`.');
   });
 
   test('`_model_hash()` checks its argument, then hashes', () => {

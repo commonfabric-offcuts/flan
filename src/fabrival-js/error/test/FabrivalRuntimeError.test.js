@@ -84,6 +84,7 @@ describe('FabrivalRuntimeError', () => {
 
     expect(caught).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
-    expect(caught.message).toBe('p@5: Cannot index a value of type `int`.');
+    // The call's span is all its text, from `value`.
+    expect(caught.message).toBe('p@0: Cannot index a value of type `int`.');
   });
 });

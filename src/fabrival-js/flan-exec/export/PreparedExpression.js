@@ -1,5 +1,7 @@
 import { FabrivalArgumentError } from '@this/error';
+import { FlanAst } from '@this/flan-ast';
 
+import { Evaluation } from '#p/Evaluation';
 import { Translator } from '#p/Translator';
 import { Environment } from '#x/Environment';
 
@@ -7,16 +9,19 @@ import { Environment } from '#x/Environment';
 /**
  * @typedef {import('@this/error').FabrivalRuntimeError} FabrivalRuntimeError
  */
-/** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
-/** @typedef {import('@this/flan-ast').Expression} Expression */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('@this/flan-ast').Call} Call */
+/** @typedef {import('@this/flan-ast').Construction} Construction */
+/** @typedef {import('@this/flan-ast').Literal} Literal */
+/** @typedef {import('@this/flan-ast').VarRef} VarRef */
+/** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
 /**
  * A parsed expression made ready for evaluation, in any number of
- * environments: what `FlanRuntime.prepareExpression()` returns. Evaluating
- * it, per the manual's Flan page, evaluates the expression's `primary` and
- * applies what follows it, each a call of a method of the value before it;
- * an expression may produce no value, which {@link #evaluateElseNull}
- * accepts and {@link #evaluate} does not.
+ * environments: what `FlanRuntime.prepareExpression()` returns. Evaluating it
+ * does what the manual's Flan page says of the expression; an expression may
+ * produce no value, which {@link #evaluateElseNull} accepts and
+ * {@link #evaluate} does not.
  */
 export class PreparedExpression {
   /** @type {ExpressionExec} The expression, translated. */
@@ -26,11 +31,13 @@ export class PreparedExpression {
    * Constructs an instance. Use `FlanRuntime.prepareExpression()` rather than
    * calling this directly.
    *
-   * @param {Expression} expression The expression.
+   * @param {Literal|VarRef|Construction|Call|VoidWrangler} expression The
+   *   expression, an expression node.
    */
   constructor(expression) {
-    if (expression?.kind !== 'expression') {
-      throw FabrivalArgumentError.mustBe('expression', 'Expression');
+    if (!FlanAst.isExpression(expression)) {
+      throw FabrivalArgumentError.mustBe(
+        'expression', 'Literal|VarRef|Construction|Call|VoidWrangler');
     }
 
     this.#exec = Translator.translateExpression(expression);
@@ -48,12 +55,12 @@ export class PreparedExpression {
    * @param {Environment} env The environment, which must bind every name
    *   which `FreeVariables.of()` gives for the expression.
    * @returns {BaseFabricValue} The result.
-   * @throws {FabrivalRuntimeError} Thrown if a variable is unbound, anything
-   *   which follows the `primary` cannot be applied, or the expression
+   * @throws {FabrivalRuntimeError} Thrown if the expression fails or
    *   produces no value.
    */
   evaluate(env) {
-    return this.#exec.evaluate(PreparedExpression.#checkEnv(env));
+    return Evaluation.valueOf(
+      this.#exec, PreparedExpression.#checkEnv(env), 'a result');
   }
 
   /**
@@ -64,8 +71,7 @@ export class PreparedExpression {
    *   which `FreeVariables.of()` gives for the expression.
    * @returns {?BaseFabricValue} The result, or `null` if the expression
    *   produces no value.
-   * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or
-   *   anything which follows the `primary` cannot be applied.
+   * @throws {FabrivalRuntimeError} Thrown if the expression fails.
    */
   evaluateElseNull(env) {
     return this.#exec.evaluateElseNull(PreparedExpression.#checkEnv(env));

@@ -11,105 +11,105 @@ value.fval:
 $ fvi --no-read '{ (1): 1 }'
 --
 stderr:
-program:1:3: Record key must be a value of type `symbol` or `string`; got `int`.
+program:1:4: Record key must be a value of type `symbol` or `string`; got `int`.
 --
 exit 1
 
 $ fvi --no-read '{ ([]): 1 }'
 --
 stderr:
-program:1:3: Record key must be a value of type `symbol` or `string`; got `array`.
+program:1:4: Record key must be a value of type `symbol` or `string`; got `array`.
 --
 exit 1
 
 $ fvi --no-read '#("Abc@1")(1)'
 --
 stderr:
-program:1:2: Instance tag must be a value of type `symbol`; got `string`.
+program:1:3: Instance tag must be a value of type `symbol`; got `string`.
 --
 exit 1
 
 $ fvi --no-read '#(1)(1)'
 --
 stderr:
-program:1:2: Instance tag must be a value of type `symbol`; got `int`.
+program:1:3: Instance tag must be a value of type `symbol`; got `int`.
 --
 exit 1
 
 $ fvi --no-read '[void * ("2")]'
 --
 stderr:
-program:1:9: Hole count must be a value of type `int`; got `string`.
+program:1:10: Hole count must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi --no-read '[void * (2.0)]'
 --
 stderr:
-program:1:9: Hole count must be a value of type `int`; got `float`.
+program:1:10: Hole count must be a value of type `int`; got `float`.
 --
 exit 1
 
 $ fvi --no-read '[void * (0)]'
 --
 stderr:
-program:1:9: Hole count must be a positive integer.
+program:1:10: Hole count must be a positive integer.
 --
 exit 1
 
 $ fvi --no-read '[void * (-3)]'
 --
 stderr:
-program:1:9: Hole count must be a positive integer.
+program:1:10: Hole count must be a positive integer.
 --
 exit 1
 
 $ fvi '[(it[5])]' < value.fval
 --
 stderr:
-stdin: program:1:5: Index 5 out of range (length 1).
+stdin: program:1:3: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '{ a: (it.x) }' < value.fval
 --
 stderr:
-stdin: program:1:9: Cannot get `.x` of a value of type `array`.
+stdin: program:1:7: Cannot get `.x` of a value of type `array`.
 --
 exit 1
 
 $ fvi '#T@1(it["a"])' < value.fval
 --
 stderr:
-stdin: program:1:8: Index must be an `int`; got a value of type `string`.
+stdin: program:1:6: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
 $ fvi '[[(it[5])]]' < value.fval
 --
 stderr:
-stdin: program:1:6: Index 5 out of range (length 1).
+stdin: program:1:4: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '[([(it[5])][0])]' < value.fval
 --
 stderr:
-stdin: program:1:7: Index 5 out of range (length 1).
+stdin: program:1:5: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '[(it[5])].length' < value.fval
 --
 stderr:
-stdin: program:1:5: Index 5 out of range (length 1).
+stdin: program:1:3: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '[1].hash([(it[5])])' < value.fval
 --
 stderr:
-stdin: program:1:14: Index 5 out of range (length 1).
+stdin: program:1:12: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -119,7 +119,7 @@ exit 1
 $ fvi '[(it[7]), (it[5])]' < value.fval
 --
 stderr:
-stdin: program:1:5: Index 7 out of range (length 1).
+stdin: program:1:3: Index 7 out of range (length 1).
 --
 exit 1
 

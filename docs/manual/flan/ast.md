@@ -12,6 +12,14 @@ data, and it is the same data whichever implementation parsed the text. Each
 implementation evaluates a program by turning its AST into whatever form of
 its own suits evaluation.
 
+An AST is the program's **desugared** form: a minimal set of node types which
+says what the program means, not how it was written. Every form which applies
+to a value (a getter call, a method call, a bracket form, a call, a prefix or
+comparison operator) is the one `Call` node it is defined as, and parentheses
+leave no node at all. Two texts which mean the same, such as `a.x` and
+`a."get x"()`, parse to the same nodes; what tells them apart is only where
+they are, in their [spans](#spans).
+
 Being values, nodes are equal by the data model's rules, can be written in
 any format that carries their tags, and read back as the same values.
 
@@ -52,21 +60,23 @@ an AST held as a literal's value is data, not part of the tree around it, and
 its spans are its own.
 
 The text a span covers is the node's own, from its first token through its
-last, with no whitespace before or after it. For a [part](#part) written in
-parentheses, it starts at the `(`; for a [spread](#spread), at the `...`; and
-for a [declaration](#vardef), at the word `const`. Inside a construction, a
-literal, a nested construction, an instance's tag and payload, and a `void`
-entry each cover their own text likewise. The nodes an operator parses to
-(see [below](#from-text-to-nodes)) have spans in the operator's text: for a
-comparison operator's access, the operator and its right operand, and for the
-variable naming its function, the operator; for a prefix operator's access
-and the expression it is in, the operator and its operand.
+last, with no whitespace before or after it. A `Call` covers all of its text:
+its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
+operator, the operator and its operands (all of `a == b`, and all of `!a`).
+The `VarRef` naming an operator's function covers the operator. An expression
+in parentheses is its inner expression's node, whose span is the inner text,
+without the parentheses; a `Call` applied to it starts at its `(`. A
+[spread](#spread) starts at its `...`, a run of [holes](#holes) at its
+`void`, and a [declaration](#vardef) at the word `const`. Inside a
+construction, a literal, a nested construction, an instance's tag and
+payload, and a `void` entry each cover their own text likewise.
 
 A span is optional, and so is each of its fields. Parsing gives every node a
-span with `start` and `length`, and gives the root the source's path, if it
-has one. Two ASTs that differ only in their spans, or only in where their
-paths are written, are different values; to compare the trees alone, compare
-them with every span taken out.
+span with `start` and `length` (but for a run of holes whose count is written
+as a number, and that count's `Literal`), and gives the root the source's
+path, if it has one. Two ASTs that differ only in their spans, or only in
+where their paths are written, are different values; to compare the trees
+alone, compare them with every span taken out.
 
 No node holds its source text. A span stands in for it: a
 [runtime error](./errors.md#runtime-errors) carries the span of the
@@ -77,15 +87,16 @@ it inherits, and whoever has the source finds the text there.
 
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
-the types named. The few fields that hold something other than a node or a
-plain `string` or `symbol` are noted where they occur.
+the types named. An **expression** is a `Literal`, a `VarRef`, a
+`Construction`, a `Call`, or a `VoidWrangler`: a node which evaluates to a
+value (or, for some, to no value).
 
 ### Program
 
 `core.flan.ast.Program@1`: a [statement list](./README.md#statement-lists).
 
-* `statements`: an `array` of `Expression` and `VarDef` nodes, in order,
-  at least one; no two `VarDef`s of one name.
+* `statements`: an `array` of expressions and `VarDef` nodes, in order, at
+  least one; no two `VarDef`s of one name.
 
 ### VarDef
 
@@ -93,37 +104,39 @@ plain `string` or `symbol` are noted where they occur.
 [`const` declaration](./README.md#const-declarations).
 
 * `name`: a `symbol`, the name declared, which may be any string.
-* `expression`: an `Expression`, the expression whose value the name is bound
-  to.
+* `expression`: an expression, whose value the name is bound to.
 
-### Expression
+### Call
 
-`core.flan.ast.Expression@1`: an [expression](./README.md#expressions) with no
-binary operator of its own, or the operand of a prefix operator.
+`core.flan.ast.Call@1`: a call of a method of a value.
 
-* `primary`: what the expression starts with: a `VarRef`, a `Literal`, a
-  `Construction`, an `Expression` (one in parentheses, or a prefix operator
-  and its operand), or a `VoidWrangler`.
-* `accesses`: an `array` of `Access` nodes, in order: what is applied to the
-  value of `primary`, one after another. It is empty if `primary` is a
-  `VoidWrangler`.
-
-### Access
-
-`core.flan.ast.Access@1`: a
-[getter call, method call, bracket form, or call](./README.md#getter-calls-method-calls-bracket-forms-and-calls).
-
-* `form`: a `symbol`: `@getter`, `@method`, `@bracket`, or `@call`.
-* `name`: a `symbol`, the name of the getter or the method. Present for
-  `@getter` and `@method` only.
-* `args`: an `array` of arguments, each a `Literal`, a `Construction`, a
-  `Part`, or a `Spread`. Present for `@method`, `@bracket`, and `@call` only.
-  For `@bracket`, it has exactly one element, the key, which is not a
+* `target`: an expression, whose value's method is called.
+* `name`: a `symbol`, the method's name.
+* `args`: an `array` of the arguments, in order, each an expression or a
   `Spread`.
+
+Each [form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
+which applies to a value is a `Call`, with the name it is defined as calling:
+
+| Form            | `name`             | `args`              |
+|:----------------|:-------------------|:--------------------|
+| `t.x`           | `@"get x"`         | none                |
+| `t[k]`          | `@"op []"`         | `k`                 |
+| `t(a, b)`       | `@"op ()"`         | `a`, `b`            |
+| `t.m(a, b)`     | `@m`               | `a`, `b`            |
+| `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
+| `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
+
+A [comparison operator](./README.md#comparison-operators), `a == b` for
+instance, is the call of the function it names: a `Call` whose `target` is the
+`VarRef` naming the function (`op ==`), whose `name` is `@"op ()"`, and whose
+`args` are the two operands. A chain of forms nests: in `t.a[1]`, the `Call`
+of `@"op []"` has as its `target` the `Call` of `@"get a"`.
 
 ### VarRef
 
-`core.flan.ast.VarRef@1`: a variable reference.
+`core.flan.ast.VarRef@1`: a variable reference, written as a name or as
+`#ident("<name>")`.
 
 * `name`: a `symbol`, the name referred to, which may be any string.
 
@@ -136,52 +149,50 @@ binary operator of its own, or the operand of a prefix operator.
   these.
 
 Every value that stands in an AST as itself is in a `Literal`. So anywhere
-else, an `int`, `symbol`, `string`, or `array` in a field is never a value
-of the program, but plain data: one of the field values described for the
-node's type, such as a `Construction`'s runs of holes and literal record
-keys.
+else, a `symbol` or an `array` in a field is never a value of the program, but
+plain data: one of the field values described for the node's type, such as a
+`Construction`'s record entries and literal record keys.
 
 ### Construction
 
 `core.flan.ast.Construction@1`: a compound literal (an `array`, a `record`, or
-an `instance`) with an expression, a spread, or a `void` entry inside it, at
-any depth, which makes a new value each time it is evaluated.
+an `instance`) with an expression, a spread, a `void` entry, or a run of holes
+counted by an expression inside it, at any depth, which makes a new value each
+time it is evaluated.
 
 * `type`: a `symbol`: `@array`, `@record`, or `@instance`.
 * `parts`: an `array` of what the literal holds, in order:
-  * For `@array`, the elements: each a `Literal`, a `Construction`, a `Part`
-    (at position `@element`, or `@holeCount` for a `void * (<expression>)`),
-    or a `Spread` (at position `@array`); or an `int`, at least `1`, for a run
-    of that many holes.
-  * For `@record`, the entries: each a `Spread` (at position `@record`), or an
-    `array` of two elements, the key and the value. The key is a `symbol`
-    (a literal key, which is the symbol of its name), or a `Part` (at
-    position `@recordKey`); the value is a `Literal`, a
-    `Construction`, a `Part` (at position `@recordValue`), or a `VoidEntry`.
-  * For `@instance`, exactly two elements, the tag and the payload. The tag is
-    a `Literal` whose value is a `symbol`, or a `Part` (at position
-    `@instanceTag`); the payload is a `Literal`, a `Construction`, or a `Part`
-    (at position `@instancePayload`).
+  * For `@array`, the elements: each an expression, a `Spread`, or a
+    `Holes`.
+  * For `@record`, the entries: each a `Spread`, or an `array` of two
+    elements, the key and the value. The key is a `symbol` (a literal key,
+    which is the symbol of its name) or an expression; the value is an
+    expression or a `VoidEntry`.
+  * For `@instance`, exactly two elements, the tag and the payload, each an
+    expression.
 
-### Part
+Where a part stands says what its value must be: a computed record key's a
+`symbol` or a `string`, and an instance tag's a `symbol`.
 
-`core.flan.ast.Part@1`: an expression at a position of a construction, or an
-argument which is not a literal by itself.
+### Holes
 
-* `position`: a `symbol`, where the part is: `@element`, `@holeCount`,
-  `@recordKey`, `@recordValue`, `@instanceTag`, or `@instancePayload` in a
-  construction; `@methodArgument`, `@callArgument`, or `@bracketKey` as an
-  argument.
-* `expression`: an `Expression`.
+`core.flan.ast.Holes@1`: a run of holes in an array construction, `void` (one
+hole) or `void * <count>`.
+
+* `count`: an expression, whose value is the number of holes, a positive
+  `int`: a `Literal` for a count written as a number (and for `void` by
+  itself, `1`).
 
 ### Spread
 
 `core.flan.ast.Spread@1`: a [spread](./README.md#expressions), `...` and an
 expression.
 
-* `position`: a `symbol`: `@array` or `@record` in a construction of that
-  type, or `@argument` among a method call's or a call's arguments.
-* `expression`: an `Expression`.
+* `expression`: an expression.
+
+What a spread stands for is where it is: the elements of an `array` in an
+array construction, the properties of a `record` in a record construction, or
+the elements of an `array` (with no holes) among a `Call`'s arguments.
 
 ### VoidWrangler
 
@@ -189,7 +200,7 @@ expression.
 [`void` wrangler](./README.md#the-void-wrangler), two or more expressions
 with `??` between each and the next.
 
-* `operands`: an `array` of `Expression` nodes, in order, at least two.
+* `operands`: an `array` of expressions, in order, at least two.
 
 ### VoidEntry
 
@@ -200,78 +211,62 @@ with `??` between each and the next.
 
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
-* A statement list is a `Program`, each statement in it an `Expression` or a
-  `VarDef`. An expression parsed by itself, not as a statement, is an
-  `Expression`.
-* An expression is an `Expression`. With a binary operator in it, its
-  `primary` is what the operators make (below), and its `accesses` are empty
-  for a `??`.
-* A variable reference, written as a name or as `#ident("<name>")`, is a
-  `VarRef`.
-* A literal with no expression, spread, or `void` entry anywhere in it is a
-  `Literal` holding its value, even if it is a compound literal. One with any
-  of them is a `Construction`.
-* An expression in parentheses, with nothing applied to it, is that
-  expression's own `Expression`.
-* Each getter call, method call, bracket form, and call is an `Access`. An
-  argument which is a literal by itself, with nothing applied to it, is its
-  `Literal` or `Construction`; any other argument is a `Part` at the
-  argument's position, or, written with `...`, a `Spread` at `@argument`.
-* `a ?? b ?? c` is a `VoidWrangler` of the operands' `Expression`s, as the
-  `primary` of an `Expression` with no accesses.
-* A [comparison operator](./README.md#comparison-operators), `a == b` for
-  instance, is the `VarRef` naming its function (`op ==`), as the
-  `primary`, and one `Access` of form `@call`, whose two arguments are the
-  operands, each as an argument written by itself would be (at position
-  `@callArgument`).
-* A [prefix operator](./README.md#prefix-operators) and its operand, `!a` for
-  instance, is an `Expression` whose `primary` is the operand (its `primary`,
-  if nothing is applied to it, or else its `Expression`) and whose one
-  `Access` is the method call of form `@method`, named `op !`, with no
-  arguments.
+* A statement list is a `Program`, each statement in it an expression or a
+  `VarDef`. An expression parsed by itself, not as a statement, is that
+  expression's node.
+* A variable reference is a `VarRef`.
+* A literal with no expression, spread, `void` entry, or run of holes counted
+  by an expression anywhere in it is a `Literal` holding its value, even if it
+  is a compound literal. One with any of them is a `Construction`.
+* An expression in parentheses is that expression's node: parentheses are
+  syntax only.
+* Each getter call, method call, bracket form, and call, and each prefix and
+  comparison operator, is a `Call`, as [above](#call). An argument written
+  with `...` is a `Spread`.
+* `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
 ## Example
 
-The program `const n = it.length; [n, (n)]` parses to this AST (written in
-FVAL1, with the spans left out):
+The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
+(written in FVAL1, with the spans left out):
 
 ```
 #core.flan.ast.Program@1 {
   statements: [
     #core.flan.ast.VarDef@1 {
-      expression: #core.flan.ast.Expression@1 {
-        accesses: [
-          #core.flan.ast.Access@1 { form: @getter, name: @length }
-        ],
-        primary: #core.flan.ast.VarRef@1 { name: @it }
+      expression: #core.flan.ast.Call@1 {
+        args: [],
+        name: @"get length",
+        target: #core.flan.ast.VarRef@1 {
+          name: @it
+        }
       },
       name: @n
     },
-    #core.flan.ast.Expression@1 {
-      accesses: [],
-      primary: #core.flan.ast.Construction@1 {
-        parts: [
-          #core.flan.ast.Part@1 {
-            expression: #core.flan.ast.Expression@1 {
-              accesses: [],
-              primary: #core.flan.ast.VarRef@1 { name: @n }
-            },
-            position: @element
-          },
-          #core.flan.ast.Part@1 {
-            expression: #core.flan.ast.Expression@1 {
-              accesses: [],
-              primary: #core.flan.ast.VarRef@1 { name: @n }
-            },
-            position: @element
+    #core.flan.ast.Construction@1 {
+      parts: [
+        #core.flan.ast.VarRef@1 {
+          name: @n
+        },
+        #core.flan.ast.Holes@1 {
+          count: #core.flan.ast.VarRef@1 {
+            name: @n
           }
-        ],
-        type: @array
-      }
+        },
+        #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              value: 1
+            }
+          ],
+          name: @f,
+          target: #core.flan.ast.VarRef@1 {
+            name: @n
+          }
+        }
+      ],
+      type: @array
     }
   ]
 }
 ```
-
-The element `n`, written without parentheses, is a part as much as `(n)` is:
-only a literal value stands in a construction as itself.

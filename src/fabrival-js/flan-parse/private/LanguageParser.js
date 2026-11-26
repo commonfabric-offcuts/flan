@@ -1,8 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Access, Construction, Expression, Literal, Part, Spread, VarDef, VarRef,
-  VoidWrangler
+  Call, Construction, Literal, Spread, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -13,11 +12,17 @@ import { NodeBox } from '#p/NodeBox';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {{ primary: VarRef|Literal|Construction|Expression|VoidWrangler,
- * accesses: Array<Access>, start: ?number, end: number }} ParsedExpression
- * What {@link LanguageParser#parseExpression} parses: what `Expression`'s
- * constructor takes, and the positions (as the stream counts them) where the
- * expression's text starts (`null` if not known) and ends.
+ * @typedef {Literal|VarRef|Construction|Call|VoidWrangler} FlanExpression
+ * An expression node.
+ */
+
+/**
+ * @typedef {{ node: FlanExpression, bare: boolean, start: ?number,
+ * end: number }} ParsedExpression
+ * What {@link LanguageParser#parseExpression} parses: the expression's node;
+ * whether it is its `primary` as read, with nothing applied to it; and the
+ * positions (as the stream counts them) where the expression's text starts
+ * (`null` if not known) and ends.
  */
 
 /**
@@ -37,10 +42,11 @@ export class LanguageParser extends LanguageValueParser {
   #declared = new Set();
 
   /**
-   * @type {WeakMap<Expression, string>} The prefix operators' forms this
-   * parser has made (see {@link #parsePrefixRest}), each with its operator
-   * as written, so that {@link #parseOperatorChain} can tell one which
-   * stands, with no parentheses of its own, as an operand.
+   * @type {WeakMap<Call, string>} The prefix operators' forms this parser
+   * has made (see {@link #parsePrefixRest}) and not since put in
+   * parentheses, each with its operator as written, so that
+   * {@link #parseOperatorChain} can tell one which stands, with no
+   * parentheses of its own, as an operand.
    */
   #prefixForms = new WeakMap();
 
@@ -55,7 +61,7 @@ export class LanguageParser extends LanguageValueParser {
    * begins with that word, and otherwise an expression, through the `;`,
    * line break, or end of text that ends it, which is left unconsumed.
    *
-   * @returns {Expression|VarDef} The statement.
+   * @returns {FlanExpression|VarDef} The statement.
    */
   parseStatement() {
     this._prot_endAtLineBreaks();
@@ -107,16 +113,13 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [commaEnds] Whether a `,` ends the expression too, as
    *   it does among the entries of a compound literal and among a method
    *   call's or a call's arguments.
-   * @param {?(VarRef|Literal|Construction|Expression)}
-   *   [givenPrimary] The `primary` of the expression (of its first
-   *   operand), if it has been read already, in which case what follows it
-   *   is read from the next token.
+   * @param {?FlanExpression} [givenPrimary] The `primary` of the
+   *   expression (of its first operand), if it has been read already, in
+   *   which case what follows it is read from the next token.
    * @param {?number} [givenStart] The position of the given `primary`'s
    *   first token, if there is one.
-   * @returns {ParsedExpression} What `Expression`'s constructor takes (the
-   *   `primary` and what follows it, or a `void` wrangler and nothing), and
-   *   where the expression's text starts and ends; see
-   *   {@link #expressionOf}.
+   * @returns {ParsedExpression} The expression's node, and where its text
+   *   starts and ends; see {@link #expressionOf}.
    */
   parseExpression(inList, closer = null, commaEnds = false,
       givenPrimary = null, givenStart = null) {
@@ -128,16 +131,13 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Makes the expression for what {@link #parseExpression} returned, with
-   * its span.
+   * Gets the expression node for what {@link #parseExpression} returned.
    *
    * @param {ParsedExpression} parsed What was parsed.
-   * @returns {Expression} The expression.
+   * @returns {FlanExpression} The expression's node.
    */
   expressionOf(parsed) {
-    const { primary, accesses, start, end } = parsed;
-
-    return Expression.of(primary, accesses, this.#spanOf(start, end));
+    return parsed.node;
   }
 
   /**
@@ -165,13 +165,20 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the expression inside parentheses, after the `(`, up to the
-   * `)`, which is left unconsumed.
+   * `)`, which is left unconsumed. The parentheses are syntax only: the
+   * result is the inner expression's node, whose span is its own text. A
+   * prefix operator's form inside them is no longer one standing bare (see
+   * {@link #parseOperatorChain}).
    *
    * @override
-   * @returns {Expression} The expression.
+   * @returns {FlanExpression} The expression.
    */
   _impl_parseExpression() {
-    return this.expressionOf(this.parseExpression(false, ')'));
+    const node = this.expressionOf(this.parseExpression(false, ')'));
+
+    this.#prefixForms.delete(/** @type {*} */ (node));
+
+    return node;
   }
 
   /**
@@ -180,10 +187,10 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @override
    * @param {string} closer The closing bracket of the literal: `]` or `}`.
-   * @param {?(Literal|Construction|Expression)} [givenPrimary] The
-   *   `primary`, if it has been read already.
+   * @param {?FlanExpression} [givenPrimary] The `primary`, if it has been
+   *   read already.
    * @param {?number} [givenStart] The position of its first token, if so.
-   * @returns {Expression} The expression.
+   * @returns {FlanExpression} The expression.
    */
   _impl_parseEntryExpression(closer, givenPrimary = null, givenStart = null) {
     return this.expressionOf(
@@ -196,7 +203,6 @@ export class LanguageParser extends LanguageValueParser {
    * through what ends the statement, which is left unconsumed. The name is
    * an identifier which is not a reserved word, or any name at all written
    * as `#ident("<name>")`, and one which the list has not declared already.
-   * We keep the expression's source text for errors.
    *
    * @param {Token} keyword The `const`.
    * @returns {VarDef} The declaration.
@@ -255,30 +261,33 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @param {?(VarRef|Literal|Construction|Expression)}
-   *   givenPrimary The `primary`, if it has been read already.
+   * @param {?FlanExpression} givenPrimary The `primary`, if it has been
+   *   read already.
    * @param {?number} givenStart The position of the given `primary`'s first
    *   token, if there is one.
-   * @returns {ParsedExpression & { operator: ?string }} The `primary`, what
-   *   follows it, where its text starts and ends, and the binary operator
-   *   the operand ended at, or `null` if it ended with the expression.
+   * @returns {ParsedExpression & { operator: ?string }} The operand's node,
+   *   where its text starts and ends, and the binary operator the operand
+   *   ended at, or `null` if it ended with the expression.
    */
   #parseOperand(inList, closer, commaEnds, givenPrimary, givenStart) {
     if (inList) {
       this._prot_endAtLineBreaks();
     }
 
-    let primary = givenPrimary;
-    let start   = givenStart;
+    let node  = givenPrimary;
+    let start = givenStart;
 
-    if (primary === null) {
+    if (node === null) {
       const token = this._prot_next();
 
-      start   = token.position;
-      primary = this.#primaryFrom(token, closer, inList, commaEnds);
+      start = token.position;
+      node  = this.#primaryFrom(token, closer, inList, commaEnds);
     }
 
-    const accesses = [];
+    // Each form which follows is a call of a method of the value before it
+    // (see `Call`), whose text is all of the operand's so far.
+    let bare = true;
+
     for (;;) {
       if (inList) {
         this._prot_endAtLineBreaks();
@@ -290,12 +299,13 @@ export class LanguageParser extends LanguageValueParser {
           || ((closer !== null) && next.isPunctuation(closer))
           || (commaEnds && next.isPunctuation(','))) {
         return {
-          primary, accesses, operator: null, start,
-          end: this._prot_stream.position
+          node, bare, operator: null, start, end: this._prot_stream.position
         };
       }
 
       const token = this._prot_next();
+      let   name;
+      let   args;
 
       if (token.kind === 'end') {
         if (closer !== null) {
@@ -303,35 +313,38 @@ export class LanguageParser extends LanguageValueParser {
             LanguageParser.#expressionEnds(closer, commaEnds));
         }
         return {
-          primary, accesses, operator: null, start,
-          end: this._prot_stream.position
+          node, bare, operator: null, start, end: this._prot_stream.position
         };
       } else if (token.isPunctuation('[')) {
-        const key = this.#parseKey();
-        accesses.push(Access.bracket(key, this.#spanOf(token.position)));
+        name = Call.BRACKET_METHOD;
+        args = [this.#parseKey()];
       } else if (token.isPunctuation('.')) {
-        const name = this.#parseName();
+        const written = this.#parseName();
+
         if (this._prot_consumePunctuation('(') !== null) {
-          const args = this.#parseArguments('methodArgument');
-          accesses.push(
-            Access.method(name, args, this.#spanOf(token.position)));
+          name = written;
+          args = this.#parseArguments();
         } else {
-          accesses.push(Access.getter(name, this.#spanOf(token.position)));
+          name = `${Call.GETTER_PREFIX}${written}`;
+          args = [];
         }
       } else if (token.isPunctuation('(')) {
-        const args = this.#parseArguments('callArgument');
-        accesses.push(Access.call(args, this.#spanOf(token.position)));
+        name = Call.CALL_METHOD;
+        args = this.#parseArguments();
       } else if (LanguageParser.#isBinaryOperator(token)) {
         this._prot_stream.resetToken();
 
         return {
-          primary, accesses, operator: token.text, start,
+          node, bare, operator: token.text, start,
           end: this._prot_stream.position
         };
       } else {
         throw LanguageParser.#afterOperandError(
           token, inList, closer, commaEnds);
       }
+
+      node = Call.of(node, name, args, this.#spanOf(start));
+      bare = false;
     }
   }
 
@@ -360,9 +373,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {ParsedExpression} What the operators make: a `void` wrangler
-   *   and nothing following it, or the comparison's function and the call
-   *   of it; and where the text of all of it starts and ends.
+   * @returns {ParsedExpression} What the operators make, a `void` wrangler
+   *   or the call of the comparison's function, and where the text of all
+   *   of it starts and ends.
    */
   #parseOperatorChain(first, inList, closer, commaEnds) {
     const operator = /** @type {string} */ (first.operator);
@@ -376,8 +389,8 @@ export class LanguageParser extends LanguageValueParser {
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token    = this._prot_next();
-      const prefixOp = (operand.accesses.length === 0)
-        ? this.#prefixForms.get(/** @type {*} */ (operand.primary))
+      const prefixOp = operand.bare
+        ? this.#prefixForms.get(/** @type {*} */ (operand.node))
         : undefined;
 
       if (operand.operator !== operator) {
@@ -399,8 +412,8 @@ export class LanguageParser extends LanguageValueParser {
     const { start } = first;
 
     return {
-      primary:  VoidWrangler.of(operands, this.#spanOf(start, end)),
-      accesses: [],
+      node: VoidWrangler.of(operands, this.#spanOf(start, end)),
+      bare: false,
       start,
       end
     };
@@ -416,20 +429,16 @@ export class LanguageParser extends LanguageValueParser {
    * operators do not chain, so another operator after the second operand is
    * a syntax error, whichever cluster it is of.
    *
-   * The call's source text, for errors, is the operator and the second
-   * operand, which is what follows the first operand as an argument list
-   * follows a function. We have the text of the second operand and not of
-   * the first (which was read before there was an operator to say it was
-   * one), so an error from the first is reported as within the call and no
-   * more closely.
+   * The call's span covers both operands and the operator, and the
+   * variable's covers the operator.
    *
    * @param {ParsedExpression & { operator: ?string }} first The first
    *   operand, as {@link #parseOperand} returned it, with its operator.
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {ParsedExpression} The reference to the function, the call,
-   *   and where the text of both operands and the operator starts and ends.
+   * @returns {ParsedExpression} The call of the function, and where the
+   *   text of both operands and the operator starts and ends.
    */
   #parseComparison(first, inList, closer, commaEnds) {
     const operator = /** @type {string} */ (first.operator);
@@ -452,18 +461,19 @@ export class LanguageParser extends LanguageValueParser {
 
     const functionName =
       /** @type {string} */ (LanguageParser.#functionOf(operator));
-    const args         = [
-      this.#operandArgument(first),
-      this.#operandArgument(second)
-    ];
     const opStart      = opToken.position;
+    const fn           = VarRef.of(functionName,
+      this.#spanOf(opStart, opStart + opToken.text.length));
+    const { start }    = first;
+    const { end }      = second;
 
     return {
-      primary:  VarRef.of(functionName,
-        this.#spanOf(opStart, opStart + opToken.text.length)),
-      accesses: [Access.call(args, this.#spanOf(opStart, second.end))],
-      start:    first.start,
-      end:      second.end
+      node: Call.of(fn, Call.CALL_METHOD,
+        [this.expressionOf(first), this.expressionOf(second)],
+        this.#spanOf(start, end)),
+      bare: false,
+      start,
+      end
     };
   }
 
@@ -516,34 +526,27 @@ export class LanguageParser extends LanguageValueParser {
    * everything which follows it, or another prefix operator's form), up to
    * what ends the expression or a binary operator, which is left
    * unconsumed. The form is defined as a call, with no arguments, of the
-   * method the operator names, on the operand: `!a` is `(a)."op !"()`,
-   * and it is exactly that which we return, a parenthesized expression,
-   * which nothing more follows in the operand the form begins. So a prefix
-   * operator applies to the operand after it with all that follows it
-   * there, and binds tighter than any binary operator.
+   * method the operator names, on the operand: `!a` is `(a)."op !"()`, and
+   * it is exactly that which we return, a `Call`, which nothing more follows
+   * in the operand the form begins. So a prefix operator applies to the
+   * operand after it with all that follows it there, and binds tighter than
+   * any binary operator.
    *
-   * The method call's source text, for errors, is the operator and its
-   * operand, as written.
+   * The call's span covers the operator and its operand.
    *
    * @param {Token} operator The operator's token, just read.
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Expression} The method call on the operand.
+   * @returns {Call} The method call on the operand.
    */
   #parsePrefixRest(operator, inList, closer, commaEnds) {
     const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
     const methodName =
       /** @type {string} */
       (LanguageParser.#PREFIX_OPERATORS.get(operator.text));
-
-    const { primary, accesses } = operand;
-    const receiver = (accesses.length === 0)
-      ? primary
-      : this.expressionOf(operand);
-    const span     = this.#spanOf(operator.position, operand.end);
-    const form     = Expression.of(receiver,
-      [Access.method(methodName, [], span)], span);
+    const form    = Call.of(this.expressionOf(operand), methodName, [],
+      this.#spanOf(operator.position, operand.end));
 
     this.#prefixForms.set(form, operator.text);
 
@@ -587,8 +590,7 @@ export class LanguageParser extends LanguageValueParser {
    *   prefix operator's operand.
    * @param {boolean} commaEnds Whether a `,` ends the expression too, for a
    *   prefix operator's operand.
-   * @returns {VarRef|Literal|Construction|Expression} The
-   *   `primary`.
+   * @returns {FlanExpression} The `primary`.
    */
   #primaryFrom(token, closer, inList, commaEnds) {
     const what = 'an expression';
@@ -654,26 +656,20 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses one argument, through what ends it: an expression, then the `,`
-   * or the closing delimiter after it, which is consumed. One which is a
-   * literal with nothing applied to it is that literal itself, a value or a
-   * construction, which is used as is (a value) or evaluated (a
-   * construction), as at a value position of a compound literal; any other
-   * is a {@link Part} at the given position. Among a method call's or a
-   * call's arguments (where a `,` ends one), an argument may also be a
-   * {@link Spread}, `...` and an expression; in a bracket form, a `...` is
-   * a syntax error of its own.
+   * or the closing delimiter after it, which is consumed. Among a method
+   * call's or a call's arguments (where a `,` ends one), an argument may also
+   * be a {@link Spread}, `...` and an expression; in a bracket form, a `...`
+   * is a syntax error of its own.
    *
-   * @param {Array<Literal|Construction|Part|Spread>} args The
-   *   arguments so far, to which this one is added.
+   * @param {Array<FlanExpression|Spread>} args The arguments so far, to
+   *   which this one is added.
    * @param {string} closer The closing delimiter of the argument list or
    *   the bracket form: `)` or `]`.
    * @param {boolean} commaEnds Whether a `,` ends the argument too.
-   * @param {string} position The position: `methodArgument`,
-   *   `callArgument`, or `bracketKey`.
    * @returns {boolean} Whether the closing delimiter ended it (rather than
    *   a `,`).
    */
-  #parseArgumentInto(args, closer, commaEnds, position) {
+  #parseArgumentInto(args, closer, commaEnds) {
     this._prot_skipWhitespace();
 
     const token = this._prot_next();
@@ -686,7 +682,7 @@ export class LanguageParser extends LanguageValueParser {
 
       const parsed = this.parseExpression(false, closer, true);
 
-      args.push(Spread.of('argument', this.expressionOf(parsed),
+      args.push(Spread.of(this.expressionOf(parsed),
         this.#spanOf(token.position)));
 
       // The expression ended at a `,` or the closing delimiter.
@@ -697,7 +693,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if ((primary.kind === 'literal') || (primary.kind === 'construction')) {
       // A literal: if what ends the argument follows it, the literal is the
-      // argument.
+      // argument, with nothing more to read.
       const next = this._prot_next();
 
       if (next.isPunctuation(closer)) {
@@ -716,15 +712,7 @@ export class LanguageParser extends LanguageValueParser {
     const parsed = this.parseExpression(
       false, closer, commaEnds, primary, token.position);
 
-    // A parenthesized expression with nothing after it is the argument's
-    // expression as it stands.
-    const expression =
-      ((parsed.accesses.length === 0)
-        && (parsed.primary.kind === 'expression'))
-        ? parsed.primary
-        : this.expressionOf(parsed);
-
-    args.push(Part.of(position, expression, this.#spanOf(token.position)));
+    args.push(this.expressionOf(parsed));
 
     // The expression ended at a `,` or the closing delimiter.
     return this._prot_next().isPunctuation(closer);
@@ -735,19 +723,16 @@ export class LanguageParser extends LanguageValueParser {
    * the `)`. Each argument is an expression or a spread (see
    * {@link #parseArgumentInto}), which a `,` or the `)` ends.
    *
-   * @param {string} position The position of each argument which is a
-   *   part: `methodArgument` or `callArgument`.
-   * @returns {Array<Literal|Construction|Part|Spread>} The
-   *   arguments.
+   * @returns {Array<FlanExpression|Spread>} The arguments.
    */
-  #parseArguments(position) {
+  #parseArguments() {
     const args = [];
 
     if (this._prot_consumePunctuation(')') !== null) {
       return args;
     }
 
-    while (!this.#parseArgumentInto(args, ')', true, position)) {
+    while (!this.#parseArgumentInto(args, ')', true)) {
       // @emptyBlock
     }
 
@@ -759,45 +744,15 @@ export class LanguageParser extends LanguageValueParser {
    * argument of the method `op []`, which the bracket form calls, read as a
    * method's argument is (see {@link #parseArgumentInto}).
    *
-   * @returns {Literal|Construction|Part} The key.
+   * @returns {FlanExpression} The key.
    */
   #parseKey() {
     const args = [];
 
-    this.#parseArgumentInto(args, ']', false, 'bracketKey');
+    this.#parseArgumentInto(args, ']', false);
 
-    return args[0];
-  }
-
-  /**
-   * Makes the argument which an operand of a comparison operator is, in the
-   * call the operator makes: as an argument written between parentheses is
-   * (see {@link #parseArgumentInto}), a literal by itself is the argument,
-   * and anything else is a part at the position `callArgument`.
-   *
-   * @param {ParsedExpression} operand The operand, as {@link #parseOperand}
-   *   returned it.
-   * @returns {Literal|Construction|Part} The argument.
-   */
-  #operandArgument(operand) {
-    const { primary, accesses, start, end } = operand;
-    const span = this.#spanOf(start, end);
-
-    if (accesses.length !== 0) {
-      return Part.of('callArgument', Expression.of(primary, accesses, span),
-        span);
-    } else if ((primary.kind === 'literal')
-        || (primary.kind === 'construction')) {
-      return primary;
-    }
-
-    // A parenthesized expression with nothing after it is the argument's
-    // expression as it stands.
-    const expression = (primary.kind === 'expression')
-      ? primary
-      : Expression.of(primary, [], span);
-
-    return Part.of('callArgument', expression, span);
+    // A bracket form's key is never a spread.
+    return /** @type {FlanExpression} */ (args[0]);
   }
 
   /**

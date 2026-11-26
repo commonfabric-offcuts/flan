@@ -1,13 +1,11 @@
 import { FabrivalRuntimeError } from '@this/error';
 
+import { Evaluation } from '#p/Evaluation';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan-ast').VarDef} VarDef */
-/** @typedef {import('#p/ExpressionExec').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
-/**
- * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
- * node's span (see the manual's page on Flan AST types).
- */
 
 /**
  * The executable form of a `VarDef`: what evaluating a `const`
@@ -21,14 +19,8 @@ export class VarDefExec {
   /** @type {string} The name, which may be any string. */
   #name;
 
-  /** @type {?FlanSpan} The node's span, or `null` if it has none. */
+  /** @type {?FlanSpan} The span to report errors with. */
   #span;
-
-  /**
-   * @type {?FlanSpan} The span of the node's expression, or `null` if it has
-   * none.
-   */
-  #expressionSpan;
 
   /** @type {ExpressionExec} The expression. */
   #expression;
@@ -36,21 +28,16 @@ export class VarDefExec {
   /**
    * Constructs an instance.
    *
-   * @param {VarDef} declaration The declaration.
+   * @param {string} name The name declared.
    * @param {ExpressionExec} expression The declaration's expression,
    *   translated.
-   * @param {?FlanSpan} [span] The span to report errors with: the node's
-   *   own by default, which translation gives in its place with any path it
-   *   inherits filled in.
-   * @param {?FlanSpan} [expressionSpan] The span of the declaration's
-   *   expression, likewise.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(declaration, expression, span = declaration.span,
-      expressionSpan = declaration.expression.span) {
-    this.#name           = declaration.name;
-    this.#span           = span;
-    this.#expressionSpan = expressionSpan;
-    this.#expression     = expression;
+  constructor(name, expression, span) {
+    this.#name       = name;
+    this.#span       = span;
+    this.#expression = expression;
     Object.freeze(this);
   }
 
@@ -76,15 +63,7 @@ export class VarDefExec {
    */
   evaluate(env) {
     try {
-      const value = this.#expression.evaluateElseNull(env);
-
-      if (value === null) {
-        throw FabrivalRuntimeError.withSpan(
-          FabrivalRuntimeError.noValueFor(VarDefExec.#VALUE_USE),
-          this.#expressionSpan);
-      }
-
-      return value;
+      return Evaluation.valueOf(this.#expression, env, VarDefExec.#VALUE_USE);
     } catch (e) {
       throw FabrivalRuntimeError.withSpan(e, this.#span);
     }

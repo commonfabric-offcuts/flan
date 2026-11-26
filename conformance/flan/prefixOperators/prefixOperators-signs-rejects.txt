@@ -446,7 +446,7 @@ exit 1
 $ fvi --no-read '(5)."op -"(1)'
 --
 stderr:
-program:1:4: Method `."op -"()` takes 0 arguments; got 1.
+program:1:1: Method `."op -"()` takes 0 arguments; got 1.
 --
 exit 1
 

@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Expression, FreeVariables, Program, VarDef
+  Call, FreeVariables, Program, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
@@ -16,15 +16,15 @@ describe('FlanParser', () => {
     test('parses one expression', () => {
       const expression = FlanParser.parseExpression('x.length');
 
-      expect(expression).toBeInstanceOf(Expression);
-      expect(expression.accessCount).toBe(1);
+      expect(expression).toBeInstanceOf(Call);
+      expect(/** @type {Call} */ (expression).name).toBe('get length');
       expect(FreeVariables.of(expression)).toStrictEqual(['x']);
     });
 
     test('reads a line break as whitespace', () => {
       const expression = FlanParser.parseExpression('x\n.length');
 
-      expect(expression.accessCount).toBe(1);
+      expect(/** @type {Call} */ (expression).name).toBe('get length');
     });
 
     test('rejects a `const` declaration', () => {
@@ -51,7 +51,7 @@ describe('FlanParser', () => {
       const whole  = FlanParser.parseExpression(text);
       const chunky = FlanParser.parseExpression(chunkySource(text));
 
-      expect(chunky.accessCount).toBe(whole.accessCount);
+      expect(chunky.equals(whole)).toBe(true);
       expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
     });
   });
@@ -63,8 +63,8 @@ describe('FlanParser', () => {
       expect(program).toBeInstanceOf(Program);
       expect(program.statements).toHaveLength(3);
       expect(program.statements[0]).toBeInstanceOf(VarDef);
-      expect(program.statements[1]).toBeInstanceOf(Expression);
-      expect(program.statements[2]).toBeInstanceOf(Expression);
+      expect(program.statements[1]).toBeInstanceOf(VarRef);
+      expect(program.statements[2]).toBeInstanceOf(VarRef);
       expect(FreeVariables.of(program)).toStrictEqual(['x']);
     });
 
@@ -72,7 +72,7 @@ describe('FlanParser', () => {
       const program = FlanParser.parseProgram('x.length');
 
       expect(program.statements).toHaveLength(1);
-      expect(program.statements[0]).toBeInstanceOf(Expression);
+      expect(program.statements[0]).toBeInstanceOf(Call);
     });
 
     test('locates an error in the given path', () => {

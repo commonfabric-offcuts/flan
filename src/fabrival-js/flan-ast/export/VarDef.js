@@ -5,7 +5,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/Expression').Expression} Expression */
+/** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
  * A `const` declaration, per the manual's Flan page: a statement which binds
@@ -26,7 +26,7 @@ export class VarDef extends FabricInstance {
   /** @type {string} The name, which may be any string. */
   #name;
 
-  /** @type {Expression} The expression whose value the name is bound to. */
+  /** @type {FlanExpression} The expression whose value the name is bound to. */
   #expression;
 
   /**
@@ -34,15 +34,15 @@ export class VarDef extends FabricInstance {
    * this directly.
    *
    * @param {string} name The name.
-   * @param {Expression} expression The expression.
+   * @param {FlanExpression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
   constructor(name, expression, span = null) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
-    } else if (expression?.kind !== 'expression') {
-      // Not `instanceof`, which would make an import cycle.
-      throw FabrivalArgumentError.mustBe('expression', 'Expression');
+    } else if (!AstPayload.isExpression(expression)) {
+      throw FabrivalArgumentError.mustBe(
+        'expression', 'Literal|VarRef|Construction|Call|VoidWrangler');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -61,7 +61,7 @@ export class VarDef extends FabricInstance {
   // Instance members
   //
 
-  /** @returns {Expression} The expression. */
+  /** @returns {FlanExpression} The expression. */
   get expression() {
     return this.#expression;
   }
@@ -95,7 +95,7 @@ export class VarDef extends FabricInstance {
    * Makes an instance.
    *
    * @param {string} name The name.
-   * @param {Expression} expression The expression.
+   * @param {FlanExpression} expression The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {VarDef} The instance.
    */

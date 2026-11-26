@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import {
-  Access, Expression, FlanAst, Literal, Program, VarDef, VarRef, VoidEntry
+  Call, FlanAst, Literal, Program, VarDef, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -20,54 +20,44 @@ const T = 'core.flan.ast';
 
 describe('Flan AST nodes as values', () => {
   describe('each type is an instance with its tag and payload', () => {
-    const x  = `#${T}.VarRef@1{name:@x}`;
-    const ex = `#${T}.Expression@1{accesses:[],primary:${x}}`;
+    const x   = `#${T}.VarRef@1{name:@x}`;
+    const one = `#${T}.Literal@1{value:1}`;
 
     test.each([
-      ['a variable', 'x', ex],
-      ['a literal', '1',
-        `#${T}.Expression@1{accesses:[],primary:#${T}.Literal@1{value:1}}`],
+      ['a variable', 'x', x],
+      ['a literal', '1', one],
       ['a getter call', 'x.a',
-        `#${T}.Expression@1{accesses:[#${T}.Access@1{form:@getter,name:@a}],`
-        + `primary:${x}}`],
+        `#${T}.Call@1{args:[],name:@"get a",target:${x}}`],
       ['a bracket form', 'x[0]',
-        `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
-        + `#${T}.Literal@1{value:0}],form:@bracket}],primary:${x}}`],
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
+        + `target:${x}}`],
       ['a call', 'x(1)',
-        `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
-        + `#${T}.Literal@1{value:1}],form:@call}],primary:${x}}`],
+        `#${T}.Call@1{args:[${one}],name:@"op ()",target:${x}}`],
       ['a method call with a spread', 'x.f(1, ...x)',
-        `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
-        + `#${T}.Literal@1{value:1},#${T}.Spread@1{expression:${ex},`
-        + `position:@argument}],form:@method,name:@f}],primary:${x}}`],
-      ['an array construction, with a run of holes', '[1, (x), void * 2]',
-        `#${T}.Expression@1{accesses:[],primary:#${T}.Construction@1{parts:[`
-        + `#${T}.Literal@1{value:1},#${T}.Part@1{expression:${ex},`
-        + 'position:@element},2],type:@array}}'],
+        `#${T}.Call@1{args:[${one},#${T}.Spread@1{expression:${x}}],`
+        + `name:@f,target:${x}}`],
+      ['a chain of forms', 'x.a[0]',
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
+        + `target:#${T}.Call@1{args:[],name:@"get a",target:${x}}}`],
+      ['a parenthesized expression, which is its inner one', '((x))', x],
+      ['an array construction, with runs of holes',
+        '[1, (x), void * 2, void * (x)]',
+        `#${T}.Construction@1{parts:[${one},${x},`
+        + `#${T}.Holes@1{count:#${T}.Literal@1{value:2}},`
+        + `#${T}.Holes@1{count:${x}}],type:@array}`],
       ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
-        `#${T}.Expression@1{accesses:[],primary:#${T}.Construction@1{parts:[`
-        + `[@a,#${T}.Part@1{expression:${ex},position:@recordValue}],`
-        + `[@b,#${T}.VoidEntry@1{}],`
-        + `#${T}.Spread@1{expression:${ex},position:@record},`
-        + `[#${T}.Part@1{expression:${ex},position:@recordKey},`
-        + `#${T}.Literal@1{value:1}]],type:@record}}`],
+        `#${T}.Construction@1{parts:[[@a,${x}],[@b,#${T}.VoidEntry@1{}],`
+        + `#${T}.Spread@1{expression:${x}},[${x},${one}]],type:@record}`],
       ['an instance construction', '#"t" (x)',
-        `#${T}.Expression@1{accesses:[],primary:#${T}.Construction@1{parts:[`
-        + `#${T}.Literal@1{value:@t},#${T}.Part@1{expression:${ex},`
-        + 'position:@instancePayload}],type:@instance}}'],
+        `#${T}.Construction@1{parts:[#${T}.Literal@1{value:@t},${x}],`
+        + 'type:@instance}'],
       ['a `void` wrangler', 'x ?? 1',
-        `#${T}.Expression@1{accesses:[],primary:#${T}.VoidWrangler@1{`
-        + `operands:[${ex},#${T}.Expression@1{accesses:[],`
-        + `primary:#${T}.Literal@1{value:1}}]}}`],
+        `#${T}.VoidWrangler@1{operands:[${x},${one}]}`],
       ['a prefix operator', '!x',
-        `#${T}.Expression@1{accesses:[],primary:#${T}.Expression@1{`
-        + `accesses:[#${T}.Access@1{args:[],form:@method,name:@"op !"}],`
-        + `primary:${x}}}`],
+        `#${T}.Call@1{args:[],name:@"op !",target:${x}}`],
       ['a comparison operator', 'x == 1',
-        `#${T}.Expression@1{accesses:[#${T}.Access@1{args:[`
-        + `#${T}.Part@1{expression:${ex},position:@callArgument},`
-        + `#${T}.Literal@1{value:1}],form:@call}],`
-        + `primary:#${T}.VarRef@1{name:@"op =="}}`]
+        `#${T}.Call@1{args:[${x},${one}],name:@"op ()",`
+        + `target:#${T}.VarRef@1{name:@"op =="}}`]
     ])('%s', (name_unused, source, expected) => {
       const node = FlanParser.parseExpression(source);
 
@@ -79,10 +69,8 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseProgram('const a = 1; a');
 
       expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.Program@1{statements:[`
-        + `#${T}.VarDef@1{expression:#${T}.Expression@1{accesses:[],`
-        + `primary:#${T}.Literal@1{value:1}},name:@a},`
-        + `#${T}.Expression@1{accesses:[],`
-        + `primary:#${T}.VarRef@1{name:@a}}]}`);
+        + `#${T}.VarDef@1{expression:#${T}.Literal@1{value:1},name:@a},`
+        + `#${T}.VarRef@1{name:@a}]}`);
     });
   });
 
@@ -105,9 +93,9 @@ describe('Flan AST nodes as values', () => {
 
   test('holds names as symbols, which the getters give as strings', () => {
     const ref    = VarRef.of('two words');
-    const def    = VarDef.of('n', Expression.of(ref, []));
-    const getter = Access.getter('length');
-    const method = Access.method('op !', []);
+    const def    = VarDef.of('n', ref);
+    const getter = Call.of(ref, 'get length', []);
+    const method = Call.of(ref, 'op !', []);
 
     for (const node of [ref, def, getter, method]) {
       const payload = /** @type {FabricRecord} */ (node.payload);
@@ -239,65 +227,48 @@ describe('Flan AST nodes as values', () => {
 
       visit(node);
 
-      for (const key of ['statements', 'expression', 'primary', 'accesses',
-        'parts', 'operands']) {
+      for (const key of ['statements', 'expression', 'target', 'args',
+        'parts', 'operands', 'count']) {
         walk(node[key], visit);
-      }
-
-      if ((node.kind === 'access') && (node.form !== 'getter')) {
-        walk(node.args, visit);
       }
     };
 
     test.each([
       ['it.f(1, (it), ...it[2])', [
-        'program: it.f(1, (it), ...it[2])',
-        'expression: it.f(1, (it), ...it[2])', 'varRef: it',
-        'access: .f(1, (it), ...it[2])', 'literal: 1', 'part: (it)',
-        'expression: it', 'varRef: it', 'spread: ...it[2]',
-        'expression: it[2]', 'varRef: it', 'access: [2]', 'literal: 2'
+        'program: it.f(1, (it), ...it[2])', 'call: it.f(1, (it), ...it[2])',
+        'varRef: it', 'literal: 1', 'varRef: it', 'spread: ...it[2]',
+        'call: it[2]', 'varRef: it', 'literal: 2'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
         'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
-          + 'x.length',
+           + 'x.length',
         'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
-        'expression: [1, (it), void * 2, { a: void, b: it.c }]',
         'construction: [1, (it), void * 2, { a: void, b: it.c }]',
-        'literal: 1', 'part: (it)', 'expression: it', 'varRef: it',
-        'construction: { a: void, b: it.c }', 'voidEntry: void',
-        'part: it.c', 'expression: it.c',
-        'varRef: it', 'access: .c', 'expression: x.length', 'varRef: x',
-        'access: .length'
+        'literal: 1', 'varRef: it', 'holes', 'literal',
+        'construction: { a: void, b: it.c }', 'voidEntry: void', 'call: it.c',
+        'varRef: it', 'call: x.length', 'varRef: x'
       ]],
       ['it[0] ?? 5 ?? it.q', [
-        'program: it[0] ?? 5 ?? it.q', 'expression: it[0] ?? 5 ?? it.q',
-        'voidWrangler: it[0] ?? 5 ?? it.q', 'expression: it[0]',
-        'varRef: it', 'access: [0]', 'literal: 0', 'expression: 5',
-        'literal: 5', 'expression: it.q', 'varRef: it', 'access: .q'
+        'program: it[0] ?? 5 ?? it.q', 'voidWrangler: it[0] ?? 5 ?? it.q',
+        'call: it[0]', 'varRef: it', 'literal: 0', 'literal: 5', 'call: it.q',
+        'varRef: it'
       ]],
       ['!it; 1 ==  it', [
-        'program: !it; 1 ==  it', 'expression: !it', 'expression: !it',
-        'varRef: it', 'access: !it', 'expression: 1 ==  it', 'varRef: ==',
-        'access: ==  it', 'literal: 1', 'part: it', 'expression: it',
-        'varRef: it'
+        'program: !it; 1 ==  it', 'call: !it', 'varRef: it', 'call: 1 ==  it',
+        'varRef: ==', 'literal: 1', 'varRef: it'
       ]],
       ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
         'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
-        'expression: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
-          + '#"u" (5)]',
         'construction: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
-          + '#"u" (5)]',
+           + '#"u" (5)]',
         'literal: [1, 2]', 'construction: #"t" ([3, (it)])', 'literal: "t"',
-        'part: ([3, (it)])', 'expression: [3, (it)]',
-        'construction: [3, (it)]', 'literal: 3', 'part: (it)',
-        'expression: it', 'varRef: it',
-        'construction: { a: [4], b: (it) }', 'literal: [4]', 'part: (it)',
-        'expression: it', 'varRef: it', 'literal: #"u" (5)'
+        'construction: [3, (it)]', 'literal: 3', 'varRef: it',
+        'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
+        'literal: #"u" (5)'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
-        'program: it.f(\n  1,\n  it.g\n)', 'expression: it.f(\n  1,\n  it.g\n)',
-        'varRef: it', 'access: .f(\n  1,\n  it.g\n)', 'literal: 1',
-        'part: it.g', 'expression: it.g', 'varRef: it', 'access: .g'
+        'program: it.f(\n  1,\n  it.g\n)', 'call: it.f(\n  1,\n  it.g\n)',
+        'varRef: it', 'literal: 1', 'call: it.g', 'varRef: it'
       ]]
     ])('give each node of `%s` the text it is parsed from', (source, expected) => {
       const program = FlanParser.parseProgram(source, 'the/path');
@@ -322,26 +293,27 @@ describe('Flan AST nodes as values', () => {
     test('stand in for source text, which no node keeps', () => {
       const program = FlanParser.parseProgram(
         'const a = it.f(it[0], ...it); [(a)] ?? a', 'p');
-      const [decl, expr]   = /** @type {*} */ (program.statements);
-      const [method]       = decl.expression.accesses;
-      const [part, spread] = method.args;
-      const wrangler       = expr.primary;
+      const [decl, expr]  = /** @type {*} */ (program.statements);
+      const method        = decl.expression;
+      const [arg, spread] = method.args;
+      const wrangler      = expr;
 
       expect('text' in decl).toBe(false);
       expect('text' in method).toBe(false);
-      expect('text' in part).toBe(false);
+      expect('text' in arg).toBe(false);
       expect('text' in spread).toBe(false);
       expect('text' in wrangler).toBe(false);
       expect('texts' in wrangler).toBe(false);
     });
 
     test('count code points, from the start of the source', () => {
-      const program    = FlanParser.parseProgram('"😀😀".x', 'p');
-      const expression = program.statements[0];
-      const [access]   = /** @type {*} */ (expression).accesses;
+      const program = FlanParser.parseProgram('"😀😀".x[0]', 'p');
+      const outer   = /** @type {*} */ (program.statements[0]);
 
-      expect(program.span).toStrictEqual({ path: 'p', start: 0, length: 6 });
-      expect(access.span).toStrictEqual({ start: 4, length: 2 });
+      expect(program.span).toStrictEqual({ path: 'p', start: 0, length: 9 });
+      expect(outer.span).toStrictEqual({ start: 0, length: 9 });
+      expect(outer.target.span).toStrictEqual({ start: 0, length: 6 });
+      expect(outer.args[0].span).toStrictEqual({ start: 7, length: 1 });
     });
 
     test('come from a source given in chunks as from the whole text', () => {

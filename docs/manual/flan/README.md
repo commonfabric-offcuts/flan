@@ -484,7 +484,7 @@ $ fvi --no-read --write-format=compact '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
 $ fvi --no-read 'iota().name ?? [1][5]'
-program:1:19: Index 5 out of range (length 1).
+program:1:16: Index 5 out of range (length 1).
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -646,10 +646,10 @@ false
 @"<"
 
 $ fvi --no-read '1 == 1.'
-program:1:3: Cannot compare values of different types: `int`, `float`.
+program:1:1: Cannot compare values of different types: `int`, `float`.
 
 $ fvi --no-read '[1] < [1, 2]'
-program:1:5: Cannot compare arrays of different lengths: 1, 2.
+program:1:1: Cannot compare arrays of different lengths: 1, 2.
 
 $ fvi --no-read '1 :==: 2 :==: false'
 program:1:10: Cannot chain comparison operators.
@@ -658,7 +658,7 @@ $ fvi --no-read 'iota().name ?? 1 :==: 1'
 program:1:18: Cannot mix `??` with `:==:` without parentheses.
 
 $ fvi --no-read '1 :==: [1][5]'
-program:1:11: Index 5 out of range (length 1).
+program:1:8: Index 5 out of range (length 1).
 ```
 
 An error from the function, or from the second operand, names the call by

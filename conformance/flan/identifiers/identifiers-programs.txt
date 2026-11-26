@@ -74,35 +74,35 @@ exit 2
 $ fvi --no-read '[1]._x'
 --
 stderr:
-program:1:4: Cannot get `._x` of a value of type `array`.
+program:1:1: Cannot get `._x` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '[1].len_gth'
 --
 stderr:
-program:1:4: Cannot get `.len_gth` of a value of type `array`.
+program:1:1: Cannot get `.len_gth` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '"x".a_b()'
 --
 stderr:
-program:1:4: Cannot call `.a_b()` on a value of type `string`.
+program:1:1: Cannot call `.a_b()` on a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read '[1].__proto__'
 --
 stderr:
-program:1:4: Cannot get `.__proto__` of a value of type `array`.
+program:1:1: Cannot get `.__proto__` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read 'globals._x'
 --
 stderr:
-program:1:8: Cannot get `._x` of a value of type `instance`.
+program:1:1: Cannot get `._x` of a value of type `instance`.
 --
 exit 1
 
@@ -110,7 +110,7 @@ $ fvi --read-value='{ a_b: 1 }' --write-format=compact 'it["a_b"]; it._'
 1
 --
 stderr:
---read-value #1: program:1:14: Cannot get `._` of a value of type `record`.
+--read-value #1: program:1:12: Cannot get `._` of a value of type `record`.
 --
 exit 1
 

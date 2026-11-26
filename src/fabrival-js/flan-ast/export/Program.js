@@ -6,7 +6,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
-/** @typedef {import('#x/Expression').Expression} Expression */
+/** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
  * A parsed statement list, per the manual's Flan page: one or more
@@ -32,7 +32,7 @@ export class Program extends FabricInstance {
   #span;
 
   /**
-   * @type {ReadonlyArray<Expression|VarDef>} The statements, in order.
+   * @type {ReadonlyArray<FlanExpression|VarDef>} The statements, in order.
    */
   #statements;
 
@@ -40,14 +40,13 @@ export class Program extends FabricInstance {
    * Constructs an instance. Use {@link Program.of} (or
    * `FlanParser.parseProgram()`) rather than calling this directly.
    *
-   * @param {Array<Expression|VarDef>} statements The statements, in
+   * @param {Array<FlanExpression|VarDef>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
   constructor(statements, span = null) {
     if (!Array.isArray(statements) || (statements.length === 0)) {
-      throw FabrivalArgumentError.mustBe(
-        'statements', 'non-empty Array<Expression|VarDef>');
+      throw FabrivalArgumentError.mustBe('statements', Program.#STATEMENTS);
     }
 
     const declared = new Set();
@@ -59,9 +58,8 @@ export class Program extends FabricInstance {
             'statements', 'without two declarations of one name');
         }
         declared.add(statement.name);
-      } else if (statement?.kind !== 'expression') {
-        throw FabrivalArgumentError.mustBe(
-          'statements', 'non-empty Array<Expression|VarDef>');
+      } else if (!AstPayload.isExpression(statement)) {
+        throw FabrivalArgumentError.mustBe('statements', Program.#STATEMENTS);
       }
     }
 
@@ -90,7 +88,7 @@ export class Program extends FabricInstance {
   }
 
   /**
-   * @returns {ReadonlyArray<Expression|VarDef>} The statements, in
+   * @returns {ReadonlyArray<FlanExpression|VarDef>} The statements, in
    * order.
    */
   get statements() {
@@ -104,10 +102,14 @@ export class Program extends FabricInstance {
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Program');
 
+  /** @type {string} What the statements must be, for argument errors. */
+  static #STATEMENTS =
+    'non-empty Array<Literal|VarRef|Construction|Call|VoidWrangler|VarDef>';
+
   /**
    * Makes an instance.
    *
-   * @param {Array<Expression|VarDef>} statements The statements, in
+   * @param {Array<FlanExpression|VarDef>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Program} The instance.

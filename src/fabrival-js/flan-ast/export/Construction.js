@@ -7,36 +7,36 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
- * A construction, as an expression or what one begins with (or within
- * another construction, or as an argument), per the manual's Flan page: a
- * compound literal (an array, a record, or an instance) with expressions
- * (`Part`s) at some of its positions, other than literal values, directly or
- * within a nested compound literal, which is then a construction itself. A
- * record literal with a `void` entry, `{ <key>: void }`, at any depth, is a
- * construction too, and so is an array or record literal with a `Spread`
- * entry, `...` and an expression. Its parts are evaluated left to right, each
- * once, to build the value. Its other parts are literal values, made once
- * when it was parsed. A record built this way may name a key more than once
- * (whether by a literal key, a part, or a spread), and its entries apply in
- * order, so the last entry for a key wins: a value sets the property, `void`
- * (a `VoidEntry`) removes it, if it is there, and a spread sets each property
- * of its record. (A record literal with none of these may not repeat a key; a
+ * A construction, per the manual's page on Flan AST types: a compound literal
+ * (an array, a record, or an instance) with expressions at some of its
+ * positions, other than literal values, directly or within a nested compound
+ * literal, which is then a construction itself. A record literal with a
+ * `void` entry, `{ <key>: void }`, at any depth, is a construction too, and
+ * so is an array or record literal with a `Spread` entry, `...` and an
+ * expression, and an array literal with a run of holes whose count is an
+ * expression. Its expressions are evaluated left to right, each once, to
+ * build the value; its literal values were made once, when it was parsed. A
+ * record built this way may name a key more than once (whether by a literal
+ * key, an expression, or a spread), and its entries apply in order, so the
+ * last entry for a key wins: a value sets the property, `void` (a
+ * `VoidEntry`) removes it, if it is there, and a spread sets each property of
+ * its record. (A record literal with none of these may not repeat a key; a
  * repeat there is a syntax error.) An array's spread places its array's
  * elements and runs of holes, as they are, where it stands. Make one with
  * {@link Construction.of}.
  *
- * The parts, by type, are as `@this/fval-syntax`'s `BaseValueParser` hands them
- * over (see its `_impl_construct()`), with each literal value in a `Literal`:
- * for `array`, the elements, each a literal, a run of holes (its count, a
- * plain number), a part, a spread, or a construction, where a `holeCount`
- * part is a run of holes; for `record`, the entries, each a spread or a
- * `[key, value]` pair, the key a plain string (the key's name) or a part,
- * and the value a literal, a part, a construction, or a `VoidEntry`; and for
- * `instance`, `[tag, payload]`, each a literal or a part.
+ * The parts, by type: for `array`, the elements, each an expression node, a
+ * `Spread`, or a `Holes` (a run of holes); for `record`, the entries, each a
+ * `Spread` or a `[key, value]` pair, the key a plain string (the key's name)
+ * or an expression node, and the value an expression node or a `VoidEntry`;
+ * and for `instance`, `[tag, payload]`, each an expression node. Where a
+ * part stands says what its value must be: a record key's a `symbol` or a
+ * `string`, and an instance tag's a `symbol`.
  *
  * As a value, it is the instance
  * `core.flan.ast.Construction@1 { type, parts }` (see the manual's page on
- * Flan AST types).
+ * Flan AST types), in which a record entry is an `array` of its key and its
+ * value, a plain key being a `symbol`.
  */
 export class Construction extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -132,16 +132,14 @@ export class Construction extends FabricInstance {
 
   /**
    * Gets the value which stands for a part in the payload's `parts`: a node
-   * as it is, a run of holes as an `int`, and a record entry's
-   * `[key, value]` as an `array`, its key a `symbol` if it is a plain one.
+   * as it is, and a record entry's `[key, value]` as an `array`, its key a
+   * `symbol` if it is a plain one.
    *
    * @param {*} part The part.
    * @returns {BaseFabricValue} The value.
    */
   static #partValueOf(part) {
-    if (typeof part === 'number') {
-      return AstPayload.int(part);
-    } else if (Array.isArray(part)) {
+    if (Array.isArray(part)) {
       const [key, value] = part;
 
       return AstPayload.array([

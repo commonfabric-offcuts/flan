@@ -482,7 +482,7 @@ of its statements, is a usage error, found before any input is read.
 $ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
-stdin: program:1:3: Index 0 out of range (length 0).
+stdin: program:1:1: Index 0 out of range (length 0).
 ```
 
 ### Loading the program from a file

@@ -12,7 +12,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")([1], [1, 2]); 
 "before"
 --
 stderr:
-program:1:26: Cannot compare arrays of different lengths: 1, 2.
+program:1:11: Cannot compare arrays of different lengths: 1, 2.
 --
 exit 1
 
@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")([], [void]); "
 "before"
 --
 stderr:
-program:1:26: Cannot compare arrays of different lengths: 0, 1.
+program:1:11: Cannot compare arrays of different lengths: 0, 1.
 --
 exit 1
 
@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")([1, 2, 3], [1,
 "before"
 --
 stderr:
-program:1:26: Cannot compare arrays of different lengths: 3, 2.
+program:1:11: Cannot compare arrays of different lengths: 3, 2.
 --
 exit 1
 
@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")({}, { a: 1 });
 "before"
 --
 stderr:
-program:1:26: Cannot compare records of different keys: only one has `a`.
+program:1:11: Cannot compare records of different keys: only one has `a`.
 --
 exit 1
 
@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")({ a: 1 }, { b:
 "before"
 --
 stderr:
-program:1:26: Cannot compare records of different keys: only one has `a`.
+program:1:11: Cannot compare records of different keys: only one has `a`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")({ a: 1, c: 2 }
 "before"
 --
 stderr:
-program:1:26: Cannot compare records of different keys: only one has `b`.
+program:1:11: Cannot compare records of different keys: only one has `b`.
 --
 exit 1
 
@@ -60,7 +60,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#T@1(1), #U@1(
 "before"
 --
 stderr:
-program:1:26: Cannot compare instances of different tags: `T@1`, `U@1`.
+program:1:11: Cannot compare instances of different tags: `T@1`, `U@1`.
 --
 exit 1
 
@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#T@1(1), #T@2(
 "before"
 --
 stderr:
-program:1:26: Cannot compare instances of different tags: `T@1`, `T@2`.
+program:1:11: Cannot compare instances of different tags: `T@1`, `T@2`.
 --
 exit 1
 
@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#quant[m: 1.],
 "before"
 --
 stderr:
-program:1:26: Cannot compare quants of different units: `m`, `s`.
+program:1:11: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#quant[m: 1], 
 "before"
 --
 stderr:
-program:1:26: Cannot compare values of different types: `int`, `float`.
+program:1:11: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
@@ -92,7 +92,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(stdout, iota);
 "before"
 --
 stderr:
-program:1:26: Cannot compare objects of different classes: `stream`, `function`.
+program:1:11: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
@@ -100,119 +100,119 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(iota, stderr);
 "before"
 --
 stderr:
-program:1:26: Cannot compare objects of different classes: `function`, `stream`.
+program:1:11: Cannot compare objects of different classes: `function`, `stream`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")([1, 2], [1])'
 --
 stderr:
-program:1:16: Cannot compare arrays of different lengths: 2, 1.
+program:1:1: Cannot compare arrays of different lengths: 2, 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '([1])."op =="([1, 2])'
 --
 stderr:
-program:1:6: Cannot compare arrays of different lengths: 1, 2.
+program:1:1: Cannot compare arrays of different lengths: 1, 2.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")([1, 2], [1, 2, 3])'
 --
 stderr:
-program:1:16: Cannot compare arrays of different lengths: 2, 3.
+program:1:1: Cannot compare arrays of different lengths: 2, 3.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '([1, 2, 3])."op =="([1, 2])'
 --
 stderr:
-program:1:12: Cannot compare arrays of different lengths: 3, 2.
+program:1:1: Cannot compare arrays of different lengths: 3, 2.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")({ b: 1 }, { a: 1 })'
 --
 stderr:
-program:1:16: Cannot compare records of different keys: only one has `a`.
+program:1:1: Cannot compare records of different keys: only one has `a`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '({ a: 1 })."op =="({ b: 1 })'
 --
 stderr:
-program:1:11: Cannot compare records of different keys: only one has `a`.
+program:1:1: Cannot compare records of different keys: only one has `a`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")(#U@1(1), #T@1(1))'
 --
 stderr:
-program:1:16: Cannot compare instances of different tags: `U@1`, `T@1`.
+program:1:1: Cannot compare instances of different tags: `U@1`, `T@1`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(#T@1(1))."op =="(#U@1(1))'
 --
 stderr:
-program:1:10: Cannot compare instances of different tags: `T@1`, `U@1`.
+program:1:1: Cannot compare instances of different tags: `T@1`, `U@1`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")(#quant[s: 1.], #quant[m: 1.])'
 --
 stderr:
-program:1:16: Cannot compare quants of different units: `s`, `m`.
+program:1:1: Cannot compare quants of different units: `s`, `m`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(#quant[m: 1.])."op =="(#quant[s: 1.])'
 --
 stderr:
-program:1:16: Cannot compare quants of different units: `m`, `s`.
+program:1:1: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")(#quant[m: 1.], #quant[m: 1])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `float`, `int`.
+program:1:1: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(#quant[m: 1])."op =="(#quant[m: 1.])'
 --
 stderr:
-program:1:15: Cannot compare values of different types: `int`, `float`.
+program:1:1: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")(iota, stdout)'
 --
 stderr:
-program:1:16: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1: Cannot compare objects of different classes: `function`, `stream`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(stdout)."op =="(iota)'
 --
 stderr:
-program:1:9: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")(stderr, iota)'
 --
 stderr:
-program:1:16: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(iota)."op =="(stderr)'
 --
 stderr:
-program:1:7: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1: Cannot compare objects of different classes: `function`, `stream`.
 --
 exit 1
 
@@ -225,133 +225,133 @@ exit 1
 $ fvi --no-read --write-format=compact '#ident("op ==")([1], [1.])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `int`, `float`.
+program:1:1: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([1, "x"], [2, 5])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([nan, "x"], [nan, 5])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([1, [2]], [2, [2, 3]])'
 --
 stderr:
-program:1:16: Cannot compare arrays of different lengths: 1, 2.
+program:1:1: Cannot compare arrays of different lengths: 1, 2.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([void, 1], [0, 1.])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `int`, `float`.
+program:1:1: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")({ a: 1, b: "x" }, { a: 2, b: 5 })'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")({ a: { b: 1 } }, { a: { c: 1 } })'
 --
 stderr:
-program:1:16: Cannot compare records of different keys: only one has `b`.
+program:1:1: Cannot compare records of different keys: only one has `b`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")(#T@1(1), #T@1(1.))'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `int`, `float`.
+program:1:1: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")(#T@1[1], #T@1{ a: 1 })'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `array`, `record`.
+program:1:1: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([#T@1(1)], [#U@1(1)])'
 --
 stderr:
-program:1:16: Cannot compare instances of different tags: `T@1`, `U@1`.
+program:1:1: Cannot compare instances of different tags: `T@1`, `U@1`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([#quant[m: 1.]], [#quant[s: 2.]])'
 --
 stderr:
-program:1:16: Cannot compare quants of different units: `m`, `s`.
+program:1:1: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")({ a: [stdout] }, { a: [iota] })'
 --
 stderr:
-program:1:16: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op ==")([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `int`, `string`.
+program:1:1: Cannot compare values of different types: `int`, `string`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")([1, "x"], [2, 5])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '([1, "x"])."op =="([2, 5])'
 --
 stderr:
-program:1:11: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")([nan, "x"], [nan, 5])'
 --
 stderr:
-program:1:16: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '([nan, "x"])."op =="([nan, 5])'
 --
 stderr:
-program:1:13: Cannot compare values of different types: `string`, `int`.
+program:1:1: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '#ident("op !=")([1, [2]], [2, [2, 3]])'
 --
 stderr:
-program:1:16: Cannot compare arrays of different lengths: 1, 2.
+program:1:1: Cannot compare arrays of different lengths: 1, 2.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '([1, [2]])."op =="([2, [2, 3]])'
 --
 stderr:
-program:1:11: Cannot compare arrays of different lengths: 1, 2.
+program:1:1: Cannot compare arrays of different lengths: 1, 2.
 --
 exit 1
 

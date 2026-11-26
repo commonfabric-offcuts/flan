@@ -232,7 +232,7 @@ describe('--no-read', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'program:1:7: Index 5 out of range (length 1).\n');
+      'program:1:4: Index 5 out of range (length 1).\n');
   });
 });
 
@@ -388,7 +388,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: program:1:10: Index 5 out of range (length 1).\n'
+          '2: program:1:7: Index 5 out of range (length 1).\n'
         ]
       });
   });

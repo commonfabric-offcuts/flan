@@ -1,24 +1,40 @@
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
  * The executable form of a `Literal`: what evaluating a literal does, which
  * is to produce its value, made once when it was parsed. One of the internal
- * objects that `Translator` makes from a parsed expression, each of which
- * evaluates its own part of it.
+ * objects that `Translator` makes from a parsed program or expression.
  */
 export class LiteralExec {
   /** @type {BaseFabricValue} The value. */
   #value;
 
+  /** @type {?FlanSpan} The span to report errors about it with. */
+  #span;
+
   /**
    * Constructs an instance.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {?FlanSpan} span The span to report errors about the value with
+   *   (in the place it stands, such as a record key of the wrong type): the
+   *   node's own, with any path it inherits filled in, or `null` if it has
+   *   none.
    */
-  constructor(value) {
+  constructor(value, span) {
     this.#value = value;
+    this.#span  = span;
     Object.freeze(this);
+  }
+
+  /**
+   * @returns {?FlanSpan} The span an error about this literal's value
+   * carries, or `null` if it has none.
+   */
+  get span() {
+    return this.#span;
   }
 
   /** @returns {BaseFabricValue} The value. */
@@ -27,18 +43,7 @@ export class LiteralExec {
   }
 
   /**
-   * Evaluates the literal: its value.
-   *
-   * @param {Environment} env_unused The environment.
-   * @returns {BaseFabricValue} The value.
-   */
-  evaluate(env_unused) {
-    return this.#value;
-  }
-
-  /**
-   * Evaluates the literal, as {@link #evaluate} does: a literal always
-   * produces a value.
+   * Evaluates the literal: its value, as a literal always produces one.
    *
    * @param {Environment} env_unused The environment.
    * @returns {BaseFabricValue} The value.

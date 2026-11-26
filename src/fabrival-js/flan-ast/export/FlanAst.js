@@ -1,11 +1,10 @@
 import { FabrivalInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
-import { Access } from '#x/Access';
+import { Call } from '#x/Call';
 import { Construction } from '#x/Construction';
-import { Expression } from '#x/Expression';
+import { Holes } from '#x/Holes';
 import { Literal } from '#x/Literal';
-import { Part } from '#x/Part';
 import { Program } from '#x/Program';
 import { Spread } from '#x/Spread';
 import { VarDef } from '#x/VarDef';
@@ -28,8 +27,26 @@ export class FlanAst {
   // Static members
   //
 
+  /**
+   * @type {ReadonlyArray<string>} The kinds of node which are expressions:
+   * `literal`, `varRef`, `construction`, `call`, and `voidWrangler`.
+   */
+  static EXPRESSION_KINDS = AstPayload.EXPRESSION_KINDS;
+
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = AstPayload.NAMESPACE;
+
+  /**
+   * Tells whether something is an expression node: one which evaluates to a
+   * value (or, for some, to no value), of a kind
+   * {@link FlanAst.EXPRESSION_KINDS} names.
+   *
+   * @param {*} node The thing.
+   * @returns {boolean} Whether it is.
+   */
+  static isExpression(node) {
+    return AstPayload.isExpression(node);
+  }
 
   /**
    * Gets a node with a `path` in its span: the same node, with its span's
@@ -89,34 +106,14 @@ export class FlanAst {
       (/** @type {ReadonlyArray<*>} */ list) => list.map((n) => map(n));
 
     switch (node.kind) {
-      case 'access': {
-        const { form } = node;
-
-        switch (form) {
-          case 'getter': {
-            return Access.getter(node.name, span);
-          }
-
-          case 'bracket': {
-            return Access.bracket(/** @type {*} */ (map(node.key)), span);
-          }
-
-          case 'call': {
-            return Access.call(/** @type {*} */ (mapAll(node.args)), span);
-          }
-
-          default: {
-            return Access.method(node.name,
-              /** @type {*} */ (mapAll(node.args)), span);
-          }
-        }
+      case 'call': {
+        return Call.of(/** @type {*} */ (map(node.target)), node.name,
+          /** @type {*} */ (mapAll(node.args)), span);
       }
 
       case 'construction': {
         const parts = node.parts.map((part) => {
-          if (typeof part === 'number') {
-            return part;
-          } else if (Array.isArray(part)) {
+          if (Array.isArray(part)) {
             const [key, value] = part;
 
             return [
@@ -131,24 +128,17 @@ export class FlanAst {
         return Construction.of(node.type, /** @type {*} */ (parts), span);
       }
 
-      case 'varDef': {
-        return VarDef.of(node.name,
-          /** @type {Expression} */ (map(node.expression)), span);
+      case 'holes': {
+        return Holes.of(/** @type {*} */ (map(node.count)), span);
       }
 
-      case 'expression': {
-        return Expression.of(
-          /** @type {*} */ (map(node.primary)),
-          /** @type {Array<Access>} */ (mapAll(node.accesses)), span);
+      case 'varDef': {
+        return VarDef.of(node.name, /** @type {*} */ (map(node.expression)),
+          span);
       }
 
       case 'literal': {
         return Literal.of(node.value, span);
-      }
-
-      case 'part': {
-        return Part.of(node.position,
-          /** @type {Expression} */ (map(node.expression)), span);
       }
 
       case 'program': {
@@ -156,8 +146,7 @@ export class FlanAst {
       }
 
       case 'spread': {
-        return Spread.of(node.position,
-          /** @type {Expression} */ (map(node.expression)), span);
+        return Spread.of(/** @type {*} */ (map(node.expression)), span);
       }
 
       case 'varRef': {
@@ -170,7 +159,7 @@ export class FlanAst {
 
       case 'voidWrangler': {
         return VoidWrangler.of(
-          /** @type {Array<Expression>} */ (mapAll(node.operands)), span);
+          /** @type {*} */ (mapAll(node.operands)), span);
       }
 
       default: {
