@@ -48,10 +48,10 @@ describe('Flan AST nodes as values', () => {
       ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
         `#${T}.Construction@1{parts:[[@a,${x}],[@b,#${T}.VoidEntry@1{}],`
         + `#${T}.Spread@1{expression:${x}},[${x},${one}]],type:@record}`],
-      ['an instance with an expression in it: a call of `newInstance`',
+      ['an instance with an expression in it: a call of `instance`',
         '#"t" (x)',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],`
-        + `name:@newInstance,target:#${T}.Intrinsics@1(null)}`],
+        + `name:@instance,target:#${T}.Intrinsics@1(null)}`],
       ['a `void` wrangler', 'x ?? 1',
         `#${T}.VoidWrangler@1{operands:[${x},${one}]}`],
       ['a prefix operator', '!x',

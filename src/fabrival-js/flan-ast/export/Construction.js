@@ -32,7 +32,7 @@ import { AstPayload } from '#p/AstPayload';
  * Where a part stands says what its value must be: a record key's a `symbol`
  * or a `string`. (An instance with an expression in it is not a
  * construction: it is a `Call` of the intrinsics object's method
- * `newInstance`.)
+ * `instance`.)
  *
  * As a value, it is the instance
  * `core.flan.ast.Construction@1 { type, parts }` (see the manual's page on

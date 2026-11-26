@@ -473,8 +473,8 @@ describe('FabricIntrinsics', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('the method `newInstance` is a method of two arguments', () => {
-    const method = methodOf('newInstance');
+  test('the method `instance` is a method of two arguments', () => {
+    const method = methodOf('instance');
     const result = /** @type {*} */ (method(new FabricSymbol('A@1'), ONE));
 
     expect(method).toBeInstanceOf(Function);
@@ -484,28 +484,28 @@ describe('FabricIntrinsics', () => {
     expect(result.payload).toBe(ONE);
   });
 
-  test('the method `newInstance` makes an instance of its tag and payload', () => {
+  test('the method `instance` makes an instance of its tag and payload', () => {
     const vat = newVat();
 
-    expect(evaluate(vat, 'intrinsics.newInstance(@Abc@1, [1, 2])')
+    expect(evaluate(vat, 'intrinsics.instance(@Abc@1, [1, 2])')
       .equals(evaluate(vat, '#Abc@1 [1, 2]'))).toBe(true);
-    expect(evaluate(vat, 'intrinsics.newInstance(@a.b, null)').tag.string).toBe('a.b');
+    expect(evaluate(vat, 'intrinsics.instance(@a.b, null)').tag.string).toBe('a.b');
   });
 
-  test('the method `newInstance` checks its arguments', () => {
+  test('the method `instance` checks its arguments', () => {
     const vat = newVat();
 
-    expect(() => evaluate(vat, 'intrinsics.newInstance(@Abc@1)')).toThrow(
-      'Method `.newInstance()` takes 2 arguments; got 1.');
-    expect(() => evaluate(vat, 'intrinsics.newInstance("Abc@1", 1)')).toThrow(
+    expect(() => evaluate(vat, 'intrinsics.instance(@Abc@1)')).toThrow(
+      'Method `.instance()` takes 2 arguments; got 1.');
+    expect(() => evaluate(vat, 'intrinsics.instance("Abc@1", 1)')).toThrow(
       'Instance tag must be a value of type `symbol`; got `string`.');
   });
 
-  test('an instance with an expression in it is a call of the method `newInstance`', () => {
+  test('an instance with an expression in it is a call of the method `instance`', () => {
     const vat = newVat();
 
     expect(evaluate(vat, '#Abc@1([1][0])')
-      .equals(evaluate(vat, 'intrinsics.newInstance(@Abc@1, [1][0])')))
+      .equals(evaluate(vat, 'intrinsics.instance(@Abc@1, [1][0])')))
       .toBe(true);
   });
 });

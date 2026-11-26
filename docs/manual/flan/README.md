@@ -288,7 +288,7 @@ are those of the
   parentheses being syntax only), and any other makes the instance a
   construction. An instance construction is a call of the
   [intrinsics object](../runtime/intrinsics.md)'s method
-  [`newInstance`](../data-model/instance.md#the-method-newinstance) with
+  [`instance`](../data-model/instance.md#the-method-instance) with
   its tag and payload.
 * A **parenthesized expression** is `(` then a single expression (not a
   list, so a `;` inside the parentheses is a syntax error, as is an empty

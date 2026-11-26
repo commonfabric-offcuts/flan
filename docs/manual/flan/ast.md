@@ -135,8 +135,8 @@ method for the operator: a `Call` whose `target` is an `Intrinsics` node,
 whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
 `args` are the two operands. An instance literal with an expression in it,
 `#Tag@1(e)` or `#(t) [e]`, is likewise the call of the intrinsics object's
-method `newInstance`: a `Call` whose `target` is an `Intrinsics` node, whose
-`name` is `@newInstance`, and whose `args` are the tag and the payload. A
+method `instance`: a `Call` whose `target` is an `Intrinsics` node, whose
+`name` is `@instance`, and whose `args` are the tag and the payload. A
 chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
@@ -175,7 +175,7 @@ expression, a spread, a `void` entry, or a run of holes counted by an
 expression inside it, at any depth, which makes a new value each time it is
 evaluated. (An instance literal with an expression in it is not a
 `Construction` but a `Call` of the intrinsics object's method
-`newInstance`; see
+`instance`; see
 [below](#from-text-to-nodes).)
 
 * `type`: a `symbol`: `@array` or `@record`.
@@ -239,7 +239,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   by an expression anywhere in it is a `Literal` holding its value, even if it
   is a compound literal. An array or record literal with any of them is a
   `Construction`, and an instance literal with any of them is a `Call` of the
-  intrinsics object's method `newInstance`, as [above](#call).
+  intrinsics object's method `instance`, as [above](#call).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, and each prefix and
@@ -264,8 +264,8 @@ the forms call are the AST's **intrinsics**:
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
-* `newInstance`: the
-  [method `newInstance`](../data-model/instance.md#the-method-newinstance).
+* `instance`: the
+  [method `instance`](../data-model/instance.md#the-method-instance).
 
 The other operators and the access forms parse to calls of the methods of
 the values they apply to (`op !`, `op []`, `op ()`, `get <name>`, and so

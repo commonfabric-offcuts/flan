@@ -127,13 +127,13 @@ describe('parsing', () => {
     ${'#Abc@1 { a: (1) }'}
     ${'#Abc@1 { a: void }'}
     ${'#Abc@1({ a: void })'}
-  `('an instance with an expression or `void` entry inside is a call of the intrinsic `newInstance`: $text', ({ text }) => {
+  `('an instance with an expression or `void` entry inside is a call of the intrinsic `instance`: $text', ({ text }) => {
     const primary = /** @type {Call} */ (FlanParser.parseExpression(text));
 
     expect(primary).toBeInstanceOf(Call);
     expect(primary.target).toBeInstanceOf(Intrinsics);
     expect(primary.target).toBe(Intrinsics.of());
-    expect(primary.name).toBe('newInstance');
+    expect(primary.name).toBe('instance');
     expect(primary.args.length).toBe(2);
   });
 
@@ -442,7 +442,7 @@ describe('expressions written as they stand at value positions', () => {
         .toBeInstanceOf(BaseFabricValue);
     } else {
       // A construction, or for an instance a call of the intrinsic
-      // `newInstance`.
+      // `instance`.
       expect(primary.kind).not.toBe('literal');
     }
   });
@@ -592,7 +592,7 @@ describe('spread entries', () => {
     ${'{ ...{ a: 1 } }'}          | ${'record'}
   `('a literal with a spread entry inside is a construction (an instance\'s payload, for an instance): $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
-    // An instance is a call of the intrinsic `newInstance`, whose second
+    // An instance is a call of the intrinsic `instance`, whose second
     // argument is the payload.
     const construction = (primary.kind === 'call')
       ? /** @type {Call} */ (primary).args[1]

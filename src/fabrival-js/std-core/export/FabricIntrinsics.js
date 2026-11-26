@@ -11,7 +11,7 @@ import { FabrivalRuntimeError } from '@this/error';
  * operators, each a method named `infix ` followed by the operator, of two
  * arguments, the operands (the names differ from the operators' own so as not
  * to collide with the universal methods `op ==` and `op <=>`, which every
- * value has, this object included); and `newInstance`, which an instance with
+ * value has, this object included); and `instance`, which an instance with
  * an expression in it parses to a call of. A Flan AST's `Intrinsics` node
  * evaluates to it, and the standard global environment binds it as
  * `intrinsics`.
@@ -200,7 +200,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `newInstance`: makes an instance from a tag, which must be a
+   * The method `instance`: makes an instance from a tag, which must be a
    * `symbol`, and a payload of any type.
    *
    * @param {BaseFabricValue} tag The tag.
@@ -208,7 +208,7 @@ export class FabricIntrinsics extends FabricObject {
    * @returns {FabricInstance} The instance.
    * @throws {FabrivalRuntimeError} Thrown if the tag is not a `symbol`.
    */
-  _model_newInstance(tag, payload) {
+  _model_instance(tag, payload) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(tag instanceof FabricSymbol)) {
       throw FabrivalRuntimeError.partWrongType(

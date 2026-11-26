@@ -7,7 +7,7 @@ makes a vat's, as the bindings of its standard global environment, given the
 vat's `IotaFactory` and the print sinks of the streams it has.
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison
 operators and instance literals with expressions in them call (each
-`infix <operator>` method, and `newInstance`); it uses no state of a vat, so
+`infix <operator>` method, and `instance`); it uses no state of a vat, so
 there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to. `FabricStream` is the
 `stream` object, a place to print to (such as the standard output): a value

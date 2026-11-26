@@ -41,7 +41,7 @@ other number of arguments is a
   `."infix <="()`, `."infix >"()`, `."infix >="()` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
-* `.newInstance()` -- [Makes an instance](../data-model/instance.md#the-method-newinstance)
+* `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.
 
@@ -51,7 +51,7 @@ methods named `op :==:`, `op ==`, `op :<=>:`, and `op <=>`, each of one
 argument: the receiver's own comparison with another value.
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.newInstance(@Pair@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'
 true
 true
 #Pair@1[1,2]

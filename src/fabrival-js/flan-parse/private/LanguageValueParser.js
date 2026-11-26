@@ -163,7 +163,7 @@ export class LanguageValueParser extends BaseValueParser {
    * `void` entry; the other nodes have theirs already). Each run of holes is
    * as written, never merged with the next; a `void` with no count written
    * has a count with no span. An instance is not a construction: it is a
-   * call of the intrinsics object's method `newInstance` with its tag and
+   * call of the intrinsics object's method `instance` with its tag and
    * payload, the form an instance which is not a literal desugars to.
    *
    * @override
@@ -255,7 +255,7 @@ export class LanguageValueParser extends BaseValueParser {
 
     if (type === 'instance') {
       return new NodeBox(Call.of(
-        Intrinsics.of(), LanguageValueParser.#NEW_INSTANCE, nodes, span));
+        Intrinsics.of(), LanguageValueParser.#INSTANCE_METHOD, nodes, span));
     }
 
     return new NodeBox(Construction.of(type, nodes, span));
@@ -508,7 +508,7 @@ export class LanguageValueParser extends BaseValueParser {
    * @type {string} The name of the intrinsics object's method an instance
    * which is not a literal desugars to a call of.
    */
-  static #NEW_INSTANCE = 'newInstance';
+  static #INSTANCE_METHOD = 'instance';
 
   /**
    * Indicates whether a token, at the start of a value position, begins an

@@ -639,7 +639,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     // This grammar's value parser yields values and (boxed) constructions,
-    // and calls of the intrinsic `newInstance` for instances with
+    // and calls of the intrinsic `instance` for instances with
     // expressions in them; a value is a literal.
     const value = /** @type {BaseFabricValue|NodeBox} */ (
       this._prot_valueFrom(token));

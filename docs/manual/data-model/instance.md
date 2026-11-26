@@ -197,10 +197,10 @@ tag         ::= (component ".")+ component ("@" version)?
   `#Tag@1 { size: it.length }`.
 * An instance with an expression in it (in its tag or its payload) is a call
   of the [intrinsics object](../runtime/intrinsics.md)'s
-  [method `newInstance`](#the-method-newinstance) with its tag and its
+  [method `instance`](#the-method-instance) with its tag and its
   payload: `#Tag@1(it.length)` means
-  `intrinsics.newInstance(@Tag@1, it.length)`, and `#(t) [1, it]` means
-  `intrinsics.newInstance(t, [1, it])`, but with the intrinsics object
+  `intrinsics.instance(@Tag@1, it.length)`, and `#(t) [1, it]` means
+  `intrinsics.instance(t, [1, it])`, but with the intrinsics object
   itself, whatever a program binds the name `intrinsics` to. So its tag is
   evaluated before its payload, and a runtime error in either is located as
   a call's: at the whole instance.
@@ -208,9 +208,9 @@ tag         ::= (component ".")+ component ("@" version)?
   instance, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket form.
 
-### The method `newInstance`
+### The method `instance`
 
-`newInstance` is a method of the
+`instance` is a method of the
 [intrinsics object](../runtime/intrinsics.md), of two arguments, a tag and a
 payload, which makes the instance with that tag and that payload. The tag must be a [`symbol`](symbol.md), any symbol, whose
 string is the instance's tag; the payload may be any value. A tag of another
@@ -218,7 +218,7 @@ type is the runtime error
 `` Instance tag must be a value of type `symbol`; got `<type>`. ``
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics.newInstance(@Tag@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'intrinsics.instance(@Tag@1, [1, 2])'
 #Tag@1[1,2]
 ```
 

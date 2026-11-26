@@ -654,7 +654,7 @@ unbound variable:
   at the part `(1)`, and `{ ...[] }` reports
   `` Record spread must be a value of type `record`; got `array`. `` at the
   spread. The
-  [method `newInstance`](../data-model/instance.md#the-method-newinstance)
+  [method `instance`](../data-model/instance.md#the-method-instance)
   reports a tag which is not a `symbol` the same way, as `Instance tag`, at
   the call: `#(1)(2)` reports
   `` Instance tag must be a value of type `symbol`; got `int`. ``
