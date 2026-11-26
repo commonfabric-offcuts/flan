@@ -67,14 +67,15 @@ The `VarRef` naming an operator's function covers the operator. An expression
 in parentheses is its inner expression's node, whose span is the inner text,
 without the parentheses; a `Call` applied to it starts at its `(`. A
 [spread](#spread) starts at its `...`, a run of [holes](#holes) at its
-`void`, and a [declaration](#vardef) at the word `const`. Inside a
-construction, a literal, a nested construction, an instance's tag and
-payload, and a `void` entry each cover their own text likewise.
+`void` (through its count, if one is written), and a
+[declaration](#vardef) at the word `const`. Inside a construction, a
+literal, a nested construction, an instance's tag and payload, the count of
+a run of holes, and a `void` entry each cover their own text likewise.
 
 A span is optional, and so is each of its fields. Parsing gives every node a
-span with `start` and `length` (but for a run of holes whose count is written
-as a number, and that count's `Literal`), and gives the root the source's
-path, if it has one. Two ASTs that differ only in their spans, or only in
+span with `start` and `length` (but for the count `1` of a `void` by itself,
+which has no text of its own), and gives the root the source's path, if it
+has one. Two ASTs that differ only in their spans, or only in
 where their paths are written, are different values; to compare the trees
 alone, compare them with every span taken out.
 
@@ -182,6 +183,10 @@ hole) or `void * <count>`.
 * `count`: an expression, whose value is the number of holes, a positive
   `int`: a `Literal` for a count written as a number (and for `void` by
   itself, `1`).
+
+Each run is its own node, as written: `[void, void * 2, (x)]` has two
+`Holes`, one counting `1` and one counting `2`, though the array they make
+has its three holes in one run.
 
 ### Spread
 

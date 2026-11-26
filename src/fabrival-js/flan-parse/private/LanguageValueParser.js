@@ -157,21 +157,39 @@ export class LanguageValueParser extends BaseValueParser {
    * count is a number (a plain number, as the base class hands it over) a
    * {@link Holes} of that count, and with a span for the construction and for
    * each node in it which the base class's positions give one to (a literal,
-   * a nested construction, a computed run of holes, or a `void` entry; the
-   * other nodes have theirs already). The base class gives no position for a
-   * run of holes whose count is a number, so its `Holes` has no span.
+   * a nested construction, a run of holes, the number counting one, or a
+   * `void` entry; the other nodes have theirs already). Each run of holes is
+   * as written, never merged with the next; a `void` with no count written
+   * has a count with no span.
    *
    * @override
    * @param {string} type The type.
    * @param {Array<*>} parts The parts.
-   * @param {?{ start: number, end: number, items: Array<number> }} positions
-   *   The positions, which this grammar asks for (see
-   *   {@link #_impl_wantsItemPositions}).
+   * @param {?{ start: number, end: number, items: Array<number>,
+   *   counts: Array<number> }} positions The positions, which this grammar
+   *   asks for (see {@link #_impl_wantsItemPositions}).
    * @returns {NodeBox} The construction, in a box.
    */
   _impl_construct(type, parts, positions) {
-    const items = /** @type {Array<number>} */ (positions?.items ?? []);
-    let   at    = 0;
+    const items   = /** @type {Array<number>} */ (positions?.items ?? []);
+    const counts  = /** @type {Array<number>} */ (positions?.counts ?? []);
+    let   at      = 0;
+    let   countAt = 0;
+
+    /**
+     * Gets the span of the next part which has a position.
+     *
+     * @returns {?object} The span, or `null` if there is no position.
+     */
+    const nextSpan = () => {
+      const span = (at < items.length)
+        ? this._prot_spanOf(items[at], items[at + 1])
+        : null;
+
+      at += 2;
+
+      return span;
+    };
 
     /**
      * Gets a node for the next part which has a position: the part as a
@@ -180,14 +198,27 @@ export class LanguageValueParser extends BaseValueParser {
      * @param {*} part The part.
      * @returns {*} The node.
      */
-    const nodeAt = (part) => {
-      const span = (at < items.length)
-        ? this._prot_spanOf(items[at], items[at + 1])
-        : null;
+    const nodeAt = (part) => LanguageValueParser.#nodeOf(part, nextSpan());
 
-      at += 2;
+    /**
+     * Gets the {@link Holes} for a run of holes whose count is a number,
+     * with the run's span and its count's.
+     *
+     * @param {number} count The count.
+     * @returns {Holes} The node.
+     */
+    const holesOf = (count) => {
+      const span       = nextSpan();
+      const countStart = (countAt < counts.length) ? counts[countAt] : -1;
+      const countSpan  = (countStart < 0)
+        ? null
+        : this._prot_spanOf(countStart, counts[countAt + 1]);
 
-      return LanguageValueParser.#nodeOf(part, span);
+      countAt += 2;
+
+      const literal = Literal.of(new FabricInt(BigInt(count)), countSpan);
+
+      return Holes.of(literal, span);
     };
 
     let nodes;
@@ -195,7 +226,7 @@ export class LanguageValueParser extends BaseValueParser {
     switch (type) {
       case 'array': {
         nodes = parts.map((part) => ((typeof part === 'number')
-          ? Holes.of(Literal.of(new FabricInt(BigInt(part))))
+          ? holesOf(part)
           : nodeAt(part)));
         break;
       }

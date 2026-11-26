@@ -98,6 +98,19 @@ export class BaseValueParser extends BaseParser {
   #itemPositions;
 
   /**
+   * @type {number} The position of the count token of the run of holes just
+   * read, when the grammar asks for item positions, or `-1` if the run's
+   * count is not written.
+   */
+  #countStart = -1;
+
+  /**
+   * @type {number} The position just past the count token of the run of
+   * holes just read, as with {@link #countStart}.
+   */
+  #countEnd = -1;
+
+  /**
    * Constructs an instance.
    *
    * @param {string|Iterator<string>} source The text to parse, or an iterator
@@ -167,19 +180,23 @@ export class BaseValueParser extends BaseParser {
    * as the stream counts them: the construction's own, from its opening
    * token (the `[`, the `{`, or the instance's `#`) through its closing one,
    * and a start and an end (exclusive) for each item, flattened into one
-   * array, in order: for an array, one pair per item other than a run of
-   * holes; for a record, one per `[key, value]` pair, for its value (none
-   * for a spread entry); and for an instance, one for the tag and one for
-   * the payload. Each item's range runs from its first token through its
-   * last.
+   * array, in order: for an array, one pair per item, a run of holes
+   * included (from its `void` through its count), with each run written as
+   * its own item, never merged with the next; for a record, one per
+   * `[key, value]` pair, for its value (none for a spread entry); and for an
+   * instance, one for the tag and one for the payload. Each item's range
+   * runs from its first token through its last. For an array, also a start
+   * and an end for the count of each run of holes whose count is a number,
+   * flattened in the same way (`counts`): the count's own token, or `-1`
+   * and `-1` for a `void` with no count written.
    *
    * @abstract
    * @param {string} type_unused The type: `array`, `record`, or
    *   `instance`.
    * @param {Array<*>} parts_unused The parts, as above.
-   * @param {?{ start: number, end: number, items: Array<number> }}
-   *   positions_unused The positions, as above, or `null` if the grammar does
-   *   not ask for them.
+   * @param {?{ start: number, end: number, items: Array<number>,
+   *   counts: Array<number> }} positions_unused The positions, as above, or
+   *   `null` if the grammar does not ask for them.
    * @returns {object} The construction, which must not be a value.
    */
   _impl_construct(type_unused, parts_unused, positions_unused) {
@@ -703,16 +720,20 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Notes the position of an item of an open array, when the grammar asks
-   * for item positions (see {@link #notePosition}). A run of holes, whose
-   * count is the item, has none.
+   * for item positions (see {@link #notePosition}); and, for a run of holes
+   * whose count is a number, the position of the count as well (see
+   * {@link #countStart}).
    *
    * @param {ValueFrame} frame The array, a `PositionedFrame`.
    * @param {*} item The item.
    * @param {number} start The position of its first token.
    */
   #noteItem(frame, item, start) {
-    if (typeof item !== 'number') {
-      this.#notePosition(frame, start);
+    this.#notePosition(frame, start);
+
+    if (typeof item === 'number') {
+      /** @type {PositionedFrame} */ (frame).counts.push(
+        this.#countStart, this.#countEnd);
     }
   }
 
@@ -757,17 +778,18 @@ export class BaseValueParser extends BaseParser {
    * current position, just past its closing token, and its items'.
    *
    * @param {ValueFrame} frame The container.
-   * @returns {?{ start: number, end: number, items: Array<number> }} The
-   *   positions, or `null` if the grammar does not ask for them.
+   * @returns {?{ start: number, end: number, items: Array<number>,
+   *   counts: Array<number> }} The positions, or `null` if the grammar does
+   *   not ask for them.
    */
   #positionsOf(frame) {
     if (!this.#itemPositions) {
       return null;
     }
 
-    const { start, spans } = /** @type {PositionedFrame} */ (frame);
+    const { start, spans, counts } = /** @type {PositionedFrame} */ (frame);
 
-    return { start, end: this._prot_stream.position, items: spans };
+    return { start, end: this._prot_stream.position, items: spans, counts };
   }
 
   /**
@@ -809,7 +831,15 @@ export class BaseValueParser extends BaseParser {
 
     const frame = this.#newFrame('array', depth, open);
 
-    frame.builder = new FabricArray.Builder();
+    if (this.#itemPositions) {
+      // Each item as written, with no runs of holes merged, so that each has
+      // its own position; the array is built from them at its close if it
+      // turns out to hold no part.
+      frame.items = [];
+    } else {
+      frame.builder = new FabricArray.Builder();
+    }
+
     stack.push(frame);
 
     return this.#arrayItemAt(frame, token, stack);
@@ -860,9 +890,21 @@ export class BaseValueParser extends BaseParser {
   #arrayEnd(frame, stack) {
     stack.pop();
 
-    return (frame.items === null)
-      ? /** @type {ArrayBuilder} */ (frame.builder).build()
-      : this._impl_construct('array', frame.items, this.#positionsOf(frame));
+    const items = frame.items;
+
+    if (items === null) {
+      return /** @type {ArrayBuilder} */ (frame.builder).build();
+    } else if (this.#itemPositions) {
+      // The items are kept as written (see `#beginArray()`); with no part
+      // among them, the array is a value.
+      const array = BaseValueParser.#arrayElseNull(items);
+
+      if (array !== null) {
+        return array;
+      }
+    }
+
+    return this._impl_construct('array', items, this.#positionsOf(frame));
   }
 
   /**
@@ -1335,10 +1377,20 @@ export class BaseValueParser extends BaseParser {
    */
   #parseHoleRunRest(length) {
     if (!this._prot_consumePunctuation('*')) {
+      if (this.#itemPositions) {
+        this.#countStart = -1;
+        this.#countEnd   = -1;
+      }
+
       return 1;
     }
 
     const countToken = this._prot_next();
+
+    if (this.#itemPositions) {
+      this.#countStart = countToken.position;
+      this.#countEnd   = this._prot_stream.position;
+    }
 
     if (countToken.kind !== 'number') {
       return this.#atValuePositionOr(countToken, 'holeCount', 'a number');
@@ -1935,6 +1987,30 @@ export class BaseValueParser extends BaseParser {
       throw FabrivalSyntaxError.payloadTooLong(
         StringUtil.MAX_LENGTH, token.location);
     }
+  }
+
+  /**
+   * Builds the array value that a list of items is, if it is one: if every
+   * item is a value or a run of holes (its count).
+   *
+   * @param {Array<*>} items The items, as {@link #_impl_construct} takes
+   *   them.
+   * @returns {?FabricArray} The array, or `null` if an item is neither.
+   */
+  static #arrayElseNull(items) {
+    const builder = new FabricArray.Builder();
+
+    for (const item of items) {
+      if (typeof item === 'number') {
+        builder.addHoles(item);
+      } else if (item instanceof BaseFabricValue) {
+        builder.addElement(item);
+      } else {
+        return null;
+      }
+    }
+
+    return builder.build();
   }
 
   /**
