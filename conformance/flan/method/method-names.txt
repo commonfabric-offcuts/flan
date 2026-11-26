@@ -60,14 +60,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi 'it."get length"(1)' < array.fval
 --
 stderr:
-stdin: program:1:1: Method `."get length"()` takes 0 arguments; got 1.
+stdin: program:1:1-18: Method `."get length"()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi 'it."get type"(...[1, 2])' < array.fval
 --
 stderr:
-stdin: program:1:1: Method `."get type"()` takes 0 arguments; got 2.
+stdin: program:1:1-24: Method `."get type"()` takes 0 arguments; got 2.
 --
 exit 1
 
@@ -80,21 +80,21 @@ exit 1
 $ fvi 'it."get length"' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `."get length"` of a value of type `array`.
+stdin: program:1:1-15: Cannot get `."get length"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it."op []"' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `."op []"` of a value of type `array`.
+stdin: program:1:1-10: Cannot get `."op []"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it.""' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.""` of a value of type `array`.
+stdin: program:1:1-5: Cannot get `.""` of a value of type `array`.
 --
 exit 1
 
@@ -107,35 +107,35 @@ exit 1
 $ fvi 'it."get bogus"()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.bogus` of a value of type `array`.
+stdin: program:1:1-16: Cannot get `.bogus` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it."get tag"()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.tag` of a value of type `array`.
+stdin: program:1:1-14: Cannot get `.tag` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it."get  length"()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `." length"` of a value of type `array`.
+stdin: program:1:1-18: Cannot get `." length"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it."Get length"()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot call `."Get length"()` on a value of type `array`.
+stdin: program:1:1-17: Cannot call `."Get length"()` on a value of type `array`.
 --
 exit 1
 
 $ fvi 'it."get"()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot call `.get()` on a value of type `array`.
+stdin: program:1:1-10: Cannot call `.get()` on a value of type `array`.
 --
 exit 1
 
@@ -148,21 +148,21 @@ exit 1
 $ fvi 'it.hash' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.hash` of a value of type `array`.
+stdin: program:1:1-7: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it."get hash"()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.hash` of a value of type `array`.
+stdin: program:1:1-15: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'it.length()' < array.fval
 --
 stderr:
-stdin: program:1:1: Cannot call `.length()` on a value of type `array`.
+stdin: program:1:1-11: Cannot call `.length()` on a value of type `array`.
 --
 exit 1
 
@@ -174,14 +174,14 @@ exit 1
 $ fvi --no-read 'iota."op ()"(1, 2)'
 --
 stderr:
-program:1:1: Function `iota` takes 0 arguments; got 2.
+program:1:1-18: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 
 $ fvi --no-read '(1)."op ()"()'
 --
 stderr:
-program:1:1: Cannot call a value of type `int`.
+program:1:1-13: Cannot call a value of type `int`.
 --
 exit 1
 

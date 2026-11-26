@@ -196,7 +196,7 @@ are those of the
   [7,7]
 
   $ fvi --no-read '#ident("two words")'
-  program:1:1: Unbound variable: `#ident("two words")`.
+  program:1:1-19: Unbound variable: `#ident("two words")`.
 
   $ fvi --no-read '#ident(it)'
   program:1:8: Unexpected token `it`; expected a string.
@@ -484,7 +484,7 @@ $ fvi --no-read --write-format=compact '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
 $ fvi --no-read 'iota().name ?? [1][5]'
-program:1:16: Index 5 out of range (length 1).
+program:1:16-21: Index 5 out of range (length 1).
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -646,10 +646,10 @@ false
 @"<"
 
 $ fvi --no-read '1 == 1.'
-program:1:1: Cannot compare values of different types: `int`, `float`.
+program:1:1-7: Cannot compare values of different types: `int`, `float`.
 
 $ fvi --no-read '[1] < [1, 2]'
-program:1:1: Cannot compare arrays of different lengths: 1, 2.
+program:1:1-12: Cannot compare arrays of different lengths: 1, 2.
 
 $ fvi --no-read '1 :==: 2 :==: false'
 program:1:10: Cannot chain comparison operators.
@@ -658,7 +658,7 @@ $ fvi --no-read 'iota().name ?? 1 :==: 1'
 program:1:18: Cannot mix `??` with `:==:` without parentheses.
 
 $ fvi --no-read '1 :==: [1][5]'
-program:1:8: Index 5 out of range (length 1).
+program:1:8-13: Index 5 out of range (length 1).
 ```
 
 An error from the function, or from the second operand, names the call by
@@ -749,7 +749,7 @@ $ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1
 @int
 
 $ fvi '-it.type' <<<'5'
-stdin: program:1:1: Cannot call `."op -"()` on a value of type `symbol`.
+stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
 $ fvi --no-read --write-format=compact '!true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
 true
@@ -758,10 +758,10 @@ true
 true
 
 $ fvi --no-read '!1'
-program:1:1: Cannot call `."op !"()` on a value of type `int`.
+program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
 
 $ fvi --no-read '!iota().name'
-program:1:1: Cannot use an expression which produces no value as the receiver of a method call.
+program:1:1-12: Cannot use an expression which produces no value as the receiver of a method call.
 
 $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
@@ -899,7 +899,7 @@ $ fvi --write-format=compact 'const it = it["a"]; it; it.length' <<<'{ a: [1, 2]
 2
 
 $ fvi --no-read 'x; const x = 1'
-program:1:1: Unbound variable: `x`.
+program:1:1-1: Unbound variable: `x`.
 
 $ fvi --no-read 'const x = 1; const x = 2'
 program:1:20: Cannot declare `x` twice.
@@ -1120,7 +1120,7 @@ a
 b
 
 $ fvi --no-read '[1, stdout.printStr("")]'
-program:1:5: Cannot use an expression which produces no value as an array element.
+program:1:5-23: Cannot use an expression which produces no value as an array element.
 
 $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]

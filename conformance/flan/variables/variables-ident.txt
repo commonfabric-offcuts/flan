@@ -69,7 +69,7 @@ $ fvi --write-format=compact 'it["a"][#ident("it")["a"][0]]; #ident("it")[#ident
 2
 --
 stderr:
-stdin: program:1:32: No such key: `two`.
+stdin: program:1:32-62: No such key: `two`.
 --
 exit 1
 
@@ -132,56 +132,56 @@ $ fvi --write-format=compact 'const it = #ident("it")[0]; it; #ident("it")' < ar
 $ fvi --no-read '#ident("x")'
 --
 stderr:
-program:1:1: Unbound variable: `x`.
+program:1:1-11: Unbound variable: `x`.
 --
 exit 2
 
 $ fvi --no-read 'stdout.printStr("not printed"); #ident("two words")(1, 2)'
 --
 stderr:
-program:1:33: Unbound variable: `#ident("two words")`.
+program:1:33-51: Unbound variable: `#ident("two words")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("const")'
 --
 stderr:
-program:1:1: Unbound variable: `#ident("const")`.
+program:1:1-15: Unbound variable: `#ident("const")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("void").type'
 --
 stderr:
-program:1:1: Unbound variable: `#ident("void")`.
+program:1:1-14: Unbound variable: `#ident("void")`.
 --
 exit 2
 
 $ fvi --no-read '[#ident("")]'
 --
 stderr:
-program:1:2: Unbound variable: `#ident("")`.
+program:1:2-11: Unbound variable: `#ident("")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("a\"b\n")'
 --
 stderr:
-program:1:1: Unbound variable: `#ident("a\"b\n")`.
+program:1:1-16: Unbound variable: `#ident("a\"b\n")`.
 --
 exit 2
 
 $ fvi --no-read '#ident("it")'
 --
 stderr:
-program:1:1: Unbound variable: `it` (there is no input with `--no-read`).
+program:1:1-12: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
 $ fvi --no-read '#ident("n"); const n = 1'
 --
 stderr:
-program:1:1: Unbound variable: `n`.
+program:1:1-11: Unbound variable: `n`.
 --
 exit 2
 

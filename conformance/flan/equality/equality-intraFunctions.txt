@@ -84,35 +84,35 @@ true
 $ fvi --no-read '#ident("op ==")()'
 --
 stderr:
-program:1:1: Function `op ==` takes 2 arguments; got 0.
+program:1:1-17: Function `op ==` takes 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read '#ident("op ==")(1)'
 --
 stderr:
-program:1:1: Function `op ==` takes 2 arguments; got 1.
+program:1:1-18: Function `op ==` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '#ident("op ==")(1, 2, 3)'
 --
 stderr:
-program:1:1: Function `op ==` takes 2 arguments; got 3.
+program:1:1-24: Function `op ==` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read '#ident("op !=")(1)'
 --
 stderr:
-program:1:1: Function `op !=` takes 2 arguments; got 1.
+program:1:1-18: Function `op !=` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '#ident("op !=")(...[1, 2, 3, 4])'
 --
 stderr:
-program:1:1: Function `op !=` takes 2 arguments; got 4.
+program:1:1-32: Function `op !=` takes 2 arguments; got 4.
 --
 exit 1
 
@@ -123,14 +123,14 @@ exit 1
 $ fvi --no-read '#ident("op ==")(iota().name, 1)'
 --
 stderr:
-program:1:17: Cannot use an expression which produces no value as a call argument.
+program:1:17-27: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read '#ident("op !=")(1, iota().name)'
 --
 stderr:
-program:1:20: Cannot use an expression which produces no value as a call argument.
+program:1:20-30: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
@@ -166,28 +166,28 @@ $ fvi --no-read --write-format=compact --load-from=methods.flan
 $ fvi --no-read '"a"."op =="(1)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `string`, `int`.
+program:1:1-14: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read '@a."op =="("a")'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `symbol`, `string`.
+program:1:1-15: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op =="(1.)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `int`, `float`.
+program:1:1-15: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read 'iota."op =="(iota.iota)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `object`, `iota`.
+program:1:1-23: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
@@ -198,21 +198,21 @@ exit 1
 $ fvi --no-read '(1)."op =="()'
 --
 stderr:
-program:1:1: Method `."op =="()` takes 1 argument; got 0.
+program:1:1-13: Method `."op =="()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '(1)."op =="(1, 2)'
 --
 stderr:
-program:1:1: Method `."op =="()` takes 1 argument; got 2.
+program:1:1-17: Method `."op =="()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '(1)."op =="(iota().name)'
 --
 stderr:
-program:1:13: Cannot use an expression which produces no value as a method argument.
+program:1:13-23: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
@@ -224,20 +224,20 @@ exit 1
 $ fvi --no-read '(1)."op !="(2)'
 --
 stderr:
-program:1:1: Cannot call `."op !="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'nan."op !="(nan)'
 --
 stderr:
-program:1:1: Cannot call `."op !="()` on a value of type `float`.
+program:1:1-16: Cannot call `."op !="()` on a value of type `float`.
 --
 exit 1
 
 $ fvi --no-read '[1]."op !="([1])'
 --
 stderr:
-program:1:1: Cannot call `."op !="()` on a value of type `array`.
+program:1:1-16: Cannot call `."op !="()` on a value of type `array`.
 --
 exit 1

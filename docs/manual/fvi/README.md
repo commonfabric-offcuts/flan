@@ -363,7 +363,7 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: `<program>:<line>:<column>: <message>`.
+is none: `<program>:<line>:<column>-<endColumn>: <message>`.
 
 ### Reading FVJ1
 
@@ -442,9 +442,9 @@ run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
 
 A variable in the statement list which neither of those nor the standard
 global environment binds, and which no declaration before it in the list
-declares, is a usage error, ``program:<line>:<column>: Unbound variable:
-`<name>`.``, naming the first such variable in the order written, located
-where it first appears, and found before any input is read. (A declaration may give a name which is bound
+declares, is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
+variable: `<name>`.``, naming the first such variable in the order written,
+located where it first appears, and found before any input is read. (A declaration may give a name which is bound
 already, `it` included, for the statements after it.) Passing no expression argument is the same as just
 passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
@@ -482,7 +482,7 @@ of its statements, is a usage error, found before any input is read.
 $ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
-stdin: program:1:1: Index 0 out of range (length 0).
+stdin: program:1:1-5: Index 0 out of range (length 0).
 ```
 
 ### Loading the program from a file
@@ -910,12 +910,14 @@ be parsed. Each is reported as one line on stderr, which begins with that
 position, with no `fvi:` and no pointer to `--help`:
 
 ```
-argument #<N>:<line>:<column>: <message>   (an argument that does not parse)
-<program>:<line>:<column>: <message>       (an unbound variable, or a syntax
-                                            error in the expression)
+argument #<N>:<line>:<column>: <message>        (an argument that does not
+                                                 parse)
+<program>:<line>:<column>: <message>            (a syntax error in the
+                                                 expression)
+<program>:<line>:<column>-<endColumn>: <message> (an unbound variable)
 ```
 
-where an unbound variable is located at its first appearance.
+where an unbound variable is located by its extent at its first appearance.
 
 `fvi:` begins only the messages which have nothing to locate. An error with
 a position to cite begins with that position instead. So a language-level
@@ -924,16 +926,20 @@ evaluated, or a result that cannot be written) is reported as one line on
 stderr:
 
 ```
-<source>:<line>:<column>: <message>            (a syntax error in the input)
-<source>: <program>:<line>:<column>: <message> (a runtime error)
-<source>: <message>                            (one with no line and column)
+<source>:<line>:<column>: <message>                        (a syntax error in
+                                                            the input)
+<source>: <program>:<line>:<column>-<endColumn>: <message> (a runtime error)
+<source>: <message>                                        (one with no line
+                                                            and column)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
 is no source, and the runtime-error form has no `<source>:` part.
-`<program>` is `program`, or the path given to `--load-from`, and the line
-and column locate where in the program's text the error arose (see the
+`<program>` is `program`, or the path given to `--load-from`, and the lines
+and columns locate the extent of the part of the program's text where the
+error arose, from its first character through its last; a part which crosses
+lines ends `-<endLine>:<endColumn>` (see the
 [errors page](../flan/errors.md#runtime-errors)). The rest is the error's
 message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. A

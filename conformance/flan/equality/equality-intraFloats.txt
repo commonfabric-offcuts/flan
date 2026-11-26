@@ -114,27 +114,27 @@ $ fvi --no-read --write-format=compact '[#ident("op :==:")(1, 1.), #ident("op :!
 $ fvi --no-read '#ident("op ==")(1, 1.)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `int`, `float`.
+program:1:1-22: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read '#ident("op !=")(1., 1)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `float`, `int`.
+program:1:1-22: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
 $ fvi --no-read '#ident("op ==")(0, -0.)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `int`, `float`.
+program:1:1-23: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read '#ident("op ==")(nan, 0)'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `float`, `int`.
+program:1:1-23: Cannot compare values of different types: `float`, `int`.
 --
 exit 1

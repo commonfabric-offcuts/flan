@@ -36,28 +36,28 @@ $ fvi --no-read --write-format=compact 'true.type; false.type; null.type; undefi
 $ fvi foo < array.fval
 --
 stderr:
-program:1:1: Unbound variable: `foo`.
+program:1:1-3: Unbound variable: `foo`.
 --
 exit 2
 
 $ fvi foo.length < array.fval
 --
 stderr:
-program:1:1: Unbound variable: `foo`.
+program:1:1-3: Unbound variable: `foo`.
 --
 exit 2
 
 $ fvi '(foo)' < array.fval
 --
 stderr:
-program:1:2: Unbound variable: `foo`.
+program:1:2-4: Unbound variable: `foo`.
 --
 exit 2
 
 $ fvi 'it; foo' < array.fval
 --
 stderr:
-program:1:5: Unbound variable: `foo`.
+program:1:5-7: Unbound variable: `foo`.
 --
 exit 2
 
@@ -67,14 +67,14 @@ exit 2
 $ fvi 'bar; foo; it' < array.fval
 --
 stderr:
-program:1:1: Unbound variable: `bar`.
+program:1:1-3: Unbound variable: `bar`.
 --
 exit 2
 
 $ fvi '(it[0]).type; ((x))[0]; y' < array.fval
 --
 stderr:
-program:1:17: Unbound variable: `x`.
+program:1:17-17: Unbound variable: `x`.
 --
 exit 2
 
@@ -84,14 +84,14 @@ exit 2
 $ fvi it1 < array.fval
 --
 stderr:
-program:1:1: Unbound variable: `it1`.
+program:1:1-3: Unbound variable: `it1`.
 --
 exit 2
 
 $ fvi It < array.fval
 --
 stderr:
-program:1:1: Unbound variable: `It`.
+program:1:1-2: Unbound variable: `It`.
 --
 exit 2
 
@@ -101,14 +101,14 @@ exit 2
 $ fvi --no-read it
 --
 stderr:
-program:1:1: Unbound variable: `it` (there is no input with `--no-read`).
+program:1:1-2: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
 $ fvi --no-read '[1].length; foo'
 --
 stderr:
-program:1:13: Unbound variable: `foo`.
+program:1:13-15: Unbound variable: `foo`.
 --
 exit 2
 

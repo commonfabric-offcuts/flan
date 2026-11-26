@@ -513,22 +513,28 @@ environment, and evaluation stops there. Its message has the form
 
 where `<message>` is one of the texts in the
 [catalog](#runtime-error-catalog) below, and `<location>` is where in the
-program the error arose, in the form a syntax error's
-[location](#location) takes: `<path>:<line>:<column>`, given by a host which
-has the program's source, as `fvi` does. Where a host has only the
-[span](./ast.md#spans) of the program's AST and not the source, the location
-is `<path>@<start>`, the span's start as a count of code points from the start
-of the source, with the path the span gives or
-[inherits](./ast.md#spans). Where the span has no path to give, nor any
-inherited, the location is `@<start>`; where it has no start, `<path>`. With
-no span at all (an AST built without them), the message is `<message>`
-alone.
+program the error arose: the extent of the part of the program being
+evaluated, from its first character through its last. A host which has the
+program's source, as `fvi` does, gives it in lines and columns, counted as a
+syntax error's [location](#location) is: `<path>:<line>:<column>-<endColumn>`
+for a part on one line, and `<path>:<line>:<column>-<endLine>:<endColumn>` for
+one which crosses lines, where `<endLine>` and `<endColumn>` are those of the
+part's last character. Where a host has only the [span](./ast.md#spans) of the
+program's AST and not the source, the location is `<path>@<start>+<length>`:
+the span's start, as a count of code points from the start of the source, and
+its length in code points, with the path the span gives or
+[inherits](./ast.md#spans). As much of that as the span has is given: with no
+path to give, nor any inherited, the location begins `@`; with no length (or a
+length of `0`), it is the start alone (`<path>:<line>:<column>`, or
+`<path>@<start>`); with no start, it is `<path>`. With no span at all (an AST
+built without them), the message is `<message>` alone.
 
-The location is the start of the innermost part of the program being
+The location is the extent of the innermost part of the program being
 evaluated when the error arose, among those with a span (see
 [Flan AST types](./ast.md#spans)): the call that failed, a getter call,
 method call, bracket form, or call, which spans all of its text, its target
-included (so `it[0].length` is located at `it`); for an operator, the whole of
+included (so `it[0].length` is located at all of `it[0].length`, and a failure
+of its `it[0]` at `it[0]` alone); for an operator, the whole of
 it, from its first operand, or for a
 [prefix operator](./README.md#prefix-operators), from the operator, as in
 `!it[0]`; the expression in a [construction](./README.md#expressions) or among
@@ -539,8 +545,8 @@ expression of a `const` declaration which produces no value. A part of a
 program with no span of its own is located by the nearest part around it
 which has one. So `[it[5]]`, `it.hash(it[5])`, `iota().name ?? it[5]`, and
 `const x = it[5]` against `[1]` each report `Index 5 out of range (length 1).`
-located at the `it` of `it[5]`: `program:1:2`, `program:1:9`, `program:1:16`,
-and `program:1:11`.
+located at `it[5]`: `program:1:2-6`, `program:1:9-13`, `program:1:16-20`, and
+`program:1:11-15`.
 
 The one runtime error that is about a name rather than an operation is an
 unbound variable:
@@ -829,13 +835,17 @@ The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
 as the source path, and reports a language-level error on stderr as one line,
 which begins with where the error is: for a syntax error in the input,
 `<source>:<line>:<column>: <message>`; and for a runtime error,
-`<source>: <program>:<line>:<column>: <message>`, where `<program>` is
-`program`, or the program file's path, and the line and column are of the
-program's text (with `--no-read`, there is no `<source>: `). A program that
-does not parse, or which mentions a variable that nothing binds, is a usage
-error, reported as `program:<line>:<column>: <message>`, with the file's path
-in place of `program` when the program is loaded from a file (`--load-from`),
-and with no pointer to `--help`, which is for errors in the options. A message with a position to cite has no
-`fvi:` before it; `fvi:` begins only those with nothing to locate, such as a
-usage error in the options or a file that cannot be opened. See the
+`<source>: <program>:<line>:<column>-<endColumn>: <message>` (or
+`-<endLine>:<endColumn>` for a part which crosses lines; see
+[Runtime errors](#runtime-errors)), where `<program>` is `program`, or the
+program file's path, and the lines and columns are of the program's text (with
+`--no-read`, there is no `<source>: `). A program that does not parse is a
+usage error, reported as `program:<line>:<column>: <message>`, and one which
+mentions a variable that nothing binds as
+`program:<line>:<column>-<endColumn>: <message>`, the variable's extent; in
+both, with the file's path in place of `program` when the program is loaded
+from a file (`--load-from`), and with no pointer to `--help`, which is for
+errors in the options. A message with a position to cite has no `fvi:` before
+it; `fvi:` begins only those with nothing to locate, such as a usage error in
+the options or a file that cannot be opened. See the
 [`fvi` manual](../fvi/README.md).

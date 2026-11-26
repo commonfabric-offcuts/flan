@@ -24,56 +24,56 @@ $ fvi --write-format=compact \
 $ fvi it.tag < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.tag` of a value of type `quant`.
+stdin: program:1:1-6: Cannot get `.tag` of a value of type `quant`.
 --
 exit 1
 
 $ fvi it.payload < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.payload` of a value of type `quant`.
+stdin: program:1:1-10: Cannot get `.payload` of a value of type `quant`.
 --
 exit 1
 
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.length` of a value of type `quant`.
+stdin: program:1:1-9: Cannot get `.length` of a value of type `quant`.
 --
 exit 1
 
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.size` of a value of type `quant`.
+stdin: program:1:1-7: Cannot get `.size` of a value of type `quant`.
 --
 exit 1
 
 $ fvi it.blob < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.blob` of a value of type `quant`.
+stdin: program:1:1-7: Cannot get `.blob` of a value of type `quant`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot index a value of type `quant`.
+stdin: program:1:1-5: Cannot index a value of type `quant`.
 --
 exit 1
 
 $ fvi it.unit.length < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.length` of a value of type `symbol`.
+stdin: program:1:1-14: Cannot get `.length` of a value of type `symbol`.
 --
 exit 1
 
 $ fvi 'it.unit()' < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot call `.unit()` on a value of type `quant`.
+stdin: program:1:1-9: Cannot call `.unit()` on a value of type `quant`.
 --
 exit 1
 

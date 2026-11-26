@@ -188,8 +188,8 @@ export class FviRunner {
    * results, for stderr: the input's source, if there is one, and the
    * message, with no `fvi:` (which is for what is not the program's own
    * doing). A runtime error which carries the span of where in the program
-   * it arose is located by the span's start, as a line and column of the
-   * program's text, in the form a syntax error's location takes.
+   * it arose is located by the span's extent, as lines and columns of the
+   * program's text, counted as a syntax error's location is.
    *
    * @param {FabrivalError} error The error.
    * @param {?string} source Description of the input source, or `null` if
@@ -375,12 +375,16 @@ export class FviRunner {
   }
 
   /**
-   * Gets the location of the start of a span in the program, as
-   * `<path>:<line>:<column>`, counted as a syntax error's location is.
+   * Gets the location of a span in the program, counted as a syntax error's
+   * location is: `<path>:<line>:<column>-<endColumn>` for a span on one line,
+   * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
+   * lines, the end being the span's last character; and
+   * `<path>:<line>:<column>` for a span with no length, or length `0`.
    *
    * @param {Options} options The run's options, for the program's text and
    *   path.
-   * @param {{ path?: string, start?: number }} span The span.
+   * @param {{ path?: string, start?: number, length?: number }} span The
+   *   span.
    * @returns {?string} The location, or `null` if the span is not in the
    *   program.
    */
@@ -388,21 +392,48 @@ export class FviRunner {
     const { expression, loadFrom } = options;
     const path = loadFrom ?? FviRunner.#PROGRAM_LABEL;
 
+    const startIndex = span.start ?? null;
+    const length     = span.length ?? 0;
+
     // A span with no path is taken to be in the program, which is the only
     // source of the run's nodes; one with no start locates only the source.
     if ((span.path ?? path) !== path) {
       return null;
-    } else if ((span.start ?? null) === null) {
+    } else if (startIndex === null) {
       return path;
     }
 
+    const start = FviRunner.#positionOf(expression, startIndex);
+    const where = `${path}:${start.line}:${start.column}`;
+
+    if (length <= 0) {
+      return where;
+    }
+
+    const end = FviRunner.#positionOf(expression, startIndex + length - 1);
+
+    return (end.line === start.line)
+      ? `${where}-${end.column}`
+      : `${where}-${end.line}:${end.column}`;
+  }
+
+  /**
+   * Gets the line and column of a character of a text, given by its index
+   * in code points, counted as a syntax error's location is: lines and
+   * columns from `1`, a line break being `\n`, `\r`, or `\r\n`.
+   *
+   * @param {string} text The text.
+   * @param {number} index The character's index, in code points.
+   * @returns {{ line: number, column: number }} The line and column.
+   */
+  static #positionOf(text, index) {
     let line   = 1;
     let column = 1;
     let count  = 0;
     let prev   = '';
 
-    for (const char of expression) {
-      if (count === span.start) {
+    for (const char of text) {
+      if (count === index) {
         break;
       }
 
@@ -419,7 +450,7 @@ export class FviRunner {
       count++;
     }
 
-    return `${path}:${line}:${column}`;
+    return { line, column };
   }
 
   /**

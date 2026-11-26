@@ -84,35 +84,35 @@ true
 $ fvi --no-read '#ident("op :==:")()'
 --
 stderr:
-program:1:1: Function `op :==:` takes 2 arguments; got 0.
+program:1:1-19: Function `op :==:` takes 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :==:")(1)'
 --
 stderr:
-program:1:1: Function `op :==:` takes 2 arguments; got 1.
+program:1:1-20: Function `op :==:` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :==:")(1, 2, 3)'
 --
 stderr:
-program:1:1: Function `op :==:` takes 2 arguments; got 3.
+program:1:1-26: Function `op :==:` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :!=:")(1)'
 --
 stderr:
-program:1:1: Function `op :!=:` takes 2 arguments; got 1.
+program:1:1-20: Function `op :!=:` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :!=:")(...[1, 2, 3, 4])'
 --
 stderr:
-program:1:1: Function `op :!=:` takes 2 arguments; got 4.
+program:1:1-34: Function `op :!=:` takes 2 arguments; got 4.
 --
 exit 1
 
@@ -123,14 +123,14 @@ exit 1
 $ fvi --no-read '#ident("op :==:")(iota().name, 1)'
 --
 stderr:
-program:1:19: Cannot use an expression which produces no value as a call argument.
+program:1:19-29: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read '#ident("op :!=:")(1, stdout.printStr(""))'
 --
 stderr:
-program:1:22: Cannot use an expression which produces no value as a call argument.
+program:1:22-40: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
@@ -184,21 +184,21 @@ $ fvi --no-read --write-format=compact --load-from=method.flan
 $ fvi --no-read '"a"."op :==:"()'
 --
 stderr:
-program:1:1: Method `."op :==:"()` takes 1 argument; got 0.
+program:1:1-15: Method `."op :==:"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '"a"."op :==:"("a", "a")'
 --
 stderr:
-program:1:1: Method `."op :==:"()` takes 1 argument; got 2.
+program:1:1-23: Method `."op :==:"()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '"a"."op :==:"(iota().name)'
 --
 stderr:
-program:1:15: Cannot use an expression which produces no value as a method argument.
+program:1:15-25: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
@@ -209,21 +209,21 @@ exit 1
 $ fvi --no-read '(1)."op :!=:"(2)'
 --
 stderr:
-program:1:1: Cannot call `."op :!=:"()` on a value of type `int`.
+program:1:1-16: Cannot call `."op :!=:"()` on a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'stdout."op :!=:"(stdout)'
 --
 stderr:
-program:1:1: Cannot call `."op :!=:"()` on `stdout`: it has no such method.
+program:1:1-24: Cannot call `."op :!=:"()` on `stdout`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read '(1)."get op :==:"()'
 --
 stderr:
-program:1:1: Cannot get `."op :==:"` of a value of type `int`.
+program:1:1-19: Cannot get `."op :==:"` of a value of type `int`.
 --
 exit 1
 
@@ -242,6 +242,6 @@ exit 2
 $ fvi --no-read 'op :==:(1)'
 --
 stderr:
-program:1:1: Unbound variable: `op`.
+program:1:1-2: Unbound variable: `op`.
 --
 exit 2

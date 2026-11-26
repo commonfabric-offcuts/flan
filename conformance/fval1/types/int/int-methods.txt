@@ -17,28 +17,28 @@ $ fvi --write-format=compact it.type < value-1.fval
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.length` of a value of type `int`.
+stdin: program:1:1-9: Cannot get `.length` of a value of type `int`.
 --
 exit 1
 
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.size` of a value of type `int`.
+stdin: program:1:1-7: Cannot get `.size` of a value of type `int`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot index a value of type `int`.
+stdin: program:1:1-5: Cannot index a value of type `int`.
 --
 exit 1
 
 $ fvi it.tag < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.tag` of a value of type `int`.
+stdin: program:1:1-6: Cannot get `.tag` of a value of type `int`.
 --
 exit 1
 
@@ -111,6 +111,6 @@ $ fvi --write-format=compact \
 $ fvi it.displayWidth < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.displayWidth` of a value of type `int`.
+stdin: program:1:1-15: Cannot get `.displayWidth` of a value of type `int`.
 --
 exit 1

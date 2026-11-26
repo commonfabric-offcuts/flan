@@ -74,9 +74,9 @@ describe('Holes', () => {
 
     expect(countOf(holes('n'), env)).toBe(3n);
     expect(() => countOf(holes('z'), env))
-      .toThrow('p@0: Hole count must be a positive integer.');
+      .toThrow('p@0+1: Hole count must be a positive integer.');
     expect(() => countOf(holes('s'), env))
-      .toThrow('p@0: Hole count must be a value of type `int`; got `string`.');
+      .toThrow('p@0+1: Hole count must be a value of type `int`; got `string`.');
   });
 
   test('gives an error its span only if the error has none', () => {
@@ -86,9 +86,9 @@ describe('Holes', () => {
     const env     = Environment.EMPTY;
 
     expect(() => countOf(Holes.of(spanned, span), env))
-      .toThrow('p@0: Index 5 out of range (length 1).');
+      .toThrow('p@0+6: Index 5 out of range (length 1).');
     expect(() => countOf(Holes.of(plain, span), env))
-      .toThrow(/^q@1: Index 5 out of range/);
+      .toThrow(/^q@1\+6: Index 5 out of range/);
   });
 
   test('gives its path to the spans inside it which have none', () => {
@@ -97,7 +97,7 @@ describe('Holes', () => {
 
     expect(pathless.span).toStrictEqual({ start: 0, length: 6 });
     expect(() => countOf(Holes.of(pathless, span), Environment.EMPTY))
-      .toThrow(/^q@0: Index 5 out of range/);
+      .toThrow(/^q@0\+6: Index 5 out of range/);
   });
 
   test('adds its holes to the array being built', () => {

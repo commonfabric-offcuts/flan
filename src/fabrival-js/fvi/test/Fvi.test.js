@@ -111,7 +111,8 @@ describe('variables', () => {
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        `program:1:${column}: Unbound variable: \`${name}\`.\n`);
+        `program:1:${column}-${column + name.length - 1}: Unbound variable: `
+        + `\`${name}\`.\n`);
     }
   });
 
@@ -171,8 +172,8 @@ describe('--no-read', () => {
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(`program:1:${column}: Unbound variable: `
-        + '`it` (there is no input with `--no-read`).\n');
+      expect(result.stderr).toBe(`program:1:${column}-${column + 1}: `
+        + 'Unbound variable: `it` (there is no input with `--no-read`).\n');
     }
   });
 
@@ -181,7 +182,7 @@ describe('--no-read', () => {
 
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('program:1:13: Unbound variable: `foo`.\n');
+    expect(result.stderr).toBe('program:1:13-15: Unbound variable: `foo`.\n');
   });
 
   test('is a usage error without an expression', () => {
@@ -232,7 +233,7 @@ describe('--no-read', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'program:1:4: Index 5 out of range (length 1).\n');
+      'program:1:4-9: Index 5 out of range (length 1).\n');
   });
 });
 
@@ -388,7 +389,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: program:1:7: Index 5 out of range (length 1).\n'
+          '2: program:1:7-12: Index 5 out of range (length 1).\n'
         ]
       });
   });
@@ -1461,7 +1462,7 @@ describe('--load-from', () => {
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });
     expect(run(['--no-read', '--load-from=prog.flan'], prog))
-      .toStrictEqual(located('prog.flan:1:1: Unbound variable: `it` '
+      .toStrictEqual(located('prog.flan:1:1-2: Unbound variable: `it` '
         + '(there is no input with `--no-read`).'));
   });
 

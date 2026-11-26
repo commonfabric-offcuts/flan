@@ -302,6 +302,6 @@ describe('VarDef', () => {
     expect(environment.has('a')).toBe(false);
     expect(FreeVariables.of(declaration)).toStrictEqual(['x']);
     expect(() => evaluateDeclaration(declaration, Environment.EMPTY))
-      .toThrow('p@0: Unbound variable: `x`.');
+      .toThrow('p@0+1: Unbound variable: `x`.');
   });
 });

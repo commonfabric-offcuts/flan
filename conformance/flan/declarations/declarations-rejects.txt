@@ -276,28 +276,28 @@ exit 2
 $ fvi --no-read 'x; const x = 1'
 --
 stderr:
-program:1:1: Unbound variable: `x`.
+program:1:1-1: Unbound variable: `x`.
 --
 exit 2
 
 $ fvi --no-read 'const x = x'
 --
 stderr:
-program:1:11: Unbound variable: `x`.
+program:1:11-11: Unbound variable: `x`.
 --
 exit 2
 
 $ fvi --no-read 'const x = [1, y]; const y = 2'
 --
 stderr:
-program:1:15: Unbound variable: `y`.
+program:1:15-15: Unbound variable: `y`.
 --
 exit 2
 
 $ fvi 'stdout.printStr("not printed\n"); late; const late = 1' < record.fval
 --
 stderr:
-program:1:35: Unbound variable: `late`.
+program:1:35-38: Unbound variable: `late`.
 --
 exit 2
 
@@ -311,14 +311,14 @@ $ fvi --no-read 'const a = stdout.printStr("printed\n")'
 printed
 --
 stderr:
-program:1:11: Cannot use an expression which produces no value as the value of a `const`.
+program:1:11-38: Cannot use an expression which produces no value as the value of a `const`.
 --
 exit 1
 
 $ fvi --no-read 'const a = iota().name; 1'
 --
 stderr:
-program:1:11: Cannot use an expression which produces no value as the value of a `const`.
+program:1:11-21: Cannot use an expression which produces no value as the value of a `const`.
 --
 exit 1
 
@@ -326,14 +326,14 @@ $ fvi --write-format=compact 'it["a"]; const b = it["a"][5]; 2' < record.fval
 [1,2]
 --
 stderr:
-stdin: program:1:20: Index 5 out of range (length 2).
+stdin: program:1:20-29: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi --write-format=compact 'const b = [it["nope"]]' < record.fval
 --
 stderr:
-stdin: program:1:12: No such key: `nope`.
+stdin: program:1:12-21: No such key: `nope`.
 --
 exit 1
 

@@ -26,21 +26,21 @@ $ fvi --write-format=compact \
 $ fvi 'it[5]' < value-1.fval
 --
 stderr:
-stdin: program:1:1: Index 5 out of range (length 5).
+stdin: program:1:1-5: Index 5 out of range (length 5).
 --
 exit 1
 
 $ fvi 'it[-1]' < value-1.fval
 --
 stderr:
-stdin: program:1:1: Index -1 out of range (length 5).
+stdin: program:1:1-6: Index -1 out of range (length 5).
 --
 exit 1
 
 $ fvi it.payload < value-1.fval
 --
 stderr:
-stdin: program:1:1: Cannot get `.payload` of a value of type `string`.
+stdin: program:1:1-10: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 

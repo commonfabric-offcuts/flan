@@ -28,7 +28,7 @@ describe('FabrivalRuntimeError', () => {
     const cause = FabrivalRuntimeError.unsupportedGetter('length', 'int');
     const error = FabrivalRuntimeError.withSpan(cause, span);
 
-    expect(error.message).toBe('p@3: Cannot get `.length` of a value of type `int`.');
+    expect(error.message).toBe('p@3+4: Cannot get `.length` of a value of type `int`.');
     expect(error.catalogMessage).toBe(cause.message);
     expect(error.span).toStrictEqual(span);
     expect(error.cause).toBe(cause);
@@ -48,13 +48,17 @@ describe('FabrivalRuntimeError', () => {
   });
 
   test('a message gives as much of a span\'s location as there is', () => {
-    const cause = FabrivalRuntimeError.holeCountNotPositive();
-    const span  = (/** @type {*} */ s) => s;
+    const cause     = FabrivalRuntimeError.holeCountNotPositive();
+    const messageOf = (/** @type {*} */ span) =>
+      FabrivalRuntimeError.withSpan(cause, span).message;
 
-    expect(FabrivalRuntimeError.withSpan(cause, span({ start: 3 })).message)
-      .toBe(`@3: ${cause.message}`);
-    expect(FabrivalRuntimeError.withSpan(cause, span({ path: 'p' })).message)
-      .toBe(`p: ${cause.message}`);
+    expect(messageOf({ start: 3 })).toBe(`@3: ${cause.message}`);
+    expect(messageOf({ start: 3, length: 2 })).toBe(`@3+2: ${cause.message}`);
+    expect(messageOf({ path: 'p', start: 3, length: 0 }))
+      .toBe(`p@3: ${cause.message}`);
+    expect(messageOf({ path: 'p', start: 3, length: 2 }))
+      .toBe(`p@3+2: ${cause.message}`);
+    expect(messageOf({ path: 'p' })).toBe(`p: ${cause.message}`);
   });
 
   test('`partWrongType()` names the part, capitalized', () => {
@@ -84,7 +88,7 @@ describe('FabrivalRuntimeError', () => {
 
     expect(caught).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
-    // The call's span is all its text, from `value`.
-    expect(caught.message).toBe('p@0: Cannot index a value of type `int`.');
+    // The call's span is all its text, `value[1]`.
+    expect(caught.message).toBe('p@0+8: Cannot index a value of type `int`.');
   });
 });

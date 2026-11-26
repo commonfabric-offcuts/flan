@@ -19,9 +19,10 @@ import { FabrivalError } from '#x/FabrivalError';
  * Construct instances with the static factories, one per situation. An
  * instance may carry the span of the part of the program being evaluated
  * when the problem arose ({@link #span}); the message then begins with the
- * span's path and start, `<path>@<start>: `, and {@link #catalogMessage} is
- * the message without it. A host with the program's source can say where the
- * span starts by line and column instead (see the manual's errors page).
+ * span's path, start, and length, `<path>@<start>+<length>: `, and
+ * {@link #catalogMessage} is the message without it. A host with the
+ * program's source can say where the span is by lines and columns instead
+ * (see the manual's errors page).
  */
 export class FabrivalRuntimeError extends FabrivalError {
   /** @type {string} The message, without the span's location. */
@@ -859,21 +860,26 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * Gets the location a message begins with, for a span: `<path>@<start>`,
-   * or as much of that as the span has, or `null` if it has neither.
+   * Gets the location a message begins with, for a span:
+   * `<path>@<start>+<length>`, or as much of that as the span has (no
+   * `+<length>` for a length which is absent or `0`), or `null` if it has
+   * neither a path nor a start.
    *
    * @param {ErrorSpan} span The span.
    * @returns {?string} The location, or `null` for none.
    */
   static #locationOf(span) {
-    const path  = span.path ?? null;
-    const start = span.start ?? null;
+    const path   = span.path ?? null;
+    const start  = span.start ?? null;
+    const length = span.length ?? 0;
 
     if (start === null) {
       return path;
     }
 
-    return `${path ?? ''}@${start}`;
+    const where = `${path ?? ''}@${start}`;
+
+    return (length > 0) ? `${where}+${length}` : where;
   }
 
   /**

@@ -36,14 +36,14 @@ $ fvi --no-read --read-format=string:null-terminated --write-format=compact '"x"
 $ fvi --no-read it
 --
 stderr:
-program:1:1: Unbound variable: `it` (there is no input with `--no-read`).
+program:1:1-2: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
 $ fvi --no-read '[1].length; it.type'
 --
 stderr:
-program:1:13: Unbound variable: `it` (there is no input with `--no-read`).
+program:1:13-14: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
@@ -92,6 +92,6 @@ $ fvi --no-read '1; [1][5]; 2'
 1
 --
 stderr:
-program:1:4: Index 5 out of range (length 1).
+program:1:4-9: Index 5 out of range (length 1).
 --
 exit 1

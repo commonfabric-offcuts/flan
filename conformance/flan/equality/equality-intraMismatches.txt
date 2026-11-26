@@ -9,7 +9,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")("abc", @abc); 
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `string`, `symbol`.
+program:1:11-38: Cannot compare values of different types: `string`, `symbol`.
 --
 exit 1
 
@@ -17,7 +17,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(@abc, "abc"); 
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `symbol`, `string`.
+program:1:11-38: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
@@ -25,7 +25,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")("1", 1); "afte
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `string`, `int`.
+program:1:11-33: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(null, undefine
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `null`, `undefined`.
+program:1:11-42: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
@@ -41,7 +41,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(null, false); 
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `null`, `boolean`.
+program:1:11-38: Cannot compare values of different types: `null`, `boolean`.
 --
 exit 1
 
@@ -49,7 +49,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(0, false); "af
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `int`, `boolean`.
+program:1:11-35: Cannot compare values of different types: `int`, `boolean`.
 --
 exit 1
 
@@ -57,7 +57,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")("", []); "afte
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `string`, `array`.
+program:1:11-33: Cannot compare values of different types: `string`, `array`.
 --
 exit 1
 
@@ -65,7 +65,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")([], {}); "afte
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `array`, `record`.
+program:1:11-33: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
@@ -73,7 +73,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")({ a: 1 }, #T@1
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `record`, `instance`.
+program:1:11-50: Cannot compare values of different types: `record`, `instance`.
 --
 exit 1
 
@@ -81,7 +81,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[u: 1], 
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `quant`, `int`.
+program:1:11-42: Cannot compare values of different types: `quant`, `int`.
 --
 exit 1
 
@@ -89,7 +89,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#0x[01], #base
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `blob`, `hash`.
+program:1:11-51: Cannot compare values of different types: `blob`, `hash`.
 --
 exit 1
 
@@ -97,7 +97,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(#quant[epochDa
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `quant`, `instance`.
+program:1:11-62: Cannot compare values of different types: `quant`, `instance`.
 --
 exit 1
 
@@ -105,7 +105,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(iota(), 0); "a
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `iota`, `int`.
+program:1:11-36: Cannot compare values of different types: `iota`, `int`.
 --
 exit 1
 
@@ -113,7 +113,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op !=")(stdout, "stdou
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `object`, `string`.
+program:1:11-43: Cannot compare values of different types: `object`, `string`.
 --
 exit 1
 
@@ -121,7 +121,7 @@ $ fvi --no-read --write-format=compact '"before"; #ident("op ==")(#ident("op =="
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `object`, `iota`.
+program:1:11-53: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 

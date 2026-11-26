@@ -34,7 +34,7 @@ $ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota()
 "iota"
 
 $ fvi --no-read '[iota().name]'
-program:1:2: Cannot use an expression which produces no value as an array element.
+program:1:2-12: Cannot use an expression which produces no value as an array element.
 
 $ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
 ["(unnamed)"]
@@ -65,7 +65,7 @@ $ fvi --no-read --write-format=compact 'iota().type; [iota().sequence, iota().se
 [1,2]
 
 $ fvi --no-read 'iota(1)'
-program:1:1: Function `iota` takes 0 arguments; got 1.
+program:1:1-7: Function `iota` takes 0 arguments; got 1.
 ```
 
 ## Output forms

@@ -25,7 +25,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-arrays.flan:8:1: Cannot compare the values: nesting too deep: more than 512 levels.
+arrays.flan:8:1-16: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -47,7 +47,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-records.flan:8:1: Cannot compare the values: nesting too deep: more than 512 levels.
+records.flan:8:1-16: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -69,7 +69,7 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 "before"
 --
 stderr:
-instances.flan:8:1: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:8:1-16: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -89,7 +89,7 @@ ge(deep, deeper)
 $ fvi --no-read --write-format=compact --load-from=ge.flan
 --
 stderr:
-ge.flan:5:1: Cannot compare the values: nesting too deep: more than 512 levels.
+ge.flan:5:1-16: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -104,7 +104,7 @@ deep."op :<=>:"(deeper)
 $ fvi --no-read --write-format=compact --load-from=method.flan
 --
 stderr:
-method.flan:5:1: Cannot compare the values: nesting too deep: more than 512 levels.
+method.flan:5:1-23: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -119,7 +119,7 @@ lt([0, deep], [0, deeper])
 $ fvi --no-read --write-format=compact --load-from=inside.flan
 --
 stderr:
-inside.flan:5:1: Cannot compare the values: nesting too deep: more than 512 levels.
+inside.flan:5:1-26: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -140,6 +140,6 @@ $ fvi --no-read --write-format=compact --load-from=trinary.flan
 [@"<",@">",@"=="]
 --
 stderr:
-trinary.flan:6:1: Cannot compare the values: nesting too deep: more than 512 levels.
+trinary.flan:6:1-17: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1

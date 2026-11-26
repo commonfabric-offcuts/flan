@@ -72,14 +72,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '[iota().name ?? iota().name]'
 --
 stderr:
-program:1:2: Cannot use an expression which produces no value as an array element.
+program:1:2-27: Cannot use an expression which produces no value as an array element.
 --
 exit 1
 
 $ fvi --no-read '(iota().name ?? iota().name).type'
 --
 stderr:
-program:1:1: Cannot use an expression which produces no value as the receiver of a getter call.
+program:1:1-33: Cannot use an expression which produces no value as the receiver of a getter call.
 --
 exit 1
 
@@ -183,14 +183,14 @@ $ fvi --write-format=compact 'iota().name ?? it; it ?? 0' < series.fval
 $ fvi --no-read '[1][5] ?? 2'
 --
 stderr:
-program:1:1: Index 5 out of range (length 1).
+program:1:1-6: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read 'stdout.x ?? 2'
 --
 stderr:
-program:1:1: Cannot get `.x` of `stdout`: it has no such getter.
+program:1:1-8: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
@@ -202,21 +202,21 @@ exit 1
 $ fvi --no-read 'iota().name ?? stdout.x'
 --
 stderr:
-program:1:16: Cannot get `.x` of `stdout`: it has no such getter.
+program:1:16-23: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'iota().name ?? iota().name ?? [1][5]'
 --
 stderr:
-program:1:31: Index 5 out of range (length 1).
+program:1:31-36: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read 'iota().name ?? (1).x ?? 2'
 --
 stderr:
-program:1:16: Cannot get `.x` of a value of type `int`.
+program:1:16-20: Cannot get `.x` of a value of type `int`.
 --
 exit 1
 
@@ -228,7 +228,7 @@ $ fvi --no-read --write-format=compact '1 ?? [1][5]; stdout.iota.name ?? stdout.
 $ fvi --no-read '[iota().name ?? { a: [1][5] }]'
 --
 stderr:
-program:1:22: Index 5 out of range (length 1).
+program:1:22-27: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -240,7 +240,7 @@ exit 1
 $ fvi --no-read 'iota().name ??   /* why */   [1][5]   '
 --
 stderr:
-program:1:30: Index 5 out of range (length 1).
+program:1:30-35: Index 5 out of range (length 1).
 --
 exit 1
 

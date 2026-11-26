@@ -52,12 +52,12 @@ describe('Spread', () => {
     expect(() => evaluateSpread(spread, 'record', env))
       .toThrow(FabrivalRuntimeError);
     expect(() => evaluateSpread(spread, 'record', env))
-      .toThrow('p@2: Record spread must be a value of type `record`; got `int`.');
+      .toThrow('p@2+4: Record spread must be a value of type `record`; got `int`.');
     expect(evaluateSpread(
       new Spread(FlanParser.parseExpression('[1]')), 'array', env)
       .typeName).toBe('array');
     expect(() => evaluateSpread(spread, 'argument', env))
-      .toThrow('p@2: Argument spread must be a value of type `array`; got `int`.');
+      .toThrow('p@2+4: Argument spread must be a value of type `array`; got `int`.');
   });
 
   test('its place, in a parsed construction or call, is where it stands', () => {
@@ -82,7 +82,7 @@ describe('Spread', () => {
     const spread = new Spread(FlanParser.parseExpression(array), span);
 
     expect(() => evaluateSpread(spread, 'argument', Environment.EMPTY))
-      .toThrow(`p@0: Argument spread must not have holes; index ${index} is a hole.`);
+      .toThrow(`p@0+${array.length + 3}: Argument spread must not have holes; index ${index} is a hole.`);
   });
 
   test('as an array entry, may have holes', () => {

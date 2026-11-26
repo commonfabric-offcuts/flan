@@ -21,7 +21,7 @@ fvj1:1
 $ fvi --read-format=fvj1 'it[1]' < value.fvj1
 --
 stderr:
-stdin: program:1:1: Cannot get index 1: it is a hole.
+stdin: program:1:1-5: Cannot get index 1: it is a hole.
 --
 exit 1
 

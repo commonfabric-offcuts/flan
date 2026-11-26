@@ -95,35 +95,35 @@ $ fvi --no-read --write-format=debug:compact --load-from=inBrackets.flan
 $ fvi --no-read 'iota(1)'
 --
 stderr:
-program:1:1: Function `iota` takes 0 arguments; got 1.
+program:1:1-7: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'iota( 1, 2 )'
 --
 stderr:
-program:1:1: Function `iota` takes 0 arguments; got 2.
+program:1:1-12: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 
 $ fvi --no-read 'iota(...[1, 2, 3])'
 --
 stderr:
-program:1:1: Function `iota` takes 0 arguments; got 3.
+program:1:1-18: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'iota."op ()"(1)'
 --
 stderr:
-program:1:1: Function `iota` takes 0 arguments; got 1.
+program:1:1-15: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi 'iota(...it, 4)' < value.fval
 --
 stderr:
-stdin: program:1:1: Function `iota` takes 0 arguments; got 4.
+stdin: program:1:1-14: Function `iota` takes 0 arguments; got 4.
 --
 exit 1
 
@@ -134,49 +134,49 @@ exit 1
 $ fvi 'it()' < value.fval
 --
 stderr:
-stdin: program:1:1: Cannot call a value of type `array`.
+stdin: program:1:1-4: Cannot call a value of type `array`.
 --
 exit 1
 
 $ fvi 'it[0](1)' < value.fval
 --
 stderr:
-stdin: program:1:1: Cannot call a value of type `int`.
+stdin: program:1:1-8: Cannot call a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '"f"(1)'
 --
 stderr:
-program:1:1: Cannot call a value of type `string`.
+program:1:1-6: Cannot call a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read 'iota()()'
 --
 stderr:
-program:1:1: Cannot call a value of type `iota`.
+program:1:1-8: Cannot call a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(1)(2)'
 --
 stderr:
-program:1:1: Cannot call a value of type `instance`.
+program:1:1-10: Cannot call a value of type `instance`.
 --
 exit 1
 
 $ fvi --no-read '{ f: 1 }["f"]()'
 --
 stderr:
-program:1:1: Cannot call a value of type `int`.
+program:1:1-15: Cannot call a value of type `int`.
 --
 exit 1
 
 $ fvi 'it."op ()"()' < value.fval
 --
 stderr:
-stdin: program:1:1: Cannot call a value of type `array`.
+stdin: program:1:1-12: Cannot call a value of type `array`.
 --
 exit 1
 
@@ -188,48 +188,48 @@ exit 1
 $ fvi 'it(it[5])' < value.fval
 --
 stderr:
-stdin: program:1:4: Index 5 out of range (length 3).
+stdin: program:1:4-8: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota((it[5]), 1)' < value.fval
 --
 stderr:
-stdin: program:1:7: Index 5 out of range (length 3).
+stdin: program:1:7-11: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota([it[5]])' < value.fval
 --
 stderr:
-stdin: program:1:7: Index 5 out of range (length 3).
+stdin: program:1:7-11: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota(...it[5])' < value.fval
 --
 stderr:
-stdin: program:1:9: Index 5 out of range (length 3).
+stdin: program:1:9-13: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota(...1)' < value.fval
 --
 stderr:
-stdin: program:1:6: Argument spread must be a value of type `array`; got `int`.
+stdin: program:1:6-9: Argument spread must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi 'iota(...[1, void])' < value.fval
 --
 stderr:
-stdin: program:1:6: Argument spread must not have holes; index 1 is a hole.
+stdin: program:1:6-17: Argument spread must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi 'iota(iota(1))' < value.fval
 --
 stderr:
-stdin: program:1:6: Function `iota` takes 0 arguments; got 1.
+stdin: program:1:6-12: Function `iota` takes 0 arguments; got 1.
 --
 exit 1

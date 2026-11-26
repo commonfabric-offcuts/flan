@@ -10,48 +10,48 @@ value.fval:
 $ fvi '[it["list"][5]]' < value.fval
 --
 stderr:
-stdin: program:1:2: Index 5 out of range (length 2).
+stdin: program:1:2-14: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '{ a: it["name"].payload }' < value.fval
 --
 stderr:
-stdin: program:1:6: Cannot get `.payload` of a value of type `string`.
+stdin: program:1:6-23: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 
 $ fvi '[[1, 2][5]]' < value.fval
 --
 stderr:
-stdin: program:1:2: Index 5 out of range (length 2).
+stdin: program:1:2-10: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '[void * it["name"]]' < value.fval
 --
 stderr:
-stdin: program:1:9: Hole count must be a value of type `int`; got `string`.
+stdin: program:1:9-18: Hole count must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi '[void * it["list"][0].type]' < value.fval
 --
 stderr:
-stdin: program:1:9: Hole count must be a value of type `int`; got `symbol`.
+stdin: program:1:9-26: Hole count must be a value of type `int`; got `symbol`.
 --
 exit 1
 
 $ fvi '[void * "x"]' < value.fval
 --
 stderr:
-stdin: program:1:9: Hole count must be a value of type `int`; got `string`.
+stdin: program:1:9-11: Hole count must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi '[void * (it["list"][0] .type)]' < value.fval
 --
 stderr:
-stdin: program:1:10: Hole count must be a value of type `int`; got `symbol`.
+stdin: program:1:10-28: Hole count must be a value of type `int`; got `symbol`.
 --
 exit 1

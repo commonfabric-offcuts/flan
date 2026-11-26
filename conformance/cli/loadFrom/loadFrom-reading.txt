@@ -85,7 +85,7 @@ exit 2
 $ fvi --no-read --load-from=prog.flan
 --
 stderr:
-prog.flan:2:1: Unbound variable: `it` (there is no input with `--no-read`).
+prog.flan:2:1-2: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 

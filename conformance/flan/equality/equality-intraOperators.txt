@@ -201,7 +201,7 @@ true
 $ fvi --no-read --write-format=compact 'const #ident("op !=") = iota; (1 != 2).sequence'
 --
 stderr:
-program:1:32: Function `iota` takes 0 arguments; got 2.
+program:1:32-37: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 
@@ -217,91 +217,91 @@ $ fvi --no-read --write-format=compact '"before"; 1 == 1.; "after"'
 "before"
 --
 stderr:
-program:1:11: Cannot compare values of different types: `int`, `float`.
+program:1:11-17: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read '1. != 1'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `float`, `int`.
+program:1:1-7: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
 $ fvi --no-read '"1" == 1'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `string`, `int`.
+program:1:1-8: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
 $ fvi --no-read 'null != undefined'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `null`, `undefined`.
+program:1:1-17: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
 $ fvi --no-read 'iota == iota.iota'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `object`, `iota`.
+program:1:1-17: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
 $ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
 --
 stderr:
-program:1:1: Cannot compare quants of different units: `m`, `s`.
+program:1:1-30: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read '#quant[m: 1] != #quant[m: 1.]'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `int`, `float`.
+program:1:1-29: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read '[1] == [1, 2]'
 --
 stderr:
-program:1:1: Cannot compare arrays of different lengths: 1, 2.
+program:1:1-13: Cannot compare arrays of different lengths: 1, 2.
 --
 exit 1
 
 $ fvi --no-read '[1] != [1.]'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `int`, `float`.
+program:1:1-11: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 } == { b: 1 }'
 --
 stderr:
-program:1:1: Cannot compare records of different keys: only one has `a`.
+program:1:1-20: Cannot compare records of different keys: only one has `a`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(1) != #U@1(1)'
 --
 stderr:
-program:1:1: Cannot compare instances of different tags: `T@1`, `U@1`.
+program:1:1-18: Cannot compare instances of different tags: `T@1`, `U@1`.
 --
 exit 1
 
 $ fvi --no-read 'stdout == iota'
 --
 stderr:
-program:1:1: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1-14: Cannot compare objects of different classes: `stream`, `function`.
 --
 exit 1
 
 $ fvi --no-read '[1] == 1'
 --
 stderr:
-program:1:1: Cannot compare values of different types: `array`, `int`.
+program:1:1-8: Cannot compare values of different types: `array`, `int`.
 --
 exit 1
 
@@ -312,28 +312,28 @@ exit 1
 $ fvi --no-read '1 == iota().name'
 --
 stderr:
-program:1:6: Cannot use an expression which produces no value as a call argument.
+program:1:6-16: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name != 1'
 --
 stderr:
-program:1:1: Cannot use an expression which produces no value as a call argument.
+program:1:1-11: Cannot use an expression which produces no value as a call argument.
 --
 exit 1
 
 $ fvi --no-read '[1][5] == 1'
 --
 stderr:
-program:1:1: Index 5 out of range (length 1).
+program:1:1-6: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read '1 != [1][5]'
 --
 stderr:
-program:1:6: Index 5 out of range (length 1).
+program:1:6-11: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -350,7 +350,7 @@ false
 $ fvi --no-read '(1)."op !="(2)'
 --
 stderr:
-program:1:1: Cannot call `."op !="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
 --
 exit 1
 
