@@ -943,8 +943,8 @@ lines ends `-<endLine>:<endColumn>` (see the
 [errors page](../flan/errors.md#runtime-errors)). The rest is the error's
 message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. A
-program that does not parse is reported as a usage error, with the usage
-error's second line, but located rather than begun with `fvi:`:
+program that does not parse is reported with a usage error's exit status, but
+located rather than begun with `fvi:`, and with no second line:
 `program:<line>:<column>: <message>`, the same `<message>` the errors page
 specifies; for a program loaded with `--load-from`, the location is
 `<path>:<line>:<column>`. An argument's value that does not parse
