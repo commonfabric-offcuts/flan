@@ -639,16 +639,21 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    // This grammar's value parser yields values and (boxed) constructions; a
+    // This grammar's value parser yields values and (boxed) constructions,
+    // and calls of `newInstance` for instances with expressions in them; a
     // value is a literal.
     const value = /** @type {BaseFabricValue|NodeBox} */ (
       this._prot_valueFrom(token));
     const span  = this.#spanOf(token.position);
 
     if (value instanceof NodeBox) {
-      const { type, parts } = /** @type {Construction} */ (value.node);
+      const node = /** @type {Construction|Call} */ (value.node);
 
-      return Construction.of(type, parts, span);
+      if (node.kind === 'call') {
+        return Call.of(node.target, node.name, [...node.args], span);
+      }
+
+      return Construction.of(node.type, node.parts, span);
     }
 
     return Literal.of(value, span);

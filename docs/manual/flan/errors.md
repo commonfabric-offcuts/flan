@@ -613,10 +613,11 @@ unbound variable:
   required. `<use>` says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`; `an array element`, `a hole
-  count`, `a record key`, `a record value`, `an instance tag`, `an instance
-  payload`; `the operand of an array spread` (or of `a record spread`, `an
-  argument spread`); ``the value of a `const` ``; and, from the library's
-  `evaluate()`, `a result`.
+  count`, `a record key`, `a record value`; `the operand of an array spread`
+  (or of `a record spread`, `an argument spread`); ``the value of a
+  `const` ``; and, from the library's `evaluate()`, `a result`. (An
+  instance's tag and payload are a call's arguments: see
+  [`newInstance`](../data-model/instance.md#the-function-newinstance).)
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry:
@@ -646,13 +647,16 @@ unbound variable:
   expression of a construction whose result is of a type its position does
   not take. `<Part>` is the position's name with its first
   letter capitalized, and `<expected>` is what it takes: `Record key` takes
-  `symbol` or `string` (named `` `symbol` or `string` ``), `Instance tag`
-  takes `symbol`, `Hole count` takes `int`, `Array spread` and
-  `Argument spread` take `array`, and `Record spread` takes `record`. So
-  `{ (1): 1 }` reports `` Record key must be a value of type `symbol` or
-  `string`; got `int`. `` at the part `(1)`, and `{ ...[] }` reports
+  `symbol` or `string` (named `` `symbol` or `string` ``), `Hole count`
+  takes `int`, `Array spread` and `Argument spread` take `array`, and
+  `Record spread` takes `record`. So `{ (1): 1 }` reports
+  `` Record key must be a value of type `symbol` or `string`; got `int`. ``
+  at the part `(1)`, and `{ ...[] }` reports
   `` Record spread must be a value of type `record`; got `array`. `` at the
-  spread.
+  spread. The [function `newInstance`](../data-model/instance.md#the-function-newinstance)
+  reports a tag which is not a `symbol` the same way, as `Instance tag`, at
+  the call: `#(1)(2)` reports
+  `` Instance tag must be a value of type `symbol`; got `int`. ``
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-functions)
   (the function `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, or

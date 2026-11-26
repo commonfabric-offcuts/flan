@@ -70,7 +70,8 @@ without the parentheses; a `Call` applied to it starts at its `(`. A
 `void` (through its count, if one is written), and a
 [declaration](#vardef) at the word `const`. Inside a construction, a
 literal, a nested construction, an instance's tag and payload, the count of
-a run of holes, and a `void` entry each cover their own text likewise.
+a run of holes, and a `void` entry each cover their own text likewise. The
+`Call` an instance literal is covers the whole instance.
 
 A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for the count `1` of a `void` by itself,
@@ -131,8 +132,13 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 A [comparison operator](./README.md#comparison-operators), `a == b` for
 instance, is the call of the function it names: a `Call` whose `target` is the
 `VarRef` naming the function (`op ==`), whose `name` is `@"op ()"`, and whose
-`args` are the two operands. A chain of forms nests: in `t.a[1]`, the `Call`
-of `@"op []"` has as its `target` the `Call` of `@"get a"`.
+`args` are the two operands. An instance literal with an expression in it,
+`#Tag@1(e)` or `#(t) [e]`, is likewise the call of the function
+`newInstance`: a `Call` whose `target` is the `VarRef` naming `newInstance`
+(with no span, as it has no text of its own), whose `name` is `@"op ()"`,
+and whose `args` are the tag and the payload. A chain of forms nests: in
+`t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
+`@"get a"`.
 
 ### VarRef
 
@@ -156,12 +162,14 @@ plain data: one of the field values described for the node's type, such as a
 
 ### Construction
 
-`core.flan.ast.Construction@1`: a compound literal (an `array`, a `record`, or
-an `instance`) with an expression, a spread, a `void` entry, or a run of holes
-counted by an expression inside it, at any depth, which makes a new value each
-time it is evaluated.
+`core.flan.ast.Construction@1`: an array or record literal with an
+expression, a spread, a `void` entry, or a run of holes counted by an
+expression inside it, at any depth, which makes a new value each time it is
+evaluated. (An instance literal with an expression in it is not a
+`Construction` but a `Call` of the function `newInstance`; see
+[below](#from-text-to-nodes).)
 
-* `type`: a `symbol`: `@array`, `@record`, or `@instance`.
+* `type`: a `symbol`: `@array` or `@record`.
 * `parts`: an `array` of what the literal holds, in order:
   * For `@array`, the elements: each an expression, a `Spread`, or a
     `Holes`.
@@ -169,11 +177,9 @@ time it is evaluated.
     elements, the key and the value. The key is a `symbol` (a literal key,
     which is the symbol of its name) or an expression; the value is an
     expression or a `VoidEntry`.
-  * For `@instance`, exactly two elements, the tag and the payload, each an
-    expression.
 
 Where a part stands says what its value must be: a computed record key's a
-`symbol` or a `string`, and an instance tag's a `symbol`.
+`symbol` or a `string`.
 
 ### Holes
 
@@ -222,7 +228,9 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `void` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
-  is a compound literal. One with any of them is a `Construction`.
+  is a compound literal. An array or record literal with any of them is a
+  `Construction`, and an instance literal with any of them is a `Call` of the
+  function `newInstance`, as [above](#call).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, and each prefix and

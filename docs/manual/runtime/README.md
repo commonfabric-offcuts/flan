@@ -25,6 +25,9 @@ Contents:
   `op :<=:`, `op :>:`, and `op :>=:`, which say how two values are ordered;
   and `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, and `op <=>`,
   which compare two values of one shape.
+* [`newInstance`](../data-model/instance.md#the-function-newinstance): the
+  function which makes an [instance](../data-model/instance.md) from a tag
+  and a payload, which an instance with an expression in it calls.
 
 ## Runtime values
 
@@ -102,6 +105,7 @@ The built-in objects, each with its name:
 | `op >`     | A function: [after, of two of one shape](./comparison.md#the-intra-type-functions) |
 | `op >=`    | A function: [after or equal, of two of one shape](./comparison.md#the-intra-type-functions) |
 | `op <=>`   | A function: [the quaternary compare](./comparison.md#the-intra-type-functions) |
+| `newInstance` | A function: [makes an instance](../data-model/instance.md#the-function-newinstance) |
 
 A name which is not an identifier, such as `op :==:`, is referred to with
 [`#ident("<name>")`](../flan/README.md#expressions).

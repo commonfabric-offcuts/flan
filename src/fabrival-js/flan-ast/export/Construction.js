@@ -8,7 +8,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * A construction, per the manual's page on Flan AST types: a compound literal
- * (an array, a record, or an instance) with expressions at some of its
+ * (an array or a record) with expressions at some of its
  * positions, other than literal values, directly or within a nested compound
  * literal, which is then a construction itself. A record literal with a
  * `void` entry, `{ <key>: void }`, at any depth, is a construction too, and
@@ -28,10 +28,10 @@ import { AstPayload } from '#p/AstPayload';
  * The parts, by type: for `array`, the elements, each an expression node, a
  * `Spread`, or a `Holes` (a run of holes); for `record`, the entries, each a
  * `Spread` or a `[key, value]` pair, the key a plain string (the key's name)
- * or an expression node, and the value an expression node or a `VoidEntry`;
- * and for `instance`, `[tag, payload]`, each an expression node. Where a
- * part stands says what its value must be: a record key's a `symbol` or a
- * `string`, and an instance tag's a `symbol`.
+ * or an expression node, and the value an expression node or a `VoidEntry`.
+ * Where a part stands says what its value must be: a record key's a `symbol`
+ * or a `string`. (An instance with an expression in it is not a
+ * construction: it is a `Call` of the global function `newInstance`.)
  *
  * As a value, it is the instance
  * `core.flan.ast.Construction@1 { type, parts }` (see the manual's page on
@@ -115,7 +115,7 @@ export class Construction extends FabricInstance {
   static TAG = AstPayload.tag('Construction');
 
   /** @type {ReadonlyArray<string>} The types. */
-  static TYPES = Object.freeze(['array', 'record', 'instance']);
+  static TYPES = Object.freeze(['array', 'record']);
 
   /**
    * Makes an instance.

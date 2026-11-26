@@ -284,9 +284,11 @@ are those of the
   `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. An
   instance's payload in parentheses is the payload's own syntax, not a value
   position: an expression there which is a literal by itself is just that
-  value, so `#Tag@1(1)` is a value as it is in FVAL1, and any other makes the
-  instance a construction (`#Tag@1((1))` too, its expression being a
-  parenthesized one).
+  value, so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
+  parentheses being syntax only), and any other makes the instance a
+  construction. An instance construction is a call of the function
+  [`newInstance`](../data-model/instance.md#the-function-newinstance) with
+  its tag and payload.
 * A **parenthesized expression** is `(` then a single expression (not a
   list, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows

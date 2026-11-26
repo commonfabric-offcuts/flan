@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { FlanAst, FreeVariables, Literal } from '@this/flan-ast';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
@@ -22,7 +22,8 @@ import { spanText, withSpanText } from 'fabrival-tester/unit/spanText.js';
 const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
-const env = (text) => Environment.EMPTY.with('value', Fval1Parser.parseOne(text));
+const env = (text) =>
+  new Vat().globalEnvironment.with('value', Fval1Parser.parseOne(text));
 
 const evaluate = (expr, text) =>
   prepare(expr).evaluate(env(text));
@@ -557,7 +558,7 @@ describe('variables', () => {
 
   test('a `#ident` reference is the variable, with anything applied to it', () => {
     const iota        = new FabricIota(7n);
-    const environment = Environment.EMPTY
+    const environment = new Vat().globalEnvironment
       .with('a b', Fval1Parser.parseOne('[10, 20]'))
       .with('f', new FabricFunction(iota, 1, (x) => x));
     const is = (text, want) => {

@@ -1,7 +1,7 @@
 import { BaseFabricValue, FabricInt } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import {
-  Construction, FlanAst, Holes, Literal, Spread, VarRef, VoidEntry
+  Call, Construction, FlanAst, Holes, Literal, Spread, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
@@ -160,7 +160,9 @@ export class LanguageValueParser extends BaseValueParser {
    * a nested construction, a run of holes, the number counting one, or a
    * `void` entry; the other nodes have theirs already). Each run of holes is
    * as written, never merged with the next; a `void` with no count written
-   * has a count with no span.
+   * has a count with no span. An instance is not a construction: it is a
+   * call of the global function `newInstance` with its tag and payload, the
+   * form an instance which is not a literal desugars to.
    *
    * @override
    * @param {string} type The type.
@@ -168,7 +170,8 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {?{ start: number, end: number, items: Array<number>,
    *   counts: Array<number> }} positions The positions, which this grammar
    *   asks for (see {@link #_impl_wantsItemPositions}).
-   * @returns {NodeBox} The construction, in a box.
+   * @returns {NodeBox} The construction (or, for an instance, the call), in a
+   *   box.
    */
   _impl_construct(type, parts, positions) {
     const items   = /** @type {Array<number>} */ (positions?.items ?? []);
@@ -247,6 +250,13 @@ export class LanguageValueParser extends BaseValueParser {
     const span = (positions === null)
       ? null
       : this._prot_spanOf(positions.start, positions.end);
+
+    if (type === 'instance') {
+      // The function the call names has no text of its own, so its
+      // reference has no span.
+      return new NodeBox(Call.of(
+        VarRef.of(LanguageValueParser.#NEW_INSTANCE), 'op ()', nodes, span));
+    }
 
     return new NodeBox(Construction.of(type, nodes, span));
   }
@@ -493,6 +503,12 @@ export class LanguageValueParser extends BaseValueParser {
    */
   static #EXPRESSION_OPENERS =
     Object.freeze(['(', '[', '{', '#', '!', '~', '+', '-']);
+
+  /**
+   * @type {string} The name of the global function an instance which is not
+   * a literal desugars to a call of.
+   */
+  static #NEW_INSTANCE = 'newInstance';
 
   /**
    * Indicates whether a token, at the start of a value position, begins an

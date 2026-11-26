@@ -45,7 +45,7 @@ describe('BuiltIns', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
       'iota', 'stdout', 'stderr', 'op :==:', 'op :!=:', 'op ==', 'op !=',
       'op :<:', 'op :<=:', 'op :>:', 'op :>=:', 'op :<=>:', 'op <', 'op <=',
-      'op >', 'op >=', 'op <=>'
+      'op >', 'op >=', 'op <=>', 'newInstance'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
@@ -514,6 +514,41 @@ describe('BuiltIns', () => {
     expect(calls).toHaveLength(1);
     expect(func.call([two, one])).toBe(FabricBoolean.FALSE);
     expect(calls).toHaveLength(1);
+  });
+
+  test('the function `newInstance` is a function of two arguments numbered -18', () => {
+    const func = /** @type {FabricFunction} */ (
+      newVat().globalEnvironment.lookup('newInstance'));
+
+    expect(func).toBeInstanceOf(FabricFunction);
+    expect(func.name).toBe('newInstance');
+    expect(func.arity).toBe(2);
+    expect(func.iota.sequence).toBe(-18n);
+    expect(func.iota.name).toBe('newInstance');
+  });
+
+  test('the function `newInstance` makes an instance of its tag and payload', () => {
+    const vat = newVat();
+
+    expect(evaluate(vat, 'newInstance(@Abc@1, [1, 2])')
+      .equals(evaluate(vat, '#Abc@1 [1, 2]'))).toBe(true);
+    expect(evaluate(vat, 'newInstance(@a.b, null)').tag.string).toBe('a.b');
+  });
+
+  test('the function `newInstance` checks its arguments', () => {
+    const vat = newVat();
+
+    expect(() => evaluate(vat, 'newInstance(@Abc@1)')).toThrow(
+      'Function `newInstance` takes 2 arguments; got 1.');
+    expect(() => evaluate(vat, 'newInstance("Abc@1", 1)')).toThrow(
+      'Instance tag must be a value of type `symbol`; got `string`.');
+  });
+
+  test('an instance with an expression in it is a call of `newInstance`', () => {
+    const vat = newVat();
+
+    expect(evaluate(vat, '#Abc@1([1][0])')
+      .equals(evaluate(vat, 'newInstance(@Abc@1, [1][0])'))).toBe(true);
   });
 
   test('a stream prints through the sink its vat was given', () => {

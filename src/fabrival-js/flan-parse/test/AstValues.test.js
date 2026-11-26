@@ -48,9 +48,10 @@ describe('Flan AST nodes as values', () => {
       ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
         `#${T}.Construction@1{parts:[[@a,${x}],[@b,#${T}.VoidEntry@1{}],`
         + `#${T}.Spread@1{expression:${x}},[${x},${one}]],type:@record}`],
-      ['an instance construction', '#"t" (x)',
-        `#${T}.Construction@1{parts:[#${T}.Literal@1{value:@t},${x}],`
-        + 'type:@instance}'],
+      ['an instance with an expression in it: a call of `newInstance`',
+        '#"t" (x)',
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],name:@"op ()",`
+        + `target:#${T}.VarRef@1{name:@newInstance}}`],
       ['a `void` wrangler', 'x ?? 1',
         `#${T}.VoidWrangler@1{operands:[${x},${one}]}`],
       ['a prefix operator', '!x',
@@ -261,7 +262,7 @@ describe('Flan AST nodes as values', () => {
         'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
         'construction: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
            + '#"u" (5)]',
-        'literal: [1, 2]', 'construction: #"t" ([3, (it)])', 'literal: "t"',
+        'literal: [1, 2]', 'call: #"t" ([3, (it)])', 'varRef', 'literal: "t"',
         'construction: [3, (it)]', 'literal: 3', 'varRef: it',
         'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
         'literal: #"u" (5)'

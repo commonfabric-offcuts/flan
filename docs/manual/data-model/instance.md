@@ -190,14 +190,37 @@ tag         ::= (component ".")+ component ("@" version)?
   any symbol will do: whether the tag is a type tag matters only when the
   value is written in a format that requires one.
 * The parentheses of the payload hold an expression, so `#Tag@1(it.length)`
-  is a construction, built each time it is evaluated, except that an
-  expression which is a literal by itself is just that value:
-  `#Tag@1(1)` is a value, as in FVAL1. An array or record payload written
-  directly is a literal with value positions of its own, each holding an
-  expression: `#Tag@1 [it]`, `#Tag@1 { size: it.length }`.
+  is made each time it is evaluated, except that an expression which is a
+  literal by itself is just that value: `#Tag@1(1)` is a value, as in FVAL1.
+  An array or record payload written directly is a literal with value
+  positions of its own, each holding an expression: `#Tag@1 [it]`,
+  `#Tag@1 { size: it.length }`.
+* An instance with an expression in it (in its tag or its payload) is a call
+  of the [function `newInstance`](#the-function-newinstance) with its tag and
+  its payload: `#Tag@1(it.length)` means `newInstance(@Tag@1, it.length)`,
+  and `#(t) [1, it]` means `newInstance(t, [1, it])`. So its tag is
+  evaluated before its payload, and a runtime error in either is located as
+  a call's: at the whole instance. It is the global binding of that name
+  which is called, as an operator calls its function's binding, so a
+  program which binds `newInstance` itself changes what such an instance
+  does.
 * A getter call or a bracket form written after an instance applies to the
   instance, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket form.
+
+### The function `newInstance`
+
+`newInstance` is a built-in [function](../runtime/function.md) of two
+arguments, a tag and a payload, which makes the instance with that tag and
+that payload. The tag must be a [`symbol`](symbol.md), any symbol, whose
+string is the instance's tag; the payload may be any value. A tag of another
+type is the runtime error
+`` Instance tag must be a value of type `symbol`; got `<type>`. ``
+
+```
+$ fvi --no-read --write-format=compact 'newInstance(@Tag@1, [1, 2])'
+#Tag@1[1,2]
+```
 
 Examples, which only a program can write:
 

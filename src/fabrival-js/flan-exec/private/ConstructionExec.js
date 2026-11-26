@@ -1,15 +1,11 @@
-import {
-  FabricArray, FabricInstance, FabricRecord
-} from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Construction } from '@this/flan-ast';
+import { FabricArray, FabricRecord } from '@this/data-model';
+import { FabrivalRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
 import { HolesExec } from '#p/HolesExec';
 import { SpreadExec } from '#p/SpreadExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -18,8 +14,8 @@ import { SpreadExec } from '#p/SpreadExec';
  * The executable form of a `Construction`: what evaluating a construction
  * does, which is to evaluate its parts, left to right, each once, and build
  * the value. Where a part stands says what its value is for, which an error
- * names, and what types it may be: a record key a `symbol` or a `string`, an
- * instance tag a `symbol`, and a run of holes' count a positive `int`. One of
+ * names, and what types it may be: a record key a `symbol` or a `string`, and
+ * a run of holes' count a positive `int`. One of
  * the internal objects that `Translator` makes from a parsed program or
  * expression.
  *
@@ -27,8 +23,7 @@ import { SpreadExec } from '#p/SpreadExec';
  * `null`: for `array`, the elements, each an expression, a spread, or a run
  * of holes; for `record`, the entries, each a spread or a `[key, value]`
  * pair, the key a plain string (the key's name) or an expression, and the
- * value an expression or `null` for `void`; and for `instance`,
- * `[tag, payload]`.
+ * value an expression or `null` for `void`.
  */
 export class ConstructionExec {
   /** @type {string} The type, one of `Construction.TYPES`. */
@@ -86,22 +81,11 @@ export class ConstructionExec {
           return this.#buildArray(env);
         }
 
-        case 'record': {
+        default: {
+          // A `record`, the one other type.
           return this.#buildRecord(env);
         }
-
-        case 'instance': {
-          const [tagExec, payloadExec] = this.#parts;
-          const tag     = Evaluation.typedValueOf(
-            tagExec, env, 'instance tag', ConstructionExec.#TAG_TYPES);
-          const payload =
-            Evaluation.valueOf(payloadExec, env, 'an instance payload');
-
-          return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
-        }
       }
-
-      throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
     } catch (e) {
       throw FabrivalRuntimeError.withSpan(e, this.#span);
     }
@@ -180,9 +164,6 @@ export class ConstructionExec {
 
   /** @type {ReadonlyArray<string>} The types a computed record key may be. */
   static #KEY_TYPES = Object.freeze(['symbol', 'string']);
-
-  /** @type {ReadonlyArray<string>} The types an instance tag may be. */
-  static #TAG_TYPES = Object.freeze(['symbol']);
 
   /**
    * Checks that an array being built has room for more items.

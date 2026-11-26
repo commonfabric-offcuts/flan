@@ -170,7 +170,8 @@ export class Translator {
         break;
       }
 
-      case 'record': {
+      default: {
+        // A `record`, the one other type.
         parts = construction.parts.map((entry) => {
           if (entry.kind === 'spread') {
             return Translator.#translateSpread(entry, 'record', path);
@@ -189,12 +190,6 @@ export class Translator {
               : Translator.translateExpression(value, path)
           ];
         });
-        break;
-      }
-
-      default: {
-        parts = construction.parts.map((part) =>
-          Translator.translateExpression(part, path));
         break;
       }
     }

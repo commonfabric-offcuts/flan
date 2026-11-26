@@ -6,12 +6,14 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
+import { Call } from '#x/Call';
 import { Construction } from '#x/Construction';
 import { Literal } from '#x/Literal';
+import { VarRef } from '#x/VarRef';
 
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
@@ -37,13 +39,14 @@ const evaluateConstruction = (construction, env) =>
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
- * texts denote.
+ * texts denote, over a vat's standard global environment (which has the
+ * function `newInstance`, which an instance with an expression in it calls).
  *
  * @param {object} bindings Map from name to FVAL1 text.
  * @returns {Environment} The environment.
  */
 const envOf = (bindings = {}) => {
-  let env = Environment.EMPTY;
+  let env = new Vat().globalEnvironment;
 
   for (const [name, text] of Object.entries(bindings)) {
     env = env.with(name, Fval1Parser.parseOne(text));
@@ -103,24 +106,36 @@ describe('parsing', () => {
     ${'{ a: (1) }'}                      | ${'record'}
     ${'{ (k): 1 }'}                      | ${'record'}
     ${'{ a: [(1)] }'}                    | ${'record'}
-    ${'#(t)(1)'}                         | ${'instance'}
-    ${'#Abc@1(x)'}                       | ${'instance'}
-    ${'#Abc@1(x.length)'}                | ${'instance'}
-    ${'#Abc@1(1 .type)'}                 | ${'instance'}
-    ${'#Abc@1([(1)])'}                   | ${'instance'}
-    ${'#EpochDay@1(x)'}                  | ${'instance'}
-    ${'#Unavailable@1 { reason: (r) }'}  | ${'instance'}
-    ${'#Abc@1 { a: (1) }'}               | ${'instance'}
     ${'[void * (2)]'}                    | ${'array'}
     ${'{ a: void }'}                     | ${'record'}
     ${'[{ a: void }]'}                   | ${'array'}
-    ${'#Abc@1 { a: void }'}              | ${'instance'}
-    ${'#Abc@1({ a: void })'}             | ${'instance'}
   `('a literal with a part or a `void` entry inside is a construction: $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
 
     expect(primary).toBeInstanceOf(Construction);
     expect(/** @type {Construction} */ (primary).type).toBe(type);
+  });
+
+  test.each`
+    text
+    ${'#(t)(1)'}
+    ${'#Abc@1(x)'}
+    ${'#Abc@1(x.length)'}
+    ${'#Abc@1(1 .type)'}
+    ${'#Abc@1([(1)])'}
+    ${'#EpochDay@1(x)'}
+    ${'#Unavailable@1 { reason: (r) }'}
+    ${'#Abc@1 { a: (1) }'}
+    ${'#Abc@1 { a: void }'}
+    ${'#Abc@1({ a: void })'}
+  `('an instance with an expression or `void` entry inside is a call of `newInstance`: $text', ({ text }) => {
+    const primary = /** @type {Call} */ (FlanParser.parseExpression(text));
+
+    expect(primary).toBeInstanceOf(Call);
+    expect(primary.target).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (primary.target).name).toBe('newInstance');
+    expect(primary.name).toBe('op ()');
+    expect(primary.args.length).toBe(2);
   });
 
   test('a nested literal with no parts stays a value inside a construction', () => {
@@ -320,13 +335,17 @@ describe('evaluation', () => {
     bindings.set('x', new FabricInt(1n));
     bindings.set('y', new FabricInt(2n));
     bindings.set('z', new FabricInt(3n));
+    bindings.set('newInstance',
+      new Vat().globalEnvironment.lookup('newInstance'));
 
     const env = new TracingEnvironment(bindings);
 
     prepare('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
-    expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
+    // An instance's function is looked up before its tag and payload are
+    // evaluated, as a call's target is before its arguments.
+    expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'newInstance', 'x']);
   });
 });
 
@@ -335,8 +354,8 @@ describe('runtime errors', () => {
     text                               | message
     ${'{ (1): 1 }'}                    | ${'`1`: Record key must be a value of type `symbol` or `string`; got `int`.'}
     ${'{ (k): 1 }'}                    | ${'`k`: Record key must be a value of type `symbol` or `string`; got `int`.'}
-    ${'#(1)(1)'}                       | ${'`1`: Instance tag must be a value of type `symbol`; got `int`.'}
-    ${'#("Abc@1")(1)'}                 | ${'`"Abc@1"`: Instance tag must be a value of type `symbol`; got `string`.'}
+    ${'#(1)(1)'}                       | ${'`#(1)(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
+    ${'#("Abc@1")(1)'}                 | ${'`#("Abc@1")(1)`: Instance tag must be a value of type `symbol`; got `string`.'}
     ${'[void * ("2")]'}                | ${'`"2"`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * (2.0)]'}                | ${'`2.0`: Hole count must be a value of type `int`; got `float`.'}
     ${'[void * (0)]'}                  | ${'`0`: Hole count must be a positive integer.'}
@@ -375,8 +394,8 @@ describe('free variables', () => {
     ${'[(x), (y), (x)]'}                         | ${['x', 'y']}
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
     ${'{ (k): void, a: void, b: (v) }'}          | ${['k', 'v']}
-    ${'#(t)((p))'}                               | ${['t', 'p']}
-    ${'#(t)(p.length)'}                          | ${['t', 'p']}
+    ${'#(t)((p))'}                               | ${['newInstance', 't', 'p']}
+    ${'#(t)(p.length)'}                          | ${['newInstance', 't', 'p']}
     ${'[void * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
@@ -425,7 +444,8 @@ describe('expressions written as they stand at value positions', () => {
       expect(/** @type {Literal} */ (primary).value)
         .toBeInstanceOf(BaseFabricValue);
     } else {
-      expect(primary).toBeInstanceOf(Construction);
+      // A construction, or for an instance a call of `newInstance`.
+      expect(primary.kind).not.toBe('literal');
     }
   });
 
@@ -540,7 +560,7 @@ describe('expressions written as they stand at value positions', () => {
     text                                | names
     ${'[x, y.z, [w]]'}                  | ${['x', 'y', 'w']}
     ${'{ a: x, (k): v, b: [1][0] }'}    | ${['x', 'k', 'v']}
-    ${'[void * n, #T@1 [p]]'}           | ${['n', 'p']}
+    ${'[void * n, #T@1 [p]]'}           | ${['n', 'newInstance', 'p']}
   `('free variables of $text are $names', ({ text, names }) => {
     expect(FreeVariables.of(FlanParser.parseExpression(text)))
       .toStrictEqual(names);
@@ -567,16 +587,21 @@ describe('spread entries', () => {
     ${'{ ...r }'}                 | ${'record'}
     ${'{ a: 1, ...r, b: 2 }'}     | ${'record'}
     ${'{ a: { ...r } }'}          | ${'record'}
-    ${'#Abc@1 [...a]'}            | ${'instance'}
-    ${'#Abc@1 { ...r, x: 1 }'}    | ${'instance'}
-    ${'#Abc@1([...a])'}           | ${'instance'}
+    ${'#Abc@1 [...a]'}            | ${'array'}
+    ${'#Abc@1 { ...r, x: 1 }'}    | ${'record'}
+    ${'#Abc@1([...a])'}           | ${'array'}
     ${'[...[1, 2]]'}              | ${'array'}
     ${'{ ...{ a: 1 } }'}          | ${'record'}
-  `('a literal with a spread entry inside is a construction: $text', ({ text, type }) => {
+  `('a literal with a spread entry inside is a construction (an instance\'s payload, for an instance): $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
+    // An instance is a call of `newInstance`, whose second argument is the
+    // payload.
+    const construction = (primary.kind === 'call')
+      ? /** @type {Call} */ (primary).args[1]
+      : primary;
 
-    expect(primary).toBeInstanceOf(Construction);
-    expect(/** @type {Construction} */ (primary).type).toBe(type);
+    expect(construction).toBeInstanceOf(Construction);
+    expect(/** @type {Construction} */ (construction).type).toBe(type);
   });
 
   test.each`
@@ -825,7 +850,7 @@ describe('spread entries', () => {
     ${'[...x]'}                            | ${['x']}
     ${'[...x, (y), ...x.f([(z)]), ...[(w)]]'} | ${['x', 'y', 'z', 'w']}
     ${'{ ...r, a: (s), ...{ ...t } }'}     | ${['r', 's', 't']}
-    ${'#Abc@1 [...p]'}                     | ${['p']}
+    ${'#Abc@1 [...p]'}                     | ${['newInstance', 'p']}
   `('free variables of $text are $names', ({ text, names }) => {
     expect(FreeVariables.of(FlanParser.parseExpression(text)))
       .toStrictEqual(names);
