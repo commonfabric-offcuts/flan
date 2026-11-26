@@ -519,10 +519,11 @@ program's source, as `fvi` does, gives it in lines and columns, counted as a
 syntax error's [location](#location) is: `<path>:<line>:<column>-<endColumn>`
 for a part on one line, and `<path>:<line>:<column>-<endLine>:<endColumn>` for
 one which crosses lines, where `<endLine>` and `<endColumn>` are those of the
-part's last character. Where a host has only the [span](./ast.md#spans) of the
+part's last character; a part of one character is given as its start alone,
+`<path>:<line>:<column>`. Where a host has only the [span](./ast.md#spans) of the
 program's AST and not the source, the location is `<path>@<start>+<length>`:
 the span's start, as a count of code points from the start of the source, and
-its length in code points, with the path the span gives or
+its length in code points (`+1` for a part of one character), with the path the span gives or
 [inherits](./ast.md#spans). As much of that as the span has is given: with no
 path to give, nor any inherited, the location begins `@`; with no length (or a
 length of `0`), it is the start alone (`<path>:<line>:<column>`, or

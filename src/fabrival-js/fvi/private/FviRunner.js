@@ -379,7 +379,8 @@ export class FviRunner {
    * location is: `<path>:<line>:<column>-<endColumn>` for a span on one line,
    * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
    * lines, the end being the span's last character; and
-   * `<path>:<line>:<column>` for a span with no length, or length `0`.
+   * `<path>:<line>:<column>` for a span of one character, or with no length,
+   * or length `0`.
    *
    * @param {Options} options The run's options, for the program's text and
    *   path.
@@ -406,7 +407,7 @@ export class FviRunner {
     const start = FviRunner.#positionOf(expression, startIndex);
     const where = `${path}:${start.line}:${start.column}`;
 
-    if (length <= 0) {
+    if (length <= 1) {
       return where;
     }
 

@@ -939,7 +939,8 @@ is no source, and the runtime-error form has no `<source>:` part.
 `<program>` is `program`, or the path given to `--load-from`, and the lines
 and columns locate the extent of the part of the program's text where the
 error arose, from its first character through its last; a part which crosses
-lines ends `-<endLine>:<endColumn>` (see the
+lines ends `-<endLine>:<endColumn>`, and a part of one character is located by
+its start alone, `<line>:<column>` (see the
 [errors page](../flan/errors.md#runtime-errors)). The rest is the error's
 message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. A

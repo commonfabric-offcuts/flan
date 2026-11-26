@@ -18,7 +18,7 @@ exit 2
 $ fvi --no-read '_'
 --
 stderr:
-program:1:1-1: Unbound variable: `_`.
+program:1:1: Unbound variable: `_`.
 --
 exit 2
 

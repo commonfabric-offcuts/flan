@@ -74,7 +74,7 @@ exit 2
 $ fvi '(it[0]).type; ((x))[0]; y' < array.fval
 --
 stderr:
-program:1:17-17: Unbound variable: `x`.
+program:1:17: Unbound variable: `x`.
 --
 exit 2
 

@@ -108,11 +108,16 @@ describe('variables', () => {
     for (const [expression, name, column] of cases) {
       const result = run(['--read-from=in.fval', expression], { 'in.fval': '[1]' });
 
+      // A one-character name is located by its start alone.
+      const endColumn = column + name.length - 1;
+      const location  = (endColumn === column)
+        ? `program:1:${column}`
+        : `program:1:${column}-${endColumn}`;
+
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        `program:1:${column}-${column + name.length - 1}: Unbound variable: `
-        + `\`${name}\`.\n`);
+        `${location}: Unbound variable: \`${name}\`.\n`);
     }
   });
 

@@ -39,7 +39,7 @@ exit 2
 $ fvi 'x' < null.fval
 --
 stderr:
-program:1:1-1: Unbound variable: `x`.
+program:1:1: Unbound variable: `x`.
 --
 exit 2
 
