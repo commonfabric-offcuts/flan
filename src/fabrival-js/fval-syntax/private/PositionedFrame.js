@@ -20,6 +20,13 @@ export class PositionedFrame extends ValueFrame {
   spans = [];
 
   /**
+   * @type {Array<number>} For an array, the positions of the counts of its
+   * runs of holes written with a number, as
+   * `BaseValueParser._impl_construct()` takes them.
+   */
+  counts = [];
+
+  /**
    * Constructs an instance.
    *
    * @param {string} kind What is open; see `ValueFrame`.

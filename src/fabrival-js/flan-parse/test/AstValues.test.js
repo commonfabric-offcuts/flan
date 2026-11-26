@@ -244,7 +244,7 @@ describe('Flan AST nodes as values', () => {
            + 'x.length',
         'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
         'construction: [1, (it), void * 2, { a: void, b: it.c }]',
-        'literal: 1', 'varRef: it', 'holes', 'literal',
+        'literal: 1', 'varRef: it', 'holes: void * 2', 'literal: 2',
         'construction: { a: void, b: it.c }', 'voidEntry: void', 'call: it.c',
         'varRef: it', 'call: x.length', 'varRef: x'
       ]],
@@ -265,6 +265,13 @@ describe('Flan AST nodes as values', () => {
         'construction: [3, (it)]', 'literal: 3', 'varRef: it',
         'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
         'literal: #"u" (5)'
+      ]],
+      ['[void, void * 3, (it), void, void * (it)]', [
+        'program: [void, void * 3, (it), void, void * (it)]',
+        'construction: [void, void * 3, (it), void, void * (it)]',
+        'holes: void', 'literal', 'holes: void * 3', 'literal: 3',
+        'varRef: it', 'holes: void', 'literal', 'holes: void * (it)',
+        'varRef: it'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
         'program: it.f(\n  1,\n  it.g\n)', 'call: it.f(\n  1,\n  it.g\n)',
@@ -288,6 +295,30 @@ describe('Flan AST nodes as values', () => {
       });
 
       expect(got).toStrictEqual(expected);
+    });
+
+    test('give each written run of holes its own node', () => {
+      const program = FlanParser.parseProgram('[void, void * 2, (it)]', 'p');
+      const parts   = /** @type {*} */ (program.statements[0]).parts;
+
+      expect(parts.length).toBe(3);
+      expect(parts[0].kind).toBe('holes');
+      expect(parts[0].count.value).toStrictEqual(
+        Fval1Parser.parseOne('1'));
+      expect(parts[1].kind).toBe('holes');
+      expect(parts[1].count.value).toStrictEqual(
+        Fval1Parser.parseOne('2'));
+      expect(parts[2].kind).toBe('varRef');
+    });
+
+    test('leave a literal array with runs of holes as FVAL1 reads it', () => {
+      const text    = '[void, void * 2, 1, void]';
+      const program = FlanParser.parseProgram(text, 'p');
+      const literal = /** @type {*} */ (program.statements[0]);
+
+      expect(literal.kind).toBe('literal');
+      expect(literal.value.equals(Fval1Parser.parseOne(text))).toBe(true);
+      expect(literal.span).toStrictEqual({ start: 0, length: text.length });
     });
 
     test('stand in for source text, which no node keeps', () => {
