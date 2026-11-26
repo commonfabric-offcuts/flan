@@ -108,7 +108,10 @@ The built-in objects, each with its name:
 | `newInstance` | A function: [makes an instance](../data-model/instance.md#the-function-newinstance) |
 
 A name which is not an identifier, such as `op :==:`, is referred to with
-[`#ident("<name>")`](../flan/README.md#expressions).
+[`#ident("<name>")`](../flan/README.md#expressions). All of these but `iota`,
+`stdout`, and `stderr` are also the
+[intrinsics](../flan/ast.md#intrinsics) of Flan's AST: the operators and
+computed instance literals parse to calls of them.
 
 ## Identity-bearing objects
 

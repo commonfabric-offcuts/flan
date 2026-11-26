@@ -238,6 +238,36 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   with `...` is a `Spread`.
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
+## Intrinsics
+
+Some forms parse to a `Call` whose `target` is a `VarRef` that the text does
+not write: the comparison operators and computed instance literals, as
+[above](#call). The names those `VarRef`s refer to are the AST's
+**intrinsics**, and an AST means what its text means only where they are
+bound as specified. They are all in the
+[standard global environment](../runtime/README.md#the-standard-global-environment):
+
+* `op :==:`, `op :!=:`: the
+  [inter-type equality functions](../runtime/comparison.md#the-inter-type-equality-functions).
+* `op :<:`, `op :<=:`, `op :>:`, `op :>=:`, `op :<=>:`: the
+  [ordering functions](../runtime/comparison.md#the-ordering-functions).
+* `op ==`, `op !=`, `op <`, `op <=`, `op >`, `op >=`, `op <=>`: the
+  [intra-type functions](../runtime/comparison.md#the-intra-type-functions).
+* `newInstance`: the
+  [function `newInstance`](../data-model/instance.md#the-function-newinstance).
+
+These are exactly the names that parsing introduces. The other operators and
+the access forms parse to calls of *methods* (`op !`, `op []`, `op ()`,
+`get <name>`, and so on), which the data model's types define, not to
+references to bindings; and the other built-in objects (`iota`, `stdout`,
+`stderr`) are ordinary bindings, which a node refers to only where the text
+does.
+
+An intrinsic's `VarRef` is an ordinary variable reference, resolved in the
+environment the AST is evaluated in, so a program which binds one of these
+names itself (with `#ident`, for the operators' names) changes what the
+corresponding form does.
+
 ## Example
 
 The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
