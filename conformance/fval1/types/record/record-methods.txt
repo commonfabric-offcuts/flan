@@ -132,3 +132,91 @@ stderr:
 stdin: program:1:1-9: No such key: `Tag`.
 --
 exit 1
+
+#
+# The method `with`: this record's properties with the given pairs laid over
+# them, a key being a `symbol` or a `string` naming the same key, and a later
+# pair winning over an earlier one of the same key.
+#
+
+with.flan:
+{ a: 1 }.with(@b, 2, "c", 3);
+{ a: 1, b: 2 }.with(@a, 9, @a, 10);
+{ a: 1 }.with();
+{ a: 1 }.with(@a, 1);
+{}.with("a b", [1])
+--
+
+$ fvi --no-read --write-format=compact --load-from=with.flan
+{a:1,b:2,c:3}
+{a:10,b:2}
+{a:1}
+{a:1}
+{"a b":[1]}
+--
+
+$ fvi --no-read '{ a: 1 }.with(@b, 2, @c)'
+--
+stderr:
+program:1:1-24: Method `.with()` takes an even number of arguments; got 3.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.with(@b, 2, 3, 4)'
+--
+stderr:
+program:1:22: Argument 3 of `.with()` must be a value of type `symbol` or `string`; got `int`.
+--
+exit 1
+
+#
+# The method `without`: this record's properties but those of the given keys;
+# a key the record lacks is no matter.
+#
+
+without.flan:
+{ a: 1, b: 2, c: 3 }.without(@a, "c");
+{ a: 1 }.without(@z);
+{ a: 1 }.without();
+{ a: 1 }.without(@a)
+--
+
+$ fvi --no-read --write-format=compact --load-from=without.flan
+{b:2}
+{a:1}
+{a:1}
+{}
+--
+
+$ fvi --no-read '{ a: 1 }.without(@a, [])'
+--
+stderr:
+program:1:22-23: Argument 2 of `.without()` must be a value of type `symbol` or `string`; got `array`.
+--
+exit 1
+
+#
+# The method `overlay`: this record's properties with each argument's laid
+# over them, in order, a later record winning.
+#
+
+overlay.flan:
+{ a: 1, b: 2 }.overlay({ b: 3, c: 4 }, { c: 5 });
+{ a: 1 }.overlay();
+{}.overlay({}, { a: 1 }, {});
+{ a: { x: 1 } }.overlay({ a: { y: 2 } })
+--
+
+$ fvi --no-read --write-format=compact --load-from=overlay.flan
+{a:1,b:3,c:5}
+{a:1}
+{a:1}
+{a:{y:2}}
+--
+
+$ fvi --no-read '{ a: 1 }.overlay({}, [1])'
+--
+stderr:
+program:1:22-24: Argument 2 of `.overlay()` must be a value of type `record`; got `array`.
+--
+exit 1

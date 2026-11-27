@@ -6,7 +6,7 @@ forms of Flan which are not calls of a value's own methods are defined as:
 each [comparison operator](../flan/README.md#comparison-operators) is a call
 of one of its methods, and so is each
 [instance literal](../data-model/instance.md#flan-syntax) with an expression
-in it. It also has methods which make arrays. It is a
+in it. It also has methods which make arrays and records. It is a
 [built-in object](./README.md#the-standard-global-environment), bound as
 `intrinsics` in the standard global environment, so a program can call its
 methods directly too.
@@ -27,8 +27,8 @@ $ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class, intr
 ## Methods
 
 Each comparison method, and `instance`, takes two arguments, `emptyArray`
-takes one, and `array` takes any number; each argument must be a value. A
-call with another number of arguments is a
+takes one, `array` takes any number, and `record` takes any even number;
+each argument must be a value. A call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
 * `."infix :==:"()`, `."infix :!=:"()` -- The
@@ -56,6 +56,11 @@ call with another number of arguments is a
   a hole: `intrinsics.emptyArray(3)` is `[void * 3]`. A length of another
   type, a negative one, or one past the limit is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
+* `.record()` -- Makes a [record](../data-model/record.md) from pairs of a
+  key (a `symbol`, or a `string` naming the key) and its value, a later pair
+  winning over an earlier one of the same key: `intrinsics.record(@a, 1)` is
+  `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
+  [`.with()`](../data-model/record.md#methods) of an empty record.
 
 The comparison methods are named for their operators with `infix ` before
 them, not `op `, because every value, this object included, already has
@@ -77,6 +82,9 @@ $ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsi
 
 $ fvi --no-read 'intrinsics.emptyArray(-1)'
 program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+
+$ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
+{a:3,b:2}
 ```
 
 ## The operators call it directly

@@ -1,0 +1,34 @@
+#
+# The intrinsics object's method that makes records: `record(<k>, <v>, ...)`,
+# which is the method `with` of an empty record.
+#
+
+records.flan:
+intrinsics.record();
+intrinsics.record(@a, 1, "b", 2);
+intrinsics.record(@a, 1, @a, 2);
+intrinsics.record(@a, intrinsics.record(@b, [1]));
+intrinsics.record("x y", 1) == { "x y": 1 }
+--
+
+$ fvi --no-read --write-format=compact --load-from=records.flan
+{}
+{a:1,b:2}
+{a:2}
+{a:{b:[1]}}
+true
+--
+
+$ fvi --no-read 'intrinsics.record(@a)'
+--
+stderr:
+program:1:1-21: Method `.record()` takes an even number of arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.record(@a, 1, 2, 3)'
+--
+stderr:
+program:1:26: Argument 3 of `.record()` must be a value of type `symbol` or `string`; got `int`.
+--
+exit 1

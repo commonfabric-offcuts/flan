@@ -567,4 +567,24 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(vat, 'intrinsics.emptyArray()')).toThrow(
       'Method `.emptyArray()` takes 1 argument; got 0.');
   });
+
+  test('the method `record` takes any number of arguments', () => {
+    expect(BaseFabricValue.isVariadic(
+      /** @type {*} */ (FabricIntrinsics.INSTANCE)._model_record)).toBe(true);
+    expect(/** @type {*} */ (methodOf('record')()).size).toBe(0);
+  });
+
+  test('the method `record` is `with` on an empty record', () => {
+    const vat = newVat();
+
+    expect(evaluate(vat, 'intrinsics.record(@a, 1, "b", 2, @a, 3)')
+      .equals(evaluate(vat, '{ a: 3, b: 2 }'))).toBe(true);
+    expect(evaluate(vat, 'intrinsics.record(@a, 1)')
+      .equals(evaluate(vat, '{}.with(@a, 1)'))).toBe(true);
+    expect(() => evaluate(vat, 'intrinsics.record(@a)')).toThrow(
+      'Method `.record()` takes an even number of arguments; got 1.');
+    expect(() => evaluate(vat, 'intrinsics.record(1, 2)')).toThrow(
+      'Argument 1 of `.record()` must be a value of type `symbol` or `string`;'
+        + ' got `int`.');
+  });
 });

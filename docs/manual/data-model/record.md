@@ -191,7 +191,23 @@ a record's `.type` is `@record`, a record has:
   Nothing else names a key, so an `int` in the brackets is an error:
   `it[10]` on a record is not the same as `it["10"]` (or `it[@"10"]`), but an
   error.
+* `.overlay(record, ...)` -- Makes a record of this one's properties with
+  each argument's laid over them, in order, so that a later record's property
+  wins over an earlier one's of the same key. It takes any number of
+  arguments, none included, each of which must be a record.
 * `.size` -- Gets the count of properties.
+* `.with(key, value, ...)` -- Makes a record of this one's properties with the
+  given ones laid over them. The arguments are pairs, a key (a `symbol`, or a
+  `string` naming the key) and its value, any number of them, none included;
+  a later pair wins over an earlier one of the same key. An odd number of
+  arguments is an error.
+* `.without(key, ...)` -- Makes a record of this one's properties but those
+  of the given keys (each a `symbol`, or a `string` naming the key). It takes
+  any number of arguments, none included; a key the record lacks is no
+  matter.
+
+The intrinsics object's [`record()`](../runtime/intrinsics.md) makes a record
+from pairs as `.with()` does, starting from an empty record.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
 (not `.key`). The dot syntax is reserved for the methods of the type, so
@@ -211,6 +227,17 @@ $ fvi 'it["10"]' <<<'{ 10: "ten" }'
 
 $ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
 10.2
+```
+
+```
+$ fvi --no-read --write-format=compact '{ a: 1 }.with(@b, 2, "a", 3)'
+{a:3,b:2}
+
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2, c: 3 }.without(@a, "c")'
+{b:2}
+
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })'
+{a:1,b:3,c:4}
 ```
 
 ## References

@@ -637,11 +637,18 @@ unbound variable:
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
   optional argument says `takes <least> or <most> arguments`, as
   `` Method `.printValue()` takes 1 or 2 arguments; got 3. ``
+* `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
+  call of a method which takes its arguments in pairs, a record's `.with()`
+  or the intrinsics object's `.record()`, with an odd number of them:
+  `{}.with(@a)` is
+  `` Method `.with()` takes an even number of arguments; got 1. ``
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so
   `.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of
-  type `symbol`; got `string`. ``
+  type `symbol`; got `string`. `` Where an argument may be of more than one
+  type, `<expected>` lists them, joined by `or`: a record key given to
+  `.with()` is ``must be a value of type `symbol` or `string` ``.
 * `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
   A method argument which is a count, of an `int` less than 0. `<value>` is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is

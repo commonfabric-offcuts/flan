@@ -1,8 +1,22 @@
-import { FabricInt, FabricRecord, FabricString } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import {
+  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
+  FabricSymbol
+} from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 const int = (n) => new FabricInt(BigInt(n));
 const str = (s) => new FabricString(s);
+const sym = (s) => new FabricSymbol(s);
+
+/**
+ * Makes a record from `[key, value]` pairs, each value a JS number made an
+ * `int`.
+ *
+ * @param {...Array<*>} pairs The pairs.
+ * @returns {FabricRecord} The record.
+ */
+const rec = (...pairs) => new FabricRecord(
+  pairs.map(([key, n]) => [key, int(n)]));
 
 /**
  * Gets the JS value of a property, the value of a `FabricInt` or a
@@ -175,5 +189,112 @@ describe('a large record', () => {
     expect([...reversed.keys()]).toStrictEqual(keys);
     expect(valueAt(inOrder, keys[count - 1])).toBe(BigInt(count - 1));
     expect(reversed.equals(inOrder)).toBe(true);
+  });
+});
+
+describe('`with`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricRecord.prototype._model_with)).toBe(true);
+  });
+
+  test('lays the pairs over the properties, a later pair winning', () => {
+    const result = rec(['a', 1], ['c', 3])._model_with(
+      sym('b'), int(2), str('a'), int(9), sym('b'), int(4));
+
+    expect(pairsOf(result)).toStrictEqual([['a', 9], ['b', 4], ['c', 3]]);
+  });
+
+  test('returns this record, not a copy, where nothing changes', () => {
+    const record = rec(['a', 1], ['b', 2]);
+
+    expect(record._model_with()).toBe(record);
+    expect(record._model_with(sym('a'), int(1))).toBe(record);
+    expect(record._model_with(str('b'), int(2), sym('a'), int(1)))
+      .toBe(record);
+    expect(record._model_with(sym('a'), int(2))).not.toBe(record);
+    expect(record._model_with(sym('z'), int(1))).not.toBe(record);
+  });
+
+  test('throws a runtime error for an odd number of arguments', () => {
+    expect(() => rec()._model_with(sym('a'), int(1), sym('b'))).toThrow(
+      new FabrivalRuntimeError(
+        'Method `.with()` takes an even number of arguments; got 3.'));
+  });
+
+  test('throws a runtime error for a key of the wrong type', () => {
+    let error = null;
+
+    try {
+      rec()._model_with(sym('a'), int(1), int(2), int(3));
+    } catch (e) {
+      error = /** @type {FabrivalRuntimeError} */ (e);
+    }
+
+    expect(error?.message).toBe('Argument 3 of `.with()` must be a value of'
+      + ' type `symbol` or `string`; got `int`.');
+    expect(error?.argument).toStrictEqual({ method: 'with', index: 3 });
+  });
+});
+
+describe('`without`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricRecord.prototype._model_without)).toBe(true);
+  });
+
+  test('leaves out the given keys, absent ones being no matter', () => {
+    const result = rec(['a', 1], ['b', 2], ['c', 3])._model_without(
+      sym('a'), str('c'), sym('z'));
+
+    expect(pairsOf(result)).toStrictEqual([['b', 2]]);
+  });
+
+  test('returns this record, not a copy, where no key given is present', () => {
+    const record = rec(['a', 1]);
+
+    expect(record._model_without()).toBe(record);
+    expect(record._model_without(sym('z'), str('y'))).toBe(record);
+    expect(record._model_without(sym('a'))).not.toBe(record);
+  });
+
+  test('throws a runtime error for a key of the wrong type', () => {
+    expect(() => rec(['a', 1])._model_without(sym('a'), int(1))).toThrow(
+      new FabrivalRuntimeError('Argument 2 of `.without()` must be a value of'
+        + ' type `symbol` or `string`; got `int`.'));
+  });
+});
+
+describe('`overlay`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricRecord.prototype._model_overlay)).toBe(true);
+  });
+
+  test('lays the records over this one in order, a later one winning', () => {
+    const result = rec(['a', 1], ['b', 2])._model_overlay(
+      rec(['b', 3], ['c', 4]), rec(['c', 5]), rec());
+
+    expect(pairsOf(result)).toStrictEqual([['a', 1], ['b', 3], ['c', 5]]);
+  });
+
+  test('returns a record given, not a copy, where the result is that record',
+    () => {
+      const record = rec(['a', 1]);
+      const empty  = rec();
+
+      expect(record._model_overlay()).toBe(record);
+      expect(record._model_overlay(empty, rec())).toBe(record);
+      expect(empty._model_overlay(empty, record, rec())).toBe(record);
+      expect(empty._model_overlay()).toBe(empty);
+      expect(record._model_overlay(record)).not.toBe(record);
+    });
+
+  test('throws a runtime error for an argument that is not a record', () => {
+    const array = new FabricArray([]);
+
+    expect(() => rec()._model_overlay(rec(), array)).toThrow(
+      new FabrivalRuntimeError('Argument 2 of `.overlay()` must be a value of'
+        + ' type `record`; got `array`.'));
   });
 });

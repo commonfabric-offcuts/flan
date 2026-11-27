@@ -125,6 +125,63 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
+   * Makes a record of this one's properties with the given ones laid over
+   * them: what the method `with` does, and the intrinsic `record()` (laid
+   * over an empty record). The arguments are pairs, a key (a `symbol`, or a
+   * `string` naming the same key) and its value; a later pair wins over an
+   * earlier one of the same key, in the arguments as against this record.
+   * Where the result is equal to this record (no arguments, or each key
+   * already mapped to a value equal to the one given, by {@link #equals}), it
+   * is this record, not a copy.
+   *
+   * @param {Array<BaseFabricValue>} args The arguments, key and value
+   *   alternating.
+   * @param {string} methodName The name of the method being called, for
+   *   error messages.
+   * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown if there is an odd number of
+   *   arguments, or if a key is neither a `symbol` nor a `string`.
+   */
+  withPairs(args, methodName) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    if ((args.length % 2) !== 0) {
+      throw FabrivalRuntimeError.methodArgumentsUnpaired(
+        methodName, args.length);
+    }
+
+    /** @type {Map<string, BaseFabricValue>} The pairs, the last of a key. */
+    const pairs = new Map();
+
+    for (let i = 0; i < args.length; i += 2) {
+      const key  = args[i];
+      const name = FabricRecord.keyNameElseNull(key);
+
+      if (name === null) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          methodName, i + 1, ['symbol', 'string'], key.typeName);
+      }
+
+      pairs.set(name, BaseFabricValue.mustBeValue(args[i + 1]));
+    }
+
+    let changes = false;
+
+    for (const [name, value] of pairs) {
+      const current = this.#properties.get(name);
+
+      if ((current === undefined) || !current.equals(value)) {
+        changes = true;
+        break;
+      }
+    }
+
+    return changes
+      ? new FabricRecord([...this.#properties, ...pairs])
+      : this;
+  }
+
+  /**
    * Equal by the intra-type rule if the two values at every key are, by
    * their own comparison. The key set is the record's shape: two of
    * different key sets are an error, as are two with values of different
@@ -269,6 +326,114 @@ export class FabricRecord extends BaseFabricValue {
     return result;
   }
 
+  /**
+   * The method `overlay`: makes a record of this one's properties with each
+   * argument's laid over them, in order, so that a later record's property
+   * wins over an earlier one's of the same key. It takes any number of
+   * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
+   * a `record`. Where the result is equal to one of the records given (when
+   * every other one is empty), it is that record, not a copy.
+   *
+   * @param {...BaseFabricValue} records The records to lay over this one.
+   * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not a `record`.
+   */
+  _model_overlay(...records) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    let count = (this.size === 0) ? 0 : 1;
+
+    /** @type {?FabricRecord} The one non-empty record so far, if just one. */
+    let nonEmpty = (count === 0) ? null : this;
+
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+
+      if (!(record instanceof FabricRecord)) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'overlay', i + 1, 'record', record.typeName);
+      } else if (record.size !== 0) {
+        nonEmpty = record;
+        count++;
+      }
+    }
+
+    if (count === 0) {
+      return this;
+    } else if (count === 1) {
+      // Every other record is empty: the result is the one which is not.
+      return /** @type {FabricRecord} */ (nonEmpty);
+    }
+
+    const entries = [...this.#properties];
+
+    for (const record of records) {
+      const that = /** @type {FabricRecord} */ (record);
+
+      entries.push(...that.#properties);
+    }
+
+    return new FabricRecord(entries);
+  }
+
+  /**
+   * The method `with`: makes a record of this one's properties with the
+   * given ones laid over them, the arguments being pairs of a key and its
+   * value. See {@link #withPairs}.
+   *
+   * @param {...BaseFabricValue} args The arguments, key and value
+   *   alternating.
+   * @returns {FabricRecord} The record.
+   */
+  _model_with(...args) {
+    return this.withPairs(args, 'with');
+  }
+
+  /**
+   * The method `without`: makes a record of this one's properties but those
+   * of the given keys (each a `symbol`, or a `string` naming the same key).
+   * A key which this record lacks is no matter. It takes any number of
+   * arguments, none included (see `BaseFabricValue._prot_variadic()`). Where
+   * no key given is one of this record's, the result is this record itself,
+   * not a copy.
+   *
+   * @param {...BaseFabricValue} keys The keys to leave out.
+   * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown if a key is neither a `symbol` nor
+   *   a `string`.
+   */
+  _model_without(...keys) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    const names = new Set();
+
+    for (let i = 0; i < keys.length; i++) {
+      const key  = keys[i];
+      const name = FabricRecord.keyNameElseNull(key);
+
+      if (name === null) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'without', i + 1, ['symbol', 'string'], key.typeName);
+      } else if (this.#properties.has(name)) {
+        names.add(name);
+      }
+    }
+
+    if (names.size === 0) {
+      return this;
+    }
+
+    const entries = [];
+
+    for (const entry of this.#properties) {
+      if (!names.has(entry[0])) {
+        entries.push(entry);
+      }
+    }
+
+    return new FabricRecord(entries);
+  }
+
   //
   // Static members
   //
@@ -346,6 +511,9 @@ export class FabricRecord extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_variadic('overlay');
+    this._prot_variadic('with');
+    this._prot_variadic('without');
     Object.freeze(this);
   }
 }

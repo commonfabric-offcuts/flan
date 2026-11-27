@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricInstance, FabricInt,
-  FabricIota, FabricObject, FabricSymbol
+  FabricIota, FabricObject, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
@@ -12,8 +12,8 @@ import { FabrivalRuntimeError } from '@this/error';
  * arguments, the operands (the names differ from the operators' own so as not
  * to collide with the universal methods `op ==` and `op <=>`, which every
  * value has, this object included); `instance`, which an instance with an
- * expression in it parses to a call of; and `array` and `emptyArray`, which
- * make arrays. A Flan AST's `Intrinsics` node
+ * expression in it parses to a call of; `array` and `emptyArray`, which make
+ * arrays; and `record`, which makes records. A Flan AST's `Intrinsics` node
  * evaluates to it, and the standard global environment binds it as
  * `intrinsics`.
  *
@@ -263,6 +263,21 @@ export class FabricIntrinsics extends FabricObject {
     return new FabricInstance(tag, payload);
   }
 
+  /**
+   * The method `record`: makes a record of the arguments, which are pairs of
+   * a key (a `symbol`, or a `string` naming the same key) and its value, a
+   * later pair of a key winning over an earlier one. It is the method `with`
+   * of an empty record, and takes any number of arguments, an even number
+   * (see `BaseFabricValue._prot_variadic()`).
+   *
+   * @param {...BaseFabricValue} args The arguments, key and value
+   *   alternating.
+   * @returns {FabricRecord} The record.
+   */
+  _model_record(...args) {
+    return FabricIntrinsics.#EMPTY_RECORD.withPairs(args, 'record');
+  }
+
   //
   // Static members
   //
@@ -283,6 +298,9 @@ export class FabricIntrinsics extends FabricObject {
   static INSTANCE = new FabricIntrinsics(
     new FabricIota(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
 
+  /** @type {FabricRecord} An empty record, which `record()` builds on. */
+  static #EMPTY_RECORD = new FabricRecord([]);
+
   /**
    * Gets the symbol for a comparison's answer, as the trinary and quaternary
    * compares produce it.
@@ -300,6 +318,7 @@ export class FabricIntrinsics extends FabricObject {
 
   static {
     this._prot_variadic('array');
+    this._prot_variadic('record');
     Object.freeze(this);
   }
 }

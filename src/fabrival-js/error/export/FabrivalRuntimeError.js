@@ -744,15 +744,35 @@ export class FabrivalRuntimeError extends FabrivalError {
    *
    * @param {string} name The method name, without the dot.
    * @param {number} index The argument's position, 1-based.
-   * @param {string} expectedTypeName The type the argument must have.
+   * @param {string|Array<string>} expectedTypeNames The type the argument
+   *   must have, or the types it may have, given joined by `or`.
    * @param {string} actualTypeName The type it has.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentType(name, index, expectedTypeName, actualTypeName) {
+  static methodArgumentType(name, index, expectedTypeNames, actualTypeName) {
+    const expected = (typeof expectedTypeNames === 'string')
+      ? [expectedTypeNames]
+      : expectedTypeNames;
+    const types    = expected.map((t) => `\`${t}\``).join(' or ');
+
     return new FabrivalRuntimeError(
-      `Argument ${index} of \`.${name}()\` must be a value of type`
-      + ` \`${expectedTypeName}\`; got \`${actualTypeName}\`.`,
+      `Argument ${index} of \`.${name}()\` must be a value of type ${types};`
+      + ` got \`${actualTypeName}\`.`,
       { argument: { method: name, index } });
+  }
+
+  /**
+   * A method which takes its arguments in pairs, called with an odd number of
+   * them.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} actual How many arguments it was given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentsUnpaired(name, actual) {
+    return new FabrivalRuntimeError(
+      `Method \`.${name}()\` takes an even number of arguments; got`
+      + ` ${actual}.`);
   }
 
   /**
