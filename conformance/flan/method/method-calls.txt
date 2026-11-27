@@ -40,14 +40,14 @@ exit 1
 $ fvi 'it.hash(1)' < value-1.fval
 --
 stderr:
-stdin: program:1:1-10: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
+stdin: program:1:9: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 
 $ fvi 'it.hash({ a: 1 })' < value-1.fval
 --
 stderr:
-stdin: program:1:1-17: Argument 1 of `.hash()` must be a value of type `symbol`; got `record`.
+stdin: program:1:9-16: Argument 1 of `.hash()` must be a value of type `symbol`; got `record`.
 --
 exit 1
 
@@ -101,21 +101,21 @@ $ fvi --write-format=compact \
 $ fvi 'it.hash("fid1")' < value-2.fval
 --
 stderr:
-stdin: program:1:1-15: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
+stdin: program:1:9-14: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
 --
 exit 1
 
 $ fvi 'it.hash([1])' < value-2.fval
 --
 stderr:
-stdin: program:1:1-12: Argument 1 of `.hash()` must be a value of type `symbol`; got `array`.
+stdin: program:1:9-11: Argument 1 of `.hash()` must be a value of type `symbol`; got `array`.
 --
 exit 1
 
 $ fvi 'it.hash(null)' < value-2.fval
 --
 stderr:
-stdin: program:1:1-13: Argument 1 of `.hash()` must be a value of type `symbol`; got `null`.
+stdin: program:1:9-12: Argument 1 of `.hash()` must be a value of type `symbol`; got `null`.
 --
 exit 1
 
@@ -155,7 +155,7 @@ exit 1
 $ fvi 'it.hash(#0x [ff])' < value-3.fval
 --
 stderr:
-stdin: program:1:1-17: Argument 1 of `.hash()` must be a value of type `symbol`; got `blob`.
+stdin: program:1:9-16: Argument 1 of `.hash()` must be a value of type `symbol`; got `blob`.
 --
 exit 1
 
@@ -176,7 +176,7 @@ $ fvi --write-format=compact \
 $ fvi 'it.hash(#T@1(1))' < value-4.fval
 --
 stderr:
-stdin: program:1:1-16: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
+stdin: program:1:9-15: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
 --
 exit 1
 
@@ -195,7 +195,7 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-5.fval
 $ fvi 'it.hash(1.5)' < value-5.fval
 --
 stderr:
-stdin: program:1:1-12: Argument 1 of `.hash()` must be a value of type `symbol`; got `float`.
+stdin: program:1:9-11: Argument 1 of `.hash()` must be a value of type `symbol`; got `float`.
 --
 exit 1
 

@@ -3,7 +3,6 @@ import { FabrivalInternalError } from '@this/error';
 import { AstPayload } from '#p/AstPayload';
 import { Call } from '#x/Call';
 import { Construction } from '#x/Construction';
-import { Holes } from '#x/Holes';
 import { Literal } from '#x/Literal';
 import { Program } from '#x/Program';
 import { Spread } from '#x/Spread';
@@ -126,10 +125,6 @@ export class FlanAst {
         });
 
         return Construction.of(node.type, /** @type {*} */ (parts), span);
-      }
-
-      case 'holes': {
-        return Holes.of(/** @type {*} */ (map(node.count)), span);
       }
 
       case 'varDef': {

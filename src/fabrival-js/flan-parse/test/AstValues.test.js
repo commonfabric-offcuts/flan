@@ -22,6 +22,7 @@ describe('Flan AST nodes as values', () => {
   describe('each type is an instance with its tag and payload', () => {
     const x   = `#${T}.VarRef@1{name:@x}`;
     const one = `#${T}.Literal@1{value:1}`;
+    const I   = `#${T}.Intrinsics@1(null)`;
 
     test.each([
       ['a variable', 'x', x],
@@ -40,11 +41,24 @@ describe('Flan AST nodes as values', () => {
         `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
         + `target:#${T}.Call@1{args:[],name:@"get a",target:${x}}}`],
       ['a parenthesized expression, which is its inner one', '((x))', x],
-      ['an array construction, with runs of holes',
+      ['an array with expressions in it: the calls it desugars to',
         '[1, (x), void * 2, void * (x)]',
-        `#${T}.Construction@1{parts:[${one},${x},`
-        + `#${T}.Holes@1{count:#${T}.Literal@1{value:2}},`
-        + `#${T}.Holes@1{count:${x}}],type:@array}`],
+        `#${T}.Call@1{args:[`
+        + `#${T}.Call@1{args:[${x}],name:@array,target:${I}},`
+        + `#${T}.Literal@1{value:[void*2]},`
+        + `#${T}.Call@1{args:[${x}],name:@emptyArray,target:${I}}],`
+        + `name:@concat,target:#${T}.Literal@1{value:[1]}}`],
+      ['an array of computed elements only: a call of `array`', '[(x), x.a]',
+        `#${T}.Call@1{args:[${x},`
+        + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],`
+        + `name:@array,target:${I}}`],
+      ['an array beginning with a spread', '[...x, (x)]',
+        `#${T}.Call@1{args:[${x},`
+        + `#${T}.Call@1{args:[${x}],name:@array,target:${I}}],`
+        + `name:@concat,target:#${T}.Call@1{args:[],name:@array,`
+        + `target:${I}}}`],
+      ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
+        `#${T}.Literal@1{value:[1,[2]]}`],
       ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
         `#${T}.Construction@1{parts:[[@a,${x}],[@b,#${T}.VoidEntry@1{}],`
         + `#${T}.Spread@1{expression:${x}},[${x},${one}]],type:@record}`],
@@ -244,8 +258,9 @@ describe('Flan AST nodes as values', () => {
         'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
            + 'x.length',
         'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
-        'construction: [1, (it), void * 2, { a: void, b: it.c }]',
-        'literal: 1', 'varRef: it', 'holes: void * 2', 'literal: 2',
+        'call: [1, (it), void * 2, { a: void, b: it.c }]',
+        'literal: 1', 'call: (it)', 'intrinsics', 'varRef: it',
+        'literal: void * 2', 'call: { a: void, b: it.c }', 'intrinsics',
         'construction: { a: void, b: it.c }', 'voidEntry: void', 'call: it.c',
         'varRef: it', 'call: x.length', 'varRef: x'
       ]],
@@ -260,20 +275,20 @@ describe('Flan AST nodes as values', () => {
       ]],
       ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
         'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
-        'construction: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, '
-           + '#"u" (5)]',
-        'literal: [1, 2]', 'call: #"t" ([3, (it)])', 'intrinsics',
-        'literal: "t"',
-        'construction: [3, (it)]', 'literal: 3', 'varRef: it',
+        'call: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
+        'literal: [1, 2]',
+        'call: #"t" ([3, (it)]), { a: [4], b: (it) }', 'intrinsics',
+        'call: #"t" ([3, (it)])', 'intrinsics', 'literal: "t"',
+        'call: [3, (it)]', 'literal: 3', 'call: (it)', 'intrinsics',
+        'varRef: it',
         'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
         'literal: #"u" (5)'
       ]],
       ['[void, void * 3, (it), void, void * (it)]', [
         'program: [void, void * 3, (it), void, void * (it)]',
-        'construction: [void, void * 3, (it), void, void * (it)]',
-        'holes: void', 'literal', 'holes: void * 3', 'literal: 3',
-        'varRef: it', 'holes: void', 'literal', 'holes: void * (it)',
-        'varRef: it'
+        'call: [void, void * 3, (it), void, void * (it)]',
+        'literal: void, void * 3', 'call: (it)', 'intrinsics', 'varRef: it',
+        'literal: void', 'call: void * (it)', 'intrinsics', 'varRef: it'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
         'program: it.f(\n  1,\n  it.g\n)', 'call: it.f(\n  1,\n  it.g\n)',
@@ -299,18 +314,31 @@ describe('Flan AST nodes as values', () => {
       expect(got).toStrictEqual(expected);
     });
 
-    test('give each written run of holes its own node', () => {
+    test('fold runs of holes counted by a number into the literal stretch they are in', () => {
       const program = FlanParser.parseProgram('[void, void * 2, (it)]', 'p');
-      const parts   = /** @type {*} */ (program.statements[0]).parts;
+      const call    = /** @type {*} */ (program.statements[0]);
 
-      expect(parts.length).toBe(3);
-      expect(parts[0].kind).toBe('holes');
-      expect(parts[0].count.value).toStrictEqual(
-        Fval1Parser.parseOne('1'));
-      expect(parts[1].kind).toBe('holes');
-      expect(parts[1].count.value).toStrictEqual(
-        Fval1Parser.parseOne('2'));
-      expect(parts[2].kind).toBe('varRef');
+      // `[void * 3].concat(intrinsics.array(it))`.
+      expect(call.kind).toBe('call');
+      expect(call.name).toBe('concat');
+      expect(call.target.kind).toBe('literal');
+      expect(call.target.value).toStrictEqual(
+        Fval1Parser.parseOne('[void * 3]'));
+      expect(call.target.span).toStrictEqual({ start: 1, length: 14 });
+      expect(call.args.length).toBe(1);
+      expect(call.args[0].name).toBe('array');
+    });
+
+    test('make a run of holes counted by an expression a call of `emptyArray`', () => {
+      const program = FlanParser.parseProgram('[1, void * (it)]', 'p');
+      const call    = /** @type {*} */ (program.statements[0]);
+      const run     = call.args[0];
+
+      expect(run.kind).toBe('call');
+      expect(run.name).toBe('emptyArray');
+      expect(run.target.kind).toBe('intrinsics');
+      expect(run.span).toStrictEqual({ start: 4, length: 11 });
+      expect(run.args[0].kind).toBe('varRef');
     });
 
     test('leave a literal array with runs of holes as FVAL1 reads it', () => {
@@ -363,6 +391,12 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseProgram('it.a; it[0] ?? [1, (it)]');
 
       walk(program, (node) => {
+        if (node.kind === 'intrinsics') {
+          // An `Intrinsics` node has no text, and so no span.
+          expect(node.span).toBe(null);
+          return;
+        }
+
         expect(node.span).not.toBe(null);
         expect(node.span.path).toBeUndefined();
         expect(typeof node.span.start).toBe('number');

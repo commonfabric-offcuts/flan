@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsi
 [void*2]
 
 $ fvi --no-read 'intrinsics.emptyArray(-1)'
-program:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 ```
 
 ## The operators call it directly

@@ -31,27 +31,27 @@ exit 1
 $ fvi '[void * it["name"]]' < value.fval
 --
 stderr:
-stdin: program:1:9-18: Hole count must be a value of type `int`; got `string`.
+stdin: program:1:9-18: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi '[void * it["list"][0].type]' < value.fval
 --
 stderr:
-stdin: program:1:9-26: Hole count must be a value of type `int`; got `symbol`.
+stdin: program:1:9-26: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1
 
 $ fvi '[void * "x"]' < value.fval
 --
 stderr:
-stdin: program:1:9-11: Hole count must be a value of type `int`; got `string`.
+stdin: program:1:9-11: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi '[void * (it["list"][0] .type)]' < value.fval
 --
 stderr:
-stdin: program:1:10-28: Hole count must be a value of type `int`; got `symbol`.
+stdin: program:1:10-28: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1

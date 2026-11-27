@@ -39,28 +39,25 @@ exit 1
 $ fvi --no-read '[void * ("2")]'
 --
 stderr:
-program:1:10-12: Hole count must be a value of type `int`; got `string`.
+program:1:10-12: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi --no-read '[void * (2.0)]'
 --
 stderr:
-program:1:10-12: Hole count must be a value of type `int`; got `float`.
+program:1:10-12: Argument 1 of `.emptyArray()` must be a value of type `int`; got `float`.
 --
 exit 1
 
 $ fvi --no-read '[void * (0)]'
+[]
 --
-stderr:
-program:1:10: Hole count must be a positive integer.
---
-exit 1
 
 $ fvi --no-read '[void * (-3)]'
 --
 stderr:
-program:1:10-11: Hole count must be a positive integer.
+program:1:10-11: Argument 1 of `.emptyArray()` must not be negative; got `-3`.
 --
 exit 1
 

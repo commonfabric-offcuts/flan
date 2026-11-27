@@ -121,7 +121,8 @@ export class CallExec {
    * length costs no more than a short one when the count is wrong. A runtime
    * error carries the span of the innermost node which has one (see
    * `FabrivalRuntimeError.withSpan()`): of the target or an argument if one of
-   * those failed, and otherwise this call's.
+   * those failed; of the argument the method rejected, if the method's error
+   * says which (`FabrivalRuntimeError#argument`); and otherwise this call's.
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
@@ -131,6 +132,9 @@ export class CallExec {
    *   is wrong, or the method fails.
    */
   evaluateElseNull(env) {
+    /** @type {?ReadonlyArray<BaseFabricValue>} */
+    let args = null;
+
     try {
       const receiver = this.#target.evaluateElseNull(env);
 
@@ -140,7 +144,8 @@ export class CallExec {
           `the receiver of a ${CallExec.#FORM_NAMES[this.#form]}`);
       }
 
-      const args   = this.#argValues(env);
+      args = this.#argValues(env);
+
       const method = /** @type {*} */ (receiver)[this.#member];
 
       // Every member of the model protocol is a method.
@@ -168,7 +173,7 @@ export class CallExec {
       return method.apply(receiver,
         hasSpread ? this.#spreadValues(args) : args);
     } catch (e) {
-      throw FabrivalRuntimeError.withSpan(e, this.#span);
+      throw FabrivalRuntimeError.withSpan(e, this.#spanFor(e, args));
     }
   }
 
@@ -192,6 +197,47 @@ export class CallExec {
     return this.#args.map((arg) => ((arg instanceof SpreadExec)
       ? arg.evaluate(env)
       : Evaluation.valueOf(arg, env, use)));
+  }
+
+  /**
+   * Gets the span an error which arose in this call is to carry, if it has
+   * none yet: the span of the argument the method rejected, if the error is
+   * about one of this call's arguments and that argument has a span, and
+   * otherwise this call's. With spreads among the arguments, an argument's
+   * position counts each spread's elements, and the span is the spread's.
+   *
+   * @param {*} error The error.
+   * @param {?ReadonlyArray<BaseFabricValue>} values The values of the
+   *   arguments, as {@link #argValues} gives them, or `null` if they were
+   *   not all evaluated.
+   * @returns {?FlanSpan} The span.
+   */
+  #spanFor(error, values) {
+    const argument = (error instanceof FabrivalRuntimeError)
+      ? error.argument
+      : null;
+
+    if ((argument === null) || (argument.method !== this.#name)
+        || (values === null)) {
+      return this.#span;
+    }
+
+    const args  = this.#args;
+    let   index = argument.index - 1;
+
+    for (let i = 0; i < args.length; i++) {
+      const width = (args[i] instanceof SpreadExec)
+        ? /** @type {FabricArray} */ (values[i]).length
+        : 1;
+
+      if (index < width) {
+        return args[i].span ?? this.#span;
+      }
+
+      index -= width;
+    }
+
+    return this.#span;
   }
 
   /**

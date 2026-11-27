@@ -8,14 +8,14 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * One spread, per the manual's page on Flan AST types: `...` and an
- * expression, as an element of an array construction or an entry of a record
- * construction, standing for the elements (holes included) of the array or
- * the properties of the record the expression yields; or as an argument of a
+ * expression, as an entry of a record construction, standing for the
+ * properties of the record the expression yields; or as an argument of a
  * `Call`, standing for the elements of the array the expression yields, as
  * arguments. Which of these it is, is where it stands, and so is the type its
- * value must be (an `array`, or in a record construction a `record`) and,
- * among arguments, that the array has no hole; the `Construction` or the
- * `Call` it is in places what the value holds. Make one with
+ * value must be (a `record`, or among arguments an `array`, which has no
+ * hole); the `Construction` or the `Call` it is in places what the value
+ * holds. (A spread in an array literal is not a node: the array it spreads is
+ * an argument of the `concat` call the literal desugars to.) Make one with
  * {@link Spread.of}.
  *
  * As a value, it is the instance `core.flan.ast.Spread@1 { expression }` (see

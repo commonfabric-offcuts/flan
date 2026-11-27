@@ -1,8 +1,7 @@
-import { BaseFabricValue, FabricInt } from '@this/data-model';
+import { BaseFabricValue, FabricArray } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import {
-  Call, Construction, FlanAst, Holes, Intrinsics, Literal, Spread, VarRef,
-  VoidEntry
+  Call, Construction, FlanAst, Intrinsics, Literal, Spread, VarRef, VoidEntry
 } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
@@ -34,21 +33,21 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * (`core.Globals`, `a.b`), except that an unquoted instance tag that is a
  * single identifier with no version (`#widget`) is a syntax error
  * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And an expression
- * is admitted at each value position of a compound literal, which makes the
- * literal a {@link Construction}: written as it stands at an array element,
- * a record value, or a hole count (where it makes a {@link Holes}), wherever
- * it is anything other than a literal value by itself; and in parentheses at
- * a record key or an instance tag, where a word is a literal key or tag. The
+ * is admitted at each value position of a compound literal: written as it
+ * stands at an array element, a record value, or a hole count, wherever it is
+ * anything other than a literal value by itself; and in parentheses at a
+ * record key or an instance tag, where a word is a literal key or tag. The
  * parentheses of the payload of an instance, `#<tag>(...)`, hold an
  * expression rather than a value: one which is a plain literal is that value,
  * and any other is the expression. Parentheses are syntax only: an
  * expression in them is the expression's own node, with its own span. And a
- * record entry's value may be `void`,
- * `{ <key>: void }`, meaning the record is without that key, which likewise
- * makes the record a construction. And an array element or a record entry
- * may be a {@link Spread}, `...` and an expression, which makes the literal a
- * construction too. There is no document level here: an expression reads its
- * literals one value at a time, and never takes a format prefix.
+ * record entry's value may be `void`, `{ <key>: void }`, meaning the record
+ * is without that key. And an array element or a record entry may be a
+ * spread, `...` and an expression. A record with any of these is a
+ * {@link Construction}; an array or an instance with any of them is the
+ * calls it desugars to (see {@link #_impl_construct}). There is no document
+ * level here: an expression reads its literals one value at a time, and
+ * never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
  * inside parentheses ({@link #_impl_parseExpression}) and the one at
@@ -69,6 +68,13 @@ export class LanguageValueParser extends BaseValueParser {
 
   /** @type {SourceText} The source's text, for the nodes' spans. */
   #sourceText;
+
+  /**
+   * @type {WeakSet<object>} The calls of the intrinsic `emptyArray` made for
+   * runs of holes counted by an expression, which an array's desugaring
+   * (see {@link #_impl_construct}) places as runs, not as elements.
+   */
+  #holeRuns = new WeakSet();
 
   /**
    * Constructs an instance.
@@ -153,18 +159,13 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Makes a construction from the parts the base class hands over, with each
-   * literal value among them (an array element, a record entry's value, an
-   * instance's tag or payload) in a {@link Literal}, each run of holes whose
-   * count is a number (a plain number, as the base class hands it over) a
-   * {@link Holes} of that count, and with a span for the construction and for
-   * each node in it which the base class's positions give one to (a literal,
-   * a nested construction, a run of holes, the number counting one, or a
-   * `void` entry; the other nodes have theirs already). Each run of holes is
-   * as written, never merged with the next; a `void` with no count written
-   * has a count with no span. An instance is not a construction: it is a
+   * Makes the node for a compound literal from the parts the base class hands
+   * over, with a span for it and for each node in it which the base class's
+   * positions give one to. A record is a {@link Construction}, each literal
+   * value among its entries' values in a {@link Literal}. An instance is a
    * call of the intrinsics object's method `instance` with its tag and
-   * payload, the form an instance which is not a literal desugars to.
+   * payload. An array is the calls it desugars to (see
+   * {@link #arrayNodeOf}).
    *
    * @override
    * @param {string} type The type.
@@ -172,93 +173,58 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {?{ start: number, end: number, items: Array<number>,
    *   counts: Array<number> }} positions The positions, which this grammar
    *   asks for (see {@link #_impl_wantsItemPositions}).
-   * @returns {NodeBox} The construction (or, for an instance, the call), in a
-   *   box.
+   * @returns {NodeBox} The node, in a box.
    */
   _impl_construct(type, parts, positions) {
-    const items   = /** @type {Array<number>} */ (positions?.items ?? []);
-    const counts  = /** @type {Array<number>} */ (positions?.counts ?? []);
-    let   at      = 0;
-    let   countAt = 0;
+    const items = /** @type {Array<number>} */ (positions?.items ?? []);
+    const span  = (positions === null)
+      ? null
+      : this._prot_spanOf(positions.start, positions.end);
+    let   at    = 0;
 
     /**
-     * Gets the span of the next part which has a position.
+     * Gets the span of the next item which has a position.
      *
-     * @returns {?object} The span, or `null` if there is no position.
+     * @returns {?TextSpan} The span, or `null` if there is no position.
      */
     const nextSpan = () => {
-      const span = (at < items.length)
+      const itemSpan = (at < items.length)
         ? this._prot_spanOf(items[at], items[at + 1])
         : null;
 
       at += 2;
 
-      return span;
+      return itemSpan;
     };
-
-    /**
-     * Gets a node for the next part which has a position: the part as a
-     * node, given the span the position makes if it has none of its own.
-     *
-     * @param {*} part The part.
-     * @returns {*} The node.
-     */
-    const nodeAt = (part) => LanguageValueParser.#nodeOf(part, nextSpan());
-
-    /**
-     * Gets the {@link Holes} for a run of holes whose count is a number,
-     * with the run's span and its count's.
-     *
-     * @param {number} count The count.
-     * @returns {Holes} The node.
-     */
-    const holesOf = (count) => {
-      const span       = nextSpan();
-      const countStart = (countAt < counts.length) ? counts[countAt] : -1;
-      const countSpan  = (countStart < 0)
-        ? null
-        : this._prot_spanOf(countStart, counts[countAt + 1]);
-
-      countAt += 2;
-
-      const literal = Literal.of(new FabricInt(BigInt(count)), countSpan);
-
-      return Holes.of(literal, span);
-    };
-
-    let nodes;
 
     switch (type) {
       case 'array': {
-        nodes = parts.map((part) => ((typeof part === 'number')
-          ? holesOf(part)
-          : nodeAt(part)));
-        break;
+        // Every item of an array has a position.
+        const spans = parts.map(() => nextSpan());
+
+        return new NodeBox(this.#arrayNodeOf(parts, spans, span));
       }
 
       case 'record': {
-        nodes = parts.map((entry) => (Array.isArray(entry)
-          ? [LanguageValueParser.#nodeOf(entry[0], null), nodeAt(entry[1])]
+        // A record's `[key, value]` entries have positions (for the value),
+        // and its spreads have none.
+        const nodes = parts.map((entry) => (Array.isArray(entry)
+          ? [LanguageValueParser.#nodeOf(entry[0], null),
+            LanguageValueParser.#nodeOf(entry[1], nextSpan())]
           : LanguageValueParser.#nodeOf(entry, null)));
-        break;
+
+        return new NodeBox(Construction.of(type, nodes, span));
       }
 
       default: {
-        nodes = parts.map(nodeAt);
-        break;
+        // An `instance`, the one other type.
+        const nodes = parts.map((part) =>
+          LanguageValueParser.#nodeOf(part, nextSpan()));
+
+        return new NodeBox(Call.of(
+          Intrinsics.of(), LanguageValueParser.#INSTANCE_METHOD, nodes, span));
       }
     }
-
-    const span = (positions === null)
-      ? null
-      : this._prot_spanOf(positions.start, positions.end);
-
-    if (type === 'instance') {
-      return new NodeBox(Call.of(
-        Intrinsics.of(), LanguageValueParser.#INSTANCE_METHOD, nodes, span));
-    }
-
-    return new NodeBox(Construction.of(type, nodes, span));
   }
 
   /**
@@ -316,13 +282,13 @@ export class LanguageValueParser extends BaseValueParser {
    * Parses an expression at a value position, beginning with the given token,
    * if the token can begin one there (see {@link #beginsExpressionAt}): the
    * expression, up to the `,` or the closing bracket that ends it; at a hole
-   * count, a {@link Holes} of that count.
+   * count, a call of the intrinsic `emptyArray` with that count.
    *
    * @override
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?NodeBox} The expression or the `Holes`, in a box, or `null` if
+   * @returns {?NodeBox} The expression or the call, in a box, or `null` if
    *   the token begins no expression there.
    */
   _impl_parseAtValuePosition(token, position) {
@@ -350,11 +316,19 @@ export class LanguageValueParser extends BaseValueParser {
     const expression =
       this._impl_parseEntryExpression(LanguageValueParser.#closerAt(position));
 
-    // A run of holes' span is the base class's position for it (see
+    if (position !== 'holeCount') {
+      return new NodeBox(expression);
+    }
+
+    // A run of holes counted by an expression is a call of the intrinsic
+    // `emptyArray`, whose span is the base class's position for the run (see
     // `_impl_construct()`), from its `void`.
-    return new NodeBox((position === 'holeCount')
-      ? Holes.of(expression)
-      : expression);
+    const run = Call.of(Intrinsics.of(),
+      LanguageValueParser.#EMPTY_ARRAY_METHOD, [expression]);
+
+    this.#holeRuns.add(run);
+
+    return new NodeBox(run);
   }
 
   /**
@@ -492,6 +466,117 @@ export class LanguageValueParser extends BaseValueParser {
     return this.#sourceText.spanOf(start, end);
   }
 
+  /**
+   * Gets the node an array literal with an expression, a spread, or a run of
+   * holes counted by an expression in it desugars to, from its items (as the
+   * base class hands them over). The items fall into pieces: each maximal
+   * stretch of literal items (literal elements and runs of holes counted by a
+   * number) is a {@link Literal} of the array they make; each maximal stretch
+   * of other elements, a call of the intrinsics object's method `array` with
+   * them; each spread, the expression it spreads; and each run of holes
+   * counted by an expression, a call of the intrinsic `emptyArray` with it.
+   * One piece which is not a spread is the node itself, with the literal's
+   * span; otherwise the node is a call of the first piece's method `concat`
+   * with the others (the first piece being a call of `array` with no
+   * arguments when the first item is a spread), with the literal's span.
+   * Each piece has the span of its stretch of the text.
+   *
+   * @param {Array<*>} parts The items.
+   * @param {Array<?TextSpan>} spans The items' spans, one per item (`null`
+   *   for an item with no position).
+   * @param {?TextSpan} span The literal's span.
+   * @returns {*} The node.
+   */
+  #arrayNodeOf(parts, spans, span) {
+    /** @type {Array<{ node: *, spread: boolean }>} */
+    const pieces = [];
+
+    /** @type {?InstanceType<typeof FabricArray.Builder>} */
+    let literals     = null;
+    let literalSpans = [];
+
+    /** @type {Array<*>} */
+    let elements     = [];
+    let elementSpans = [];
+
+    const flushLiterals = () => {
+      if (literals !== null) {
+        pieces.push({
+          node: Literal.of(literals.build(),
+            LanguageValueParser.#spanOver(literalSpans)),
+          spread: false
+        });
+        literals     = null;
+        literalSpans = [];
+      }
+    };
+
+    const flushElements = () => {
+      if (elements.length !== 0) {
+        pieces.push({
+          node: Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD,
+            elements, LanguageValueParser.#spanOver(elementSpans)),
+          spread: false
+        });
+        elements     = [];
+        elementSpans = [];
+      }
+    };
+
+    for (let i = 0; i < parts.length; i++) {
+      const part     = parts[i];
+      const itemSpan = spans[i];
+      /** @type {*} */
+      const node     = (part instanceof NodeBox) ? part.node : null;
+
+      if ((typeof part === 'number') || (part instanceof BaseFabricValue)
+          || (node?.kind === 'literal')) {
+        flushElements();
+        literals ??= new FabricArray.Builder();
+
+        if (typeof part === 'number') {
+          literals.addHoles(part);
+        } else {
+          literals.addElement((node === null) ? part : node.value);
+        }
+
+        literalSpans.push(itemSpan);
+      } else if (node.kind === 'spread') {
+        flushLiterals();
+        flushElements();
+        pieces.push({ node: node.expression, spread: true });
+      } else if (this.#holeRuns.has(node)) {
+        flushLiterals();
+        flushElements();
+        pieces.push({
+          node: ((node.span === null) && (itemSpan !== null))
+            ? FlanAst.withSpan(node, itemSpan)
+            : node,
+          spread: false
+        });
+      } else {
+        flushLiterals();
+        elements.push(LanguageValueParser.#nodeOf(part, itemSpan));
+        elementSpans.push(itemSpan);
+      }
+    }
+
+    flushLiterals();
+    flushElements();
+
+    if ((pieces.length === 1) && !pieces[0].spread) {
+      return FlanAst.withSpan(pieces[0].node, span);
+    }
+
+    const [first, ...rest] = pieces[0].spread
+      ? [{ node: Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD,
+        []) }, ...pieces]
+      : pieces;
+
+    return Call.of(first.node, LanguageValueParser.#CONCAT_METHOD,
+      rest.map((piece) => piece.node), span);
+  }
+
   //
   // Static members
   //
@@ -503,6 +588,24 @@ export class LanguageValueParser extends BaseValueParser {
    */
   static #EXPRESSION_OPENERS =
     Object.freeze(['(', '[', '{', '#', '!', '~', '+', '-']);
+
+  /**
+   * @type {string} The name of the intrinsics object's method a stretch of
+   * an array's elements desugars to a call of.
+   */
+  static #ARRAY_METHOD = 'array';
+
+  /**
+   * @type {string} The name of arrays' method which joins the pieces an
+   * array desugars to.
+   */
+  static #CONCAT_METHOD = 'concat';
+
+  /**
+   * @type {string} The name of the intrinsics object's method a run of holes
+   * counted by an expression desugars to a call of.
+   */
+  static #EMPTY_ARRAY_METHOD = 'emptyArray';
 
   /**
    * @type {string} The name of the intrinsics object's method an instance
@@ -559,6 +662,27 @@ export class LanguageValueParser extends BaseValueParser {
    */
   static #closerAt(position) {
     return (position === 'recordValue') ? '}' : ']';
+  }
+
+  /**
+   * Gets the span over a stretch of items: from the first's start to the
+   * last's end, or `null` if either has no span.
+   *
+   * @param {Array<?TextSpan>} spans The items' spans, at least one.
+   * @returns {?TextSpan} The span.
+   */
+  static #spanOver(spans) {
+    const first = spans[0] ?? null;
+    const last  = spans[spans.length - 1] ?? null;
+
+    if ((first === null) || (last === null)) {
+      return null;
+    }
+
+    return Object.freeze({
+      start:  first.start,
+      length: (last.start + last.length) - first.start
+    });
   }
 
   /**

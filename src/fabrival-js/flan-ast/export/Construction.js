@@ -7,13 +7,10 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
- * A construction, per the manual's page on Flan AST types: a compound literal
- * (an array or a record) with expressions at some of its
- * positions, other than literal values, directly or within a nested compound
- * literal, which is then a construction itself. A record literal with a
- * `void` entry, `{ <key>: void }`, at any depth, is a construction too, and
- * so is an array or record literal with a `Spread` entry, `...` and an
- * expression, and an array literal with a run of holes whose count is an
+ * A construction, per the manual's page on Flan AST types: a record literal
+ * with expressions at some of its positions, other than literal values,
+ * directly or within a nested compound literal; or with a `void` entry,
+ * `{ <key>: void }`, at any depth; or with a `Spread` entry, `...` and an
  * expression. Its expressions are evaluated left to right, each once, to
  * build the value; its literal values were made once, when it was parsed. A
  * record built this way may name a key more than once (whether by a literal
@@ -21,18 +18,14 @@ import { AstPayload } from '#p/AstPayload';
  * last entry for a key wins: a value sets the property, `void` (a
  * `VoidEntry`) removes it, if it is there, and a spread sets each property of
  * its record. (A record literal with none of these may not repeat a key; a
- * repeat there is a syntax error.) An array's spread places its array's
- * elements and runs of holes, as they are, where it stands. Make one with
- * {@link Construction.of}.
+ * repeat there is a syntax error.) Make one with {@link Construction.of}.
  *
- * The parts, by type: for `array`, the elements, each an expression node, a
- * `Spread`, or a `Holes` (a run of holes); for `record`, the entries, each a
- * `Spread` or a `[key, value]` pair, the key a plain string (the key's name)
- * or an expression node, and the value an expression node or a `VoidEntry`.
- * Where a part stands says what its value must be: a record key's a `symbol`
- * or a `string`. (An instance with an expression in it is not a
- * construction: it is a `Call` of the intrinsics object's method
- * `instance`.)
+ * The parts are the entries, each a `Spread` or a `[key, value]` pair, the
+ * key a plain string (the key's name) or an expression node, and the value an
+ * expression node or a `VoidEntry`. A computed key's value must be a `symbol`
+ * or a `string`. (An array or an instance with an expression in it is not a
+ * construction: it is a `Call` of the intrinsics object's methods, and of
+ * arrays' `concat`, which it desugars to.)
  *
  * As a value, it is the instance
  * `core.flan.ast.Construction@1 { type, parts }` (see the manual's page on
@@ -65,10 +58,8 @@ export class Construction extends FabricInstance {
       throw FabrivalArgumentError.mustBe('parts', 'Array');
     }
 
-    const theParts = Object.freeze((type === 'record')
-      ? parts.map((entry) =>
-        ((entry?.kind === 'spread') ? entry : Object.freeze([...entry])))
-      : [...parts]);
+    const theParts = Object.freeze(parts.map((entry) =>
+      ((entry?.kind === 'spread') ? entry : Object.freeze([...entry]))));
     const theSpan  = AstPayload.spanOf(span);
 
     super(Construction.TAG, AstPayload.payload([
@@ -92,7 +83,7 @@ export class Construction extends FabricInstance {
 
   /**
    * @returns {ReadonlyArray<*>} The parts, as described in the class header;
-   * frozen, and so is each record entry's `[key, value]` pair.
+   * frozen, and so is each entry's `[key, value]` pair.
    */
   get parts() {
     return this.#parts;
@@ -116,7 +107,7 @@ export class Construction extends FabricInstance {
   static TAG = AstPayload.tag('Construction');
 
   /** @type {ReadonlyArray<string>} The types. */
-  static TYPES = Object.freeze(['array', 'record']);
+  static TYPES = Object.freeze(['record']);
 
   /**
    * Makes an instance.

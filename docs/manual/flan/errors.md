@@ -538,11 +538,17 @@ included (so `it[0].length` is located at all of `it[0].length`, and a failure
 of its `it[0]` at `it[0]` alone); for an operator, the whole of
 it, from its first operand, or for a
 [prefix operator](./README.md#prefix-operators), from the operator, as in
-`!it[0]`; the expression in a [construction](./README.md#expressions) or among
-[arguments](./README.md#expressions) whose value is not one its place takes
-(the expression itself, inside any parentheses, a hole count among them; a
-spread entry from its `...`); a variable with no binding; or the
-expression of a `const` declaration which produces no value. A part of a
+`!it[0]`; the expression in a record [construction](./README.md#expressions)
+whose value is not one its place takes (the expression itself, inside any
+parentheses; a spread entry from its `...`); the argument a method rejects
+(an error about one of a method's arguments, such as
+`` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
+any parentheses, or at the spread from its `...` among whose elements it
+is); a variable with no binding; or the expression of a `const` declaration
+which produces no value. The parts of an
+[array literal](./ast.md#arrays) are arguments of the calls it desugars to,
+so an element, a spread's operand, or a hole count which an array rejects is
+located at itself. A part of a
 program with no span of its own is located by the nearest part around it
 which has one. So `[it[5]]`, `it.hash(it[5])`, `iota().name ?? it[5]`, and
 `const x = it[5]` against `[1]` each report `Index 5 out of range (length 1).`
@@ -612,12 +618,13 @@ unbound variable:
   expression which [produces no value](./README.md#no-value) where a value is
   required. `<use>` says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
-  argument`, `a call argument`, `a bracket key`; `an array element`, `a hole
-  count`, `a record key`, `a record value`; `the operand of an array spread`
-  (or of `a record spread`, `an argument spread`); ``the value of a
-  `const` ``; and, from the library's `evaluate()`, `a result`. (The
-  operands of a comparison operator, and an instance's tag and payload, are
-  method arguments: see [`intrinsics`](../runtime/intrinsics.md).)
+  argument`, `a call argument`, `a bracket key`; `a record key`, `a record
+  value`; `the operand of a record spread` (or of `an argument spread`);
+  ``the value of a `const` ``; and, from the library's `evaluate()`, `a
+  result`. (The operands of a comparison operator, an instance's tag and
+  payload, and an array literal's elements, spreads' operands, and hole
+  counts are method arguments: see [`intrinsics`](../runtime/intrinsics.md)
+  and [arrays](./ast.md#arrays).)
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry:
@@ -648,12 +655,15 @@ unbound variable:
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- An
-  expression of a construction whose result is of a type its position does
-  not take. `<Part>` is the position's name with its first
-  letter capitalized, and `<expected>` is what it takes: `Record key` takes
-  `symbol` or `string` (named `` `symbol` or `string` ``), `Hole count`
-  takes `int`, `Array spread` and `Argument spread` take `array`, and
-  `Record spread` takes `record`. So `{ (1): 1 }` reports
+  expression of a record construction, or a spread among arguments, whose
+  result is of a type its position does not take. `<Part>` is the position's
+  name with its first letter capitalized, and `<expected>` is what it takes:
+  `Record key` takes `symbol` or `string` (named `` `symbol` or `string` ``),
+  `Argument spread` takes `array`, and `Record spread` takes `record`. (An
+  array literal's spreads and hole counts are arguments of `concat` and
+  `emptyArray`, whose own messages report them: `[...1]` reports
+  `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``
+  at the `1`.) So `{ (1): 1 }` reports
   `` Record key must be a value of type `symbol` or `string`; got `int`. ``
   at the part `(1)`, and `{ ...[] }` reports
   `` Record spread must be a value of type `record`; got `array`. `` at the
@@ -711,9 +721,6 @@ unbound variable:
   than 512 levels down, each array, record, and instance a level: an
   implementation
   [limit](../limits.md#nesting-depth).
-* `Hole count must be a positive integer.` -- A construction's hole count
-  which is an `int` less than 1. (The same text is the syntax error for a
-  literal count.)
 * `Argument spread must not have holes; index <index> is a hole.` -- An
   argument spread whose array has a hole, which no argument can be.
   `<index>` is that of the array's first hole, in plain decimal: so

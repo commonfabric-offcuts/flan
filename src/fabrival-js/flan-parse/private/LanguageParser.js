@@ -1,14 +1,14 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Call, Construction, Intrinsics, Literal, Spread, VarDef, VarRef,
-  VoidWrangler
+  Call, FlanAst, Intrinsics, Literal, Spread, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 
+/** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
@@ -638,21 +638,18 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    // This grammar's value parser yields values and (boxed) constructions,
-    // and calls of the intrinsic `instance` for instances with
-    // expressions in them; a value is a literal.
+    // This grammar's value parser yields values and (boxed) nodes: record
+    // constructions, and the calls that arrays and instances with
+    // expressions in them desugar to (or a literal, for an array whose
+    // expressions are all literals); a value is a literal.
     const value = /** @type {BaseFabricValue|NodeBox} */ (
       this._prot_valueFrom(token));
     const span  = this.#spanOf(token.position);
 
     if (value instanceof NodeBox) {
-      const node = /** @type {Construction|Call} */ (value.node);
+      const node = /** @type {Construction|Call|Literal} */ (value.node);
 
-      if (node.kind === 'call') {
-        return Call.of(node.target, node.name, [...node.args], span);
-      }
-
-      return Construction.of(node.type, node.parts, span);
+      return FlanAst.withSpan(node, span);
     }
 
     return Literal.of(value, span);

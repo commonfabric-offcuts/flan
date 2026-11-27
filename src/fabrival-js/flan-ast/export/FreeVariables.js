@@ -2,7 +2,6 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Construction').Construction} Construction */
-/** @typedef {import('#x/Holes').Holes} Holes */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Program').Program} Program */
@@ -13,7 +12,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Call|Construction|Holes|Intrinsics|Literal|Program|Spread|VarDef
+ * @typedef {Call|Construction|Intrinsics|Literal|Program|Spread|VarDef
  *   |VarRef|VoidEntry|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
@@ -67,19 +66,12 @@ export class FreeVariables {
       }
 
       case 'construction': {
-        const parts = (node.type === 'record') ? node.parts.flat() : node.parts;
-
-        for (const part of parts) {
+        for (const part of node.parts.flat()) {
           // A literal key is a plain string, which refers to no variable.
           if (typeof part === 'object') {
             this.#add(part);
           }
         }
-        break;
-      }
-
-      case 'holes': {
-        this.#add(node.count);
         break;
       }
 

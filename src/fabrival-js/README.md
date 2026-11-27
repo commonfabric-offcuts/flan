@@ -123,8 +123,8 @@ order, each depending only on those before it:
   does nothing, each node a value (an instance tagged
   `core.flan.ast.<ClassName>@1`). `Program` (a parsed statement list, of
   expressions and `const` declarations, each a `VarDef`), `VarRef`,
-  `Literal`, `Construction`, `Call`, `VoidWrangler`, `Holes`, `Spread`, and
-  `VoidEntry`, each with a `kind` and a static factory;
+  `Literal`, `Construction` (records only), `Call`, `VoidWrangler`,
+  `Intrinsics`, `Spread`, and `VoidEntry`, each with a `kind` and a static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.

@@ -37,8 +37,8 @@ describe('FabrivalRuntimeError', () => {
   test('`withSpan()` keeps an error which has a span, or gets none', () => {
     const span  = { path: 'p', start: 3, length: 4 };
     const inner = FabrivalRuntimeError.withSpan(
-      FabrivalRuntimeError.holeCountNotPositive(), span);
-    const plain = FabrivalRuntimeError.holeCountNotPositive();
+      FabrivalRuntimeError.noSuchKey('k'), span);
+    const plain = FabrivalRuntimeError.noSuchKey('k');
 
     expect(FabrivalRuntimeError.withSpan(inner, { path: 'p', start: 0, length: 9 }))
       .toBe(inner);
@@ -48,7 +48,7 @@ describe('FabrivalRuntimeError', () => {
   });
 
   test('a message gives as much of a span\'s location as there is', () => {
-    const cause     = FabrivalRuntimeError.holeCountNotPositive();
+    const cause     = FabrivalRuntimeError.noSuchKey('k');
     const messageOf = (/** @type {*} */ span) =>
       FabrivalRuntimeError.withSpan(cause, span).message;
 

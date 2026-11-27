@@ -1121,7 +1121,7 @@ a
 b
 
 $ fvi --no-read '[1, stdout.printStr("")]'
-program:1:5-23: Cannot use an expression which produces no value as an array element.
+program:1:5-23: Cannot use an expression which produces no value as a method argument.
 
 $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
@@ -1153,13 +1153,16 @@ to `undefined` or `null`. The system reports a runtime error due to:
   evaluation fails, and an argument spread whose result is not an
   `array`, has a hole, or whose own evaluation fails. The error names the
   argument or the spread, and its expression.
-* An expression of a construction, at a value position or in a part, whose
-  result is not what its position takes (a record key which is not a string,
-  a tag which is not a symbol, a hole count which is not a positive integer),
-  or whose own evaluation fails. The error names the position and the
-  expression. Likewise, a spread entry whose result is not of the type of
-  the literal it is in (an array's, an `array`; a record's, a `record`), or
-  whose own evaluation fails. The error names the spread entry.
+* An expression of a record construction, at a value position or in a part,
+  whose result is not what its position takes (a record key which is neither
+  a symbol nor a string), or whose own evaluation fails. The error names the
+  position and the expression. Likewise, a record's spread entry whose result
+  is not a `record`, or whose own evaluation fails. The error names the
+  spread entry. (An [array literal](./ast.md#arrays) with an expression in it
+  is calls of the intrinsics object's methods `array` and `emptyArray` and of
+  arrays' `concat`, whose errors are those methods': an element, a spread's
+  operand, or a hole count is one of their arguments, and an error about it
+  is located at it. A hole count may be `0`, a run of no holes.)
 
 An error anywhere in an expression (in a variable, in any expression or
 spread entry of a construction, in any getter call, method call, bracket

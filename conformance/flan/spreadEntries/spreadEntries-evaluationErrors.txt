@@ -16,56 +16,56 @@ values.fval:
 $ fvi '[...it["s"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `string`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `string`.
 --
 exit 1
 
 $ fvi '[...it["r"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `record`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `record`.
 --
 exit 1
 
 $ fvi '[...it["b"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `blob`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `blob`.
 --
 exit 1
 
 $ fvi '[...it["i"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `instance`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `instance`.
 --
 exit 1
 
 $ fvi '[...it["n"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `null`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `null`.
 --
 exit 1
 
 $ fvi '[...it["u"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `undefined`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `undefined`.
 --
 exit 1
 
 $ fvi '[...it["x"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `int`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi '[...it["y"]]' < values.fval
 --
 stderr:
-stdin: program:1:2-11: Array spread must be a value of type `array`; got `symbol`.
+stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `symbol`.
 --
 exit 1
 
@@ -119,7 +119,7 @@ exit 1
 $ fvi --no-read '[...{}]; [...[]]'
 --
 stderr:
-program:1:2-6: Array spread must be a value of type `array`; got `record`.
+program:1:5-6: Argument 1 of `.concat()` must be a value of type `array`; got `record`.
 --
 exit 1
 
@@ -133,7 +133,7 @@ exit 1
 $ fvi --no-read '[....5]'
 --
 stderr:
-program:1:2-6: Array spread must be a value of type `array`; got `float`.
+program:1:5-6: Argument 1 of `.concat()` must be a value of type `array`; got `float`.
 --
 exit 1
 
@@ -188,7 +188,7 @@ exit 1
 $ fvi '[[...it["r"]]]' < values.fval
 --
 stderr:
-stdin: program:1:3-12: Array spread must be a value of type `array`; got `record`.
+stdin: program:1:6-12: Argument 1 of `.concat()` must be a value of type `array`; got `record`.
 --
 exit 1
 

@@ -135,9 +135,9 @@ describe('an expression which produces no value', () => {
     ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
     ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
     ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as an array element.'}
+    ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
     ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
-    ${'[...stdout.printStr("a")]'}     | ${'`...stdout.printStr("a")`: Cannot use an expression which produces no value as the operand of an array spread.'}
+    ${'[...stdout.printStr("a")]'}     | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
   `('is an error where a value is required: $text', ({ text, message }) => {
     expect(() => prepare(text).evaluateElseNull(env()))
       .toThrow(message);

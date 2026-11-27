@@ -10,7 +10,7 @@
 $ fvi --no-read 'stdout.printStr(1)'
 --
 stderr:
-program:1:1-18: Argument 1 of `.printStr()` must be a value of type `string`; got `int`.
+program:1:17: Argument 1 of `.printStr()` must be a value of type `string`; got `int`.
 --
 exit 1
 
@@ -24,7 +24,7 @@ exit 1
 $ fvi --no-read 'stdout.printStr("a", "b")'
 --
 stderr:
-program:1:1-25: Argument 2 of `.printStr()` must be a value of type `record`; got `string`.
+program:1:22-24: Argument 2 of `.printStr()` must be a value of type `record`; got `string`.
 --
 exit 1
 
@@ -66,14 +66,14 @@ exit 1
 $ fvi --no-read 'stdout.printValue(1, @json)'
 --
 stderr:
-program:1:1-27: Argument 2 of `.printValue()` must be a value of type `record`; got `symbol`.
+program:1:22-26: Argument 2 of `.printValue()` must be a value of type `record`; got `symbol`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printValue(1, "json")'
 --
 stderr:
-program:1:1-28: Argument 2 of `.printValue()` must be a value of type `record`; got `string`.
+program:1:22-27: Argument 2 of `.printValue()` must be a value of type `record`; got `string`.
 --
 exit 1
 

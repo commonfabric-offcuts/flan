@@ -51,7 +51,7 @@ exit 1
 $ fvi --no-read '[iota().name]'
 --
 stderr:
-program:1:2-12: Cannot use an expression which produces no value as an array element.
+program:1:2-12: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

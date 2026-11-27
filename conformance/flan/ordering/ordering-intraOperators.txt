@@ -83,7 +83,7 @@ exit 1
 $ fvi --no-read '[nan <=> 1., 1]'
 --
 stderr:
-program:1:2-11: Cannot use an expression which produces no value as an array element.
+program:1:2-11: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

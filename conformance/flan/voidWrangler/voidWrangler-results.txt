@@ -72,7 +72,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '[iota().name ?? iota().name]'
 --
 stderr:
-program:1:2-27: Cannot use an expression which produces no value as an array element.
+program:1:2-27: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

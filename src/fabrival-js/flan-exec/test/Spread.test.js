@@ -54,7 +54,7 @@ describe('Spread', () => {
     expect(() => evaluateSpread(spread, 'record', env))
       .toThrow('p@2+4: Record spread must be a value of type `record`; got `int`.');
     expect(evaluateSpread(
-      new Spread(FlanParser.parseExpression('[1]')), 'array', env)
+      new Spread(FlanParser.parseExpression('[1]')), 'argument', env)
       .typeName).toBe('array');
     expect(() => evaluateSpread(spread, 'argument', env))
       .toThrow('p@2+4: Argument spread must be a value of type `array`; got `int`.');
@@ -66,7 +66,10 @@ describe('Spread', () => {
       Translator.translateExpression(FlanParser.parseExpression(text))
         .evaluateElseNull(env);
 
-    expect(run('[...x]')).toThrow('Array spread must be a value of type `array`');
+    // In an array literal, a spread is not a node: its array is an argument
+    // of the `concat` call the literal desugars to.
+    expect(run('[...x]'))
+      .toThrow('Argument 1 of `.concat()` must be a value of type `array`');
     expect(run('{ ...x }')).toThrow('Record spread must be a value of type `record`');
     expect(run('[1].f(...x)')).toThrow('Argument spread must be a value of type `array`');
   });
@@ -85,10 +88,12 @@ describe('Spread', () => {
       .toThrow(`p@0+${array.length + 3}: Argument spread must not have holes; index ${index} is a hole.`);
   });
 
-  test('as an array entry, may have holes', () => {
-    const spread = new Spread(FlanParser.parseExpression('[void]'));
+  test('in an array literal, its array may have holes', () => {
+    // There, a spread is not a node: its array is an argument of the
+    // `concat` call the literal desugars to, which keeps holes.
     const result = /** @type {FabricArray} */ (
-      evaluateSpread(spread, 'array', Environment.EMPTY));
+      Translator.translateExpression(FlanParser.parseExpression('[...[void]]'))
+        .evaluateElseNull(Environment.EMPTY));
 
     expect(result).toBeInstanceOf(FabricArray);
     expect(result.length).toBe(1);

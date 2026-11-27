@@ -120,21 +120,21 @@ exit 1
 $ fvi --no-read '[1, stdout.printStr("")]'
 --
 stderr:
-program:1:5-23: Cannot use an expression which produces no value as an array element.
+program:1:5-23: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read '[void * (stdout.printStr(""))]'
 --
 stderr:
-program:1:10-28: Cannot use an expression which produces no value as a hole count.
+program:1:10-28: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read '[...stdout.printStr("")]'
 --
 stderr:
-program:1:2-23: Cannot use an expression which produces no value as the operand of an array spread.
+program:1:5-23: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

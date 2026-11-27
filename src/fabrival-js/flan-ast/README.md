@@ -10,12 +10,14 @@ to). An expression is a `VarRef` (a name the environment must bind, written
 as an identifier or as `#ident("<name>")`; its static `referenceTextOf()`
 gives that written form), a `Literal` (a value in Flan, which is FVAL1's plus
 the broad tag forms FVAL1 cannot carry, with no format prefix), a
-`Construction` (a compound literal with expressions at some of its positions,
-`void` entries, each a `VoidEntry`, `Spread` entries, or runs of holes counted
-by an expression, each a `Holes`), a `Call` (a call of the method `name` of
-the value of `target`, with `args`: every getter call, method call, bracket
-form, call, and prefix or comparison operator is one, and a comparison
-operator's target, like a computed instance literal's, is an `Intrinsics`),
+`Construction` (a record literal with expressions at some of its positions,
+`void` entries, each a `VoidEntry`, or `Spread` entries), a `Call` (a call of
+the method `name` of the value of `target`, with `args`: every getter call,
+method call, bracket form, call, and prefix or comparison operator is one,
+and so are a computed instance literal and a computed array literal, which
+desugar to calls of the intrinsics object's methods, and an array's to calls
+of `concat` too; their target, like a comparison operator's, is an
+`Intrinsics`),
 a `VoidWrangler` (two or more expressions with a `??` between each and the
 next), or an `Intrinsics` (the intrinsics object itself, which a runtime
 evaluates without looking any name up).

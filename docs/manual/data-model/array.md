@@ -105,17 +105,20 @@ spread  ::= "..." expression
 * An element may be any expression, `[1, it, it.length]`, which takes
   a value of any type.
 * The count of a hole run may be any expression, `[void * n]`, which takes an
-  `int` of at least 1, as a literal count must be; there is no maximum.
-  Any other result is a runtime error: `Hole count must be a positive
-  integer.`
+  `int` of at least 0 (a literal count must be at least 1), up to the most an
+  array holds. Any other result is a runtime error, that of the intrinsics
+  object's `emptyArray()` (see below):
+  `` Argument 1 of `.emptyArray()` must be a value of type `int`; got
+  `string`. ``
 * An element may be a spread entry, `[...it, 1]`, which takes an
   `array` and stands for its elements and its holes, in order, as they are:
   a hole stays a hole, and is neither dropped nor made a value. So
   `[...[1, void, 2], 3]` is `[1, void, 2, 3]`, `[...[void * 3]]` is
   `[void * 3]`, and holes that come together from either side of a spread
   entry are one run, as adjacent holes always are: `[void, ...[void], void]`
-  is `[void * 3]`. Any other result is a runtime error:
-  `` Array spread must be a value of type `array`; got `string`. ``
+  is `[void * 3]`. Any other result is a runtime error, that of arrays'
+  `.concat()` (see below): `` Argument 1 of `.concat()` must be a value of
+  type `array`; got `string`. ``
 * An element that is itself an array, a record, or an instance may hold
   expressions of its own, at any depth: `[[it]]`.
 * Outside an array, `void` has one other use in Flan: a record's
@@ -125,6 +128,16 @@ spread  ::= "..." expression
   dense array of its arguments, `intrinsics.array(1, it)`, and its
   `emptyArray()` an array of holes of a computed length,
   `intrinsics.emptyArray(n)`.
+* An array literal with an expression in it means exactly those calls,
+  joined by `.concat()`: each stretch of literal items is an array of them,
+  each stretch of other elements a call of `intrinsics.array()`, each spread
+  its operand, and each hole run counted by an expression a call of
+  `intrinsics.emptyArray()`, evaluated left to right. So
+  `[1, it, ...xs, void * n]` is
+  `[1].concat(intrinsics.array(it), xs, intrinsics.emptyArray(n))`, and its
+  runtime errors are those methods', located at the element, spread operand,
+  or count at fault. [Flan AST types](../flan/ast.md#arrays) gives the
+  details.
 
 ```
 $ fvi --no-read --write-format=compact '[1 .type, void * [1, 2].length, "x"]'

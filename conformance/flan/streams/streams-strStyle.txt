@@ -189,7 +189,7 @@ exit 1
 $ fvi --no-read 'stdout.printStr("x", "bold")'
 --
 stderr:
-program:1:1-28: Argument 2 of `.printStr()` must be a value of type `record`; got `string`.
+program:1:22-27: Argument 2 of `.printStr()` must be a value of type `record`; got `string`.
 --
 exit 1
 

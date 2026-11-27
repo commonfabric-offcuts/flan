@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <=>"(nan, 1.
 $ fvi --no-read --write-format=compact '[intrinsics."infix <=>"(nan, 1.)]'
 --
 stderr:
-program:1:2-32: Cannot use an expression which produces no value as an array element.
+program:1:2-32: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

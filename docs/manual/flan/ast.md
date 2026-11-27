@@ -66,17 +66,18 @@ operator, the operator and its operands (all of `a == b`, and all of `!a`).
 An `Intrinsics` node, which has no text of its own, has no span. An
 expression in parentheses is its inner expression's node, whose span is the inner text,
 without the parentheses; a `Call` applied to it starts at its `(`. A
-[spread](#spread) starts at its `...`, a run of [holes](#holes) at its
-`void` (through its count, if one is written), and a
-[declaration](#vardef) at the word `const`. Inside a construction, a
-literal, a nested construction, an instance's tag and payload, the count of
-a run of holes, and a `void` entry each cover their own text likewise. The
-`Call` an instance literal is covers the whole instance.
+[spread](#spread) starts at its `...`, and a [declaration](#vardef) at the
+word `const`. Inside a record construction, a literal, a nested construction,
+and a `void` entry each cover their own text likewise. The `Call` an instance
+literal is covers the whole instance, and so does the outermost `Call` an
+array literal is; each node the array desugars to covers the stretch of the
+array's text it stands for (see [below](#arrays)).
 
 A span is optional, and so is each of its fields. Parsing gives every node a
-span with `start` and `length` (but for the count `1` of a `void` by itself,
-which has no text of its own), and gives the root the source's path, if it
-has one. Two ASTs that differ only in their spans, or only in
+span with `start` and `length` (but for a node with no text of its own: an
+`Intrinsics` node, and the call of `array` with no arguments that an array
+beginning with a spread starts from), and gives the root the source's path,
+if it has one. Two ASTs that differ only in their spans, or only in
 where their paths are written, are different values; to compare the trees
 alone, compare them with every span taken out.
 
@@ -136,7 +137,8 @@ whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
 `args` are the two operands. An instance literal with an expression in it,
 `#Tag@1(e)` or `#(t) [e]`, is likewise the call of the intrinsics object's
 method `instance`: a `Call` whose `target` is an `Intrinsics` node, whose
-`name` is `@instance`, and whose `args` are the tag and the payload. A
+`name` is `@instance`, and whose `args` are the tag and the payload. An array
+literal with an expression in it is calls too, as [below](#arrays). A
 chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
@@ -145,7 +147,8 @@ chain of forms nests: in
 
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
-the comparison operators and computed instance literals parse to. See
+the comparison operators and computed instance and array literals parse to.
+See
 [below](#the-intrinsics-object).
 
 ### VarRef
@@ -166,42 +169,23 @@ the comparison operators and computed instance literals parse to. See
 Every value that stands in an AST as itself is in a `Literal`. So anywhere
 else, a `symbol` or an `array` in a field is never a value of the program, but
 plain data: one of the field values described for the node's type, such as a
-`Construction`'s record entries and literal record keys.
+`Construction`'s entries and literal keys.
 
 ### Construction
 
-`core.flan.ast.Construction@1`: an array or record literal with an
-expression, a spread, a `void` entry, or a run of holes counted by an
-expression inside it, at any depth, which makes a new value each time it is
-evaluated. (An instance literal with an expression in it is not a
-`Construction` but a `Call` of the intrinsics object's method
-`instance`; see
+`core.flan.ast.Construction@1`: a record literal with an expression, a
+spread, or a `void` entry inside it, at any depth, which makes a new record
+each time it is evaluated. (An array or instance literal with an expression
+in it is not a `Construction` but calls; see
 [below](#from-text-to-nodes).)
 
-* `type`: a `symbol`: `@array` or `@record`.
-* `parts`: an `array` of what the literal holds, in order:
-  * For `@array`, the elements: each an expression, a `Spread`, or a
-    `Holes`.
-  * For `@record`, the entries: each a `Spread`, or an `array` of two
-    elements, the key and the value. The key is a `symbol` (a literal key,
-    which is the symbol of its name) or an expression; the value is an
-    expression or a `VoidEntry`.
+* `type`: a `symbol`, `@record`.
+* `parts`: an `array` of the entries, in order: each a `Spread`, or an
+  `array` of two elements, the key and the value. The key is a `symbol` (a
+  literal key, which is the symbol of its name) or an expression; the value
+  is an expression or a `VoidEntry`.
 
-Where a part stands says what its value must be: a computed record key's a
-`symbol` or a `string`.
-
-### Holes
-
-`core.flan.ast.Holes@1`: a run of holes in an array construction, `void` (one
-hole) or `void * <count>`.
-
-* `count`: an expression, whose value is the number of holes, a positive
-  `int`: a `Literal` for a count written as a number (and for `void` by
-  itself, `1`).
-
-Each run is its own node, as written: `[void, void * 2, (x)]` has two
-`Holes`, one counting `1` and one counting `2`, though the array they make
-has its three holes in one run.
+A computed key's value must be a `symbol` or a `string`.
 
 ### Spread
 
@@ -210,9 +194,10 @@ expression.
 
 * `expression`: an expression.
 
-What a spread stands for is where it is: the elements of an `array` in an
-array construction, the properties of a `record` in a record construction, or
-the elements of an `array` (with no holes) among a `Call`'s arguments.
+What a spread stands for is where it is: the properties of a `record` in a
+record construction, or the elements of an `array` (with no holes) among a
+`Call`'s arguments. (A spread in an array literal is no node: the array it
+spreads is an argument of a `concat` call; see [below](#arrays).)
 
 ### VoidWrangler
 
@@ -237,9 +222,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `void` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
-  is a compound literal. An array or record literal with any of them is a
-  `Construction`, and an instance literal with any of them is a `Call` of the
-  intrinsics object's method `instance`, as [above](#call).
+  is a compound literal. A record literal with any of them is a
+  `Construction`; an instance literal with any of them is a `Call` of the
+  intrinsics object's method `instance`, as [above](#call); and an array
+  literal with any of them is the calls it desugars to, as below.
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, and each prefix and
@@ -247,10 +233,38 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   with `...` is a `Spread`.
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
+### Arrays
+
+An array literal with an expression, a spread, or a run of holes counted by
+an expression in it is calls of the intrinsics object's methods `array` and
+`emptyArray`, joined by arrays' method
+[`concat`](../data-model/array.md#methods). Its items fall into pieces, each
+standing for a stretch of the literal's text:
+
+| Stretch                                              | Piece                                      |
+|:-----------------------------------------------------|:-------------------------------------------|
+| literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
+| other elements, `e1, e2`                             | `intrinsics.array(e1, e2)`                 |
+| a spread, `...e`                                     | `e`                                        |
+| a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
+
+Each stretch is as long as it can be. One piece which is not a spread is
+the literal's node itself, with the literal's span. Otherwise the node is a
+`Call` of the first piece's method `concat` with the other pieces as its
+arguments; when the first piece is a spread's array, the `concat` call's
+target is a call of `array` with no arguments instead, and every piece is an
+argument. So `[1, (x), ...y, void * (n)]` is
+`[1].concat(intrinsics.array(x), y, intrinsics.emptyArray(n))`, written here
+with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
+`intrinsics.array(x, y)`; and `[...y]` is `intrinsics.array().concat(y)`.
+The pieces are evaluated left to right, which is the order of the text. A
+literal whose elements in parentheses are all literals, such as `[(1)]`, is a
+`Literal` itself.
+
 ## The intrinsics object
 
-The comparison operators and the instance literals with an expression in
-them parse to calls of the methods of the
+The comparison operators, and the instance and array literals with an
+expression in them, parse to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an
 `Intrinsics` node. That node stands for the intrinsics object itself: it is
 evaluated to it without any lookup, so what an environment binds, the name
@@ -266,6 +280,11 @@ the forms call are the AST's **intrinsics**:
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
 * `instance`: the
   [method `instance`](../data-model/instance.md#the-method-instance).
+* `array`, `emptyArray`: the methods `array` and `emptyArray` of the
+  [intrinsics object](../runtime/intrinsics.md).
+
+An array literal also calls arrays' own method `concat`, which is a method of
+the array it is called on, not an intrinsic.
 
 The other operators and the access forms parse to calls of the methods of
 the values they apply to (`op !`, `op []`, `op ()`, `get <name>`, and so
@@ -274,7 +293,8 @@ on), which the data model's types define.
 ## Example
 
 The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
-(written in FVAL1, with the spans left out):
+(written in FVAL1, with the spans left out); its array is
+`intrinsics.array(n).concat(intrinsics.emptyArray(n), intrinsics.array(n.f(1)))`:
 
 ```
 #core.flan.ast.Program@1 {
@@ -289,29 +309,45 @@ The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
       },
       name: @n
     },
-    #core.flan.ast.Construction@1 {
-      parts: [
-        #core.flan.ast.VarRef@1 {
-          name: @n
-        },
-        #core.flan.ast.Holes@1 {
-          count: #core.flan.ast.VarRef@1 {
-            name: @n
-          }
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @n
+            }
+          ],
+          name: @emptyArray,
+          target: #core.flan.ast.Intrinsics@1(null)
         },
         #core.flan.ast.Call@1 {
           args: [
-            #core.flan.ast.Literal@1 {
-              value: 1
+            #core.flan.ast.Call@1 {
+              args: [
+                #core.flan.ast.Literal@1 {
+                  value: 1
+                }
+              ],
+              name: @f,
+              target: #core.flan.ast.VarRef@1 {
+                name: @n
+              }
             }
           ],
-          name: @f,
-          target: #core.flan.ast.VarRef@1 {
-            name: @n
-          }
+          name: @array,
+          target: #core.flan.ast.Intrinsics@1(null)
         }
       ],
-      type: @array
+      name: @concat,
+      target: #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @n
+          }
+        ],
+        name: @array,
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
     }
   ]
 }

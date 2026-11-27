@@ -1,0 +1,144 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { FabrivalRuntimeError } from '@this/error';
+import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { withSpanText } from 'fabrival-tester/unit/spanText.js';
+
+/**
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression, as `withSpanText()` wraps it.
+ */
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+
+/**
+ * Makes an environment binding the given names to the values the given FVAL1
+ * texts denote, over a vat's standard global environment.
+ *
+ * @param {object} [bindings] Map from name to FVAL1 text.
+ * @returns {Environment} The environment.
+ */
+const envOf = (bindings = {}) => {
+  let env = new Vat().globalEnvironment;
+
+  for (const [name, text] of Object.entries(bindings)) {
+    env = env.with(name, Fval1Parser.parseOne(text));
+  }
+
+  return env;
+};
+
+/**
+ * Evaluates an expression and writes the result as compact FVAL1.
+ *
+ * @param {string} text The expression.
+ * @param {object} [bindings] Map from name to FVAL1 text.
+ * @returns {string} The result.
+ */
+const run = (text, bindings = {}) =>
+  Fval1Stringifier.stringify(
+    prepare(text).evaluate(envOf(bindings)), Fval1Stringifier.COMPACT);
+
+describe('array literals with expressions in them', () => {
+  const bindings = { x: '[1, void, 2]', n: '2', z: '0', s: '"s"', r: '{}' };
+
+  test.each`
+    text                                  | expected
+    ${'[(n)]'}                            | ${'[2]'}
+    ${'[(n), n]'}                         | ${'[2,2]'}
+    ${'[1, (n), void * 2, 3]'}            | ${'[1,2,void*2,3]'}
+    ${'[void * (n)]'}                     | ${'[void*2]'}
+    ${'[void * (z)]'}                     | ${'[]'}
+    ${'[1, void * (z), 2]'}               | ${'[1,2]'}
+    ${'[void, void * (n), void]'}         | ${'[void*4]'}
+    ${'[...x]'}                           | ${'[1,void,2]'}
+    ${'[...x, (n), ...x]'}                | ${'[1,void,2,2,1,void,2]'}
+    ${'[(n), ...[], (n)]'}                | ${'[2,2]'}
+    ${'[[(n)], [...x]]'}                  | ${'[[2],[1,void,2]]'}
+  `('$text evaluates to $expected', ({ text, expected }) => {
+    expect(run(text, bindings)).toBe(expected);
+  });
+
+  test('`[...x]` is `x` itself, with nothing copied', () => {
+    const env = envOf(bindings);
+
+    expect(prepare('[...x]').evaluate(env)).toBe(env.lookup('x'));
+    expect(prepare('[...x, ...[]]').evaluate(env)).toBe(env.lookup('x'));
+  });
+
+  test.each`
+    text                         | message
+    ${'[...s]'}                  | ${'`s`: Argument 1 of `.concat()` must be a value of type `array`; got `string`.'}
+    ${'[1, ...s]'}               | ${'`s`: Argument 1 of `.concat()` must be a value of type `array`; got `string`.'}
+    ${'[(n), ...x, ...r]'}       | ${'`r`: Argument 2 of `.concat()` must be a value of type `array`; got `record`.'}
+    ${'[void * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
+    ${'[1, void * ([-1][0])]'}   | ${'`[-1][0]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
+  `('$text fails with: $message', ({ text, message }) => {
+    expect(() => run(text, bindings)).toThrow(FabrivalRuntimeError);
+    expect(() => run(text, bindings)).toThrow(message);
+  });
+
+  test('a hole count is evaluated as written', () => {
+    expect(run('[1, void * ([n][0])]', bindings)).toBe('[1,void*2]');
+  });
+
+  test('evaluates its items left to right, each once', () => {
+    const looked = [];
+
+    /** An environment which notes each name looked up. */
+    class TracingEnvironment extends Environment {
+      /** @override */
+      lookupElseNull(name) {
+        looked.push(name);
+        return super.lookupElseNull(name);
+      }
+    }
+
+    const env = new TracingEnvironment(new Map([
+      ['a', Fval1Parser.parseOne('[1]')],
+      ['b', Fval1Parser.parseOne('2')],
+      ['c', Fval1Parser.parseOne('3')]
+    ]));
+
+    prepare('[...a, (b), void * (c), ...a, (b)]').evaluate(env);
+
+    expect(looked).toStrictEqual(['a', 'b', 'c', 'a', 'b']);
+  });
+});
+
+describe('errors about a method argument', () => {
+  test('say which argument they are about', () => {
+    const error = FabrivalRuntimeError.methodArgumentType(
+      'concat', 2, 'array', 'int');
+
+    expect(error.argument).toStrictEqual({ method: 'concat', index: 2 });
+    expect(Object.isFrozen(error.argument)).toBe(true);
+    expect(FabrivalRuntimeError.noSuchKey('k').argument).toBe(null);
+  });
+
+  test('are located at the argument, inside any parentheses', () => {
+    expect(() => run('[1].concat([2], (3))'))
+      .toThrow('`3`: Argument 2 of `.concat()` must be a value of type `array`; got `int`.');
+    expect(() => run('[1].hash(("x"))'))
+      .toThrow('`"x"`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
+  });
+
+  test('are located at the spread among whose elements the argument is', () => {
+    expect(() => run('[1].concat([2], ...[[3], 4])'))
+      .toThrow('`...[[3], 4]`: Argument 3 of `.concat()` must be a value of type `array`; got `int`.');
+    expect(() => run('[1].concat(...[[2]], 5)'))
+      .toThrow('`5`: Argument 2 of `.concat()` must be a value of type `array`; got `int`.');
+  });
+
+  test('from another method are not this call\'s argument\'s', () => {
+    // The inner call's error has its span already, which no outer call
+    // replaces.
+    expect(() => run('[1].concat([2].concat(3))'))
+      .toThrow('`3`: Argument 1 of `.concat()` must be a value of type `array`; got `int`.');
+  });
+});

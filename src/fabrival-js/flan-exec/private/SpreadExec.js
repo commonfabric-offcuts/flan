@@ -14,14 +14,14 @@ import { FabrivalRuntimeError } from '@this/error';
  * to evaluate its expression and check that the result is of the type its
  * place takes, and, among a call's arguments, that it has no hole; the
  * `ConstructionExec` or the `CallExec` it is in places what the result
- * holds. Its place is where the spread stands: in an array construction, a
- * record construction, or a call's arguments. One of the internal objects
+ * holds. Its place is where the spread stands: in a record construction, or
+ * among a call's arguments. One of the internal objects
  * that `Translator` makes from a parsed program or expression.
  */
 export class SpreadExec {
   /**
-   * @type {string} The place, one of {@link SpreadExec.PLACES}: `array`,
-   * `record`, or `argument`.
+   * @type {string} The place, one of {@link SpreadExec.PLACES}: `record` or
+   * `argument`.
    */
   #place;
 
@@ -52,6 +52,14 @@ export class SpreadExec {
   //
 
   /**
+   * @returns {?FlanSpan} The span an error about this spread carries, or
+   * `null` if it has none.
+   */
+  get span() {
+    return this.#span;
+  }
+
+  /**
    * Evaluates the expression in the given environment and checks that the
    * result is of the type this spread's place takes, and, for an
    * argument, that it has no hole: an argument is a value, and a hole is
@@ -59,8 +67,8 @@ export class SpreadExec {
    * carries the spread's span, if it does not have one already.
    *
    * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The result, an `array`, or for a record
-   *   literal's spread a `record`.
+   * @returns {BaseFabricValue} The result: among arguments an `array`, and
+   *   in a record construction a `record`.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or its
    *   result is not what this spread's place takes.
    */
@@ -93,11 +101,10 @@ export class SpreadExec {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The places a spread may stand: an element
-   * of an array construction, an entry of a record construction, and an
-   * argument of a call.
+   * @type {ReadonlyArray<string>} The places a spread may stand: an entry of
+   * a record construction, and an argument of a call.
    */
-  static PLACES = Object.freeze(['array', 'record', 'argument']);
+  static PLACES = Object.freeze(['record', 'argument']);
 
   /**
    * Checks that an array has no hole. An array with none has as many

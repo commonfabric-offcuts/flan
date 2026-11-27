@@ -14,6 +14,12 @@ import { FabrivalError } from '#x/FabrivalError';
  */
 
 /**
+ * @typedef {{ method: string, index: number }} ErrorArgument Which method
+ * argument a problem is about: the method's name and the argument's position,
+ * 1-based.
+ */
+
+/**
  * Error reported when an expression cannot be evaluated against a value: a
  * key or index that does not exist, or a getter the value does not have.
  * Construct instances with the static factories, one per situation. An
@@ -22,7 +28,9 @@ import { FabrivalError } from '#x/FabrivalError';
  * span's path, start, and length, `<path>@<start>+<length>: `, and
  * {@link #catalogMessage} is the message without it. A host with the
  * program's source can say where the span is by lines and columns instead
- * (see the manual's errors page).
+ * (see the manual's errors page). An error about one of a method's arguments
+ * says which ({@link #argument}), so that the call can give it the
+ * argument's span rather than its own.
  */
 export class FabrivalRuntimeError extends FabrivalError {
   /** @type {string} The message, without the span's location. */
@@ -32,15 +40,23 @@ export class FabrivalRuntimeError extends FabrivalError {
   #span;
 
   /**
+   * @type {?ErrorArgument} The method argument the problem is about, or
+   * `null` if it is about none.
+   */
+  #argument;
+
+  /**
    * Constructs an instance. Use the static factories rather than calling
    * this directly.
    *
    * @param {string} message The message, without any location.
-   * @param {{ cause?: *, span?: ?ErrorSpan }} [options] Options: the error's
-   *   `cause`, if any, and its `span`, or `null` (the default) for none.
+   * @param {{ cause?: *, span?: ?ErrorSpan, argument?: ?ErrorArgument }}
+   *   [options] Options: the error's `cause`, if any; its `span`, or `null`
+   *   (the default) for none; and the method `argument` it is about, or
+   *   `null` (the default) for none.
    */
   constructor(message, options = {}) {
-    const { span = null, ...rest } = options;
+    const { span = null, argument = null, ...rest } = options;
     const location = (span === null)
       ? null
       : FabrivalRuntimeError.#locationOf(span);
@@ -49,11 +65,21 @@ export class FabrivalRuntimeError extends FabrivalError {
 
     this.#catalogMessage = message;
     this.#span           = (span === null) ? null : Object.freeze({ ...span });
+    this.#argument       =
+      (argument === null) ? null : Object.freeze({ ...argument });
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {?ErrorArgument} The method argument the problem is about, or
+   * `null` if it is about none.
+   */
+  get argument() {
+    return this.#argument;
+  }
 
   /**
    * @returns {string} The message, without the span's location: the text
@@ -237,15 +263,6 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static textTooLong(max) {
     return new FabrivalRuntimeError(`Text too long: more than ${max} UTF-16 code units.`);
-  }
-
-  /**
-   * A construction's hole count which is an integer less than 1.
-   *
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static holeCountNotPositive() {
-    return new FabrivalRuntimeError('Hole count must be a positive integer.');
   }
 
   /**
@@ -706,7 +723,8 @@ export class FabrivalRuntimeError extends FabrivalError {
   static methodArgumentNegative(name, index, value) {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must not be negative; got`
-      + ` \`${value}\`.`);
+      + ` \`${value}\`.`,
+      { argument: { method: name, index } });
   }
 
   /**
@@ -721,7 +739,8 @@ export class FabrivalRuntimeError extends FabrivalError {
   static methodArgumentType(name, index, expectedTypeName, actualTypeName) {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must be a value of type`
-      + ` \`${expectedTypeName}\`; got \`${actualTypeName}\`.`);
+      + ` \`${expectedTypeName}\`; got \`${actualTypeName}\`.`,
+      { argument: { method: name, index } });
   }
 
   /**

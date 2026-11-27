@@ -554,7 +554,7 @@ describe('the intra-type ordering operators', () => {
     expect(run('(nan <=> 1.) ?? @unordered')?.string).toBe('unordered');
     expect(run('(1. <=> 2.) ?? @unordered')?.string).toBe('<');
     expect(() => run('[nan <=> 1.]')).toThrow(
-      'Cannot use an expression which produces no value as an array element.');
+      'Cannot use an expression which produces no value as a method argument.');
     expect(() => run('(nan <=> 1.) == @"<"')).toThrow(
       '`nan <=> 1.`: Cannot use an expression which produces no value '
       + 'as a method argument.');

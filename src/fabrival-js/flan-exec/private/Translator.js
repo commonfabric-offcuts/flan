@@ -3,7 +3,6 @@ import { FabricIntrinsics } from '@this/std-core';
 
 import { CallExec } from '#p/CallExec';
 import { ConstructionExec } from '#p/ConstructionExec';
-import { HolesExec } from '#p/HolesExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { ProgramExec } from '#p/ProgramExec';
 import { SpreadExec } from '#p/SpreadExec';
@@ -143,7 +142,7 @@ export class Translator {
   }
 
   /**
-   * Translates a construction.
+   * Translates a construction, which is of a record (see `Construction`).
    *
    * @param {Construction} construction The construction.
    * @param {?FlanSpan} span Its span, with its path filled in.
@@ -151,66 +150,33 @@ export class Translator {
    * @returns {ConstructionExec} Its translation.
    */
   static #translateConstruction(construction, span, path) {
-    const { type } = construction;
-    let   parts;
-
-    switch (type) {
-      case 'array': {
-        parts = construction.parts.map((part) => {
-          switch (part.kind) {
-            case 'holes': {
-              const holesSpan = Translator.#spanOf(part, path);
-
-              return new HolesExec(
-                Translator.translateExpression(
-                  part.count, holesSpan?.path ?? path),
-                holesSpan);
-            }
-
-            case 'spread': {
-              return Translator.#translateSpread(part, 'array', path);
-            }
-
-            default: {
-              return Translator.translateExpression(part, path);
-            }
-          }
-        });
-        break;
+    const parts = construction.parts.map((entry) => {
+      if (entry.kind === 'spread') {
+        return Translator.#translateSpread(entry, 'record', path);
       }
 
-      default: {
-        // A `record`, the one other type.
-        parts = construction.parts.map((entry) => {
-          if (entry.kind === 'spread') {
-            return Translator.#translateSpread(entry, 'record', path);
-          }
+      // A key is a plain string (the key's name) or an expression, and a
+      // value an expression or a `VoidEntry`, which is `null` here.
+      const [key, value] = entry;
 
-          // A key is a plain string (the key's name) or an expression, and a
-          // value an expression or a `VoidEntry`, which is `null` here.
-          const [key, value] = entry;
+      return [
+        (typeof key === 'string')
+          ? key
+          : Translator.translateExpression(key, path),
+        (value.kind === 'voidEntry')
+          ? null
+          : Translator.translateExpression(value, path)
+      ];
+    });
 
-          return [
-            (typeof key === 'string')
-              ? key
-              : Translator.translateExpression(key, path),
-            (value.kind === 'voidEntry')
-              ? null
-              : Translator.translateExpression(value, path)
-          ];
-        });
-        break;
-      }
-    }
-
-    return new ConstructionExec(type, parts, span);
+    return new ConstructionExec(parts, span);
   }
 
   /**
    * Translates a spread.
    *
    * @param {Spread} spread The spread.
-   * @param {string} place Where it stands: `array`, `record`, or `argument`.
+   * @param {string} place Where it stands: `record` or `argument`.
    * @param {?string} path The path its span inherits.
    * @returns {SpreadExec} Its translation.
    */
