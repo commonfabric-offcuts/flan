@@ -634,6 +634,10 @@ unbound variable:
   argument's position, counting from 1. `.hash()` expects a `symbol`, so
   `.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of
   type `symbol`; got `string`. ``
+* `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
+  A method argument which is a count, of an `int` less than 0. `<value>` is
+  the argument in plain decimal: `intrinsics.emptyArray(-1)` is
+  `` Argument 1 of `.emptyArray()` must not be negative; got `-1`. ``
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports

@@ -1,8 +1,8 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricInstance, FabricInt, FabricNull, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined
+  FabricFunction, FabricHash, FabricInstance, FabricInt, FabricNull,
+  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, FlanRuntime } from '@this/flan-exec';
@@ -599,6 +599,22 @@ describe('methods', () => {
   test('declare their arity as their parameter count', () => {
     expect(BaseFabricValue.prototype._model_hash.length).toBe(1);
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+  });
+
+  test('are variadic only where their class says so', () => {
+    const call = /** @type {*} */ (FabricFunction.prototype)['_model_op ()'];
+
+    expect(BaseFabricValue.isVariadic(call)).toBe(true);
+    expect(BaseFabricValue.isVariadic(BaseFabricValue.prototype._model_hash))
+      .toBe(false);
+  });
+
+  test('declaring a variadic method checks that the class has it', () => {
+    class NoSuch extends FabricInstance {
+      static declare() { this._prot_variadic('noSuch'); }
+    }
+
+    expect(() => NoSuch.declare()).toThrow(FabrivalArgumentError);
   });
 
   test('hash algorithms register by class, once per name', () => {

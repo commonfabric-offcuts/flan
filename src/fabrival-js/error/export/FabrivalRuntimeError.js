@@ -695,6 +695,21 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A method argument which is an integer less than 0, where the method
+   * takes a count.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {bigint} value The argument's value.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentNegative(name, index, value) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must not be negative; got`
+      + ` \`${value}\`.`);
+  }
+
+  /**
    * A method argument of the wrong type.
    *
    * @param {string} name The method name, without the dot.

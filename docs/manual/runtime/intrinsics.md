@@ -6,7 +6,7 @@ forms of Flan which are not calls of a value's own methods are defined as:
 each [comparison operator](../flan/README.md#comparison-operators) is a call
 of one of its methods, and so is each
 [instance literal](../data-model/instance.md#flan-syntax) with an expression
-in it. It is a
+in it. It also has methods which make arrays. It is a
 [built-in object](./README.md#the-standard-global-environment), bound as
 `intrinsics` in the standard global environment, so a program can call its
 methods directly too.
@@ -26,8 +26,9 @@ $ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class, intr
 
 ## Methods
 
-Each takes two arguments, each of which must be a value; a call with any
-other number of arguments is a
+Each comparison method, and `instance`, takes two arguments, `emptyArray`
+takes one, and `array` takes any number; each argument must be a value. A
+call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
 * `."infix :==:"()`, `."infix :!=:"()` -- The
@@ -44,6 +45,17 @@ other number of arguments is a
 * `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.
+* `.array()` -- Makes a dense [array](../data-model/array.md) of its
+  arguments, in order: `intrinsics.array(1, "a")` is `[1, "a"]`, and
+  `intrinsics.array()` is `[]`. An
+  [argument spread](../flan/README.md#expressions) stands for its
+  elements, as in any call.
+* `.emptyArray()` -- Makes an [array](../data-model/array.md) of the given
+  length, an `int` from `0` through the
+  [longest an array may be](../limits.md#sizes), every element of which is
+  a hole: `intrinsics.emptyArray(3)` is `[void * 3]`. A length of another
+  type, a negative one, or one past the limit is a
+  [runtime error](../flan/errors.md#runtime-error-catalog).
 
 The comparison methods are named for their operators with `infix ` before
 them, not `op `, because every value, this object included, already has
@@ -58,6 +70,13 @@ true
 
 $ fvi --no-read 'intrinsics."infix =="(1)'
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+
+$ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
+[1,2,3]
+[void*2]
+
+$ fvi --no-read 'intrinsics.emptyArray(-1)'
+program:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 ```
 
 ## The operators call it directly

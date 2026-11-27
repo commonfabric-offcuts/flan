@@ -33,11 +33,13 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   exactly the parameters Flan's method takes (no rest parameters), since
  *   the runtime takes the method's arity from the function's own `length`; a
  *   method with optional arguments declares each with a default of `null`
- *   and says how many there are with `_prot_optionalArguments()`. The one
- *   exception is the method `op ()` (the
- *   member `['_model_op ()']()`, which a call calls), which takes its
- *   arguments as rest parameters and checks their count itself, since how
- *   many a call takes is a matter of the value called. This base class
+ *   and says how many there are with `_prot_optionalArguments()`. A method
+ *   which takes any number of arguments (a **variadic** method) takes them
+ *   as rest parameters, checks their count itself if it cares, and says so
+ *   with `_prot_variadic()`: the method `op ()` (the member
+ *   `['_model_op ()']()`, which a call calls), since how many a call takes is
+ *   a matter of the value called, and the intrinsics object's `array`. This
+ *   base class
  *   defines only `['_model_get type']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   and `['_model_op <=>']()`, the methods every value has. The runtime is
@@ -665,6 +667,12 @@ export class BaseFabricValue {
   static #optionalCounts = new WeakMap();
 
   /**
+   * @type {WeakSet<Function>} The members of the model protocol which take
+   * any number of arguments.
+   */
+  static #variadicMethods = new WeakSet();
+
+  /**
    * @type {?ReadonlyArray<BaseFabricValue>} The three answers of the method
    * `op :<=>:`, in order: the symbols `@"<"`, `@"=="`, and `@">"`. Made on
    * first use.
@@ -769,6 +777,19 @@ export class BaseFabricValue {
   }
 
   /**
+   * Indicates whether a member of the model protocol takes any number of
+   * arguments, as its class said with {@link BaseFabricValue._prot_variadic}.
+   * The language runtime calls this, and checks no argument count for such a
+   * method.
+   *
+   * @param {Function} method The member, a function.
+   * @returns {boolean} `true` iff it takes any number of arguments.
+   */
+  static isVariadic(method) {
+    return BaseFabricValue.#variadicMethods.has(method);
+  }
+
+  /**
    * Declares that a method of the calling class (`this`) takes optional
    * arguments after its required ones. The member declares the required
    * ones as plain parameters and each optional one with a default of `null`,
@@ -791,6 +812,25 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#optionalCounts.set(method, count);
+  }
+
+  /**
+   * Declares that a method of the calling class (`this`) takes any number of
+   * arguments. The member takes them as rest parameters, and checks their
+   * count itself if it cares; the runtime checks none. Each class with such a
+   * method calls this from its static block.
+   *
+   * @param {string} name The method's name.
+   */
+  static _prot_variadic(name) {
+    const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
+    const method = /** @type {*} */ (this.prototype)[member];
+
+    if (typeof method !== 'function') {
+      throw FabrivalArgumentError.mustBe('name', 'name of a model method');
+    }
+
+    BaseFabricValue.#variadicMethods.add(method);
   }
 
   /**

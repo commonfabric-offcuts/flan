@@ -1,0 +1,91 @@
+#
+# The intrinsics object's methods that make arrays: `array`, of any number
+# of arguments, and `emptyArray`, of a length.
+#
+
+#
+# `array` makes a dense array of its arguments, in order: none, values of
+# any types, and an argument spread's elements in its place.
+#
+
+arrays.flan:
+intrinsics.array()
+intrinsics.array(1, "a", @b, [2], { c: 3 })
+intrinsics.array(...[1, 2], 3, ...[])
+intrinsics.array(intrinsics.array(1)) == [[1]]
+--
+
+$ fvi --no-read --write-format=compact --load-from=arrays.flan
+[]
+[1,"a",@b,[2],{c:3}]
+[1,2,3]
+true
+--
+
+#
+# An argument spread's array may not have holes, for `array` as for any call.
+#
+
+$ fvi --no-read 'intrinsics.array(...[1, void])'
+--
+stderr:
+program:1:18-29: Argument spread must not have holes; index 1 is a hole.
+--
+exit 1
+
+#
+# `emptyArray` makes an array of the given length whose elements are all
+# holes: of length 0, a few, and the longest an array may be.
+#
+
+empty.flan:
+intrinsics.emptyArray(0)
+intrinsics.emptyArray(3)
+intrinsics.emptyArray(4294967295).length
+--
+
+$ fvi --no-read --write-format=compact --load-from=empty.flan
+[]
+[void*3]
+4294967295
+--
+
+#
+# The length must be an `int`, not negative, and at most the longest an
+# array may be; and `emptyArray` takes exactly one argument.
+#
+
+$ fvi --no-read 'intrinsics.emptyArray("3")'
+--
+stderr:
+program:1:1-26: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.emptyArray(-1)'
+--
+stderr:
+program:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.emptyArray(4294967296)'
+--
+stderr:
+program:1:1-33: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.emptyArray()'
+--
+stderr:
+program:1:1-23: Method `.emptyArray()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.emptyArray(1, 2)'
+--
+stderr:
+program:1:1-27: Method `.emptyArray()` takes 1 argument; got 2.
+--
+exit 1

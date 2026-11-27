@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricBoolean, FabricInstance, FabricIota, FabricObject,
-  FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInstance, FabricInt,
+  FabricIota, FabricObject, FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
@@ -11,8 +11,9 @@ import { FabrivalRuntimeError } from '@this/error';
  * operators, each a method named `infix ` followed by the operator, of two
  * arguments, the operands (the names differ from the operators' own so as not
  * to collide with the universal methods `op ==` and `op <=>`, which every
- * value has, this object included); and `instance`, which an instance with
- * an expression in it parses to a call of. A Flan AST's `Intrinsics` node
+ * value has, this object included); `instance`, which an instance with an
+ * expression in it parses to a call of; and `array` and `emptyArray`, which
+ * make arrays. A Flan AST's `Intrinsics` node
  * evaluates to it, and the standard global environment binds it as
  * `intrinsics`.
  *
@@ -200,6 +201,50 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `array`: makes a dense array of the arguments, in order. It
+   * takes any number of arguments, none included (see
+   * `BaseFabricValue._prot_variadic()`).
+   *
+   * @param {...BaseFabricValue} elements The elements.
+   * @returns {FabricArray} The array.
+   */
+  _model_array(...elements) {
+    return new FabricArray(elements);
+  }
+
+  /**
+   * The method `emptyArray`: makes an array of the given length, every
+   * element of it a hole.
+   *
+   * @param {BaseFabricValue} length The length, an `int` from `0` through
+   *   the longest an array may be.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if the length is not an `int`, is
+   *   negative, or is more than the longest an array may be.
+   */
+  _model_emptyArray(length) {
+    // A program's value, so checked: what it is is not known by construction.
+    if (!(length instanceof FabricInt)) {
+      throw FabrivalRuntimeError.methodArgumentType(
+        'emptyArray', 1, 'int', length.typeName);
+    }
+
+    const count = length.value;
+
+    if (count < 0n) {
+      throw FabrivalRuntimeError.methodArgumentNegative('emptyArray', 1, count);
+    } else if (count > BigInt(FabricArray.MAX_LENGTH)) {
+      throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+    }
+
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(Number(count));
+
+    return builder.build();
+  }
+
+  /**
    * The method `instance`: makes an instance from a tag, which must be a
    * `symbol`, and a payload of any type.
    *
@@ -254,6 +299,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   static {
+    this._prot_variadic('array');
     Object.freeze(this);
   }
 }

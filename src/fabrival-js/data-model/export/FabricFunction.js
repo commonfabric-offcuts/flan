@@ -78,9 +78,9 @@ export class FabricFunction extends FabricObject {
 
   /**
    * Applies the model method `op ()`, which a call `f(...)` calls: calls
-   * this function with the arguments. This is the one model method that takes
-   * any number of arguments, since how many a call takes is a matter of the
-   * function, which checks the count itself.
+   * this function with the arguments. It takes any number of arguments
+   * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
+   * a matter of the function, which checks the count itself.
    *
    * @param {...BaseFabricValue} args The arguments.
    * @returns {?BaseFabricValue} The result, or `null` for no value.
@@ -97,6 +97,7 @@ export class FabricFunction extends FabricObject {
   static CLASS_NAME = 'function';
 
   static {
+    this._prot_variadic('op ()');
     Object.freeze(this);
   }
 }

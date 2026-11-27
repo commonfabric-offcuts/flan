@@ -51,12 +51,6 @@ export class CallExec {
    */
   #member;
 
-  /**
-   * @type {boolean} Whether the method takes any number of arguments, as
-   * `Call.CALL_METHOD` alone does.
-   */
-  #isVariadic;
-
   /** @type {ReadonlyArray<ArgumentExec>} The arguments, translated. */
   #args;
 
@@ -92,7 +86,6 @@ export class CallExec {
     this.#name          = name;
     this.#form          = form;
     this.#member        = `${CallExec.#MEMBER_PREFIX}${name}`;
-    this.#isVariadic    = (name === Call.CALL_METHOD);
     this.#args          = Object.freeze([...args]);
     this.#literalValues = args.every((arg) => arg instanceof LiteralExec)
       ? Object.freeze(args.map((arg) => /** @type {LiteralExec} */ (arg).value))
@@ -120,8 +113,9 @@ export class CallExec {
    * Evaluates this call in the given environment. The receiver's member for
    * the method must exist, and the argument count must match the member's
    * declared arity (or be within it and the optional arguments its class
-   * declares for it), except for the method `op ()`, which takes any number of
-   * arguments and checks the count itself. With spreads among the arguments,
+   * declares for it), except for a method which takes any number of
+   * arguments (`BaseFabricValue.isVariadic()`), as `op ()` and the
+   * intrinsics object's `array` do. With spreads among the arguments,
    * the count is that of the arguments they stand for, which we compare with
    * the arity before placing any spread's elements, so that an array of any
    * length costs no more than a short one when the count is wrong. A runtime
@@ -156,7 +150,7 @@ export class CallExec {
 
       const hasSpread = this.#hasSpread;
 
-      if (!this.#isVariadic) {
+      if (!BaseFabricValue.isVariadic(method)) {
         const arity    = method.length;
         const optional = BaseFabricValue.optionalArgumentsOf(method);
         const count    = hasSpread ? this.#spreadCount(args) : args.length;

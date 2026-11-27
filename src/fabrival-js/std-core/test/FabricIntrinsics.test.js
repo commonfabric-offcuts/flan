@@ -1,5 +1,5 @@
 import {
-  FabricBoolean, FabricInt, FabricIota, FabricSymbol
+  BaseFabricValue, FabricBoolean, FabricInt, FabricIota, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -507,5 +507,64 @@ describe('FabricIntrinsics', () => {
     expect(evaluate(vat, '#Abc@1([1][0])')
       .equals(evaluate(vat, 'intrinsics.instance(@Abc@1, [1][0])')))
       .toBe(true);
+  });
+  test('the method `array` takes any number of arguments', () => {
+    const method = methodOf('array');
+    const result = /** @type {*} */ (method(ONE, TWO, ONE));
+
+    expect(BaseFabricValue.isVariadic(
+      /** @type {*} */ (FabricIntrinsics.INSTANCE)._model_array)).toBe(true);
+    expect(result.typeName).toBe('array');
+    expect(result.length).toBe(3);
+    expect(result.size).toBe(3);
+    expect(/** @type {*} */ (method()).length).toBe(0);
+  });
+
+  test('the method `array` makes a dense array of its arguments, in order', () => {
+    const vat = newVat();
+
+    expect(evaluate(vat, 'intrinsics.array(1, "a", @b, [2])')
+      .equals(evaluate(vat, '[1, "a", @b, [2]]'))).toBe(true);
+    expect(evaluate(vat, 'intrinsics.array(...[1, 2], 3, ...[])')
+      .equals(evaluate(vat, '[1, 2, 3]'))).toBe(true);
+    expect(evaluate(vat, 'intrinsics.array()').length).toBe(0);
+    expect(() => evaluate(vat, 'intrinsics.array(...[1, void])')).toThrow(
+      'Argument spread must not have holes; index 1 is a hole.');
+  });
+
+  test('the method `emptyArray` is a method of one argument', () => {
+    const method = methodOf('emptyArray');
+    const result = /** @type {*} */ (method(TWO));
+
+    expect(method.length).toBe(1);
+    expect(BaseFabricValue.isVariadic(
+      /** @type {*} */ (FabricIntrinsics.INSTANCE)._model_emptyArray))
+      .toBe(false);
+    expect(result.typeName).toBe('array');
+    expect(result.length).toBe(2);
+    expect(result.size).toBe(0);
+  });
+
+  test('the method `emptyArray` makes an array of holes of the given length', () => {
+    const vat = newVat();
+
+    expect(evaluate(vat, 'intrinsics.emptyArray(0)').length).toBe(0);
+    expect(evaluate(vat, 'intrinsics.emptyArray(3)')
+      .equals(evaluate(vat, '[void * 3]'))).toBe(true);
+    expect(evaluate(vat, 'intrinsics.emptyArray(4294967295)').length)
+      .toBe(4294967295);
+  });
+
+  test('the method `emptyArray` checks its argument', () => {
+    const vat = newVat();
+
+    expect(() => evaluate(vat, 'intrinsics.emptyArray("3")')).toThrow(
+      'Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.');
+    expect(() => evaluate(vat, 'intrinsics.emptyArray(-1)')).toThrow(
+      'Argument 1 of `.emptyArray()` must not be negative; got `-1`.');
+    expect(() => evaluate(vat, 'intrinsics.emptyArray(4294967296)')).toThrow(
+      'Array too long: more than 4294967295 elements.');
+    expect(() => evaluate(vat, 'intrinsics.emptyArray()')).toThrow(
+      'Method `.emptyArray()` takes 1 argument; got 0.');
   });
 });
