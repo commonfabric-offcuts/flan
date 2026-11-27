@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricArray } from '#x/FabricArray';
 import { FabricObject } from '#x/FabricObject';
 
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
@@ -87,6 +88,41 @@ export class FabricFunction extends FabricObject {
    */
   ['_model_op ()'](...args) {
     return this.call(args);
+  }
+
+  /**
+   * Applies the model method `apply`: calls this function with the elements
+   * of an array as the arguments, in order, as a call `f(...)` with that
+   * many arguments would. The array may not have a hole, since a hole is no
+   * argument; the count is then the function's to check, as for any call.
+   *
+   * @param {BaseFabricValue} args The arguments, as an array.
+   * @returns {?BaseFabricValue} The result, or `null` for no value.
+   * @throws {FabrivalRuntimeError} Thrown if `args` is not an array or has a
+   *   hole, or by the call (see {@link #call}).
+   */
+  _model_apply(args) {
+    // A program's value, so checked: what it is is not known by construction.
+    if (!(args instanceof FabricArray)) {
+      throw FabrivalRuntimeError.methodArgumentType(
+        'apply', 1, 'array', args.typeName);
+    }
+
+    // Walk the items: each element, and each run of holes as one item. An
+    // array without holes has only elements, so the index is the element's.
+    const values = [];
+    const items  = args.items();
+
+    while (items.next()) {
+      if (items.holeCount !== 0) {
+        throw FabrivalRuntimeError.methodArgumentHole(
+          'apply', 1, values.length);
+      }
+
+      values.push(/** @type {BaseFabricValue} */ (items.element));
+    }
+
+    return this.call(values);
   }
 
   //

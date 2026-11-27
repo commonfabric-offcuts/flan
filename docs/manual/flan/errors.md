@@ -645,6 +645,11 @@ unbound variable:
   A method argument which is a count, of an `int` less than 0. `<value>` is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is
   `` Argument 1 of `.emptyArray()` must not be negative; got `-1`. ``
+* `Argument <index> of `.<name>()` must not have holes; index <hole> is a
+  hole.` -- A method argument which is an array of values, such as a
+  function's `.apply()` takes, with a hole. `<hole>` is the index of the
+  first: `iota.apply([1, void])` is
+  `` Argument 1 of `.apply()` must not have holes; index 1 is a hole. ``
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports

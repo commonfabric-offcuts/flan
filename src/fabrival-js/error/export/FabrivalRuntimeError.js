@@ -712,6 +712,22 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A method argument which is an array with a hole, where the method takes
+   * an array of values, such as the arguments of a call.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {number} holeIndex The index of the array's first hole.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentHole(name, index, holeIndex) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must not have holes; index`
+      + ` ${holeIndex} is a hole.`,
+      { argument: { method: name, index } });
+  }
+
+  /**
    * A method argument which is an integer less than 0, where the method
    * takes a count.
    *

@@ -28,10 +28,21 @@ Besides [an object's](./object.md#methods):
 
 * `(<arguments>)` -- Calls the function with the arguments, and yields its
   result. It takes as many arguments as the function does.
+* `.apply(<array>)` -- Calls the function with the elements of the array as
+  the arguments, in order, and yields its result, or produces no value where
+  the call produces none: `f.apply([1, 2])` is the call `f(1, 2)`. The
+  function checks the count, as for any call. The argument must be an array,
+  and it may not have a hole, since a hole is no argument; either is a
+  [runtime error](../flan/errors.md#runtime-error-catalog).
 
 ```
 $ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'
 @object
 "iota"
 true
+```
+
+```
+$ fvi --no-read --write-format=debug:compact 'iota.apply([])'
+#iota(0)
 ```
