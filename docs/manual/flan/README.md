@@ -289,7 +289,10 @@ are those of the
   construction. An instance construction is a call of the
   [intrinsics object](../runtime/intrinsics.md)'s method
   [`instance`](../data-model/instance.md#the-method-instance) with
-  its tag and payload.
+  its tag and payload, and an array or record construction is a chain of
+  calls of that object's and arrays' or records' methods (see
+  [arrays](./ast.md#arrays) and [records](./ast.md#records) on the page on
+  Flan AST types), evaluated left to right.
 * A **parenthesized expression** is `(` then a single expression (not a
   list, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows
@@ -1157,16 +1160,14 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * A method call's or a call's argument, or a bracket form's key, whose own
   evaluation fails; and the arguments of a call with an argument spread,
   when they are not an `array` with no holes.
-* An expression of a record construction, at a value position or in a part,
-  whose result is not what its position takes (a record key which is neither
-  a symbol nor a string), or whose own evaluation fails. The error names the
-  position and the expression. Likewise, a record's spread entry whose result
-  is not a `record`, or whose own evaluation fails. The error names the
-  spread entry. (An [array literal](./ast.md#arrays) with an expression in it
-  is calls of the intrinsics object's methods `array` and `emptyArray` and of
-  arrays' `concat`, whose errors are those methods': an element, a spread's
-  operand, or a hole count is one of their arguments, and an error about it
-  is located at it. A hole count may be `0`, a run of no holes.)
+* An expression in an array or record literal whose result is not what its
+  place takes, or whose own evaluation fails. Such a literal is calls of the
+  intrinsics object's methods `array`, `emptyArray`, and `record`, and of
+  arrays' `append` and `concat` and records' `with`, `without`, and
+  `overlay` (see [arrays](./ast.md#arrays) and [records](./ast.md#records)),
+  whose errors are those methods': an element, a spread's operand, a hole
+  count, or a computed record key is one of their arguments, and an error
+  about it is located at it. A hole count may be `0`, a run of no holes.
 
 An error anywhere in an expression (in a variable, in any expression or
 spread entry of a construction, in any getter call, method call, bracket

@@ -65,9 +65,10 @@ parser produces. Each node is a value of the data model, an instance in the
 The AST is the desugared form of the program, a minimal set of node types for
 what it means: every form which applies to a value is the one `Call` it is
 defined as, and parentheses leave no node, so two texts which mean the same
-parse to the same nodes, told apart only by their spans. Where a node's place
-decides what its value must be (a record key, an instance tag, a hole count,
-a spread's operand), the node does not say so; its place does. Evaluation
+parse to the same nodes, told apart only by their spans. Compound literals
+are calls too, of the intrinsics object's and the values' own methods, so
+what a value in one must be (a record key, an instance tag, a hole count, a
+spread's operand) is what the method it is an argument of takes. Evaluation
 does not work on the AST directly. The language runtime first translates the AST, once,
 into internal objects, one for each node, each of a class which carries the
 behavior of its kind, and evaluates those; the translation is the one place

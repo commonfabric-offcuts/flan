@@ -9,15 +9,13 @@ statement list, each statement an expression or a `const` declaration (a
 to). An expression is a `VarRef` (a name the environment must bind, written
 as an identifier or as `#ident("<name>")`; its static `referenceTextOf()`
 gives that written form), a `Literal` (a value in Flan, which is FVAL1's plus
-the broad tag forms FVAL1 cannot carry, with no format prefix), a
-`Construction` (a record literal with expressions at some of its positions,
-`void` entries, each a `VoidEntry`, or `Spread` entries), a `Call` (a call of
-the method `name` of the value of `target`, with `args`: every getter call,
-method call, bracket form, call, and prefix or comparison operator is one,
-and so are a computed instance literal and a computed array literal, which
-desugar to calls of the intrinsics object's methods, and an array's to calls
-of `concat` too; their target, like a comparison operator's, is an
-`Intrinsics`), an `Apply` (a call of a method with its arguments given as
+the broad tag forms FVAL1 cannot carry, with no format prefix), a `Call` (a
+call of the method `name` of the value of `target`, with `args`: every
+getter call, method call, bracket form, call, and prefix or comparison
+operator is one, and so are computed instance, array, and record literals,
+which desugar to calls of the intrinsics object's methods and of arrays'
+`append` and `concat` and records' `with`, `without`, and `overlay`; the
+intrinsics' target, like a comparison operator's, is an `Intrinsics`), an `Apply` (a call of a method with its arguments given as
 one expression, an array: every method call or call with an argument spread
 among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
 next), or an `Intrinsics` (the intrinsics object itself, which a runtime

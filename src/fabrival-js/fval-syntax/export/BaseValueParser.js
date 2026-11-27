@@ -188,15 +188,18 @@ export class BaseValueParser extends BaseParser {
    * runs from its first token through its last. For an array, also a start
    * and an end for the count of each run of holes whose count is a number,
    * flattened in the same way (`counts`): the count's own token, or `-1`
-   * and `-1` for a `void` with no count written.
+   * and `-1` for a `void` with no count written. For a record, also a start
+   * and an end for the key of each `[key, value]` pair, flattened in the
+   * same way (`keys`): the key's token, or a part's text from its `(`
+   * through its `)`.
    *
    * @abstract
    * @param {string} type_unused The type: `array`, `record`, or
    *   `instance`.
    * @param {Array<*>} parts_unused The parts, as above.
    * @param {?{ start: number, end: number, items: Array<number>,
-   *   counts: Array<number> }} positions_unused The positions, as above, or
-   *   `null` if the grammar does not ask for them.
+   *   counts: Array<number>, keys: Array<number> }} positions_unused The
+   *   positions, as above, or `null` if the grammar does not ask for them.
    * @returns {object} The construction, which must not be a value.
    */
   _impl_construct(type_unused, parts_unused, positions_unused) {
@@ -779,17 +782,20 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {ValueFrame} frame The container.
    * @returns {?{ start: number, end: number, items: Array<number>,
-   *   counts: Array<number> }} The positions, or `null` if the grammar does
-   *   not ask for them.
+   *   counts: Array<number>, keys: Array<number> }} The positions, or `null`
+   *   if the grammar does not ask for them.
    */
   #positionsOf(frame) {
     if (!this.#itemPositions) {
       return null;
     }
 
-    const { start, spans, counts } = /** @type {PositionedFrame} */ (frame);
+    const { start, spans, counts, keys } =
+      /** @type {PositionedFrame} */ (frame);
 
-    return { start, end: this._prot_stream.position, items: spans, counts };
+    return {
+      start, end: this._prot_stream.position, items: spans, counts, keys
+    };
   }
 
   /**
@@ -1650,6 +1656,11 @@ export class BaseValueParser extends BaseParser {
         separator = this._prot_next();
       } else {
         const key = this.#recordKeyFrom(token);
+
+        if (this.#itemPositions) {
+          /** @type {PositionedFrame} */ (frame).keys.push(
+            token.position, this._prot_stream.position);
+        }
 
         this._prot_expectPunctuation(':');
 

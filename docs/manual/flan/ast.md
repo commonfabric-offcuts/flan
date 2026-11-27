@@ -64,19 +64,19 @@ last, with no whitespace before or after it. A `Call` covers all of its text:
 its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
 operator, the operator and its operands (all of `a == b`, and all of `!a`).
 An `Intrinsics` node, which has no text of its own, has no span. An
-expression in parentheses is its inner expression's node, whose span is the inner text,
-without the parentheses; a `Call` applied to it starts at its `(`. A
-[spread](#spread) starts at its `...`, and a [declaration](#vardef) at the
-word `const`. Inside a record construction, a literal, a nested construction,
-and a `void` entry each cover their own text likewise. The `Call` an instance
-literal is covers the whole instance, and so does the outermost `Call` an
-array literal is; each node the array desugars to covers the stretch of the
-array's text it stands for (see [below](#arrays)).
+expression in parentheses is its inner expression's node, whose span is the
+inner text, without the parentheses; a `Call` applied to it starts at its
+`(`. A [declaration](#vardef) starts at the word `const`. The `Call` an
+instance literal is covers the whole instance, and so does the outermost
+`Call` an array or record literal is; each node the literal desugars to
+covers the stretch of the literal's text it stands for (see
+[below](#arrays)), and a record's literal key covers the key.
 
 A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an
-`Intrinsics` node, and the call of `array` with no arguments that an array
-beginning with a spread starts from), and gives the root the source's path,
+`Intrinsics` node, and the call of `array` or `record` with no arguments
+that an array or record literal starting with a spread or a `void` entry
+starts from), and gives the root the source's path,
 if it has one. Two ASTs that differ only in their spans, or only in
 where their paths are written, are different values; to compare the trees
 alone, compare them with every span taken out.
@@ -90,9 +90,9 @@ it inherits, and whoever has the source finds the text there.
 
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
-the types named. An **expression** is a `Literal`, a `VarRef`, a
-`Construction`, a `Call`, an `Apply`, a `VoidWrangler`, or an `Intrinsics`:
-a node which evaluates to a value (or, for some, to no value).
+the types named. An **expression** is a `Literal`, a `VarRef`, a `Call`, an
+`Apply`, a `VoidWrangler`, or an `Intrinsics`: a node which evaluates to a
+value (or, for some, to no value).
 
 ### Program
 
@@ -204,35 +204,7 @@ See
 Every value that stands in an AST as itself is in a `Literal`. So anywhere
 else, a `symbol` or an `array` in a field is never a value of the program, but
 plain data: one of the field values described for the node's type, such as a
-`Construction`'s entries and literal keys.
-
-### Construction
-
-`core.flan.ast.Construction@1`: a record literal with an expression, a
-spread, or a `void` entry inside it, at any depth, which makes a new record
-each time it is evaluated. (An array or instance literal with an expression
-in it is not a `Construction` but calls; see
-[below](#from-text-to-nodes).)
-
-* `type`: a `symbol`, `@record`.
-* `parts`: an `array` of the entries, in order: each a `Spread`, or an
-  `array` of two elements, the key and the value. The key is a `symbol` (a
-  literal key, which is the symbol of its name) or an expression; the value
-  is an expression or a `VoidEntry`.
-
-A computed key's value must be a `symbol` or a `string`.
-
-### Spread
-
-`core.flan.ast.Spread@1`: a [spread](./README.md#expressions), `...` and an
-expression.
-
-* `expression`: an expression.
-
-A spread is an entry of a record construction, and stands for the
-properties of a `record`. (A spread in an array literal or among a call's
-arguments is no node: the array it spreads is an argument of a `concat`
-call, as [below](#arrays), or the arguments of an [`Apply`](#apply).)
+`Call`'s `name` or its `args`.
 
 ### VoidWrangler
 
@@ -241,11 +213,6 @@ call, as [below](#arrays), or the arguments of an [`Apply`](#apply).)
 with `??` between each and the next.
 
 * `operands`: an `array` of expressions, in order, at least two.
-
-### VoidEntry
-
-`core.flan.ast.VoidEntry@1`: the `void` of a record entry,
-`{ <key>: void }`. Its payload has no fields but `span`, if it has one.
 
 ## From text to nodes
 
@@ -257,10 +224,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `void` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
-  is a compound literal. A record literal with any of them is a
-  `Construction`; an instance literal with any of them is a `Call` of the
-  intrinsics object's method `instance`, as [above](#call); and an array
-  literal with any of them is the calls it desugars to, as below.
+  is a compound literal. An instance literal with any of them is a `Call` of
+  the intrinsics object's method `instance`, as [above](#call); and an array
+  or record literal with any of them is the calls it desugars to, as
+  [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, and each prefix and
@@ -303,10 +270,46 @@ which is the order of the text, each call being made before the pieces after
 it are evaluated. A literal whose elements in parentheses are all literals,
 such as `[(1)]`, is a `Literal` itself.
 
+### Records
+
+A record literal with an expression, a spread, or a `void` entry in it is a
+chain of method calls in the same way: of the intrinsics object's method
+`record`, and of records' methods
+[`with`, `without`, and `overlay`](../data-model/record.md#methods). Its
+entries fall into pieces, each standing for a stretch of the literal's
+text:
+
+| Stretch                                           | Piece                                   |
+|:--------------------------------------------------|:----------------------------------------|
+| entries with a literal key and a literal value    | a `Literal` of the record they make     |
+| other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
+| `void` entries, `k1: void, (k2): void`            | the keys, `@k1, k2`                     |
+| spreads, `...e1, ...e2`                           | `e1, e2`                                |
+
+A literal key is a `Literal` of the `symbol` of its name, and a computed key
+the expression in its parentheses. Each stretch is as long as it can be. The
+chain starts with the first piece as a record: a `Literal` as it is, keys
+and values as a call of `record` with them, and anything else as a call of
+`record` with no arguments, which that piece then follows. Each later
+stretch of keys and values is then a `Call` of `with` with them, each later
+stretch of `void` entries a `Call` of `without` with their keys, and each
+later stretch of spreads and `Literal` pieces a `Call` of `overlay` with
+them, on the chain so far, left to right. One piece which is a `Literal` or
+keys and values is the literal's node itself. Spans are as for arrays. So
+`{ a: 1, b: (x), ...r, c: void }` is
+`{ a: 1 }.with(@b, x).overlay(r).without(@c)`; `{ (k): v }` is
+`intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
+`intrinsics.record().overlay(r, { a: 1 })`. Each piece wins over the ones
+before it, as the literal's entries do: a later entry with a key replaces an
+earlier one's value, a `void` entry removes its key, and a spread's
+properties replace those of the same keys before it. A literal whose values
+in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
+itself.
+
 ## The intrinsics object
 
-The comparison operators, and the instance and array literals with an
-expression in them, parse to calls of the methods of the
+The comparison operators, and the instance, array, and record literals with
+an expression in them, parse to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an
 `Intrinsics` node. That node stands for the intrinsics object itself: it is
 evaluated to it without any lookup, so what an environment binds, the name
@@ -322,11 +325,12 @@ the forms call are the AST's **intrinsics**:
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
 * `instance`: the
   [method `instance`](../data-model/instance.md#the-method-instance).
-* `array`, `emptyArray`: the methods `array` and `emptyArray` of the
-  [intrinsics object](../runtime/intrinsics.md).
+* `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and
+  `record` of the [intrinsics object](../runtime/intrinsics.md).
 
-An array literal also calls arrays' own methods `append` and `concat`,
-which are methods of the array they are called on, not intrinsics.
+An array literal also calls arrays' own methods `append` and `concat`, and
+a record literal records' own methods `with`, `without`, and `overlay`,
+which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
 the values they apply to (`op !`, `op []`, `op ()`, `get <name>`, and so

@@ -27,6 +27,13 @@ export class PositionedFrame extends ValueFrame {
   counts = [];
 
   /**
+   * @type {Array<number>} For a record, the positions of the keys of its
+   * `[key, value]` entries, as `BaseValueParser._impl_construct()` takes
+   * them.
+   */
+  keys = [];
+
+  /**
    * Constructs an instance.
    *
    * @param {string} kind What is open; see `ValueFrame`.

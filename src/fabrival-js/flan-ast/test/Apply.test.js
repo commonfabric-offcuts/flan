@@ -8,9 +8,8 @@ import { Apply } from '#x/Apply';
 import { Call } from '#x/Call';
 import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
-import { Spread } from '#x/Spread';
+import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
-import { VoidEntry } from '#x/VoidEntry';
 
 describe('Apply', () => {
   test('holds its target, its method name, and its arguments\' expression', () => {
@@ -49,8 +48,8 @@ describe('Apply', () => {
   });
 
   test('throws an argument error for a bad target, name, or arguments', () => {
-    // @ts-expect-error: a `VoidEntry` for a target, on purpose
-    expect(() => Apply.of(VoidEntry.of(), 'f', VarRef.of('xs')))
+    // @ts-expect-error: a `VarDef` for a target, on purpose
+    expect(() => Apply.of(VarDef.of('v', VarRef.of('a')), 'f', VarRef.of('xs')))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: a number for a name, on purpose
     expect(() => Apply.of(VarRef.of('f'), 1, VarRef.of('xs')))
@@ -58,8 +57,9 @@ describe('Apply', () => {
     // @ts-expect-error: an array of nodes for the arguments, on purpose
     expect(() => Apply.of(VarRef.of('f'), 'm', [VarRef.of('xs')]))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a `Spread` for the arguments, on purpose
-    expect(() => Apply.of(VarRef.of('f'), 'm', Spread.of(VarRef.of('xs'))))
+    expect(() => Apply.of(VarRef.of('f'), 'm',
+      // @ts-expect-error: a `VarDef` for the arguments, on purpose
+      VarDef.of('s', VarRef.of('xs'))))
       .toThrow(FabrivalArgumentError);
   });
 

@@ -6,14 +6,13 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Apply').Apply} Apply */
-/** @typedef {import('#x/Construction').Construction} Construction */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics}
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * no value).
@@ -155,7 +154,7 @@ export class Call extends FabricInstance {
 
   /** @type {string} The expression node types, for argument errors. */
   static #EXPRESSION_TYPES =
-    'Literal|VarRef|Construction|Call|Apply|VoidWrangler';
+    'Literal|VarRef|Call|Apply|VoidWrangler';
 
   /**
    * Makes an instance.

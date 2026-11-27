@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import {
-  Call, FlanAst, Literal, Program, VarDef, VarRef, VoidEntry
+  Call, FlanAst, Literal, Program, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -71,9 +71,27 @@ describe('Flan AST nodes as values', () => {
         + `target:#${T}.Literal@1{value:[1]}}},name:@f,target:${x}}`],
       ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
         `#${T}.Literal@1{value:[1,[2]]}`],
-      ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
-        `#${T}.Construction@1{parts:[[@a,${x}],[@b,#${T}.VoidEntry@1{}],`
-        + `#${T}.Spread@1{expression:${x}},[${x},${one}]],type:@record}`],
+      ['a record with expressions in it: the calls it desugars to',
+        '{ a: (x), b: void, ...x, (x): 1 }',
+        `#${T}.Call@1{args:[${x},${one}],name:@with,`
+        + `target:#${T}.Call@1{args:[${x}],name:@overlay,`
+        + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b}],name:@without,`
+        + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@a},${x}],`
+        + `name:@record,target:${I}}}}}`],
+      ['a record with literal stretches: `Literal` pieces, overlaid',
+        '{ a: 1, b: (x), c: 2, d: 3 }',
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:{c:2,d:3}}],name:@overlay,`
+        + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b},${x}],`
+        + `name:@with,target:#${T}.Literal@1{value:{a:1}}}}`],
+      ['a record beginning with a spread', '{ ...x, a: void }',
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:@a}],name:@without,`
+        + `target:#${T}.Call@1{args:[${x}],name:@overlay,`
+        + `target:#${T}.Call@1{args:[],name:@record,target:${I}}}}`],
+      ['a record of computed pairs only: a call of `record`', '{ (x): (x) }',
+        `#${T}.Call@1{args:[${x},${x}],name:@record,target:${I}}`],
+      ['a record whose expressions are all literals: a literal',
+        '{ a: (1), b: { c: (2) } }',
+        `#${T}.Literal@1{value:{a:1,b:{c:2}}}`],
       ['an instance with an expression in it: a call of `instance`',
         '#"t" (x)',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],`
@@ -164,15 +182,24 @@ describe('Flan AST nodes as values', () => {
     expect(value?.equals(inner)).toBe(true);
   });
 
-  test('has a `void` entry with no span which is the same every time', () => {
-    const span = { path: 'p', start: 3, length: 4 };
+  test('gives a record literal\'s key a symbol `Literal` with the key\'s span', () => {
+    const node = /** @type {Call} */ (FlanParser.parseExpression('{ a: (x) }'));
+    const [key, value] = /** @type {Array<*>} */ (node.args);
 
-    expect(VoidEntry.of()).toBe(VoidEntry.of());
-    expect(VoidEntry.of().span).toBe(null);
-    expect(VoidEntry.of(span)).not.toBe(VoidEntry.of(span));
-    expect(VoidEntry.of(span).span).toStrictEqual(span);
-    expect(fval1(VoidEntry.of(span)))
-      .toBe(`#${T}.VoidEntry@1{span:{length:4,path:"p",start:3}}`);
+    expect(node.name).toBe('record');
+    expect(key.kind).toBe('literal');
+    expect(key.value.equals(new FabricSymbol('a'))).toBe(true);
+    expect(key.span).toStrictEqual({ start: 2, length: 1 });
+    expect(value.kind).toBe('varRef');
+
+    // A record starting with a spread or a `void` entry starts from a call of
+    // `record` with no arguments, which has no text of its own.
+    const start = /** @type {Call} */ (/** @type {Call} */ (
+      FlanParser.parseExpression('{ ...x, b: void }')).target).target;
+
+    expect(start.kind).toBe('call');
+    expect(/** @type {Call} */ (start).args.length).toBe(0);
+    expect(start.span).toBe(null);
   });
 
   test('checks a span', () => {
@@ -273,8 +300,9 @@ describe('Flan AST nodes as values', () => {
         'call: [1, (it), void * 2, { a: void, b: it.c }]',
         'call: 1, (it), void * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
         'literal: void * 2',
-        'construction: { a: void, b: it.c }', 'voidEntry: void', 'call: it.c',
-        'varRef: it', 'call: x.length', 'varRef: x'
+        'call: { a: void, b: it.c }', 'call: a: void', 'call', 'intrinsics',
+        'literal: a', 'literal: b', 'call: it.c', 'varRef: it',
+        'call: x.length', 'varRef: x'
       ]],
       ['it[0] ?? 5 ?? it.q', [
         'program: it[0] ?? 5 ?? it.q', 'voidWrangler: it[0] ?? 5 ?? it.q',
@@ -292,7 +320,8 @@ describe('Flan AST nodes as values', () => {
         'literal: [1, 2]',
         'call: #"t" ([3, (it)])', 'intrinsics', 'literal: "t"',
         'call: [3, (it)]', 'literal: 3', 'varRef: it',
-        'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
+        'call: { a: [4], b: (it) }', 'literal: a: [4]', 'literal: b',
+        'varRef: it',
         'literal: #"u" (5)'
       ]],
       ['[void, void * 3, (it), void, void * (it)]', [

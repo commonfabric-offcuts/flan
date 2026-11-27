@@ -3,13 +3,10 @@ import { FabrivalInternalError } from '@this/error';
 import { AstPayload } from '#p/AstPayload';
 import { Apply } from '#x/Apply';
 import { Call } from '#x/Call';
-import { Construction } from '#x/Construction';
 import { Literal } from '#x/Literal';
 import { Program } from '#x/Program';
-import { Spread } from '#x/Spread';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
-import { VoidEntry } from '#x/VoidEntry';
 import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -29,7 +26,8 @@ export class FlanAst {
 
   /**
    * @type {ReadonlyArray<string>} The kinds of node which are expressions:
-   * `literal`, `varRef`, `construction`, `call`, and `voidWrangler`.
+   * `literal`, `varRef`, `call`, `apply`, `voidWrangler`, and
+   * `intrinsics`.
    */
   static EXPRESSION_KINDS = AstPayload.EXPRESSION_KINDS;
 
@@ -116,23 +114,6 @@ export class FlanAst {
           /** @type {*} */ (mapAll(node.args)), span);
       }
 
-      case 'construction': {
-        const parts = node.parts.map((part) => {
-          if (Array.isArray(part)) {
-            const [key, value] = part;
-
-            return [
-              (typeof key === 'string') ? key : map(key),
-              map(value)
-            ];
-          }
-
-          return map(part);
-        });
-
-        return Construction.of(node.type, /** @type {*} */ (parts), span);
-      }
-
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expression)),
           span);
@@ -150,16 +131,8 @@ export class FlanAst {
         return Program.of(/** @type {*} */ (mapAll(node.statements)), span);
       }
 
-      case 'spread': {
-        return Spread.of(/** @type {*} */ (map(node.expression)), span);
-      }
-
       case 'varRef': {
         return VarRef.of(node.name, span);
-      }
-
-      case 'voidEntry': {
-        return VoidEntry.of(span);
       }
 
       case 'voidWrangler': {

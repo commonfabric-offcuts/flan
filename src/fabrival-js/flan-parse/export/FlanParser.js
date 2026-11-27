@@ -5,14 +5,13 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
-/** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics}
  * FlanExpression An expression node.
  */
 /** @typedef {Program|FlanExpression} ParseRoot What a parse can produce. */

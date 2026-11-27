@@ -136,7 +136,7 @@ describe('an expression which produces no value', () => {
     ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
     ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
     ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
-    ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a record value.'}
+    ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
     ${'[...stdout.printStr("a")]'}     | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
   `('is an error where a value is required: $text', ({ text, message }) => {
     expect(() => prepare(text).evaluateElseNull(env()))

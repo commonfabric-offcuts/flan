@@ -11,7 +11,6 @@ import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 import { Call } from '#x/Call';
-import { Construction } from '#x/Construction';
 import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
 
@@ -30,7 +29,7 @@ const prepare = (text) => withSpanText(text,
 /**
  * Evaluates a construction, as an expression.
  *
- * @param {Construction} construction The construction.
+ * @param {*} construction The literal's node.
  * @param {Environment} env The environment.
  * @returns {BaseFabricValue} The value.
  */
@@ -99,16 +98,19 @@ describe('parsing', () => {
   });
 
   test.each`
-    text
-    ${'{ a: (1) }'}
-    ${'{ (k): 1 }'}
-    ${'{ a: [(1)] }'}
-    ${'{ a: void }'}
-  `('a record literal with a part or a `void` entry inside is a construction: $text', ({ text }) => {
+    text            | kind         | name
+    ${'{ a: (1) }'}   | ${'literal'} | ${null}
+    ${'{ (k): 1 }'}   | ${'call'}    | ${'record'}
+    ${'{ a: [(1)] }'} | ${'literal'} | ${null}
+    ${'{ a: void }'}  | ${'call'}    | ${'without'}
+  `('a record literal with an expression or a `void` entry inside is the calls it desugars to, and one whose expressions are all literals a literal: $text', ({ text, kind, name }) => {
     const primary = FlanParser.parseExpression(text);
 
-    expect(primary).toBeInstanceOf(Construction);
-    expect(/** @type {Construction} */ (primary).type).toBe('record');
+    expect(primary.kind).toBe(kind);
+
+    if (name !== null) {
+      expect(/** @type {Call} */ (primary).name).toBe(name);
+    }
   });
 
   test.each`
@@ -155,7 +157,7 @@ describe('parsing', () => {
   });
 
   test('a nested literal with no parts stays a value inside a construction', () => {
-    const primary = /** @type {Construction} */ (FlanParser.parseExpression('[(1), [2]]'));
+    const primary = /** @type {*} */ (FlanParser.parseExpression('[(1), [2]]'));
     const result =
       /** @type {FabricArray} */
       (evaluateConstruction(primary, Environment.EMPTY));
@@ -328,7 +330,7 @@ describe('evaluation', () => {
       expect(() => run('{ (q): void, a: (r) }'))
         .toThrow('`q`: Unbound variable: `q`.');
       expect(() => run('{ (1): void }'))
-        .toThrow('`1`: Record key must be a value of type `symbol` or `string`; got `int`.');
+        .toThrow('`1`: Argument 1 of `.without()` must be a value of type `symbol` or `string`; got `int`.');
     });
   });
 
@@ -366,8 +368,8 @@ describe('evaluation', () => {
 describe('runtime errors', () => {
   test.each`
     text                               | message
-    ${'{ (1): 1 }'}                    | ${'`1`: Record key must be a value of type `symbol` or `string`; got `int`.'}
-    ${'{ (k): 1 }'}                    | ${'`k`: Record key must be a value of type `symbol` or `string`; got `int`.'}
+    ${'{ (1): 1 }'}                    | ${'`1`: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.'}
+    ${'{ (k): 1 }'}                    | ${'`k`: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.'}
     ${'#(1)(1)'}                       | ${'`#(1)(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
     ${'#("Abc@1")(1)'}                 | ${'`#("Abc@1")(1)`: Instance tag must be a value of type `symbol`; got `string`.'}
     ${'[void * ("2")]'}                | ${'`"2"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
@@ -612,7 +614,7 @@ describe('spread entries', () => {
     ${'#Abc@1([...a])'}           | ${'array'}
     ${'[...[1, 2]]'}              | ${'array'}
     ${'{ ...{ a: 1 } }'}          | ${'record'}
-  `('a record literal with a spread entry inside is a construction, and an array literal the calls it desugars to (an instance\'s payload, for an instance): $text', ({ text, type }) => {
+  `('a record or array literal with a spread entry inside is the calls it desugars to (an instance\'s payload, for an instance): $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
     // An instance is a call of the intrinsic `instance`, whose second
     // argument is the payload.
@@ -621,12 +623,10 @@ describe('spread entries', () => {
       ? /** @type {Call} */ (primary).args[1]
       : primary;
 
-    if (type === 'record') {
-      expect(node).toBeInstanceOf(Construction);
-      expect(/** @type {Construction} */ (node).type).toBe('record');
-    } else {
-      expect(node).toBeInstanceOf(Call);
-    }
+    expect(node).toBeInstanceOf(Call);
+    expect((type === 'record')
+      ? ['overlay', 'record']
+      : ['array', 'concat']).toContain(/** @type {Call} */ (node).name);
   });
 
   test.each`
@@ -686,11 +686,11 @@ describe('spread entries', () => {
     }
   });
 
-  test('a spread keeps its source text, from its `...` to its expression\'s end', () => {
+  test('an error about a spread\'s operand is located at the operand', () => {
     expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
       .toThrow('`x [5]`: Index 5 out of range (length 1).');
     expect(() => run('{ ...x }', { x: '1' }))
-      .toThrow('`...x`: Record spread must be a value of type `record`; got `int`.');
+      .toThrow('`x`: Argument 1 of `.overlay()` must be a value of type `record`; got `int`.');
   });
 
   describe('in records', () => {
@@ -794,21 +794,21 @@ describe('spread entries', () => {
     ${'[...null]'}                           | ${'`null`: Argument 1 of `.concat()` must be a value of type `array`; got `null`.'}
     ${'[...undefined]'}                      | ${'`undefined`: Argument 1 of `.concat()` must be a value of type `array`; got `undefined`.'}
     ${'[....5]'}                             | ${'`.5`: Argument 1 of `.concat()` must be a value of type `array`; got `float`.'}
-    ${'{ ...a }'}                            | ${'`...a`: Record spread must be a value of type `record`; got `array`.'}
-    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`...#Abc@1 { x: 1 }`: Record spread must be a value of type `record`; got `instance`.'}
-    ${'{ ...null }'}                         | ${'`...null`: Record spread must be a value of type `record`; got `null`.'}
-    ${'{ ...undefined }'}                    | ${'`...undefined`: Record spread must be a value of type `record`; got `undefined`.'}
-    ${'{ ..."x" }'}                          | ${'`..."x"`: Record spread must be a value of type `record`; got `string`.'}
+    ${'{ ...a }'}                            | ${'`a`: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.'}
+    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Argument 1 of `.overlay()` must be a value of type `record`; got `instance`.'}
+    ${'{ ...null }'}                         | ${'`null`: Argument 1 of `.overlay()` must be a value of type `record`; got `null`.'}
+    ${'{ ...undefined }'}                    | ${'`undefined`: Argument 1 of `.overlay()` must be a value of type `record`; got `undefined`.'}
+    ${'{ ..."x" }'}                          | ${'`"x"`: Argument 1 of `.overlay()` must be a value of type `record`; got `string`.'}
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
     ${'[...a[1]]'}                           | ${'`a[1]`: Cannot get index 1: it is a hole.'}
     ${'{ ...r["x"] }'}                       | ${'`r["x"]`: No such key: `x`.'}
-    ${'{ ...v["items"][0].type }'}           | ${'`...v["items"][0].type`: Record spread must be a value of type `record`; got `symbol`.'}
+    ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Argument 1 of `.overlay()` must be a value of type `record`; got `symbol`.'}
     ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot get index 1: it is a hole.'}
     ${'[[...r]]'}                            | ${'`r`: Argument 1 of `.concat()` must be a value of type `array`; got `record`.'}
     ${'[1, ...r]'}                           | ${'`r`: Argument 1 of `.concat()` must be a value of type `array`; got `record`.'}
     ${'[1, ...a, ...r]'}                     | ${'`r`: Argument 2 of `.concat()` must be a value of type `array`; got `record`.'}
     ${'{ x: (1 .x), ...a }'}                 | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
-    ${'{ ...a, x: (1 .x) }'}                 | ${'`...a`: Record spread must be a value of type `record`; got `array`.'}
+    ${'{ ...a, x: (1 .x) }'}                 | ${'`a`: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.'}
     ${'[...b, ...b]'}                        | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}
     ${'[1, ...c]'}                           | ${'`[1, ...c]`: Array too long: more than 4294967295 elements.'}
     ${'[...c, void]'}                        | ${'`[...c, void]`: Array too long: more than 4294967295 elements.'}
@@ -897,24 +897,24 @@ describe('method arguments', () => {
   });
 });
 
-describe('Construction', () => {
-  test('checks its arguments', () => {
-    expect(() => new Construction('bogus', []))
-      .toThrow(FabrivalArgumentError);
-    // An array is never a construction: it desugars to calls.
-    expect(() => new Construction('array', []))
-      .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a string for an array, on purpose
-    expect(() => new Construction('record', 'x'))
-      .toThrow(FabrivalArgumentError);
+describe('a record literal\'s desugaring', () => {
+  test('is made only of calls of the intrinsics and record methods', () => {
+    const node = /** @type {Call} */ (
+      FlanParser.parseExpression('{ a: 1, (k): v, ...r, b: void }'));
+
+    expect(node.name).toBe('without');
+    expect(/** @type {Call} */ (node.target).name).toBe('overlay');
+    expect(/** @type {Call} */ (node.target).target).toBeInstanceOf(Call);
+    expect(() => Call.of(Intrinsics.of(), 'record', [Literal.of(
+      new FabricInt(1n))], null)).not.toThrow(FabrivalArgumentError);
   });
 
   test('is a value, and is frozen', () => {
-    const construction = new Construction('record', []);
+    const node = FlanParser.parseExpression('{ a: void }');
 
-    expect(construction).toBeInstanceOf(BaseFabricValue);
-    expect(Object.isFrozen(construction)).toBe(true);
-    expect(evaluateConstruction(construction, Environment.EMPTY)
+    expect(node).toBeInstanceOf(BaseFabricValue);
+    expect(Object.isFrozen(node)).toBe(true);
+    expect(evaluateConstruction(node, new Vat().globalEnvironment)
       .equals(new FabricRecord([]))).toBe(true);
   });
 });

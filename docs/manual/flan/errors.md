@@ -319,7 +319,8 @@ Each of these is located at the start of the offending token.
   however it is written: `{ a: 1, "a": 2 }`. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
-  record included, is the one reported. (A Flan construction may repeat a key;
+  record included, is the one reported. (A Flan record literal with an
+  expression or a `void` entry in it may repeat a key, the later winning;
   see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
   objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag, or `quant`
@@ -538,13 +539,13 @@ included (so `it[0].length` is located at all of `it[0].length`, and a failure
 of its `it[0]` at `it[0]` alone); for an operator, the whole of
 it, from its first operand, or for a
 [prefix operator](./README.md#prefix-operators), from the operator, as in
-`!it[0]`; the expression in a record [construction](./README.md#expressions)
-whose value is not one its place takes (the expression itself, inside any
-parentheses; a spread entry from its `...`); the argument a method rejects
+`!it[0]`; the argument a method rejects
 (an error about one of a method's arguments, such as
 `` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
-any parentheses, or at the spread from its `...` among whose elements it
-is); a variable with no binding; or the expression of a `const` declaration
+any parentheses, or at the spread's operand among whose elements it
+is: so an array or record literal's computed key, spread, or hole count of
+the wrong type is located there, since the literal desugars to method
+calls; see [arrays](./ast.md#arrays) and [records](./ast.md#records)); a variable with no binding; or the expression of a `const` declaration
 which produces no value. The parts of an
 [array literal](./ast.md#arrays) are arguments of the calls it desugars to,
 so an element, a spread's operand, or a hole count which an array rejects is
@@ -618,14 +619,15 @@ unbound variable:
   expression which [produces no value](./README.md#no-value) where a value is
   required. `<use>` says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
-  argument`, `a call argument`, `a bracket key`; `a record key`, `a record
-  value`; `the operand of a record spread`; `the arguments of a call` (or
-  of `a method call`, and so on: those of a call with an argument spread);
-  ``the value of a `const` ``; and, from the library's `evaluate()`, `a
-  result`. (The operands of a comparison operator, an instance's tag and
-  payload, and an array literal's elements, spreads' operands, and hole
-  counts are method arguments: see [`intrinsics`](../runtime/intrinsics.md)
-  and [arrays](./ast.md#arrays).)
+  argument`, `a call argument`, `a bracket key`; `the arguments of a call`
+  (or of `a method call`, and so on: those of a call with an argument
+  spread); ``the value of a `const` ``; and, from the library's
+  `evaluate()`, `a result`. (The operands of a comparison operator, an
+  instance's tag and payload, an array literal's elements, spreads'
+  operands, and hole counts, and a record literal's computed keys and
+  values and spreads' operands are method arguments: see
+  [`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
+  [records](./ast.md#records).)
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry:
@@ -667,22 +669,19 @@ unbound variable:
   `blob`, and `fid1` only for data: `<type>` is then the type of the
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
-* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- An
-  expression of a record construction, or the arguments of a call with an
-  argument spread, whose result is of a type its position does not take.
-  `<Part>` is the position's name with its first letter capitalized, and
-  `<expected>` is what it takes: `Record key` takes `symbol` or `string`
-  (named `` `symbol` or `string` ``), `Record spread` takes `record`, and
-  `Arguments` take `array`: so `f(...1)` reports
-  `` Arguments must be a value of type `array`; got `int`. `` at the `1`. (An
-  array literal's spreads and hole counts are arguments of `concat` and
-  `emptyArray`, whose own messages report them: `[...1]` reports
-  `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``
-  at the `1`.) So `{ (1): 1 }` reports
-  `` Record key must be a value of type `symbol` or `string`; got `int`. ``
-  at the part `(1)`, and `{ ...[] }` reports
-  `` Record spread must be a value of type `record`; got `array`. `` at the
-  spread. The
+* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- The
+  arguments of a call with an argument spread, whose result is of a type
+  other than `array`: `<Part>` is `Arguments`, so `f(...1)` reports
+  `` Arguments must be a value of type `array`; got `int`. `` at the `1`.
+  (An array or record literal's spreads, computed keys, and hole counts are
+  arguments of the methods the literal desugars to, whose own messages
+  report them: `[...1]` reports
+  `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``,
+  `{ ...[] }` reports
+  `` Argument 1 of `.overlay()` must be a value of type `record`; got `array`. ``,
+  and `{ (1): 1 }` reports
+  `` Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`. ``,
+  each at the argument.) The
   [method `instance`](../data-model/instance.md#the-method-instance)
   reports a tag which is not a `symbol` the same way, as `Instance tag`, at
   the call: `#(1)(2)` reports

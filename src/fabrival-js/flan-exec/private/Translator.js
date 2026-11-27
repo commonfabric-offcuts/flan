@@ -3,29 +3,24 @@ import { FabricIntrinsics } from '@this/std-core';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { CallExec } from '#p/CallExec';
-import { ConstructionExec } from '#p/ConstructionExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { ProgramExec } from '#p/ProgramExec';
-import { SpreadExec } from '#p/SpreadExec';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
 import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
-/** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Program} Program */
-/** @typedef {import('@this/flan-ast').Spread} Spread */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
- *   FlanExpression
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics} FlanExpression
  * An expression node.
  */
 
@@ -81,10 +76,6 @@ export class Translator {
           span);
       }
 
-      case 'construction': {
-        return Translator.#translateConstruction(node, span, inner);
-      }
-
       case 'intrinsics': {
         // The intrinsics object itself, as a value: an `Intrinsics` node
         // never consults the environment.
@@ -134,52 +125,6 @@ export class Translator {
 
       return Translator.translateExpression(statement, inner);
     }), span);
-  }
-
-  /**
-   * Translates a construction, which is of a record (see `Construction`).
-   *
-   * @param {Construction} construction The construction.
-   * @param {?FlanSpan} span Its span, with its path filled in.
-   * @param {?string} path The path its parts' spans inherit.
-   * @returns {ConstructionExec} Its translation.
-   */
-  static #translateConstruction(construction, span, path) {
-    const parts = construction.parts.map((entry) => {
-      if (entry.kind === 'spread') {
-        return Translator.#translateSpread(entry, path);
-      }
-
-      // A key is a plain string (the key's name) or an expression, and a
-      // value an expression or a `VoidEntry`, which is `null` here.
-      const [key, value] = entry;
-
-      return [
-        (typeof key === 'string')
-          ? key
-          : Translator.translateExpression(key, path),
-        (value.kind === 'voidEntry')
-          ? null
-          : Translator.translateExpression(value, path)
-      ];
-    });
-
-    return new ConstructionExec(parts, span);
-  }
-
-  /**
-   * Translates a spread, which stands in a record construction.
-   *
-   * @param {Spread} spread The spread.
-   * @param {?string} path The path its span inherits.
-   * @returns {SpreadExec} Its translation.
-   */
-  static #translateSpread(spread, path) {
-    const span = Translator.#spanOf(spread, path);
-
-    return new SpreadExec(
-      Translator.translateExpression(spread.expression, span?.path ?? path),
-      span);
   }
 
   /**

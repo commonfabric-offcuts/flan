@@ -6,9 +6,8 @@ import { FlanParser } from '@this/flan-parse';
 
 import { Call } from '#x/Call';
 import { Literal } from '#x/Literal';
-import { Spread } from '#x/Spread';
+import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
-import { VoidEntry } from '#x/VoidEntry';
 
 /**
  * Parses the text of an expression and prepares it for evaluation.
@@ -93,14 +92,14 @@ describe('Call', () => {
     expect(call.args).not.toBe(args);
   });
 
-  test('throws an argument error for a spread among its arguments', () => {
-    const spread = Spread.of(FlanParser.parseExpression('a'));
+  test('throws an argument error for a non-expression among its arguments', () => {
+    const def = VarDef.of('s', FlanParser.parseExpression('a'));
 
-    // @ts-expect-error: a `Spread` for an argument, on purpose
-    expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [int(1n), spread]))
+    // @ts-expect-error: a `VarDef` for an argument, on purpose
+    expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [int(1n), def]))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a `Spread` for the only argument, on purpose
-    expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [spread]))
+    // @ts-expect-error: a `VarDef` for the only argument, on purpose
+    expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [def]))
       .toThrow(FabrivalArgumentError);
     expect(FlanParser.parseExpression('f(1, ...a)').kind).toBe('apply');
   });
@@ -114,14 +113,14 @@ describe('Call', () => {
   });
 
   test('throws an argument error for a target which is not an expression', () => {
-    // @ts-expect-error: a `VoidEntry` for a target, on purpose
-    expect(() => Call.of(VoidEntry.of(), 'f', []))
+    // @ts-expect-error: a `VarDef` for a target, on purpose
+    expect(() => Call.of(VarDef.of('v', VarRef.of('a')), 'f', []))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: a value, not a `Literal`, for a target, on purpose
     expect(() => Call.of(new FabricInt(1n), 'f', []))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a `Spread` for a target, on purpose
-    expect(() => Call.of(Spread.of(VarRef.of('a')), 'f', []))
+    // @ts-expect-error: a `Program` for a target, on purpose
+    expect(() => Call.of(FlanParser.parseProgram('a'), 'f', []))
       .toThrow(FabrivalArgumentError);
   });
 
@@ -143,8 +142,8 @@ describe('Call', () => {
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: `null` for the arguments, on purpose
     expect(() => Call.of(int(1n), 'f', null)).toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a `VoidEntry` for an argument, on purpose
-    expect(() => Call.of(int(1n), 'f', [VoidEntry.of()]))
+    // @ts-expect-error: a `VarDef` for an argument, on purpose
+    expect(() => Call.of(int(1n), 'f', [VarDef.of('v', VarRef.of('a'))]))
       .toThrow(FabrivalArgumentError);
   });
 });

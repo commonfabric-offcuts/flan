@@ -141,21 +141,21 @@ exit 1
 $ fvi --no-read '{ a: stdout.printStr("") }'
 --
 stderr:
-program:1:6-24: Cannot use an expression which produces no value as a record value.
+program:1:6-24: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read '{ (stdout.printStr("")): 1 }'
 --
 stderr:
-program:1:4-22: Cannot use an expression which produces no value as a record key.
+program:1:4-22: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 
 $ fvi --no-read '{ ...stdout.printStr("") }'
 --
 stderr:
-program:1:3-24: Cannot use an expression which produces no value as the operand of a record spread.
+program:1:6-24: Cannot use an expression which produces no value as a method argument.
 --
 exit 1
 

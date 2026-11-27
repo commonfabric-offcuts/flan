@@ -9,7 +9,7 @@ import { AstPayload } from '#p/AstPayload';
  * written as itself (FVAL1's syntax, with Flan's broad tag forms), with no
  * expression inside it. It holds the value, which was made once, when the
  * literal was parsed. Wherever a value stands in a parsed expression (as an
- * expression's `primary`, an argument, or a part of a construction), it is
+ * expression, a call's target, or an argument), it is
  * held in one of these, so that a node is never a bare value. Make one with
  * {@link Literal.of}.
  *

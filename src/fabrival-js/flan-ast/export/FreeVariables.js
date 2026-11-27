@@ -2,19 +2,16 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Call').Call} Call */
-/** @typedef {import('#x/Construction').Construction} Construction */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Program').Program} Program */
-/** @typedef {import('#x/Spread').Spread} Spread */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
-/** @typedef {import('#x/VoidEntry').VoidEntry} VoidEntry */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Call|Construction|Intrinsics|Literal|Program|Spread|VarDef
- *   |VarRef|VoidEntry|VoidWrangler} FlanNode
+ * @typedef {Apply|Call|Intrinsics|Literal|Program|VarDef|VarRef
+ *   |VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -22,9 +19,8 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
  * The analysis of which variables a parsed program or expression refers to:
  * the names that the environment it is evaluated in must bind. For an
  * expression, those are the names of the variables it refers to, anywhere in
- * it: in a call's target or arguments, inside a construction, or in a `void`
- * wrangler. For
- * a program, they are each name which a statement refers to with no
+ * it: in a call's target or arguments, or in a `void` wrangler. For a
+ * program, they are each name which a statement refers to with no
  * declaration of it in a statement before that one (a declaration's own
  * expression is before its binding, so a name it refers to is one of these
  * unless an earlier statement declares it), which is Flan's scoping rule
@@ -72,25 +68,13 @@ export class FreeVariables {
         break;
       }
 
-      case 'construction': {
-        for (const part of node.parts.flat()) {
-          // A literal key is a plain string, which refers to no variable.
-          if (typeof part === 'object') {
-            this.#add(part);
-          }
-        }
-        break;
-      }
-
-      case 'varDef':
-      case 'spread': {
+      case 'varDef': {
         this.#add(node.expression);
         break;
       }
 
       case 'intrinsics':
-      case 'literal':
-      case 'voidEntry': {
+      case 'literal': {
         break;
       }
 

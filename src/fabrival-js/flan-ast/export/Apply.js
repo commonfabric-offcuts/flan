@@ -105,7 +105,7 @@ export class Apply extends FabricInstance {
 
   /** @type {string} The expression node types, for argument errors. */
   static #EXPRESSION_TYPES =
-    'Literal|VarRef|Construction|Call|Apply|VoidWrangler';
+    'Literal|VarRef|Call|Apply|VoidWrangler';
 
   /**
    * Makes an instance.

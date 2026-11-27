@@ -1,21 +1,19 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Call, FlanAst, Intrinsics, Literal, Spread, VarDef, VarRef,
-  VoidWrangler
+  Apply, Call, FlanAst, Intrinsics, Literal, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
+import { SpreadItem } from '#p/SpreadItem';
 
-/** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
- *   FlanExpression
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics} FlanExpression
  * An expression node.
  */
 
@@ -352,7 +350,7 @@ export class LanguageParser extends LanguageValueParser {
           token, inList, closer, commaEnds);
       }
 
-      node = args.some((arg) => arg.kind === 'spread')
+      node = args.some((arg) => arg instanceof SpreadItem)
         ? Apply.of(node, name,
           this.#argumentsNodeOf(args, argSpans, this.#spanOf(argsStart)),
           this.#spanOf(start))
@@ -649,16 +647,16 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    // This grammar's value parser yields values and (boxed) nodes: record
-    // constructions, and the calls that arrays and instances with
-    // expressions in them desugar to (or a literal, for an array whose
-    // expressions are all literals); a value is a literal.
+    // This grammar's value parser yields values and (boxed) nodes: the calls
+    // that arrays, records, and instances with expressions in them desugar
+    // to (or a literal, for one whose expressions are all literals); a value
+    // is a literal.
     const value = /** @type {BaseFabricValue|NodeBox} */ (
       this._prot_valueFrom(token));
     const span  = this.#spanOf(token.position);
 
     if (value instanceof NodeBox) {
-      const node = /** @type {Construction|Call|Literal} */ (value.node);
+      const node = /** @type {Call|Literal} */ (value.node);
 
       return FlanAst.withSpan(node, span);
     }
@@ -670,10 +668,10 @@ export class LanguageParser extends LanguageValueParser {
    * Parses one argument, through what ends it: an expression, then the `,`
    * or the closing delimiter after it, which is consumed. Among a method
    * call's or a call's arguments (where a `,` ends one), an argument may also
-   * be a {@link Spread}, `...` and an expression; in a bracket form, a `...`
-   * is a syntax error of its own.
+   * be a spread ({@link SpreadItem}), `...` and an expression; in a bracket
+   * form, a `...` is a syntax error of its own.
    *
-   * @param {Array<FlanExpression|Spread>} args The arguments so far, to
+   * @param {Array<FlanExpression|SpreadItem>} args The arguments so far, to
    *   which this one is added.
    * @param {Array<?TextSpan>} spans The arguments' spans so far, as written
    *   (a parenthesized expression's with its parentheses), to which this
@@ -699,7 +697,7 @@ export class LanguageParser extends LanguageValueParser {
 
       const spreadSpan = this.#spanOf(token.position);
 
-      args.push(Spread.of(this.expressionOf(parsed), spreadSpan));
+      args.push(new SpreadItem(this.expressionOf(parsed), spreadSpan));
       spans.push(spreadSpan);
 
       // The expression ended at a `,` or the closing delimiter.
@@ -708,7 +706,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const primary = this.#primaryFrom(token, closer, false, commaEnds);
 
-    if ((primary.kind === 'literal') || (primary.kind === 'construction')) {
+    if (primary.kind === 'literal') {
       // A literal: if what ends the argument follows it, the literal is the
       // argument, with nothing more to read.
       const next = this._prot_next();
@@ -745,19 +743,20 @@ export class LanguageParser extends LanguageValueParser {
    * literal with the same items desugars to (see `_prot_arrayNodeOf()`), with
    * the argument list's span.
    *
-   * @param {Array<FlanExpression|Spread>} args The arguments.
+   * @param {Array<FlanExpression|SpreadItem>} args The arguments.
    * @param {Array<?TextSpan>} spans The arguments' spans, as written.
    * @param {?TextSpan} span The argument list's span, from its `(` through
    *   its `)`.
    * @returns {FlanExpression} The arguments' expression.
    */
   #argumentsNodeOf(args, spans, span) {
-    if ((args.length === 1) && (args[0].kind === 'spread')) {
-      return /** @type {Spread} */ (args[0]).expression;
+    if ((args.length === 1) && (args[0] instanceof SpreadItem)) {
+      return /** @type {FlanExpression} */ (args[0].expression);
     }
 
     return this._prot_arrayNodeOf(
-      args.map((arg) => new NodeBox(arg)), spans, span);
+      args.map((arg) => ((arg instanceof SpreadItem) ? arg : new NodeBox(arg))),
+      spans, span);
   }
 
   /**
@@ -765,7 +764,7 @@ export class LanguageParser extends LanguageValueParser {
    * the `)`. Each argument is an expression or a spread (see
    * {@link #parseArgumentInto}), which a `,` or the `)` ends.
    *
-   * @returns {{ args: Array<FlanExpression|Spread>,
+   * @returns {{ args: Array<FlanExpression|SpreadItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
   #parseArguments() {

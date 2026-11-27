@@ -3,7 +3,7 @@ import {
   FabricQuant, FabricSymbol
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { Call, Construction } from '@this/flan-ast';
+import { Call } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 
 import { LanguageValueParser } from '#p/LanguageValueParser';
@@ -72,11 +72,11 @@ describe('LanguageValueParser', () => {
     expect(parse(`#"${name}"[1]`).tag.string).toBe(name);
   });
 
-  test('reads `void` as a record entry\'s value, making the record a construction', () => {
-    const construction = parse('{ a: 1, b: void }');
+  test('reads `void` as a record entry\'s value, making the record the calls it desugars to', () => {
+    const call = parse('{ a: 1, b: void }');
 
-    expect(construction).toBeInstanceOf(Construction);
-    expect(construction.type).toBe('record');
+    expect(call).toBeInstanceOf(Call);
+    expect(call.name).toBe('without');
     // An array with a construction in it is the call it desugars to.
     expect(parse('[{ a: void }]')).toBeInstanceOf(Call);
     expect(parse('{ a: [void] }').typeName).toBe('record');

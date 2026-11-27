@@ -1,7 +1,8 @@
 #
-# Runtime errors in constructions: a part whose result is not of a type its
-# position takes (record key, instance tag, hole count), and an error inside
-# a part's own evaluation, each naming the part.
+# Runtime errors in constructions: an expression whose result is not of a
+# type its place takes (record key, instance tag, hole count), an argument of
+# the method the literal desugars to, and an error inside an expression's own
+# evaluation, each located at the expression.
 #
 
 value.fval:
@@ -11,14 +12,14 @@ value.fval:
 $ fvi --no-read '{ (1): 1 }'
 --
 stderr:
-program:1:4: Record key must be a value of type `symbol` or `string`; got `int`.
+program:1:4: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.
 --
 exit 1
 
 $ fvi --no-read '{ ([]): 1 }'
 --
 stderr:
-program:1:4-5: Record key must be a value of type `symbol` or `string`; got `array`.
+program:1:4-5: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `array`.
 --
 exit 1
 

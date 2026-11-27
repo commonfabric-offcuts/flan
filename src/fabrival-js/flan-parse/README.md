@@ -19,9 +19,9 @@ and fills its hooks for what Flan admits beyond FVAL1: it reads the
 expression at each value position (an element, a record value, a hole count)
 where the base reads no literal value, and what is applied to a literal
 value there, the part in a key or tag position, the `void` entry, and the
-spread entry. It makes a `Construction` of a record literal with any of
-them, and of an array or instance literal with any of them the calls of the
-intrinsics object's methods (and, for an array, of `concat`) it desugars to.
+spread entry. It makes of an array, record, or instance literal with any of
+them the calls of the intrinsics object's methods (and of arrays' or
+records' own methods) it desugars to.
 A literal with none is a value, as the base makes it. Its tokenizer is
 `StatementTokenizer` (private), `@this/fval-syntax`'s `ValueTokenizer` with
 Flan's `...`, `??`, `=`, comparison operators, and prefix operators (a `+`

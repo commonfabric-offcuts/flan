@@ -122,8 +122,9 @@ spread   ::= "..." expression
 * A key may be a part, `{ (k): 1 }`, which takes a `symbol`, the key itself,
   or, for familiarity, a `string`, whose content names the key: `{ (@a): 1 }`
   and `{ ("a"): 1 }` are both `{ a: 1 }`. Nothing else is converted to a key:
-  `{ (1): 1 }` is a runtime error (``Record key must be a value of type
-  `symbol` or `string`; got `int`.``), not `{ 1: 1 }`.
+  `{ (1): 1 }` is a runtime error (``Argument 1 of `.record()` must be a
+  value of type `symbol` or `string`; got `int`.``, as the literal is a call
+  of `record`; see below), not `{ 1: 1 }`.
 * A value may be any expression, `{ n: it.length, first: it[0] }`,
   which takes a value of any type.
 * A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
@@ -137,8 +138,8 @@ spread   ::= "..." expression
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. Any other result, an instance with a record payload
-  included, is a runtime error: ``Record spread must be a value of type
-  `record`; got `array`.``
+  included, is a runtime error: ``Argument 1 of `.overlay()` must be a value
+  of type `record`; got `array`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
   for a key wins: a property sets it, a `void` entry removes it, if it is
@@ -155,6 +156,16 @@ spread   ::= "..." expression
 * The result is an ordinary record, the same as one written without the
   `void` entries: `{ a: void }` is `{}`. No output form writes a `void`
   entry.
+* Such a literal means a chain of method calls, left to right: of the
+  [intrinsics object](../runtime/intrinsics.md)'s method `record`, and of
+  records' methods `with` (for entries with a computed key or value),
+  `without` (for `void` entries), and `overlay` (for spread entries, and
+  stretches of literal entries after the first piece). So
+  `{ a: 1, b: (x), ...r, c: void }` is
+  `{ a: 1 }.with(@b, x).overlay(r).without(@c)`, and `{ (k): v }` is
+  `intrinsics.record(k, v)`. Its errors are those methods' own, located at
+  the argument; see [arrays and records](../flan/ast.md#records) on the
+  page on Flan AST types.
 
 ```
 $ fvi '{ n: it.length, first: it[0] }' <<<'[10, 20]'

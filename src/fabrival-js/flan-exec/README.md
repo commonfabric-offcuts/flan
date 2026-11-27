@@ -14,8 +14,8 @@ allows. Preparing translates the AST, once, into internal objects which
 carry the behavior, one for each node: the private `Translator`, the one
 place which tells nodes apart by their `kind` and says from where a node
 stands what its value is for, makes a `CallExec` for a `Call`, an
-`ApplyExec` for an `Apply`, a `ConstructionExec` for a `Construction`, and so
-on (all private), each evaluating its own part, polymorphically.
+`ApplyExec` for an `Apply`, a `VarRefExec` for a `VarRef`, and so on (all
+private), each evaluating its own part, polymorphically.
 `MethodCaller`, which `CallExec` and `ApplyExec` share, is where a method's
 name becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values, with
