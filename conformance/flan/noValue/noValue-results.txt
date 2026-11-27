@@ -176,7 +176,7 @@ exit 1
 $ fvi --no-read 'stdout.printValue(...stdout.printStr(""))'
 --
 stderr:
-program:1:19-40: Cannot use an expression which produces no value as the operand of an argument spread.
+program:1:22-40: Cannot use an expression which produces no value as the arguments of a method call.
 --
 exit 1
 

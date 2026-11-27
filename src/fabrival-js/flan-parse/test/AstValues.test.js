@@ -34,9 +34,11 @@ describe('Flan AST nodes as values', () => {
         + `target:${x}}`],
       ['a call', 'x(1)',
         `#${T}.Call@1{args:[${one}],name:@"op ()",target:${x}}`],
-      ['a method call with a spread', 'x.f(1, ...x)',
-        `#${T}.Call@1{args:[${one},#${T}.Spread@1{expression:${x}}],`
-        + `name:@f,target:${x}}`],
+      ['a method call with a spread: an `Apply`', 'x.f(1, ...x)',
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Literal@1{value:[1]}},name:@f,target:${x}}`],
+      ['a call of just a spread: an `Apply` of its operand', 'x(...x)',
+        `#${T}.Apply@1{args:${x},name:@"op ()",target:${x}}`],
       ['a chain of forms', 'x.a[0]',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
         + `target:#${T}.Call@1{args:[],name:@"get a",target:${x}}}`],
@@ -250,9 +252,9 @@ describe('Flan AST nodes as values', () => {
 
     test.each([
       ['it.f(1, (it), ...it[2])', [
-        'program: it.f(1, (it), ...it[2])', 'call: it.f(1, (it), ...it[2])',
-        'varRef: it', 'literal: 1', 'varRef: it', 'spread: ...it[2]',
-        'call: it[2]', 'varRef: it', 'literal: 2'
+        'program: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
+        'varRef: it', 'call: (1, (it), ...it[2])', 'literal: 1', 'call: it',
+        'intrinsics', 'varRef: it', 'call: it[2]', 'varRef: it', 'literal: 2'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
         'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
@@ -353,16 +355,18 @@ describe('Flan AST nodes as values', () => {
 
     test('stand in for source text, which no node keeps', () => {
       const program = FlanParser.parseProgram(
-        'const a = it.f(it[0], ...it); [(a)] ?? a', 'p');
+        'const a = it.f(it[0], it); [(a)] ?? a.g(...it)', 'p');
       const [decl, expr]  = /** @type {*} */ (program.statements);
       const method        = decl.expression;
-      const [arg, spread] = method.args;
+      const [arg, other]  = method.args;
       const wrangler      = expr;
+      const apply         = wrangler.operands[1];
 
       expect('text' in decl).toBe(false);
       expect('text' in method).toBe(false);
       expect('text' in arg).toBe(false);
-      expect('text' in spread).toBe(false);
+      expect('text' in other).toBe(false);
+      expect('text' in apply).toBe(false);
       expect('text' in wrangler).toBe(false);
       expect('texts' in wrangler).toBe(false);
     });

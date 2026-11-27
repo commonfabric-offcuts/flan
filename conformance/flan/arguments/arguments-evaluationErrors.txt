@@ -202,44 +202,46 @@ stdin: program:1:1-23: Method `.hash()` takes 1 argument; got 2.
 exit 1
 
 #
-# Argument spreads: the operand must be an `array`, with no hole (an argument
-# is a value, and a hole is never made one; the hole named is the first, even
-# in a long run), and the count of arguments is what the spreads make it,
-# checked by the method as for any call.
+# Argument spreads: the arguments together, made into one array, must be an
+# `array` with no hole (an argument is a value, and a hole is never made one;
+# the hole named is the first among all the arguments, even in a long run),
+# and the count of arguments is that array's length, checked by the method as
+# for any call. Errors are located at the arguments: the spread's operand,
+# when it is the only argument, and otherwise the argument list.
 #
 
 $ fvi 'it["items"]."op []"(...it)' < value.fval
 --
 stderr:
-stdin: program:1:21-25: Argument spread must be a value of type `array`; got `record`.
+stdin: program:1:24-25: Arguments must be a value of type `array`; got `record`.
 --
 exit 1
 
 $ fvi 'it["items"]."op []"(...it["n"])' < value.fval
 --
 stderr:
-stdin: program:1:21-30: Argument spread must be a value of type `array`; got `int`.
+stdin: program:1:24-30: Arguments must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi 'it["items"]."op []"(...[void])' < value.fval
 --
 stderr:
-stdin: program:1:21-29: Argument spread must not have holes; index 0 is a hole.
+stdin: program:1:24-29: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 
 $ fvi 'it["items"]."op []"(...[1, void * 4000000000])' < value.fval
 --
 stderr:
-stdin: program:1:21-45: Argument spread must not have holes; index 1 is a hole.
+stdin: program:1:24-45: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi 'it["items"]."op []"(...[...it["items"], void])' < value.fval
 --
 stderr:
-stdin: program:1:21-45: Argument spread must not have holes; index 3 is a hole.
+stdin: program:1:24-45: Arguments must not have holes; index 3 is a hole.
 --
 exit 1
 
@@ -267,7 +269,7 @@ exit 1
 $ fvi 'it["items"].hash(...[1])' < value.fval
 --
 stderr:
-stdin: program:1:18-23: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
+stdin: program:1:21-23: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 
@@ -280,7 +282,8 @@ exit 1
 
 #
 # Order with spreads: each argument and each spread's operand, left to right,
-# then the call.
+# then the check that the arguments make an array with no hole, then the
+# call.
 #
 
 $ fvi 'it.f(...it["items"][5], it["items"][6])' < value.fval
@@ -300,7 +303,7 @@ exit 1
 $ fvi 'it.f(1, ...[void], it["items"][6])' < value.fval
 --
 stderr:
-stdin: program:1:9-17: Argument spread must not have holes; index 0 is a hole.
+stdin: program:1:20-33: Index 6 out of range (length 3).
 --
 exit 1
 

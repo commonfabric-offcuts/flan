@@ -5,15 +5,15 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
+/** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Construction').Construction} Construction */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
-/** @typedef {import('#x/Spread').Spread} Spread */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * no value).
@@ -31,8 +31,8 @@ import { AstPayload } from '#p/AstPayload';
  * calling; and a comparison operator, or an instance literal with an
  * expression in it, of the intrinsics object's method it is defined as
  * calling, with an {@link Intrinsics} node as the target. Each argument is an
- * expression node or a {@link Spread}, which stands for the elements of its
- * array. Make one with {@link Call.of}.
+ * expression node; a call or method call with a spread among its arguments
+ * is an {@link Apply} instead. Make one with {@link Call.of}.
  *
  * As a value, it is the instance `core.flan.ast.Call@1 { target, name, args }`
  * (see the manual's page on Flan AST types), whose `name` is a `symbol`; the
@@ -49,7 +49,7 @@ export class Call extends FabricInstance {
   /** @type {string} The name of the method. */
   #name;
 
-  /** @type {ReadonlyArray<FlanExpression|Spread>} The arguments. */
+  /** @type {ReadonlyArray<FlanExpression>} The arguments. */
   #args;
 
   /**
@@ -57,17 +57,14 @@ export class Call extends FabricInstance {
    */
   #argsAreLiterals;
 
-  /** @type {boolean} Whether any argument is a spread. */
-  #hasSpread;
-
   /**
    * Constructs an instance. Use {@link Call.of} rather than calling this
    * directly.
    *
    * @param {FlanExpression} target The target, an expression node.
    * @param {string} name The name of the method.
-   * @param {Array<FlanExpression|Spread>} args The arguments, each an
-   *   expression node or a spread.
+   * @param {Array<FlanExpression>} args The arguments, each an expression
+   *   node.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
   constructor(target, name, args, span = null) {
@@ -75,9 +72,10 @@ export class Call extends FabricInstance {
       throw FabrivalArgumentError.mustBe('target', Call.#EXPRESSION_TYPES);
     } else if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
-    } else if (!Array.isArray(args) || !args.every(Call.#isArgument)) {
+    } else if (!Array.isArray(args)
+        || !args.every((arg) => AstPayload.isExpression(arg))) {
       throw FabrivalArgumentError.mustBe(
-        'args', `Array<${Call.#EXPRESSION_TYPES}|Spread>`);
+        'args', `Array<${Call.#EXPRESSION_TYPES}>`);
     }
 
     const theArgs = Object.freeze([...args]);
@@ -93,7 +91,6 @@ export class Call extends FabricInstance {
     this.#name            = name;
     this.#args            = theArgs;
     this.#argsAreLiterals = theArgs.every((a) => a.kind === 'literal');
-    this.#hasSpread       = theArgs.some((a) => a.kind === 'spread');
     this.#span            = theSpan;
   }
 
@@ -102,7 +99,7 @@ export class Call extends FabricInstance {
   //
 
   /**
-   * @returns {ReadonlyArray<FlanExpression|Spread>} The arguments, in order;
+   * @returns {ReadonlyArray<FlanExpression>} The arguments, in order;
    * frozen.
    */
   get args() {
@@ -115,11 +112,6 @@ export class Call extends FabricInstance {
    */
   get argsAreLiterals() {
     return this.#argsAreLiterals;
-  }
-
-  /** @returns {boolean} Whether any argument is a spread. */
-  get hasSpread() {
-    return this.#hasSpread;
   }
 
   /** @returns {'call'} The kind of node this is. */
@@ -163,29 +155,19 @@ export class Call extends FabricInstance {
 
   /** @type {string} The expression node types, for argument errors. */
   static #EXPRESSION_TYPES =
-    'Literal|VarRef|Construction|Call|VoidWrangler';
+    'Literal|VarRef|Construction|Call|Apply|VoidWrangler';
 
   /**
    * Makes an instance.
    *
    * @param {FlanExpression} target The target.
    * @param {string} name The name of the method.
-   * @param {Array<FlanExpression|Spread>} args The arguments.
+   * @param {Array<FlanExpression>} args The arguments.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Call} The instance.
    */
   static of(target, name, args, span = null) {
     return new Call(target, name, args, span);
-  }
-
-  /**
-   * Tells whether something is an argument: an expression node or a spread.
-   *
-   * @param {*} arg The thing.
-   * @returns {boolean} Whether it is.
-   */
-  static #isArgument(arg) {
-    return (arg?.kind === 'spread') || AstPayload.isExpression(arg);
   }
 
   static {

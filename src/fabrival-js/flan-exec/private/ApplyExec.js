@@ -1,0 +1,165 @@
+import { FabrivalRuntimeError } from '@this/error';
+
+import { Evaluation } from '#p/Evaluation';
+import { MethodCaller } from '#p/MethodCaller';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricArray} FabricArray */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Environment').Environment} Environment */
+
+/**
+ * The executable form of an `Apply`: what calling a method with its arguments
+ * given as one array does. The target is evaluated, then the arguments'
+ * expression, which must yield an array with no holes; then the method is
+ * looked up on the target's value, the receiver, its argument count checked
+ * against the array's length, and the method called with the array's
+ * elements (see `MethodCaller`, which this shares with `CallExec`). One of the
+ * internal objects that `Translator` makes from a parsed program or
+ * expression.
+ */
+export class ApplyExec {
+  /** @type {ExpressionExec} The target, translated. */
+  #target;
+
+  /** @type {MethodCaller} The calling of the method. */
+  #caller;
+
+  /** @type {ExpressionExec} The arguments' expression, translated. */
+  #args;
+
+  /** @type {string} What the arguments' value is for, as an error says. */
+  #argsUse;
+
+  /** @type {?FlanSpan} The span to report errors with. */
+  #span;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {ExpressionExec} target The target, translated.
+   * @param {string} name The name of the method.
+   * @param {ExpressionExec} args The arguments' expression, translated.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
+   */
+  constructor(target, name, args, span) {
+    const caller = new MethodCaller(name);
+
+    this.#target  = target;
+    this.#caller  = caller;
+    this.#args    = args;
+    this.#argsUse = `the arguments of a ${caller.formName}`;
+    this.#span    = span;
+    Object.freeze(this);
+  }
+
+  /**
+   * @returns {?FlanSpan} The span an error about this call carries, or `null`
+   * if it has none.
+   */
+  get span() {
+    return this.#span;
+  }
+
+  /**
+   * Evaluates this call in the given environment. A runtime error carries the
+   * span of the innermost node which has one (see
+   * `FabrivalRuntimeError.withSpan()`): of the target or the arguments'
+   * expression if one of those failed, or the arguments were not an array
+   * with no holes, or the method rejected one of them (which the method's
+   * error says, `FabrivalRuntimeError#argument`); and otherwise this call's.
+   *
+   * @param {Environment} env The environment.
+   * @returns {?BaseFabricValue} The result, or `null` if the method produces
+   *   no value.
+   * @throws {FabrivalRuntimeError} Thrown if the target or the arguments'
+   *   expression fails, the target or the arguments produce no value, the
+   *   arguments are not an array with no holes, the receiver lacks the
+   *   method, the count is wrong, or the method fails.
+   */
+  evaluateElseNull(env) {
+    const caller = this.#caller;
+
+    try {
+      const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
+      const array    = this.#argsArray(env);
+      const method   = caller.methodFor(receiver, array.length);
+      const args     = [];
+      const items    = array.items();
+
+      while (items.next()) {
+        args.push(/** @type {BaseFabricValue} */ (items.element));
+      }
+
+      return method.apply(receiver, args);
+    } catch (e) {
+      throw FabrivalRuntimeError.withSpan(e, this.#spanFor(e));
+    }
+  }
+
+  /**
+   * Evaluates the arguments' expression, and checks that the result is an
+   * array with no holes. An array with none has as many elements as its
+   * length, so the check costs nothing then; otherwise we walk its items to
+   * the first run of holes, each run being one item however long it is.
+   *
+   * @param {Environment} env The environment.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if the expression fails or produces
+   *   no value, or its value is not an array with no holes.
+   */
+  #argsArray(env) {
+    const exec  = this.#args;
+    const value = Evaluation.valueOf(exec, env, this.#argsUse);
+
+    if (value.typeName !== 'array') {
+      throw FabrivalRuntimeError.withSpan(
+        FabrivalRuntimeError.partWrongType(
+          'arguments', 'array', value.typeName),
+        exec.span);
+    }
+
+    const array = /** @type {FabricArray} */ (value);
+
+    if (array.size !== array.length) {
+      const items = array.items();
+      let   index = 0;
+
+      while (items.next()) {
+        if (items.holeCount !== 0) {
+          throw FabrivalRuntimeError.withSpan(
+            FabrivalRuntimeError.argumentsHaveHole(index), exec.span);
+        }
+
+        index++;
+      }
+    }
+
+    return array;
+  }
+
+  /**
+   * Gets the span an error which arose in this call is to carry, if it has
+   * none yet: the span of the arguments' expression, if the error is about
+   * one of this call's arguments and that expression has a span, and
+   * otherwise this call's.
+   *
+   * @param {*} error The error.
+   * @returns {?FlanSpan} The span.
+   */
+  #spanFor(error) {
+    const argument = (error instanceof FabrivalRuntimeError)
+      ? error.argument
+      : null;
+
+    return ((argument !== null) && (argument.method === this.#caller.name))
+      ? (this.#args.span ?? this.#span)
+      : this.#span;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

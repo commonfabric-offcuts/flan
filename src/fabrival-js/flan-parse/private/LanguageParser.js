@@ -1,7 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Call, FlanAst, Intrinsics, Literal, Spread, VarDef, VarRef, VoidWrangler
+  Apply, Call, FlanAst, Intrinsics, Literal, Spread, VarDef, VarRef,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -13,7 +14,7 @@ import { NodeBox } from '#p/NodeBox';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
  *   FlanExpression
  * An expression node.
  */
@@ -308,6 +309,7 @@ export class LanguageParser extends LanguageValueParser {
       const token = this._prot_next();
       let   name;
       let   args;
+      let   argsStart = null;
 
       if (token.kind === 'end') {
         if (closer !== null) {
@@ -322,17 +324,20 @@ export class LanguageParser extends LanguageValueParser {
         args = [this.#parseKey()];
       } else if (token.isPunctuation('.')) {
         const written = this.#parseName();
+        const open    = this._prot_consumePunctuation('(');
 
-        if (this._prot_consumePunctuation('(') !== null) {
-          name = written;
-          args = this.#parseArguments();
+        if (open !== null) {
+          name      = written;
+          argsStart = open.position;
+          args      = this.#parseArguments();
         } else {
           name = `${Call.GETTER_PREFIX}${written}`;
           args = [];
         }
       } else if (token.isPunctuation('(')) {
-        name = Call.CALL_METHOD;
-        args = this.#parseArguments();
+        name      = Call.CALL_METHOD;
+        argsStart = token.position;
+        args      = this.#parseArguments();
       } else if (LanguageParser.#isBinaryOperator(token)) {
         this._prot_stream.resetToken();
 
@@ -345,7 +350,11 @@ export class LanguageParser extends LanguageValueParser {
           token, inList, closer, commaEnds);
       }
 
-      node = Call.of(node, name, args, this.#spanOf(start));
+      node = args.some((arg) => arg.kind === 'spread')
+        ? Apply.of(node, name,
+          this.#argumentsNodeOf(args, this.#spanOf(argsStart)),
+          this.#spanOf(start))
+        : Call.of(node, name, args, this.#spanOf(start));
       bare = false;
     }
   }
@@ -717,6 +726,29 @@ export class LanguageParser extends LanguageValueParser {
 
     // The expression ended at a `,` or the closing delimiter.
     return this._prot_next().isPunctuation(closer);
+  }
+
+  /**
+   * Gets the arguments' expression of a call with a spread among its
+   * arguments, which is an `Apply`: the one spread's operand, if the
+   * arguments are just that spread, and otherwise the expression an array
+   * literal with the same items desugars to (see `_prot_arrayNodeOf()`), with
+   * the argument list's span.
+   *
+   * @param {Array<FlanExpression|Spread>} args The arguments.
+   * @param {?TextSpan} span The argument list's span, from its `(` through
+   *   its `)`.
+   * @returns {FlanExpression} The arguments' expression.
+   */
+  #argumentsNodeOf(args, span) {
+    if ((args.length === 1) && (args[0].kind === 'spread')) {
+      return /** @type {Spread} */ (args[0]).expression;
+    }
+
+    return this._prot_arrayNodeOf(
+      args.map((arg) => new NodeBox(arg)),
+      args.map((arg) => /** @type {?TextSpan} */ (arg.span)),
+      span);
   }
 
   /**

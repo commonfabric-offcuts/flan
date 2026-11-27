@@ -1,3 +1,4 @@
+export { Apply } from '#x/Apply';
 export { Call } from '#x/Call';
 export { Construction } from '#x/Construction';
 export { FlanAst } from '#x/FlanAst';

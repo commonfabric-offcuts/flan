@@ -29,7 +29,7 @@ true
 $ fvi --no-read 'intrinsics.array(...[1, void])'
 --
 stderr:
-program:1:18-29: Argument spread must not have holes; index 1 is a hole.
+program:1:21-29: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 

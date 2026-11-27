@@ -3,6 +3,7 @@ import { FlanAst, Program } from '@this/flan-ast';
 import { LanguageParser } from '#p/LanguageParser';
 
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
+/** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
@@ -11,9 +12,10 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {Program|Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
- * ParseRoot What a parse can produce at its root.
+ * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
+ * FlanExpression An expression node.
  */
+/** @typedef {Program|FlanExpression} ParseRoot What a parse can produce. */
 
 /**
  * The parsing of Flan text, per the manual's Flan page: a statement list,
@@ -38,8 +40,7 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @returns {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics} The
-   *   parsed expression's node.
+   * @returns {FlanExpression} The parsed expression's node.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid expression.
    */

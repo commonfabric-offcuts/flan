@@ -1076,6 +1076,10 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   argument is reported before what is wrong with the method call itself,
   such as a method the receiver's type does not have, a receiver which takes
   no bracket form or cannot be called, or the wrong number of arguments.
+  With an argument spread among them, the arguments together are one array,
+  made as the [array literal](../data-model/array.md#flan-syntax) of the same
+  items would be, which is checked to be an array with no holes once all of
+  it is evaluated (see [Flan AST types](./ast.md#apply)).
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
   The methods Flan defines, and what each accepts, are listed on the type
@@ -1107,7 +1111,8 @@ where what it gets is not there, as the `.name` of an
   runtime error: as the receiver of a getter call, a method call, a bracket
   form, or a call; as an argument or a bracket key; as an array element, a
   hole count, a record key or value, or an instance's tag or payload; and as
-  the operand of a spread entry or an argument spread. It does not make a
+  the operand of a spread entry, and the arguments of a call with an
+  argument spread. It does not make a
   hole or an absent entry: those are what the `void` of a literal means, and
   `void` is syntax, not an expression.
 * A [`void` wrangler](#the-void-wrangler) gives an expression which may
@@ -1150,9 +1155,8 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * An alternative of a [`void` wrangler](#the-void-wrangler) whose own
   evaluation fails, when it is evaluated. The error names the alternative.
 * A method call's or a call's argument, or a bracket form's key, whose own
-  evaluation fails, and an argument spread whose result is not an
-  `array`, has a hole, or whose own evaluation fails. The error names the
-  argument or the spread, and its expression.
+  evaluation fails; and the arguments of a call with an argument spread,
+  when they are not an `array` with no holes.
 * An expression of a record construction, at a value position or in a part,
   whose result is not what its position takes (a record key which is neither
   a symbol nor a string), or whose own evaluation fails. The error names the

@@ -216,14 +216,14 @@ exit 1
 $ fvi 'iota(...1)' < value.fval
 --
 stderr:
-stdin: program:1:6-9: Argument spread must be a value of type `array`; got `int`.
+stdin: program:1:9: Arguments must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi 'iota(...[1, void])' < value.fval
 --
 stderr:
-stdin: program:1:6-17: Argument spread must not have holes; index 1 is a hole.
+stdin: program:1:9-17: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 

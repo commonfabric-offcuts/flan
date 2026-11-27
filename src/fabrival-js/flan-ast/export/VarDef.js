@@ -42,7 +42,7 @@ export class VarDef extends FabricInstance {
       throw FabrivalArgumentError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expression)) {
       throw FabrivalArgumentError.mustBe(
-        'expression', 'Literal|VarRef|Construction|Call|VoidWrangler');
+        'expression', 'Literal|VarRef|Construction|Call|Apply|VoidWrangler');
     }
 
     const theSpan = AstPayload.spanOf(span);

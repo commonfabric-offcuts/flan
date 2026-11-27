@@ -103,8 +103,8 @@ export class Program extends FabricInstance {
   static TAG = AstPayload.tag('Program');
 
   /** @type {string} What the statements must be, for argument errors. */
-  static #STATEMENTS =
-    'non-empty Array<Literal|VarRef|Construction|Call|VoidWrangler|VarDef>';
+  static #STATEMENTS = 'non-empty Array<Literal|VarRef|Construction|Call'
+    + '|Apply|VoidWrangler|VarDef>';
 
   /**
    * Makes an instance.

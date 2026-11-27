@@ -1,5 +1,6 @@
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
+/** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Construction').Construction} Construction */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
@@ -12,7 +13,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Call|Construction|Intrinsics|Literal|Program|Spread|VarDef
+ * @typedef {Apply|Call|Construction|Intrinsics|Literal|Program|Spread|VarDef
  *   |VarRef|VoidEntry|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
@@ -54,6 +55,12 @@ export class FreeVariables {
    */
   #add(node) {
     switch (node.kind) {
+      case 'apply': {
+        this.#add(node.target);
+        this.#add(node.args);
+        break;
+      }
+
       case 'call': {
         this.#add(node.target);
 

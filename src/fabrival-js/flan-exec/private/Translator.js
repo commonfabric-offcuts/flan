@@ -1,6 +1,7 @@
 import { FabrivalInternalError } from '@this/error';
 import { FabricIntrinsics } from '@this/std-core';
 
+import { ApplyExec } from '#p/ApplyExec';
 import { CallExec } from '#p/CallExec';
 import { ConstructionExec } from '#p/ConstructionExec';
 import { LiteralExec } from '#p/LiteralExec';
@@ -10,6 +11,7 @@ import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
 import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
+/** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
@@ -22,7 +24,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ * @typedef {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
  *   FlanExpression
  * An expression node.
  */
@@ -33,9 +35,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * each node, of a class for that node's kind (`CallExec` for a `Call`, and so
  * on), each of which evaluates its own part of the whole and holds what it
  * needs for that, made ready once. This is the one place which tells nodes
- * apart by their `kind`, and which says, from where a node stands, what its
- * value is for (a spread in an array construction, a record construction, or
- * a call's arguments); what each kind does when it is evaluated is the
+ * apart by their `kind`; what each kind does when it is evaluated is the
  * business of its internal object's class. The internal objects are
  * particular to this implementation, and the AST is not: it is what parsing a
  * program produces, whatever runs it.
@@ -65,11 +65,19 @@ export class Translator {
     const inner = span?.path ?? path;
 
     switch (node.kind) {
+      case 'apply': {
+        return new ApplyExec(
+          Translator.translateExpression(node.target, inner),
+          node.name,
+          Translator.translateExpression(node.args, inner),
+          span);
+      }
+
       case 'call': {
         return new CallExec(
           Translator.translateExpression(node.target, inner),
           node.name,
-          node.args.map((arg) => Translator.#translateArgument(arg, inner)),
+          node.args.map((arg) => Translator.translateExpression(arg, inner)),
           span);
       }
 
@@ -129,19 +137,6 @@ export class Translator {
   }
 
   /**
-   * Translates an argument of a call: an expression, or a spread.
-   *
-   * @param {FlanExpression|Spread} arg The argument.
-   * @param {?string} path The path its span inherits.
-   * @returns {ExpressionExec|SpreadExec} Its translation.
-   */
-  static #translateArgument(arg, path) {
-    return (arg.kind === 'spread')
-      ? Translator.#translateSpread(arg, 'argument', path)
-      : Translator.translateExpression(arg, path);
-  }
-
-  /**
    * Translates a construction, which is of a record (see `Construction`).
    *
    * @param {Construction} construction The construction.
@@ -152,7 +147,7 @@ export class Translator {
   static #translateConstruction(construction, span, path) {
     const parts = construction.parts.map((entry) => {
       if (entry.kind === 'spread') {
-        return Translator.#translateSpread(entry, 'record', path);
+        return Translator.#translateSpread(entry, path);
       }
 
       // A key is a plain string (the key's name) or an expression, and a
@@ -173,17 +168,16 @@ export class Translator {
   }
 
   /**
-   * Translates a spread.
+   * Translates a spread, which stands in a record construction.
    *
    * @param {Spread} spread The spread.
-   * @param {string} place Where it stands: `record` or `argument`.
    * @param {?string} path The path its span inherits.
    * @returns {SpreadExec} Its translation.
    */
-  static #translateSpread(spread, place, path) {
+  static #translateSpread(spread, path) {
     const span = Translator.#spanOf(spread, path);
 
-    return new SpreadExec(place,
+    return new SpreadExec(
       Translator.translateExpression(spread.expression, span?.path ?? path),
       span);
   }

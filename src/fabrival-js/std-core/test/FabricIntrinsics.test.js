@@ -529,7 +529,7 @@ describe('FabricIntrinsics', () => {
       .equals(evaluate(vat, '[1, 2, 3]'))).toBe(true);
     expect(evaluate(vat, 'intrinsics.array()').length).toBe(0);
     expect(() => evaluate(vat, 'intrinsics.array(...[1, void])')).toThrow(
-      'Argument spread must not have holes; index 1 is a hole.');
+      'Arguments must not have holes; index 1 is a hole.');
   });
 
   test('the method `emptyArray` is a method of one argument', () => {

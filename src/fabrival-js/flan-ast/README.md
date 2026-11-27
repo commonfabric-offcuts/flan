@@ -17,8 +17,9 @@ method call, bracket form, call, and prefix or comparison operator is one,
 and so are a computed instance literal and a computed array literal, which
 desugar to calls of the intrinsics object's methods, and an array's to calls
 of `concat` too; their target, like a comparison operator's, is an
-`Intrinsics`),
-a `VoidWrangler` (two or more expressions with a `??` between each and the
+`Intrinsics`), an `Apply` (a call of a method with its arguments given as
+one expression, an array: every method call or call with an argument spread
+among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
 next), or an `Intrinsics` (the intrinsics object itself, which a runtime
 evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses

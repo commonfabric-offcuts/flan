@@ -17,6 +17,7 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  *   |import('@this/flan-ast').VarRef
  *   |import('@this/flan-ast').Construction
  *   |import('@this/flan-ast').Call
+ *   |import('@this/flan-ast').Apply
  *   |import('@this/flan-ast').VoidWrangler
  *   |import('@this/flan-ast').Intrinsics} FlanExpression
  * An expression node.
@@ -165,7 +166,7 @@ export class LanguageValueParser extends BaseValueParser {
    * value among its entries' values in a {@link Literal}. An instance is a
    * call of the intrinsics object's method `instance` with its tag and
    * payload. An array is the calls it desugars to (see
-   * {@link #arrayNodeOf}).
+   * {@link #_prot_arrayNodeOf}).
    *
    * @override
    * @param {string} type The type.
@@ -202,7 +203,7 @@ export class LanguageValueParser extends BaseValueParser {
         // Every item of an array has a position.
         const spans = parts.map(() => nextSpan());
 
-        return new NodeBox(this.#arrayNodeOf(parts, spans, span));
+        return new NodeBox(this._prot_arrayNodeOf(parts, spans, span));
       }
 
       case 'record': {
@@ -469,12 +470,15 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Gets the node an array literal with an expression, a spread, or a run of
    * holes counted by an expression in it desugars to, from its items (as the
-   * base class hands them over). The items fall into pieces: each maximal
-   * stretch of literal items (literal elements and runs of holes counted by a
-   * number) is a {@link Literal} of the array they make; each maximal stretch
-   * of other elements, a call of the intrinsics object's method `array` with
-   * them; each spread, the expression it spreads; and each run of holes
-   * counted by an expression, a call of the intrinsic `emptyArray` with it.
+   * base class hands them over); and likewise the arguments' expression of a
+   * call with a spread among its arguments (an `Apply`), from those
+   * arguments, each in a {@link NodeBox}. The items fall into pieces: each
+   * maximal stretch of literal items (literal elements and runs of holes
+   * counted by a number) is a {@link Literal} of the array they make; each
+   * maximal stretch of other elements, a call of the intrinsics object's
+   * method `array` with them; each spread, the expression it spreads; and
+   * each run of holes counted by an expression, a call of the intrinsic
+   * `emptyArray` with it.
    * One piece which is not a spread is the node itself, with the literal's
    * span; otherwise the node is a call of the first piece's method `concat`
    * with the others (the first piece being a call of `array` with no
@@ -487,7 +491,7 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {?TextSpan} span The literal's span.
    * @returns {*} The node.
    */
-  #arrayNodeOf(parts, spans, span) {
+  _prot_arrayNodeOf(parts, spans, span) {
     /** @type {Array<{ node: *, spread: boolean }>} */
     const pieces = [];
 

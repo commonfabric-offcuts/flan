@@ -266,19 +266,15 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A spread whose array has a hole, where the elements it places may not be
-   * holes, as among a method's arguments.
+   * The arguments of a call given as one array (an `Apply`), where that array
+   * has a hole: an argument is a value, and a hole is never made one.
    *
-   * @param {string} spreadName What the spread is, in words, such as
-   *   `argument spread`; its first letter is capitalized in the message.
    * @param {number} index The index of the array's first hole.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static spreadHasHole(spreadName, index) {
-    const name = spreadName[0].toUpperCase() + spreadName.slice(1);
-
+  static argumentsHaveHole(index) {
     return new FabrivalRuntimeError(
-      `${name} must not have holes; index ${index} is a hole.`);
+      `Arguments must not have holes; index ${index} is a hole.`);
   }
 
   /**

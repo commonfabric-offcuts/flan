@@ -1,0 +1,241 @@
+import { BaseFabricValue } from '@this/data-model';
+import { FabrivalRuntimeError } from '@this/error';
+import { Call } from '@this/flan-ast';
+import { IdentifierUtil, StringUtil } from '@this/util';
+
+/**
+ * The calling of one named method, as both a `Call` and an `Apply` do it,
+ * once they have the receiver and the arguments: the method is looked up on
+ * the receiver as its member named `_model_` and then the method's name
+ * (this is the one place where a method's name becomes a member's; see
+ * `BaseFabricValue`), and its argument count is checked against the member's
+ * declared arity. A method whose member the receiver lacks is a runtime
+ * error, in the words of the form the method name is the sugar for (a getter
+ * call, the bracket form, a call, or a method call), as are a wrong count and
+ * a receiver which is no value. Shared by `CallExec` and `ApplyExec`.
+ */
+export class MethodCaller {
+  /** @type {string} The name of the method. */
+  #name;
+
+  /**
+   * @type {string} The form the method name is the sugar for: `getter`,
+   * `bracket`, `call`, or `method`.
+   */
+  #form;
+
+  /**
+   * @type {string} The name of the member which is that method in a value's
+   * model protocol.
+   */
+  #member;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} name The name of the method.
+   */
+  constructor(name) {
+    this.#name   = name;
+    this.#form   = MethodCaller.#formOf(name);
+    this.#member = `${MethodCaller.#MEMBER_PREFIX}${name}`;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {string} What one of the method's arguments is called in an
+   * error message (`call argument`, `bracket key`, `method argument`).
+   */
+  get argumentName() {
+    return MethodCaller.#ARGUMENT_NAMES[this.#form];
+  }
+
+  /**
+   * @returns {string} The form's name in an error message (`call`, `method
+   * call`, and so on).
+   */
+  get formName() {
+    return MethodCaller.#FORM_NAMES[this.#form];
+  }
+
+  /** @returns {string} The name of the method. */
+  get name() {
+    return this.#name;
+  }
+
+  /**
+   * Gets the receiver's member for the method, checking that it exists and
+   * that it takes a count of arguments: the member's declared arity (or
+   * within it and the optional arguments its class declares for it), except
+   * for a method which takes any number of arguments
+   * (`BaseFabricValue.isVariadic()`).
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {number} count How many arguments it is to be called with.
+   * @returns {Function} The member, to call with the receiver as `this`.
+   * @throws {FabrivalRuntimeError} Thrown if the receiver lacks the method or
+   *   the count is wrong.
+   */
+  methodFor(receiver, count) {
+    const method = /** @type {*} */ (receiver)[this.#member];
+
+    // Every member of the model protocol is a method.
+    if (typeof method !== 'function') {
+      throw this.#missingMethod(receiver);
+    }
+
+    if (!BaseFabricValue.isVariadic(method)) {
+      const arity    = method.length;
+      const optional = BaseFabricValue.optionalArgumentsOf(method);
+
+      if ((count < arity) || (count > (arity + optional))) {
+        const name = MethodCaller.#nameText(this.#name);
+
+        throw (optional === 0)
+          ? FabrivalRuntimeError.methodArgumentCount(name, arity, count)
+          : FabrivalRuntimeError.methodArgumentCountRange(
+            name, arity, arity + optional, count);
+      }
+    }
+
+    return method;
+  }
+
+  /**
+   * Checks that the target produced a value, which is then the receiver.
+   *
+   * @param {?BaseFabricValue} value The target's value, or `null` if it
+   *   produced none.
+   * @returns {BaseFabricValue} The receiver.
+   * @throws {FabrivalRuntimeError} Thrown if there is no value.
+   */
+  receiverOf(value) {
+    if (value === null) {
+      // The target produced no value, so there is no receiver.
+      throw FabrivalRuntimeError.noValueFor(
+        `the receiver of a ${this.formName}`);
+    }
+
+    return value;
+  }
+
+  /**
+   * Makes the error for calling the method on a receiver whose type lacks
+   * it, in the words of the form the method name is the sugar for.
+   *
+   * @param {BaseFabricValue} value The receiver.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  #missingMethod(value) {
+    const typeName = value.typeName;
+    const form     = this.#form;
+    const name     = (form === 'getter')
+      ? this.#name.slice(Call.GETTER_PREFIX.length)
+      : this.#name;
+
+    if (typeName === 'object') {
+      // Which methods an object has is a matter of the object, not of its
+      // type, so we name the object and the method it lacks.
+      return FabrivalRuntimeError.objectLacksMethod(
+        form, /** @type {*} */ (value).name,
+        ((form === 'getter') || (form === 'method'))
+          ? MethodCaller.#nameText(name)
+          : null);
+    }
+
+    switch (form) {
+      case 'getter': {
+        return FabrivalRuntimeError.unsupportedGetter(
+          MethodCaller.#nameText(name), typeName);
+      }
+
+      case 'bracket': {
+        return FabrivalRuntimeError.notIndexable(typeName);
+      }
+
+      case 'call': {
+        return FabrivalRuntimeError.notCallable(typeName);
+      }
+
+      default: {
+        return FabrivalRuntimeError.unsupportedMethod(
+          MethodCaller.#nameText(name), typeName);
+      }
+    }
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {Readonly<Record<string, string>>} For each form, what one of its
+   * arguments is called in an error message.
+   */
+  static #ARGUMENT_NAMES = Object.freeze({
+    getter:  'method argument',
+    bracket: 'bracket key',
+    call:    'call argument',
+    method:  'method argument'
+  });
+
+  /**
+   * @type {Readonly<Record<string, string>>} For each form, its name in an
+   * error message.
+   */
+  static #FORM_NAMES = Object.freeze({
+    getter:  'getter call',
+    bracket: 'bracket form',
+    call:    'call',
+    method:  'method call'
+  });
+
+  /**
+   * @type {string} What the name of a member of a value's model protocol
+   * begins with, before the method's name (see `BaseFabricValue`). This is
+   * the one place where a method's name becomes a member's.
+   */
+  static #MEMBER_PREFIX = '_model_';
+
+  /**
+   * Gets the form a method name is the sugar for: `bracket` for `op []`,
+   * `call` for `op ()`, `getter` for a name beginning `get `, and `method`
+   * for any other.
+   *
+   * @param {string} name The method name.
+   * @returns {string} The form.
+   */
+  static #formOf(name) {
+    if (name === Call.BRACKET_METHOD) {
+      return 'bracket';
+    } else if (name === Call.CALL_METHOD) {
+      return 'call';
+    } else if (name.startsWith(Call.GETTER_PREFIX)) {
+      return 'getter';
+    }
+
+    return 'method';
+  }
+
+  /**
+   * Gets the text of a method name, or of the name in a getter call, as an
+   * error message writes it: as is for an identifier, otherwise as the string
+   * literal that denotes it.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static #nameText(name) {
+    return IdentifierUtil.isIdentifier(name)
+      ? name
+      : `"${StringUtil.escapeContent(name)}"`;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

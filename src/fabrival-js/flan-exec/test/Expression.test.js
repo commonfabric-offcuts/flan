@@ -54,7 +54,9 @@ const variableName = (expression) => rootOf(expression).name;
  * @returns {number} The count.
  */
 const chainLength = (node) =>
-  ((node.kind === 'call') ? 1 + chainLength(node.target) : 0);
+  (((node.kind === 'call') || (node.kind === 'apply'))
+    ? 1 + chainLength(node.target)
+    : 0);
 
 /**
  * Gets the root of the chain of calls an expression is: the node which the
@@ -64,7 +66,9 @@ const chainLength = (node) =>
  * @returns {*} The root.
  */
 const rootOf = (node) =>
-  ((node.kind === 'call') ? rootOf(node.target) : node);
+  (((node.kind === 'call') || (node.kind === 'apply'))
+    ? rootOf(node.target)
+    : node);
 
 
 beforeAll(async () => {
@@ -1032,8 +1036,8 @@ describe('calls', () => {
     ${'pair(1, (value[5]))'} | ${'`value[5]`: Index 5 out of range (length 3).'}
     ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
     ${'pair([value[5]], 1)'} | ${'`value[5]`: Index 5 out of range (length 3).'}
-    ${'pair(...1)'}         | ${'`...1`: Argument spread must be a value of type `array`; got `int`.'}
-    ${'pair(...[1, void])'} | ${'`...[1, void]`: Argument spread must not have holes; index 1 is a hole.'}
+    ${'pair(...1)'}         | ${'`1`: Arguments must be a value of type `array`; got `int`.'}
+    ${'pair(...[1, void])'} | ${'`[1, void]`: Arguments must not have holes; index 1 is a hole.'}
     ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of type `array`.'}
     ${'pair.length'}        | ${'`pair.length`: Cannot get `.length` of `pair`: it has no such getter.'}
     ${'pair[0]'}            | ${'`pair[0]`: Cannot index `pair`: it has no method `op []`.'}
@@ -1243,17 +1247,17 @@ describe('arguments and keys', () => {
 
     test.each`
       text                              | message
-      ${'arr.f(...r)'}                  | ${'`...r`: Argument spread must be a value of type `array`; got `record`.'}
-      ${'arr.f(...i)'}                  | ${'`...i`: Argument spread must be a value of type `array`; got `int`.'}
-      ${'arr.f(...[void])'}             | ${'`...[void]`: Argument spread must not have holes; index 0 is a hole.'}
-      ${'arr.f(1, ...[1, void * 9])'}   | ${'`...[1, void * 9]`: Argument spread must not have holes; index 1 is a hole.'}
-      ${'arr.f(...[...arr, void])'}     | ${'`...[...arr, void]`: Argument spread must not have holes; index 3 is a hole.'}
+      ${'arr.f(...r)'}                  | ${'`r`: Arguments must be a value of type `array`; got `record`.'}
+      ${'arr.f(...i)'}                  | ${'`i`: Arguments must be a value of type `array`; got `int`.'}
+      ${'arr.f(...[void])'}             | ${'`[void]`: Arguments must not have holes; index 0 is a hole.'}
+      ${'arr.f(1, ...[1, void * 9])'}   | ${'`(1, ...[1, void * 9])`: Arguments must not have holes; index 2 is a hole.'}
+      ${'arr.f(...[...arr, void])'}     | ${'`[...arr, void]`: Arguments must not have holes; index 3 is a hole.'}
       ${'arr.f(...arr[5])'}             | ${'`arr[5]`: Index 5 out of range (length 3).'}
       ${'arr.f(...q)'}                  | ${'`q`: Unbound variable: `q`.'}
       ${'arr.hash(...[])'}         | ${'`arr.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
       ${'arr.hash(...arr)'}        | ${'`arr.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
       ${'arr.hash(s, ...[s])'}     | ${'`arr.hash(s, ...[s])`: Method `.hash()` takes 1 argument; got 2.'}
-      ${'arr.hash(...[1])'}        | ${'`...[1]`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.'}
+      ${'arr.hash(...[1])'}        | ${'`[1]`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.'}
     `('reports $message for $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
@@ -1262,11 +1266,11 @@ describe('arguments and keys', () => {
       text                                | message
       ${'arr.f(...arr[5], arr[6])'}       | ${'`arr[5]`:'}
       ${'arr.f(arr[5], ...arr[6])'}       | ${'`arr[5]`:'}
-      ${'arr.f(1, ...[void], arr[6])'}    | ${'Argument spread must not have holes; index 0 is a hole.'}
-      ${'arr.f(...r, ...[void])'}         | ${'Argument spread must be a value of type `array`; got `record`.'}
+      ${'arr.f(1, ...[void], arr[6])'}    | ${'`arr[6]`: Index 6 out of range (length 3).'}
+      ${'arr.f(...r, ...[void])'}         | ${'`r`: Argument 1 of `.concat()` must be a value of type `array`; got `record`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
-      ${'(1).hash(...[1, void])'}    | ${'Argument spread must not have holes; index 1 is a hole.'}
-    `('spreads are evaluated in order with the other arguments, before the call: $text', ({ text, message }) => {
+      ${'(1).hash(...[1, void])'}    | ${'`[1, void]`: Arguments must not have holes; index 1 is a hole.'}
+    `('arguments are evaluated in order, then checked, before the call: $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
 
@@ -1279,7 +1283,7 @@ describe('arguments and keys', () => {
         .evaluate(environment))
         .toThrow('Method `.hash()` takes 1 argument; got 1000000.');
       expect(() => run('arr.hash(1, ...[void * 4000000000])', bindings))
-        .toThrow('Argument spread must not have holes; index 0 is a hole.');
+        .toThrow('Arguments must not have holes; index 1 is a hole.');
     });
   });
 

@@ -9,14 +9,11 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * One spread, per the manual's page on Flan AST types: `...` and an
  * expression, as an entry of a record construction, standing for the
- * properties of the record the expression yields; or as an argument of a
- * `Call`, standing for the elements of the array the expression yields, as
- * arguments. Which of these it is, is where it stands, and so is the type its
- * value must be (a `record`, or among arguments an `array`, which has no
- * hole); the `Construction` or the `Call` it is in places what the value
- * holds. (A spread in an array literal is not a node: the array it spreads is
- * an argument of the `concat` call the literal desugars to.) Make one with
- * {@link Spread.of}.
+ * properties of the record the expression yields, which must be a `record`;
+ * the `Construction` it is in places what the value holds. (A spread in an
+ * array literal or among a call's arguments is not a node: the array it
+ * spreads is an argument of the `concat` call the literal desugars to, or the
+ * arguments of the `Apply` the call is.) Make one with {@link Spread.of}.
  *
  * As a value, it is the instance `core.flan.ast.Spread@1 { expression }` (see
  * the manual's page on Flan AST types).
@@ -38,7 +35,7 @@ export class Spread extends FabricInstance {
   constructor(expression, span = null) {
     if (!AstPayload.isExpression(expression)) {
       throw FabrivalArgumentError.mustBe(
-        'expression', 'Literal|VarRef|Construction|Call|VoidWrangler');
+        'expression', 'Literal|VarRef|Construction|Call|Apply|VoidWrangler');
     }
 
     const theSpan = AstPayload.spanOf(span);

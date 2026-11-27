@@ -619,7 +619,8 @@ unbound variable:
   required. `<use>` says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`; `a record key`, `a record
-  value`; `the operand of a record spread` (or of `an argument spread`);
+  value`; `the operand of a record spread`; `the arguments of a call` (or
+  of `a method call`, and so on: those of a call with an argument spread);
   ``the value of a `const` ``; and, from the library's `evaluate()`, `a
   result`. (The operands of a comparison operator, an instance's tag and
   payload, and an array literal's elements, spreads' operands, and hole
@@ -660,11 +661,13 @@ unbound variable:
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- An
-  expression of a record construction, or a spread among arguments, whose
-  result is of a type its position does not take. `<Part>` is the position's
-  name with its first letter capitalized, and `<expected>` is what it takes:
-  `Record key` takes `symbol` or `string` (named `` `symbol` or `string` ``),
-  `Argument spread` takes `array`, and `Record spread` takes `record`. (An
+  expression of a record construction, or the arguments of a call with an
+  argument spread, whose result is of a type its position does not take.
+  `<Part>` is the position's name with its first letter capitalized, and
+  `<expected>` is what it takes: `Record key` takes `symbol` or `string`
+  (named `` `symbol` or `string` ``), `Record spread` takes `record`, and
+  `Arguments` take `array`: so `f(...1)` reports
+  `` Arguments must be a value of type `array`; got `int`. `` at the `1`. (An
   array literal's spreads and hole counts are arguments of `concat` and
   `emptyArray`, whose own messages report them: `[...1]` reports
   `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``
@@ -726,11 +729,15 @@ unbound variable:
   than 512 levels down, each array, record, and instance a level: an
   implementation
   [limit](../limits.md#nesting-depth).
-* `Argument spread must not have holes; index <index> is a hole.` -- An
-  argument spread whose array has a hole, which no argument can be.
-  `<index>` is that of the array's first hole, in plain decimal: so
-  `it.f(...[1, void * 3])` reports `Argument spread must not have holes;
-  index 1 is a hole.`, located at the `...`.
+* `Arguments must not have holes; index <index> is a hole.` -- The
+  arguments of a call with an argument spread, made into one array (see
+  [Flan AST types](./ast.md#apply)), where that array has a hole, which no
+  argument can be. `<index>` is that of the array's first hole among all
+  the arguments, in plain decimal: so `it.f(...[1, void * 3])` reports
+  `Arguments must not have holes; index 1 is a hole.`, located at the
+  arguments (here the spread's operand, `[1, void * 3]`), and
+  `it.f(0, ...[1, void])` reports index 2, located at the argument list,
+  `(0, ...[1, void])`.
 * The messages of a [stream](../runtime/streams.md)'s methods:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
   `` Unknown print option: `<key>`. ``,

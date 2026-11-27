@@ -1,6 +1,7 @@
 import { PreparedExpression } from '#x/PreparedExpression';
 import { PreparedProgram } from '#x/PreparedProgram';
 
+/** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Construction} Construction */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
@@ -25,7 +26,7 @@ export class FlanRuntime {
   /**
    * Prepares a parsed expression for evaluation.
    *
-   * @param {Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+   * @param {Literal|VarRef|Construction|Call|Apply|VoidWrangler|Intrinsics}
    *   expression The expression, an expression node, as
    *   `FlanParser.parseExpression()` gives it.
    * @returns {PreparedExpression} The expression, ready to evaluate.

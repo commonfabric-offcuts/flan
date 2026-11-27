@@ -1,6 +1,7 @@
 import { FabrivalInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { Apply } from '#x/Apply';
 import { Call } from '#x/Call';
 import { Construction } from '#x/Construction';
 import { Literal } from '#x/Literal';
@@ -105,6 +106,11 @@ export class FlanAst {
       (/** @type {ReadonlyArray<*>} */ list) => list.map((n) => map(n));
 
     switch (node.kind) {
+      case 'apply': {
+        return Apply.of(/** @type {*} */ (map(node.target)), node.name,
+          /** @type {*} */ (map(node.args)), span);
+      }
+
       case 'call': {
         return Call.of(/** @type {*} */ (map(node.target)), node.name,
           /** @type {*} */ (mapAll(node.args)), span);

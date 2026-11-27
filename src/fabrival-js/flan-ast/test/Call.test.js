@@ -51,7 +51,7 @@ describe('Call', () => {
     expect(call.span).toBe(null);
     expect(/** @type {Literal} */ (call.args[0]).value.value).toBe(5n);
     expect(call.argsAreLiterals).toBe(true);
-    expect(call.hasSpread).toBe(false);
+    expect(call.args).toHaveLength(1);
     expect(FreeVariables.of(call)).toStrictEqual(['a']);
     expect(Object.isFrozen(call)).toBe(true);
     expect(call.tag.string).toBe('core.flan.ast.Call@1');
@@ -93,13 +93,16 @@ describe('Call', () => {
     expect(call.args).not.toBe(args);
   });
 
-  test('may have a spread among its arguments', () => {
+  test('throws an argument error for a spread among its arguments', () => {
     const spread = Spread.of(FlanParser.parseExpression('a'));
-    const call   = Call.of(VarRef.of('f'), Call.CALL_METHOD, [int(1n), spread]);
 
-    expect(call.hasSpread).toBe(true);
-    expect(call.argsAreLiterals).toBe(false);
-    expect(FreeVariables.of(call)).toStrictEqual(['f', 'a']);
+    // @ts-expect-error: a `Spread` for an argument, on purpose
+    expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [int(1n), spread]))
+      .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a `Spread` for the only argument, on purpose
+    expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [spread]))
+      .toThrow(FabrivalArgumentError);
+    expect(FlanParser.parseExpression('f(1, ...a)').kind).toBe('apply');
   });
 
   test('lists the free variables of its target and arguments, each once', () => {

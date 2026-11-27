@@ -91,8 +91,8 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is a `Literal`, a `VarRef`, a
-`Construction`, a `Call`, a `VoidWrangler`, or an `Intrinsics`: a node which
-evaluates to a value (or, for some, to no value).
+`Construction`, a `Call`, an `Apply`, a `VoidWrangler`, or an `Intrinsics`:
+a node which evaluates to a value (or, for some, to no value).
 
 ### Program
 
@@ -115,8 +115,10 @@ evaluates to a value (or, for some, to no value).
 
 * `target`: an expression, whose value's method is called.
 * `name`: a `symbol`, the method's name.
-* `args`: an `array` of the arguments, in order, each an expression or a
-  `Spread`.
+* `args`: an `array` of the arguments, in order, each an expression.
+
+A call or method call with an argument spread among its arguments is an
+[`Apply`](#apply) instead.
 
 Each [form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
 which applies to a value is a `Call`, with the name it is defined as calling:
@@ -142,6 +144,38 @@ literal with an expression in it is calls too, as [below](#arrays). A
 chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
+
+### Apply
+
+`core.flan.ast.Apply@1`: a call of a method of a value, with its arguments
+given as one array.
+
+* `target`: an expression, whose value's method is called.
+* `name`: a `symbol`, the method's name.
+* `args`: an expression, whose value is the arguments: an `array` with no
+  holes, whose elements are the arguments, in order.
+
+A method call or a call with an
+[argument spread](./README.md#expressions) among its arguments is an
+`Apply`, with the `name` its form is defined as calling (as for a
+[`Call`](#call)). Its `args` is the spread's operand if the arguments are
+just one spread, and otherwise the node an
+[array literal](#arrays) of the same items is, with the argument list's span,
+from its `(` through its `)`:
+
+| Form                | `name`      | `args`                                   |
+|:--------------------|:------------|:-----------------------------------------|
+| `f(...xs)`          | `@"op ()"`  | `xs`                                     |
+| `t.m(...xs)`        | `@m`        | `xs`                                     |
+| `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
+
+The target is evaluated, then `args`, then the method is looked up and its
+argument count checked against the array's length, as for a `Call`. An
+`args` whose value is not an `array`, or has a hole, is a runtime error,
+located at `args`, as is an error about one of the arguments which the
+method reports. For a function, `Apply` with `name` `@"op ()"` is what the
+function's method [`apply`](../runtime/function.md) does: `f(...xs)` and
+`f.apply(xs)` call `f` alike.
 
 ### Intrinsics
 
@@ -194,10 +228,10 @@ expression.
 
 * `expression`: an expression.
 
-What a spread stands for is where it is: the properties of a `record` in a
-record construction, or the elements of an `array` (with no holes) among a
-`Call`'s arguments. (A spread in an array literal is no node: the array it
-spreads is an argument of a `concat` call; see [below](#arrays).)
+A spread is an entry of a record construction, and stands for the
+properties of a `record`. (A spread in an array literal or among a call's
+arguments is no node: the array it spreads is an argument of a `concat`
+call, as [below](#arrays), or the arguments of an [`Apply`](#apply).)
 
 ### VoidWrangler
 
@@ -229,8 +263,9 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, and each prefix and
-  comparison operator, is a `Call`, as [above](#call). An argument written
-  with `...` is a `Spread`.
+  comparison operator, is a `Call`, as [above](#call), except that a method
+  call or a call with an argument written with `...` is an `Apply`, as
+  [above](#apply).
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
 ### Arrays
