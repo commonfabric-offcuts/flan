@@ -543,7 +543,7 @@ Docs: three checks over the project's Markdown files (every `*.md` outside
 `out/`), each a script in `src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
-  default palettes in `src/fabrival-js/fvi/export/DefaultPalette.js` are the
+  default palettes in `src/fabrival-js/cli-common/export/DefaultPalette.js` are the
   source, and the fenced records in `docs/manual/fvi/fvi-tty.md` must match
   them byte for byte.
 * `check-links.js`: every relative link resolves. A link's target must exist,

@@ -1,6 +1,8 @@
 import { FabrivalArgumentError, Fval1Parser, Palette, SpanKind, Style }
   from '@this/fabrival';
-import { DefaultPalette, DepthColor } from '@this/fvi';
+
+import { DefaultPalette } from '#x/DefaultPalette';
+import { DepthColor } from '#x/DepthColor';
 
 const MODES = ['light', 'dark'];
 

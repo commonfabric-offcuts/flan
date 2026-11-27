@@ -1,3 +1,4 @@
+import { Exit, OutputBuffer, SpanLocations } from '@this/cli-common';
 import {
   FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError, FlanParser,
   FlanRuntime, PrintFormat, ValuePrinter
@@ -5,9 +6,7 @@ import {
 
 import { CommandLine } from '#p/CommandLine';
 import { Destination } from '#p/Destination';
-import { Exit } from '#p/Exit';
 import { InputReader } from '#p/InputReader';
-import { OutputBuffer } from '#p/OutputBuffer';
 import { ResultsOutput } from '#p/ResultsOutput';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
@@ -251,7 +250,7 @@ export class FviRunner {
       if (e instanceof FabrivalError) {
         // A syntax error in the program has a location to cite, and so no
         // `fvi:`.
-        CommandLine.locatedError(io, e.message);
+        CommandLine.TOOL.locatedError(io, e.message);
       }
       throw e;
     }
@@ -278,9 +277,9 @@ export class FviRunner {
         : FviRunner.#locationOf(options, unbound.span);
 
       if (location === null) {
-        CommandLine.usageError(io, unbound.message);
+        CommandLine.TOOL.usageError(io, unbound.message);
       } else {
-        CommandLine.locatedError(io, `${location}: ${unbound.message}`);
+        CommandLine.TOOL.locatedError(io, `${location}: ${unbound.message}`);
       }
     }
 
@@ -292,7 +291,7 @@ export class FviRunner {
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.
     const { outputPath, appendOutput } = options;
-    const output = CommandLine.openOptionFile(io,
+    const output = CommandLine.TOOL.openOptionFile(io,
       appendOutput ? 'append-to' : 'write-to', outputPath,
       () => Destination.open(io, outputPath, appendOutput));
 
@@ -391,67 +390,9 @@ export class FviRunner {
    */
   static #locationOf(options, span) {
     const { expression, loadFrom } = options;
-    const path = loadFrom ?? FviRunner.#PROGRAM_LABEL;
 
-    const startIndex = span.start ?? null;
-    const length     = span.length ?? 0;
-
-    // A span with no path is taken to be in the program, which is the only
-    // source of the run's nodes; one with no start locates only the source.
-    if ((span.path ?? path) !== path) {
-      return null;
-    } else if (startIndex === null) {
-      return path;
-    }
-
-    const start = FviRunner.#positionOf(expression, startIndex);
-    const where = `${path}:${start.line}:${start.column}`;
-
-    if (length <= 1) {
-      return where;
-    }
-
-    const end = FviRunner.#positionOf(expression, startIndex + length - 1);
-
-    return (end.line === start.line)
-      ? `${where}-${end.column}`
-      : `${where}-${end.line}:${end.column}`;
-  }
-
-  /**
-   * Gets the line and column of a character of a text, given by its index
-   * in code points, counted as a syntax error's location is: lines and
-   * columns from `1`, a line break being `\n`, `\r`, or `\r\n`.
-   *
-   * @param {string} text The text.
-   * @param {number} index The character's index, in code points.
-   * @returns {{ line: number, column: number }} The line and column.
-   */
-  static #positionOf(text, index) {
-    let line   = 1;
-    let column = 1;
-    let count  = 0;
-    let prev   = '';
-
-    for (const char of text) {
-      if (count === index) {
-        break;
-      }
-
-      if ((char === '\n') && (prev === '\r')) {
-        // The second of a `\r\n`, which with the first is one line break.
-      } else if ((char === '\n') || (char === '\r')) {
-        line++;
-        column = 1;
-      } else {
-        column++;
-      }
-
-      prev = char;
-      count++;
-    }
-
-    return { line, column };
+    return SpanLocations.locationOf(
+      expression, loadFrom ?? FviRunner.#PROGRAM_LABEL, span);
   }
 
   /**
@@ -482,7 +423,7 @@ export class FviRunner {
       return new ValuePrinter(PrintFormat.fromOptions(record));
     } catch (e) {
       if (e instanceof FabrivalRuntimeError) {
-        return CommandLine.usageError(io, `--tty: ${e.message}`);
+        return CommandLine.TOOL.usageError(io, `--tty: ${e.message}`);
       }
       throw e;
     }

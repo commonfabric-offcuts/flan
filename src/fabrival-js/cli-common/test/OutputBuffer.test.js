@@ -1,6 +1,6 @@
 import { FabrivalArgumentError, StringUtil } from '@this/fabrival';
 
-import { OutputBuffer } from '#p/OutputBuffer';
+import { OutputBuffer } from '#x/OutputBuffer';
 
 /**
  * Makes a buffer over a sink that records what it is given.

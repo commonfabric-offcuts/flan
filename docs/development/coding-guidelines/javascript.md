@@ -158,14 +158,15 @@ assume) when the host has them, for all but small values, through the private
 `HostByteCodec`; the plain-ECMAScript `PortableByteCodec` gives exactly the
 same results and does the whole job where they are missing.
 
-The other exception is the CLI's own conversation with the terminal,
-`fvi/private/TerminalQuery.js`, which asks the controlling terminal for its
-background color through `/dev/tty`: it is Node-only by nature (the CLI
-package is the Node program), and lives outside `bin/` only so that it is a
-class of its own beside the pure `TerminalReply` and `ColorMode`, which sort
-and parse the replies and are tested without a terminal. The linter carves out
-that file for the filesystem and tty modules. Any other use of a Node module
-outside `bin/` is still an error.
+The command-line tools' own conversation with the terminal,
+`cli-common/export/TerminalQuery.js`, which asks the controlling terminal for
+its background color through `/dev/tty`, works only under Node, and gets
+`node:fs` and `node:tty` from the host as `NodeHasher` gets `node:crypto`, so
+its module graph is the same everywhere; outside Node, it reports no answer.
+It is a class of its own beside the pure `TerminalReply` and `ColorMode`,
+which sort and parse the replies and are tested without a terminal, and it
+lives in a library package so that every tool's `bin/` can use it. Any other
+use of a Node module outside `bin/` is an error.
 
 ## Code comments
 

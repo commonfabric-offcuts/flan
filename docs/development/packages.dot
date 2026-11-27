@@ -10,6 +10,7 @@ digraph packages {
   node [shape = box, fontname = "Helvetica", fontsize = 12];
   edge [arrowsize = 0.7];
 
+  "cli-common";
   "codec-debug";
   "codec-fval1";
   "codec-fvj1";
@@ -35,6 +36,7 @@ digraph packages {
   "text-width";
   "util";
 
+  "cli-common" -> "fabrival";
   "codec-debug" -> "codec-fval1";
   "codec-fval1" -> "fval-syntax";
   "codec-fval1" -> "output";
@@ -55,7 +57,7 @@ digraph packages {
   "flan-parse" -> "flan-ast";
   "fval-syntax" -> "data-model";
   "fval-syntax" -> "lexer";
-  "fvi" -> "fabrival";
+  "fvi" -> "cli-common";
   "hash-fid1" -> "data-model";
   "hash-fid1" -> "sha256";
   "hash-fid1" -> "standard-instances";

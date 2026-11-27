@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { SyncIoUtil } from '#p/SyncIoUtil';
+import { SyncIoUtil } from '#x/SyncIoUtil';
 
 /**
  * Makes an error as a descriptor call throws it, with a `code`.

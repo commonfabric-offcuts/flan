@@ -1,7 +1,16 @@
-import { closeSync, constants, fstatSync, openSync, readSync, writeSync } from 'node:fs';
-import { ReadStream, isatty } from 'node:tty';
+import { TerminalReply } from '#x/TerminalReply';
 
-import { TerminalReply } from '#p/TerminalReply';
+/**
+ * @type {?object} The `node:fs` module, when running under Node, or `null`
+ * otherwise. Like `node:tty` below, it is asked of the host through
+ * `process.getBuiltinModule()`, which is synchronous and is not an `import`,
+ * so this module's graph is the same everywhere and it loads where there is no
+ * Node (as `@this/sha256`'s `NodeHasher` does with `node:crypto`).
+ */
+const nodeFs = globalThis.process?.getBuiltinModule?.('node:fs') ?? null;
+
+/** @type {?object} The `node:tty` module, or `null` (see `nodeFs`). */
+const nodeTty = globalThis.process?.getBuiltinModule?.('node:tty') ?? null;
 
 /**
  * @typedef {object} QueryResult What {@link TerminalQuery.queryBackground}
@@ -79,12 +88,16 @@ export class TerminalQuery {
   /** @type {Uint8Array} An empty array of bytes. */
   static #EMPTY = new Uint8Array(0);
 
-  /** @type {Int32Array} A cell to wait on, for the pauses. */
-  static #WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
+  /**
+   * @type {?Int32Array} A cell to wait on, for the pauses, made when first
+   * needed: a `SharedArrayBuffer` exists only where the host allows one (not
+   * in an ordinary browser page), and this module loads everywhere.
+   */
+  static #waitCell = null;
 
   /**
    * Asks the controlling terminal for its background color, on behalf of the
-   * terminal that `fvi`'s output goes to, keeping any of the user's input
+   * terminal that a tool's output goes to, keeping any of the user's input
    * that the exchange read, for stdin if stdin is the terminal.
    *
    * @param {number} outputFd The descriptor of the output, a terminal: stdout,
@@ -92,11 +105,16 @@ export class TerminalQuery {
    * @returns {QueryResult} The color, and input for stdin.
    */
   static queryBackground(outputFd) {
+    if ((nodeFs === null) || (nodeTty === null)) {
+      return { color: null, stdinInput: TerminalQuery.#EMPTY };
+    }
+
     let fd;
 
     try {
-      fd = openSync(TerminalQuery.DEVICE,
-        constants.O_RDWR | constants.O_NONBLOCK | constants.O_NOCTTY);
+      fd = nodeFs.openSync(TerminalQuery.DEVICE,
+        nodeFs.constants.O_RDWR | nodeFs.constants.O_NONBLOCK
+          | nodeFs.constants.O_NOCTTY);
     } catch {
       return { color: null, stdinInput: TerminalQuery.#EMPTY };
     }
@@ -105,9 +123,9 @@ export class TerminalQuery {
     let bytes  = TerminalQuery.#EMPTY;
 
     try {
-      stream = new ReadStream(fd);
+      stream = new nodeTty.ReadStream(fd);
       stream.setRawMode(true);
-      writeSync(fd, TerminalReply.QUERY);
+      nodeFs.writeSync(fd, TerminalReply.QUERY);
       bytes = TerminalQuery.#readReplies(fd);
     } catch {
       // We still sort whatever was read before the failure, below.
@@ -121,7 +139,7 @@ export class TerminalQuery {
         stream.destroy();
       }
       try {
-        closeSync(fd);
+        nodeFs.closeSync(fd);
       } catch {
         // The stream may have owned the descriptor.
       }
@@ -151,7 +169,7 @@ export class TerminalQuery {
       let count = 0;
 
       try {
-        count = readSync(fd, buffer, 0, buffer.length, null);
+        count = nodeFs.readSync(fd, buffer, 0, buffer.length, null);
       } catch (e) {
         if (e.code !== 'EAGAIN') {
           break;
@@ -168,7 +186,8 @@ export class TerminalQuery {
         continue;
       }
 
-      Atomics.wait(TerminalQuery.#WAIT_CELL, 0, 0, waitMsec);
+      TerminalQuery.#waitCell ??= new Int32Array(new SharedArrayBuffer(4));
+      Atomics.wait(TerminalQuery.#waitCell, 0, 0, waitMsec);
       waitMsec = Math.min(waitMsec * 2, TerminalQuery.MAX_WAIT_MSEC);
     }
 
@@ -218,12 +237,12 @@ export class TerminalQuery {
    */
   static #stdinIsTerminal(outputFd) {
     try {
-      if (!isatty(0) || !isatty(outputFd)) {
+      if (!nodeTty.isatty(0) || !nodeTty.isatty(outputFd)) {
         return false;
       }
 
-      const stdinStat  = fstatSync(0);
-      const outputStat = fstatSync(outputFd);
+      const stdinStat  = nodeFs.fstatSync(0);
+      const outputStat = nodeFs.fstatSync(outputFd);
 
       return stdinStat.isCharacterDevice()
         && (stdinStat.rdev === outputStat.rdev);

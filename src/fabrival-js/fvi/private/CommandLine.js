@@ -1,17 +1,17 @@
 import {
+  CliTool, Exit, TextInput, TtyOptions, WriteFormat
+} from '@this/cli-common';
+import {
   AnsiRenderer, FabricString, FabrivalArgumentError, FabrivalError,
-  FabrivalRuntimeError, FabrivalSyntaxError, Fval1Parser
+  FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
-import { Exit } from '#p/Exit';
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { InputReader } from '#p/InputReader';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
 import { RunEnvironment } from '#p/RunEnvironment';
-import { TtyOptions } from '#p/TtyOptions';
-import { WriteFormat } from '#p/WriteFormat';
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
 
@@ -27,6 +27,12 @@ export class CommandLine {
   //
   // Static members
   //
+
+  /**
+   * @type {CliTool} The tool, for reporting usage errors and located errors,
+   * opening the files options name, and reading `--tty`.
+   */
+  static TOOL = new CliTool('fvi');
 
   /** @type {string} Usage summary, for `--help`. */
   static #USAGE = `fvi: Fabric Value Inspector
@@ -116,35 +122,13 @@ evaluated; 2 for a usage error.`;
         return parser.parseOne(arg, `argument #${i + 1}`);
       } catch (e) {
         if (e instanceof FabrivalSyntaxError) {
-          return CommandLine.locatedError(io, e.message);
+          return CommandLine.TOOL.locatedError(io, e.message);
         } else if (e instanceof FabrivalError) {
-          return CommandLine.usageError(io, e.message);
+          return CommandLine.TOOL.usageError(io, e.message);
         }
         throw e;
       }
     });
-  }
-
-  /**
-   * Opens a file named by an option: by default, as an input source is
-   * opened. A file that cannot be opened is a usage error naming the option
-   * and the file: `--<option>: <path>: <why>`.
-   *
-   * @template T
-   * @param {object} io The I/O environment.
-   * @param {string} option The option's name, without the `--`.
-   * @param {string} path The path.
-   * @param {() => T} [open] Function that opens it, throwing an `Error`
-   *   whose message states why it cannot; by default, `io.openSource()`.
-   * @returns {T} What `open` returns: by default, the open input.
-   */
-  static openOptionFile(io, option, path,
-      open = () => io.openSource(path)) {
-    try {
-      return open();
-    } catch (e) {
-      return CommandLine.usageError(io, `--${option}: ${path}: ${e.message}`);
-    }
   }
 
   /**
@@ -222,13 +206,13 @@ evaluated; 2 for a usage error.`;
       switch (name) {
         case 'read-format': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--read-format` needs a format.');
+            CommandLine.TOOL.usageError(io, '`--read-format` needs a format.');
           }
           try {
             readFormat = ReadFormat.parse(value);
           } catch (e) {
             if (e instanceof FabrivalArgumentError) {
-              CommandLine.usageError(io, e.message);
+              CommandLine.TOOL.usageError(io, e.message);
             }
             throw e;
           }
@@ -237,13 +221,13 @@ evaluated; 2 for a usage error.`;
 
         case 'write-format': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--write-format` needs a format.');
+            CommandLine.TOOL.usageError(io, '`--write-format` needs a format.');
           }
           try {
             writeFormat = WriteFormat.parse(value);
           } catch (e) {
             if (e instanceof FabrivalArgumentError) {
-              CommandLine.usageError(io, e.message);
+              CommandLine.TOOL.usageError(io, e.message);
             }
             throw e;
           }
@@ -252,9 +236,9 @@ evaluated; 2 for a usage error.`;
 
         case 'write-to': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--write-to` needs a path.');
+            CommandLine.TOOL.usageError(io, '`--write-to` needs a path.');
           } else if (writeTo !== null) {
-            CommandLine.usageError(io, 'Cannot repeat `--write-to`.');
+            CommandLine.TOOL.usageError(io, 'Cannot repeat `--write-to`.');
           }
           writeTo = value;
           break;
@@ -262,9 +246,9 @@ evaluated; 2 for a usage error.`;
 
         case 'append-to': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--append-to` needs a path.');
+            CommandLine.TOOL.usageError(io, '`--append-to` needs a path.');
           } else if (appendTo !== null) {
-            CommandLine.usageError(io, 'Cannot repeat `--append-to`.');
+            CommandLine.TOOL.usageError(io, 'Cannot repeat `--append-to`.');
           }
           appendTo = value;
           break;
@@ -272,11 +256,11 @@ evaluated; 2 for a usage error.`;
 
         case 'incremental-writes': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--incremental-writes` needs a mode.');
+            CommandLine.TOOL.usageError(io, '`--incremental-writes` needs a mode.');
           }
           const choice = IncrementalWrites.parse(value);
           if (choice === null) {
-            CommandLine.usageError(io, `Unknown incremental-writes mode: ${value}`);
+            CommandLine.TOOL.usageError(io, `Unknown incremental-writes mode: ${value}`);
           }
           incrementalWrites = choice;
           break;
@@ -284,7 +268,7 @@ evaluated; 2 for a usage error.`;
 
         case 'no-read': {
           if (value !== undefined) {
-            CommandLine.usageError(io, '`--no-read` takes no value.');
+            CommandLine.TOOL.usageError(io, '`--no-read` takes no value.');
           }
           noRead = true;
           break;
@@ -292,13 +276,13 @@ evaluated; 2 for a usage error.`;
 
         case 'arg-format': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--arg-format` needs a format.');
+            CommandLine.TOOL.usageError(io, '`--arg-format` needs a format.');
           }
           try {
             argFormat = ArgFormat.parse(value);
           } catch (e) {
             if (e instanceof FabrivalArgumentError) {
-              CommandLine.usageError(io, e.message);
+              CommandLine.TOOL.usageError(io, e.message);
             }
             throw e;
           }
@@ -307,7 +291,7 @@ evaluated; 2 for a usage error.`;
 
         case 'read-from': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--read-from` needs a path.');
+            CommandLine.TOOL.usageError(io, '`--read-from` needs a path.');
           }
           readFrom.push(value);
           break;
@@ -315,11 +299,11 @@ evaluated; 2 for a usage error.`;
 
         case 'load-from': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--load-from` needs a path.');
+            CommandLine.TOOL.usageError(io, '`--load-from` needs a path.');
           } else if (loadFrom !== null) {
-            CommandLine.usageError(io, 'Cannot repeat `--load-from`.');
+            CommandLine.TOOL.usageError(io, 'Cannot repeat `--load-from`.');
           } else if (value === '-') {
-            CommandLine.usageError(io, 'Cannot read `--load-from` from stdin.');
+            CommandLine.TOOL.usageError(io, 'Cannot read `--load-from` from stdin.');
           }
           loadFrom = value;
           break;
@@ -327,7 +311,7 @@ evaluated; 2 for a usage error.`;
 
         case 'read-value': {
           if (value === undefined) {
-            CommandLine.usageError(io, '`--read-value` needs a value.');
+            CommandLine.TOOL.usageError(io, '`--read-value` needs a value.');
           }
           (values ??= []).push(value);
           break;
@@ -335,16 +319,16 @@ evaluated; 2 for a usage error.`;
 
         case 'tty': {
           if ((value === undefined) || (value === '')) {
-            CommandLine.usageError(io, '`--tty` needs a record.');
+            CommandLine.TOOL.usageError(io, '`--tty` needs a record.');
           } else if (tty !== null) {
-            CommandLine.usageError(io, 'Cannot repeat `--tty`.');
+            CommandLine.TOOL.usageError(io, 'Cannot repeat `--tty`.');
           }
-          tty = CommandLine.#ttyOptionsOf(value, io);
+          tty = CommandLine.TOOL.ttyOptionsOf(value, io);
           break;
         }
 
         default: {
-          CommandLine.usageError(io, `Unknown option: ${arg}`);
+          CommandLine.TOOL.usageError(io, `Unknown option: ${arg}`);
         }
       }
     }
@@ -354,32 +338,32 @@ evaluated; 2 for a usage error.`;
       // yet: it names the default format for whatever reading may later be
       // done from an expression.
       if (readFrom.length !== 0) {
-        CommandLine.usageError(io,
+        CommandLine.TOOL.usageError(io,
           'Cannot combine `--read-from` with `--no-read`.');
       } else if (values !== null) {
-        CommandLine.usageError(io, 'Cannot combine `--read-value` with `--no-read`.');
+        CommandLine.TOOL.usageError(io, 'Cannot combine `--read-value` with `--no-read`.');
       } else if ((expression === null) && (loadFrom === null)) {
-        CommandLine.usageError(io, '`--no-read` needs an expression.');
+        CommandLine.TOOL.usageError(io, '`--no-read` needs an expression.');
       }
     }
 
     if (values !== null) {
       if (readFrom.length !== 0) {
-        CommandLine.usageError(io, 'Cannot combine `--read-value` with `--read-from`.');
+        CommandLine.TOOL.usageError(io, 'Cannot combine `--read-value` with `--read-from`.');
       } else if (readFormat.hasVariants) {
         // The variants describe input, and `--read-value` reads none.
-        CommandLine.usageError(io,
+        CommandLine.TOOL.usageError(io,
           'Cannot combine `--read-value` with `--read-format` variants.');
       }
     }
 
     if ((writeTo !== null) && (appendTo !== null)) {
-      CommandLine.usageError(io,
+      CommandLine.TOOL.usageError(io,
         'Cannot combine `--write-to` with `--append-to`.');
     }
 
     if (readFormat.wholeFile && (readFrom.length > 1)) {
-      CommandLine.usageError(io,
+      CommandLine.TOOL.usageError(io,
         'Cannot repeat `--read-from` without the `multi` variant.');
     }
 
@@ -406,35 +390,6 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Reports an error which has a position to cite (a syntax error in the
-   * program or in an argument's value, or a variable the program does not
-   * bind) with the status `usageError()` gives one in the command line, but
-   * without `fvi:` before it, the message beginning with its location
-   * instead, and without the pointer to `--help`, which is no help with it.
-   *
-   * @param {object} io The I/O environment.
-   * @param {string} message The message, its location first.
-   * @returns {never} Never returns.
-   * @throws {Exit} Always, with status 2.
-   */
-  static locatedError(io, message) {
-    io.write(2, `${message}\n`);
-    throw new Exit(2);
-  }
-
-  /**
-   * Reports a usage error and exits with status 2.
-   *
-   * @param {object} io The I/O environment.
-   * @param {string} message The message.
-   * @returns {never} Never returns.
-   */
-  static usageError(io, message) {
-    io.write(2, `fvi: ${message}\nTry \`fvi --help\`.\n`);
-    throw new Exit(2);
-  }
-
-  /**
    * Reads the file named by a `--load-from=<path>` option: the program. Opens
    * the file as an input source is opened (stdin, `-`, is already a usage error
    * before this); a file that cannot be opened is a usage error naming the
@@ -446,60 +401,15 @@ evaluated; 2 for a usage error.`;
    * @returns {string} The program text.
    */
   static #loadProgram(path, io) {
-    const input = CommandLine.openOptionFile(io, 'load-from', path);
+    const input = CommandLine.TOOL.openOptionFile(io, 'load-from', path);
 
     try {
-      return InputReader.wholeTextOf(InputReader.readChunks(input, path));
+      return TextInput.wholeTextOf(TextInput.readChunks(input, path));
     } catch (e) {
       if (e instanceof FabrivalRuntimeError) {
-        return CommandLine.usageError(io, `--load-from: ${path}: ${e.message}`);
+        return CommandLine.TOOL.usageError(io, `--load-from: ${path}: ${e.message}`);
       } else if (e instanceof FabrivalError) {
-        return CommandLine.usageError(io, e.message);
-      }
-      throw e;
-    }
-  }
-
-  /**
-   * Gets the options a `--tty` option gives: `none`, the shorthand for no
-   * color and no layout; or its value, a record, or `@<path>`, the file
-   * holding one, which is opened as an input source is opened, except that
-   * stdin (`-`) is not accepted. A file that cannot be opened or read, text
-   * that is not one value, or a record that is not as the option takes it,
-   * is a usage error, naming the file if there is one.
-   *
-   * @param {string} value The option's value.
-   * @param {object} io The I/O environment.
-   * @returns {TtyOptions} The options.
-   */
-  static #ttyOptionsOf(value, io) {
-    if (value === TtyOptions.NONE_NAME) {
-      return TtyOptions.NONE;
-    }
-
-    const path = value.startsWith('@') ? value.slice(1) : null;
-
-    if (path === '-') {
-      return CommandLine.usageError(io, 'Cannot read `--tty` from stdin.');
-    }
-
-    try {
-      const text = (path === null)
-        ? value
-        : InputReader.wholeTextOf(InputReader.readChunks(
-          CommandLine.openOptionFile(io, 'tty', path), path));
-
-      // A syntax error is located in the file, if there is one, as an
-      // input's is in its source; in the option's own text, by its line and
-      // column alone.
-      return TtyOptions.fromValue(Fval1Parser.parseOne(text, path));
-    } catch (e) {
-      if (e instanceof FabrivalSyntaxError) {
-        return CommandLine.usageError(io, `--tty: ${e.message}`);
-      } else if (e instanceof FabrivalError) {
-        const where = (path === null) ? '' : `${path}: `;
-
-        return CommandLine.usageError(io, `--tty: ${where}${e.message}`);
+        return CommandLine.TOOL.usageError(io, e.message);
       }
       throw e;
     }

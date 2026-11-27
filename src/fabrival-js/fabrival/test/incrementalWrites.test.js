@@ -14,12 +14,13 @@
  * and a border.
  */
 
+import { DefaultPalette, DepthColor } from '@this/cli-common';
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
 import { Fabrival } from '@this/fabrival';
-import { DefaultPalette, DepthColor, Fvi } from '@this/fvi';
+import { Fvi } from '@this/fvi';
 import { TextPassSink } from '@this/output';
 import {
   AnsiPassSink, AnsiRenderer, Color, Palette, Style

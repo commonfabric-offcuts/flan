@@ -1,3 +1,4 @@
+import { TtyOptions, WriteFormat } from '@this/cli-common';
 import {
   FabricBoolean, FabricRecord, FabrivalArgumentError, PrintFormat
 } from '@this/fabrival';
@@ -5,8 +6,6 @@ import {
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { ReadFormat } from '#p/ReadFormat';
-import { TtyOptions } from '#p/TtyOptions';
-import { WriteFormat } from '#p/WriteFormat';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read

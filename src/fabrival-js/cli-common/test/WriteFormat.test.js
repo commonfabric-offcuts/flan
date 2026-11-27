@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { WriteFormat } from '#p/WriteFormat';
+import { WriteFormat } from '#x/WriteFormat';
 
 const parts = (wf) =>
   ({ format: wf.format, indented: wf.indented, prefixed: wf.prefixed });

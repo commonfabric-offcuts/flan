@@ -17,6 +17,7 @@
   },
 
   "dependencies": {
+    "@this/cli-common": "*",
     "@this/fabrival": "*"
   }
 }

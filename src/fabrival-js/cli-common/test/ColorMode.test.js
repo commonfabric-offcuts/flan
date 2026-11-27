@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { ColorMode } from '#p/ColorMode';
+import { ColorMode } from '#x/ColorMode';
 
 describe('ColorMode', () => {
   test('names the modes and the option values', () => {

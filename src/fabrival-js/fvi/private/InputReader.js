@@ -1,8 +1,8 @@
+import { Exit, TextInput } from '@this/cli-common';
 import {
-  FabricString, Fval1Parser, Fvj1Parser, JsonParser, JsoncParser, Utf8Decoder
+  FabricString, Fval1Parser, Fvj1Parser, JsonParser, JsoncParser
 } from '@this/fabrival';
 
-import { Exit } from '#p/Exit';
 import { ReadFormat } from '#p/ReadFormat';
 import { StringSplitter } from '#p/StringSplitter';
 
@@ -23,9 +23,6 @@ export class InputReader {
   //
   // Static members
   //
-
-  /** @type {number} How many bytes to read from an input at a time. */
-  static #READ_CHUNK_SIZE = 65536;
 
   /**
    * Gets the parser class for a read format.
@@ -56,45 +53,6 @@ export class InputReader {
   }
 
   /**
-   * Reads an input in chunks, decoding each as UTF-8 and yielding the text,
-   * until the input ends; then closes it. For an invalid byte sequence,
-   * throws the decoder's syntax error, for the caller to report like any
-   * other.
-   *
-   * @param {{ read: Function, close: Function }} input The open input.
-   * @param {string} name How the input is named in error messages.
-   * @yields {string} Each non-empty chunk of decoded text.
-   */
-  static *readChunks(input, name) {
-    const decoder = new Utf8Decoder(name);
-    const buffer  = new Uint8Array(InputReader.#READ_CHUNK_SIZE);
-
-    try {
-      for (;;) {
-        const count = input.read(buffer);
-
-        if (count === 0) {
-          break;
-        }
-
-        const text = decoder.decode(buffer.subarray(0, count));
-
-        if (text !== '') {
-          yield text;
-        }
-      }
-
-      const rest = decoder.finish();
-
-      if (rest !== '') {
-        yield rest;
-      }
-    } finally {
-      input.close();
-    }
-  }
-
-  /**
    * Gets the text of a source, for a parser: as given for a `--read-value`
    * source, or, for a file or stdin, as an iterator of chunks of text, which
    * reads and decodes the input incrementally as the parser consumes it, so
@@ -119,7 +77,7 @@ export class InputReader {
       throw new Exit(1);
     }
 
-    return InputReader.readChunks(input, source.name);
+    return TextInput.readChunks(input, source.name);
   }
 
   /**
@@ -137,7 +95,7 @@ export class InputReader {
   static valuesOf(text, source, readFormat) {
     if (readFormat.isString) {
       if (source.oneValue) {
-        return [new FabricString(InputReader.wholeTextOf(text))];
+        return [new FabricString(TextInput.wholeTextOf(text))];
       }
 
       return StringSplitter.split(
@@ -149,32 +107,6 @@ export class InputReader {
     return source.oneValue
       ? [parser.parseOne(text, source.name)]
       : parser.parseStream(text, source.name);
-  }
-
-  /**
-   * Collects a source's text, which may arrive in chunks, into one string.
-   *
-   * @param {string|Iterator<string>} text The text, or its chunks.
-   * @returns {string} The whole text.
-   * @throws {FabrivalRuntimeError} Thrown if the text is longer than a
-   *   string can be (`StringUtil.MAX_LENGTH`), as soon as that much of it
-   *   has been read.
-   */
-  static wholeTextOf(text) {
-    if (typeof text === 'string') {
-      return text;
-    }
-
-    const chunks = [];
-    let   length = 0;
-
-    for (let next = text.next(); !next.done; next = text.next()) {
-      length += next.value.length;
-      StringSplitter.checkTextLength(length);
-      chunks.push(next.value);
-    }
-
-    return StringSplitter.joined(chunks, length);
   }
 
   static {

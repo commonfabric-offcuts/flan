@@ -11,9 +11,9 @@ rendering. Spans are styled through a `Palette` of `Style`s (bold, dim, a
 three forms (a standard color's name, a 256-color index, an RGB value), and
 is written in that form: nothing here has a color depth or derives one color
 from another. There is no built-in palette either. `fvi` supplies its
-defaults (`@this/fvi`'s `DefaultPalette`) and any override, and resolves
+defaults (`@this/cli-common`'s `DefaultPalette`) and any override, and resolves
 their colors, which may be given per depth, to the one color each is at the
-depth it colors at (`@this/fvi`'s `DepthColor`).
+depth it colors at (`@this/cli-common`'s `DepthColor`).
 
 ## References
 

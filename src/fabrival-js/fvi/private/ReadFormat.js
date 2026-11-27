@@ -1,6 +1,5 @@
+import { FormatSpec } from '@this/cli-common';
 import { FabrivalArgumentError } from '@this/fabrival';
-
-import { FormatSpec } from '#p/FormatSpec';
 
 /**
  * The `--read-format` option, parsed: `<format>[:<variants>]`, where

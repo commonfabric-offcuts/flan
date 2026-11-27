@@ -1,10 +1,9 @@
+import { TtyOptions, WriteFormat } from '@this/cli-common';
 import { FabricBoolean, FabrivalArgumentError } from '@this/fabrival';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
-import { TtyOptions } from '#p/TtyOptions';
-import { WriteFormat } from '#p/WriteFormat';
 
 describe('Options', () => {
   test('holds the tty options, and checks them', () => {

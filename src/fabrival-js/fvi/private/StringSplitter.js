@@ -1,6 +1,5 @@
-import {
-  FabricString, FabrivalRuntimeError, StringUtil
-} from '@this/fabrival';
+import { TextInput } from '@this/cli-common';
+import { FabricString } from '@this/fabrival';
 
 /**
  * The splitting of `string` input into its strings, and the gathering of text
@@ -13,37 +12,6 @@ export class StringSplitter {
   //
   // Static members
   //
-
-  /**
-   * Checks the length of text that is to be one string (a whole input, one of
-   * its lines, or a program) as it is gathered, so that we throw for text that
-   * is too long as soon as we find it to be, before reading more of it.
-   *
-   * @param {number} length The length of the text so far.
-   * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
-   *   be (`StringUtil.MAX_LENGTH`).
-   */
-  static checkTextLength(length) {
-    if (length > StringUtil.MAX_LENGTH) {
-      throw FabrivalRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
-    }
-  }
-
-  /**
-   * Joins the pieces of text that is to be one string, as gathered by a
-   * caller that has checked their length so far.
-   *
-   * @param {Array<string>} pieces The pieces.
-   * @param {number} length Their total length.
-   * @returns {string} The text.
-   * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
-   *   be.
-   */
-  static joined(pieces, length) {
-    StringSplitter.checkTextLength(length);
-
-    return (pieces.length === 1) ? pieces[0] : pieces.join('');
-  }
 
   /**
    * Splits `string` input into its strings, per the separator variant, each
@@ -148,7 +116,7 @@ export class StringSplitter {
           length++;
         }
 
-        yield StringSplitter.joined(parts, length);
+        yield TextInput.joined(parts, length);
         parts  = [];
         length = 0;
       }
@@ -182,7 +150,7 @@ export class StringSplitter {
         }
 
         if (!(held && keep)) {
-          yield StringSplitter.joined(parts, length);
+          yield TextInput.joined(parts, length);
           parts  = [];
           length = 0;
         }
@@ -201,19 +169,19 @@ export class StringSplitter {
 
       if (start < chunk.length) {
         length += chunk.length - start;
-        StringSplitter.checkTextLength(length);
+        TextInput.checkTextLength(length);
         parts.push(chunk.slice(start));
       }
     }
 
     if (afterCR && keep) {
       // The text ended with the `\r` of the piece held back.
-      yield StringSplitter.joined(parts, length);
+      yield TextInput.joined(parts, length);
 
       return '';
     }
 
-    return StringSplitter.joined(parts, length);
+    return TextInput.joined(parts, length);
   }
 
   static {

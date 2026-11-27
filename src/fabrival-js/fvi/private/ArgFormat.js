@@ -1,6 +1,6 @@
+import { FormatSpec } from '@this/cli-common';
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { FormatSpec } from '#p/FormatSpec';
 import { ReadFormat } from '#p/ReadFormat';
 
 /**

@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, Fval1Parser, Palette, SpanKind }
   from '@this/fabrival';
-import { PaletteOverride } from '@this/fvi';
+
+import { PaletteOverride } from '#x/PaletteOverride';
 
 const parse  = (text) => Fval1Parser.parseOne(text);
 const read   = (text) => PaletteOverride.fromValue(parse(text));

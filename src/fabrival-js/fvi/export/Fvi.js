@@ -1,6 +1,6 @@
+import { Exit } from '@this/cli-common';
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { Exit } from '#p/Exit';
 import { FviRunner } from '#p/FviRunner';
 
 /**

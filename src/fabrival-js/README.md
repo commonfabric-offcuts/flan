@@ -168,15 +168,22 @@ order, each depending only on those before it:
   whose promise it awaits, before hashing: it registers the hash algorithms,
   `Fid1`, `FlanHash`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation. This is what a library distribution ships.
+* `cli-common/` (`@this/cli-common`): what the command-line tools share. The
+  `--tty` option (`TtyOptions`), the default palettes (`DefaultPalette`) and
+  what `--tty`'s `paletteOverrides` give to lay over them
+  (`PaletteOverride`, `DepthColor`): which palette output is styled by is
+  the tools' business, and the library has no default one. Also the write
+  formats (`WriteFormat`), usage and located errors and option files
+  (`CliTool`), reading text (`TextInput`), the locations of spans
+  (`SpanLocations`), output batching (`OutputBuffer`), the terminal
+  background query (`TerminalQuery`, `TerminalReply`, `ColorMode`), and
+  synchronous I/O with pauses (`SyncIoUtil`).
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
-  Node-specific things (`process`, stdin, the filesystem). It also has the
-  default palettes (`DefaultPalette`) and what the `--tty` option's
-  `paletteOverrides` give to lay over them (`PaletteOverride`): which
-  palette a result is styled by is `fvi`'s business, and the library has no
-  default one. `fvi` decides how the results are printed and does none of
-  the printing: it resolves its options and what it finds out about the
-  output into the options a stream's `printValue()` takes, and prints each
-  result with a `ValuePrinter` for them.
+  Node-specific things (`process`, stdin, the filesystem), apart from
+  `TerminalQuery`'s terminal exchange. `fvi` decides how the results are
+  printed and does none of the printing: it resolves its options and what
+  it finds out about the output into the options a stream's `printValue()`
+  takes, and prints each result with a `ValuePrinter` for them.
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.

@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { FormatSpec } from '#p/FormatSpec';
+import { FormatSpec } from '#x/FormatSpec';
 
 /**
  * The `--write-format` option, parsed: `<format>[:<variants>]`, where

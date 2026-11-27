@@ -1,15 +1,14 @@
 /* global TextEncoder */
 
+import { PaletteOverride, TtyOptions, WriteFormat } from '@this/cli-common';
 import {
   FabricBoolean, Fabrival, Fval1Parser, Fval1Stringifier, StringUtil
 } from '@this/fabrival';
-import { Fvi, PaletteOverride } from '@this/fvi';
+import { Fvi } from '@this/fvi';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
-import { TtyOptions } from '#p/TtyOptions';
-import { WriteFormat } from '#p/WriteFormat';
 
 /**
  * Makes an input over bytes, as `Fvi.run()` opens one.

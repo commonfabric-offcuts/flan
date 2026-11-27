@@ -1,7 +1,7 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { ColorMode } from '#p/ColorMode';
-import { TerminalReply } from '#p/TerminalReply';
+import { ColorMode } from '#x/ColorMode';
+import { TerminalReply } from '#x/TerminalReply';
 
 /**
  * Makes bytes from a string, one byte per code unit (each 0 through 255).

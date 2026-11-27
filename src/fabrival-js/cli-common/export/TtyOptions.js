@@ -4,11 +4,11 @@ import {
   PrintFormat, PrintStyle, SpanKind
 } from '@this/fabrival';
 
-import { ColorMode } from '#p/ColorMode';
-import { WriteFormat } from '#p/WriteFormat';
+import { ColorMode } from '#x/ColorMode';
 import { DefaultPalette } from '#x/DefaultPalette';
 import { DepthColor } from '#x/DepthColor';
 import { PaletteOverride } from '#x/PaletteOverride';
+import { WriteFormat } from '#x/WriteFormat';
 
 /**
  * The `--tty` option: its record, read, and the decision it leads to given

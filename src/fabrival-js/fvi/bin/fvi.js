@@ -18,10 +18,9 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 import { WriteStream, isatty } from 'node:tty';
 
+import { SyncIoUtil, TerminalQuery } from '@this/cli-common';
 import { Fabrival } from '@this/fabrival';
 
-import { SyncIoUtil } from '#p/SyncIoUtil';
-import { TerminalQuery } from '#p/TerminalQuery';
 import { Fvi } from '#x/Fvi';
 
 /**

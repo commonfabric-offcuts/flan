@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
-import { ColorMode } from '#p/ColorMode';
+import { ColorMode } from '#x/ColorMode';
 
 /**
  * @typedef {object} ScanResult What {@link TerminalReply.scan} finds in the

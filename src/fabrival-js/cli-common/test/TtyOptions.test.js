@@ -2,10 +2,11 @@ import {
   Color, Fabrival, FabrivalArgumentError, FabrivalRuntimeError, Fval1Parser,
   Fval1Stringifier, Palette, PrintFormat
 } from '@this/fabrival';
-import { DefaultPalette, PaletteOverride } from '@this/fvi';
 
-import { TtyOptions } from '#p/TtyOptions';
-import { WriteFormat } from '#p/WriteFormat';
+import { DefaultPalette } from '#x/DefaultPalette';
+import { PaletteOverride } from '#x/PaletteOverride';
+import { TtyOptions } from '#x/TtyOptions';
+import { WriteFormat } from '#x/WriteFormat';
 
 /**
  * Makes the facts about an output.
