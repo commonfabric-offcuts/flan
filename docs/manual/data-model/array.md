@@ -144,6 +144,11 @@ an array's `.type` is `@array`, an array has:
   that is not an `int`.
 * `.length` -- Gets the length, which includes holes.
 * `.size` -- Gets the count of elements, which _does not_ include holes.
+* `.concat(array, ...)` -- Makes an array of this one's elements and holes
+  followed by those of each argument, in order. It takes any number of
+  arguments, none included, each of which must be an array; a hole stays a
+  hole, and an array within one is an element, not flattened. A result longer
+  than an array may be (see [limits](../limits.md)) is an error.
 
 ```
 $ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
@@ -154,6 +159,12 @@ $ fvi 'it.length' <<<'[void, void, 1]'
 
 $ fvi 'it.size' <<<'[void, void, 1]'
 1
+
+$ fvi --no-read --write-format=compact '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
+[1,2,3,4,void*2,5,6]
+
+$ fvi --no-read --write-format=compact '[void, 1, void].concat([void * 2, [2]])'
+[void,1,void*3,[2]]
 ```
 
 ## References

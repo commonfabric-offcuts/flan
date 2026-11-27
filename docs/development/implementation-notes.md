@@ -49,6 +49,12 @@ and method names are `symbol`s, and a span's `path` is a `string`; and a
 codecs nothing, and `op []` and Flan's computed keys take a `symbol` or,
 for familiarity, a `string` naming the same key.
 
+Values are immutable, and data has no identity a program can see, so an
+operation whose result is equal to a value it already has returns that value
+rather than a copy: an array's `.concat()` with nothing to add returns the
+array, and one where every array but one is empty returns that one. Code
+prefers this wherever it costs little.
+
 ## Flan's parsed form and its evaluation
 
 Parsing a Flan program or expression produces an AST whose nodes are data:

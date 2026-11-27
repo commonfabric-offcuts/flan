@@ -269,3 +269,41 @@ stderr:
 stdin: program:1:1-7: Index must be an `int`; got a value of type `string`.
 --
 exit 1
+
+#
+# The method `concat`: this array's elements and holes, then each
+# argument's; a hole stays a hole, adjacent runs of holes join, and an array
+# within an argument is an element, not flattened.
+#
+
+concat.flan:
+[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6]);
+[1, 2].concat();
+[].concat([], []);
+[void, 1, void].concat([void * 2, [2]], [void]);
+[[1]].concat([[2, [3]]]);
+[void * 4294967290].concat([void * 4], [7]).length
+--
+
+$ fvi --no-read --write-format=compact --load-from=concat.flan
+[1,2,3,4,void*2,5,6]
+[1,2]
+[]
+[void,1,void*3,[2],void]
+[[1],[2,[3]]]
+4294967295
+--
+
+$ fvi --no-read '[1].concat([2], 3)'
+--
+stderr:
+program:1:1-18: Argument 2 of `.concat()` must be a value of type `array`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '[void * 4294967295].concat([1])'
+--
+stderr:
+program:1:1-31: Array too long: more than 4294967295 elements.
+--
+exit 1

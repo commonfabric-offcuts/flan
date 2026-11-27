@@ -322,6 +322,63 @@ export class FabricArray extends BaseFabricValue {
     return this.length - that.length;
   }
 
+  /**
+   * The method `concat`: makes an array of this one's elements and holes
+   * followed by those of each argument, in order. It takes any number of
+   * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
+   * an `array`. A hole stays a hole, and adjacent runs of holes join, so the
+   * time taken is in proportion to the elements and runs, however long the
+   * arrays. Where the result is equal to one of the arrays given (when every
+   * other one is empty), it is that array, not a copy.
+   *
+   * @param {...BaseFabricValue} arrays The arrays to follow this one.
+   * @returns {FabricArray} The concatenation.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not an `array`,
+   *   or if the result would be longer than an array may be.
+   */
+  _model_concat(...arrays) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    let length   = this.length;
+    let count    = (length === 0) ? 0 : 1;
+
+    /** @type {?FabricArray} The one non-empty array so far, if just one. */
+    let nonEmpty = (length === 0) ? null : this;
+
+    for (let i = 0; i < arrays.length; i++) {
+      const array = arrays[i];
+
+      if (!(array instanceof FabricArray)) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'concat', i + 1, 'array', array.typeName);
+      } else if (array.length !== 0) {
+        nonEmpty = array;
+        count++;
+      }
+
+      length += array.length;
+    }
+
+    if (count === 0) {
+      return this;
+    } else if (count === 1) {
+      // Every other array is empty: the result is the one which is not.
+      return /** @type {FabricArray} */ (nonEmpty);
+    } else if (length > FabricArray.MAX_LENGTH) {
+      throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+    }
+
+    const builder = new FabricArray.Builder();
+
+    builder.addArray(this);
+
+    for (let i = 0; i < arrays.length; i++) {
+      builder.addArray(/** @type {FabricArray} */ (arrays[i]));
+    }
+
+    return builder.build();
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);
@@ -827,6 +884,7 @@ export class FabricArray extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_variadic('concat');
     Object.freeze(this);
   }
 }

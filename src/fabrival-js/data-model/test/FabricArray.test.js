@@ -273,6 +273,67 @@ describe('getters', () => {
   });
 });
 
+describe('`concat`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_concat)).toBe(true);
+  });
+
+  test('returns an array given, not a copy, where the result is that array', () => {
+    const array = build(int(1), { holes: 2 }, str('x'));
+    const empty = build();
+
+    expect(array._model_concat()).toBe(array);
+    expect(array._model_concat(empty, build())).toBe(array);
+    expect(empty._model_concat(empty, array, build())).toBe(array);
+    expect(empty._model_concat()).toBe(empty);
+    expect(empty._model_concat(build())).toBe(empty);
+    expect(array._model_concat(array)).not.toBe(array);
+  });
+
+  test('keeps holes and joins adjacent runs', () => {
+    const a      = build({ holes: 1 }, int(1), { holes: 1 });
+    const b      = build({ holes: 2 }, int(2));
+    const c      = build({ holes: 1 });
+    const result = a._model_concat(b, c);
+
+    expect(textOf(result)).toBe('[void,1,void*3,2,void]');
+    expect(result.length).toBe(7);
+    expect(result.size).toBe(2);
+  });
+
+  test('does not flatten an array within an argument', () => {
+    const inner  = build(int(2));
+    const result = build(int(1))._model_concat(build(inner));
+
+    expect(textOf(result)).toBe('[1,[2]]');
+  });
+
+  test('joins long runs without visiting each hole', () => {
+    const result = build({ holes: MAX - 1 })._model_concat(build(int(9)));
+
+    expect(result.length).toBe(MAX);
+    expect(result.size).toBe(1);
+    expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
+  });
+
+  test('throws a runtime error for an argument that is not an array', () => {
+    const array = build(int(1));
+
+    expect(() => array._model_concat(build(int(2)), int(3))).toThrow(
+      new FabrivalRuntimeError(
+        'Argument 2 of `.concat()` must be a value of type `array`; got `int`.'));
+  });
+
+  test('throws a runtime error for a result past the bound', () => {
+    const array = build({ holes: MAX });
+
+    expect(() => array._model_concat(build(int(1)))).toThrow(
+      new FabrivalRuntimeError(
+        `Array too long: more than ${MAX} elements.`));
+  });
+});
+
 describe('construction', () => {
   test('makes the same empty array from an empty JS array as the builder',
     () => {
