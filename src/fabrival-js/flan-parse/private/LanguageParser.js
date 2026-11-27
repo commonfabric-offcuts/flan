@@ -309,6 +309,8 @@ export class LanguageParser extends LanguageValueParser {
       const token = this._prot_next();
       let   name;
       let   args;
+      /** @type {Array<?TextSpan>} */
+      let   argSpans  = [];
       let   argsStart = null;
 
       if (token.kind === 'end') {
@@ -329,7 +331,7 @@ export class LanguageParser extends LanguageValueParser {
         if (open !== null) {
           name      = written;
           argsStart = open.position;
-          args      = this.#parseArguments();
+          ({ args, spans: argSpans } = this.#parseArguments());
         } else {
           name = `${Call.GETTER_PREFIX}${written}`;
           args = [];
@@ -337,7 +339,7 @@ export class LanguageParser extends LanguageValueParser {
       } else if (token.isPunctuation('(')) {
         name      = Call.CALL_METHOD;
         argsStart = token.position;
-        args      = this.#parseArguments();
+        ({ args, spans: argSpans } = this.#parseArguments());
       } else if (LanguageParser.#isBinaryOperator(token)) {
         this._prot_stream.resetToken();
 
@@ -352,7 +354,7 @@ export class LanguageParser extends LanguageValueParser {
 
       node = args.some((arg) => arg.kind === 'spread')
         ? Apply.of(node, name,
-          this.#argumentsNodeOf(args, this.#spanOf(argsStart)),
+          this.#argumentsNodeOf(args, argSpans, this.#spanOf(argsStart)),
           this.#spanOf(start))
         : Call.of(node, name, args, this.#spanOf(start));
       bare = false;
@@ -673,13 +675,16 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Array<FlanExpression|Spread>} args The arguments so far, to
    *   which this one is added.
+   * @param {Array<?TextSpan>} spans The arguments' spans so far, as written
+   *   (a parenthesized expression's with its parentheses), to which this
+   *   one's is added.
    * @param {string} closer The closing delimiter of the argument list or
    *   the bracket form: `)` or `]`.
    * @param {boolean} commaEnds Whether a `,` ends the argument too.
    * @returns {boolean} Whether the closing delimiter ended it (rather than
    *   a `,`).
    */
-  #parseArgumentInto(args, closer, commaEnds) {
+  #parseArgumentInto(args, spans, closer, commaEnds) {
     this._prot_skipWhitespace();
 
     const token = this._prot_next();
@@ -692,8 +697,10 @@ export class LanguageParser extends LanguageValueParser {
 
       const parsed = this.parseExpression(false, closer, true);
 
-      args.push(Spread.of(this.expressionOf(parsed),
-        this.#spanOf(token.position)));
+      const spreadSpan = this.#spanOf(token.position);
+
+      args.push(Spread.of(this.expressionOf(parsed), spreadSpan));
+      spans.push(spreadSpan);
 
       // The expression ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
@@ -708,9 +715,11 @@ export class LanguageParser extends LanguageValueParser {
 
       if (next.isPunctuation(closer)) {
         args.push(primary);
+        spans.push(this.#spanOf(token.position, next.position));
         return true;
       } else if (commaEnds && next.isPunctuation(',')) {
         args.push(primary);
+        spans.push(this.#spanOf(token.position, next.position));
         return false;
       }
 
@@ -723,6 +732,7 @@ export class LanguageParser extends LanguageValueParser {
       false, closer, commaEnds, primary, token.position);
 
     args.push(this.expressionOf(parsed));
+    spans.push(this.#spanOf(token.position));
 
     // The expression ended at a `,` or the closing delimiter.
     return this._prot_next().isPunctuation(closer);
@@ -736,19 +746,18 @@ export class LanguageParser extends LanguageValueParser {
    * the argument list's span.
    *
    * @param {Array<FlanExpression|Spread>} args The arguments.
+   * @param {Array<?TextSpan>} spans The arguments' spans, as written.
    * @param {?TextSpan} span The argument list's span, from its `(` through
    *   its `)`.
    * @returns {FlanExpression} The arguments' expression.
    */
-  #argumentsNodeOf(args, span) {
+  #argumentsNodeOf(args, spans, span) {
     if ((args.length === 1) && (args[0].kind === 'spread')) {
       return /** @type {Spread} */ (args[0]).expression;
     }
 
     return this._prot_arrayNodeOf(
-      args.map((arg) => new NodeBox(arg)),
-      args.map((arg) => /** @type {?TextSpan} */ (arg.span)),
-      span);
+      args.map((arg) => new NodeBox(arg)), spans, span);
   }
 
   /**
@@ -756,20 +765,20 @@ export class LanguageParser extends LanguageValueParser {
    * the `)`. Each argument is an expression or a spread (see
    * {@link #parseArgumentInto}), which a `,` or the `)` ends.
    *
-   * @returns {Array<FlanExpression|Spread>} The arguments.
+   * @returns {{ args: Array<FlanExpression|Spread>,
+   *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
   #parseArguments() {
-    const args = [];
+    const args  = [];
+    const spans = [];
 
-    if (this._prot_consumePunctuation(')') !== null) {
-      return args;
+    if (this._prot_consumePunctuation(')') === null) {
+      while (!this.#parseArgumentInto(args, spans, ')', true)) {
+        // @emptyBlock
+      }
     }
 
-    while (!this.#parseArgumentInto(args, ')', true)) {
-      // @emptyBlock
-    }
-
-    return args;
+    return { args, spans };
   }
 
   /**
@@ -782,7 +791,7 @@ export class LanguageParser extends LanguageValueParser {
   #parseKey() {
     const args = [];
 
-    this.#parseArgumentInto(args, ']', false);
+    this.#parseArgumentInto(args, [], ']', false);
 
     // A bracket form's key is never a spread.
     return /** @type {FlanExpression} */ (args[0]);

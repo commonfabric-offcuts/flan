@@ -475,15 +475,18 @@ export class LanguageValueParser extends BaseValueParser {
    * arguments, each in a {@link NodeBox}. The items fall into pieces: each
    * maximal stretch of literal items (literal elements and runs of holes
    * counted by a number) is a {@link Literal} of the array they make; each
-   * maximal stretch of other elements, a call of the intrinsics object's
-   * method `array` with them; each spread, the expression it spreads; and
-   * each run of holes counted by an expression, a call of the intrinsic
-   * `emptyArray` with it.
-   * One piece which is not a spread is the node itself, with the literal's
-   * span; otherwise the node is a call of the first piece's method `concat`
-   * with the others (the first piece being a call of `array` with no
-   * arguments when the first item is a spread), with the literal's span.
-   * Each piece has the span of its stretch of the text.
+   * maximal stretch of other elements is a list of elements; each spread is
+   * the expression it spreads; and each run of holes counted by an
+   * expression is a call of the intrinsics object's method `emptyArray` with
+   * it. The node is then a chain of method calls, left to right: it starts
+   * with the first piece as an array (a list of elements as a call of the
+   * intrinsics object's method `array` with them, and a spread as a call of
+   * `array` with no arguments, which the spread then follows); a list of
+   * elements after it is a call of `append` with them, and each maximal
+   * stretch of other pieces after it a call of `concat` with them. One piece
+   * which is not a spread is just that array. The last call (or the one
+   * piece) has the literal's span, and each call before it the span from its
+   * first piece through its last.
    *
    * @param {Array<*>} parts The items.
    * @param {Array<?TextSpan>} spans The items' spans, one per item (`null`
@@ -492,7 +495,10 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {*} The node.
    */
   _prot_arrayNodeOf(parts, spans, span) {
-    /** @type {Array<{ node: *, spread: boolean }>} */
+    /**
+     * @type {Array<{ kind: 'array'|'elements'|'spread', node: *,
+     *   elements: Array<*>, span: ?TextSpan }>}
+     */
     const pieces = [];
 
     /** @type {?InstanceType<typeof FabricArray.Builder>} */
@@ -505,10 +511,13 @@ export class LanguageValueParser extends BaseValueParser {
 
     const flushLiterals = () => {
       if (literals !== null) {
+        const literalSpan = LanguageValueParser.#spanOver(literalSpans);
+
         pieces.push({
-          node: Literal.of(literals.build(),
-            LanguageValueParser.#spanOver(literalSpans)),
-          spread: false
+          kind:     'array',
+          node:     Literal.of(literals.build(), literalSpan),
+          elements: [],
+          span:     literalSpan
         });
         literals     = null;
         literalSpans = [];
@@ -518,9 +527,10 @@ export class LanguageValueParser extends BaseValueParser {
     const flushElements = () => {
       if (elements.length !== 0) {
         pieces.push({
-          node: Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD,
-            elements, LanguageValueParser.#spanOver(elementSpans)),
-          spread: false
+          kind:     'elements',
+          node:     null,
+          elements,
+          span:     LanguageValueParser.#spanOver(elementSpans)
         });
         elements     = [];
         elementSpans = [];
@@ -548,15 +558,19 @@ export class LanguageValueParser extends BaseValueParser {
       } else if (node.kind === 'spread') {
         flushLiterals();
         flushElements();
-        pieces.push({ node: node.expression, spread: true });
+        pieces.push({
+          kind: 'spread', node: node.expression, elements: [], span: itemSpan
+        });
       } else if (this.#holeRuns.has(node)) {
         flushLiterals();
         flushElements();
         pieces.push({
-          node: ((node.span === null) && (itemSpan !== null))
+          kind:     'array',
+          node:     ((node.span === null) && (itemSpan !== null))
             ? FlanAst.withSpan(node, itemSpan)
             : node,
-          spread: false
+          elements: [],
+          span:     itemSpan
         });
       } else {
         flushLiterals();
@@ -568,17 +582,64 @@ export class LanguageValueParser extends BaseValueParser {
     flushLiterals();
     flushElements();
 
-    if ((pieces.length === 1) && !pieces[0].spread) {
-      return FlanAst.withSpan(pieces[0].node, span);
+    const arrayCall = (/** @type {Array<*>} */ elems, spanFor) =>
+      Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD, elems,
+        spanFor);
+
+    if (pieces.length === 1) {
+      const [only] = pieces;
+
+      if (only.kind === 'elements') {
+        return arrayCall(only.elements, span);
+      } else if (only.kind === 'array') {
+        return FlanAst.withSpan(only.node, span);
+      }
     }
 
-    const [first, ...rest] = pieces[0].spread
-      ? [{ node: Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD,
-        []) }, ...pieces]
-      : pieces;
+    // A chain of calls, left to right.
+    /** @type {Array<?TextSpan>} */
+    const chainSpans = [];
+    let   chain;
+    let   at         = 0;
 
-    return Call.of(first.node, LanguageValueParser.#CONCAT_METHOD,
-      rest.map((piece) => piece.node), span);
+    if (pieces[0].kind === 'spread') {
+      chain = arrayCall([], null);
+    } else {
+      chain = (pieces[0].kind === 'elements')
+        ? arrayCall(pieces[0].elements, pieces[0].span)
+        : pieces[0].node;
+      chainSpans.push(pieces[0].span);
+      at = 1;
+    }
+
+    while (at < pieces.length) {
+      const piece = pieces[at];
+
+      if (piece.kind === 'elements') {
+        chainSpans.push(piece.span);
+        at++;
+        chain = Call.of(chain, LanguageValueParser.#APPEND_METHOD,
+          piece.elements,
+          (at === pieces.length)
+            ? span
+            : LanguageValueParser.#spanOver(chainSpans));
+      } else {
+        const arrays = [];
+
+        while ((at < pieces.length) && (pieces[at].kind !== 'elements')) {
+          arrays.push(pieces[at].node);
+          chainSpans.push(pieces[at].span);
+          at++;
+        }
+
+        chain = Call.of(chain, LanguageValueParser.#CONCAT_METHOD, arrays,
+          (at === pieces.length)
+            ? span
+            : LanguageValueParser.#spanOver(chainSpans));
+      }
+    }
+
+    return chain;
   }
 
   //
@@ -600,10 +661,16 @@ export class LanguageValueParser extends BaseValueParser {
   static #ARRAY_METHOD = 'array';
 
   /**
-   * @type {string} The name of arrays' method which joins the pieces an
-   * array desugars to.
+   * @type {string} The name of arrays' method which adds the arrays which
+   * follow, in the chain an array desugars to.
    */
   static #CONCAT_METHOD = 'concat';
+
+  /**
+   * @type {string} The name of arrays' method which adds a stretch of
+   * elements to the array desugared so far.
+   */
+  static #APPEND_METHOD = 'append';
 
   /**
    * @type {string} The name of the intrinsics object's method a run of holes

@@ -118,7 +118,9 @@ describe('parsing', () => {
     ${'[void * (2)]'}     | ${'call'}    | ${'emptyArray'}
     ${'[{ a: void }]'}    | ${'call'}    | ${'array'}
     ${'[(x)]'}            | ${'call'}    | ${'array'}
-    ${'[1, (x)]'}         | ${'call'}    | ${'concat'}
+    ${'[1, (x)]'}         | ${'call'}    | ${'append'}
+    ${'[1, ...x]'}        | ${'call'}    | ${'concat'}
+    ${'[...x, (x)]'}      | ${'call'}    | ${'append'}
     ${'[...x]'}           | ${'call'}    | ${'concat'}
   `('an array literal with a part inside is the calls it desugars to: $text', ({ text, kind, name }) => {
     const primary = FlanParser.parseExpression(text);
@@ -822,19 +824,15 @@ describe('spread entries', () => {
   });
 
   test('an error at a node with no span has the nearest enclosing one', () => {
-    // `[1, [...b, ...b]]` is `[1].concat(intrinsics.array(<inner>))`, with
-    // `<inner>` the inner literal's `concat` call. Without the spans of
-    // `<inner>` and of the call of `array` around it, its error has the
-    // outermost call's.
-    const text      = '[1, [...b, ...b]]';
-    const outer     = /** @type {Call} */ (
+    // `[1, [...b, ...b]]` is `[1].append(<inner>)`, with `<inner>` the
+    // inner literal's `concat` call. Without the span of `<inner>`, its error
+    // has the outer call's.
+    const text  = '[1, [...b, ...b]]';
+    const outer = /** @type {Call} */ (
       FlanParser.parseExpression(text, 'test'));
-    const arrayCall = /** @type {Call} */ (outer.args[0]);
-    const inner     = /** @type {Call} */ (arrayCall.args[0]);
-    const ast       = Call.of(outer.target, outer.name, [
-      Call.of(arrayCall.target, arrayCall.name, [
-        Call.of(inner.target, inner.name, [...inner.args])
-      ])
+    const inner = /** @type {Call} */ (outer.args[0]);
+    const ast   = Call.of(outer.target, outer.name, [
+      Call.of(inner.target, inner.name, [...inner.args])
     ], outer.span);
     const caught = thrownBy(() =>
       withSpanText(text, FlanRuntime.prepareExpression(ast))

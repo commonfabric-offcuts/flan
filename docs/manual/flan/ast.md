@@ -168,6 +168,7 @@ from its `(` through its `)`:
 | `f(...xs)`          | `@"op ()"`  | `xs`                                     |
 | `t.m(...xs)`        | `@m`        | `xs`                                     |
 | `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
+| `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
 
 The target is evaluated, then `args`, then the method is looked up and its
 argument count checked against the array's length, as for a `Call`. An
@@ -271,30 +272,36 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 ### Arrays
 
 An array literal with an expression, a spread, or a run of holes counted by
-an expression in it is calls of the intrinsics object's methods `array` and
-`emptyArray`, joined by arrays' method
-[`concat`](../data-model/array.md#methods). Its items fall into pieces, each
-standing for a stretch of the literal's text:
+an expression in it is a chain of method calls: of the intrinsics object's
+methods `array` and `emptyArray`, and of arrays' methods
+[`append` and `concat`](../data-model/array.md#methods). Its items fall into
+pieces, each standing for a stretch of the literal's text:
 
 | Stretch                                              | Piece                                      |
 |:-----------------------------------------------------|:-------------------------------------------|
 | literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
-| other elements, `e1, e2`                             | `intrinsics.array(e1, e2)`                 |
+| other elements, `e1, e2`                             | the elements                               |
 | a spread, `...e`                                     | `e`                                        |
 | a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
 
-Each stretch is as long as it can be. One piece which is not a spread is
-the literal's node itself, with the literal's span. Otherwise the node is a
-`Call` of the first piece's method `concat` with the other pieces as its
-arguments; when the first piece is a spread's array, the `concat` call's
-target is a call of `array` with no arguments instead, and every piece is an
-argument. So `[1, (x), ...y, void * (n)]` is
-`[1].concat(intrinsics.array(x), y, intrinsics.emptyArray(n))`, written here
+Each stretch is as long as it can be. The chain starts with the first piece
+as an array: a `Literal` or a call of `emptyArray` as it is, elements as a
+call of `array` with them, and a spread as a call of `array` with no
+arguments, which the spread then follows. Each later stretch of elements is
+then a `Call` of `append` with them, and each later stretch of the other
+pieces a `Call` of `concat` with them, on the chain so far, left to right.
+One piece which is not a spread is the literal's node itself. The last call
+(or the one piece) has the literal's span; each call before it, the span
+from its first piece's text through its last's. So
+`[1, (x), ...y, void * (n), (z)]` is
+`[1].append(x).concat(y, intrinsics.emptyArray(n)).append(z)`, written here
 with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
-`intrinsics.array(x, y)`; and `[...y]` is `intrinsics.array().concat(y)`.
-The pieces are evaluated left to right, which is the order of the text. A
-literal whose elements in parentheses are all literals, such as `[(1)]`, is a
-`Literal` itself.
+`intrinsics.array(x, y)`; `[...y, (x)]` is
+`intrinsics.array().concat(y).append(x)`; and `[...y]` is
+`intrinsics.array().concat(y)`. The pieces are evaluated left to right,
+which is the order of the text, each call being made before the pieces after
+it are evaluated. A literal whose elements in parentheses are all literals,
+such as `[(1)]`, is a `Literal` itself.
 
 ## The intrinsics object
 
@@ -318,8 +325,8 @@ the forms call are the AST's **intrinsics**:
 * `array`, `emptyArray`: the methods `array` and `emptyArray` of the
   [intrinsics object](../runtime/intrinsics.md).
 
-An array literal also calls arrays' own method `concat`, which is a method of
-the array it is called on, not an intrinsic.
+An array literal also calls arrays' own methods `append` and `concat`,
+which are methods of the array they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
 the values they apply to (`op !`, `op []`, `op ()`, `get <name>`, and so
@@ -329,7 +336,7 @@ on), which the data model's types define.
 
 The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
 (written in FVAL1, with the spans left out); its array is
-`intrinsics.array(n).concat(intrinsics.emptyArray(n), intrinsics.array(n.f(1)))`:
+`intrinsics.array(n).concat(intrinsics.emptyArray(n)).append(n.f(1))`:
 
 ```
 #core.flan.ast.Program@1 {
@@ -348,40 +355,39 @@ The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
       args: [
         #core.flan.ast.Call@1 {
           args: [
-            #core.flan.ast.VarRef@1 {
-              name: @n
+            #core.flan.ast.Literal@1 {
+              value: 1
             }
           ],
-          name: @emptyArray,
-          target: #core.flan.ast.Intrinsics@1(null)
-        },
-        #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.Call@1 {
-              args: [
-                #core.flan.ast.Literal@1 {
-                  value: 1
-                }
-              ],
-              name: @f,
-              target: #core.flan.ast.VarRef@1 {
+          name: @f,
+          target: #core.flan.ast.VarRef@1 {
+            name: @n
+          }
+        }
+      ],
+      name: @append,
+      target: #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.Call@1 {
+            args: [
+              #core.flan.ast.VarRef@1 {
                 name: @n
               }
+            ],
+            name: @emptyArray,
+            target: #core.flan.ast.Intrinsics@1(null)
+          }
+        ],
+        name: @concat,
+        target: #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @n
             }
           ],
           name: @array,
           target: #core.flan.ast.Intrinsics@1(null)
         }
-      ],
-      name: @concat,
-      target: #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.VarRef@1 {
-            name: @n
-          }
-        ],
-        name: @array,
-        target: #core.flan.ast.Intrinsics@1(null)
       }
     }
   ]

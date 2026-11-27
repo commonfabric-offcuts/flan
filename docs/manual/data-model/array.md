@@ -128,13 +128,13 @@ spread  ::= "..." expression
   dense array of its arguments, `intrinsics.array(1, it)`, and its
   `emptyArray()` an array of holes of a computed length,
   `intrinsics.emptyArray(n)`.
-* An array literal with an expression in it means exactly those calls,
-  joined by `.concat()`: each stretch of literal items is an array of them,
-  each stretch of other elements a call of `intrinsics.array()`, each spread
-  its operand, and each hole run counted by an expression a call of
-  `intrinsics.emptyArray()`, evaluated left to right. So
-  `[1, it, ...xs, void * n]` is
-  `[1].concat(intrinsics.array(it), xs, intrinsics.emptyArray(n))`, and its
+* An array literal with an expression in it means exactly a chain of those
+  calls, left to right: each stretch of literal items is an array of them,
+  each stretch of other elements is added by `.append()` (or, first, makes a
+  call of `intrinsics.array()`), and the spreads' operands and the hole runs
+  counted by an expression (calls of `intrinsics.emptyArray()`) between them
+  are added by `.concat()`. So `[1, it, ...xs, void * n, it]` is
+  `[1].append(it).concat(xs, intrinsics.emptyArray(n)).append(it)`, and its
   runtime errors are those methods', located at the element, spread operand,
   or count at fault. [Flan AST types](../flan/ast.md#arrays) gives the
   details.
@@ -157,6 +157,11 @@ an array's `.type` is `@array`, an array has:
   that is not an `int`.
 * `.length` -- Gets the length, which includes holes.
 * `.size` -- Gets the count of elements, which _does not_ include holes.
+* `.append(item, ...)` -- Makes an array of this one's elements and holes
+  followed by each argument, in order, as an element. It takes any number of
+  arguments, none included; an array argument is one element, not flattened.
+  A result longer than an array may be (see [limits](../limits.md)) is an
+  error.
 * `.concat(array, ...)` -- Makes an array of this one's elements and holes
   followed by those of each argument, in order. It takes any number of
   arguments, none included, each of which must be an array; a hole stays a
@@ -172,6 +177,9 @@ $ fvi 'it.length' <<<'[void, void, 1]'
 
 $ fvi 'it.size' <<<'[void, void, 1]'
 1
+
+$ fvi --no-read --write-format=compact '[void, 1].append(2, [3])'
+[void,1,2,[3]]
 
 $ fvi --no-read --write-format=compact '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
 [1,2,3,4,void*2,5,6]

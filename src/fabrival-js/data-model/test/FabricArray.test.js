@@ -273,6 +273,46 @@ describe('getters', () => {
   });
 });
 
+describe('`append`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_append)).toBe(true);
+  });
+
+  test('returns the array itself, not a copy, with no arguments', () => {
+    const array = build(int(1), { holes: 2 });
+    const empty = build();
+
+    expect(array._model_append()).toBe(array);
+    expect(empty._model_append()).toBe(empty);
+    expect(array._model_append(int(2))).not.toBe(array);
+  });
+
+  test('adds each argument as an element, after the holes kept', () => {
+    const inner  = build(int(3));
+    const result = build({ holes: 1 }, int(1), { holes: 2 })
+      ._model_append(int(2), inner);
+
+    expect(textOf(result)).toBe('[void,1,void*2,2,[3]]');
+    expect(result.length).toBe(6);
+  });
+
+  test('appends past a long run without visiting each hole', () => {
+    const result = build({ holes: MAX - 1 })._model_append(int(9));
+
+    expect(result.length).toBe(MAX);
+    expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
+  });
+
+  test('throws a runtime error for a result past the bound', () => {
+    const array = build({ holes: MAX });
+
+    expect(() => array._model_append(int(1))).toThrow(
+      new FabrivalRuntimeError(
+        `Array too long: more than ${MAX} elements.`));
+  });
+});
+
 describe('`concat`', () => {
   test('is variadic', () => {
     expect(BaseFabricValue.isVariadic(

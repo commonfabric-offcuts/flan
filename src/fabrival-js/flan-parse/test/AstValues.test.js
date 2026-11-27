@@ -46,19 +46,29 @@ describe('Flan AST nodes as values', () => {
       ['an array with expressions in it: the calls it desugars to',
         '[1, (x), void * 2, void * (x)]',
         `#${T}.Call@1{args:[`
-        + `#${T}.Call@1{args:[${x}],name:@array,target:${I}},`
         + `#${T}.Literal@1{value:[void*2]},`
         + `#${T}.Call@1{args:[${x}],name:@emptyArray,target:${I}}],`
-        + `name:@concat,target:#${T}.Literal@1{value:[1]}}`],
+        + `name:@concat,target:#${T}.Call@1{args:[${x}],name:@append,`
+        + `target:#${T}.Literal@1{value:[1]}}}`],
+      ['an array with a spread among elements: `concat` and `append`',
+        '[(x), ...x, (x), x.a]',
+        `#${T}.Call@1{args:[${x},`
+        + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],name:@append,`
+        + `target:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Call@1{args:[${x}],name:@array,target:${I}}}}`],
       ['an array of computed elements only: a call of `array`', '[(x), x.a]',
         `#${T}.Call@1{args:[${x},`
         + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],`
         + `name:@array,target:${I}}`],
       ['an array beginning with a spread', '[...x, (x)]',
-        `#${T}.Call@1{args:[${x},`
-        + `#${T}.Call@1{args:[${x}],name:@array,target:${I}}],`
-        + `name:@concat,target:#${T}.Call@1{args:[],name:@array,`
-        + `target:${I}}}`],
+        `#${T}.Call@1{args:[${x}],name:@append,`
+        + `target:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Call@1{args:[],name:@array,target:${I}}}}`],
+      ['a call with a spread among arguments: `concat` and `append`',
+        'x.f(1, ...x, (x))',
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${x}],name:@append,`
+        + `target:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Literal@1{value:[1]}}},name:@f,target:${x}}`],
       ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
         `#${T}.Literal@1{value:[1,[2]]}`],
       ['a record construction', '{ a: (x), b: void, ...x, (x): 1 }',
@@ -253,16 +263,16 @@ describe('Flan AST nodes as values', () => {
     test.each([
       ['it.f(1, (it), ...it[2])', [
         'program: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
-        'varRef: it', 'call: (1, (it), ...it[2])', 'literal: 1', 'call: it',
-        'intrinsics', 'varRef: it', 'call: it[2]', 'varRef: it', 'literal: 2'
+        'varRef: it', 'call: (1, (it), ...it[2])', 'call: 1, (it)',
+        'literal: 1', 'varRef: it', 'call: it[2]', 'varRef: it', 'literal: 2'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
         'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
            + 'x.length',
         'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
         'call: [1, (it), void * 2, { a: void, b: it.c }]',
-        'literal: 1', 'call: (it)', 'intrinsics', 'varRef: it',
-        'literal: void * 2', 'call: { a: void, b: it.c }', 'intrinsics',
+        'call: 1, (it), void * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
+        'literal: void * 2',
         'construction: { a: void, b: it.c }', 'voidEntry: void', 'call: it.c',
         'varRef: it', 'call: x.length', 'varRef: x'
       ]],
@@ -278,19 +288,19 @@ describe('Flan AST nodes as values', () => {
       ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
         'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
         'call: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
+        'call: [1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }',
         'literal: [1, 2]',
-        'call: #"t" ([3, (it)]), { a: [4], b: (it) }', 'intrinsics',
         'call: #"t" ([3, (it)])', 'intrinsics', 'literal: "t"',
-        'call: [3, (it)]', 'literal: 3', 'call: (it)', 'intrinsics',
-        'varRef: it',
+        'call: [3, (it)]', 'literal: 3', 'varRef: it',
         'construction: { a: [4], b: (it) }', 'literal: [4]', 'varRef: it',
         'literal: #"u" (5)'
       ]],
       ['[void, void * 3, (it), void, void * (it)]', [
         'program: [void, void * 3, (it), void, void * (it)]',
         'call: [void, void * 3, (it), void, void * (it)]',
-        'literal: void, void * 3', 'call: (it)', 'intrinsics', 'varRef: it',
-        'literal: void', 'call: void * (it)', 'intrinsics', 'varRef: it'
+        'call: void, void * 3, (it)', 'literal: void, void * 3',
+        'varRef: it', 'literal: void', 'call: void * (it)', 'intrinsics',
+        'varRef: it'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
         'program: it.f(\n  1,\n  it.g\n)', 'call: it.f(\n  1,\n  it.g\n)',
@@ -320,15 +330,15 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseProgram('[void, void * 2, (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
 
-      // `[void * 3].concat(intrinsics.array(it))`.
+      // `[void * 3].append(it)`.
       expect(call.kind).toBe('call');
-      expect(call.name).toBe('concat');
+      expect(call.name).toBe('append');
       expect(call.target.kind).toBe('literal');
       expect(call.target.value).toStrictEqual(
         Fval1Parser.parseOne('[void * 3]'));
       expect(call.target.span).toStrictEqual({ start: 1, length: 14 });
       expect(call.args.length).toBe(1);
-      expect(call.args[0].name).toBe('array');
+      expect(call.args[0].kind).toBe('varRef');
     });
 
     test('make a run of holes counted by an expression a call of `emptyArray`', () => {

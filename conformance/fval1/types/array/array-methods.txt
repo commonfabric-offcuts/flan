@@ -307,3 +307,34 @@ stderr:
 program:1:1-31: Array too long: more than 4294967295 elements.
 --
 exit 1
+
+#
+# The method `append`: this array's elements and holes, then each argument
+# as an element (an array argument is one element, not flattened); with no
+# arguments, the array itself.
+#
+
+append.flan:
+[1, 2].append(3, 4);
+[1, 2].append();
+[].append();
+[void, 1].append(2, [3]);
+[void * 3].append(@x).length;
+[void * 4294967294].append(9).length
+--
+
+$ fvi --no-read --write-format=compact --load-from=append.flan
+[1,2,3,4]
+[1,2]
+[]
+[void,1,2,[3]]
+4
+4294967295
+--
+
+$ fvi --no-read '[void * 4294967295].append(1)'
+--
+stderr:
+program:1:1-29: Array too long: more than 4294967295 elements.
+--
+exit 1

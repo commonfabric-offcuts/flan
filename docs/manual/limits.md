@@ -358,7 +358,7 @@ value built through the library, on the same engine as the binary.
   included, the most a JavaScript array holds. A longer array is a syntax error,
   located at the hole count or element that would make it, or (for an
   array literal with an expression in it, the intrinsics object's
-  `emptyArray()`, or an array's `.concat()`) a runtime error:
+  `emptyArray()`, or an array's `.append()` or `.concat()`) a runtime error:
   `Array too long: more than 4294967295 elements.` A run of holes costs the same
   however long it is, so an array of 2^32 - 1 holes reads, writes, and hashes in
   a fraction of a second; what an array costs is in proportion to its elements

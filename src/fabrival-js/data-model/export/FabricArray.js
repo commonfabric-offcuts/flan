@@ -323,6 +323,35 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The method `append`: makes an array of this one's elements and holes
+   * followed by each argument, in order, as an element. It takes any number
+   * of arguments, none included (see `BaseFabricValue._prot_variadic()`).
+   * With none, the result is this array itself, not a copy.
+   *
+   * @param {...BaseFabricValue} items The elements to follow this array's.
+   * @returns {FabricArray} The extended array.
+   * @throws {FabrivalRuntimeError} Thrown if the result would be longer than
+   *   an array may be.
+   */
+  _model_append(...items) {
+    if (items.length === 0) {
+      return this;
+    } else if ((this.length + items.length) > FabricArray.MAX_LENGTH) {
+      throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+    }
+
+    const builder = new FabricArray.Builder();
+
+    builder.addArray(this);
+
+    for (let i = 0; i < items.length; i++) {
+      builder.addElement(items[i]);
+    }
+
+    return builder.build();
+  }
+
+  /**
    * The method `concat`: makes an array of this one's elements and holes
    * followed by those of each argument, in order. It takes any number of
    * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
@@ -884,6 +913,7 @@ export class FabricArray extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_variadic('append');
     this._prot_variadic('concat');
     Object.freeze(this);
   }
