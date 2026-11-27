@@ -274,7 +274,7 @@ the forms call are the AST's **intrinsics**:
 * `infix :==:`, `infix :!=:`: the
   [inter-type equality comparisons](../runtime/comparison.md#the-inter-type-equality-comparisons).
 * `infix :<:`, `infix :<=:`, `infix :>:`, `infix :>=:`, `infix :<=>:`: the
-  [ordering comparisons](../runtime/comparison.md#the-ordering-comparisons).
+  [inter-type ordering comparisons](../runtime/comparison.md#the-inter-type-ordering-comparisons).
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).

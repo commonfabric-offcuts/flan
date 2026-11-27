@@ -14,8 +14,8 @@ the [data model](../data-model/README.md#equality) defines:
   type or of different types, and every pair has an answer: no pair of
   values is an error to compare. `:==:` and `:!=:` say whether two values
   are [equal](../data-model/README.md#equality), and
-  [the ordering comparisons](#the-ordering-comparisons) `:<=>:`, `:<:`,
-  `:<=:`, `:>:`, and `:>=:` say how two values stand in the
+  [the inter-type ordering comparisons](#the-inter-type-ordering-comparisons)
+  `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values stand in the
   [order](../data-model/README.md#order) of all values.
 * **The intra-type comparisons**, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
   `<=>`, are the
@@ -126,7 +126,7 @@ false
 false
 ```
 
-## The ordering comparisons
+## The inter-type ordering comparisons
 
 Each says how its two operands stand in the
 [order](../data-model/README.md#order) of all values:
@@ -164,7 +164,7 @@ $ fvi --no-read --write-format=compact '[-0. :<=>: 0., 0. :<=>: -0., +infinity :
 [@"<",@">",@"<",@"=="]
 ```
 
-### What the ordering comparisons do
+### What the inter-type ordering comparisons do
 
 Each method takes two arguments, each of which must be a value, as the
 equality methods do. The result of `:<=>:` is a

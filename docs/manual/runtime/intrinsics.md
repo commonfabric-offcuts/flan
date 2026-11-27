@@ -36,8 +36,8 @@ call with another number of arguments is a
   which `:==:` and `:!=:` call.
 * `."infix :<=>:"()`, `."infix :<:"()`, `."infix :<=:"()`, `."infix :>:"()`,
   `."infix :>=:"()` -- The
-  [ordering comparisons](./comparison.md#the-ordering-comparisons), which
-  `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call.
+  [inter-type ordering comparisons](./comparison.md#the-inter-type-ordering-comparisons),
+  which `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call.
 * `."infix =="()`, `."infix !="()`, `."infix <=>"()`, `."infix <"()`,
   `."infix <="()`, `."infix >"()`, `."infix >="()` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
