@@ -1,0 +1,140 @@
+#
+# A program that cannot be read, does not parse, uses a variable it does not
+# bind, or fails as it runs ends the run with status 1. A message with a
+# position to cite begins with it; only those with nothing to locate begin
+# with `flan:`.
+#
+
+syntax.flan:
+stdout.printStr("before\n");
+[1,
+--
+
+runtime.flan:
+stdout.printStr("before\n");
+const xs = [1, 2];
+xs[5];
+stdout.printStr("not reached\n")
+--
+
+unbound.flan:
+stdout.printValue(zz)
+--
+
+$ flan syntax.flan
+--
+stderr:
+syntax.flan:3:1: Expected a value.
+--
+exit 1
+
+$ flan runtime.flan
+before
+--
+stderr:
+runtime.flan:3:1-5: Index 5 out of range (length 2).
+--
+exit 1
+
+$ flan unbound.flan
+--
+stderr:
+unbound.flan:1:19-20: Unbound variable: `zz`.
+--
+exit 1
+
+$ flan no-such-file.flan
+--
+stderr:
+flan: no-such-file.flan: Cannot open file.
+--
+exit 1
+
+$ flan --eval 'it'
+--
+stderr:
+program:1:1-2: Unbound variable: `it`.
+--
+exit 1
+
+$ flan --eval '[1, 2][5]'
+--
+stderr:
+program:1:1-9: Index 5 out of range (length 2).
+--
+exit 1
+
+$ flan --eval -
+--
+stderr:
+program:1:2: Expected an expression.
+--
+exit 1
+
+#
+# Usage errors end the run with status 2.
+#
+
+$ flan
+--
+stderr:
+flan: Missing program path.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --eval
+--
+stderr:
+flan: `--eval` needs a program.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --bogus prog.flan
+--
+stderr:
+flan: Unknown option: --bogus
+Try `flan --help`.
+--
+exit 2
+
+$ flan --debug-ast=1 --eval 1
+--
+stderr:
+flan: `--debug-ast` takes no value.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --eval=1 1
+--
+stderr:
+flan: `--eval` takes no value.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --tty --eval 1
+--
+stderr:
+flan: `--tty` needs a record.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --tty=none --tty=none --eval 1
+--
+stderr:
+flan: Cannot repeat `--tty`.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --tty='{ nope: 1 }' --eval 1
+--
+stderr:
+flan: --tty: Unknown tty option: `nope`.
+Try `flan --help`.
+--
+exit 2

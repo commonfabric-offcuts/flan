@@ -1,7 +1,7 @@
 @this/cli-common
 ================
 
-What the command-line tools share (today, `@this/fvi`):
+What the command-line tools, `@this/fvi` and `@this/flan`, share:
 
 * The `--tty` option (`TtyOptions`): its parsing, and its resolution, with
   what the tool finds out about its output, into the options a stream's

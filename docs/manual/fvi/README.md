@@ -16,7 +16,9 @@ In a single run, `fvi`:
 
 Values and their syntax are covered by the [data model](../data-model) and
 [FVAL1](../formats/fval1) chapters and expressions by the [Flan](../flan)
-page; this page covers how the tool is driven from a shell.
+page; this page covers how the tool is driven from a shell. To run a Flan
+program once, as a script, rather than against values, see the
+[`flan` command](../flan-cmd/README.md).
 
 ## Synopsis
 

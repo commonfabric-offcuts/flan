@@ -184,6 +184,8 @@ order, each depending only on those before it:
   printed and does none of the printing: it resolves its options and what
   it finds out about the output into the options a stream's `printValue()`
   takes, and prints each result with a `ValuePrinter` for them.
+* `flan/` (`@this/flan`): the `flan` CLI, `bin/flan.js`, which runs a Flan
+  program once with its arguments (or writes its AST, `--debug-ast`).
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.

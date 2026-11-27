@@ -1,7 +1,7 @@
 Manual
 ======
 
-Manual for the `fabrival` library and `fvi` CLI tool.
+Manual for the `fabrival` library and the `fvi` and `flan` CLI tools.
 
 This project's motto, borrowed from the object-capability community, is
 **"Death before confusion!"**: when something cannot be done exactly, the
@@ -34,6 +34,8 @@ Contents:
 * [`fvi` CLI tool](./fvi/README.md)
   * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
     wrapping when `fvi` writes to a terminal.
+* [`flan` command](./flan-cmd/README.md): running a Flan program, as a
+  script.
 * [`fabrival` library](./fabrival.md)
 * [Limits](./limits.md): the limits of the data model and formats, and
   those of this implementation, collected in one place.

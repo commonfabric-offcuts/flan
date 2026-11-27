@@ -930,7 +930,8 @@ export default [
         ...globals.node,
         // Defined at bundle time by the standalone build
         // (`src/tester/build/build-sea.js`); undefined otherwise.
-        FVI_VERSION: 'readonly'
+        FLAN_VERSION: 'readonly',
+        FVI_VERSION:  'readonly'
       }
     },
     rules: {

@@ -1,0 +1,191 @@
+import { Fabrival, FabrivalArgumentError, Utf8 } from '@this/fabrival';
+
+import { Flan } from '#x/Flan';
+
+beforeAll(async () => {
+  await Fabrival.init();
+});
+
+/**
+ * Runs the tool with the given arguments, files, and stdin.
+ *
+ * @param {Array<string>} args The arguments.
+ * @param {object} [opts] Options.
+ * @param {{ [path: string]: string }} [opts.files] The files, by path.
+ * @param {string} [opts.stdin] The text on stdin.
+ * @param {boolean} [opts.isTTY] Whether stdout is a terminal.
+ * @returns {{ status: number, stdout: string, stderr: string }} What it did.
+ */
+function run(args, { files = {}, stdin = '', isTTY = false } = {}) {
+  let stdout = '';
+  let stderr = '';
+
+  const inputOver = (text) => {
+    let bytes = Utf8.encode(text);
+
+    return {
+      read: (buffer) => {
+        const count = Math.min(buffer.length, bytes.length);
+
+        buffer.set(bytes.subarray(0, count));
+        bytes = bytes.subarray(count);
+        return count;
+      },
+      close: () => { /* Nothing to close. */ }
+    };
+  };
+
+  const status = Flan.run(args, {
+    version:         '1.2.3',
+    argv:            ['flan', ...args],
+    isTTY,
+    columns:         null,
+    env:             { HOME: '/h' },
+    queryBackground: () => null,
+    write:           (fd, text) => {
+      if (fd === 1) {
+        stdout += text;
+      } else {
+        stderr += text;
+      }
+    },
+    openSource: (path) => {
+      if (path === '-') {
+        return inputOver(stdin);
+      } else if (Object.hasOwn(files, path)) {
+        return inputOver(files[path]);
+      }
+      throw new Error('Cannot open file.');
+    }
+  });
+
+  return { status, stdout, stderr };
+}
+
+describe('run()', () => {
+  test('runs a program from a file, with its arguments as strings', () => {
+    const files = {
+      'p.flan': 'stdout.printValue(globals.args, { layout: @compact })'
+    };
+
+    expect(run(['p.flan', 'a', '--b'], { files }))
+      .toEqual({ status: 0, stdout: '["a","--b"]\n', stderr: '' });
+  });
+
+  test('runs a program from stdin, for `-`', () => {
+    expect(run(['-'], { stdin: 'stdout.printStr("hi\\n")' }))
+      .toEqual({ status: 0, stdout: 'hi\n', stderr: '' });
+  });
+
+  test('takes the text with `--eval`, `-` being text', () => {
+    expect(run(['--eval', 'stdout.printValue([1, 2].length)']))
+      .toEqual({ status: 0, stdout: '2\n', stderr: '' });
+    expect(run(['--eval', '-']).stderr)
+      .toBe('program:1:2: Expected an expression.\n');
+  });
+
+  test('discards the values of expression statements', () => {
+    expect(run(['--eval', '1; [2]; "three"']))
+      .toEqual({ status: 0, stdout: '', stderr: '' });
+  });
+
+  test('takes everything after the program as arguments', () => {
+    expect(run(['--eval', 'stdout.printValue(globals.args.length)',
+      '--eval', '--tty=x']).stdout).toBe('2\n');
+  });
+
+  test('passes `argv` and `env` in `globals`', () => {
+    expect(run(['--eval', 'stdout.printValue(globals.env, { layout: @compact })'])
+      .stdout).toBe('{HOME:"/h"}\n');
+    expect(run(['--eval', 'stdout.printValue(globals.argv.length)', 'x'])
+      .stdout).toBe('4\n');
+  });
+
+  test('writes stdout before what goes to stderr after it', () => {
+    const result =
+      run(['--eval', 'stdout.printStr("a"); stderr.printStr("b")']);
+
+    expect(result).toEqual({ status: 0, stdout: 'a', stderr: 'b' });
+  });
+
+  test('locates a runtime error and exits with status 1', () => {
+    expect(run(['--eval', 'stdout.printStr("x\\n"); [1][3]'])).toEqual({
+      status: 1,
+      stdout: 'x\n',
+      stderr: 'program:1:25-30: Index 3 out of range (length 1).\n'
+    });
+  });
+
+  test('locates a syntax error, naming the file', () => {
+    expect(run(['p.flan'], { files: { 'p.flan': '\n[1,' } })).toEqual({
+      status: 1, stdout: '', stderr: 'p.flan:2:4: Expected a value.\n'
+    });
+  });
+
+  test('locates an unbound variable before running anything', () => {
+    expect(run(['--eval', 'stdout.printStr("x"); zz'])).toEqual({
+      status: 1, stdout: '', stderr: 'program:1:23-24: Unbound variable: `zz`.\n'
+    });
+  });
+
+  test('reports a file that cannot be opened, with status 1', () => {
+    expect(run(['nope.flan'])).toEqual({
+      status: 1, stdout: '', stderr: 'flan: nope.flan: Cannot open file.\n'
+    });
+  });
+
+  test('reports usage errors with status 2', () => {
+    /** @type {Array<[Array<string>, string]>} */
+    const cases = [
+      [[], 'Missing program path.'],
+      [['--eval'], '`--eval` needs a program.'],
+      [['--frob', 'p'], 'Unknown option: --frob'],
+      [['--debug-ast=1', 'p'], '`--debug-ast` takes no value.'],
+      [['--tty', 'p'], '`--tty` needs a record.'],
+      [['--tty=none', '--tty=none', 'p'], 'Cannot repeat `--tty`.']
+    ];
+
+    for (const [args, message] of cases) {
+      expect(run(args)).toEqual({
+        status: 2,
+        stdout: '',
+        stderr: `flan: ${message}\nTry \`flan --help\`.\n`
+      });
+    }
+  });
+
+  test('writes the usage and the version', () => {
+    const help = run(['--help']);
+
+    expect(help.status).toBe(0);
+    expect(help.stdout).toMatch(/^flan: Run a Flan program\n\nUsage: flan /);
+    expect(run(['--version']))
+      .toEqual({ status: 0, stdout: 'flan 1.2.3\n', stderr: '' });
+  });
+
+  test('writes the AST with `--debug-ast`, running nothing', () => {
+    const result = run(['--debug-ast', '--eval', 'stdout.printStr("x")']);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toMatch(/^#core\.flan\.ast\.Program@1 \{\n/);
+    expect(result.stdout).toContain('path: "program"');
+    expect(result.stdout).not.toMatch(/^x/);
+  });
+
+  test('applies `--tty` to `--debug-ast` output', () => {
+    const plain   = run(['--debug-ast', '--eval', 'x']);
+    const colored = run(['--tty={ color: @ansi16 }', '--debug-ast', '--eval',
+      'x'], { isTTY: true });
+
+    expect(plain.stdout).not.toContain('\u001b[');
+    expect(colored.stdout).toContain('\u001b[');
+  });
+
+  test('rejects malformed arguments', () => {
+    // @ts-expect-error: a string for the arguments, on purpose
+    expect(() => Flan.run('x', {})).toThrow(FabrivalArgumentError);
+    expect(() => Flan.run([], null)).toThrow(FabrivalArgumentError);
+    expect(() => Flan.run([], { argv: 'x' })).toThrow(FabrivalArgumentError);
+  });
+});

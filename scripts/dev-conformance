@@ -4,14 +4,19 @@
 # implementations. See `docs/development/building.md`.
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-#         [--only=<text>] [--jobs=<n>] [--fvi=<path>] [--update]
+#         [--only=<text>] [--jobs=<n>] [--fvi=<path>] [--flan=<path>] \
+#         [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
 # (`out/fabrival-js/bin/fvi.js`), the native Rust CLI (`out/fabrival-rust/fvi`),
 # and the Rust WASM CLI (`out/fabrival-rust/fvi.wasm`, under `wasmtime`).
 # `--sea` runs against the standalone binary (`out/node-sea/fvi`, which
-# `scripts/dev-build --sea` makes), and `--fvi` against the given executable.
+# `scripts/dev-build --sea` makes), and `--fvi` against the given executable,
+# with `--flan` naming that implementation's `flan`, if it has one. The JS and
+# standalone builds have a `flan` (`out/fabrival-js/bin/flan.js`,
+# `out/node-sea/flan`); the Rust builds do not, so their runs skip the cases'
+# `flan` commands.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
@@ -46,6 +51,7 @@ doWasm=0
 doSea=0
 doUpdate=0
 fviPath=''
+flanPath=''
 runnerArgs=()
 
 for arg in "$@"; do
@@ -56,6 +62,7 @@ for arg in "$@"; do
         --wasm)   doWasm=1 ;;
         --sea)    doSea=1 ;;
         --fvi=*)  fviPath="${arg#--fvi=}" ;;
+        --flan=*) flanPath="${arg#--flan=}" ;;
         --update)
             doUpdate=1
             runnerArgs+=("${arg}")
@@ -134,37 +141,51 @@ fi
 exit-if-missing-deps
 exit-if-not-built
 
-# Runs the runner against one implementation, given a label and a command.
+# Runs the runner against one implementation, given a label, the path of its
+# `flan` (empty for none), and its `fvi` command.
 function run-against {
     local label="$1"
-    shift
+    local flan="$2"
+    shift 2
+
+    local flanArgs=()
+    if [[ ${flan} != '' ]]; then
+        flanArgs=(--flan="${flan}")
+    fi
 
     echo "=== ${label}"
-    node "${runner}" "${runnerArgs[@]}" "${projectDir}/conformance" "$@"
+    node "${runner}" "${runnerArgs[@]}" "${flanArgs[@]}" \
+        "${projectDir}/conformance" "$@"
 }
 
 errors=0
 
 if [[ ${fviPath} != '' ]]; then
-    run-against "${fviPath}" "${fviPath}" || (( errors++ ))
+    run-against "${fviPath}" "${flanPath}" "${fviPath}" || (( errors++ ))
 fi
 
 if (( doJs )); then
-    run-against 'JS' node "${outDir}/fabrival-js/bin/fvi.js" || (( errors++ ))
+    run-against 'JS' "${outDir}/fabrival-js/bin/flan.js" \
+        node "${outDir}/fabrival-js/bin/fvi.js" \
+    || (( errors++ ))
 fi
 
 if (( doRust )); then
-    run-against 'Rust (native)' "${outDir}/fabrival-rust/fvi" || (( errors++ ))
+    run-against 'Rust (native)' '' "${outDir}/fabrival-rust/fvi" \
+    || (( errors++ ))
 fi
 
 if (( doWasm )); then
     use-dev-setup
-    run-against 'Rust (WASM)' wasmtime run "${outDir}/fabrival-rust/fvi.wasm" \
+    run-against 'Rust (WASM)' '' \
+        wasmtime run "${outDir}/fabrival-rust/fvi.wasm" \
     || (( errors++ ))
 fi
 
 if (( doSea )); then
-    run-against 'Standalone (SEA)' "${outDir}/node-sea/fvi" || (( errors++ ))
+    run-against 'Standalone (SEA)' "${outDir}/node-sea/flan" \
+        "${outDir}/node-sea/fvi" \
+    || (( errors++ ))
 fi
 
 echo ''

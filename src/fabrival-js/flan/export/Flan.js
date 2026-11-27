@@ -1,0 +1,74 @@
+import { Exit } from '@this/cli-common';
+import { FabrivalArgumentError } from '@this/fabrival';
+
+import { FlanRunner } from '#p/FlanRunner';
+
+/**
+ * The `flan` command-line tool, per `docs/manual/flan-cmd/README.md`:
+ * `flan [<option> ...] [--] <program-path> [<arg> ...]` reads a Flan program
+ * and runs it with the arguments as `globals.args`; `--eval` takes the
+ * program text in place of the path; `--debug-ast` writes the program's AST
+ * instead of running it. The tool runs against an I/O environment it is given,
+ * as `Fvi` does, so that the conformance tests run it in-process.
+ *
+ * Exit status: 0 on success; 1 if the program cannot be read or parsed, binds
+ * no variable it uses, or fails as it runs; 2 for a usage error.
+ */
+export class Flan {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {number} How much output text, in UTF-16 code units, to hold
+   * before writing it, when nothing else calls for a write sooner.
+   */
+  static OUTPUT_BUFFER_SIZE = 65536;
+
+  /**
+   * Runs the tool.
+   *
+   * @param {Array<string>} args The command-line arguments, without the
+   *   executable and script.
+   * @param {object} io The I/O environment: `version` (string, for
+   *   `--version`); `argv` (the raw arguments of the invocation as the host
+   *   presents them, the program first and then `args`, for
+   *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
+   *   (the terminal's width, or `null`); `env` (the environment variables,
+   *   for color detection and `globals.env`); `queryBackground()` (asks the
+   *   terminal for its background color, returning `{ r, g, b }` or `null`;
+   *   called only when stdout is a terminal and `--debug-ast` output is
+   *   colored); `write(fd, text)` (writes to stdout, `1`, or stderr, `2`);
+   *   and `openSource(path)`, which opens a file (`-` for stdin) as
+   *   `{ read(buffer), close() }`, `read` filling the start of a `Uint8Array`
+   *   and returning how many bytes it read (`0` at the end), or throws an
+   *   `Error` whose message says why it could not be opened. The output is
+   *   written in batches, and all of it before `run()` returns or throws.
+   * @returns {number} The exit status.
+   */
+  static run(args, io) {
+    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+      throw FabrivalArgumentError.mustBe('args', 'Array<string>');
+    } else if ((io === null) || (typeof io !== 'object')) {
+      throw FabrivalArgumentError.mustBe('io', 'object');
+    } else if (!Array.isArray(io.argv)
+        || !io.argv.every((a) => typeof a === 'string')) {
+      throw FabrivalArgumentError.mustBe('io.argv', 'Array<string>');
+    }
+
+    try {
+      return FlanRunner.run(args, io, Flan.OUTPUT_BUFFER_SIZE);
+    } catch (e) {
+      if (e instanceof Exit) {
+        return e.status;
+      }
+      throw e;
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

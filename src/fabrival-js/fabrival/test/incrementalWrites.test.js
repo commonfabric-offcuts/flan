@@ -273,7 +273,10 @@ describe('the conformance suite, written whole and as it is made', () => {
     for (const command of file.commands) {
       const recognized = CommandLine.recognize(command.text);
 
-      if ((recognized === null) || command.text.includes('globals.argv')) {
+      // `flan` has no `--incremental-writes`, and nothing it writes is a
+      // result.
+      if ((recognized === null) || (recognized.tool !== 'fvi')
+          || command.text.includes('globals.argv')) {
         continue;
       }
 

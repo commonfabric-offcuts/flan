@@ -3,7 +3,7 @@
  * partial command recognizer for the in-process conformance run reads it: in
  * the one shape the library can run without a shell, as
  * `conformance/README.md` documents it: optional `NAME=value` assignments,
- * then `fvi` and its arguments (plain or quoted words), optionally
+ * then `fvi` or `flan` and its arguments (plain or quoted words), optionally
  * `< <name>` to read a file section on stdin, optionally `| quote`. Anything
  * else is reported as not recognized, and the consumer skips the command.
  *
@@ -20,8 +20,11 @@ export class CommandLine {
   /** @type {Map<string, string>} The environment assignments. */
   #env;
 
+  /** @type {string} The tool the command runs: `fvi` or `flan`. */
+  #tool;
+
   /**
-   * @type {ReadonlyArray<string>} The arguments to `fvi`, after the command
+   * @type {ReadonlyArray<string>} The arguments to the tool, after its
    * name.
    */
   #args;
@@ -36,12 +39,14 @@ export class CommandLine {
    * Constructs an instance.
    *
    * @param {Map<string, string>} env The environment assignments.
+   * @param {string} tool The tool: `fvi` or `flan`.
    * @param {Array<string>} args The arguments.
    * @param {?string} stdinFile The stdin file section name, or `null`.
    * @param {boolean} quoted Whether piped through `quote`.
    */
-  constructor(env, args, stdinFile, quoted) {
+  constructor(env, tool, args, stdinFile, quoted) {
     this.#env       = env;
+    this.#tool      = tool;
     this.#args      = Object.freeze([...args]);
     this.#stdinFile = stdinFile;
     this.#quoted    = quoted;
@@ -52,7 +57,7 @@ export class CommandLine {
   // Instance members
   //
 
-  /** @returns {ReadonlyArray<string>} The arguments to `fvi`. */
+  /** @returns {ReadonlyArray<string>} The arguments to the tool. */
   get args() {
     return this.#args;
   }
@@ -72,9 +77,17 @@ export class CommandLine {
     return this.#stdinFile;
   }
 
+  /** @returns {string} The tool the command runs: `fvi` or `flan`. */
+  get tool() {
+    return this.#tool;
+  }
+
   //
   // Static members
   //
+
+  /** @type {ReadonlyArray<string>} The tools a command may run. */
+  static TOOLS = Object.freeze(['fvi', 'flan']);
 
   /** @type {RegExp} Matcher for an environment assignment word. */
   static #ASSIGNMENT_REGEX = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
@@ -131,9 +144,12 @@ export class CommandLine {
       env.set(match[1], match[2]);
     }
 
-    if ((i >= words.length) || words[i].quoted || (words[i].text !== 'fvi')) {
+    if ((i >= words.length) || words[i].quoted
+        || !CommandLine.TOOLS.includes(words[i].text)) {
       return null;
     }
+
+    const tool = words[i].text;
 
     i++;
 
@@ -167,7 +183,7 @@ export class CommandLine {
       }
     }
 
-    return new CommandLine(env, args, stdinFile, quoted);
+    return new CommandLine(env, tool, args, stdinFile, quoted);
   }
 
   /**

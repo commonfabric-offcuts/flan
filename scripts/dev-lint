@@ -155,7 +155,8 @@ if (( doDocs )); then
     || (( errors++ ))
     node "${srcDir}/tester/lint/check-links.js" "${projectDir}" \
     || (( errors++ ))
-    node "${srcDir}/tester/lint/check-examples.js" "${projectDir}" \
+    node "${srcDir}/tester/lint/check-examples.js" \
+        --flan="${outDir}/fabrival-js/bin/flan.js" "${projectDir}" \
         node "${fviJs}" \
     || (( errors++ ))
 fi

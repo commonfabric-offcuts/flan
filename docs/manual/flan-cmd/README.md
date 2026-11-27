@@ -1,0 +1,124 @@
+Manual: The `flan` command
+==========================
+
+`flan` runs a [Flan](../flan/README.md) program, as `node`, `java`, or
+`python` run theirs: it reads the program, runs it once with the arguments it
+is given, and the program's output is what it prints. Flan itself, the
+language, is the same whether `flan` runs it or [`fvi`](../fvi/README.md)
+evaluates it against values; this page covers the command.
+
+## Synopsis
+
+```
+flan [<option> ...] [--] <program-path> [<arg> ...]
+flan [<option> ...] --eval [--] <program> [<arg> ...]
+flan --help
+flan --version
+```
+
+Options:
+
+* `--eval`: take `<program>` as the program's text, in place of a path.
+* `--debug-ast`: write the program's AST instead of running it (see
+  [below](#writing-the-ast)).
+* `--tty=<record>`: the tty options, as `fvi` takes them (see
+  [below](#terminal-output)).
+
+The options come before the program; everything after it is an argument of
+the program, even an argument that looks like an option. `--` ends the options
+explicitly, for a program path that begins with `-`. `--help` writes a usage
+summary, and `--version` the version, to stdout.
+
+## The program
+
+`<program-path>` names the file holding the program, a statement list, which
+is read as UTF-8. The path `-` means stdin. With `--eval`, `<program>` is the
+program's text itself, and `-` is then just that text.
+
+The program's name, which locations and the AST's spans give, is the path as
+given; `stdin` for a program read from stdin, as `fvi` names stdin; and
+`program` for one given with `--eval`, as `fvi` names the program it is
+given.
+
+## Running
+
+The program runs once, in the
+[standard global environment](../runtime/README.md#the-standard-global-environment)
+with `globals` bound as well (there is no `it`):
+
+* `globals.args` is the arguments after the program, each a `string`.
+* `globals.argv` is the raw arguments, the command as the host names it
+  first, then every argument as given, options and all.
+* `globals.env` is the environment variables.
+
+The program's [statements](../flan/README.md#const-declarations) run in order.
+The values of its expressions are discarded: what the program prints to
+`stdout` and `stderr` (see [streams](../runtime/streams.md)) is its output.
+`flan` reads nothing else: stdin is read only for a program given as `-`.
+
+```
+$ flan --eval 'stdout.printValue([1, 2].length)'
+2
+$ flan --eval 'stdout.printValue(globals.args, { layout: @compact })' a --b
+["a","--b"]
+```
+
+Before running, `flan` checks that every variable the program uses is bound;
+one that is not is an error, located at the variable's first use.
+
+## Errors and exit status
+
+The exit status is `0` when the program runs to its end; `1` when the program
+cannot be read or does not parse, uses a variable that is not bound, or fails
+as it runs; and `2` for a usage error (an unknown or malformed option, or no
+program).
+
+A message with a position to cite begins with it, in the forms the
+[errors page](../flan/errors.md#location) gives, and has no `flan:` before it;
+only a message with nothing to locate (a usage error, or a file that cannot be
+opened) begins with `flan:`. Runtime errors are located at the extent of the
+part of the program where they arose:
+
+```
+$ flan --eval '[1, 2][5]'
+program:1:1-9: Index 5 out of range (length 2).
+$ flan --eval 'it'
+program:1:1-2: Unbound variable: `it`.
+```
+
+## Writing the AST
+
+With `--debug-ast`, `flan` parses the program and writes its AST, the
+[Flan AST types](../flan/ast.md) value parsing produces, as one FVAL1 value
+in the [simple indented form](../formats/fval1/README.md#output-forms), with
+spans (the root's naming the program), and runs nothing. A program that does
+not parse is reported as when running it.
+
+```
+$ flan --debug-ast --eval 'x'
+#core.flan.ast.Program@1 {
+  span: {
+    length: 1,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.VarRef@1 {
+      name: @x,
+      span: {
+        length: 1,
+        start: 0
+      }
+    }
+  ]
+}
+```
+
+## Terminal output
+
+`--tty=<record>` takes the same values as `fvi`'s
+[`--tty` option](../fvi/fvi-tty.md#the---tty-option): a record, `@<path>` for
+a file holding one, or `none`, with the same meanings and errors. It applies
+only to output that `flan` writes itself, not to what the program prints
+through its streams, which the program styles as it directs; today that is
+the AST that `--debug-ast` writes.

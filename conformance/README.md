@@ -2,7 +2,8 @@ Conformance
 ===========
 
 This directory holds the conformance suite: case files which any
-implementation of `fvi` must pass. The format of a case file and the harness
+implementation of `fvi` must pass, and, for one which has a `flan`, its `flan`
+too. The format of a case file and the harness
 that runs one are specified here, and nowhere else; every tool that reads or
 writes case files follows this document.
 
@@ -41,14 +42,15 @@ The top level groups the areas by what their cases are mostly about:
   `flan/quantUnits/`)
   and expression text (`flan/expressionInput/`). Such a text appears both as a
   program, evaluated successfully, and as FVAL1 input, a syntax error.
-* `cli/` holds the areas for `fvi` as a program: read modes and sources, loading
-  the program from a file (`cli/loadFrom/`), encoding errors, usage errors,
-  source names in errors, `--help` and `--version`, output through a pipe
-  (`cli/output/`), results written to a file (`cli/outputFiles/`), each result
-  written whole or as it is made (`cli/incrementalWrites/`), and the terminal as a
-  device (`cli/tty/`: the `--tty` option, so color at each depth and mode,
-  palettes, width, the right margin, the border, and wrapping, with color
-  and without).
+* `cli/` holds the areas for the commands as programs. For `fvi`: read modes and
+  sources, loading the program from a file (`cli/loadFrom/`), encoding errors,
+  usage errors, source names in errors, `--help` and `--version`, output through
+  a pipe (`cli/output/`), results written to a file (`cli/outputFiles/`), each
+  result written whole or as it is made (`cli/incrementalWrites/`), and the
+  terminal as a device (`cli/tty/`: the `--tty` option, so color at each depth
+  and mode, palettes, width, the right margin, the border, and wrapping, with
+  color and without). For `flan`, `cli/flan/`: running a program from a file,
+  stdin, or `--eval`, its errors, and `--debug-ast`.
 * `labs/` holds everything imported from the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project: the generated areas
   `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies
@@ -259,9 +261,12 @@ language must implement alike:
 * The command line runs as `bash -c`, with `set -o pipefail` in effect, so
   that a pipeline such as `fvi ... | quote` reports `fvi`'s failure rather
   than `quote`'s success.
-* `fvi` and `quote` are found through `PATH`, which begins with a directory
-  the harness makes, holding `fvi`, a wrapper which runs the implementation
-  under test, and `quote`, a wrapper for exactly
+* `fvi`, `flan`, and `quote` are found through `PATH`, which begins with a
+  directory the harness makes, holding `fvi`, a wrapper which runs the
+  implementation under test; `flan`, a wrapper which runs that
+  implementation's `flan`, if it has one (a run of an implementation without
+  one skips the commands which run `flan`, and says how many); and `quote`, a
+  wrapper for exactly
   `fvi --read-format=string:whole-file it`: `quote` writes its whole stdin as
   one string value, which is how a case pins colored or otherwise unprintable
   output in FVAL1's own string form (`\e` for an escape
@@ -284,21 +289,21 @@ and in a browser, where no shell can be forked
 command lines of exactly this shape, and no other:
 
 ```
-[<NAME>=<value> ...] fvi [<argument> ...] [< <name>] [| quote]
+[<NAME>=<value> ...] fvi|flan [<argument> ...] [< <name>] [| quote]
 ```
 
 with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
 with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
 character outside quotes; a backslash and line break joining a continued command
-dropped, as the shell drops them). Nothing of the shell beyond that is read:
-no expansion, no other command or pipe, no other redirect. That run passes a
-recognized command to the library's own `Fvi.run()`, the same code the CLI runs,
-with the file sections as its inputs. It writes no files: a file named by
-`--write-to` or `--append-to` cannot be opened there, and a case that writes one
-shows its contents with `cat`, which is checked only through the shell. It skips
-a command outside that shape, which is checked only through the shell; the tools
-which generate case files write only recognized commands, so that run covers the
-whole generated suite.
+dropped, as the shell drops them). Nothing of the shell beyond that is read: no
+expansion, no other command or pipe, no other redirect. That run passes a
+recognized command to the library's own `Fvi.run()` (or `Flan.run()`), the same
+code the CLI runs, with the file sections as its inputs. It writes no files: a
+file named by `--write-to` or `--append-to` cannot be opened there, and a case
+that writes one shows its contents with `cat`, which is checked only through the
+shell. It skips a command outside that shape, which is checked only through the
+shell; the tools which generate case files write only recognized commands, so
+that run covers the whole generated suite.
 
 ## Running
 

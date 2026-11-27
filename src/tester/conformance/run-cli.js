@@ -5,7 +5,7 @@
  * `conformance/README.md` ("The harness").
  *
  *     node run-cli.js [--jobs=<n>] [--only=<text>] [--library=<index.js>] \
- *         [--update] <conformance-dir> <command> [<arg>...]
+ *         [--flan=<path>] [--update] <conformance-dir> <command> [<arg>...]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -20,7 +20,10 @@
  * given text; `--jobs` sets how many commands run at once (default 8).
  * `--library` names the library's entry point, used to decode `values`
  * sections and to read `| quote` outputs (default: the built JS tree beside
- * this tooling).
+ * this tooling). `--flan` names the implementation's `flan` (a `.js` file
+ * runs under Node), for which the runner puts a `flan` wrapper beside the
+ * others; without it, a command that runs `flan` is skipped, and counted as
+ * skipped.
  *
  * With `--update`, instead of judging, the runner rewrites each case file's
  * expectations to what the commands produced, as `conformance/README.md`
@@ -45,6 +48,12 @@ import { QuotedOutput } from './QuotedOutput.js';
 import { ShellHarness } from './ShellHarness.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
+
+/**
+ * @type {RegExp} Matcher for a command line that runs `flan`: its first
+ * command, after any environment assignments, is `flan`.
+ */
+const FLAN_COMMAND_REGEX = /^(?:\s*[A-Za-z_]\w*=\S*)*\s*flan(?:\s|$)/;
 
 /** @type {string} The directory this script is in. */
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -228,6 +237,7 @@ async function main() {
   let   only    = null;
   let   library = DEFAULT_LIBRARY;
   let   update  = false;
+  let   flan    = null;
   const rest    = [];
 
   for (const arg of argv.slice(2)) {
@@ -239,6 +249,8 @@ async function main() {
       only = arg.slice('--only='.length);
     } else if (arg.startsWith('--library=')) {
       library = arg.slice('--library='.length);
+    } else if (arg.startsWith('--flan=')) {
+      flan = arg.slice('--flan='.length);
     } else if (arg === '--update') {
       update = true;
     } else {
@@ -251,7 +263,8 @@ async function main() {
   if (!(dir && (command.length > 0)
       && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] '
-      + '[--library=<index.js>] [--update] <conformance-dir> <command> '
+      + '[--library=<index.js>] [--flan=<path>] [--update] <conformance-dir> '
+      + '<command> '
       + '[<arg>...]');
     return 2;
   }
@@ -285,11 +298,13 @@ async function main() {
 
   const start  = hrtime.bigint();
   const runDir = await mkdtemp(join(tmpdir(), 'fabrival-conformance-'));
-  let   failed = 0;
-  let   total  = 0;
+  let   failed      = 0;
+  let   total       = 0;
+  let   skippedFlan = 0;
 
   try {
-    const harness = await ShellHarness.make(runDir, command);
+    const harness = await ShellHarness.make(runDir, command,
+      (flan === null) ? null : ShellHarness.commandOfPath(flan));
     const tasks   = [];
 
     for (const [i, file] of files.entries()) {
@@ -301,6 +316,11 @@ async function main() {
       }
 
       for (const cmd of file.commands) {
+        if ((flan === null) && FLAN_COMMAND_REGEX.test(cmd.text)) {
+          skippedFlan++;
+          continue;
+        }
+
         total++;
         tasks.push(async () => {
           const result  = await harness.run(cmd.text, workDir);
@@ -339,6 +359,10 @@ async function main() {
   }
 
   console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
+
+  if (skippedFlan !== 0) {
+    console.log(`Skipped ${skippedFlan} \`flan\` command(s): no \`--flan\` given.`);
+  }
 
   return (failed === 0) ? 0 : 1;
 }

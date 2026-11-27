@@ -3,16 +3,17 @@
  * `fvi`, and reports where a page shows something other than what the
  * commands do. Usage:
  *
- *     node check-examples.js [--jobs=<n>] [--only=<text>] <project-dir> \
- *         <command> [<arg>...]
+ *     node check-examples.js [--jobs=<n>] [--only=<text>] [--flan=<path>] \
+ *         <project-dir> <command> [<arg>...]
  *
  * The examples are as `CommandExampleBlock` reads them, from every Markdown
  * file in the project (see `DocFiles`); `docs/development/building.md`
  * ("Command examples") states how a page writes one, and how it marks a
  * block to skip.
  * `<command>` plus `<arg>`s is how to run `fvi`, as for the conformance
- * runner, whose harness (`ShellHarness`) this uses: `fvi` and `quote` first
- * on the `PATH`, an environment of just `PATH` and `HOME`, and `bash -c`.
+ * runner, whose harness (`ShellHarness`) this uses: `fvi` and `quote` (and
+ * `flan`, which `--flan` names, a `.js` file running under Node) first on
+ * the `PATH`, an environment of just `PATH` and `HOME`, and `bash -c`.
  *
  * Each example block runs as one shell script, in a fresh empty working
  * directory (also `HOME`) with stdin empty, its commands in order, so that a
@@ -119,6 +120,7 @@ async function runBlock(harness, workDir, block) {
 async function main() {
   let   jobs = 8;
   let   only = null;
+  let   flan = null;
   const rest = [];
 
   for (const arg of argv.slice(2)) {
@@ -128,6 +130,8 @@ async function main() {
       jobs = Number(arg.slice('--jobs='.length));
     } else if (arg.startsWith('--only=')) {
       only = arg.slice('--only='.length);
+    } else if (arg.startsWith('--flan=')) {
+      flan = arg.slice('--flan='.length);
     } else {
       rest.push(arg);
     }
@@ -138,7 +142,7 @@ async function main() {
   if (!(projectDir && (command.length > 0)
       && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: check-examples.js [--jobs=<n>] [--only=<text>] '
-      + '<project-dir> <command> [<arg>...]');
+      + '[--flan=<path>] <project-dir> <command> [<arg>...]');
     return 2;
   }
 
@@ -165,7 +169,8 @@ async function main() {
   let   failed  = 0;
 
   try {
-    const harness = await ShellHarness.make(runDir, command);
+    const harness = await ShellHarness.make(runDir, command,
+      (flan === null) ? null : ShellHarness.commandOfPath(flan));
     const tasks   = toRun.map((block, i) =>
       () => runBlock(harness, join(runDir, `block-${i}`), block));
 

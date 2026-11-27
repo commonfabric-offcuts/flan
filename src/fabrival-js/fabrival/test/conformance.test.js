@@ -3,14 +3,15 @@
  * files the CLI runner (`run-cli.js`) hands to a real shell, for the
  * commands of the one shape `CommandLine` recognizes (see
  * `conformance/README.md`, "The in-process run"). We run each recognized
- * command through `Fvi.run()` with the case's file sections as its inputs,
- * and `| quote` as a second run, and count anything else as skipped. Nearly
- * every command in the suite is of that shape, so this run covers nearly the
- * whole suite, in Node and in the browser.
+ * command through `Fvi.run()` (or `Flan.run()`) with the case's file
+ * sections as its inputs, and `| quote` as a second run, and count anything
+ * else as skipped. Nearly every command in the suite is of that shape, so
+ * this run covers nearly the whole suite, in Node and in the browser.
  */
 
 import { Fval1Parser } from '@this/codec-fval1';
 import { Fabrival } from '@this/fabrival';
+import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
@@ -25,7 +26,7 @@ const files = CaseFile.parseAll(
 
 const quotedOutput = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
 
-const { runCommand } = InProcessRun.forLibrary({ Fvi, Utf8 });
+const { runCommand } = InProcessRun.forLibrary({ Flan, Fvi, Utf8 });
 
 const text = (bytes) => Utf8.decode(bytes);
 

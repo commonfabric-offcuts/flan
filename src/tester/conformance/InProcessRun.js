@@ -50,7 +50,8 @@ function inputOver(bytes) {
 }
 
 /**
- * Runner of conformance commands in-process, through the library's `Fvi.run()`,
+ * Runner of conformance commands in-process, through the library's `Fvi.run()`
+ * (and `Flan.run()`, for a `flan` command),
  * as `conformance/README.md` ("The in-process run") describes: a command line
  * `CommandLine` recognizes, with a case file's file sections as its inputs and
  * no file to write, and `| quote` as a second run. Built over the library
@@ -65,8 +66,9 @@ export class InProcessRun {
   /**
    * Makes a runner over the given library pieces.
    *
-   * @param {{ Fvi: object, Utf8: object }} library The library's `Fvi` and
-   *   `Utf8` classes.
+   * @param {{ Fvi: object, Flan?: object, Utf8: object }} library The
+   *   library's `Fvi`, `Flan` (optional: without it, a `flan` command
+   *   cannot be run), and `Utf8` classes.
    * @returns {{ runCommand: Function }} `runCommand(file, command, before)`
    *   runs a recognized command (a `CommandLine`) of a `CaseFile`, with the
    *   arguments `before` (an array, empty when absent) put ahead of the
@@ -74,13 +76,19 @@ export class InProcessRun {
    *   would report them under `set -o pipefail`.
    */
   static forLibrary(library) {
-    const { Fvi, Utf8 } = library;
+    const { Fvi, Flan = null, Utf8 } = library;
 
-    const runFvi = (file, args, stdin, env) => {
+    const runTool = (tool, file, args, stdin, env) => {
       const output = new Output();
-      const status = Fvi.run(args, {
+      const run    = (tool === 'flan') ? Flan : Fvi;
+
+      if (run === null) {
+        throw new Error('No `Flan` to run a `flan` command.');
+      }
+
+      const status = run.run(args, {
         version:         'test',
-        argv:            ['fvi', ...args],
+        argv:            [tool, ...args],
         isTTY:           false,
         columns:         null,
         env:             Object.fromEntries(env),
@@ -110,14 +118,14 @@ export class InProcessRun {
       const stdin = (command.stdinFile === null)
         ? new Uint8Array(0)
         : file.fileNamed(command.stdinFile)?.bytes ?? new Uint8Array(0);
-      const first = runFvi(file, [...before, ...command.args], stdin,
-        command.env);
+      const first = runTool(command.tool, file,
+        [...before, ...command.args], stdin, command.env);
 
       if (!command.quoted) {
         return first;
       }
 
-      const second = runFvi(file,
+      const second = runTool('fvi', file,
         ['--read-format=string:whole-file', 'it'],
         Utf8.encode(first.stdout), command.env);
 

@@ -18,6 +18,7 @@ digraph packages {
   "data-model";
   "error";
   "fabrival";
+  "flan";
   "flan-ast";
   "flan-exec";
   "flan-parse";
@@ -51,6 +52,7 @@ digraph packages {
   "fabrival" -> "flan-parse";
   "fabrival" -> "hash-flan";
   "fabrival" -> "hash-sha256";
+  "flan" -> "cli-common";
   "flan-ast" -> "fval-syntax";
   "flan-exec" -> "flan-ast";
   "flan-exec" -> "std-core";

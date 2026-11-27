@@ -636,9 +636,10 @@ Each package's `package.json` declares its own external dependencies, the tree
 manifest collects them, and the typechecker's install in `out/typecheck/` has
 the same ones beside the compiler so that the copied source resolves them.
 
-`out/fabrival-js/bin/fvi.js` is a generated two-line runner that imports the
-CLI from `@this/fvi`; it is the stable path that `scripts/dev-conformance` and
-the manual's examples use.
+`out/fabrival-js/bin/fvi.js` and `out/fabrival-js/bin/flan.js` are generated
+two-line runners that import the CLIs from `@this/fvi` and `@this/flan`; they
+are the stable paths that `scripts/dev-conformance` and the manual's examples
+use.
 
 Rust: builds the workspace in `src/fabrival-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (as the
@@ -661,15 +662,15 @@ installed dependencies included; run the install step again after it.
 scripts/dev-build --sea
 ```
 
-Builds `out/node-sea/fvi`, a standalone `fvi` that runs with no Node installation:
-a Node [single-executable
+Builds `out/node-sea/fvi` and `out/node-sea/flan`, a standalone `fvi` and
+`flan` that run with no Node installation: each a Node [single-executable
 application](https://nodejs.org/docs/latest-v26.x/api/single-executable-applications.html),
 which is a copy of a `node` binary with the CLI injected. The build
-(`src/tester/build/build-sea.js`) bundles `out/fabrival-js`'s CLI into one ES
-module with esbuild (baking the version in, since the binary carries no
-package manifest), writes the SEA configuration, has Node build the
+(`src/tester/build/build-sea.js`) bundles each of `out/fabrival-js`'s CLIs
+into one ES module with esbuild (baking the version in, since the binary
+carries no package manifest), writes the SEA configuration, has Node build the
 executable, and on macOS re-signs it. It is opt-in (`--sea` implies `--js`)
-because the result is the size of Node itself, about 140 MiB.
+because each result is the size of Node itself, about 140 MiB.
 
 `scripts/dev-conformance --sea` runs the conformance suite against the binary.
 

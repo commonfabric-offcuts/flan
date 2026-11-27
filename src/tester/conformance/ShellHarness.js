@@ -2,12 +2,13 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { env } from 'node:process';
+import { env, execPath } from 'node:process';
 
 /**
  * The shell side of the conformance harness, as `conformance/README.md`
  * ("The harness") specifies it: a directory of wrappers (`fvi`, which runs
- * the implementation under test, and `quote`) put first on the `PATH`, and
+ * the implementation under test, `flan`, which runs its `flan` if it has one,
+ * and `quote`) put first on the `PATH`, and
  * the running of command lines by `bash -c` in an environment of just that
  * `PATH` and `HOME`. Node-only. The conformance runner (`run-cli.js`) and the
  * manual's example check (`../lint/check-examples.js`) both run their command
@@ -72,27 +73,49 @@ export class ShellHarness {
   //
 
   /**
+   * Gets how to run a tool given by its path: under this process's Node for a
+   * JavaScript file (`.js`), and as itself otherwise.
+   *
+   * @param {string} path The path.
+   * @returns {Array<string>} The command and its arguments.
+   */
+  static commandOfPath(path) {
+    return path.endsWith('.js') ? [execPath, path] : [path];
+  }
+
+  /**
    * Makes the wrappers' directory, `<runDir>/bin`, and an instance which
    * runs command lines with it.
    *
    * @param {string} runDir The directory for a run's scratch files.
    * @param {Array<string>} command How to run the implementation under test:
    *   a command and its arguments.
+   * @param {?Array<string>} [flanCommand] How to run its `flan`, likewise,
+   *   or `null` (the default) if it has none, in which case there is no
+   *   `flan` wrapper.
    * @returns {Promise<ShellHarness>} The instance.
    */
-  static async make(runDir, command) {
+  static async make(runDir, command, flanCommand = null) {
     const binDir = join(runDir, 'bin');
 
     await mkdir(binDir);
 
     // The command runs from a case's working directory, so a relative path
     // among its words (as a hand run might give) has to become absolute.
-    const words = command.map(
-      (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
-    const fvi   = `#!/bin/bash\nexec ${words.map(ShellHarness.#shellQuote).join(' ')} "$@"\n`;
-    const quote = '#!/bin/bash\nexec fvi --read-format=string:whole-file it "$@"\n';
+    const wrapperOf = (cmd) => {
+      const words = cmd.map(
+        (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
 
-    for (const [name, text] of [['fvi', fvi], ['quote', quote]]) {
+      return `#!/bin/bash\nexec ${words.map(ShellHarness.#shellQuote).join(' ')} "$@"\n`;
+    };
+    const quote    = '#!/bin/bash\nexec fvi --read-format=string:whole-file it "$@"\n';
+    const wrappers = [['fvi', wrapperOf(command)], ['quote', quote]];
+
+    if (flanCommand !== null) {
+      wrappers.push(['flan', wrapperOf(flanCommand)]);
+    }
+
+    for (const [name, text] of wrappers) {
       const path = join(binDir, name);
       await writeFile(path, text);
       await chmod(path, 0o755);

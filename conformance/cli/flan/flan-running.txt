@@ -1,0 +1,80 @@
+#
+# `flan <program-path> <arg> ...`: the program runs once, against the standard
+# global environment and `globals`; what it prints is the output, and the
+# values of its expression statements are discarded.
+#
+
+prog.flan:
+// Prints its arguments, and how many there are.
+const args = globals.args;
+stdout.printValue(args, { layout: @compact });
+stdout.printStr("count: ");
+stdout.printValue(args.length);
+args.length
+--
+
+errout.flan:
+stdout.printStr("out\n");
+stderr.printStr("err\n");
+stdout.printStr("out again\n")
+--
+
+#
+# Arguments after the program path go to the program as strings, even ones
+# that look like options; `--` ends the options before the path.
+#
+
+$ flan prog.flan a 1 --b
+["a","1","--b"]
+count: 3
+--
+
+$ flan prog.flan
+[]
+count: 0
+--
+
+$ flan -- prog.flan -x
+["-x"]
+count: 1
+--
+
+#
+# The program can come on stdin (`-`).
+#
+
+$ flan - z < prog.flan
+["z"]
+count: 1
+--
+
+#
+# What the program prints goes to stdout or stderr as it prints it.
+#
+
+$ flan errout.flan
+out
+out again
+--
+stderr:
+err
+--
+
+#
+# `--eval` takes the program's text in place of its path.
+#
+
+$ flan --eval 'stdout.printValue([1, 2].length)'
+2
+--
+
+$ flan --eval 'stdout.printValue(globals.args, { layout: @compact })' x y
+["x","y"]
+--
+
+$ flan --eval -- 'stdout.printStr("dashes\n")'
+dashes
+--
+
+$ flan --eval '[1, 2].length; 3'
+--

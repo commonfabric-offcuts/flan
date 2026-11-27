@@ -92,6 +92,7 @@ EOD
 cat > "${copyDir}/build-defines.d.ts" << 'EOD'
 // Declarations for identifiers that a bundling build may define; see
 // `src/tester/build/build-sea.js`.
+declare const FLAN_VERSION: string | undefined;
 declare const FVI_VERSION: string | undefined;
 EOD
 
