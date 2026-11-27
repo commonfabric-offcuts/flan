@@ -10,6 +10,10 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
+/**
+ * @typedef {Program|Literal|VarRef|Construction|Call|VoidWrangler|Intrinsics}
+ * ParseRoot What a parse can produce at its root.
+ */
 
 /**
  * The parsing of Flan text, per the manual's Flan page: a statement list,
@@ -82,8 +86,7 @@ export class FlanParser {
    * Gives the root of a parse the source's path, if there is one, which the
    * nodes inside it inherit.
    *
-   * @template {Program|Literal|VarRef|Construction|Call|VoidWrangler
-   *   |Intrinsics} T
+   * @template {ParseRoot} T
    * @param {T} root The root.
    * @param {?string} path The path, or `null` for none.
    * @returns {T} The root, with the path in its span if there is one.
