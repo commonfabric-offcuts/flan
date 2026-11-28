@@ -14,7 +14,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `node_modules/@this/*/test/`; this tooling's own, in `test/`) together with
   `shim.js`, a small Jest-compatible
   harness (`describe`, `test`, hooks, `test.each`) whose `expect` is
-  `@vitest/expect`. `run.js` loads the bundle in headless Chromium via
+  `@vitest/expect`, and whose `test.each` tables and names are
+  `EachNames.js`'s (apart from the shim, so tested under Node).
+  `run.js` loads the bundle in headless Chromium via
   Playwright and reports.
 * `conformance/`: the conformance suite tooling, over the cases in the
   top-level `conformance/` directory.
