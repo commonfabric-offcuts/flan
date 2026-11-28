@@ -47,9 +47,10 @@ its I/O as arguments, so the tools run in the browser tests too.
   (DA1) that `TerminalReply` sends after it.
 * terminal-colorsaurus's
   [feature detection](https://github.com/tautropfli/terminal-colorsaurus/blob/main/doc/feature-detection.md)
-  (Apache-2.0 or MIT): the same technique as `TerminalReply`'s, DA1 sent
-  after OSC 11 as a sentinel, so that no timeout is needed to tell a
-  terminal that does not answer OSC 11.
+  (Apache-2.0 or MIT), "How does colorsaurus detect if a terminal supports
+  querying its colors?": the inspiration for `TerminalReply`'s design, the
+  OSC 11 query followed by DA1 as a sentinel, so that no timeout is needed to
+  tell a terminal that does not answer OSC 11.
 * xterm's 256-color extension (`256colres.pl`): the indexed color table
   `DepthColor` derives by, for indices 16 through 255. Indices 0 through 15
   are xterm's default `color0` through `color15` resources (`XTerm-col.ad`,

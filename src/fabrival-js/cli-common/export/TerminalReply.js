@@ -35,8 +35,9 @@ import { ColorMode } from '#x/ColorMode';
  * stdin reads it as typed text). A long one would delay every run on a terminal
  * without OSC 11 support by its full length. With the sentinel, the timeout
  * matters only for a terminal that answers nothing at all, which is rare, so
- * it can be long. terminal-colorsaurus detects support the same way (its
- * `doc/feature-detection.md`; see this package's `README.md`).
+ * it can be long. This design, the OSC 11 query followed by a DA1 sentinel,
+ * is inspired by terminal-colorsaurus's `doc/feature-detection.md` (see this
+ * package's `README.md`).
  *
  * ## What is read back, and why it is not all reply
  *
