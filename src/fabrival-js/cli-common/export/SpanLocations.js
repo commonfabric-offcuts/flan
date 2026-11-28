@@ -1,3 +1,5 @@
+import { FabrivalRuntimeError } from '@this/fabrival';
+
 /**
  * The locations a command-line tool gives for a span of a program's text, as
  * the manual's errors page states them: lines and columns from `1`, counted in
@@ -47,6 +49,29 @@ export class SpanLocations {
     return (end.line === start.line)
       ? `${where}-${end.column}`
       : `${where}-${end.line}:${end.column}`;
+  }
+
+  /**
+   * Gets the message line for an error a program raised as it ran: a runtime
+   * error which carries a span in the program is located by it
+   * (`<location>: <message>`, the message without a location of its own);
+   * any other error is given by its message.
+   *
+   * @param {Error} error The error.
+   * @param {string} text The program's text.
+   * @param {string} path The program's path, as its spans name it.
+   * @returns {string} The message line.
+   */
+  static messageOf(error, text, path) {
+    if ((error instanceof FabrivalRuntimeError) && (error.span !== null)) {
+      const location = SpanLocations.locationOf(text, path, error.span);
+
+      if (location !== null) {
+        return `${location}: ${error.catalogMessage}`;
+      }
+    }
+
+    return error.message;
   }
 
   /**

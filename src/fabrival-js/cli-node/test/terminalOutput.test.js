@@ -49,8 +49,9 @@ function shellQuoted(word) {
  * `^D` the terminal echoes when `script` passes on the end of its own stdin.
  *
  * @param {Array<string>} command The command and its arguments.
- * @returns {{ status: number, output: ?string, error: ?string }} The status
- *   and the output, or the reason the command could not be run.
+ * @returns {{ status: ?number, output: ?string, error: ?string }} The status
+ *   (`null` if a signal ended it) and the output, or the reason the command
+ *   could not be run.
  */
 function runOnTerminal(command) {
   const args = (process.platform === 'linux')
@@ -79,7 +80,8 @@ function runOnTerminal(command) {
  * Runs the CLI with stdout and stderr pipes.
  *
  * @param {Array<string>} args The arguments.
- * @returns {{ status: number, stdout: string, stderr: string }} The result.
+ * @returns {{ status: ?number, stdout: string, stderr: string }} The result
+ *   (`status` `null` if a signal ended it).
  */
 function runOnPipe(args) {
   const result = childProcess.spawnSync(

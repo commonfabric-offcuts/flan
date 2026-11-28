@@ -1,11 +1,11 @@
 import {
-  CliTool, Exit, OutputBuffer, SpanLocations, StreamStyles, TextInput,
-  TtyOptions, WriteFormat
+  CliTool, Exit, OutputBuffer, ProgramChecks, SpanLocations, StreamStyles,
+  TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
   FabricGlobals, FabricString, FabrivalError, FabrivalRuntimeError,
-  FabrivalSyntaxError, FlanParser, FlanRuntime, FreeVariables, PrintFormat,
-  TextPrintSink, ValuePrinter, VarRef, Vat
+  FabrivalSyntaxError, FlanParser, FlanRuntime, PrintFormat, TextPrintSink,
+  ValuePrinter, Vat
 } from '@this/fabrival';
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
@@ -106,27 +106,6 @@ failed as it ran; 2 for a usage error.`;
   static #fail(io, message) {
     io.write(2, `${message}\n`);
     throw new Exit(1);
-  }
-
-  /**
-   * Gets the message line for an error the program raised as it ran:
-   * located at the span it carries, as far as the program's text has it.
-   *
-   * @param {Error} error The error.
-   * @param {string} text The program's text.
-   * @param {string} name The program's name in spans.
-   * @returns {string} The message line.
-   */
-  static #messageOf(error, text, name) {
-    if ((error instanceof FabrivalRuntimeError) && (error.span !== null)) {
-      const location = SpanLocations.locationOf(text, name, error.span);
-
-      if (location !== null) {
-        return `${location}: ${error.catalogMessage}`;
-      }
-    }
-
-    return error.message;
   }
 
   /**
@@ -269,11 +248,10 @@ failed as it ran; 2 for a usage error.`;
 
     // The terminal is asked for its background color at most once, for
     // whatever needs the answer.
-    const queryBackground =
-      StreamStyles.onceOnly(() => io.queryBackground?.() ?? null);
+    const queryBackground = StreamStyles.backgroundQueryOf(io);
     const streamStyles    = debugAst
       ? null
-      : FlanRunner.#streamStylesFor(tty, io, queryBackground);
+      : StreamStyles.forIo(tty, io, queryBackground);
     const { text, name }  = FlanRunner.#programOf(rest[0], evaluate, io);
 
     /** @type {Program} */
@@ -299,19 +277,17 @@ failed as it ran; 2 for a usage error.`;
       stdout,
       stderr: FlanRunner.#sinkFor(2, io, styles)
     }).globalEnvironment;
-    const bound = new Set([...globalEnv.names, 'globals']);
+    const unbound   =
+      ProgramChecks.unboundOf(program, [...globalEnv.names, 'globals']);
 
-    for (const variable of FreeVariables.occurrencesOf(program)) {
-      if (!bound.has(variable.name)) {
-        const message = 'Unbound variable: '
-          + `\`${VarRef.referenceTextOf(variable.name)}\`.`;
-        const location = (variable.span === null)
-          ? null
-          : SpanLocations.locationOf(text, name, variable.span);
+    if (unbound !== null) {
+      const location = (unbound.span === null)
+        ? null
+        : SpanLocations.locationOf(text, name, unbound.span);
 
-        FlanRunner.#fail(io,
-          (location === null) ? `flan: ${message}` : `${location}: ${message}`);
-      }
+      FlanRunner.#fail(io, (location === null)
+        ? `flan: ${unbound.message}`
+        : `${location}: ${unbound.message}`);
     }
 
     const env = globalEnv.with('globals', FabricGlobals.from({
@@ -341,7 +317,7 @@ failed as it ran; 2 for a usage error.`;
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
-        return FlanRunner.#fail(io, FlanRunner.#messageOf(e, text, name));
+        return FlanRunner.#fail(io, SpanLocations.messageOf(e, text, name));
       }
       throw e;
     }
@@ -411,31 +387,6 @@ failed as it ran; 2 for a usage error.`;
       sink.printValue(value, styles.formatFor(fd, format));
 
     return Object.freeze({ printStr, printValue });
-  }
-
-  /**
-   * Makes the settings the program's `stdout` and `stderr` are printed with
-   * where it gives none itself: what `--tty` and the facts about each stream
-   * resolve to ({@link StreamStyles}).
-   *
-   * @param {TtyOptions} tty The tty options.
-   * @param {object} io The I/O environment: its environment variables, and
-   *   the facts about stdout (`isTTY`, `columns`) and stderr
-   *   (`stderrIsTTY`, `stderrColumns`).
-   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
-   *   Asks the terminal for its background color, at most once.
-   * @returns {StreamStyles} The settings.
-   */
-  static #streamStylesFor(tty, io, queryBackground) {
-    return new StreamStyles(tty, {
-      env:    io.env ?? {},
-      stdout: { isTTY: Boolean(io.isTTY), columns: io.columns ?? null },
-      stderr: {
-        isTTY:   Boolean(io.stderrIsTTY),
-        columns: io.stderrColumns ?? null
-      },
-      queryBackground
-    });
   }
 
   static {

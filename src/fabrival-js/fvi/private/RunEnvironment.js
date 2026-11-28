@@ -1,6 +1,5 @@
-import {
-  FabricGlobals, FreeVariables, ValuePrinter, VarRef, Vat
-} from '@this/fabrival';
+import { ProgramChecks } from '@this/cli-common';
+import { FabricGlobals, ValuePrinter, Vat } from '@this/fabrival';
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/fabrival').Environment} Environment */
@@ -110,26 +109,13 @@ export class RunEnvironment {
    *   parser gave it none), or `null` if every one is bound.
    */
   static unboundOf(program, globalEnv, noRead) {
-    const bound = [
-      ...globalEnv.names, 'globals',
-      ...(noRead ? [] : [RunEnvironment.ITEM_VARIABLE])
-    ];
+    const item  = RunEnvironment.ITEM_VARIABLE;
+    const bound = [...globalEnv.names, 'globals', ...(noRead ? [] : [item])];
 
-    for (const variable of FreeVariables.occurrencesOf(program)) {
-      const name = variable.name;
-
-      if (!bound.includes(name)) {
-        const hint = (noRead && (name === RunEnvironment.ITEM_VARIABLE))
-          ? ' (there is no input with `--no-read`)'
-          : '';
-        const message = 'Unbound variable: '
-          + `\`${VarRef.referenceTextOf(name)}\`${hint}.`;
-
-        return { message, span: variable.span };
-      }
-    }
-
-    return null;
+    return ProgramChecks.unboundOf(program, bound, (name) =>
+      ((noRead && (name === item))
+        ? ' (there is no input with `--no-read`)'
+        : ''));
   }
 
   /**

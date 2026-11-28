@@ -6,6 +6,7 @@ export { Exit } from '#x/Exit';
 export { FormatSpec } from '#x/FormatSpec';
 export { OutputBuffer } from '#x/OutputBuffer';
 export { PaletteOverride } from '#x/PaletteOverride';
+export { ProgramChecks } from '#x/ProgramChecks';
 export { SpanLocations } from '#x/SpanLocations';
 export { StreamStyles } from '#x/StreamStyles';
 export { TerminalReply } from '#x/TerminalReply';

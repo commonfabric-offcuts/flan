@@ -198,15 +198,9 @@ export class FviRunner {
    * @returns {string} The message line.
    */
   #formatRunError(error, source) {
-    let message = error.message;
-
-    if ((error instanceof FabrivalRuntimeError) && (error.span !== null)) {
-      const location = FviRunner.#locationOf(this.#options, error.span);
-
-      if (location !== null) {
-        message = `${location}: ${error.catalogMessage}`;
-      }
-    }
+    const { expression, loadFrom } = this.#options;
+    const message                  = SpanLocations.messageOf(
+      error, expression, loadFrom ?? FviRunner.#PROGRAM_LABEL);
 
     return (source === null) ? message : `${source}: ${message}`;
   }
@@ -300,13 +294,12 @@ export class FviRunner {
     // The terminal is asked for its background color at most once, for
     // whatever needs the answer: the results, when they go to stdout, and
     // the program's streams.
-    const queryBackground =
-      StreamStyles.onceOnly(() => io.queryBackground?.() ?? null);
+    const queryBackground = StreamStyles.backgroundQueryOf(io);
     const toStdout     = (options.outputPath === '-');
     const printer      = FviRunner.#printerFor(options, io, output,
       toStdout ? queryBackground : () => output.queryBackground());
     const streamStyles =
-      FviRunner.#streamStylesFor(options, io, queryBackground);
+      StreamStyles.forIo(options.tty, io, queryBackground);
     const isTerminal   = options.tty.isTerminal({ isTTY: output.isTTY });
     const buffer       =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
@@ -440,31 +433,6 @@ export class FviRunner {
       }
       throw e;
     }
-  }
-
-  /**
-   * Makes the settings the program's `stdout` and `stderr` are printed with
-   * where it gives none itself: what `--tty` and the facts about each stream
-   * resolve to, as for the results ({@link StreamStyles}).
-   *
-   * @param {Options} options The options.
-   * @param {object} io The I/O environment: its environment variables, and
-   *   the facts about stdout (`isTTY`, `columns`) and stderr
-   *   (`stderrIsTTY`, `stderrColumns`).
-   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
-   *   Asks the terminal for its background color, at most once.
-   * @returns {StreamStyles} The settings.
-   */
-  static #streamStylesFor(options, io, queryBackground) {
-    return new StreamStyles(options.tty, {
-      env:    io.env ?? {},
-      stdout: { isTTY: Boolean(io.isTTY), columns: io.columns ?? null },
-      stderr: {
-        isTTY:   Boolean(io.stderrIsTTY),
-        columns: io.stderrColumns ?? null
-      },
-      queryBackground
-    });
   }
 
   static {

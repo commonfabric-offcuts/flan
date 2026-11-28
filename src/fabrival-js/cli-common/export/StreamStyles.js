@@ -148,6 +148,44 @@ export class StreamStyles {
   //
 
   /**
+   * Makes the settings for a tool's run: what `--tty` and the facts the I/O
+   * environment gives about each stream resolve to.
+   *
+   * @param {TtyOptions} tty The tty options.
+   * @param {object} io The I/O environment: its environment variables, and
+   *   the facts about stdout (`isTTY`, `columns`) and stderr
+   *   (`stderrIsTTY`, `stderrColumns`).
+   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
+   *   Asks the terminal for its background color, at most once
+   *   ({@link StreamStyles.backgroundQueryOf}).
+   * @returns {StreamStyles} The settings.
+   */
+  static forIo(tty, io, queryBackground) {
+    return new StreamStyles(tty, {
+      env:    io.env ?? {},
+      stdout: { isTTY: Boolean(io.isTTY), columns: io.columns ?? null },
+      stderr: {
+        isTTY:   Boolean(io.stderrIsTTY),
+        columns: io.stderrColumns ?? null
+      },
+      queryBackground
+    });
+  }
+
+  /**
+   * Gets the function by which everything in a tool's run that needs the
+   * terminal's background color asks for it: the I/O environment's
+   * `queryBackground()` (if it has one), asked at most once
+   * ({@link StreamStyles.onceOnly}).
+   *
+   * @param {object} io The I/O environment.
+   * @returns {() => ?{ r: number, g: number, b: number }} The function.
+   */
+  static backgroundQueryOf(io) {
+    return StreamStyles.onceOnly(() => io.queryBackground?.() ?? null);
+  }
+
+  /**
    * Wraps a function which asks the terminal for its background color so
    * that it asks at most once: every call after the first gives the first
    * call's answer. A tool hands the same wrapped function to everything that
