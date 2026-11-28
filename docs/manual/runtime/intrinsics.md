@@ -100,3 +100,10 @@ on what the operator does. In a program's
 $ fvi --no-read --write-format=compact 'const intrinsics = 5; [intrinsics, 1 :<: 2, 1 == 1]'
 [5,true,true]
 ```
+
+## References
+
+* ECMA-262 (ECMAScript), section 6.1.7.4,
+  [Well-Known Intrinsic Objects](https://tc39.es/ecma262/#sec-well-known-intrinsic-objects):
+  the term, for the built-in objects that the specification's own algorithms
+  refer to explicitly.

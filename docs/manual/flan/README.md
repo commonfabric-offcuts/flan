@@ -1278,4 +1278,17 @@ In the other form of a `variable`, the `ident` directly follows the `#`.
 ## References
 
 Flan is this project's own design; no outside specification
-applies beyond the FVAL1 syntax of its literals.
+applies beyond the FVAL1 syntax of its literals. Two of its operators have
+precedents in other languages:
+
+* ECMA-262 (ECMAScript), section 13.13,
+  [Binary Logical Operators](https://tc39.es/ecma262/#sec-binary-logical-operators):
+  the operator `??`, whose right operand is evaluated only when it is needed,
+  and which the grammar keeps from being mixed with `&&` or `||` without
+  parentheses. ECMAScript's `??` yields its right operand for `null` and
+  `undefined`; a `void` wrangler yields its alternative only for no value.
+* Perl's [`<=>`](https://perldoc.perl.org/perlop#Equality-Operators)
+  (`perlop`, "Equality Operators"): the spelling of the trinary and
+  quaternary compare operators. Perl's `<=>` returns `undef` when an operand
+  is a NaN, and `<`, `<=`, `>`, and `>=` are then false, as the quaternary
+  compare produces no value for an unordered pair.
