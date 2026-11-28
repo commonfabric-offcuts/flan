@@ -127,7 +127,9 @@ export class DepthColor {
 
   /**
    * @type {ReadonlyArray<string>} The xterm RGB values of the sixteen
-   * standard colors, in name order.
+   * standard colors, in name order: xterm's default `color0` through
+   * `color15` resources (its `XTerm-col.ad`), X11 color names, at the values
+   * X11's `rgb.txt` gives them.
    */
   static #STANDARD_RGB = Object.freeze([
     '000000', 'cd0000', '00cd00', 'cdcd00', '0000ee', 'cd00cd', '00cdcd',

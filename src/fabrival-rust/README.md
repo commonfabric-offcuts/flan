@@ -32,3 +32,19 @@ Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
 file a build may write here is `Cargo.lock`, which is checked in.
 
 See `docs/development/building.md` for the commands.
+
+## References
+
+* The WebAssembly Component Model and its
+  [WIT](https://component-model.bytecodealliance.org/design/wit.html)
+  interface language (the Bytecode Alliance's Component Model documentation):
+  what `fabrival-wasm/` builds and `wit/fabrival.wit` is written in.
+* [`wit-bindgen`](https://github.com/bytecodealliance/wit-bindgen)
+  (Apache-2.0 with LLVM exception, Apache-2.0, or MIT): the bindings
+  `fabrival-wasm/src/lib.rs` generates from the WIT, through its `generate!`
+  and `export!` macros.
+* Rust's [`wasm32-wasip2`](https://doc.rust-lang.org/rustc/platform-support/wasm32-wasip2.html)
+  target (WASI preview 2), which the `fvi` CLI and the component are built for.
+* [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools), which
+  extracts the `.wit` from the built component, and
+  [Wasmtime](https://wasmtime.dev), which runs the `wasip2` build of `fvi`.

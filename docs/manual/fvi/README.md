@@ -1015,3 +1015,16 @@ See the `README.md` in each of those directories, and
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON
   (`--read-format=json`, `--write-format=json`, and the `jsonc` variants),
   through the manual's [JSON page](../formats/json.md).
+* POSIX.1-2024 (IEEE Std 1003.1-2024), Base Definitions,
+  [12.2 Utility Syntax
+  Guidelines](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html):
+  Guideline 10, `--` as the end of the options, and Guideline 13, `-` as
+  stdin (or stdout, for `--write-to` and `--append-to`).
+* The GNU C Library manual's [Program Argument Syntax
+  Conventions](https://sourceware.org/glibc/manual/latest/html_node/Argument-Syntax.html):
+  long options, and `--name=value` for an option's argument, the only form
+  `fvi`'s options take.
+* The GNU Coding Standards'
+  [Standards for Command Line
+  Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html):
+  `--help` and `--version`.

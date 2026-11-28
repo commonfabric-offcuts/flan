@@ -142,3 +142,19 @@ under `--tty`'s `@auto`, goes by each stream separately, so one can be a
 terminal and the other not, while a `--tty` which sets a value sets it for
 both. What the program gives itself is used as given, and `printStr` is
 styled only as the program says.
+
+## References
+
+* POSIX.1-2024 (IEEE Std 1003.1-2024), Base Definitions,
+  [12.2 Utility Syntax
+  Guidelines](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html):
+  Guideline 10, `--` as the end of the options, and Guideline 13, `-` as
+  stdin.
+* The GNU C Library manual's [Program Argument Syntax
+  Conventions](https://sourceware.org/glibc/manual/latest/html_node/Argument-Syntax.html):
+  long options, and `--name=value` for an option's argument, as `--tty`
+  takes one.
+* The GNU Coding Standards'
+  [Standards for Command Line
+  Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html):
+  `--help` and `--version`.

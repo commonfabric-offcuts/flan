@@ -17,7 +17,8 @@ export class GeneratorRandom {
    * @param {string} name The name of the generator it is for.
    */
   constructor(seed, name) {
-    // FNV-1a over the name, mixed with the seed.
+    // FNV-1a over the name, mixed with the seed: the 32-bit offset basis and
+    // prime of RFC 9923, over the name's UTF-16 code units.
     let hash = 0x811c9dc5;
 
     for (let i = 0; i < name.length; i++) {

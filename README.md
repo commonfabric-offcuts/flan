@@ -86,8 +86,15 @@ the tools' purpose), and possible future types such as a set and a map.
   and checked-in `npm` lockfiles.
 * Specifications the implementation adheres to, each cited by the package that
   uses it: FIPS 180-4 (SHA-256), RFC 3629 and the Unicode Standard section 3.9
-  (UTF-8), RFC 4648 section 5 (base64url), RFC 8259 (JSON), ECMA-262 (number
-  formatting), IEEE 754 (floats), ECMA-48 and ISO/IEC 8613-6 (terminal color),
-  and xterm's control sequences.
+  (UTF-8), the WHATWG Encoding Standard (UTF-8 decoding), RFC 4648 section 5
+  (base64url), RFC 8259 and ECMA-404 (JSON), ECMA-262 (number formatting),
+  IEEE 754 (floats), UAX #11 and UAX #29 (text width), ECMA-48 and ISO/IEC
+  8613-6 (terminal color), xterm's control sequences, ITU-R BT.601 (the
+  terminal background's luma), RFC 9923 (the FNV-1a hash, in the tester), and
+  the POSIX utility syntax guidelines and GNU's long options (the command
+  lines).
 * Tooling: Node.js, [`@noble/hashes`](https://github.com/paulmillr/noble-hashes)
-  (Paul Miller, MIT), Jest, Playwright, and esbuild.
+  (Paul Miller, MIT), Jest, Playwright with Chromium, esbuild, `chai` and
+  `@vitest/expect`, ESLint, the TypeScript compiler (over JSDoc), Graphviz
+  through `@viz-js/viz`, and, for the Rust tree, Cargo, `wit-bindgen`,
+  `wasm-tools`, and Wasmtime.

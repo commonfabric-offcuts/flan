@@ -13,3 +13,7 @@ the package a library distribution ships.
 ## References
 
 * The manual's `docs/manual/fabrival.md`: the library's public API.
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0),
+  the pseudo-random number generator `test/incrementalWrites.test.js`
+  transcribes, as the tester's `bench/documents.js` does (see the tester's
+  `README.md`).
