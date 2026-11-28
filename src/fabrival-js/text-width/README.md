@@ -111,3 +111,6 @@ zero.
     <https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/parser.hh>, with
     <https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/vteseq.cc> for how
     `SUB` is displayed.
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
+  pseudo-random number generator the `TextWidth` test transcribes, as the
+  tester's `bench/documents.js` does (see the tester's `README.md`).

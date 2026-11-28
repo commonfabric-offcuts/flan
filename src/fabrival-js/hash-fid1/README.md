@@ -58,3 +58,6 @@ checking it against the format's examples and fixtures.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   float payload, big-endian, with the canonical quiet NaN the format
   specifies.
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
+  pseudo-random number generator the `Fid1` test transcribes, as the tester's
+  `bench/documents.js` does (see the tester's `README.md`).

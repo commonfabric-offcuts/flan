@@ -70,6 +70,9 @@ immutable value. The linter allows
   (`FabricObject`, with a subclass for each kind of object: `FabricFunction`
   here, and `@this/std-core`'s `FabricStream`).
 * `@this/text-width`: the measure behind a string's `.displayWidth`.
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
+  pseudo-random number generator the `FabricArray` test transcribes, as the
+  tester's `bench/documents.js` does (see the tester's `README.md`).
 
 ### Possibly recalled
 

@@ -74,3 +74,7 @@ same results.
 * V8's `String::kMaxLength`, in `include/v8-primitive.h` (V8 14.6, the engine
   of Node 26): `(1 << 29) - 24` code units on a 64-bit host, the bound that
   `StringUtil.MAX_LENGTH` is.
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
+  pseudo-random number generator the `Hex`, `Base64Url`, `TwosComplement`, and
+  `TagSyntax` tests transcribe, as the tester's `bench/documents.js` does (see
+  the tester's `README.md`).
