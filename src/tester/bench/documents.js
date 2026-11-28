@@ -20,7 +20,8 @@ import { HashData } from './HashData.js';
 
 /**
  * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
- * `mulberry32`, a public-domain 32-bit generator, transcribed here.
+ * `mulberry32`, a 32-bit generator dedicated to the public domain (CC0),
+ * transcribed here from its C original (see this tooling's `README.md`).
  *
  * @param {number} seed The seed.
  * @returns {() => number} A function returning floats in `[0, 1)`.

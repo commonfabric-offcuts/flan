@@ -38,14 +38,29 @@ its I/O as arguments, so the tools run in the browser tests too.
   implements.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention `auto`
   honors.
-* xterm's `ctlseqs` document: OSC 11, the background-color query that color
-  mode detection sends.
+* The [`termstandard/colors`](https://github.com/termstandard/colors) notes
+  (Unlicense), "Checking for COLORTERM": the `COLORTERM` values `truecolor`
+  and `24bit` that `auto` takes for direct color.
+* xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
+  document: OSC 11, the background-color query that color mode detection
+  sends, with its `rgb:` reply; and the Primary Device Attributes query
+  (DA1) that `TerminalReply` sends after it.
+* terminal-colorsaurus's
+  [feature detection](https://github.com/tautropfli/terminal-colorsaurus/blob/main/doc/feature-detection.md)
+  (Apache-2.0 or MIT): the same technique as `TerminalReply`'s, DA1 sent
+  after OSC 11 as a sentinel, so that no timeout is needed to tell a
+  terminal that does not answer OSC 11.
 * xterm's 256-color extension (`256colres.pl`): the indexed color table
-  `DepthColor` derives by.
-* substack's [`node-x256`](https://github.com/substack/node-x256) (MIT) and
-  Martin Garcia's [`python-x256`](https://github.com/magarcia/python-x256)
-  (MIT): representative implementations of the nearest-indexed-color search
-  by Euclidean distance over the xterm table, the approach `DepthColor` takes
+  `DepthColor` derives by, for indices 16 through 255. Indices 0 through 15
+  are xterm's default `color0` through `color15` resources (`XTerm-col.ad`,
+  in the xterm distribution), X11 color names whose values are those of
+  X11's `rgb.txt`.
+* substack's `node-x256` (James Halliday; the `x256` package on `npm`, MIT)
+  and Martin Garcia's
+  [`python-x256`](https://github.com/magarcia/python-x256) (MIT):
+  representative implementations of the nearest-indexed-color search by
+  Euclidean distance over the xterm table, the approach `DepthColor` takes
   (they let a later equal match win; the manual's rule here is the lowest
   index).
-* ITU-R BT.601: the luma coefficients that judge a background light or dark.
+* [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7, 03/2011):
+  the luma coefficients that judge a background light or dark.

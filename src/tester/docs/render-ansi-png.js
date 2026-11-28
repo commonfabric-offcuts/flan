@@ -38,7 +38,11 @@ class XtermColors {
   // Static members
   //
 
-  /** @type {ReadonlyArray<string>} The sixteen standard colors (xterm). */
+  /**
+   * @type {ReadonlyArray<string>} The sixteen standard colors: xterm's
+   * default `color0` through `color15` (its `XTerm-col.ad`), at the values
+   * X11's `rgb.txt` gives those names.
+   */
   static #STANDARD = Object.freeze([
     '#000000', '#cd0000', '#00cd00', '#cdcd00',
     '#0000ee', '#cd00cd', '#00cdcd', '#e5e5e5',

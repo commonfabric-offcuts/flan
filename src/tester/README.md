@@ -250,12 +250,55 @@ directory.
   [`chai`](https://www.chaijs.com/) with
   [`@vitest/expect`](https://vitest.dev/)'s Jest-compatible matchers, both MIT.
 * Jest's [`jest-each`](https://github.com/jestjs/jest/tree/main/packages/jest-each)
-  (MIT): the shim's `test.each` name formatting (`%s`, `%d`, `%j`, `%p`, `%#`,
-  `%%`, `$key`) and tagged-template table parsing are based on its behavior.
-* Tommy Ettinger's `mulberry32` (public domain), the pseudo-random number
-  generator `bench/documents.js` transcribes.
+  (MIT): the shim's `test.each` name formatting (`%s`, `%d`, `%i`, `%f`, `%j`,
+  `%o`, `%p`, `%#`, `%%`, `$key`) and tagged-template table parsing are based
+  on its behavior.
+* The TypeScript compiler's
+  [`checkJs`](https://www.typescriptlang.org/tsconfig/#checkJs), the check of
+  JSDoc types in plain JavaScript that `typecheck/filter-diagnostics.js`
+  filters the output of.
+* Tommy Ettinger's
+  [`mulberry32`](https://gist.github.com/tommyettinger/46a874533244883189143505d203312c)
+  (2017, dedicated to the public domain under CC0), the pseudo-random number
+  generator `bench/documents.js` transcribes from its C original.
+* [RFC 9923](https://www.rfc-editor.org/info/rfc9923/), the FNV
+  non-cryptographic hash: the 32-bit FNV-1a (section 2, and its constants in
+  section 5) with which `diff/GeneratorRandom.js` hashes a generator's name,
+  over UTF-16 code units rather than octets.
+* Differential testing, which `diff/` does: one input run through two
+  implementations and the outcomes compared, the technique of William M.
+  McKeeman's "Differential Testing for Software" (_Digital Technical
+  Journal_ 10(1), 1998), as cited by Wikipedia's
+  [article](https://en.wikipedia.org/wiki/Differential_testing).
+* The transitive reduction of a directed graph, which
+  `lint/PackageGraph.js` computes for the package diagram: introduced by
+  Aho, Garey, and Ullman, "The Transitive Reduction of a Directed Graph"
+  (_SIAM Journal on Computing_ 1(2), 1972); for an acyclic graph it is unique,
+  the edges that are the only path between their ends (see Wikipedia's
+  [article](https://en.wikipedia.org/wiki/Transitive_reduction)).
+* Graphviz's [DOT language](https://graphviz.org/doc/info/lang.html), which
+  `lint/PackageGraph.js` writes, and Michael Daines's
+  [Viz.js](https://github.com/mdaines/viz-js) (`@viz-js/viz`, MIT), Graphviz
+  compiled to WASM, with which `docs/render-dot-svg.js` lays it out.
+* The [CommonMark spec](https://spec.commonmark.org/0.31.2/) (version
+  0.31.2): the fenced code blocks, code spans, inline links, and ATX and
+  setext headings of which `lint/MarkdownDoc.js` reads a subset.
+* [`github-slugger`](https://github.com/Flet/github-slugger) (Dan Flettre,
+  ISC): a reimplementation of the anchors GitHub makes from headings
+  (lowercased, characters of some Unicode categories removed, spaces made
+  hyphens, a repeat numbered), the rule `MarkdownDoc.slugOf()` and its
+  repeat numbering follow.
+* [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
+  (5th edition, 1991), the SGR control sequences that
+  `docs/render-ansi-png.js` interprets and `conformance/QuotedOutput.js`
+  splits text at; and xterm's
+  [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html), for
+  the `38;5`/`48;5` indexed and `38;2`/`48;2` direct colors (after
+  ISO/IEC 8613-6).
 * xterm's 256-color extension (`256colres.pl` in the xterm distribution), for
-  the color table in `render-ansi-png.js`.
+  the color table in `render-ansi-png.js`, whose sixteen standard colors are
+  xterm's default `color0` through `color15` (`XTerm-col.ad`, at the values
+  of X11's `rgb.txt`).
 * [`ansi_up`](https://github.com/drudru/ansi_up) (Dru Nelson, MIT) and
   [`ansi-to-html`](https://github.com/rburns/ansi-to-html) (Rob Burns, MIT):
   representative ANSI-to-HTML converters, which like `render-ansi-png.js`
@@ -263,3 +306,19 @@ directory.
   streaming parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
   this project's is adapted from.
+
+### Possibly recalled
+
+* POSSIBLY-RECALLED: `bench/documents.js`, `randomFrom()`: the JavaScript
+  form of `mulberry32` (`Math.imul()` for the multiplications, and the 32-bit
+  result divided by 2^32 into `[0, 1)`) resembles bryc's transcription in
+  [`jshash/PRNGs.md`](https://github.com/bryc/code/blob/master/jshash/PRNGs.md)
+  of the `bryc/code` repository, which no comment names. The order of its
+  steps follows the C original rather than bryc's, so it may be a
+  transcription of the C with a common idiom, or recalled.
+* POSSIBLY-RECALLED: `lint/MarkdownDoc.js`, `slugOf()` and the repeat
+  numbering in `#findAnchors()`: lowercase, strip by Unicode category, then
+  replace spaces with hyphens, with `-1`, `-2` for repeats, is the shape of
+  `github-slugger`'s `slug()` and `BananaSlug.slug()`; the comment there
+  says only "GitHub's rules", so whether the code was recalled from
+  `github-slugger` is not known.
