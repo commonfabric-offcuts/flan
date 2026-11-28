@@ -910,6 +910,21 @@ export default [
     }
   },
 
+  // `@this/cli-common`'s `NodeIo`: the Node side of a tool, which a tool's
+  // `bin/` makes and hands its `run()`. Like `bin/`, it reports a file that
+  // cannot be opened with a host error, whose message the tools show: the
+  // library rules, minus that selector. (Its Node modules come from the host,
+  // as the library rules require; see `javascript.md`.)
+  {
+    files: inTrees('cli-common/export/NodeIo.js'),
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== hostErrorSelector)
+      ]
+    }
+  },
+
   // Benchmark cases (each package's `bench/`): data and writing functions that
   // the runner in `tester/bench/` times. Runtime-neutral, like the library
   // files they exercise, and held to the non-testing rules.

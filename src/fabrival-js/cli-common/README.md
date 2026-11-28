@@ -1,7 +1,11 @@
 @this/cli-common
 ================
 
-What the command-line tools, `@this/fvi` and `@this/flan`, share:
+What the command-line tools, `@this/fvi` and `@this/flan`, share. This
+package is for the tools under Node and is not intended for browser-based
+use, though it loads anywhere (see "Runtime neutrality" in
+`docs/development/coding-guidelines/javascript.md`).
+
 
 * The `--tty` option (`TtyOptions`): its parsing, and its resolution, with
   what the tool finds out about its output, into the options a stream's
@@ -22,6 +26,10 @@ What the command-line tools, `@this/fvi` and `@this/flan`, share:
   (`Exit`).
 * Output batching (`OutputBuffer`) and synchronous I/O with pauses
   (`SyncIoUtil`).
+* The Node side of a tool (`NodeIo`), which a tool's `bin/` entry makes and
+  hands its `run()`: the real stdout and stderr written and read
+  synchronously, files opened, the terminal facts of both outputs, the
+  background query with stdin's share of the typing kept, and the version.
 * The terminal background query (`TerminalQuery`, which works only under
   Node, getting its modules from the host; `TerminalReply`, which parses the
   replies; and `ColorMode`, which judges a background light or dark).

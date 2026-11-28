@@ -158,15 +158,19 @@ assume) when the host has them, for all but small values, through the private
 `HostByteCodec`; the plain-ECMAScript `PortableByteCodec` gives exactly the
 same results and does the whole job where they are missing.
 
-The command-line tools' own conversation with the terminal,
-`cli-common/export/TerminalQuery.js`, which asks the controlling terminal for
-its background color through `/dev/tty`, works only under Node, and gets
-`node:fs` and `node:tty` from the host as `NodeHasher` gets `node:crypto`, so
-its module graph is the same everywhere; outside Node, it reports no answer.
-It is a class of its own beside the pure `TerminalReply` and `ColorMode`,
-which sort and parse the replies and are tested without a terminal, and it
-lives in a library package so that every tool's `bin/` can use it. Any other
-use of a Node module outside `bin/` is an error.
+The command-line tools' packages, `@this/cli-common`, `@this/fvi`, and
+`@this/flan`, are for the tools under Node and are not intended for
+browser-based use, and `cli-common` may hold code that works only under Node:
+the tools' conversation with the terminal (`TerminalQuery`, which asks the
+controlling terminal for its background color through `/dev/tty`) and the
+Node side of a tool (`NodeIo`, which a tool's `bin/` makes and hands its
+`run()`). That code gets its Node modules from the host when it runs, through
+`process.getBuiltinModule()` as `NodeHasher` gets `node:crypto`, never by
+`import`, so that these packages still load anywhere: the tools' in-process
+paths, which take their I/O as arguments, run in the browser tests too, and
+so does the in-process conformance suite. Outside Node, `TerminalQuery`
+reports no answer, and nothing makes a `NodeIo`. Any other use of a Node
+module outside `bin/` is an error.
 
 ## Code comments
 

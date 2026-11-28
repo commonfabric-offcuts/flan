@@ -4,6 +4,7 @@ export { DefaultPalette } from '#x/DefaultPalette';
 export { DepthColor } from '#x/DepthColor';
 export { Exit } from '#x/Exit';
 export { FormatSpec } from '#x/FormatSpec';
+export { NodeIo } from '#x/NodeIo';
 export { OutputBuffer } from '#x/OutputBuffer';
 export { PaletteOverride } from '#x/PaletteOverride';
 export { SpanLocations } from '#x/SpanLocations';
