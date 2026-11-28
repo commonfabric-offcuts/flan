@@ -7,7 +7,7 @@
  * `bundle.js` and `index.html`.
  */
 
-import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +36,40 @@ async function findTests(dir) {
   return found.sort();
 }
 
+/**
+ * Finds the packages whose manifests mark them as Node-only
+ * (`"fabrival": { "nodeOnly": true }`), whose code a browser cannot load, and
+ * so whose tests the bundle leaves out.
+ *
+ * @param {string} packagesDir The built tree's `node_modules/@this`.
+ * @returns {Promise<Array<string>>} Those packages' directories.
+ */
+async function findNodeOnly(packagesDir) {
+  const found = [];
+  let   entries;
+
+  try {
+    entries = await readdir(packagesDir, { withFileTypes: true });
+  } catch {
+    return found; // No such directory.
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+
+    const dir      = join(packagesDir, entry.name);
+    const manifest = JSON.parse(await readFile(join(dir, 'package.json'), 'utf-8'));
+
+    if (manifest.fabrival?.nodeOnly === true) {
+      found.push(dir);
+    }
+  }
+
+  return found;
+}
+
 async function main() {
   const [treeDir, outDir] = argv.slice(2).map((p) => resolve(p));
 
@@ -46,10 +80,13 @@ async function main() {
 
   // A product tree's tests live inside its assembled packages; this tooling's
   // own live directly in `test/`. Same two places as `jest.config.mjs`.
+  // Node-only packages' tests are left out (see `findNodeOnly()`).
   const packagesDir = join(treeDir, 'node_modules', '@this');
+  const nodeOnly    = await findNodeOnly(packagesDir);
   const tests       = (await findTests(join(treeDir, 'test')))
     .concat(await findTests(packagesDir))
     .filter((t) => /[/\\]test[/\\]/.test(t.slice(treeDir.length)))
+    .filter((t) => !nodeOnly.some((d) => t.startsWith(`${d}/`)))
     .sort();
 
   if (tests.length === 0) {

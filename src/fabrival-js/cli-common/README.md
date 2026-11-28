@@ -1,10 +1,11 @@
 @this/cli-common
 ================
 
-What the command-line tools, `@this/fvi` and `@this/flan`, share. This
-package is for the tools under Node and is not intended for browser-based
-use, though it loads anywhere (see "Runtime neutrality" in
-`docs/development/coding-guidelines/javascript.md`).
+What the command-line tools, `@this/fvi` and `@this/flan`, share, apart from
+their Node side, which is `@this/cli-node`. Runtime-neutral, like the rest of
+the library (see "Runtime neutrality" in
+`docs/development/coding-guidelines/javascript.md`): a tool's `run()` takes
+its I/O as arguments, so the tools run in the browser tests too.
 
 
 * The `--tty` option (`TtyOptions`): its parsing, and its resolution, with
@@ -26,13 +27,10 @@ use, though it loads anywhere (see "Runtime neutrality" in
   (`Exit`).
 * Output batching (`OutputBuffer`) and synchronous I/O with pauses
   (`SyncIoUtil`).
-* The Node side of a tool (`NodeIo`), which a tool's `bin/` entry makes and
-  hands its `run()`: the real stdout and stderr written and read
-  synchronously, files opened, the terminal facts of both outputs, the
-  background query with stdin's share of the typing kept, and the version.
-* The terminal background query (`TerminalQuery`, which works only under
-  Node, getting its modules from the host; `TerminalReply`, which parses the
-  replies; and `ColorMode`, which judges a background light or dark).
+* The terminal background query's replies (`TerminalReply`, which says what
+  to send and parses what comes back) and `ColorMode`, which judges a
+  background light or dark. The query itself, which needs Node, is
+  `@this/cli-node`'s `TerminalQuery`.
 
 ## References
 

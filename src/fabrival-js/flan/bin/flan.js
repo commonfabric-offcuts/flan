@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * The `flan` CLI, per `docs/manual/flan-cmd/README.md`: the Node-facing layer
- * only. The tool itself is `Flan.run()`; `@this/cli-common`'s `NodeIo`
+ * only. The tool itself is `Flan.run()`; `@this/cli-node`'s `NodeIo`
  * supplies it with the real stdout, stderr, files, terminal facts, and
  * version, and this file exits with its status.
  */
 
-import { NodeIo } from '@this/cli-common';
+import { NodeIo } from '@this/cli-node';
 import { Fabrival } from '@this/fabrival';
 
 import { Flan } from '#x/Flan';

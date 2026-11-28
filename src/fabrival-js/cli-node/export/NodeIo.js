@@ -1,4 +1,9 @@
-import { SyncIoUtil } from '#x/SyncIoUtil';
+import * as fs from 'node:fs';
+import process from 'node:process';
+import * as tty from 'node:tty';
+
+import { SyncIoUtil } from '@this/cli-common';
+
 import { TerminalQuery } from '#x/TerminalQuery';
 
 /**
@@ -25,11 +30,9 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * `run()` (the real stdout and stderr, files, terminal facts, and version),
  * read and written directly and synchronously.
  *
- * Under Node only. Its Node modules come from the host through
- * `process.getBuiltinModule()` when an instance is made, not by `import`, so
- * that this package loads anywhere: the tools' in-process paths, which take
- * their I/O as arguments and never make one of these, are tested in a browser
- * too. Only a `bin/` entry makes an instance.
+ * Node only, as is all of `@this/cli-node`; only a `bin/` entry makes an
+ * instance. The tools' `run()`s take their I/O as arguments and never need
+ * one, which is how they run anywhere, including in a browser's tests.
  *
  * Output goes out synchronously and whole, pausing while a non-blocking pipe
  * is full; a reader that has gone away (`EPIPE`) ends the process quietly.
@@ -38,24 +41,11 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * that first.
  */
 export class NodeIo {
-  /** @type {object} The `node:fs` module. */
-  #fs;
-
-  /** @type {object} The `node:tty` module. */
-  #tty;
-
-  /** @type {object} The Node `process`. */
-  #process;
-
   /** @type {Int32Array} A cell to wait on, for {@link #pause}. */
   #waitCell = new Int32Array(new SharedArrayBuffer(4));
 
-  /**
-   * @type {{ encodeInto: (text: string, target: Uint8Array) =>
-   *   { read: number, written: number } }} The encoder for {@link #write},
-   * the host's.
-   */
-  #encoder;
+  /** @type {TextEncoder} The encoder for {@link #write}. */
+  #encoder = new TextEncoder();
 
   /**
    * @type {Uint8Array} Where {@link #write} encodes text: three bytes per
@@ -76,12 +66,6 @@ export class NodeIo {
    *   once, in UTF-16 code units (the tool's `OUTPUT_BUFFER_SIZE`).
    */
   constructor(batchSize) {
-    const proc = globalThis.process;
-
-    this.#process     = proc;
-    this.#fs          = proc.getBuiltinModule('node:fs');
-    this.#tty         = proc.getBuiltinModule('node:tty');
-    this.#encoder     = new (proc.getBuiltinModule('node:util').TextEncoder)();
     this.#writeBuffer = new Uint8Array(batchSize * 3);
     this.write        = this.write.bind(this);
     this.openSource   = this.openSource.bind(this);
@@ -96,17 +80,16 @@ export class NodeIo {
    *   binary).
    */
   get facts() {
-    const proc        = this.#process;
-    const isTTY       = this.#tty.isatty(1);
-    const stderrIsTTY = this.#tty.isatty(2);
+    const isTTY       = tty.isatty(1);
+    const stderrIsTTY = tty.isatty(2);
 
     return {
-      argv:          proc.argv.slice(1),
-      env:           proc.env,
+      argv:          process.argv.slice(1),
+      env:           process.env,
       isTTY,
-      columns:       isTTY ? (proc.stdout.columns ?? null) : null,
+      columns:       isTTY ? (process.stdout.columns ?? null) : null,
       stderrIsTTY,
-      stderrColumns: stderrIsTTY ? (proc.stderr.columns ?? null) : null
+      stderrColumns: stderrIsTTY ? (process.stderr.columns ?? null) : null
     };
   }
 
@@ -114,7 +97,7 @@ export class NodeIo {
    * @returns {Array<string>} The tool's arguments: those after the program.
    */
   get args() {
-    return this.#process.argv.slice(2);
+    return process.argv.slice(2);
   }
 
   /**
@@ -123,7 +106,7 @@ export class NodeIo {
    * @param {number} status The exit status.
    */
   exit(status) {
-    this.#process.exit(status);
+    process.exit(status);
   }
 
   /**
@@ -137,7 +120,7 @@ export class NodeIo {
     let fd;
 
     try {
-      fd = (path === '-') ? 0 : this.#fs.openSync(path, 'r');
+      fd = (path === '-') ? 0 : fs.openSync(path, 'r');
     } catch {
       throw new Error('Cannot open file.');
     }
@@ -150,7 +133,7 @@ export class NodeIo {
         : this.#readSome(fd, buffer),
       close: () => {
         if (fd !== 0) {
-          this.#fs.closeSync(fd);
+          fs.closeSync(fd);
         }
       }
     };
@@ -168,16 +151,16 @@ export class NodeIo {
     let fd;
 
     try {
-      fd = this.#fs.openSync(path, append ? 'a' : 'w');
+      fd = fs.openSync(path, append ? 'a' : 'w');
     } catch {
       throw new Error('Cannot open file.');
     }
 
-    const stream = this.#tty.isatty(fd) ? new this.#tty.WriteStream(fd) : null;
+    const stream = tty.isatty(fd) ? new tty.WriteStream(fd) : null;
 
     return {
       write:           (text) => this.write(fd, text),
-      close:           () => this.#fs.closeSync(fd),
+      close:           () => fs.closeSync(fd),
       isTTY:           stream !== null,
       columns:         stream?.columns ?? null,
       queryBackground: () => this.queryBackground(fd)
@@ -221,7 +204,7 @@ export class NodeIo {
       return defined;
     }
 
-    return JSON.parse(this.#fs.readFileSync(manifestUrl, 'utf-8')).version;
+    return JSON.parse(fs.readFileSync(manifestUrl, 'utf-8')).version;
   }
 
   /**
@@ -233,7 +216,7 @@ export class NodeIo {
    */
   write(fd, text) {
     const writeOnce = (bytes, offset, length) =>
-      this.#fs.writeSync(fd, bytes, offset, length);
+      fs.writeSync(fd, bytes, offset, length);
     const pause = (msec) => this.#pause(msec);
 
     try {
@@ -249,7 +232,7 @@ export class NodeIo {
       }
     } catch (e) {
       if (/** @type {*} */ (e).code === 'EPIPE') {
-        this.#process.exit(0);
+        process.exit(0);
       }
       throw e;
     }
@@ -264,12 +247,12 @@ export class NodeIo {
    */
   #isStdinTerminal(fd) {
     try {
-      if (!this.#tty.isatty(0) || !this.#tty.isatty(fd)) {
+      if (!tty.isatty(0) || !tty.isatty(fd)) {
         return false;
       }
 
-      const stdinStat = this.#fs.fstatSync(0);
-      const fdStat    = this.#fs.fstatSync(fd);
+      const stdinStat = fs.fstatSync(0);
+      const fdStat    = fs.fstatSync(fd);
 
       return stdinStat.isCharacterDevice() && (stdinStat.rdev === fdStat.rdev);
     } catch {
@@ -317,7 +300,7 @@ export class NodeIo {
    */
   #readSome(fd, buffer) {
     return SyncIoUtil.readSome(
-      () => this.#fs.readSync(fd, buffer, 0, buffer.length, null),
+      () => fs.readSync(fd, buffer, 0, buffer.length, null),
       (msec) => this.#pause(msec));
   }
 

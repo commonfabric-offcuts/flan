@@ -1,16 +1,7 @@
-import { TerminalReply } from '#x/TerminalReply';
+import * as nodeFs from 'node:fs';
+import * as nodeTty from 'node:tty';
 
-/**
- * @type {?object} The `node:fs` module, when running under Node, or `null`
- * otherwise. Like `node:tty` below, it is asked of the host through
- * `process.getBuiltinModule()`, which is synchronous and is not an `import`,
- * so this module's graph is the same everywhere and it loads where there is no
- * Node (as `@this/sha256`'s `NodeHasher` does with `node:crypto`).
- */
-const nodeFs = globalThis.process?.getBuiltinModule?.('node:fs') ?? null;
-
-/** @type {?object} The `node:tty` module, or `null` (see `nodeFs`). */
-const nodeTty = globalThis.process?.getBuiltinModule?.('node:tty') ?? null;
+import { TerminalReply } from '@this/cli-common';
 
 /**
  * @typedef {object} QueryResult What {@link TerminalQuery.queryBackground}
@@ -88,12 +79,8 @@ export class TerminalQuery {
   /** @type {Uint8Array} An empty array of bytes. */
   static #EMPTY = new Uint8Array(0);
 
-  /**
-   * @type {?Int32Array} A cell to wait on, for the pauses, made when first
-   * needed: a `SharedArrayBuffer` exists only where the host allows one (not
-   * in an ordinary browser page), and this module loads everywhere.
-   */
-  static #waitCell = null;
+  /** @type {Int32Array} A cell to wait on, for the pauses. */
+  static #waitCell = new Int32Array(new SharedArrayBuffer(4));
 
   /**
    * Asks the controlling terminal for its background color, on behalf of the
@@ -105,10 +92,6 @@ export class TerminalQuery {
    * @returns {QueryResult} The color, and input for stdin.
    */
   static queryBackground(outputFd) {
-    if ((nodeFs === null) || (nodeTty === null)) {
-      return { color: null, stdinInput: TerminalQuery.#EMPTY };
-    }
-
     let fd;
 
     try {
@@ -186,7 +169,6 @@ export class TerminalQuery {
         continue;
       }
 
-      TerminalQuery.#waitCell ??= new Int32Array(new SharedArrayBuffer(4));
       Atomics.wait(TerminalQuery.#waitCell, 0, 0, waitMsec);
       waitMsec = Math.min(waitMsec * 2, TerminalQuery.MAX_WAIT_MSEC);
     }

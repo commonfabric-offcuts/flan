@@ -1,0 +1,22 @@
+{
+  "name": "@this/cli-node",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+
+  "fabrival": {
+    "nodeOnly": true
+  },
+
+  "dependencies": {
+    "@this/cli-common": "*"
+  }
+}

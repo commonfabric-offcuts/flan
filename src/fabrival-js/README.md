@@ -176,11 +176,13 @@ order, each depending only on those before it:
   formats (`WriteFormat`), usage and located errors and option files
   (`CliTool`), reading text (`TextInput`), the locations of spans
   (`SpanLocations`), output batching (`OutputBuffer`), the terminal
-  background query (`TerminalQuery`, `TerminalReply`, `ColorMode`), and
-  synchronous I/O with pauses (`SyncIoUtil`).
-* `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
-  Node-specific things (`process`, stdin, the filesystem), apart from
-  `TerminalQuery`'s terminal exchange. `fvi` decides how the results are
+  background query's replies (`TerminalReply`, `ColorMode`), and synchronous
+  I/O with pauses (`SyncIoUtil`). Runtime-neutral.
+* `cli-node/` (`@this/cli-node`): the Node side of the tools, `NodeIo` and
+  `TerminalQuery`, which only the tools' `bin/` entries use. The one
+  Node-only package; the browser test run leaves out its tests.
+* `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`, whose Node side is
+  `@this/cli-node`'s `NodeIo`. `fvi` decides how the results are
   printed and does none of the printing: it resolves its options and what
   it finds out about the output into the options a stream's `printValue()`
   takes, and prints each result with a `ValuePrinter` for them.

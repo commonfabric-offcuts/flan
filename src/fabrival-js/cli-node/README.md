@@ -1,0 +1,17 @@
+@this/cli-node
+==============
+
+The Node side of the command-line tools, `@this/fvi` and `@this/flan`: the
+one Node-only package (see "Runtime neutrality" in
+`docs/development/coding-guidelines/javascript.md`). It imports Node's
+modules directly, only the tools' `bin/` entries use it, and its manifest
+marks it `"fabrival": { "nodeOnly": true }`, so the browser test run leaves
+out its tests.
+
+* `NodeIo`, which a tool's `bin/` entry makes and hands its `run()`: the real
+  stdout and stderr written and read synchronously, files opened, the
+  terminal facts of both outputs, the background query with stdin's share of
+  the typing kept, and the version.
+* `TerminalQuery`: the conversation with the controlling terminal, through
+  `/dev/tty`, that asks for its background color. What it sends and how it
+  reads the replies is `@this/cli-common`'s `TerminalReply`.

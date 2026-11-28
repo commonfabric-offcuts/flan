@@ -11,6 +11,7 @@ digraph packages {
   edge [arrowsize = 0.7];
 
   "cli-common";
+  "cli-node";
   "codec-debug";
   "codec-fval1";
   "codec-fvj1";
@@ -38,6 +39,7 @@ digraph packages {
   "util";
 
   "cli-common" -> "fabrival";
+  "cli-node" -> "cli-common";
   "codec-debug" -> "codec-fval1";
   "codec-fval1" -> "fval-syntax";
   "codec-fval1" -> "output";
@@ -52,14 +54,14 @@ digraph packages {
   "fabrival" -> "flan-parse";
   "fabrival" -> "hash-flan";
   "fabrival" -> "hash-sha256";
-  "flan" -> "cli-common";
+  "flan" -> "cli-node";
   "flan-ast" -> "fval-syntax";
   "flan-exec" -> "flan-ast";
   "flan-exec" -> "std-core";
   "flan-parse" -> "flan-ast";
   "fval-syntax" -> "data-model";
   "fval-syntax" -> "lexer";
-  "fvi" -> "cli-common";
+  "fvi" -> "cli-node";
   "hash-fid1" -> "data-model";
   "hash-fid1" -> "sha256";
   "hash-fid1" -> "standard-instances";

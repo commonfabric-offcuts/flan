@@ -910,14 +910,22 @@ export default [
     }
   },
 
-  // `@this/cli-common`'s `NodeIo`: the Node side of a tool, which a tool's
-  // `bin/` makes and hands its `run()`. Like `bin/`, it reports a file that
-  // cannot be opened with a host error, whose message the tools show: the
-  // library rules, minus that selector. (Its Node modules come from the host,
-  // as the library rules require; see `javascript.md`.)
+  // `@this/cli-node`, the one Node-only package (see `javascript.md`): the
+  // Node side of the tools, used only by their `bin/` entries. It imports
+  // Node's modules directly, and, like `bin/`, reports a file that cannot be
+  // opened with a host error, whose message the tools show. So: the library
+  // rules, minus the runtime-neutral imports and that selector.
   {
-    files: inTrees('cli-common/export/NodeIo.js'),
+    files: [
+      ...inTrees('cli-node/export/**/*.{js,mjs,cjs}'),
+      ...inTrees('cli-node/private/**/*.{js,mjs,cjs}'),
+      ...inTrees('cli-node/index.js')
+    ],
+    languageOptions: {
+      globals: globals.node
+    },
     rules: {
+      ...disallowedFunctionality,
       'no-restricted-syntax': [
         'error',
         ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== hostErrorSelector)

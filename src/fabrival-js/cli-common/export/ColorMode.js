@@ -7,7 +7,7 @@ import { FabrivalArgumentError } from '@this/fabrival';
  * terminal for its background color and judge it by its luma. This class is
  * the color part of that: the query, and the parsing and judging of its
  * reply. `TerminalReply` sorts the replies from the rest of what is read
- * back, and `TerminalQuery` does the terminal I/O.
+ * back, and `@this/cli-node`'s `TerminalQuery` does the terminal I/O.
  */
 export class ColorMode {
   //

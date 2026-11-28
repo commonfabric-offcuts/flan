@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * The `fvi` CLI, per `docs/manual/fvi/README.md`: the Node-facing layer only.
- * The tool itself is `Fvi.run()`; `@this/cli-common`'s `NodeIo` supplies it
+ * The tool itself is `Fvi.run()`; `@this/cli-node`'s `NodeIo` supplies it
  * with the real stdout, stderr, files, terminal facts, and version, and this
  * file exits with its status.
  */
 
-import { NodeIo } from '@this/cli-common';
+import { NodeIo } from '@this/cli-node';
 import { Fabrival } from '@this/fabrival';
 
 import { Fvi } from '#x/Fvi';

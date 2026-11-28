@@ -128,9 +128,9 @@ the ordinary way; see `docs/development/building.md`.
 
 ## Runtime neutrality
 
-Every package's `export/`, `private/`, and `index.js` runs unchanged in Node,
-in a browser, and (for `fabrival-js-wasm`) wherever the transpiled component
-runs. So they use only ECMAScript built-ins: no `node:` imports, and no
+Every package's `export/`, `private/`, and `index.js`, apart from
+`@this/cli-node`'s (below), runs unchanged in Node, in a browser, and (for
+`fabrival-js-wasm`) wherever the transpiled component runs. So they use only ECMAScript built-ins: no `node:` imports, and no
 `process`, `Buffer`, or filesystem access. Those belong in a package's `bin/`
 (the CLI) and in build scripts. The linter enforces this per directory.
 
@@ -158,19 +158,16 @@ assume) when the host has them, for all but small values, through the private
 `HostByteCodec`; the plain-ECMAScript `PortableByteCodec` gives exactly the
 same results and does the whole job where they are missing.
 
-The command-line tools' packages, `@this/cli-common`, `@this/fvi`, and
-`@this/flan`, are for the tools under Node and are not intended for
-browser-based use, and `cli-common` may hold code that works only under Node:
-the tools' conversation with the terminal (`TerminalQuery`, which asks the
-controlling terminal for its background color through `/dev/tty`) and the
-Node side of a tool (`NodeIo`, which a tool's `bin/` makes and hands its
-`run()`). That code gets its Node modules from the host when it runs, through
-`process.getBuiltinModule()` as `NodeHasher` gets `node:crypto`, never by
-`import`, so that these packages still load anywhere: the tools' in-process
-paths, which take their I/O as arguments, run in the browser tests too, and
-so does the in-process conformance suite. Outside Node, `TerminalQuery`
-reports no answer, and nothing makes a `NodeIo`. Any other use of a Node
-module outside `bin/` is an error.
+The one Node-only package is `@this/cli-node`: the Node side of the
+command-line tools (`NodeIo`, which a tool's `bin/` makes and hands its
+`run()`, and `TerminalQuery`, which asks the controlling terminal for its
+background color through `/dev/tty`). It imports Node's modules directly, it
+is used only by the tools' `bin/` entries, and its manifest marks it
+`"fabrival": { "nodeOnly": true }`, which keeps its tests out of the browser
+run. Everything else, `@this/cli-common`, `@this/fvi`, and `@this/flan`
+included, is runtime-neutral: a tool's `run()` takes its I/O as arguments, so
+the tools, and the in-process conformance suite that drives them, run in the
+browser tests too. Any other use of a Node module outside `bin/` is an error.
 
 ## Code comments
 

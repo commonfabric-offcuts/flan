@@ -16,8 +16,9 @@ import { ColorMode } from '#x/ColorMode';
 
 /**
  * The pure part of `fvi`'s conversation with the controlling terminal (the
- * I/O is `TerminalQuery`): the bytes sent, and the sorting of the bytes read
- * back into the terminal's replies and everything else.
+ * I/O is `@this/cli-node`'s `TerminalQuery`): the bytes sent, and the
+ * sorting of the bytes read back into the terminal's replies and everything
+ * else.
  *
  * ## What is sent
  *
