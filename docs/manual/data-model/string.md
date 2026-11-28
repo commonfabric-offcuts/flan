@@ -337,3 +337,14 @@ $ fvi 'it.displayWidth' <<<'"ab\e]0;title"'
   [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
   source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's
   source also for `SUB`'s column.
+* Swift's multiline string literals (_The Swift Programming Language_, Swift
+  6.4, "Strings and Characters",
+  [source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/StringsAndCharacters.md);
+  and
+  [SE-0168](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0168-multi-line-string-literals.md)):
+  the design multi-line strings are based on, with the indentation of the
+  closing line taken off every content line and a `\` at the end of a line
+  suppressing its newline. Swift's string ends without the last line's
+  newline; here it ends with it unless a `-` precedes the closing run. And
+  Swift's opens with exactly three quotes, where here it opens with three or
+  more.

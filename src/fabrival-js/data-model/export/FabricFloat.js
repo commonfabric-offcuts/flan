@@ -42,7 +42,8 @@ export class FabricFloat extends BaseFabricValue {
   /**
    * Numeric order, with `-0.` before `0.`, and `nan` after every other
    * value, positive infinity included (and equal to itself, as in
-   * {@link #_impl_equals}).
+   * {@link #_impl_equals}). Based on Java's `Double.compareTo()`, which
+   * orders `double`s so (see this package's `README.md`).
    *
    * @override
    */

@@ -183,6 +183,10 @@ $ fvi --no-read --write-format=compact 'const z = 0.; [-z, - -z, -(1.5), +(-1.5)
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   values, their comparison (that of the intra-type comparisons), and
   negation.
+* Java's `Double.compareTo()`
+  ([documentation](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/lang/Double.html#compareTo(java.lang.Double)),
+  Java SE 27): the order of `float`s, with `-0.` before `0.` and `nan` after
+  every other `float`, which is that method's order of `double`s.
 * [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-tostring)
   `Number::toString(x, 10)`: the digits of the canonical output, with
   the tie-breaking this page requires.

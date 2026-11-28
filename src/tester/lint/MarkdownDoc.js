@@ -103,7 +103,8 @@ export class MarkdownDoc {
 
   /**
    * Makes the anchor (GitHub's "slug") for a heading's text, before any
-   * de-duplicating suffix.
+   * de-duplicating suffix. Based on `github-slugger`'s `slug()` (see this
+   * tooling's `README.md`).
    *
    * @param {string} heading The heading's text, as written in Markdown.
    * @returns {string} The anchor.
@@ -328,6 +329,8 @@ export class MarkdownDoc {
     const anchors = new Set();
     const counts  = new Map();
 
+    // The numbering of a repeat is based on `github-slugger`'s
+    // `BananaSlug.slug()`.
     const add = (heading) => {
       const slug  = MarkdownDoc.slugOf(heading);
       const count = counts.get(slug) ?? 0;

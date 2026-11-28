@@ -118,6 +118,8 @@ export class StringTokenizer extends BaseTokenizer {
    * line is the closing line's, so we first scan ahead to the closing line
    * for it, and then go back and read the content lines, so that what is
    * held of a long string is its text and its value, and nothing per line.
+   * Based on Swift's multiline string literals, with the differences noted
+   * in this package's `README.md`.
    *
    * @returns {string} The string's value.
    * @throws {FabrivalSyntaxError} Thrown if the opening run is not the last

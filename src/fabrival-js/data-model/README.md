@@ -73,15 +73,9 @@ immutable value. The linter allows
 * Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
   pseudo-random number generator the `FabricArray` test transcribes, as the
   tester's `bench/documents.js` does (see the tester's `README.md`).
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: `FabricFloat._impl_compare()`, the order of `float`s
-  among all values: by number, `-0.` before `0.`, and `nan` after every other
-  value, positive infinity included, and equal to itself. That is the order
-  of Java's `Double.compareTo()`, as its
-  [documentation](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html)
-  (Java SE 25) states it, point for point. Its equality is the `labs` rule
-  above, but the placement of `-0.` and `nan` is a choice that the `labs`
-  specifications do not make, and whether it was recalled from Java's or
-  derived is not known.
+* Java's `Double.compareTo()`, as its
+  [documentation](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/lang/Double.html#compareTo(java.lang.Double))
+  (Java SE 27) states it: `NaN` equal to itself and greater than every other
+  `double`, positive infinity included, and `-0.0` less than `0.0`. The order
+  `FabricFloat._impl_compare()` gives `float`s among all values is based on
+  it; the `labs` specifications do not place `-0.` and `nan`.

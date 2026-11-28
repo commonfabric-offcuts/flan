@@ -260,7 +260,13 @@ directory.
 * Tommy Ettinger's
   [`mulberry32`](https://gist.github.com/tommyettinger/46a874533244883189143505d203312c)
   (2017, dedicated to the public domain under CC0), the pseudo-random number
-  generator `bench/documents.js` transcribes from its C original.
+  generator `bench/documents.js` transcribes from its C original; and bryc's
+  JavaScript form of it in
+  [`jshash/PRNGs.md`](https://github.com/bryc/code/blob/master/jshash/PRNGs.md)
+  of the `bryc/code` repository (public domain, with MIT as a fallback),
+  on which `randomFrom()`'s use of `Math.imul()` for the multiplications and
+  its division of the 32-bit result by 2^32 into `[0, 1)` are based. Its steps
+  are in the order of the C original.
 * [RFC 9923](https://www.rfc-editor.org/info/rfc9923/), the FNV
   non-cryptographic hash: the 32-bit FNV-1a (section 2, and its constants in
   section 5) with which `diff/GeneratorRandom.js` hashes a generator's name,
@@ -284,10 +290,13 @@ directory.
   0.31.2): the fenced code blocks, code spans, inline links, and ATX and
   setext headings of which `lint/MarkdownDoc.js` reads a subset.
 * [`github-slugger`](https://github.com/Flet/github-slugger) (Dan Flettre,
-  ISC): a reimplementation of the anchors GitHub makes from headings
-  (lowercased, characters of some Unicode categories removed, spaces made
-  hyphens, a repeat numbered), the rule `MarkdownDoc.slugOf()` and its
-  repeat numbering follow.
+  ISC; version 2.0.0): a reimplementation of the anchors GitHub makes from
+  headings. `MarkdownDoc.slugOf()` is based on its `slug()` (lowercase, remove
+  the characters of some Unicode categories, make spaces hyphens), and the
+  numbering of a repeat (`-1`, `-2`) in `#findAnchors()` on its
+  `BananaSlug.slug()`. `slugOf()` keeps letters, marks, numbers, and
+  connector punctuation (`L`, `M`, `N`, `Pc`), where `github-slugger`'s
+  `script/generate-regex.js` also removes other numbers (`No`).
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, 1991), the SGR control sequences that
   `docs/render-ansi-png.js` interprets and `conformance/QuotedOutput.js`
@@ -306,19 +315,3 @@ directory.
   streaming parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
   this project's is adapted from.
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: `bench/documents.js`, `randomFrom()`: the JavaScript
-  form of `mulberry32` (`Math.imul()` for the multiplications, and the 32-bit
-  result divided by 2^32 into `[0, 1)`) resembles bryc's transcription in
-  [`jshash/PRNGs.md`](https://github.com/bryc/code/blob/master/jshash/PRNGs.md)
-  of the `bryc/code` repository, which no comment names. The order of its
-  steps follows the C original rather than bryc's, so it may be a
-  transcription of the C with a common idiom, or recalled.
-* POSSIBLY-RECALLED: `lint/MarkdownDoc.js`, `slugOf()` and the repeat
-  numbering in `#findAnchors()`: lowercase, strip by Unicode category, then
-  replace spaces with hyphens, with `-1`, `-2` for repeats, is the shape of
-  `github-slugger`'s `slug()` and `BananaSlug.slug()`; the comment there
-  says only "GitHub's rules", so whether the code was recalled from
-  `github-slugger` is not known.

@@ -45,3 +45,7 @@ other nodes inherit it.
 
 * The manual's `docs/manual/flan/README.md`: the expression syntax this
   package parses.
+* Smalltalk-80's binary and keyword messages, which make operators and access
+  message sends to an object: the precedent for the transformations into
+  method calls that this package's parser makes (see the manual's
+  `docs/manual/flan/README.md`, "References", for the sources).

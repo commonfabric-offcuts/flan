@@ -39,20 +39,17 @@ changing the grammar.
   the pseudo-random number generator the tests (`digitRuns`,
   `Base64UrlPayload`, `HexPayload`) transcribe, as the tester's
   `bench/documents.js` does (see the tester's `README.md`).
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: the multi-line string that `StringTokenizer` reads
-  (`#readMultiLine()`): opened by a run of three or more quotes ending its
-  line, closed by the first line beginning, after its indentation, with a run
-  of the same length, that indentation taken off every content line and a
-  line without it an error, and a `\` at the end of a line suppressing its
-  newline. It resembles C#'s [raw string
-  literals](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/tokens/raw-string)
-  (a delimiter of three or more quotes, the closing line's indentation taken
-  off every line) and Swift's [multiline string
-  literals](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/StringsAndCharacters.md)
-  (escapes within, the closing delimiter's indentation taken off, a trailing
-  `\` joining lines), and differs from both in keeping the final newline
-  unless a `-` precedes the closing run. No source is named in its history,
-  so whether the design was drawn from either is not known.
+* Swift's multiline string literals: _The Swift Programming Language_ (Swift
+  6.4), "Strings and Characters", "Multiline String Literals"
+  ([source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/StringsAndCharacters.md)),
+  and the proposal that introduced them,
+  [SE-0168](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0168-multi-line-string-literals.md)
+  (Swift 4.0). `StringTokenizer#readMultiLine()` is based on their design: a
+  string that begins on the line after its opening quotes and ends on the line
+  before its closing ones, the whitespace before the closing quotes taken off
+  every line, and a `\` at the end of a line leaving that line's newline out.
+  It differs from Swift's in keeping the last line's newline unless a `-`
+  precedes the closing run, where Swift's string ends without it; and in
+  opening with a run of three or more quotes, closed by a run of the same
+  length, where Swift's opens with exactly three and uses `#`s around them to
+  allow `"""` within.

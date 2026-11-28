@@ -74,6 +74,15 @@ same results.
 * V8's `String::kMaxLength`, in `include/v8-primitive.h` (V8 14.6, the engine
   of Node 26): `(1 << 29) - 24` code units on a 64-bit host, the bound that
   `StringUtil.MAX_LENGTH` is.
+* The bounds of the other major engines, which `StringUtil.MAX_LENGTH`'s
+  documentation compares V8's with: SpiderMonkey's `JSString::MAX_LENGTH`,
+  which is `JS::MaxStringLength`, `(1 << 30) - 2`, in
+  [`js/public/String.h`](https://github.com/mozilla-firefox/firefox/blob/bc4bb91783d9eb18fb92fc10d5f9897609169f46/js/public/String.h)
+  (Firefox 161.0.1); and JavaScriptCore's `JSString::MaxLength`,
+  `std::numeric_limits<int32_t>::max()` (2^31 - 1), equal to WTF's
+  `String::MaxLength`, in
+  [`Source/JavaScriptCore/runtime/JSString.h`](https://github.com/WebKit/WebKit/blob/b0a65b7bfa68c498331f4cfd19f32855b2fc83a9/Source/JavaScriptCore/runtime/JSString.h)
+  (WebKit `main` at commit `b0a65b7`, 2026-11-28).
 * Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
   pseudo-random number generator the `Hex`, `Base64Url`, `TwosComplement`, and
   `TagSyntax` tests transcribe, as the tester's `bench/documents.js` does (see

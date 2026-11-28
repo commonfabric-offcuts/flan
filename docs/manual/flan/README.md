@@ -1278,9 +1278,24 @@ In the other form of a `variable`, the `ident` directly follows the `#`.
 ## References
 
 Flan is this project's own design; no outside specification
-applies beyond the FVAL1 syntax of its literals. Two of its operators have
-precedents in other languages:
+applies beyond the FVAL1 syntax of its literals. Its definition of forms as
+method calls, and two of its operators, have precedents in other languages:
 
+* Smalltalk-80, where an operator is a message sent to its left operand (a
+  binary message, `origin + offset`), access is a message too (`frame center`,
+  `list at: index put: element`), and control structures are messages whose
+  receivers or arguments are blocks (`ifTrue:ifFalse:`, `whileTrue:`): the
+  precedent for Flan's [transformations](#core-syntax-and-transformations) of
+  the getter call, the operator forms, and the prefix operators into method
+  calls. See "The Smalltalk-80 System" (the Xerox Learning Research Group,
+  _BYTE_ 6(8), August 1981, pages 36 and 46) and, on the principle, Daniel
+  H. H. Ingalls's "Design Principles Behind Smalltalk" (the same issue, page
+  286; [text](https://www.cs.virginia.edu/~evans/cs655/readings/smalltalk.html)),
+  in the issue's [archive](https://archive.org/details/byte-magazine-1981-08).
+  In Smalltalk the operator is itself the message's selector, where a Flan
+  form is defined as a call of a method with a name of its own (`op []`,
+  `get name`); and Flan's comparison operators are calls of functions of the
+  intrinsics object, not of a method of an operand.
 * ECMA-262 (ECMAScript), section 13.13,
   [Binary Logical Operators](https://tc39.es/ecma262/#sec-binary-logical-operators):
   the operator `??`, whose right operand is evaluated only when it is needed,
