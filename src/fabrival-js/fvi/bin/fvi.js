@@ -271,6 +271,7 @@ async function main() {
 
   const { argv, env } = process;
   const isTTY         = isatty(1);
+  const stderrIsTTY   = isatty(2);
   // `argv[0]` is the Node executable and `argv[1]` the program (this script,
   // or under a standalone build the binary itself); the tool's own `argv`
   // starts at the program.
@@ -280,6 +281,8 @@ async function main() {
     isTTY,
     // A terminal's stream leaves its descriptor blocking, and stdin as it was.
     columns:         isTTY ? (process.stdout.columns ?? null) : null,
+    stderrIsTTY,
+    stderrColumns:   stderrIsTTY ? (process.stderr.columns ?? null) : null,
     env,
     queryBackground: () => queryBackground(1),
     write,

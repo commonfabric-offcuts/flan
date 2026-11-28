@@ -7,6 +7,7 @@ export { FormatSpec } from '#x/FormatSpec';
 export { OutputBuffer } from '#x/OutputBuffer';
 export { PaletteOverride } from '#x/PaletteOverride';
 export { SpanLocations } from '#x/SpanLocations';
+export { StreamStyles } from '#x/StreamStyles';
 export { SyncIoUtil } from '#x/SyncIoUtil';
 export { TerminalQuery } from '#x/TerminalQuery';
 export { TerminalReply } from '#x/TerminalReply';

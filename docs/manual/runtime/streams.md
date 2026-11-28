@@ -143,20 +143,26 @@ $ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, 
 
 ## The style options
 
-A printed value is plain text, written as its format gives it, unless the
-options ask for more: for it to be laid out to a width, and for it to be
-styled, which is to say colored with ANSI escape sequences as `fvi` styles
-its results for a terminal. The program gives the palette to style by, each
-of its colors exactly the color to write, and that is all there is to it:
-nothing is taken from the stream, from whether it is a terminal, or from
-`fvi`'s `--tty` option, which concerns the results `fvi` writes; there is no
-default palette; and no color is worked out from another.
+A printed value is laid out to a width, and styled, which is to say colored
+with ANSI escape sequences as `fvi` styles its results for a terminal, as
+the options say. Where the options do not say, the host decides: a value
+the program prints to `stdout` or `stderr` without a `palette` or a `width`
+takes them from the host's settings for that stream. `fvi` and
+[`flan`](../flan-cmd/README.md) work these out for each stream as `fvi`
+does for its results, from their [`--tty` option](../fvi/fvi-tty.md) and
+what they detect about where the stream goes (so a stream which is not a
+terminal is plain, and not laid out, unless `--tty` says otherwise); a host
+with no such settings prints such a value plain, and not laid out. What the
+options give is used as given: the program gives the palette to style by,
+each of its colors exactly the color to write, and no color is worked out
+from another.
 
 The style options are two more keys of the options record:
 
-* `palette`: A record: the palette. With no such key, the output is plain.
-* `width`: An `int`, 50 through 10000; or the symbol `@none`. With no such key:
-  `@none`.
+* `palette`: A record: the palette. With no such key, the host's palette
+  for the stream, if it has one; else the output is plain.
+* `width`: An `int`, 50 through 10000; or the symbol `@none`. With no such
+  key, the host's width for the stream, if it has one; else `@none`.
 
 In detail:
 
@@ -168,15 +174,17 @@ In detail:
   palette, used as given: a kind it does not name takes its style from the
   `default` entry, and is not styled if there is none, and so an empty
   record styles nothing. A member which is `null` is no entry for its kind.
-  With no `palette`, the value is printed plain.
+  With no `palette`, the value is styled by the host's palette for the
+  stream, or printed plain.
 * **`width`** is the [output width](../fvi/fvi-tty.md#the-output-width), in
   columns, to which the value is laid out by the
   [layout rules](../fvi/fvi-tty.md#layout), with or without a palette: each
   line is wrapped there, a piece which is continued ending with `\`. With
   `@none` there is no limit, and the text is not laid out at all. A right
   margin and a border are a palette's, so plain text has neither; a palette
-  which names `border` needs a width of a number of columns, and is an error
-  without one.
+  the program gives which names `border` needs a width of a number of
+  columns, and is an error without one. The host's palette is used without
+  its `border` where the width comes to `@none`.
 
 A color in the palette, the `color` or the `background` of a style record, is
 exactly one color, and its form is how it is written:
@@ -199,8 +207,8 @@ color here.
 
 `width` is the key of that name in the record of `fvi`'s
 [`--tty` option](../fvi/fvi-tty.md#the---tty-option), without what that
-option detects: there is no `@auto`, and the width is unlimited with no
-`width`, where `fvi` takes a terminal's. `palette` has no counterpart there:
+option detects: there is no `@auto`, and with no `width` the width is the
+host's, which is how a terminal's comes in. `palette` has no counterpart there:
 that option's `color` picks or detects a depth, its `colorMode` chooses
 between `fvi`'s own default palettes, and its `paletteOverrides` are laid
 over the one chosen, all of which is `fvi` deciding what to print with;
@@ -268,8 +276,9 @@ written bare, so that the style never runs past a line's end or into what
 is printed next. Nothing else changes: nothing is added, the text is not
 wrapped or padded (there is no width), and an empty string prints nothing.
 A style which gives no property a value prints the string plain, with no
-escape sequence. As for `printValue`, nothing is taken from the stream or
-from `fvi`'s `--tty` option.
+escape sequence. Unlike `printValue`'s, nothing is taken from the host:
+with no `style`, the string is plain, whatever the stream and the `--tty`
+option.
 
 ```
 $ fvi --no-read 'stdout.printStr("warning: ", { style: { bold: true, color: "red" } }); stdout.printStr("two\nlines\n", { style: { dim: true, color: "#888" } })' | cat -v

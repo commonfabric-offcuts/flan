@@ -26,10 +26,20 @@ result is then printed with those options, by what prints for
 `printValue`. So a program which calls `printValue` with the same options
 writes exactly what `fvi` writes for a result, and everything here about
 color and layout holds for what a program prints, by the
-[style options](../runtime/streams.md#the-style-options) it gives. Nothing is
-detected there, and the detection, the depths, the default palettes, the
-color modes, and the derivation of one color from another on this page are
-`fvi`'s alone.
+[style options](../runtime/streams.md#the-style-options) it gives.
+
+The same settings reach what a program prints to `stdout` and `stderr`
+where it does not say how: a value it prints with no `palette` or no
+`width` of its own takes them from `fvi`'s settings for that stream,
+worked out as for the results, from the `--tty` option and what is detected
+about where the stream goes. Detection, under `@auto`, goes by each stream
+separately (stdout may be a terminal and stderr not); an option which sets
+a value sets it for both. The terminal is asked for its background color at
+most once in a run, and only when colored output to a terminal needs it.
+`printStr` is never styled but as the program says. The detection, the
+depths, the default palettes, the color modes, and the derivation of one
+color from another on this page are `fvi`'s, and `flan`'s, which takes the
+same `--tty` option.
 
 ## The `--tty` option
 

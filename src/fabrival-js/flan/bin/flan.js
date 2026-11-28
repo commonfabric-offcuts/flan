@@ -120,6 +120,7 @@ async function main() {
 
   const { argv, env } = process;
   const isTTY         = isatty(1);
+  const stderrIsTTY   = isatty(2);
   // `argv[0]` is the Node executable and `argv[1]` the program (this script,
   // or under a standalone build the binary itself); the tool's own `argv`
   // starts at the program.
@@ -128,6 +129,8 @@ async function main() {
     argv:            argv.slice(1),
     isTTY,
     columns:         isTTY ? (process.stdout.columns ?? null) : null,
+    stderrIsTTY,
+    stderrColumns:   stderrIsTTY ? (process.stderr.columns ?? null) : null,
     env,
     // What the exchange reads of the user's typing is dropped: `flan` reads
     // stdin only for a program given as `-`, which is read before any query.

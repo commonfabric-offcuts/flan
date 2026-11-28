@@ -84,7 +84,10 @@ export class RunEnvironment {
       },
       printValue: (/** @type {BaseFabricValue} */ value,
           /** @type {PrintFormat} */ format) => {
-        outputOf().printValue(fd, new ValuePrinter(format), value);
+        const output = outputOf();
+
+        output.printValue(
+          fd, new ValuePrinter(output.formatFor(fd, format)), value);
       }
     });
 

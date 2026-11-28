@@ -35,10 +35,12 @@ export class Fvi {
    *   `--version`); `argv` (the raw arguments of the invocation as the host
    *   presents them, the program first and then `args`, for
    *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
-   *   (the terminal's width, or `null`); `env` (the environment variables,
-   *   for color detection and `globals.env`); `queryBackground()` (asks the
-   *   terminal for its background color, returning `{ r, g, b }` or `null`;
-   *   called only when stdout is the output and a terminal); `write(fd,
+   *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
+   *   (the same of stderr; both optional, for no terminal); `env` (the
+   *   environment variables, for color detection and `globals.env`);
+   *   `queryBackground()` (asks the terminal for its background color,
+   *   returning `{ r, g, b }` or `null`; called at most once, and only for
+   *   colored output to a terminal); `write(fd,
    *   text)` (writes to stdout, `1`, or stderr, `2`); `openSource(path)`,
    *   which opens an input (`-` for stdin) as `{ read(buffer), close() }`,
    *   `read` filling the start of a `Uint8Array` and returning how many bytes

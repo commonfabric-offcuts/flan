@@ -43,6 +43,13 @@ export class PrintFormat {
   #incrementalWrites;
 
   /**
+   * @type {ReadonlyArray<string>} The style options the options record did
+   * not give ({@link PrintStyle.KEY_PALETTE}, {@link PrintFormat.KEY_WIDTH}),
+   * which a host may fill in ({@link #withDefaults}).
+   */
+  #unspecified;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} format The format, one of {@link PrintFormat.FORMATS}.
@@ -54,9 +61,14 @@ export class PrintFormat {
    *   integer, or {@link PrintFormat.UNLIMITED_WIDTH} for no layout.
    * @param {boolean} [incrementalWrites] Whether the text is written as it
    *   is made.
+   * @param {ReadonlyArray<string>} [unspecified] The style options which the
+   *   options did not give, of {@link PrintStyle.KEY_PALETTE} and
+   *   {@link PrintFormat.KEY_WIDTH}, which a host may fill in
+   *   ({@link #withDefaults}).
    */
   constructor(format, indented, prefixed, style = null,
-      width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false) {
+      width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false,
+      unspecified = []) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FabrivalArgumentError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -76,6 +88,10 @@ export class PrintFormat {
       throw FabrivalArgumentError.mustBeOneOf('width', ['integer', 'Infinity']);
     } else if (typeof incrementalWrites !== 'boolean') {
       throw FabrivalArgumentError.mustBe('incrementalWrites', 'boolean');
+    } else if (!Array.isArray(unspecified)
+        || !unspecified.every((k) => PrintFormat.#STYLE_KEYS.includes(k))) {
+      throw FabrivalArgumentError.mustBe(
+        'unspecified', 'array of style option keys');
     }
 
     this.#format   = format;
@@ -85,6 +101,7 @@ export class PrintFormat {
     this.#width    = width;
 
     this.#incrementalWrites = incrementalWrites;
+    this.#unspecified       = Object.freeze([...unspecified]);
     Object.freeze(this);
   }
 
@@ -124,11 +141,47 @@ export class PrintFormat {
   }
 
   /**
+   * @returns {ReadonlyArray<string>} The style options the options did not
+   * give, of {@link PrintStyle.KEY_PALETTE} and {@link PrintFormat.KEY_WIDTH}.
+   */
+  get unspecified() {
+    return this.#unspecified;
+  }
+
+  /**
    * @returns {number} The output width the text is laid out to: a number of
    * columns, or {@link PrintFormat.UNLIMITED_WIDTH}.
    */
   get width() {
     return this.#width;
+  }
+
+  /**
+   * Gets this format with a host's defaults filled in for the style options
+   * the options did not give: the palette's style, and the width. What the
+   * options gave stays as it is. This is how a host prints what a program
+   * prints to a stream with the settings it worked out for that stream.
+   * It returns this instance when nothing changes.
+   *
+   * @param {?PrintStyle} style The host's style, or `null` for plain.
+   * @param {number} width The host's width: an integer, or
+   *   {@link PrintFormat.UNLIMITED_WIDTH}.
+   * @returns {PrintFormat} The format with the defaults filled in.
+   */
+  withDefaults(style, width) {
+    const newStyle = this.#unspecified.includes(PrintStyle.KEY_PALETTE)
+      ? style
+      : this.#style;
+    const newWidth = this.#unspecified.includes(PrintFormat.KEY_WIDTH)
+      ? width
+      : this.#width;
+
+    if ((newStyle === this.#style) && (newWidth === this.#width)) {
+      return this;
+    }
+
+    return new PrintFormat(this.#format, this.#indented, this.#prefixed,
+      newStyle, newWidth, this.#incrementalWrites);
   }
 
   //
@@ -206,10 +259,19 @@ export class PrintFormat {
   static NO_WIDTH_NAME = 'none';
 
   /**
-   * @type {PrintFormat} What `printValue()` prints in when it is given no
-   * options: the `debug` form, indented.
+   * @type {ReadonlyArray<string>} The style option keys, which an instance
+   * may record as not given.
    */
-  static DEFAULT = new PrintFormat(PrintFormat.DEBUG, true, false);
+  static #STYLE_KEYS =
+    Object.freeze([PrintStyle.KEY_PALETTE, PrintFormat.KEY_WIDTH]);
+
+  /**
+   * @type {PrintFormat} What `printValue()` prints in when it is given no
+   * options: the `debug` form, indented, with neither style option given.
+   */
+  static DEFAULT = new PrintFormat(PrintFormat.DEBUG, true, false, null,
+    PrintFormat.UNLIMITED_WIDTH, false,
+    [PrintStyle.KEY_PALETTE, PrintFormat.KEY_WIDTH]);
 
   /**
    * Makes an instance from the options record of a stream's `printValue()`,
@@ -327,8 +389,13 @@ export class PrintFormat {
       ? null
       : new PrintStyle(palette);
 
-    return new PrintFormat(
-      format, indented, prefixed, style, width, incrementalWrites);
+    const unspecified = [
+      ...((palette === undefined) ? [PrintStyle.KEY_PALETTE] : []),
+      ...((width === undefined) ? [PrintFormat.KEY_WIDTH] : [])
+    ];
+
+    return new PrintFormat(format, indented, prefixed, style, width,
+      incrementalWrites, unspecified);
   }
 
   /**

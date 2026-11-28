@@ -6,6 +6,9 @@ What the command-line tools, `@this/fvi` and `@this/flan`, share:
 * The `--tty` option (`TtyOptions`): its parsing, and its resolution, with
   what the tool finds out about its output, into the options a stream's
   `printValue()` takes.
+* The settings a program's `stdout` and `stderr` are printed with where it
+  gives none itself (`StreamStyles`): the same resolution, for each stream
+  by its own facts, filled in to what the program prints.
 * The default palettes (`DefaultPalette`); what the `paletteOverrides` of a
   `--tty` option give (`PaletteOverride`, one palette or one per color mode);
   and `DepthColor`, a color as those palettes give one (possibly per depth),

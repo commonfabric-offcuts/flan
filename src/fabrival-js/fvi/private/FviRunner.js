@@ -1,4 +1,6 @@
-import { Exit, OutputBuffer, SpanLocations } from '@this/cli-common';
+import {
+  Exit, OutputBuffer, SpanLocations, StreamStyles
+} from '@this/cli-common';
 import {
   FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError, FlanParser,
   FlanRuntime, PrintFormat, ValuePrinter
@@ -295,14 +297,23 @@ export class FviRunner {
       appendOutput ? 'append-to' : 'write-to', outputPath,
       () => Destination.open(io, outputPath, appendOutput));
 
-    const printer    = FviRunner.#printerFor(options, io, output);
-    const isTerminal = options.tty.isTerminal({ isTTY: output.isTTY });
-    const buffer     =
+    // The terminal is asked for its background color at most once, for
+    // whatever needs the answer: the results, when they go to stdout, and
+    // the program's streams.
+    const queryBackground =
+      StreamStyles.onceOnly(() => io.queryBackground?.() ?? null);
+    const toStdout     = (options.outputPath === '-');
+    const printer      = FviRunner.#printerFor(options, io, output,
+      toStdout ? queryBackground : () => output.queryBackground());
+    const streamStyles =
+      FviRunner.#streamStylesFor(options, io, queryBackground);
+    const isTerminal   = options.tty.isTerminal({ isTTY: output.isTTY });
+    const buffer       =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
     const bufferedIo = FviRunner.#bufferedIo(io, buffer);
-    const results    = new ResultsOutput(
-      bufferedIo, isTerminal, (options.outputPath === '-'));
+    const results    =
+      new ResultsOutput(bufferedIo, isTerminal, toStdout, streamStyles);
 
     late.results = results;
 
@@ -409,15 +420,17 @@ export class FviRunner {
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for its environment variables.
    * @param {Destination} output The output.
+   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
+   *   Asks the output's terminal for its background color.
    * @returns {ValuePrinter} The printer.
    */
-  static #printerFor(options, io, output) {
+  static #printerFor(options, io, output, queryBackground) {
     try {
       const record = options.printOptions({
-        isTTY:           output.isTTY,
-        columns:         output.columns,
-        env:             io.env ?? {},
-        queryBackground: () => output.queryBackground()
+        isTTY:   output.isTTY,
+        columns: output.columns,
+        env:     io.env ?? {},
+        queryBackground
       });
 
       return new ValuePrinter(PrintFormat.fromOptions(record));
@@ -427,6 +440,31 @@ export class FviRunner {
       }
       throw e;
     }
+  }
+
+  /**
+   * Makes the settings the program's `stdout` and `stderr` are printed with
+   * where it gives none itself: what `--tty` and the facts about each stream
+   * resolve to, as for the results ({@link StreamStyles}).
+   *
+   * @param {Options} options The options.
+   * @param {object} io The I/O environment: its environment variables, and
+   *   the facts about stdout (`isTTY`, `columns`) and stderr
+   *   (`stderrIsTTY`, `stderrColumns`).
+   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
+   *   Asks the terminal for its background color, at most once.
+   * @returns {StreamStyles} The settings.
+   */
+  static #streamStylesFor(options, io, queryBackground) {
+    return new StreamStyles(options.tty, {
+      env:    io.env ?? {},
+      stdout: { isTTY: Boolean(io.isTTY), columns: io.columns ?? null },
+      stderr: {
+        isTTY:   Boolean(io.stderrIsTTY),
+        columns: io.stderrColumns ?? null
+      },
+      queryBackground
+    });
   }
 
   static {

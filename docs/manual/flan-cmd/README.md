@@ -119,6 +119,13 @@ $ flan --debug-ast --eval 'x'
 `--tty=<record>` takes the same values as `fvi`'s
 [`--tty` option](../fvi/fvi-tty.md#the---tty-option): a record, `@<path>` for
 a file holding one, or `none`, with the same meanings and errors. It applies
-only to output that `flan` writes itself, not to what the program prints
-through its streams, which the program styles as it directs; today that is
-the AST that `--debug-ast` writes.
+to output the program does not specifically direct: what `flan` writes
+itself (the AST that `--debug-ast` writes), and what the program prints to
+`stdout` and `stderr` without saying how. A value printed with no `palette`
+or no `width` of its own takes them from `flan`'s settings for that stream,
+worked out as `fvi` works out its results' (see
+[the style options](../runtime/streams.md#the-style-options)): detection,
+under `--tty`'s `@auto`, goes by each stream separately, so one can be a
+terminal and the other not, while a `--tty` which sets a value sets it for
+both. What the program gives itself is used as given, and `printStr` is
+styled only as the program says.

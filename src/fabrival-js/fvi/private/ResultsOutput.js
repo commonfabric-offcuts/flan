@@ -2,7 +2,9 @@ import { ValueFormatter } from '@this/fabrival';
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/fabrival').PrintTextStyle} PrintTextStyle */
+/** @typedef {import('@this/fabrival').PrintFormat} PrintFormat */
 /** @typedef {import('@this/fabrival').ValuePrinter} ValuePrinter */
+/** @typedef {import('@this/cli-common').StreamStyles} StreamStyles */
 
 /**
  * Where a run of `fvi` prints: the results, and what a program prints to the
@@ -28,6 +30,12 @@ export class ResultsOutput {
    * program prints to `stdout` goes among them.
    */
   #resultsToStdout;
+
+  /**
+   * @type {StreamStyles} The settings a program's `stdout` and `stderr` are
+   * printed with where it gives none.
+   */
+  #streamStyles;
 
   /**
    * @type {boolean} Whether what has been written to the output of the
@@ -56,16 +64,32 @@ export class ResultsOutput {
    *   terminal.
    * @param {boolean} resultsToStdout Whether the results go to standard
    *   output.
+   * @param {StreamStyles} streamStyles The settings a program's `stdout` and
+   *   `stderr` are printed with where it gives none.
    */
-  constructor(io, isTerminal, resultsToStdout) {
+  constructor(io, isTerminal, resultsToStdout, streamStyles) {
     this.#io              = io;
     this.#isTerminal      = isTerminal;
     this.#resultsToStdout = resultsToStdout;
+    this.#streamStyles    = streamStyles;
   }
 
   //
   // Instance members
   //
+
+  /**
+   * Gets the format a program's value is printed to one of its streams in:
+   * the program's, with the stream's settings filled in where it gave none
+   * (`StreamStyles#formatFor()`).
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {PrintFormat} format The program's format.
+   * @returns {PrintFormat} The format to print in.
+   */
+  formatFor(fd, format) {
+    return this.#streamStyles.formatFor(fd, format);
+  }
 
   /**
    * Prints a string's content to a stream, as it is: a stream's

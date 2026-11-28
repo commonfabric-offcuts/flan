@@ -78,3 +78,55 @@ dashes
 
 $ flan --eval '[1, 2].length; 3'
 --
+
+#
+# What the program prints to `stdout` and `stderr` with no `palette` or no
+# `width` of its own takes `flan`'s settings for the stream, from `--tty`
+# and what is detected (here, nothing is a terminal, so only a `--tty` which
+# sets a value has an effect, and it sets it for both streams). What the
+# program gives itself is used as given, and `printStr` is never styled but
+# as the program says.
+#
+
+$ flan --eval 'stdout.printValue([1, "x"], { layout: @compact })' | quote
+"""
+[1,"x"]
+"""
+--
+
+$ flan --tty='{ color: @ansi16 }' \
+  --eval 'stdout.printValue([1, "x"], { layout: @compact }); stdout.printStr("s\n")' \
+  | quote
+"""
+[\e[34m1\e[0m,\e[32m"x"\e[0m]
+s
+"""
+--
+
+$ flan --tty='{ color: @ansi16 }' \
+  --eval 'stderr.printValue([1, "x"], { layout: @compact })' 2>&1 | quote
+"""
+[\e[34m1\e[0m,\e[32m"x"\e[0m]
+"""
+--
+
+$ flan --tty='{ color: @ansi16, width: 50 }' \
+  --eval 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: {} })' \
+  | quote
+"""
+"012345678901234567890123456789012345678901234567\\
+8901234567890123456789"
+"""
+--
+
+$ flan --tty='{ color: @ansi16, width: 50 }' \
+  --eval 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: @none })' \
+  | quote
+"""
+\e[32m"0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
+"""
+--
+
+$ flan --tty=none --eval 'stdout.printValue([1, "x"], { layout: @compact })'
+[1,"x"]
+--

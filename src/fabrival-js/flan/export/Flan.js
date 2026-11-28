@@ -36,16 +36,18 @@ export class Flan {
    *   `--version`); `argv` (the raw arguments of the invocation as the host
    *   presents them, the program first and then `args`, for
    *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
-   *   (the terminal's width, or `null`); `env` (the environment variables,
-   *   for color detection and `globals.env`); `queryBackground()` (asks the
-   *   terminal for its background color, returning `{ r, g, b }` or `null`;
-   *   called only when stdout is a terminal and `--debug-ast` output is
-   *   colored); `write(fd, text)` (writes to stdout, `1`, or stderr, `2`);
-   *   and `openSource(path)`, which opens a file (`-` for stdin) as
-   *   `{ read(buffer), close() }`, `read` filling the start of a `Uint8Array`
-   *   and returning how many bytes it read (`0` at the end), or throws an
-   *   `Error` whose message says why it could not be opened. The output is
-   *   written in batches, and all of it before `run()` returns or throws.
+   *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
+   *   (the same of stderr; both optional, for no terminal); `env` (the
+   *   environment variables, for color detection and `globals.env`);
+   *   `queryBackground()` (asks the terminal for its background color,
+   *   returning `{ r, g, b }` or `null`; called at most once, and only for
+   *   colored output to a terminal); `write(fd, text)` (writes to stdout,
+   *   `1`, or stderr, `2`); and `openSource(path)`, which opens a file
+   *   (`-` for stdin) as `{ read(buffer), close() }`, `read` filling the
+   *   start of a `Uint8Array` and returning how many bytes it read (`0` at
+   *   the end), or throws an `Error` whose message says why it could not be
+   *   opened. The output is written in batches, and all of it before `run()`
+   *   returns or throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {

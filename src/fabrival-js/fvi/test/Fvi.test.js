@@ -38,8 +38,12 @@ function inputOver(bytes) {
  * @param {Array<string>} args The arguments.
  * @param {object} [files] The openable files, name to text (or bytes).
  * @param {object} [env] The environment variables.
- * @param {{ isTTY: boolean, columns: ?number }} [terminal] Whether stdout is
- *   a terminal, and the column count it reports.
+ * @param {{ isTTY: boolean, columns?: ?number, stderrIsTTY?: boolean,
+ *   stderrColumns?: ?number,
+ *   queryBackground?: () => ?{ r: number, g: number, b: number } }}
+ *   [terminal] Whether stdout is a terminal, and the column count it
+ *   reports; the same of stderr (none by default); and how the terminal
+ *   answers for its background color (no answer by default).
  * @returns {{ status: number, stdout: string, stderr: string }} The result.
  */
 function run(args, files = {}, env = {},
@@ -49,9 +53,11 @@ function run(args, files = {}, env = {},
     version:         'test',
     argv:            ['fvi', ...args],
     isTTY:           terminal.isTTY,
-    columns:         terminal.columns,
+    columns:         terminal.columns ?? null,
+    stderrIsTTY:     terminal.stderrIsTTY ?? false,
+    stderrColumns:   terminal.stderrColumns ?? null,
     env,
-    queryBackground: () => null,
+    queryBackground: terminal.queryBackground ?? (() => null),
     write:           (fd, text) => out[fd].push(text),
     openSource:      (path) => {
       if (!Object.hasOwn(files, path)) {
@@ -2017,19 +2023,101 @@ describe('the streams `stdout` and `stderr`', () => {
     }
   });
 
-  test('never styles what is printed, to either stream', () => {
+  test('style what is printed by `--tty` where the program gives no style', () => {
     const args = ['--no-read', '--write-format=compact',
       '--tty={ color: @ansi16 }'];
-    const terminal = { isTTY: true, columns: 80 };
-    const result   = run([...args,
+    const result = run([...args,
       'stdout.printValue("x", { layout: @compact }); '
         + 'stdout.printStr("y\\n"); '
-        + 'stderr.printValue("z", { layout: @compact }); "r"'], {}, {},
-    terminal);
+        + 'stderr.printValue("z", { layout: @compact }); "r"']);
 
     expect(result.status).toBe(0);
-    expect(result.stderr).toBe('"z"\n');
-    expect(result.stdout.startsWith('"x"\ny\n')).toBe(true);
-    expect(result.stdout.slice('"x"\ny\n'.length)).toContain('\x1b[');
+    // A string is styled; `printStr` is never.
+    expect(result.stdout.startsWith('\x1b[')).toBe(true);
+    expect(result.stdout).toContain('"x"');
+    expect(result.stdout).toContain('\ny\n');
+    expect(result.stderr.startsWith('\x1b[')).toBe(true);
+    expect(result.stderr).toContain('"z"');
+  });
+
+  test('take the program\'s own `palette` and `width` over `--tty`\'s', () => {
+    const args = ['--no-read', '--write-format=compact',
+      '--tty={ color: @ansi16, width: 50 }'];
+    const long = `[${Array(20).fill('1000').join(', ')}]`;
+    const result = run([...args,
+      `stdout.printValue(${long}, { layout: @compact, palette: {} }); `
+        + `stderr.printValue(${long}, { layout: @compact, width: @none })`]);
+
+    expect(result.status).toBe(0);
+    // An empty palette styles nothing; the width is still `--tty`'s.
+    expect(result.stdout).not.toContain('\x1b[');
+    expect(result.stdout).toContain('\\\n');
+    // `width: @none` lays nothing out; the palette is still `--tty`'s.
+    expect(result.stderr).toContain('\x1b[');
+    expect(result.stderr).not.toContain('\\\n');
+  });
+
+  test('detect each stream on its own', () => {
+    const program = 'stdout.printValue(1, { layout: @compact }); '
+      + 'stderr.printValue(2, { layout: @compact })';
+    const onlyStdout = run(['--no-read', program], {}, {},
+      { isTTY: true, columns: 80, stderrIsTTY: false });
+    const onlyStderr = run(['--no-read', program],
+      {}, {}, { isTTY: false, stderrIsTTY: true, stderrColumns: 80 });
+
+    expect(onlyStdout.stdout).toContain('\x1b[');
+    expect(onlyStdout.stderr).toBe('2\n');
+    expect(onlyStderr.stdout).toBe('1\n');
+    expect(onlyStderr.stderr).toContain('\x1b[');
+  });
+
+  test('style neither stream with `--tty=none`, terminals or not', () => {
+    const result = run(['--no-read', '--tty=none',
+      'stdout.printValue(1, { layout: @compact }); '
+        + 'stderr.printValue(2, { layout: @compact })'], {}, {},
+    { isTTY: true, columns: 80, stderrIsTTY: true, stderrColumns: 80 });
+
+    expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '2\n' });
+  });
+
+  test('ask the terminal for its background color at most once', () => {
+    let asked = 0;
+    const terminal = {
+      isTTY: true, columns: 80, stderrIsTTY: true, stderrColumns: 80,
+      queryBackground: () => {
+        asked++;
+        return null;
+      }
+    };
+    const result = run(['--no-read',
+      'stdout.printValue(1); stderr.printValue(2); 3'], {}, {}, terminal);
+
+    expect(result.status).toBe(0);
+    expect(asked).toBe(1);
+  });
+
+  test('leave a stream unstyled until something is printed to it', () => {
+    let asked = 0;
+    const terminal = {
+      isTTY: false, stderrIsTTY: true, stderrColumns: 80,
+      queryBackground: () => {
+        asked++;
+        return null;
+      }
+    };
+
+    expect(run(['--no-read', '1'], {}, {}, terminal).status).toBe(0);
+    expect(asked).toBe(0);
+  });
+
+  test('leave out a `border` a stream has no width to draw', () => {
+    const result = run(['--no-read',
+      '--tty={ color: @ansi16, paletteOverrides: { border: { background: "white" } } }',
+      'stderr.printValue(1, { layout: @compact })'], {}, {},
+    { isTTY: true, columns: 60, stderrIsTTY: false });
+
+    expect(result.status).toBe(0);
+    expect(result.stderr.endsWith('1\x1b[0m\n')).toBe(true);
+    expect(result.stderr.split('\n')).toHaveLength(2);
   });
 });

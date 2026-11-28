@@ -248,9 +248,10 @@ export class TtyOptions {
       throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
     }
 
+    this.checkStyling(facts);
+
     const { format, indented, prefixed } = writeFormat;
-    const width   = this.widthFor(facts);
-    const depth   = this.depthFor(facts);
+    const { width, palette } = this.stylingFor(facts);
     /** @type {Array<[string, BaseFabricValue]>} */
     const entries = [
       [PrintFormat.KEY_FORMAT, new FabricSymbol(format)],
@@ -267,19 +268,68 @@ export class TtyOptions {
         : PrintFormat.COMPACT)]);
     }
 
-    if (depth !== null) {
-      const palette = this.#paletteFor(facts, depth);
-
-      if ((width === AnsiRenderer.UNLIMITED_WIDTH)
-          && palette.has(SpanKind.BORDER.name)) {
-        throw TtyOptions.#borderNeedsWidth(
-          'of a number of columns when the output is not a terminal');
-      }
-
+    if (palette !== null) {
       entries.push([PrintStyle.KEY_PALETTE, palette.toValue()]);
     }
 
     return new FabricRecord(entries);
+  }
+
+  /**
+   * Resolves these options and the facts about an output into how a value
+   * printed there is styled and laid out: the width ({@link #widthFor}),
+   * and, when the output is colored ({@link #depthFor}), the whole palette,
+   * as {@link #printOptions} describes it. This is what both a tool's own
+   * output and the defaults of a program's streams come to. It does not
+   * check that a palette naming `border` has a width to draw it at
+   * ({@link #checkStyling}): a tool's own output refuses such a palette, and
+   * a stream's defaults leave the `border` out.
+   *
+   * @param {{ isTTY: boolean, columns: ?number, env: object,
+   *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
+   *   The facts (see {@link #printOptions}).
+   * @returns {{ width: number, palette: ?Palette }} The width, possibly
+   *   `AnsiRenderer.UNLIMITED_WIDTH`, and the palette, or `null` for none.
+   */
+  stylingFor(facts) {
+    const width = this.widthFor(facts);
+    const depth = this.depthFor(facts);
+
+    return {
+      width,
+      palette: (depth === null) ? null : this.#paletteFor(facts, depth)
+    };
+  }
+
+  /**
+   * Checks that these options and the facts about an output resolve to a
+   * styling which can be drawn ({@link #stylingFor}), without resolving it,
+   * and so without asking the terminal anything: a palette which names
+   * `border` needs a width of a number of columns. The default palettes
+   * name no `border`, so only the overrides can.
+   *
+   * @param {{ isTTY: boolean, columns: ?number, env: object }} facts The
+   *   facts (see {@link #printOptions}).
+   * @throws {FabrivalRuntimeError} Thrown if the output is colored, its
+   *   width is no limit, and an override names `border`, which is so only
+   *   where the output is not a terminal and no width is given
+   *   ({@link TtyOptions.fromValue} refuses an override with `border` beside
+   *   `width: @none`).
+   */
+  checkStyling(facts) {
+    if ((this.#paletteOverrides === null)
+        || (this.depthFor(facts) === null)
+        || (this.widthFor(facts) !== AnsiRenderer.UNLIMITED_WIDTH)) {
+      return;
+    }
+
+    const border = SpanKind.BORDER.name;
+
+    if (this.#paletteOverrides.hasForMode(ColorMode.LIGHT, border)
+        || this.#paletteOverrides.hasForMode(ColorMode.DARK, border)) {
+      throw TtyOptions.#borderNeedsWidth(
+        'of a number of columns when the output is not a terminal');
+    }
   }
 
   /**
