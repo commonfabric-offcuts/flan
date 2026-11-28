@@ -84,9 +84,30 @@ describe('run()', () => {
       .toBe('program:1:2: Expected an expression.\n');
   });
 
-  test('discards the values of expression statements', () => {
-    expect(run(['--eval', '1; [2]; "three"']))
+  test('discards the values of a program file\'s expression statements', () => {
+    const files = { 'p.flan': '1; [2]; "three"' };
+
+    expect(run(['p.flan'], { files }))
       .toEqual({ status: 0, stdout: '', stderr: '' });
+  });
+
+  test('prints the last statement\'s value with `--eval`, if it has one', () => {
+    expect(run(['--eval', '1; [2]; "three"']))
+      .toEqual({ status: 0, stdout: '"three"\n', stderr: '' });
+    expect(run(['--eval', 'const n = 2; [n]']).stdout)
+      .toBe('[\n  2\n]\n');
+  });
+
+  test('prints nothing with `--eval` for a last `const` or no value', () => {
+    expect(run(['--eval', '1; const n = 2']))
+      .toEqual({ status: 0, stdout: '', stderr: '' });
+    expect(run(['--eval', 'stdout.printStr("x")']))
+      .toEqual({ status: 0, stdout: 'x', stderr: '' });
+  });
+
+  test('prints `--eval`\'s value with `stdout`\'s settings', () => {
+    expect(run(['--tty={ color: @ansi16 }', '--eval', '1']).stdout)
+      .toBe('\u001b[34m1\u001b[0m\n');
   });
 
   test('takes everything after the program as arguments', () => {

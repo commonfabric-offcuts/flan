@@ -53,7 +53,8 @@ program are \`globals.args\`, as strings. Options come before the program;
 everything after it is an argument.
 
 Options:
-  --eval                    Take the program's text in place of its path.
+  --eval                    Take the program's text in place of its path,
+                            and print its last statement's value, if any.
   --debug-ast               Write the program's AST, as FVAL1, instead of
                             running it.
   --tty=<record>            The tty options, as \`fvi\` takes them: a record
@@ -293,8 +294,9 @@ failed as it ran; 2 for a usage error.`;
     }
 
     const styles    = /** @type {StreamStyles} */ (streamStyles);
+    const stdout    = FlanRunner.#sinkFor(1, io, styles);
     const globalEnv = new Vat({
-      stdout: FlanRunner.#sinkFor(1, io, styles),
+      stdout,
       stderr: FlanRunner.#sinkFor(2, io, styles)
     }).globalEnvironment;
     const bound = new Set([...globalEnv.names, 'globals']);
@@ -320,9 +322,22 @@ failed as it ran; 2 for a usage error.`;
 
     const prepared = FlanRuntime.prepareProgram(program);
 
+    // With `--eval`, the value of the program's last statement, if that is
+    // an expression which produces one, is printed to `stdout` as the
+    // program's own `stdout.printValue()` would with no options. Every other
+    // result is discarded: output is what the program prints.
+    const statements = program.statements;
+    const printLast  = evaluate
+      && (statements[statements.length - 1].kind !== 'varDef');
+    let   last       = null;
+
     try {
-      for (const result_unused of prepared.results(env)) {
-        // A result is discarded: output is what the program prints.
+      for (const result of prepared.results(env)) {
+        last = result;
+      }
+
+      if (printLast && (last !== null)) {
+        stdout.printValue(last, PrintFormat.DEFAULT);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {

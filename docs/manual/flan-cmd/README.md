@@ -18,7 +18,8 @@ flan --version
 
 Options:
 
-* `--eval`: take `<program>` as the program's text, in place of a path.
+* `--eval`: take `<program>` as the program's text, in place of a path, and
+  print the value of its last statement (see [below](#running)).
 * `--debug-ast`: write the program's AST instead of running it (see
   [below](#writing-the-ast)).
 * `--tty=<record>`: the tty options, as `fvi` takes them (see
@@ -54,11 +55,23 @@ with `globals` bound as well (there is no `it`):
 The program's [statements](../flan/README.md#const-declarations) run in order.
 The values of its expressions are discarded: what the program prints to
 `stdout` and `stderr` (see [streams](../runtime/streams.md)) is its output.
-`flan` reads nothing else: stdin is read only for a program given as `-`.
+With `--eval`, though, if the last statement is an expression which produces
+a value, that value is printed to `stdout` as the program's own
+`stdout.printValue()` would print it with no options; a last statement which
+is a `const` declaration, or an expression which produces no value, prints
+nothing. `flan` reads nothing else: stdin is read only for a program given as
+`-`.
 
 ```
 $ flan --eval 'stdout.printValue([1, 2].length)'
 2
+$ flan --eval '[1, 2].length'
+2
+$ flan --eval 'const n = [1, 2, 3].length; [n, n]'
+[
+  3,
+  3
+]
 $ flan --eval 'stdout.printValue(globals.args, { layout: @compact })' a --b
 ["a","--b"]
 ```

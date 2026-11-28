@@ -76,7 +76,38 @@ $ flan --eval -- 'stdout.printStr("dashes\n")'
 dashes
 --
 
+#
+# With `--eval`, the value of the last statement, if it is an expression which
+# produces one, is printed to `stdout` as `stdout.printValue()` prints with no
+# options; earlier statements' values are discarded, and a last `const` or a
+# last expression with no value prints nothing.
+#
+
 $ flan --eval '[1, 2].length; 3'
+3
+--
+
+$ flan --eval 'const n = [1, 2, 3].length; [n, n]'
+[
+  3,
+  3
+]
+--
+
+$ flan --eval 'const n = 1'
+--
+
+$ flan --eval 'stdout.printStr("printed\n")'
+printed
+--
+
+$ flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote
+"""
+[
+  \e[34m1\e[0m,
+  \e[32m"x"\e[0m
+]
+"""
 --
 
 #
