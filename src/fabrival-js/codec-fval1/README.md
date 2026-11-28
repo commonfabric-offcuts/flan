@@ -29,8 +29,10 @@ form with FVAL1's layout.
   output forms (compact and simple indented), the line layout of `blob` and
   `hash` values, record key order and quoting, and string escaping, which
   this package implements.
-* ECMA-262 `Number::toString(x, 10)`: the float digits, to which the writer
-  adds a trailing `.` for a whole number, per the manual's `float` page.
+* ECMA-262 [`Number::toString(x, 10)`
+  ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the float
+  digits, to which the writer adds a trailing `.` for a whole number, per the
+  manual's `float` page.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url,
   for hash payloads.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project

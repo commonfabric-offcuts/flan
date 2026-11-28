@@ -159,6 +159,15 @@ has no way to carry it.
   meaning only; nothing of theirs is used.)
 * [jsonc.org](https://jsonc.org/): a community draft specification of JSONC,
   not a standards-body document. It credits Microsoft with the format and
-  leaves trailing commas optional; `jsonc` does not accept them.
-* ECMA-262 `Number::toString(x, 10)`: the digits of a number.
+  leaves trailing commas optional; `jsonc` does not accept them. Its
+  "Filename Extension" section gives `// -*- jsonc -*-`, the JSONC prefix, as
+  a mode line marking a file as JSONC.
+* The GNU Emacs manual, [Choosing File
+  Modes](https://www.gnu.org/software/emacs/manual/html_node/emacs/Choosing-Modes.html):
+  the `-*-` mode line the JSONC prefix is in the form of.
+* ECMA-262 [`Number::toString(x, 10)`
+  ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the digits
+  of a number.
+* ECMA-262 [`QuoteJSONString`](https://tc39.es/ecma262/#sec-quotejsonstring):
+  the escaping of a string, which is that of `JSON.stringify()`.
 * IEEE 754 binary64: the values of JSON numbers.

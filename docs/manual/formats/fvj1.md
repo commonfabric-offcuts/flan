@@ -131,16 +131,18 @@ errors](../flan/errors.md#fvj1-syntax-errors)).
 
 A base64url state is RFC 4648 section 5 text, with these rules:
 
-* Padding is accepted exactly as RFC 4648 section 3.2 writes it: `=` only at the
-  end, and exactly as many as complete the final group of characters to four.
+* Padding is accepted exactly as RFC 4648 sections 3.2 and 4 write it: `=` only
+  at the end, and exactly as many as complete the final group of characters to
+  four.
   `AQ==` and `AQI=` are accepted (and read the same as `AQ` and `AQI`); `AA=`,
   `AAA==`, `AAAA=`, and `==` are syntax errors.
 * The characters before any padding never number one more than a multiple of
   four.
 * The standard base64 characters `+` and `/` are syntax errors, as is any other
   character outside the alphabet, whitespace included (`AQ I`).
-* The bits the characters carry past the last whole byte must be zero: `AQ` is
-  the one spelling of the byte `0x01`, and `AR` is a syntax error.
+* The bits the characters carry past the last whole byte must be zero, as RFC
+  4648 section 3.5 lets a decoder require: `AQ` is the one spelling of the byte
+  `0x01`, and `AR` is a syntax error.
 
 An integer state (`BigInt@1`, and the values of `EpochNsec@1`, `EpochDay@1`,
 `DurationNsec@1`, and `DurationDay@1`) is the base64url of
@@ -256,7 +258,13 @@ can.
   there, the tag syntax of a `Hash@1` state's algorithm tag.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
-* ECMA-262 `Number::toString(x, 10)`: the digits of a number, the same as the
-  JSON page's.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
+* ECMA-262 [`Number::toString(x, 10)`
+  ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the digits
+  of a number, the same as the JSON page's.
+* ECMA-262 [`QuoteJSONString`](https://tc39.es/ecma262/#sec-quotejsonstring):
+  the escaping of a string, which section 11.3 of the wire-format
+  specification requires, the same as the JSON page's.
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url;
+  sections 3.2 and 4, its padding; and section 3.5, the zero bits past the
+  last whole byte.
 * IEEE 754 binary64: the values of JSON numbers and `SpecialNumber@1`.

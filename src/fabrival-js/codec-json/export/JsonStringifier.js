@@ -49,7 +49,7 @@ export class JsonStringifier {
    * @type {string} The JSONC prefix: the comment which goes on a line of its
    * own before each `jsonc` value written with the prefix, a widely used
    * convention for marking text as JSONC (an Emacs-style `-*-` mode line in
-   * a `//` comment).
+   * a `//` comment), and one of the mode lines jsonc.org's draft gives.
    */
   static JSONC_PREFIX = '// -*- jsonc -*-';
 

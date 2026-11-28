@@ -33,4 +33,13 @@ runtime error on writing. Death before confusion!
 * [jsonc.org](https://jsonc.org/): a community draft specification of JSONC
   (not a standards-body document); it credits Microsoft with the format and
   leaves trailing commas optional, which `JsoncTokenizer` does not accept.
-* ECMA-262 `Number::toString(x, 10)`: the float digits `JsonText` produces.
+  Its "Filename Extension" section gives `// -*- jsonc -*-`, the mode line
+  `JsonStringifier` writes as the JSONC prefix.
+* The GNU Emacs manual, [Choosing File
+  Modes](https://www.gnu.org/software/emacs/manual/html_node/emacs/Choosing-Modes.html):
+  the `-*-` mode line the JSONC prefix is in the form of.
+* ECMA-262 [`Number::toString(x, 10)`
+  ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the float
+  digits `JsonText` produces.
+* ECMA-262 [`QuoteJSONString`](https://tc39.es/ecma262/#sec-quotejsonstring):
+  the string escaping `JsonText` produces.

@@ -51,7 +51,8 @@ export class JsonText {
    * and `\\`, the control characters below U+0020 as `\b`, `\f`, `\n`, `\r`,
    * and `\t` where JSON has those escapes and `\u00xx` (lowercase hex)
    * otherwise, a lone surrogate as `\uxxxx` (lowercase hex), and every other
-   * character, including `/`, DEL, and U+2028, as itself.
+   * character, including `/`, DEL, and U+2028, as itself. This is the
+   * escaping of ECMA-262 `QuoteJSONString`, which `JSON.stringify()` uses.
    *
    * @param {string} string The string.
    * @returns {string} The literal, quotes included.

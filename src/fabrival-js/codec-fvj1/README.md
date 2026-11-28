@@ -30,7 +30,13 @@ the mapping; the wire format itself is specified in the Common Fabric
   the suite.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, which
   `@this/codec-json` parses for this package.
-* ECMA-262 `Number::toString(x, 10)`: the float digits the writer produces,
-  through `@this/codec-json`'s `JsonText`.
+* ECMA-262 [`Number::toString(x, 10)`
+  ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the float
+  digits the writer produces, through `@this/codec-json`'s `JsonText`.
+* ECMA-262 [`QuoteJSONString`](https://tc39.es/ecma262/#sec-quotejsonstring):
+  the string escaping the writer produces, through `JsonText`, as section 11.3
+  of `3-json-encoding.md` requires.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
-  `Bytes@1` and `Hash@1` states and the integer states.
+  `Bytes@1` and `Hash@1` states and the integer states; sections 3.2 and 4,
+  the padding the decoder accepts; and section 3.5, the zero bits past the
+  last whole byte, which it requires.
