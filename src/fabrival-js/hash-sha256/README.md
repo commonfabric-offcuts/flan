@@ -12,7 +12,8 @@ the same way, through `BaseFabricValue.registerHashAlgorithm(HashSha256)`.
 
 ## References
 
-* FIPS 180-4: SHA-256, the digest (through `@this/sha256`).
+* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
+  the digest (through `@this/sha256`).
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `base/content-hash`: the SHA-256 digest primitive, which `@this/sha256`
   follows; its test fixtures' digest of the empty payload is among this

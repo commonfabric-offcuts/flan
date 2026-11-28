@@ -585,8 +585,12 @@ possibilities, not commitments.
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md`: section 1, the
-  data model's types, which this chapter's types follow; and sections 2.5.1
-  through 2.5.3, the tag and type tag syntaxes of the interchange formats and
-  the conventions for tags described under
-  [tags in interchange](#tags-in-interchange). The tag size limits are this
-  project's, and not yet part of that specification.
+  data model's types, which this chapter's types follow; sections 2.5.1
+  through 2.5.3, the tag and type tag syntaxes of the interchange formats,
+  their size limits included, and the conventions for tags described under
+  [tags in interchange](#tags-in-interchange); and section 6.7, value
+  equality, with which [equality](#equality) here agrees, `nan` equal to
+  itself and `-0.` not equal to `0.` among the rest.
+* The same project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md`
+  section 5: object keys in the order of their UTF-8 bytes, which is the code
+  point order of a [`record`](record.md)'s keys in the [order](#order).

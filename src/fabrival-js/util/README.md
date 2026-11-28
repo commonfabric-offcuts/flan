@@ -25,17 +25,20 @@ same results.
 
 * [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629): UTF-8; section 3's
   encoding procedure is the shape of `PortableUtf8Encoder`'s loop.
-* The Unicode Standard, section 3.9 (Table 3-7, Well-Formed UTF-8 Byte
-  Sequences): the byte ranges the strict decoder accepts.
+* The Unicode Standard (version 18.0,
+  [chapter 3](https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/)),
+  section 3.9 (Table 3-7, Well-Formed UTF-8 Byte Sequences): the byte ranges
+  the strict decoder accepts.
 * The [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#utf-8-decoder),
   UTF-8 decoder: `Utf8Decoder` classifies a sequence by its lead byte the way
   that algorithm narrows the lower and upper boundary of the next byte; and
   the standard's `TextDecoder`, which `Utf8Decoder` uses (in its `fatal`
   mode) where the host has it, and its `TextEncoder`, which
   `HostUtf8Encoder` uses where the host has it.
-* [WTF-8](https://simonsapin.github.io/wtf-8/) (Simon Sapin): the encoder's
+* [WTF-8](https://wtf-8.codeberg.page/) (Simon Sapin): the encoder's
   treatment of unpaired surrogates.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url;
+  and section 8: base16, the hex digits of `Hex`, read in either case.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv)
   `src/net-util/export/Base64Url.js`: the shape of the `Base64Url` class.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
@@ -66,4 +69,8 @@ same results.
 * `labs` `docs/specs/space-model-formal-spec/3-json-encoding.md` (`BigInt@1`): the
   minimal two's complement encoding; and section 2.5 of `1-fabric-values.md`,
   the type-tag syntax on which `TagSyntax` is based (it admits any case in
-  each component, and needs no version on a tag with no prefix).
+  each component, and needs no version on a tag with no prefix), with the
+  size limits of its section 2.5.1.
+* V8's `String::kMaxLength`, in `include/v8-primitive.h` (V8 14.6, the engine
+  of Node 26): `(1 << 29) - 24` code units on a 64-bit host, the bound that
+  `StringUtil.MAX_LENGTH` is.

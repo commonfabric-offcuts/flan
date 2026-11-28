@@ -45,15 +45,40 @@ immutable value. The linter allows
 
 * The `labs` project
   `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model this
-  package represents, its type set, and its equality rules.
+  package represents, its type set, and its equality rules (section 6.7,
+  under which `nan` equals itself and `-0.` does not equal `0.`, as
+  `Object.is()` has it).
+* The `labs` project `docs/specs/space-model-formal-spec/2-hash-byte-format.md`
+  section 5: a record's keys in the order of their UTF-8 bytes, which is the
+  code point order `FabricRecord` keeps them in.
 * The `labs` project `docs/specs/sparse-array-preservation.md`: arrays with
   holes as JS arrays with absent indices, which `FabricArray` follows.
 * The `labs` project `base/bytes/src/buffers.ts`: `toOwnedUint8Array()`,
   whose conditions for taking over a ceded buffer
   `FabricBlob._unsafe_adoptBuffer()` follows.
-* IEEE 754 binary64: the `float` type's values.
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
+  `float` type's values.
+* [ECMA-262](https://tc39.es/ecma262/#sec-array-exotic-objects) section
+  10.4.2, Array Exotic Objects: `ArrayCreate()`'s bound of 2^32 - 1 on an
+  array's length, which `FabricArray.MAX_LENGTH` is.
+* V8's `BigInt::kMaxLengthBits`, in
+  [`src/objects/bigint.h`](https://github.com/v8/v8/blob/14.6.202.34/src/objects/bigint.h)
+  (V8 14.6, the engine of Node 26): `1 << 30`, the bound that
+  `FabricInt.MAX_BITS` is.
 * The manual's `docs/manual/data-model/`: the authority on each type's
   methods; and `docs/manual/runtime/`, on those of `iota` and `object`
   (`FabricObject`, with a subclass for each kind of object: `FabricFunction`
   here, and `@this/std-core`'s `FabricStream`).
 * `@this/text-width`: the measure behind a string's `.displayWidth`.
+
+### Possibly recalled
+
+* POSSIBLY-RECALLED: `FabricFloat._impl_compare()`, the order of `float`s
+  among all values: by number, `-0.` before `0.`, and `nan` after every other
+  value, positive infinity included, and equal to itself. That is the order
+  of Java's `Double.compareTo()`, as its
+  [documentation](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Double.html)
+  (Java SE 25) states it, point for point. Its equality is the `labs` rule
+  above, but the placement of `-0.` and `nan` is a choice that the `labs`
+  specifications do not make, and whether it was recalled from Java's or
+  derived is not known.

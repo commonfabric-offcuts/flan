@@ -15,3 +15,6 @@ than collect it; `TextBatcher` makes the batches, for it and for
 ## References
 
 * The manual's `docs/manual/fvi/fvi-tty.md`: the span kinds.
+* V8's `ConsString`, in `src/objects/string.h` (V8 14.6, the engine of Node
+  26): a string built by `+` held as a tree of the strings appended, until it
+  is read, which is the cost `TextSink`'s folding of its tail bounds.

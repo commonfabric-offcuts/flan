@@ -215,3 +215,10 @@ A `quant` has no `.length`, `.size`, `.tag`, `.payload`, or bracket form.
   4.21: the hash stream of each, and section 4.22: the tag byte `TAG_QUANT`
   (`0x30`) and the stream of every other `quant`, with section 7.24's worked
   examples.
+* POSIX (IEEE Std 1003.1-2024), Base Definitions, [section
+  3.125](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap03.html),
+  Epoch: 1970-01-01T00:00:00Z, the instant `epochNsec` and `epochDay` count
+  from.
+* TC39's Temporal (finished for ECMAScript 2027),
+  [`Temporal.Instant`](https://tc39.es/proposal-temporal/docs/instant.html):
+  nanoseconds from that epoch, ignoring leap seconds, as `epochNsec` counts.

@@ -8,8 +8,10 @@ const hex = (bytes) =>
   [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 const ascii = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
-// FIPS 180-4 / NIST example vectors (SHA256.pdf, and the SHA-2 test
-// vectors), plus the empty message.
+// The vectors of DI Management's "Test vectors for SHA-1, SHA-2 and SHA-3"
+// (https://www.di-mgt.com.au/sha_testvectors.html), all but its longest: the
+// empty message, `"abc"` and the 448-bit message (also the two of NIST's
+// SHA-256 example, `SHA256.pdf`), the 896-bit message, and a million `a`s.
 const VECTORS = [
   ['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
   ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],

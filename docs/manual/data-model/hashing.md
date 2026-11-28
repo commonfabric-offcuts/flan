@@ -304,9 +304,12 @@ stdin: program:1:1-16: Cannot hash a value of type `string` with `sha256`.
   `fid1` digests and its tag values, which this page maps the data model's
   types onto; section 6 of `1-fabric-values.md`, the hashing rules; and
   `base/content-hash`, the SHA-256 digest primitive.
-* FIPS 180-4: SHA-256, the digest of both algorithms.
+* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
+  the digest of both algorithms.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
-* [WTF-8](https://simonsapin.github.io/wtf-8/): the encoding of strings with
+* [WTF-8](https://wtf-8.codeberg.page/): the encoding of strings with
   unpaired surrogates in the stream.
-* The DWARF standard, section 7.6: unsigned LEB128.
-* IEEE 754 binary64: the float payload.
+* The [DWARF standard, version 5](https://dwarfstd.org/doc/DWARF5.pdf),
+  section 7.6, Variable Length Data: unsigned LEB128.
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
+  float payload.

@@ -126,5 +126,8 @@ $ fvi --read-format=fvj1 'it.payload["reason"]' <<<'fvj1:{"/Unavailable@1":{"rea
   two tags stand for; `3-json-encoding.md` section 3: the FVJ1 state of each,
   and the states a reader takes; and `2-hash-byte-format.md` sections 4.17
   and 4.18: `KeyPair@1` and `Unavailable@1` hashed as instances.
-* The W3C Web Cryptography API: the normalized algorithm names that a
-  `KeyPair@1`'s `algorithm` conventionally uses.
+* The W3C [Web Cryptography API Level 2](https://www.w3.org/TR/webcrypto-2/)
+  (First Public Working Draft, 22 April 2025), section
+  [Algorithm normalization](https://www.w3.org/TR/webcrypto-2/#algorithm-normalization):
+  the normalized algorithm names that a `KeyPair@1`'s `algorithm`
+  conventionally uses, `Ed25519` and `RSA-PSS` among them.
