@@ -102,11 +102,12 @@ export class FabricInt extends BaseFabricValue {
   /**
    * @returns {number} The most bits the magnitude of an integer can have in
    * this implementation: 2^30 (1,073,741,824), the bound on a `bigint` of
-   * V8, the engine of Node and of Chromium. Not a rule of the data model. A
-   * reader throws a syntax error of its own for a larger integer, before
-   * making it where its digits or bytes show it to be too large; see
-   * {@link #convertWithin}. (A getter only so that a unit test can lower the
-   * limit in effect, as no test can make integers this large.)
+   * V8 (its `BigInt::kMaxLengthBits`), the engine of Node and of Chromium.
+   * Not a rule of the data model. A reader throws a syntax error of its own
+   * for a larger integer, before making it where its digits or bytes show it
+   * to be too large; see {@link #convertWithin}. (A getter only so that a
+   * unit test can lower the limit in effect, as no test can make integers
+   * this large.)
    */
   static get MAX_BITS() {
     return FabricInt.#maxBits;

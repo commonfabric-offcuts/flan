@@ -425,13 +425,22 @@ value built through the library, on the same engine as the binary.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md` section 12: the
   FVJ1 implementation guarantees and their floors, through the
-  [FVJ1](./formats/fvj1.md) page. The other limits of the data model and
-  formats are this manual's, on the pages each entry links.
-* IEEE 754 binary64: the range of a `float`.
+  [FVJ1](./formats/fvj1.md) page; and `1-fabric-values.md` section 2.5.1: the
+  size limits of a tag. The other limits of the data model and formats are
+  this manual's, on the pages each entry links.
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
+  range of a `float`.
 * This manual's pages that define the limits collected here: the [data
   model](./data-model/README.md) and its type pages,
   [FVAL1](./formats/fval1/README.md), [FVJ1](./formats/fvj1.md), [JSON and
   JSONC](./formats/json.md), the [`fvi` CLI tool](./fvi/README.md), and its
   [terminal output](./fvi/fvi-tty.md).
 * Node and V8: the engine whose stack, heap, string, array, and `bigint`
-  limits bound this implementation.
+  limits bound this implementation. Of V8 14.6, the engine of Node 26:
+  `String::kMaxLength` in `include/v8-primitive.h`, `(1 << 29) - 24` code
+  units on a 64-bit host; and `BigInt::kMaxLengthBits` in
+  [`src/objects/bigint.h`](https://github.com/v8/v8/blob/14.6.202.34/src/objects/bigint.h),
+  `1 << 30`.
+* [ECMA-262](https://tc39.es/ecma262/#sec-array-exotic-objects) section
+  10.4.2, Array Exotic Objects: `ArrayCreate()`'s bound of 2^32 - 1 on an
+  array's length.

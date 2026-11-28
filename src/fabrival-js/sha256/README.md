@@ -24,11 +24,22 @@ of the time a context does. `Sha256.create()` makes an incremental hasher.
 
 ## References
 
-* FIPS 180-4: SHA-256.
+* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), Secure
+  Hash Standard (August 2015): SHA-256.
+* The test vectors: NIST's SHA-256 example with intermediate values
+  ([`SHA256.pdf`](https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-and-Guidelines/documents/examples/SHA256.pdf),
+  from its [example
+  values](https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values)),
+  for `"abc"` and the 448-bit message; and DI Management's [test vectors for
+  SHA-1, SHA-2 and SHA-3](https://www.di-mgt.com.au/sha_testvectors.html),
+  which list those two along with the empty message, the 896-bit message,
+  and a million `a`s.
 * [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) (Paul Miller, MIT
   license): the pure-JS implementation used where `node:crypto` is absent.
 * Node's [`crypto`](https://nodejs.org/api/crypto.html) module: the
   implementation used under Node.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `base/content-hash`: the technique of selecting an implementation at load
-  time, and the shape of the incremental hasher base class.
+  time (`src/index.ts`, through `chooseImplementation()` in
+  `src/implementation.ts`), and the shape of the incremental hasher base
+  class (`src/BaseIncrementalHasher.ts`).

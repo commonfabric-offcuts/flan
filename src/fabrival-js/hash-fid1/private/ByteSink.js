@@ -157,8 +157,9 @@ export class ByteSink {
 
   /**
    * Appends a non-negative integer as unsigned LEB128, by the encoding
-   * procedure of the DWARF standard (section 7.6, figure "Algorithm to
-   * encode an unsigned integer").
+   * procedure of the DWARF standard, version 5 (which defines LEB128 in
+   * section 7.6, and gives the procedure in Appendix C, figure C.1,
+   * "Algorithm to encode an unsigned integer").
    *
    * @param {number} n The integer, a safe integer.
    */

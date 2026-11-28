@@ -54,8 +54,10 @@ zero.
   the wide and fullwidth characters.
 * Unicode [UTS #51](https://www.unicode.org/reports/tr51/), Unicode Emoji:
   emoji presentation and sequences.
-* ECMA-48 (ISO/IEC 6429): the general forms of control sequences and control
-  strings, and the string terminator, that the escape recognizer follows.
+* [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
+  (5th edition, June 1991; ISO/IEC 6429): the general forms of control
+  sequences and control strings, and the string terminator, that the escape
+  recognizer follows.
 * Paul Williams, [A parser for DEC's ANSI-compatible video
   terminals](https://vt100.net/emu/dec_ansi_parser) (vt100.net, modified
   2017-08-25): the DEC parser state machine, whose control string states end

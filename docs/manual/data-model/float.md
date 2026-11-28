@@ -178,7 +178,11 @@ $ fvi --no-read --write-format=compact 'const z = 0.; [-z, - -z, -(1.5), +(-1.5)
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.3: the
-  primitive types, `number` among them.
-* IEEE 754 binary64: the values.
-* ECMA-262 `Number::toString(x, 10)`: the digits of the canonical output, with
+  primitive types, `number` among them; and section 6.7, value equality, under
+  which `nan` is equal to itself and `-0.` is not equal to `0.`.
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
+  values, their comparison (that of the intra-type comparisons), and
+  negation.
+* [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-tostring)
+  `Number::toString(x, 10)`: the digits of the canonical output, with
   the tie-breaking this page requires.

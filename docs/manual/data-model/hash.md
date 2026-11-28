@@ -178,5 +178,6 @@ and then access the resulting `blob`.
   the `fid1` algorithm (see the [hashing](./hashing.md) page).
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
   payload form.
-* FIPS 180-4: SHA-256, the digest of the `sha256` algorithm (see the
+* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
+  the digest of the `sha256` algorithm (see the
   [hashing](./hashing.md) page).

@@ -21,4 +21,5 @@ packages below the umbrella on their own registers it the same way, through
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1` byte
   stream that follows the prefix, and (its section 2) the tag bytes it
   assigns, which the two identity tag bytes stay clear of.
-* FIPS 180-4: SHA-256, the digest (through `@this/sha256`).
+* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
+  the digest (through `@this/sha256`).

@@ -88,8 +88,9 @@ export class StringUtil {
 
   /**
    * @returns {number} The most UTF-16 code units a string can hold in this
-   * implementation: 2^29 - 24 (536,870,888), the bound of V8, the engine of
-   * Node and of Chromium, which is lower than those of the other major engines.
+   * implementation: 2^29 - 24 (536,870,888), the bound of V8 (its
+   * `String::kMaxLength` on a 64-bit host), the engine of Node and of
+   * Chromium, which is lower than those of the other major engines.
    * Not a rule of the data model. Whatever makes a string from input or for
    * output checks against this first, and throws an error of its own for a
    * string that would be longer, before making it. (A getter only so that a
