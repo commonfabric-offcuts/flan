@@ -10,21 +10,18 @@
  * the output is stdout or the file `--write-to` names (`/dev/tty`, with stdout
  * redirected; or a file, with stdout the terminal). The pseudo-terminal comes
  * from `script(1)`, which runs a command under one on macOS and on Linux (the
- * two take different arguments). Where there is no `script`, or no Node to run
- * a program from (in the browser), the tests are skipped, and one test, named
- * for the reason, stands in for them.
+ * two take different arguments). Where there is no `script`, the tests are
+ * skipped, and one test, named for the reason, stands in for them. This
+ * package is Node-only, so these tests never run in a browser.
  */
 
-/**
- * @type {?object} Node's `child_process` module, or `null` if this is not
- * Node.
- */
-const CHILD_PROCESS =
-  globalThis.process?.getBuiltinModule?.('node:child_process') ?? null;
+import * as childProcess from 'node:child_process';
+import * as fs from 'node:fs';
+import process from 'node:process';
+import { URL, fileURLToPath } from 'node:url';
 
-/** @type {string} The path of the CLI, beside this package's tests. */
-const FVI = decodeURIComponent(
-  new globalThis.URL('../bin/fvi.js', import.meta.url).pathname);
+/** @type {string} The path of the `fvi` CLI, in its package's `bin/`. */
+const FVI = fileURLToPath(new URL('../../fvi/bin/fvi.js', import.meta.url));
 
 /**
  * @type {string} A value nested as deep as FVAL1 writes; `[(it)]` makes it
@@ -34,11 +31,6 @@ const DEEP = `${'['.repeat(512)}${']'.repeat(512)}`;
 
 /** @type {string} The error for a value one level too deep. */
 const TOO_DEEP = '--read-value #1: Cannot write the value: nesting too deep: more than 512 levels.\n';
-
-/**
- * @type {?object} Node's `fs` module, or `null` if this is not Node.
- */
-const FS = globalThis.process?.getBuiltinModule?.('node:fs') ?? null;
 
 /**
  * Quotes a word for a POSIX shell.
@@ -61,13 +53,13 @@ function shellQuoted(word) {
  *   and the output, or the reason the command could not be run.
  */
 function runOnTerminal(command) {
-  const args = (globalThis.process.platform === 'linux')
+  const args = (process.platform === 'linux')
     ? ['-qec', command.map(shellQuoted).join(' '), '/dev/null']
     : ['-q', '/dev/null', ...command];
-  const result = CHILD_PROCESS.spawnSync('script', args, {
+  const result = childProcess.spawnSync('script', args, {
     stdio:    ['ignore', 'pipe', 'pipe'],
     encoding: 'utf-8',
-    env:      { PATH: globalThis.process.env.PATH, TERM: 'xterm-256color' },
+    env:      { PATH: process.env.PATH, TERM: 'xterm-256color' },
     timeout:  60_000
   });
 
@@ -90,11 +82,11 @@ function runOnTerminal(command) {
  * @returns {{ status: number, stdout: string, stderr: string }} The result.
  */
 function runOnPipe(args) {
-  const result = CHILD_PROCESS.spawnSync(
-    globalThis.process.execPath, [FVI, ...args], {
+  const result = childProcess.spawnSync(
+    process.execPath, [FVI, ...args], {
       stdio:    ['ignore', 'pipe', 'pipe'],
       encoding: 'utf-8',
-      env:      { PATH: globalThis.process.env.PATH, TERM: 'xterm-256color' },
+      env:      { PATH: process.env.PATH, TERM: 'xterm-256color' },
       timeout:  60_000
     });
 
@@ -109,11 +101,7 @@ function runOnPipe(args) {
  * @returns {?string} The reason, or `null` if they can run.
  */
 function skipReason() {
-  if (CHILD_PROCESS === null) {
-    return 'not in Node, so no program can be run';
-  }
-
-  const probe = runOnTerminal([globalThis.process.execPath, '-e',
+  const probe = runOnTerminal([process.execPath, '-e',
     'process.stdout.write(String(process.stdout.isTTY))']);
 
   if (probe.error !== null) {
@@ -135,7 +123,7 @@ describe('stdout a terminal or a pipe', () => {
     return;
   }
 
-  const node = globalThis.process.execPath;
+  const node = process.execPath;
 
   // No color and no layout, with the output still detected (which
   // `--tty=none` turns off).
@@ -230,7 +218,7 @@ describe('stdout a terminal or a pipe', () => {
   });
 
   test('with `--write-to` a file and stdout a terminal, writes whole and without color', () => {
-    const dir  = FS.mkdtempSync(`${globalThis.process.env.TMPDIR ?? '/tmp'}/fvi-test-`);
+    const dir  = fs.mkdtempSync(`${process.env.TMPDIR ?? '/tmp'}/fvi-test-`);
     const file = `${dir}/out.txt`;
 
     try {
@@ -239,16 +227,16 @@ describe('stdout a terminal or a pipe', () => {
 
       expect(deep.status).toBe(1);
       expect(deep.output).toBe(TOO_DEEP);
-      expect(FS.readFileSync(file, 'utf-8')).toBe('');
+      expect(fs.readFileSync(file, 'utf-8')).toBe('');
 
       const plain = runOnTerminal([node, FVI, `--write-to=${file}`,
         '--tty={ colorMode: @light }', '--read-value=[1]']);
 
       expect(plain.status).toBe(0);
       expect(plain.output).toBe('');
-      expect(FS.readFileSync(file, 'utf-8')).toBe('[\n  1\n]\n');
+      expect(fs.readFileSync(file, 'utf-8')).toBe('[\n  1\n]\n');
     } finally {
-      FS.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });

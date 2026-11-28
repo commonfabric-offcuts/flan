@@ -176,8 +176,8 @@ order, each depending only on those before it:
   formats (`WriteFormat`), usage and located errors and option files
   (`CliTool`), reading text (`TextInput`), the locations of spans
   (`SpanLocations`), output batching (`OutputBuffer`), the terminal
-  background query's replies (`TerminalReply`, `ColorMode`), and synchronous
-  I/O with pauses (`SyncIoUtil`). Runtime-neutral.
+  background query's replies (`TerminalReply`, `ColorMode`).
+  Runtime-neutral.
 * `cli-node/` (`@this/cli-node`): the Node side of the tools, `NodeIo` and
   `TerminalQuery`, which only the tools' `bin/` entries use. The one
   Node-only package; the browser test run leaves out its tests.

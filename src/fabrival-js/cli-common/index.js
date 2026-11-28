@@ -8,7 +8,6 @@ export { OutputBuffer } from '#x/OutputBuffer';
 export { PaletteOverride } from '#x/PaletteOverride';
 export { SpanLocations } from '#x/SpanLocations';
 export { StreamStyles } from '#x/StreamStyles';
-export { SyncIoUtil } from '#x/SyncIoUtil';
 export { TerminalReply } from '#x/TerminalReply';
 export { TextInput } from '#x/TextInput';
 export { TtyOptions } from '#x/TtyOptions';

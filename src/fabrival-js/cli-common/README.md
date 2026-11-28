@@ -25,8 +25,7 @@ its I/O as arguments, so the tools run in the browser tests too.
   per tool, by its name); reading text from an input (`TextInput`); the
   locations of a program's spans (`SpanLocations`); and an exit with a status
   (`Exit`).
-* Output batching (`OutputBuffer`) and synchronous I/O with pauses
-  (`SyncIoUtil`).
+* Output batching (`OutputBuffer`).
 * The terminal background query's replies (`TerminalReply`, which says what
   to send and parses what comes back) and `ColorMode`, which judges a
   background light or dark. The query itself, which needs Node, is

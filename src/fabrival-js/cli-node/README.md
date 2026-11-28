@@ -15,3 +15,9 @@ out its tests.
 * `TerminalQuery`: the conversation with the controlling terminal, through
   `/dev/tty`, that asks for its background color. What it sends and how it
   reads the replies is `@this/cli-common`'s `TerminalReply`.
+* `SyncIoUtil` (private): reading and writing a non-blocking descriptor
+  synchronously, pausing and retrying on `EAGAIN`, which `NodeIo` uses.
+
+Its tests run under Node only, among them `terminalOutput.test.js`, which
+runs `fvi` as a program under a pseudo-terminal to check what it decides by
+whether its output really is a terminal.
