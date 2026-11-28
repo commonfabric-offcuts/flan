@@ -15,10 +15,10 @@ import { ColorMode } from '#x/ColorMode';
  */
 
 /**
- * The pure part of `fvi`'s conversation with the controlling terminal (the
- * I/O is `@this/cli-node`'s `TerminalQuery`): the bytes sent, and the
- * sorting of the bytes read back into the terminal's replies and everything
- * else.
+ * The pure part of the command-line tools' conversation with the
+ * controlling terminal (the I/O is `@this/cli-node`'s `TerminalQuery`): the
+ * bytes sent, and the sorting of the bytes read back into the terminal's
+ * replies and everything else.
  *
  * ## What is sent
  *
@@ -31,8 +31,8 @@ import { ColorMode } from '#x/ColorMode';
  * reply arriving means that the exchange is over, with or without a color.
  * Without the sentinel, the only way to tell "no OSC 11 support" from "a slow
  * reply" is a timeout. A short one would misjudge a slow link (and leave the
- * late reply in the terminal's input, where the shell or `fvi`'s own stdin
- * reads it as typed text). A long one would delay every run on a terminal
+ * late reply in the terminal's input, where the shell or the tool's own
+ * stdin reads it as typed text). A long one would delay every run on a terminal
  * without OSC 11 support by its full length. With the sentinel, the timeout
  * matters only for a terminal that answers nothing at all, which is rare, so
  * it can be long.
@@ -46,7 +46,7 @@ import { ColorMode } from '#x/ColorMode';
  * already queued or arrives during the exchange. Because the terminal
  * answers in order, the split is well-defined: bytes before the OSC 11 reply
  * were queued before the terminal saw the query, and bytes between or after
- * the replies arrived while `fvi` was waiting. All of those are the user's
+ * the replies arrived while the tool was waiting. All of those are the user's
  * input, not part of any reply, and {@link TerminalReply.scan} hands them back
  * intact rather than dropping them.
  *

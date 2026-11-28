@@ -134,8 +134,9 @@ Every package's `export/`, `private/`, and `index.js`, apart from
 `process`, `Buffer`, or filesystem access. Those belong in a package's `bin/`
 (the CLI) and in build scripts. The linter enforces this per directory.
 
-The one exception is optional, detected acceleration: `@this/sha256` picks
-its implementation once, and its Node implementation
+Within those runtime-neutral packages, the one kind of host dependency allowed
+is optional, detected acceleration. `@this/sha256`, for one, picks its
+implementation once, and its Node implementation
 (`sha256/private/NodeHasher.js`) gets `node:crypto` from the host through
 `globalThis.process?.getBuiltinModule()`, which is synchronous and is not an
 `import`, so the module graph is the same, and loads, everywhere. The

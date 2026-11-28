@@ -23,8 +23,9 @@ its I/O as arguments, so the tools run in the browser tests too.
 * The write formats (`WriteFormat`, over `FormatSpec`).
 * Usage errors, located errors, and the files options name (`CliTool`, one
   per tool, by its name); reading text from an input (`TextInput`); the
-  locations of a program's spans (`SpanLocations`); and an exit with a status
-  (`Exit`).
+  locations of a program's spans and a runtime error's located message
+  (`SpanLocations`); the check that every variable a program mentions is
+  bound (`ProgramChecks`); and an exit with a status (`Exit`).
 * Output batching (`OutputBuffer`).
 * The terminal background query's replies (`TerminalReply`, which says what
   to send and parses what comes back) and `ColorMode`, which judges a
