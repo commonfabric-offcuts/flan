@@ -529,14 +529,32 @@ outside the FVAL1 tag syntaxes. These are its renderings in
 
 ## References
 
-* ECMA-48 (ISO/IEC 6429): the SGR sequences colored output is made of.
-* ISO/IEC 8613-6 (ITU-T T.416): the `38;2`/`48;2` direct-color and `38;5`/`48;5`
-  indexed-color parameters.
-* xterm's `ctlseqs` document: the 256-color extension (depth `xterm256`) and OSC
-  11, the background-color query of `colorMode: @auto`.
+* [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
+  (5th edition, 1991; ISO/IEC 6429), section 8.3.117 (SGR): the SGR sequences
+  colored output is made of, the attributes `1` and `2`, the reset `0`, and the
+  eight normal colors, `30` through `37` and `40` through `47`.
+* ISO/IEC 8613-6 ([ITU-T T.416](https://www.itu.int/rec/T-REC-T.416)), section
+  13.1.8: the SGR parameters `38` and `48`, a direct color (`2`) or an indexed
+  one (`5`), to which ECMA-48 reserves those two.
+* xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
+  the bright colors, `90` through `97` and `100` through `107` (aixterm's
+  controls); the 256 indexed colors (depth `xterm256`); the forms `38;5;<N>`
+  and `38;2;<R>;<G>;<B>`, with `;` between the parameters and no color space
+  identifier, which it supports as a variation on ISO/IEC 8613-6; and, for
+  `colorMode: @auto`, OSC 11, whose `?` queries the background color, and the
+  Primary Device Attributes query.
+* Xlib's [color strings](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Color_Strings),
+  "RGB Device String Specification": the `rgb:<R>/<G>/<B>` form of the reply to
+  OSC 11, each component one to four hex digits, a value scaled to 4, 8, 12, or
+  16 bits.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
-* CSS Color: the `#rgb` and `#rrggbb` forms palettes accept.
-* ITU-R BT.601: the luma coefficients that judge a background light or dark.
+* [Terminal Colors](https://github.com/termstandard/colors), "Checking for
+  COLORTERM": the `COLORTERM` values `truecolor` and `24bit`.
+* [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4/#hex-notation),
+  section 5.2: the `#rgb` and `#rrggbb` forms palettes accept, three digits
+  each doubled.
+* [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7), section
+  2.5.1: the luma coefficients that judge a background light or dark.
 * Unicode [UAX #11](https://www.unicode.org/reports/tr11/) (East Asian Width),
   [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode Emoji), and
   [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme clusters), through

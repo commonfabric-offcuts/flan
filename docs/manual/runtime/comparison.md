@@ -489,3 +489,9 @@ too deep: more than 512 levels.` An inter-type comparison which is settled
 before that (by a difference above that level, say) is not an error; an
 intra-type comparison goes through the whole of both values. This is one of
 the implementation's [limits](../limits.md#nesting-depth).
+
+## References
+
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/), IEEE Standard
+  for Floating-Point Arithmetic: how the intra-type comparisons compare
+  `float`s, under which a pair may be unordered.

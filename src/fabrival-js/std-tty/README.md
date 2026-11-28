@@ -19,9 +19,17 @@ depth it colors at (`@this/cli-common`'s `DepthColor`).
 
 * The manual's `docs/manual/fvi/fvi-tty.md`: the span kinds, the SGR byte rules,
   the palette record form, and the layout rules this package implements.
-* ECMA-48 (ISO/IEC 6429): the SGR control sequences, including the sixteen basic
-  color codes.
-* ISO/IEC 8613-6 (ITU-T T.416): the `38;2` and `48;2` direct-color and the
-  `38;5` and `48;5` indexed-color parameter forms.
-* xterm's `ctlseqs` document: the indexed colors.
-* CSS Color (`#rgb` and `#rrggbb`): the RGB forms palettes accept.
+* [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
+  (5th edition, 1991; ISO/IEC 6429), section 8.3.117: the SGR control sequence,
+  its attribute and reset codes, and the codes of the eight normal colors
+  (`30` through `37`, and `40` through `47` for a background).
+* ISO/IEC 8613-6 ([ITU-T T.416](https://www.itu.int/rec/T-REC-T.416)), section
+  13.1.8: the SGR parameters `38` and `48` with a direct color (`2`) or an
+  indexed one (`5`).
+* xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
+  the codes of the eight bright colors (`90` through `97` and `100` through
+  `107`, aixterm's), the 256 indexed colors, and the `38;5;<N>` and
+  `38;2;<R>;<G>;<B>` forms `Color.sgrParams()` gives, with `;` separators and
+  no color space identifier.
+* [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4/#hex-notation),
+  section 5.2 (`#rgb` and `#rrggbb`): the RGB forms palettes accept.

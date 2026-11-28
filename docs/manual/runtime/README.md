@@ -146,3 +146,10 @@ differs where data is required:
   with one inside, is a runtime error. The
   [`flan`](../data-model/hashing.md#the-flan-algorithm) algorithm hashes
   one, by its sequence number.
+
+## References
+
+* The E language's [vat](http://www.erights.org/elib/concurrency/vat.html)
+  (erights.org, "The Vat"): the name and the notion, a single thread of
+  control together with the objects it hosts, each object hosted by exactly
+  one vat.
