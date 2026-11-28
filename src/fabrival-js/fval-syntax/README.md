@@ -35,6 +35,10 @@ changing the grammar.
   byte and hash payloads (through `@this/util`); and section 3.5, the zero
   bits past the last whole byte, which `Base64UrlPayload` requires of a
   digits form (its `nonCanonical` problem).
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0),
+  the pseudo-random number generator the tests (`digitRuns`,
+  `Base64UrlPayload`, `HexPayload`) transcribe, as the tester's
+  `bench/documents.js` does (see the tester's `README.md`).
 
 ### Possibly recalled
 

@@ -39,3 +39,7 @@ form with FVAL1's layout.
   `docs/specs/space-model-formal-spec/1-fabric-values.md` section 2.5: the
   type-tag syntax of the data model's wire formats, on which the tag syntax
   the writer enforces is based (through `@this/util`'s `TagSyntax`).
+* Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0),
+  the pseudo-random number generator `test/Fval1Stringifier.test.js`
+  transcribes, as the tester's `bench/documents.js` does (see the tester's
+  `README.md`).
