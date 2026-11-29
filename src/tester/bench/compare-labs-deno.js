@@ -6,10 +6,11 @@
  * `FabricHash`, both from `base/data-model/src/fabric-primitives/`; a
  * `bigint` as it is), hashes them with `ValueHasher.computeHash()` (from
  * `base/data-model/src/value-hash/ValueHasher.ts`), and times the SHA-256
- * backends of `base/content-hash/src/` (`sha256Deno()`, which is a
- * `node:crypto` hash context of Deno's made, fed, and digested in one call,
- * as `node-crypto-hasher`; the incremental hasher of `createHasherDeno()`,
- * fed once; `sha256Wasm()`; and `sha256Noble()`). Prints the result of
+ * backends of `base/content-hash/src/` (`denoImplementation.sha256()`,
+ * which is a `node:crypto` hash context of Deno's made, fed, and digested in
+ * one call, as `node-crypto-hasher`; the incremental hasher of
+ * `denoImplementation.createHasher()`, fed once; `sha256Wasm()`; and
+ * `sha256Noble()`). Prints the result of
  * `HashCompareSide`'s `digests()` or `times()` to stdout, as JSON. It writes
  * nothing. `compare-labs.js` runs
  * this, with Deno's working directory and configuration those of `labs`'
@@ -54,15 +55,10 @@ const { ValueHasher } =
   await importLabs('base/data-model/src/value-hash/ValueHasher.ts');
 const { FabricBytes, FabricHash } =
   await importLabs('base/data-model/src/fabric-primitives/index.ts');
-// `labs` `main` exports the `node:crypto` hasher as one object,
-// `denoImplementation` (`null` without `node:crypto`); older checkouts, such
-// as the one the conformance fixtures are pinned to, export its two functions
-// by name.
-const labsDeno = await importLabs('base/content-hash/src/sha256-deno.ts');
-const sha256Deno =
-  labsDeno.denoImplementation?.sha256 ?? labsDeno.sha256Deno;
-const createHasherDeno =
-  labsDeno.denoImplementation?.createHasher ?? labsDeno.createHasherDeno;
+// `labs` exports the `node:crypto` hasher as one object, which is `null`
+// without `node:crypto`; Deno has it.
+const { denoImplementation } =
+  await importLabs('base/content-hash/src/sha256-deno.ts');
 const { sha256Noble } =
   await importLabs('base/content-hash/src/sha256-noble.ts');
 const { initWasm, sha256Wasm } =
@@ -96,11 +92,14 @@ const side = new HashCompareSide({
   valueOf,
   digestOf: (value) => ValueHasher.computeHash(value).bytes,
   backends: [
-    { name: 'node-crypto-hasher', digest: (b) => sha256Deno(b) },
+    {
+      name:   'node-crypto-hasher',
+      digest: (b) => denoImplementation.sha256(b)
+    },
     {
       name:   'labs-hasher',
       digest: (b) => {
-        const hasher = createHasherDeno();
+        const hasher = denoImplementation.createHasher();
 
         hasher.update(b);
         return hasher.digest();

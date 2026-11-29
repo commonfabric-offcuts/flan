@@ -1190,7 +1190,7 @@ its spread), the ratio of fabrival's median to `labs`', and a verdict as
 for `--baseline`; then the SHA-256 backends of each side on 32 bytes, 1
 KiB, and 1 MiB, in nanoseconds per digest: `node-crypto-hasher` (a
 `node:crypto` hash context made, fed, and digested, which is `labs`'
-`sha256Deno()`) on both, so that Deno's `node:crypto` and Node's can be set
+`denoImplementation.sha256()`) on both, so that Deno's `node:crypto` and Node's can be set
 side by side, and each side's others.
 
 To read it: `labs` keeps a cache of string encodings (8 MiB), and fabrival
