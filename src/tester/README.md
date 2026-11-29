@@ -296,9 +296,9 @@ directory.
   headings. `MarkdownDoc.slugOf()` is based on its `slug()` (lowercase, remove
   the characters of some Unicode categories, make spaces hyphens), and the
   numbering of a repeat (`-1`, `-2`) in `#findAnchors()` on its
-  `BananaSlug.slug()`. `slugOf()` keeps letters, marks, numbers, and
-  connector punctuation (`L`, `M`, `N`, `Pc`), where `github-slugger`'s
-  `script/generate-regex.js` also removes other numbers (`No`).
+  `BananaSlug.slug()`. `slugOf()` removes what `github-slugger`'s
+  `script/generate-regex.js` removes, which is drawn from its Unicode 13
+  tables where `slugOf()` uses the JS engine's.
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, 1991), the SGR control sequences that
   `docs/render-ansi-png.js` interprets and `conformance/QuotedOutput.js`

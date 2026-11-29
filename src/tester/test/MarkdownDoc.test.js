@@ -104,6 +104,9 @@ describe('slugOf()', () => {
     ${'A [link](x.md) here'}             | ${'a-link-here'}
     ${'Reading (the default), à la 漢字'} | ${'reading-the-default-à-la-漢字'}
     ${'Values: 1.5 & more!'}             | ${'values-15--more'}
+    ${'Area in m² and ½ cup'}            | ${'area-in-m-and--cup'}
+    ${'Roman Ⅻ and circled Ⓐ'}           | ${'roman-ⅻ-and-circled-ⓐ'}
+    ${'Arrows → and ★ stars'}            | ${'arrows--and--stars'}
   `('slugs $heading as $expected', ({ heading, expected }) => {
     expect(MarkdownDoc.slugOf(heading)).toBe(expected);
   });

@@ -104,7 +104,12 @@ export class MarkdownDoc {
   /**
    * Makes the anchor (GitHub's "slug") for a heading's text, before any
    * de-duplicating suffix. Based on `github-slugger`'s `slug()` (see this
-   * tooling's `README.md`).
+   * tooling's `README.md`), and removing what its `script/generate-regex.js`
+   * removes: everything but letters, marks, decimal and letter numbers,
+   * connector punctuation, surrogates, the space, `-`, and anything
+   * alphabetic (such as a circled letter, a symbol). Its tables are Unicode
+   * 13's, and the regular expression here uses the engine's, so the two can
+   * differ only for characters assigned since.
    *
    * @param {string} heading The heading's text, as written in Markdown.
    * @returns {string} The anchor.
@@ -126,7 +131,7 @@ export class MarkdownDoc {
     return text
       .trim()
       .toLowerCase()
-      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+      .replace(/[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc}\p{Cs}\p{Alphabetic} -]/gu, '')
       .replace(/ /g, '-');
   }
 
