@@ -54,8 +54,15 @@ const { ValueHasher } =
   await importLabs('base/data-model/src/value-hash/ValueHasher.ts');
 const { FabricBytes, FabricHash } =
   await importLabs('base/data-model/src/fabric-primitives/index.ts');
-const { createHasherDeno, sha256Deno } =
-  await importLabs('base/content-hash/src/sha256-deno.ts');
+// `labs` `main` exports the `node:crypto` hasher as one object,
+// `denoImplementation` (`null` without `node:crypto`); older checkouts, such
+// as the one the conformance fixtures are pinned to, export its two functions
+// by name.
+const labsDeno = await importLabs('base/content-hash/src/sha256-deno.ts');
+const sha256Deno =
+  labsDeno.denoImplementation?.sha256 ?? labsDeno.sha256Deno;
+const createHasherDeno =
+  labsDeno.denoImplementation?.createHasher ?? labsDeno.createHasherDeno;
 const { sha256Noble } =
   await importLabs('base/content-hash/src/sha256-noble.ts');
 const { initWasm, sha256Wasm } =
