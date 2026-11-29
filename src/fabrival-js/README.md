@@ -113,9 +113,10 @@ order, each depending only on those before it:
   streams, the intrinsics object, and `globals`: `BuiltIns`, the table of the
   built-in objects, which makes a vat's; `FabricIntrinsics`, the intrinsics
   object, whose methods the comparison operators and computed instances
-  call; `FabricStream`, the `stream` object, a place to print
+  call; `FabricOutputStream`, the output stream object, a place to print
   to (such as the standard output) which hands what a program prints to its
-  print sink; and
+  print sink; `FabricInputStream`, the input stream object, a place to read
+  bytes from (such as the standard input) through its byte source; and
   `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.

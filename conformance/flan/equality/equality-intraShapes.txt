@@ -92,7 +92,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(stdout, 
 "before"
 --
 stderr:
-program:1:11-45: Cannot compare objects of different classes: `stream`, `function`.
+program:1:11-45: Cannot compare objects of different classes: `outputStream`, `function`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota, st
 "before"
 --
 stderr:
-program:1:11-45: Cannot compare objects of different classes: `function`, `stream`.
+program:1:11-45: Cannot compare objects of different classes: `function`, `outputStream`.
 --
 exit 1
 
@@ -191,28 +191,28 @@ exit 1
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="(iota, stdout)'
 --
 stderr:
-program:1:1-35: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1-35: Cannot compare objects of different classes: `function`, `outputStream`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(stdout)."op =="(iota)'
 --
 stderr:
-program:1:1-22: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1-22: Cannot compare objects of different classes: `outputStream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="(stderr, iota)'
 --
 stderr:
-program:1:1-35: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1-35: Cannot compare objects of different classes: `outputStream`, `function`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(iota)."op =="(stderr)'
 --
 stderr:
-program:1:1-22: Cannot compare objects of different classes: `function`, `stream`.
+program:1:1-22: Cannot compare objects of different classes: `function`, `outputStream`.
 --
 exit 1
 
@@ -302,7 +302,7 @@ exit 1
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: [stdout] }, { a: [iota] })'
 --
 stderr:
-program:1:1-53: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1-53: Cannot compare objects of different classes: `outputStream`, `function`.
 --
 exit 1
 

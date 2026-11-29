@@ -247,7 +247,7 @@ describe('FabricIntrinsics', () => {
     ['#T@1(1)', '#U@1(1)',
       'Cannot compare instances of different tags: `T@1`, `U@1`.'],
     ['stdout', 'iota',
-      'Cannot compare objects of different classes: `stream`, `function`.'],
+      'Cannot compare objects of different classes: `outputStream`, `function`.'],
     ['#quant[m: 1.]', '#quant[s: 1.]',
       'Cannot compare quants of different units: `m`, `s`.'],
     ['#quant[m: 1]', '#quant[m: 1.]',

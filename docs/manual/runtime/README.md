@@ -19,7 +19,7 @@ Contents:
 * [`object`](./object.md): the type of a thing which has an `iota`.
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
-  prints to.
+  prints to, and `stdin`, which it reads from.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
   comparison operators and instance literals with expressions in them
   call.
@@ -89,9 +89,10 @@ The built-in objects, each with its name:
 | Name         | What it is |
 |:-------------|:-----------|
 | `iota`       | A function: [`iota`](./iota.md#the-function-iota) |
-| `stdout`     | A stream: [the standard output](./streams.md), where the context has one |
-| `stderr`     | A stream: [the standard error](./streams.md), where the context has one |
+| `stdout`     | An output stream: [the standard output](./streams.md), where the context has one |
+| `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
 | `intrinsics` | An object: [the intrinsics object](./intrinsics.md) |
+| `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
 
 The comparison operators and instance literals with expressions in them
 call the intrinsics object's methods without looking `intrinsics` up (see

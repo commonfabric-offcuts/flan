@@ -59,8 +59,19 @@ With `--eval`, though, if the last statement is an expression which produces
 a value, that value is printed to `stdout` as the program's own
 `stdout.printValue()` would print it with no options; a last statement which
 is a `const` declaration, or an expression which produces no value, prints
-nothing. `flan` reads nothing else: stdin is read only for a program given as
-`-`.
+nothing.
+
+The program reads stdin through `stdin`, an
+[input stream](../runtime/streams.md#input-streams), which `flan` binds
+always. For a program given as `-`, stdin has been read to its end for the
+program's text, so `stdin` is at its end from the start.
+
+```
+$ printf 'abc' | flan --eval 'stdin.readAll().length'
+3
+$ printf 'stdout.printValue(stdin.readByte() ?? @none)' | flan -
+@none
+```
 
 ```
 $ flan --eval 'stdout.printValue([1, 2].length)'

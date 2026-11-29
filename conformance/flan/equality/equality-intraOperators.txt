@@ -289,7 +289,7 @@ exit 1
 $ fvi --no-read 'stdout == iota'
 --
 stderr:
-program:1:1-14: Cannot compare objects of different classes: `stream`, `function`.
+program:1:1-14: Cannot compare objects of different classes: `outputStream`, `function`.
 --
 exit 1
 

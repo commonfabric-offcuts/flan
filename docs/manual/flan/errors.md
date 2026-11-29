@@ -728,7 +728,7 @@ unbound variable:
   An intra-type comparison of two [objects](../runtime/object.md) of
   different classes, the first object's class first, or of two values with
   such objects as corresponding parts. So `stdout == iota` reports
-  `` Cannot compare objects of different classes: `stream`, `function`. ``
+  `` Cannot compare objects of different classes: `outputStream`, `function`. ``
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
   A comparison, of either set, or the method `op :==:`, `op :<=>:`,
   `op ==`, or `op <=>`, on two values whose comparison goes more

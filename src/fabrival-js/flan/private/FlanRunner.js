@@ -36,6 +36,12 @@ export class FlanRunner {
    */
   static #STDIN_NAME = 'stdin';
 
+  /**
+   * @type {{ read: (buffer: Uint8Array) => number }} A byte source which has
+   * ended, for `stdin` when the program was read from stdin.
+   */
+  static #ENDED_SOURCE = Object.freeze({ read: () => 0 });
+
   /** @type {CliTool} The tool, for usage errors and `--tty`. */
   static #TOOL = new CliTool('flan');
 
@@ -275,7 +281,8 @@ failed as it ran; 2 for a usage error.`;
     const stdout    = FlanRunner.#sinkFor(1, io, styles);
     const globalEnv = new Vat({
       stdout,
-      stderr: FlanRunner.#sinkFor(2, io, styles)
+      stderr: FlanRunner.#sinkFor(2, io, styles),
+      stdin:  FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io)
     }).globalEnvironment;
     const unbound   =
       ProgramChecks.unboundOf(program, [...globalEnv.names, 'globals']);
@@ -355,6 +362,30 @@ failed as it ran; 2 for a usage error.`;
     }
 
     printer.print(program, (t) => io.write(1, t));
+  }
+
+  /**
+   * Gets the byte source of the program's `stdin`: stdin, opened as a file
+   * named `-` is; or, if the program itself was read from stdin, a source
+   * which has ended, stdin having been read to its end already. If stdin
+   * cannot be opened, the program has no `stdin`.
+   *
+   * @param {boolean} programFromStdin Whether the program was read from
+   *   stdin.
+   * @param {object} io The I/O environment.
+   * @returns {?{ read: (buffer: Uint8Array) => number }} The source, or
+   *   `null` for none.
+   */
+  static #stdinOf(programFromStdin, io) {
+    if (programFromStdin) {
+      return FlanRunner.#ENDED_SOURCE;
+    }
+
+    try {
+      return io.openSource('-');
+    } catch {
+      return null;
+    }
   }
 
   /**

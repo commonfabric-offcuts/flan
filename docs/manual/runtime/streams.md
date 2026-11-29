@@ -1,11 +1,14 @@
 Runtime library: streams
 ========================
 
-A stream is an [`object`](./object.md) which a program prints to. There are
-two, which the
+A stream is an [`object`](./object.md) which a program prints to or reads
+from. An **output stream** is one it prints to; there are two, which the
 [standard global environment](./README.md#the-standard-global-environment)
 binds where the evaluating context has them: `stdout`, the standard output,
-and `stderr`, the standard error.
+and `stderr`, the standard error. An **input stream** is one it reads from;
+there is one, `stdin`, the standard input, which the standard global
+environment likewise binds where the context has it (see
+[input streams](#input-streams)).
 
 ```
 $ fvi --no-read 'stdout.printStr("Hello!\n")'
@@ -14,8 +17,9 @@ Hello!
 
 ## The value
 
-A stream is a value of type `object`, and has what every object has. Its
-[class](./object.md#the-value), which `.class` yields, is `@stream`. What it
+An output stream is a value of type `object`, and has what every object
+has. Its [class](./object.md#the-value), which `.class` yields, is
+`@outputStream`. What it
 prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A
@@ -294,3 +298,41 @@ a well-formed style record is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
 string is printed.
 
+## Input streams
+
+An input stream is a value of type `object`, and has what every object has.
+Its [class](./object.md#the-value) is `@inputStream`. It reads bytes from
+where the evaluating context says its input is, each read waiting until the
+bytes are there or the input has ended. In `flan`, `stdin` is the standard
+input of the process; `fvi` reads its standard input as its own input, and
+does not bind `stdin`. A program embedding the library gives a vat its
+`stdin`, if any, as a source of bytes when it makes the vat.
+
+The end of the input is no value, so that
+[`??`](../flan/README.md#the-void-wrangler) gives what to use instead.
+
+### Methods
+
+Besides [an object's](./object.md#methods):
+
+* `.readByte()` -- The next byte, as an [`int`](../data-model/int.md) from 0
+  through 255, or no value at the end of the input.
+* `.readBytes(<count>)` -- The next bytes, at most `<count>` of them, as a
+  [`blob`](../data-model/blob.md): fewer only at the end of the input, and no
+  value if the input has already ended. `<count>` is an `int`, at least `0`;
+  with `0`, the result is an empty `blob`, and nothing is read.
+* `.readAll()` -- The rest of the input, as a `blob`, empty if the input has
+  already ended.
+
+The reads share one position in the input: each starts where the last one
+stopped.
+
+```
+$ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
+[
+  104,
+  #0x[6579],
+  #0x[],
+  @end
+]
+```

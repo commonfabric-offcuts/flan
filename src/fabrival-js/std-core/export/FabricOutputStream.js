@@ -19,12 +19,13 @@ import { PrintFormat, PrintTextStyle } from '@this/std-print';
  */
 
 /**
- * A stream, per the manual's runtime chapter: an object which is a place to
- * print to, such as the standard output. It is a value of type `object`, of
- * the class which has the methods `printStr` and `printValue`. Where the
- * output goes is its print sink, which whatever made the stream supplied.
+ * An output stream, per the manual's runtime chapter: an object which is a
+ * place to print to, such as the standard output. It is a value of type
+ * `object`, of the class which has the methods `printStr` and `printValue`.
+ * Where the output goes is its print sink, which whatever made the stream
+ * supplied.
  */
-export class FabricStream extends FabricObject {
+export class FabricOutputStream extends FabricObject {
   /** @type {PrintSink} Where the output goes. */
   #sink;
 
@@ -72,7 +73,7 @@ export class FabricStream extends FabricObject {
 
     const text = /** @type {FabricString} */ (string).value;
 
-    if (!FabricStream.#isWellFormed(text)) {
+    if (!FabricOutputStream.#isWellFormed(text)) {
       throw FabrivalRuntimeError.cannotPrintUnpairedSurrogate();
     }
 
@@ -133,7 +134,7 @@ export class FabricStream extends FabricObject {
   //
 
   /** @override */
-  static CLASS_NAME = 'stream';
+  static CLASS_NAME = 'outputStream';
 
   /**
    * Indicates whether a string has no unpaired surrogate, and so can be

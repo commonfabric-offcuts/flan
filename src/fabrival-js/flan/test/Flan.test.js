@@ -77,6 +77,19 @@ describe('run()', () => {
       .toEqual({ status: 0, stdout: 'hi\n', stderr: '' });
   });
 
+  test('binds `stdin` to stdin, reading it as the program asks', () => {
+    expect(run(['--eval', '[stdin.readByte(), stdin.readAll().length]'],
+      { stdin: 'hey' }).stdout).toBe('[\n  104,\n  2\n]\n');
+    expect(run(['--eval', 'stdin.readByte() ?? @end']).stdout)
+      .toBe('@end\n');
+  });
+
+  test('has `stdin` at its end for a program read from stdin', () => {
+    expect(run(['-'], {
+      stdin: 'stdout.printValue(stdin.readAll().length)'
+    })).toEqual({ status: 0, stdout: '0\n', stderr: '' });
+  });
+
   test('takes the text with `--eval`, `-` being text', () => {
     expect(run(['--eval', 'stdout.printValue([1, 2].length)']))
       .toEqual({ status: 0, stdout: '2\n', stderr: '' });

@@ -1,7 +1,7 @@
 #
 # An object's class, which `.class` yields: a symbol saying which kind of
-# object it is. A function's is `@function`, a stream's is `@stream`, and
-# the intrinsics object's is `@intrinsics`.
+# object it is. A function's is `@function`, an output stream's is
+# `@outputStream`, and the intrinsics object's is `@intrinsics`.
 #
 
 #
@@ -12,8 +12,8 @@ $ fvi --no-read --write-format=compact \
   'iota.class; intrinsics.class; stdout.class; stderr.class'
 @function
 @intrinsics
-@stream
-@stream
+@outputStream
+@outputStream
 --
 
 #
@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read --write-format=compact \
   'iota.class.type; stdout."get class"(); iota."get class"().type'
 @symbol
-@stream
+@outputStream
 @symbol
 --
 
@@ -45,7 +45,7 @@ $ fvi --no-read --write-format=compact \
 
 $ fvi --no-read --write-format=compact \
   'const out = stdout; const f = iota; [out.class, f.class]'
-[@stream,@function]
+[@outputStream,@function]
 --
 
 #

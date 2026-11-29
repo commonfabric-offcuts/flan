@@ -9,10 +9,15 @@ vat's `IotaFactory` and the print sinks of the streams it has.
 operators and instance literals with expressions in them call (each
 `infix <operator>` method, and `instance`); it uses no state of a vat, so
 there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
-`intrinsics` and a Flan AST's `Intrinsics` node evaluates to. `FabricStream` is the
-`stream` object, a place to print to (such as the standard output): a value
-of type `object` whose `printStr()` and `printValue()` hand what a program
-prints to the print sink that whatever makes the stream supplies.
+`intrinsics` and a Flan AST's `Intrinsics` node evaluates to.
+`FabricOutputStream` is the output stream object, of class `outputStream`, a
+place to print to (such as the standard output): a value of type `object`
+whose `printStr()` and `printValue()` hand what a program prints to the print
+sink that whatever makes the stream supplies. `FabricInputStream` is the
+input stream object, of class `inputStream`, a place to read from (such as
+the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
+from the byte source that whatever makes the stream supplies, waiting for
+the bytes, with one position across them.
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
 arguments, and its environment variables.

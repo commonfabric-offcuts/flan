@@ -4,7 +4,7 @@ import { BuiltIns } from '@this/std-core';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
-/** @typedef {import('@this/std-core').FabricStream} FabricStream */
+/** @typedef {import('@this/std-core').FabricOutputStream} FabricOutputStream */
 
 /**
  * A vat, per the manual's runtime chapter: the place where identity-bearing
@@ -29,8 +29,10 @@ export class Vat {
    *
    * @param {object} [options] Options: `stdout` and `stderr`, each the print
    *   sink of the stream of that name, which is where what a program prints
-   *   to the stream goes (see {@link FabricStream}), or `null` (the default)
-   *   if the vat has no such stream, in which case the name is not bound.
+   *   to the stream goes (see {@link FabricOutputStream}); and `stdin`, the
+   *   byte source the stream of that name reads from (see `@this/std-core`'s
+   *   `FabricInputStream`). Each is `null` (the default) if the vat has no
+   *   such stream, in which case the name is not bound.
    */
   constructor(options = {}) {
     this.#globalEnvironment = Environment.fromBindings(

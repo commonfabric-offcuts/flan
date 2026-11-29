@@ -3,7 +3,9 @@ import { FabricFunction, FabricIota } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { BuiltIns, FabricStream } from '@this/std-core';
+import {
+  BuiltIns, FabricInputStream, FabricOutputStream
+} from '@this/std-core';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
 /**
@@ -36,23 +38,27 @@ const evaluate = (vat, text) =>
 
 describe('Vat', () => {
   test('the standard global environment binds the built-in objects', () => {
-    const vat = new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
+    const vat = new Vat({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
+    });
     const env = vat.globalEnvironment;
 
     expect(env).toBeInstanceOf(Environment);
     expect(env.names).toStrictEqual([...BuiltIns.NAMES].sort());
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
-    expect(env.lookup('stdout')).toBeInstanceOf(FabricStream);
-    expect(env.lookup('stderr')).toBeInstanceOf(FabricStream);
+    expect(env.lookup('stdout')).toBeInstanceOf(FabricOutputStream);
+    expect(env.lookup('stderr')).toBeInstanceOf(FabricOutputStream);
+    expect(env.lookup('stdin')).toBeInstanceOf(FabricInputStream);
     expect(vat.globalEnvironment).toBe(env);
     expect(Object.isFrozen(vat)).toBe(true);
   });
 
-  test('a stream the vat was given no sink for is not bound', () => {
+  test('a stream the vat was given no sink or source for is not bound', () => {
     const vat = new Vat({ stdout: QUIET_SINK });
 
     expect(vat.globalEnvironment.has('stdout')).toBe(true);
     expect(vat.globalEnvironment.has('stderr')).toBe(false);
+    expect(vat.globalEnvironment.has('stdin')).toBe(false);
     expect(new Vat().globalEnvironment.has('stdout')).toBe(false);
     expect(() => evaluate(vat, 'stderr.printStr("a")')).toThrow(
       'Unbound variable: `stderr`.');
@@ -60,8 +66,9 @@ describe('Vat', () => {
 
   test('checks its options', () => {
     expect(() => new Vat(null)).toThrow(FabrivalArgumentError);
-    expect(() => new Vat({ stdin: null })).toThrow(FabrivalArgumentError);
+    expect(() => new Vat({ stdio: null })).toThrow(FabrivalArgumentError);
     expect(() => new Vat({ stdout: {} })).toThrow(FabrivalArgumentError);
+    expect(() => new Vat({ stdin: {} })).toThrow(FabrivalArgumentError);
   });
 
   test('`makeIota()` counts up from 0', () => {
@@ -199,7 +206,7 @@ describe('a method an object lacks', () => {
     ${'thing[0]'}    | ${'`thing[0]`: Cannot index an object which has no method `op []`.'}
     ${'thing()'}     | ${'`thing()`: Cannot call an object which has no method `op ()`.'}
   `('is reported of an object with no name: $text', ({ text, message }) => {
-    const thing = new FabricStream(new FabricIota(0n), QUIET_SINK);
+    const thing = new FabricOutputStream(new FabricIota(0n), QUIET_SINK);
     const env   = new Vat().globalEnvironment.with('thing', thing);
 
     expect(() => prepare(text).evaluate(env))

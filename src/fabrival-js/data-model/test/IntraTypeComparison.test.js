@@ -4,7 +4,7 @@ import {
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { FabricStream } from '@this/std-core';
+import { FabricOutputStream } from '@this/std-core';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 
@@ -158,7 +158,7 @@ describe('compareIntraType()', () => {
     const one   = new FabricFunction(new FabricIota(5n), 0, noop);
     const two   = new FabricFunction(new FabricIota(6n), 0, noop);
     const sink  = { printStr: () => null, printValue: () => null };
-    const print = new FabricStream(new FabricIota(7n), sink);
+    const print = new FabricOutputStream(new FabricIota(7n), sink);
 
     expect(one.compareIntraType(one)).toBe(0);
     expect(one.equalsIntraType(one)).toBe(true);
@@ -167,9 +167,9 @@ describe('compareIntraType()', () => {
     expect(two.compareIntraType(one)).toBe(1);
     expect(answers(one, two)).toStrictEqual(answersFor(-1));
     expect(() => one.compareIntraType(print)).toThrow(
-      'Cannot compare objects of different classes: `function`, `stream`.');
+      'Cannot compare objects of different classes: `function`, `outputStream`.');
     expect(() => print.equalsIntraType(one)).toThrow(
-      'Cannot compare objects of different classes: `stream`, `function`.');
+      'Cannot compare objects of different classes: `outputStream`, `function`.');
     expect(() => one.compareIntraType(one.iota)).toThrow(
       'Cannot compare values of different types: `object`, `iota`.');
     expect(one.iota.compareIntraType(two.iota)).toBe(-1);

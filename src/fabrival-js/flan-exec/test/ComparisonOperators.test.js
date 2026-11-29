@@ -641,7 +641,7 @@ describe('the intra-type ordering operators', () => {
     ${'[1, "x"] > [2, 5]'}             | ${'`[1, "x"] > [2, 5]`: Cannot compare values of different types: `string`, `int`.'}
     ${'{ a: 1 } >= { b: 1 }'}          | ${'`{ a: 1 } >= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`#quant[m: 1.] < #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `stream`, `function`.'}
+    ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `outputStream`, `function`.'}
     ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
     ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
     ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}

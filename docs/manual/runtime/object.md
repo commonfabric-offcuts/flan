@@ -29,7 +29,8 @@ Every object is of a **class**, and an object's class is not its type: a
 The classes there are:
 
 * `@function` -- A [function](./function.md).
-* `@stream` -- A [stream](./streams.md).
+* `@outputStream` -- An [output stream](./streams.md).
+* `@inputStream` -- An [input stream](./streams.md#input-streams).
 * `@intrinsics` -- The [intrinsics object](./intrinsics.md).
 
 That a class is a [`symbol`](../data-model/symbol.md) is a placeholder
@@ -51,7 +52,7 @@ messages.
 ## Methods
 
 * `.class` -- The object's class, a [`symbol`](../data-model/symbol.md):
-  `@function` or `@stream`.
+  `@function`, `@outputStream`, `@inputStream`, or `@intrinsics`.
 * `.iota` -- The object's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.
@@ -67,8 +68,8 @@ true
 ```
 $ fvi --no-read --write-format=compact 'iota.class; stdout.class; stderr.class'
 @function
-@stream
-@stream
+@outputStream
+@outputStream
 ```
 
 ## Output forms

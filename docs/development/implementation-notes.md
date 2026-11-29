@@ -99,10 +99,11 @@ compatibility guarantee: it is there so that conformance cases which show
 the numbers (`debug` output, the order of identity-bearing objects, `flan`
 hashes) agree across the implementations of one version. The convention is
 that the built-in objects are numbered from `-1` down, in this order:
-`iota`, `stdout`, `stderr`, `intrinsics`. A stream which a vat has no print
-sink for keeps its number, unused, so that the others do not move; and a new
-built-in object goes at the end, which changes no existing number or case. In JS the order
-is `@this/std-core`'s `BuiltIns.NAMES`.
+`iota`, `stdout`, `stderr`, `intrinsics`, `stdin`. A stream which a vat has
+no print sink or byte source for keeps its number, unused, so that the
+others do not move; and a new built-in object goes at the end, which changes
+no existing number or case. In JS the order is `@this/std-core`'s
+`BuiltIns.NAMES`.
 
 ## Hashing
 

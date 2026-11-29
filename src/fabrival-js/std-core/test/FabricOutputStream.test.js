@@ -4,7 +4,7 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { FabricStream } from '@this/std-core';
+import { FabricOutputStream } from '@this/std-core';
 import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
 /** A print sink which prints nothing. */
@@ -16,12 +16,12 @@ const QUIET_SINK = Object.freeze({
 /**
  * Makes a stream whose print sink records what it is asked to print.
  *
- * @returns {{ stream: FabricStream, calls: Array<Array<*>> }} The stream and
- *   the record.
+ * @returns {{ stream: FabricOutputStream, calls: Array<Array<*>> }} The
+ *   stream and the record.
  */
 const recording = () => {
   const calls  = [];
-  const stream = new FabricStream(new FabricIota(-7n, 'out'), {
+  const stream = new FabricOutputStream(new FabricIota(-7n, 'out'), {
     printStr:   (text, style) => calls.push(
       (style === null) ? ['str', text] : ['str', text, style]),
     printValue: (value, format) => calls.push(['value', value, format])
@@ -30,10 +30,10 @@ const recording = () => {
   return { stream, calls };
 };
 
-describe('FabricStream', () => {
+describe('FabricOutputStream', () => {
   test('is an object: it has the type `object`, and an `iota` and its name', () => {
     const iota   = new FabricIota(-7n, 'out');
-    const stream = new FabricStream(iota, QUIET_SINK);
+    const stream = new FabricOutputStream(iota, QUIET_SINK);
 
     expect(stream).toBeInstanceOf(FabricObject);
     expect(stream.typeName).toBe('object');
@@ -47,13 +47,14 @@ describe('FabricStream', () => {
     expect(BaseFabricValue.classForTypeName('object')).toBe(FabricObject);
   });
 
-  test('has the class `stream`', () => {
-    const stream = new FabricStream(new FabricIota(-7n, 'out'), QUIET_SINK);
+  test('has the class `outputStream`', () => {
+    const stream =
+      new FabricOutputStream(new FabricIota(-7n, 'out'), QUIET_SINK);
 
-    expect(FabricStream.CLASS_NAME).toBe('stream');
-    expect(stream.className).toBe('stream');
+    expect(FabricOutputStream.CLASS_NAME).toBe('outputStream');
+    expect(stream.className).toBe('outputStream');
     expect(stream['_model_get class']())
-      .toStrictEqual(new FabricSymbol('stream'));
+      .toStrictEqual(new FabricSymbol('outputStream'));
   });
 
   test('a subclass which names no class cannot be instantiated', () => {
@@ -69,8 +70,8 @@ describe('FabricStream', () => {
 
   test('is equal only to itself', () => {
     const iota = new FabricIota(-7n);
-    const one  = new FabricStream(iota, QUIET_SINK);
-    const two  = new FabricStream(iota, QUIET_SINK);
+    const one  = new FabricOutputStream(iota, QUIET_SINK);
+    const two  = new FabricOutputStream(iota, QUIET_SINK);
 
     expect(one.equals(one)).toBe(true);
     expect(one.equals(two)).toBe(false);
@@ -81,16 +82,16 @@ describe('FabricStream', () => {
     const iota = new FabricIota(-7n);
 
     // @ts-expect-error: a bigint for an `iota`, on purpose
-    expect(() => new FabricStream(-7n, QUIET_SINK))
+    expect(() => new FabricOutputStream(-7n, QUIET_SINK))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: `null` for a print sink, on purpose
-    expect(() => new FabricStream(iota, null))
+    expect(() => new FabricOutputStream(iota, null))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: an empty object for a print sink, on purpose
-    expect(() => new FabricStream(iota, {}))
+    expect(() => new FabricOutputStream(iota, {}))
       .toThrow(FabrivalArgumentError);
     // @ts-expect-error: a print sink with no `printValue`, on purpose
-    expect(() => new FabricStream(iota, { printStr: () => null }))
+    expect(() => new FabricOutputStream(iota, { printStr: () => null }))
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricObject(iota))
       .toThrow(FabrivalArgumentError);
@@ -168,7 +169,7 @@ describe('FabricStream', () => {
 
   test('`printStr` passes a style on, or `null` for none', () => {
     const calls  = [];
-    const stream = new FabricStream(new FabricIota(-7n, 'out'), {
+    const stream = new FabricOutputStream(new FabricIota(-7n, 'out'), {
       printStr:   (text, style) => calls.push([text, style]),
       printValue: () => null
     });
