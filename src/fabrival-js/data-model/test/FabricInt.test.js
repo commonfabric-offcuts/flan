@@ -7,8 +7,8 @@ describe('FabricInt', () => {
   });
 
   describe('.MAX_BITS', () => {
-    test('is the bound of V8 on a `bigint`', () => {
-      expect(FabricInt.MAX_BITS).toBe(2 ** 30);
+    test('is 2^29, half the bound of V8 on a `bigint`', () => {
+      expect(FabricInt.MAX_BITS).toBe(2 ** 29);
     });
 
     test('is lowered while a `_testing_withMaxBits()` function runs, and restored after', () => {
@@ -16,14 +16,14 @@ describe('FabricInt', () => {
         FabricInt._testing_withMaxBits(8, () => FabricInt.MAX_BITS);
 
       expect(result).toBe(8);
-      expect(FabricInt.MAX_BITS).toBe(2 ** 30);
+      expect(FabricInt.MAX_BITS).toBe(2 ** 29);
     });
 
     test('is restored when a `_testing_withMaxBits()` function throws', () => {
       expect(() => FabricInt._testing_withMaxBits(8, () => {
         throw new Error('boom');
       })).toThrow('boom');
-      expect(FabricInt.MAX_BITS).toBe(2 ** 30);
+      expect(FabricInt.MAX_BITS).toBe(2 ** 29);
     });
   });
 

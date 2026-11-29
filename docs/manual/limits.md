@@ -367,18 +367,19 @@ value built through the library, on the same engine as the binary.
   of 2^30 holes, about 1.1 seconds and 330 MiB (the engine stores an array with a
   run that long as a dictionary, which takes more time and memory per element);
   and each after a run of three holes, about 1.2 seconds and 335 MiB.
-* **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323 million
-  decimal digits, and every integer's magnitude here is held to that bound. A
-  larger integer is a syntax error, located at its literal or FVJ1 state:
-  `` `int` too large: more than 1073741824 bits. `` A hex or binary literal or
+* **Integers.** Every integer's magnitude here is held to at most 2^29 bits,
+  about 162 million decimal digits: half the engine's bound on a `bigint`
+  (2^30 bits in the V8 of Node 26, and 2^30 - 64 in later versions), so that
+  the limit stays within the engine's as that changes. A larger integer is a
+  syntax error, located at its literal or FVJ1 state:
+  `` `int` too large: more than 536870912 bits. `` A hex or binary literal or
   an FVJ1 state is that error before it is converted where its count of digits
-  or bytes shows it to be too large, as a hex literal of more than 2^28
+  or bytes shows it to be too large, as a hex literal of more than 2^27
   significant digits does; a binary literal reaches the bound on tokens first,
-  at about 537 million bits. A decimal literal is that error likewise past about
-  323 million digits; the engine converts it, and V8 converts one of at most
-  318,767,104 digits, a little short of the bound, so a longer one short of that
-  error ends with the engine's own error. A hex literal of 2^28 digits (2^30
-  bits) reads in about a second and 1 GiB; a decimal literal is slower to
+  just short of 2^29 bits. A decimal literal is that error likewise past about
+  162 million digits, before the engine converts it (V8 converts one of up to
+  318,767,104 digits, well past that). A hex literal of 2^27 digits (2^29 bits)
+  reads in about 0.6 seconds and 580 MiB; a decimal literal is slower to
   convert, and one of 10 million digits reads in about 1.3 seconds and 150 MiB,
   and reads and writes back in about 4 seconds and 190 MiB.
 * **Hashing.** `.hash(@fid1)` and `.hash(@flan)` each feed a value's byte
@@ -440,7 +441,9 @@ value built through the library, on the same engine as the binary.
   `String::kMaxLength` in `include/v8-primitive.h`, `(1 << 29) - 24` code
   units on a 64-bit host; and `BigInt::kMaxLengthBits` in
   [`src/objects/bigint.h`](https://github.com/v8/v8/blob/14.6.202.34/src/objects/bigint.h),
-  `1 << 30`.
+  `1 << 30`. Of V8's later
+  [`src/objects/bigint.h`](https://github.com/v8/v8/blob/306320cb693aa7994922877db1296077606009c8/src/objects/bigint.h),
+  `BigInt::kMaxBits`, `((1 << 30) - 1) / 64 * 64` bits on a 64-bit host.
 * [ECMA-262](https://tc39.es/ecma262/#sec-array-exotic-objects) section
   10.4.2, Array Exotic Objects: `ArrayCreate()`'s bound of 2^32 - 1 on an
   array's length.

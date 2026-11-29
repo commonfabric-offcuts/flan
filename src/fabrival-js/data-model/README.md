@@ -63,8 +63,10 @@ immutable value. The linter allows
   array's length, which `FabricArray.MAX_LENGTH` is.
 * V8's `BigInt::kMaxLengthBits`, in
   [`src/objects/bigint.h`](https://github.com/v8/v8/blob/14.6.202.34/src/objects/bigint.h)
-  (V8 14.6, the engine of Node 26): `1 << 30`, the bound that
-  `FabricInt.MAX_BITS` is.
+  (V8 14.6, the engine of Node 26): `1 << 30`; and its later
+  `BigInt::kMaxBits`, in [`src/objects/bigint.h`](https://github.com/v8/v8/blob/306320cb693aa7994922877db1296077606009c8/src/objects/bigint.h)
+  (V8 `main`): `((1 << 30) - 1) / 64 * 64` on a 64-bit host.
+  `FabricInt.MAX_BITS` is 2^29, half the bound, as a margin under both.
 * The manual's `docs/manual/data-model/`: the authority on each type's
   methods; and `docs/manual/runtime/`, on those of `iota` and `object`
   (`FabricObject`, with a subclass for each kind of object: `FabricFunction`

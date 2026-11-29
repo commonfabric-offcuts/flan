@@ -91,7 +91,7 @@ export class FabricInt extends BaseFabricValue {
    * @type {number} The value of {@link #MAX_BITS}, which a unit test may
    * lower (see {@link #_testing_withMaxBits}).
    */
-  static #maxBits = 2 ** 30;
+  static #maxBits = 2 ** 29;
 
   /**
    * @type {number} A bit length that every engine's `bigint` holds; see
@@ -101,13 +101,15 @@ export class FabricInt extends BaseFabricValue {
 
   /**
    * @returns {number} The most bits the magnitude of an integer can have in
-   * this implementation: 2^30 (1,073,741,824), the bound on a `bigint` of
-   * V8 (its `BigInt::kMaxLengthBits`), the engine of Node and of Chromium.
-   * Not a rule of the data model. A reader throws a syntax error of its own
-   * for a larger integer, before making it where its digits or bytes show it
-   * to be too large; see {@link #convertWithin}. (A getter only so that a
-   * unit test can lower the limit in effect, as no test can make integers
-   * this large.)
+   * this implementation: 2^29 (536,870,912), half the bound on a `bigint` of
+   * V8, the engine of Node and of Chromium, which is 2^30 in V8 14.6 (its
+   * `BigInt::kMaxLengthBits`) and a little less in later versions (its
+   * `BigInt::kMaxBits`, 2^30 - 64 on a 64-bit host); the margin keeps this
+   * limit within the engine's as that changes. Not a rule of the data model.
+   * A reader throws a syntax error of its own for a larger integer, before
+   * making it where its digits or bytes show it to be too large; see
+   * {@link #convertWithin}. (A getter only so that a unit test can lower the
+   * limit in effect, as no test can make integers this large.)
    */
   static get MAX_BITS() {
     return FabricInt.#maxBits;
