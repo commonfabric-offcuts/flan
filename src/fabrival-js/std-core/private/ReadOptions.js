@@ -4,9 +4,11 @@ import { PrintFormat } from '@this/std-print';
 
 /**
  * How an input stream's `readValue` reads a value, as its options record
- * says: the format (the formats of `fvi`'s `--read-format`), and for the
- * format `string`, how the input splits into strings (its split variants).
- * Instances are immutable.
+ * says: the format (the formats of `fvi`'s `--read-format`); whether the
+ * value is the whole rest of the input (`toEnd`, as `fvi`'s `whole-file`
+ * variant reads a whole input); and for the format `string` read a string at
+ * a time, how the input splits into strings (its split variants). Instances
+ * are immutable.
  */
 export class ReadOptions {
   /** @type {string} The format, one of {@link ReadOptions.FORMATS}. */
@@ -19,19 +21,29 @@ export class ReadOptions {
   #split;
 
   /**
+   * @type {boolean} Whether the value is the whole rest of the input (else
+   * the next of a series).
+   */
+  #toEnd;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} format The format, one of {@link ReadOptions.FORMATS}.
-   * @param {?string} [split] For `string`, how the input splits, one of
-   *   {@link ReadOptions.SPLITS}, or `null` for the default; for any other
-   *   format, `null`.
+   * @param {?string} [split] For `string` without `toEnd`, how the input
+   *   splits, one of {@link ReadOptions.SPLITS}, or `null` for the default;
+   *   otherwise `null`.
+   * @param {boolean} [toEnd] Whether the value is the whole rest of the
+   *   input.
    */
-  constructor(format, split = null) {
+  constructor(format, split = null, toEnd = false) {
     if (!ReadOptions.FORMATS.includes(format)) {
       throw FabrivalArgumentError.mustBeOneOf('format', ReadOptions.FORMATS);
+    } else if (typeof toEnd !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('toEnd', 'boolean');
     }
 
-    if (format === ReadOptions.STRING) {
+    if ((format === ReadOptions.STRING) && !toEnd) {
       split ??= ReadOptions.NEWLINE_SEPARATED;
 
       if (!ReadOptions.SPLITS.includes(split)) {
@@ -43,6 +55,7 @@ export class ReadOptions {
 
     this.#format = format;
     this.#split  = split;
+    this.#toEnd  = toEnd;
 
     Object.freeze(this);
   }
@@ -80,6 +93,13 @@ export class ReadOptions {
    */
   get terminated() {
     return this.#split?.endsWith('Terminated') ?? false;
+  }
+
+  /**
+   * @returns {boolean} Whether the value is the whole rest of the input.
+   */
+  get toEnd() {
+    return this.#toEnd;
   }
 
   //
@@ -131,6 +151,9 @@ export class ReadOptions {
   /** @type {string} The key of the option `split`. */
   static KEY_SPLIT = 'split';
 
+  /** @type {string} The key of the option `toEnd`. */
+  static KEY_TO_END = 'toEnd';
+
   /** @type {string} What the options are of, for their errors. */
   static #SUBJECT = 'read';
 
@@ -138,9 +161,10 @@ export class ReadOptions {
   static DEFAULT = new ReadOptions(ReadOptions.FVAL1);
 
   /**
-   * Gets the instance an options record describes. Its keys, both optional,
+   * Gets the instance an options record describes. Its keys, all optional,
    * are `format` (a symbol naming one of {@link ReadOptions.FORMATS}; FVAL1
-   * with no such key) and, with the format `string` only, `split` (a symbol
+   * with no such key); `toEnd` (a `boolean`; `false` with no such key);
+   * and, with the format `string` and not `toEnd` only, `split` (a symbol
    * naming one of {@link ReadOptions.SPLITS}; `newlineSeparated` with no
    * such key).
    *
@@ -159,6 +183,7 @@ export class ReadOptions {
     const subject = ReadOptions.#SUBJECT;
     let   format  = ReadOptions.FVAL1;
     let   split   = null;
+    let   toEnd   = false;
 
     const entries = /** @type {Iterable<[string, *]>} */ (
       /** @type {*} */ (options).entries());
@@ -185,6 +210,17 @@ export class ReadOptions {
           break;
         }
 
+        case ReadOptions.KEY_TO_END: {
+          if (value.typeName !== 'boolean') {
+            throw FabrivalRuntimeError.printOptionType(
+              key, ['boolean'], value.typeName, subject);
+          }
+
+          toEnd = value.value;
+
+          break;
+        }
+
         default: {
           throw FabrivalRuntimeError.unknownPrintOption(key, subject);
         }
@@ -194,11 +230,14 @@ export class ReadOptions {
     if ((split !== null) && (format !== ReadOptions.STRING)) {
       throw FabrivalRuntimeError.printOptionNotForFormat(
         ReadOptions.KEY_SPLIT, format, subject);
+    } else if ((split !== null) && toEnd) {
+      throw FabrivalRuntimeError.printOptionWithOption(
+        ReadOptions.KEY_SPLIT, `${ReadOptions.KEY_TO_END}: true`, subject);
     }
 
-    return ((format === ReadOptions.FVAL1) && (split === null))
+    return ((format === ReadOptions.FVAL1) && (split === null) && !toEnd)
       ? ReadOptions.DEFAULT
-      : new ReadOptions(format, split);
+      : new ReadOptions(format, split, toEnd);
   }
 
   static {

@@ -64,9 +64,10 @@ nothing.
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
 always: as bytes, or as values in the formats `fvi` reads, a value per call
-of `readValue`, the two kinds of read mixed as the program likes. For a
-program given as `-`, stdin has been read to its end for the program's text,
-so `stdin` is at its end from the start.
+of `readValue` (or the whole rest of stdin as one value, with the read option
+`toEnd`, as `fvi`'s `whole-file` reads stdin), the two kinds of read mixed as
+the program likes. For a program given as `-`, stdin has been read to its end
+for the program's text, so `stdin` is at its end from the start.
 
 ```
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
@@ -78,6 +79,8 @@ $ printf '[1, 2]\n{ a: 3 }' | flan --eval '[stdin.readValue()[1], stdin.readValu
   2,
   3
 ]
+$ printf '{ port: 8080 }\n' | flan --eval 'stdin.readValue({ toEnd: true })[@port]'
+8080
 ```
 
 ```

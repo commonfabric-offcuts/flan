@@ -186,12 +186,13 @@ export class FabricInputStream extends FabricObject {
    * none. For a value format, that is the text the format skips before a
    * value (whitespace, and comments where it has them) and the value, and
    * nothing after it; for `string`, the text up to the next separator or
-   * terminator (or the end), and that.
+   * terminator (or the end), and that. With `toEnd`, it is the whole rest of
+   * the input, as one value.
    *
    * @param {?BaseFabricValue} [options] The options, a `record` value; an
    *   optional argument (see `_prot_optionalArguments()`).
    * @returns {?BaseFabricValue} The value, or `null` (no value) if the input
-   *   has none left.
+   *   has none left (never, with `toEnd`).
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
    *   described.
    * @throws {FabrivalSyntaxError} Thrown if the input is not well-formed in
@@ -209,6 +210,10 @@ export class FabricInputStream extends FabricObject {
       }
 
       format = ReadOptions.fromOptions(options);
+    }
+
+    if (format.toEnd) {
+      return this.#readToEnd(format);
     }
 
     return format.isString
@@ -468,6 +473,43 @@ export class FabricInputStream extends FabricObject {
     this.#atStringStart = !terminated;
 
     return new FabricString(text);
+  }
+
+  /**
+   * Reads the whole rest of the input as one value, as `fvi`'s `whole-file`
+   * variant reads a whole input: in a value format, exactly one value, with
+   * none or a second one an error; as `string`, all the text left, which may
+   * be empty. Either way, the input is then at its end.
+   *
+   * @param {ReadOptions} options How to read: a format, and `toEnd`.
+   * @returns {BaseFabricValue} The value.
+   */
+  #readToEnd(options) {
+    while (this.#fill(this.#available + 1)) {
+      // Keep reading.
+    }
+
+    const rest = this.#available;
+
+    if (options.isString) {
+      const text = this.#decodeText(rest);
+
+      this.#consume(rest);
+      this.#atStringStart = false;
+
+      return new FabricString(text);
+    }
+
+    const parser = FabricInputStream.#parserFor(options.format);
+
+    this.#settle();
+
+    const value = parser.parseOne(
+      this.#textChunks([]), this.name, { origin: this.#tally.origin });
+
+    this.#consume(rest);
+
+    return value;
   }
 
   /**

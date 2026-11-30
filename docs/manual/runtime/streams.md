@@ -326,7 +326,8 @@ Besides [an object's](./object.md#methods):
 * `.readValue()`, `.readValue(<options>)` -- The next value, read as text in
   a format, or no value if the input has none left. With no options, the
   format is [FVAL1](../formats/fval1/README.md). The options are a record,
-  [below](#the-read-options). Each call reads one value.
+  [below](#the-read-options). Each call reads one value; with `toEnd`, that
+  value is the whole rest of the input.
 
 The reads share one position in the input: each starts where the last one
 stopped, whichever method made it, so that a program can mix reads of bytes
@@ -366,7 +367,8 @@ of these keys, which are those of `fvi`'s
   no such key: `@fval1`.
 * `split`: A symbol: `@newlineSeparated`, `@newlineTerminated`,
   `@nullSeparated`, or `@nullTerminated`. With no such key:
-  `@newlineSeparated`. Only with the format `@string`.
+  `@newlineSeparated`. Only with the format `@string`, and not with `toEnd`.
+* `toEnd`: A boolean. With no such key: `false`.
 
 In detail:
 
@@ -392,6 +394,13 @@ In detail:
     the next terminator, and the terminator, which is part of it, or else
     the rest of the input: so the strings, one after another, are the
     input, and an empty input is no strings at all.
+* **`toEnd`**, when `true`, reads the whole rest of the input as one value,
+  as `fvi`'s [`whole-file` variant](../fvi/README.md#reading-exactly-one-value)
+  reads a whole input, and leaves the input at its end. In a value format,
+  the rest of the input must be exactly one value, with whitespace (and
+  comments, where the format has them) around it: none, or a second value
+  after it, is a syntax error. With `@string`, the rest of the input is one
+  string, which is empty if the input has already ended; there is no split.
 
 The input is decoded as UTF-8 (see [Text
 encoding](../formats/fval1/README.md#text-encoding)). Input which is not
@@ -413,6 +422,22 @@ $ printf 'one\ntwo\n' | flan --eval '[stdin.readValue({ format: @string }), stdi
 
 $ printf '1\n2 ]' | flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readValue()]'
 stdin:2:3: Unmatched `]`.
+
+$ printf '// config\n{ port: 8080 }\n' | flan --eval 'stdin.readValue({ toEnd: true })'
+{
+  port: 8080
+}
+
+$ printf 'one\ntwo\n' | flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string, toEnd: true })]'
+[
+  "one",
+  """
+    two
+    """
+]
+
+$ printf '1 2' | flan --eval 'stdin.readValue({ toEnd: true })'
+stdin:1:3: Unexpected token `2` after the value.
 ```
 
 ### Mixing reads
@@ -446,4 +471,5 @@ $ printf '42\n#0x[ff]' | flan --eval '[stdin.readValue(), stdin.readByte(), stdi
 ```
 
 Reading the values of an input to its end takes iteration, which Flan does
-not have yet: a program reads as many values as it names reads of.
+not have yet: a program reads as many values as it names reads of. An
+input which is exactly one value is read with `toEnd`, in one read.

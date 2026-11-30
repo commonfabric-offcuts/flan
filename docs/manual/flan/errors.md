@@ -771,8 +771,9 @@ unbound variable:
   `` Unknown read option: `<key>`. ``,
   `` Read option `<key>` must be a value of type `<expected>`; got
   `<actual>`. ``, `` Unknown read format: `<name>`. ``,
-  `` Unknown read split: `<name>`. ``, and
-  `` Cannot use the read option `<key>` with the format `<format>`. ``;
+  `` Unknown read split: `<name>`. ``,
+  `` Cannot use the read option `<key>` with the format `<format>`. ``, and
+  `` Cannot use the read option `split` with `toEnd: true`. ``;
   and for a read which the stream's source of bytes fails, as a host's
   input does with an I/O error, `` Cannot read from `<stream>`: <problem> ``
   (or `Cannot read from an input stream: <problem>` for a stream with no

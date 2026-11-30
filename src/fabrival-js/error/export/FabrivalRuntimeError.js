@@ -611,6 +611,21 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A print or read option which another option given excludes.
+   *
+   * @param {string} key The option's key.
+   * @param {string} other The other option, as written in the message (a
+   *   key, or a key and its value, such as `toEnd: true`).
+   * @param {string} [subject] What the options are of: `print` (the
+   *   default) or `read`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printOptionWithOption(key, other, subject = 'print') {
+    return new FabrivalRuntimeError(
+      `Cannot use the ${subject} option \`${key}\` with \`${other}\`.`);
+  }
+
+  /**
    * A print option whose value is of the wrong type.
    *
    * @param {string} key The option's key.

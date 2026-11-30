@@ -410,6 +410,73 @@ describe('FabricInputStream.readValue()', () => {
   });
 
   test.each`
+    format      | text                                 | value
+    ${'@fval1'} | ${'// a\n{a: 1} /* b */\n'}           | ${'{a:1}'}
+    ${'@fvj1'}  | ${'fvj1:{"/Symbol@1":"s"}\n'}         | ${'@s'}
+    ${'@json'}  | ${' [1, "x"] '}                      | ${'[1.,"x"]'}
+    ${'@jsonc'} | ${'/* a */ 2 // b'}                  | ${'2.'}
+  `('with `toEnd`, reads the rest of the input as exactly one value: $format', ({ format, text, value }) => {
+    const stream = streamOfText(text, 1);
+
+    expect(readValue(stream, `{ format: ${format}, toEnd: true }`)).toBe(value);
+    expect(readValue(stream)).toBeNull();
+    expect(readByte(stream)).toBeNull();
+  });
+
+  test('with `toEnd`, starts where the last read stopped', () => {
+    const stream = streamOfText('1 [2,\n 3]  ');
+
+    expect(readValue(stream)).toBe('1');
+    expect(readValue(stream, '{ toEnd: true }')).toBe('[2,3]');
+  });
+
+  test.each`
+    text          | message
+    ${''}         | ${'in:1:1: Expected a value; found none.'}
+    ${'  // c\n'} | ${'in:2:1: Expected a value; found none.'}
+    ${'1 2'}      | ${'in:1:3: Unexpected token `2` after the value.'}
+    ${'[1] ]'}    | ${'in:1:5: Unmatched `]`.'}
+  `('with `toEnd`, rejects input which is not exactly one value: $text', ({ text, message }) => {
+    expect(() => readValue(streamOfText(text), '{ toEnd: true }'))
+      .toThrow(message);
+  });
+
+  test('with `toEnd`, locates an error in the input as a whole, across earlier reads', () => {
+    const stream = streamOfText('1\n[2]\r\n x ]');
+
+    expect(readValue(stream)).toBe('1');
+    expect(() => readValue(stream, '{ toEnd: true }'))
+      .toThrow('in:3:2: Unexpected token `x` after the value.');
+  });
+
+  test('with `toEnd`, reads the rest of `string` input as one string, empty at the end', () => {
+    const options = '{ format: @string, toEnd: true }';
+    const stream  = streamOfText('a\nb\r\nc\0\n', 1);
+
+    expect(readValue(stream, '{ format: @string }')).toBe('"a"');
+    expect(readValue(stream, options)).toBe('"b\\r\\nc\\u{0}\\n"');
+    expect(readValue(stream, options)).toBe('""');
+    expect(readValue(stream, '{ format: @string }')).toBeNull();
+    expect(readValue(streamOfText(''), options)).toBe('""');
+  });
+
+  test('with `toEnd`, locates `string` input which is not UTF-8 in the input as a whole', () => {
+    const stream = streamOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
+
+    expect(readValue(stream, '{ format: @string }')).toBe('"a"');
+    expect(() => readValue(stream, '{ format: @string, toEnd: true }'))
+      .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
+  });
+
+  test('with `toEnd: false`, reads as with no `toEnd`', () => {
+    const stream = streamOfText('1 2');
+
+    expect(readValue(stream, '{ toEnd: false }')).toBe('1');
+    expect(readValue(stream, '{ format: @string, split: @nullSeparated, toEnd: false }'))
+      .toBe('" 2"');
+  });
+
+  test.each`
     options                                    | message
     ${'1'}                                     | ${'Argument 1 of `.readValue()` must be a value of type `record`; got `int`.'}
     ${'{ format: "json" }'}                    | ${'Read option `format` must be a value of type `symbol`; got `string`.'}
@@ -418,6 +485,8 @@ describe('FabricInputStream.readValue()', () => {
     ${'{ split: @nullSeparated }'}             | ${'Cannot use the read option `split` with the format `fval1`.'}
     ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the read option `split` with the format `json`.'}
     ${'{ formats: @json }'}                    | ${'Unknown read option: `formats`.'}
+    ${'{ toEnd: @yes }'}                       | ${'Read option `toEnd` must be a value of type `boolean`; got `symbol`.'}
+    ${'{ format: @string, split: @nullTerminated, toEnd: true }'} | ${'Cannot use the read option `split` with `toEnd: true`.'}
   `('checks its options: $options', ({ options, message }) => {
     const stream = streamOfText('1');
 
