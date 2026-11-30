@@ -323,9 +323,14 @@ Besides [an object's](./object.md#methods):
   with `0`, the result is an empty `blob`, and nothing is read.
 * `.readAll()` -- The rest of the input, as a `blob`, empty if the input has
   already ended.
+* `.readValue()`, `.readValue(<options>)` -- The next value, read as text in
+  a format, or no value if the input has none left. With no options, the
+  format is [FVAL1](../formats/fval1/README.md). The options are a record,
+  [below](#the-read-options). Each call reads one value.
 
 The reads share one position in the input: each starts where the last one
-stopped.
+stopped, whichever method made it, so that a program can mix reads of bytes
+and of values (see [mixing reads](#mixing-reads)).
 
 ```
 $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
@@ -336,3 +341,109 @@ $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readA
   @end
 ]
 ```
+
+```
+$ printf '[1, 2] "x"\nrest' | flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readByte(), stdin.readAll()]'
+[
+  [
+    1,
+    2
+  ],
+  "x",
+  10,
+  #0x[72657374]
+]
+```
+
+### The read options
+
+The options of `readValue` are a [`record`](../data-model/record.md) with any
+of these keys, which are those of `fvi`'s
+[`--read-format`](../fvi/README.md#the-read-format-and-its-variants) in the form of the
+[print options](#the-print-options):
+
+* `format`: A symbol: `@fval1`, `@fvj1`, `@json`, `@jsonc`, or `@string`. With
+  no such key: `@fval1`.
+* `split`: A symbol: `@newlineSeparated`, `@newlineTerminated`,
+  `@nullSeparated`, or `@nullTerminated`. With no such key:
+  `@newlineSeparated`. Only with the format `@string`.
+
+In detail:
+
+* **`format`** names the format: [FVAL1](../formats/fval1/README.md),
+  [FVJ1](../formats/fvj1.md), [JSON](../formats/json.md), JSON with comments,
+  or `string`, text read as [`string`](../data-model/string.md) values. A
+  value format reads the next value of a series, as `fvi` reads a series: the
+  whitespace (and the comments, where the format has them) before the value,
+  and the value. The value needs no delimiting from what follows it beyond
+  what the syntax requires, as in `fvi`'s series.
+* **`split`** says how `string` input splits into strings, as `fvi`'s
+  [`string` variants](../fvi/README.md#reading-strings) do, each read giving
+  the next string. A newline is `\n`, `\r`, or `\r\n`; a null is the byte
+  `0x00`.
+  * `@newlineSeparated` and `@nullSeparated`: a string is what lies before
+    the next separator (or the end of the input), and the separator is read
+    and is not part of it. So that the strings are those `fvi` reads, a read
+    at the end of the input gives an empty string when it is the input's
+    first read, or comes just after a read of this kind which read a
+    separator, with nothing read since: an empty input is one empty string,
+    and `a\nb\n` is three, the last empty.
+  * `@newlineTerminated` and `@nullTerminated`: a string is what lies before
+    the next terminator, and the terminator, which is part of it, or else
+    the rest of the input: so the strings, one after another, are the
+    input, and an empty input is no strings at all.
+
+The input is decoded as UTF-8 (see [Text
+encoding](../formats/fval1/README.md#text-encoding)). Input which is not
+well-formed in the format, an invalid byte sequence included, is a [syntax
+error](../flan/errors.md#syntax-errors), whose location is in the input as a
+whole, counted across every read before it, and begins with the stream's
+name: `` stdin:2:5: Unmatched `]`. `` An option which is not as described is a
+[runtime error](../flan/errors.md#runtime-errors), as is a read which the
+source of the bytes fails, such as with an I/O error.
+
+```
+$ printf 'one\ntwo\n' | flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string, split: @newlineTerminated })]'
+[
+  "one",
+  """
+    two
+    """
+]
+
+$ printf '1\n2 ]' | flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readValue()]'
+stdin:2:3: Unmatched `]`.
+```
+
+### Mixing reads
+
+A value read takes only the bytes of the text it consumed: for a value
+format, the whitespace and comments before the value, and the value, and
+nothing after it; for `string`, the string's text and its separator or
+terminator. The bytes after those are left for the next read of any kind,
+and need not be text. To see where a value ends, a value format may look at
+the character after it (as at the `\n` after a number), which must then be
+there to look at, or the input must end; it is not taken. A newline after a
+value is left for the next read: a value read skips it as whitespace, and a
+byte read gives it.
+
+The location of a syntax error counts lines and columns over all the bytes
+taken before it, by reads of either kind, as the [errors
+page](../flan/errors.md#location) counts them over text: a line break is the
+byte `\n` or `\r`, or the two together (even when two reads split them),
+and every byte but a UTF-8 continuation byte (`0x80` through `0xbf`) is a
+column, so a character is one. Each read looks only at the input from where
+it starts: a `\n` just after a `\r` which a byte read took is, for a
+`string` read, a newline of its own.
+
+```
+$ printf '42\n#0x[ff]' | flan --eval '[stdin.readValue(), stdin.readByte(), stdin.readValue()]'
+[
+  42,
+  10,
+  #0x[ff]
+]
+```
+
+Reading the values of an input to its end takes iteration, which Flan does
+not have yet: a program reads as many values as it names reads of.

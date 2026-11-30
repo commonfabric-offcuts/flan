@@ -150,6 +150,27 @@ export class LineTally {
   static #SURROGATE_REGEX = /[\ud800-\udfff]/g;
 
   /**
+   * Makes an instance which starts at a given point rather than at the start
+   * of a text: for a text which continues a longer one, so that its line and
+   * column count on from where that one's last character left them.
+   *
+   * @param {{ line: number, column: number, afterCR: boolean }} origin The
+   *   line and column of the text's first character, and whether the
+   *   character before it was a carriage return (so that a newline first in
+   *   the text completes that line break, and counts as none).
+   * @returns {LineTally} The instance.
+   */
+  static startingAt(origin) {
+    const result = new LineTally();
+
+    result.#line    = origin.line;
+    result.#column  = origin.column;
+    result.#afterCR = origin.afterCR;
+
+    return result;
+  }
+
+  /**
    * Finds a character in a string, from a position on.
    *
    * @param {string} text The string.

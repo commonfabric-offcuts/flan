@@ -63,14 +63,21 @@ nothing.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
-always. For a program given as `-`, stdin has been read to its end for the
-program's text, so `stdin` is at its end from the start.
+always: as bytes, or as values in the formats `fvi` reads, a value per call
+of `readValue`, the two kinds of read mixed as the program likes. For a
+program given as `-`, stdin has been read to its end for the program's text,
+so `stdin` is at its end from the start.
 
 ```
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'stdout.printValue(stdin.readByte() ?? @none)' | flan -
 @none
+$ printf '[1, 2]\n{ a: 3 }' | flan --eval '[stdin.readValue()[1], stdin.readValue()[@a]]'
+[
+  2,
+  3
+]
 ```
 
 ```
@@ -108,6 +115,15 @@ $ flan --eval '[1, 2][5]'
 program:1:1-9: Index 5 out of range (length 2).
 $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
+```
+
+Input which `stdin.readValue()` cannot read is a syntax error located in the
+input, as `fvi` locates one, `stdin` and the line and column in stdin as a
+whole, whatever the program read before it:
+
+```
+$ printf '1\n[2, ]' | flan --eval '[stdin.readValue(), stdin.readValue()]'
+stdin:2:5: Unexpected token `]`; expected a value.
 ```
 
 ## Writing the AST

@@ -14,7 +14,9 @@ of the standard quant units with an `int` value is read from, and written as,
 its unit's tagged state, by the unit's description (`StandardQuantUnit`
 there). The tag syntax is
 `@this/util`'s `TagSyntax`, which FVAL1 shares.
-`Fvj1Parser`'s entry points take the read options, of which `errors` is
+`Fvj1Parser`'s entry points (`parseOne()`, `parseStream()`, and
+`parseNext()`, the next value of a series and how much text it took) take
+the read options, of which `errors` is
 `located` (the default) or `minimal` (see `@this/lexer`); the decoder's errors
 are located as the JSON layer's are, since the parser decodes each value while
 its text is still kept. The manual's `formats/fvj1.md` is the specification of

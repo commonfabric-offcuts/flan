@@ -204,9 +204,10 @@ describe('CharStream', () => {
   });
 
   test('takes the `errors` read option, and throws an argument error for anything else', () => {
-    expect(CharStream.optionsFrom({})).toStrictEqual({ errors: 'located' });
+    expect(CharStream.optionsFrom({}))
+      .toStrictEqual({ errors: 'located', origin: null });
     expect(CharStream.optionsFrom({ errors: 'minimal' }))
-      .toStrictEqual({ errors: 'minimal' });
+      .toStrictEqual({ errors: 'minimal', origin: null });
     expect(() => CharStream.optionsFrom({ errors: 'fancy' }))
       .toThrow('Option `errors` must be `located` or `minimal`; got `fancy`.');
     const misspelled = /** @type {*} */ ({ error: 'minimal' });
@@ -215,6 +216,46 @@ describe('CharStream', () => {
     const notOptions = /** @type {*} */ (null);
     expect(() => new CharStream('x', null, notOptions))
       .toThrow(FabrivalArgumentError);
+  });
+
+  test('takes the `origin` read option, and throws an argument error for a bad one', () => {
+    expect(CharStream.optionsFrom({ origin: { line: 3, column: 4 } }))
+      .toStrictEqual({
+        errors: 'located',
+        origin: { line: 3, column: 4, afterCR: false }
+      });
+    expect(CharStream.optionsFrom(
+      { origin: { line: 1, column: 1, afterCR: true } }).origin)
+      .toStrictEqual({ line: 1, column: 1, afterCR: true });
+
+    const bad = [
+      { line: 0, column: 1 }, { line: 1, column: 1.5 }, { line: 1 },
+      { line: 1, column: 1, afterCR: 'yes' }, 'x'
+    ];
+
+    for (const origin of bad) {
+      expect(() => CharStream.optionsFrom({ origin }))
+        .toThrow(FabrivalArgumentError);
+    }
+  });
+
+  test('with an `origin`, locates from it', () => {
+    const origin = { line: 3, column: 5 };
+    const stream = new CharStream('ab\ncd', 'f', { origin });
+
+    expect(stream.locationAt(0)).toStrictEqual(locationOf('f', 3, 5));
+    expect(stream.locationAt(1)).toStrictEqual(locationOf('f', 3, 6));
+    stream.advance(4);
+    expect(stream.locationAt(4)).toStrictEqual(locationOf('f', 4, 2));
+  });
+
+  test('with an `origin` just after a carriage return, counts a newline first as the rest of that break', () => {
+    const origin = { line: 2, column: 1, afterCR: true };
+    const stream = new CharStream('\nab\nc', null, { origin });
+
+    stream.advance(6);
+    expect(stream.locationAt(1)).toStrictEqual(locationOf(null, 2, 1));
+    expect(stream.locationAt(5)).toStrictEqual(locationOf(null, 3, 2));
   });
 
   test('with minimal errors, locates nothing', () => {

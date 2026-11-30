@@ -74,6 +74,14 @@ export class BaseJsonParser {
   //
 
   /**
+   * @returns {number} How much of the text has been consumed, in UTF-16 code
+   * units from its start.
+   */
+  get consumedLength() {
+    return this.#stream.position;
+  }
+
+  /**
    * Parses the whole text as a series of zero or more values, one after
    * another with the grammar's whitespace (and comments, if it has them)
    * between, yielding each as it is parsed. The iterator throws a syntax
@@ -126,9 +134,51 @@ export class BaseJsonParser {
     return result;
   }
 
+  /**
+   * Parses the next value of a series, for a reader which takes the values
+   * one at a time and may go on to read the text after one some other way:
+   * consumes the whitespace (and comments, if the grammar has them) before
+   * the value, and the value, and nothing after it (though it may have looked
+   * past it, as far as the syntax needs to see where the value ends).
+   * {@link #consumedLength} then says how much text that was.
+   *
+   * @returns {?BaseFabricValue} The value, or `null` if the text has none
+   *   left (with only whitespace and comments before its end, if anything).
+   */
+  parseNext() {
+    this.#stream.beginValue();
+
+    return this.#reader.tokenizer.atEnd()
+      ? null
+      : BaseJsonParser.#decode(this.#reader.readValue());
+  }
+
   //
   // Static members
   //
+
+  /**
+   * Parses the next value of a series in text, as the instance method
+   * `parseNext()` does, and says how much of the text it consumed, so that a
+   * reader which takes the values one at a time knows where the next one
+   * starts.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string, origin?: object }} [options] The read
+   *   options; see `CharStream.optionsFrom()`.
+   * @returns {{ value: ?BaseFabricValue, length: number }} The value (`null`
+   *   if there is none), and the length of the text consumed, in UTF-16 code
+   *   units: the whitespace and comments before the value, and the value.
+   */
+  static parseNext(source, path = null, options = {}) {
+    const parser = new this(source, path, options);
+    const value  = parser.parseNext();
+
+    return { value, length: parser.consumedLength };
+  }
 
   /**
    * Parses text which must contain exactly one value (with the grammar's

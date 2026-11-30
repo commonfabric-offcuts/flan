@@ -13,8 +13,12 @@
   },
 
   "dependencies": {
+    "@this/codec-fval1": "*",
+    "@this/codec-fvj1": "*",
+    "@this/codec-json": "*",
     "@this/data-model": "*",
     "@this/error": "*",
-    "@this/std-print": "*"
+    "@this/std-print": "*",
+    "@this/util": "*"
   }
 }

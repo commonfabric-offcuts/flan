@@ -51,6 +51,14 @@ export class Fvj1Parser {
   //
 
   /**
+   * @returns {number} How much of the text has been consumed, in UTF-16 code
+   * units from its start.
+   */
+  get consumedLength() {
+    return this.#stream.position;
+  }
+
+  /**
    * Parses the whole text as a series of zero or more encoded values,
    * yielding each as it is parsed. The iterator throws a syntax error at the
    * point where it finds one, after yielding all earlier values.
@@ -100,6 +108,24 @@ export class Fvj1Parser {
   }
 
   /**
+   * Parses the next value of a series, for a reader which takes the values
+   * one at a time and may go on to read the text after one some other way:
+   * consumes the JSON whitespace before the value, and the value, and nothing
+   * after it (though it may have looked past it, as far as the syntax needs
+   * to see where the value ends). {@link #consumedLength} then says how much
+   * text that was.
+   *
+   * @returns {?BaseFabricValue} The value, or `null` if the text has none
+   *   left (with only whitespace before its end, if anything).
+   */
+  parseNext() {
+    this.#stream.beginValue();
+    this.#skipWhitespace();
+
+    return this.#stream.atEnd ? null : this.#parseValue();
+  }
+
+  /**
    * Parses one encoded value, with the stream at its `fvj1:` prefix.
    *
    * @returns {BaseFabricValue} The value.
@@ -140,6 +166,29 @@ export class Fvj1Parser {
 
   /** @type {RegExp} Run regex for JSON whitespace. */
   static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;
+
+  /**
+   * Parses the next value of a series in text, as the instance method
+   * `parseNext()` does, and says how much of the text it consumed, so that a
+   * reader which takes the values one at a time knows where the next one
+   * starts.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string, origin?: object }} [options] The read
+   *   options; see `CharStream.optionsFrom()`.
+   * @returns {{ value: ?BaseFabricValue, length: number }} The value (`null`
+   *   if there is none), and the length of the text consumed, in UTF-16 code
+   *   units: the whitespace before the value, and the value.
+   */
+  static parseNext(source, path = null, options = {}) {
+    const parser = new Fvj1Parser(source, path, options);
+    const value  = parser.parseNext();
+
+    return { value, length: parser.consumedLength };
+  }
 
   /**
    * Parses text which must contain exactly one encoded value (with JSON

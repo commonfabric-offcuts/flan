@@ -13,7 +13,8 @@ reads with; likewise the private `BaseJsonTokenizer` holds JSON's token grammar,
 comments. `JsonNode` and `JsonEntry` are the read text's structure, which
 `@this/codec-fvj1` decodes on its own terms (FVJ1 is JSON with reserved forms),
 and `JsonText` is the string escaping and float text both writers share. The
-parsers' entry points take the read options, of which `errors` is `located` (the
+parsers' entry points (`parseOne()`, `parseStream()`, and `parseNext()`, the
+next value of a series and how much text it took) take the read options, of which `errors` is `located` (the
 default) or `minimal` (see `@this/lexer`); a node's location is worked out from
 its first token only when an error needs it.
 

@@ -1,0 +1,93 @@
+/**
+ * A running count of lines and columns over bytes, for an input stream's
+ * locations: the count a syntax error's location makes of text (see the
+ * manual's errors page), made of the bytes that carry it as UTF-8, so that it
+ * also counts bytes which are not text. A line break is the byte of a newline
+ * (`0x0a`) or of a carriage return (`0x0d`), or the pair of them (counted
+ * once, even when two reads split it); a column is any byte but a UTF-8
+ * continuation byte (`0x80` through `0xbf`), so a character counts once in
+ * well-formed UTF-8. An instance is mutable, and is fed the bytes in order, in
+ * pieces of any size.
+ */
+export class ByteTally {
+  /** @type {number} The 1-based line just past the bytes so far. */
+  #line = 1;
+
+  /** @type {number} The 1-based column just past the bytes so far. */
+  #column = 1;
+
+  /** @type {boolean} Whether the last byte was a carriage return. */
+  #afterCR = false;
+
+  // @defaultConstructor
+
+  /**
+   * @returns {{ line: number, column: number, afterCR: boolean }} The point
+   * just past the bytes so far, as a parser's `origin` read option takes it:
+   * the line and column, and whether the last byte was a carriage return.
+   */
+  get origin() {
+    return { line: this.#line, column: this.#column, afterCR: this.#afterCR };
+  }
+
+  /**
+   * Counts some bytes.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @param {number} start Index of the first byte to count.
+   * @param {number} end Index just past the last byte to count.
+   */
+  add(bytes, start, end) {
+    let line    = this.#line;
+    let column  = this.#column;
+    let afterCR = this.#afterCR;
+
+    for (let i = start; i < end; i++) {
+      const byte = bytes[i];
+
+      if (byte === 0x0a) {
+        // The newline of a pair belongs to the break counted at its carriage
+        // return.
+        if (!afterCR) {
+          line++;
+          column = 1;
+        }
+
+        afterCR = false;
+      } else if (byte === 0x0d) {
+        line++;
+        column  = 1;
+        afterCR = true;
+      } else {
+        if ((byte & 0xc0) !== 0x80) {
+          column++;
+        }
+
+        afterCR = false;
+      }
+    }
+
+    this.#line    = line;
+    this.#column  = column;
+    this.#afterCR = afterCR;
+  }
+
+  /**
+   * Makes a copy, to count on from here without disturbing this one.
+   *
+   * @returns {ByteTally} The copy.
+   */
+  copy() {
+    const result = new ByteTally();
+
+    result.#line    = this.#line;
+    result.#column  = this.#column;
+    result.#afterCR = this.#afterCR;
+
+    return result;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

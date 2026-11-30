@@ -48,4 +48,12 @@ describe('JsoncParser', () => {
     expect([...JsoncParser.parseStream('// only')]).toStrictEqual([]);
     expect([...JsoncParser.parseStream('/* only */')]).toStrictEqual([]);
   });
+
+  test('`parseNext()` consumes the comments before a value, and not those after it', () => {
+    const text = '// a\n{"a": 1} // d\n';
+    const { value, length } = JsoncParser.parseNext(text);
+
+    expect(compact(value)).toBe('{a:1.}');
+    expect(text.slice(length)).toBe(' // d\n');
+  });
 });

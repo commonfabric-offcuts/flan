@@ -14,18 +14,34 @@ beforeAll(async () => {
  * @param {{ [path: string]: string }} [opts.files] The files, by path.
  * @param {string} [opts.stdin] The text on stdin.
  * @param {boolean} [opts.isTTY] Whether stdout is a terminal.
+ * @param {?Error} [opts.stdinError] What a read of stdin throws, once stdin
+ *   has given its text; `null` (the default) to end there instead.
  * @returns {{ status: number, stdout: string, stderr: string }} What it did.
  */
-function run(args, { files = {}, stdin = '', isTTY = false } = {}) {
+function run(args, opts = {}) {
+  const {
+    files = {}, stdin = '', isTTY = false, stdinError = null
+  } = opts;
   let stdout = '';
   let stderr = '';
 
-  const inputOver = (text) => {
+  /**
+   * Makes an input over some text.
+   *
+   * @param {string} text The text.
+   * @param {?Error} [error] What a read throws once the text is given.
+   * @returns {{ read: Function, close: Function }} The input.
+   */
+  const inputOver = (text, error = null) => {
     let bytes = Utf8.encode(text);
 
     return {
       read: (buffer) => {
         const count = Math.min(buffer.length, bytes.length);
+
+        if ((count === 0) && (error !== null)) {
+          throw error;
+        }
 
         buffer.set(bytes.subarray(0, count));
         bytes = bytes.subarray(count);
@@ -51,7 +67,7 @@ function run(args, { files = {}, stdin = '', isTTY = false } = {}) {
     },
     openSource: (path) => {
       if (path === '-') {
-        return inputOver(stdin);
+        return inputOver(stdin, stdinError);
       } else if (Object.hasOwn(files, path)) {
         return inputOver(files[path]);
       }
@@ -82,6 +98,25 @@ describe('run()', () => {
       { stdin: 'hey' }).stdout).toBe('[\n  104,\n  2\n]\n');
     expect(run(['--eval', 'stdin.readByte() ?? @end']).stdout)
       .toBe('@end\n');
+  });
+
+  test('reads values from `stdin`, locating its syntax errors in stdin', () => {
+    expect(run(['--eval', '[stdin.readValue(), stdin.readByte()]'],
+      { stdin: '[1]\n' }).stdout).toBe('[\n  [\n    1\n  ],\n  10\n]\n');
+    expect(run(['--eval', '[stdin.readValue(), stdin.readValue()]'],
+      { stdin: '1\n ]' }))
+      .toEqual({ status: 1, stdout: '', stderr: 'stdin:2:2: Unmatched `]`.\n' });
+  });
+
+  test('reports a failed read of `stdin` as a runtime error, located at the read', () => {
+    const stdinError = new Error('EIO: i/o error, read');
+
+    expect(run(['--eval', '1; stdin.readAll()'], { stdin: 'x', stdinError }))
+      .toEqual({
+        status: 1,
+        stdout: '',
+        stderr: 'program:1:4-18: Cannot read from `stdin`: EIO: i/o error, read\n'
+      });
   });
 
   test('has `stdin` at its end for a program read from stdin', () => {

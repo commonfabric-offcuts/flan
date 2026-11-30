@@ -1,9 +1,11 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { FabricInputStream } from '@this/std-core';
+import { Utf8 } from '@this/util';
 
 /**
  * Makes a byte source over the given bytes, which gives at most `chunk`
@@ -200,5 +202,292 @@ describe('FabricInputStream', () => {
 
     stream._model_readAll();
     expect(bytesOf(first)).toStrictEqual([1, 2]);
+  });
+});
+
+/**
+ * Makes an input stream over the given text, as UTF-8.
+ *
+ * @param {string} text The text.
+ * @param {number} [chunk] The most bytes per read of its source.
+ * @returns {FabricInputStream} The stream.
+ */
+const streamOfText = (text, chunk = Infinity) =>
+  streamOver(Utf8.encode(text), chunk);
+
+/**
+ * Reads a value from a stream, as `readValue()`, with options written as
+ * FVAL1, and gives it as compact FVAL1.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
+ * @returns {?string} The value, as compact FVAL1, or `null` for none.
+ */
+const readValue = (stream, options = null) => {
+  const value = (options === null)
+    ? stream._model_readValue()
+    : stream._model_readValue(Fval1Parser.parseOne(options));
+
+  return (value === null)
+    ? null
+    : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+};
+
+/**
+ * Reads values from a stream until it has none, as `readValue()`.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
+ * @returns {Array<string>} The values, as compact FVAL1.
+ */
+const readValues = (stream, options = null) => {
+  const result = [];
+
+  for (let value = readValue(stream, options); value !== null;
+    value = readValue(stream, options)) {
+    result.push(value);
+  }
+
+  return result;
+};
+
+/**
+ * Gets the byte `readByte()` gives, as a number.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @returns {?number} The byte, or `null` for none.
+ */
+const readByte = (stream) => {
+  const got = stream._model_readByte();
+
+  return (got === null) ? null : Number(/** @type {FabricInt} */ (got).value);
+};
+
+describe('FabricInputStream.readValue()', () => {
+  test('reads FVAL1 by default, a value per call, then no value', () => {
+    const stream = streamOfText('  123\n[1, 2]{a: 1} // c\n"x" @y\n');
+
+    expect(readValues(stream)).toStrictEqual(
+      ['123', '[1,2]', '{a:1}', '"x"', '@y']);
+    expect(readValue(stream)).toBeNull();
+  });
+
+  test.each`
+    format       | text                            | values
+    ${'@fval1'}  | ${'fval1: 1 #0x[00]'}           | ${['1', '#0x[00]']}
+    ${'@fvj1'}   | ${'fvj1:[1, "x"]\nfvj1:2'}      | ${['[1.,"x"]', '2.']}
+    ${'@json'}   | ${'[1, "x"] {"a": null}'}       | ${['[1.,"x"]', '{a:null}']}
+    ${'@jsonc'}  | ${'// a\n1 /* b */ 2 // c\n'}   | ${['1.', '2.']}
+  `('reads the format $format', ({ format, text, values }) => {
+    expect(readValues(streamOfText(text), `{ format: ${format} }`))
+      .toStrictEqual(values);
+  });
+
+  test('reads a value whose bytes arrive one by one, and characters of any width', () => {
+    const stream = streamOfText('["é", "€", "😀"] "ü"', 1);
+
+    expect(readValues(stream)).toStrictEqual(['["é","€","😀"]', '"ü"']);
+  });
+
+  test('leaves the bytes after the value for the next read, whatever they are', () => {
+    const stream = streamOver([...Utf8.encode('"é"\n'), 0xff, 0x00]);
+
+    expect(readValue(stream)).toBe('"é"');
+    expect(readByte(stream)).toBe(0x0a);
+    expect(bytesOf(stream._model_readAll())).toStrictEqual([0xff, 0x00]);
+  });
+
+  test('starts where a byte read stopped, and a byte read where it stopped', () => {
+    const stream = streamOfText('[1]{a: 1}\n 2 3');
+
+    expect(readValue(stream)).toBe('[1]');
+    expect(readByte(stream)).toBe(0x7b);
+    expect(() => readValue(stream)).toThrow('in:1:5: Unknown format prefix `a:`.');
+  });
+
+  test('reads in the format each call asks for', () => {
+    const stream = streamOfText('1 2\nthree\n[4]');
+
+    expect(readValue(stream)).toBe('1');
+    expect(readValue(stream, '{ format: @json }')).toBe('2.');
+    expect(readValue(stream, '{ format: @string }')).toBe('""');
+    expect(readValue(stream, '{ format: @string }')).toBe('"three"');
+    expect(readValue(stream)).toBe('[4]');
+  });
+
+  test('reads many values from one block of the source, each in time for its size', () => {
+    const count  = 20_000;
+    const stream = streamOfText('1 '.repeat(count));
+
+    expect(readValues(stream)).toHaveLength(count);
+  });
+
+  test('locates a syntax error in the input as a whole, across earlier reads', () => {
+    const stream = streamOfText('1\n[2]\r\n x ]');
+
+    expect(readValue(stream)).toBe('1');
+    expect(readByte(stream)).toBe(0x0a);
+    expect(readValue(stream)).toBe('[2]');
+    expect(readByte(stream)).toBe(0x0d);
+    expect(() => readValue(stream)).toThrow('in:3:2: Unexpected word: `x`.');
+  });
+
+  test('counts a column per character, and a line break split between reads once', () => {
+    const stream = streamOfText('"é😀" ]');
+
+    expect(readValue(stream)).toBe('"é😀"');
+    expect(() => readValue(stream)).toThrow('in:1:6: Unmatched `]`.');
+
+    const pair = streamOfText('\r\n ]');
+
+    expect(readByte(pair)).toBe(0x0d);
+    expect(() => readValue(pair)).toThrow('in:2:2: Unmatched `]`.');
+  });
+
+  test('locates bytes which are not UTF-8 in the input as a whole, once the parser reaches them', () => {
+    const stream = streamOver([0x31, 0x0a, 0x32, 0x20, 0xff, 0x33]);
+
+    expect(readValue(stream)).toBe('1');
+    expect(readValue(stream)).toBe('2');
+    expect(() => readValue(stream))
+      .toThrow('in:2:3: Invalid UTF-8 byte sequence at byte 4.');
+
+    const cut = streamOver([0x22, 0x61, 0xc3]);
+
+    expect(() => readValue(cut))
+      .toThrow('in:1:3: Invalid UTF-8 byte sequence at byte 2.');
+  });
+
+  test('has no path in its errors when it has no name', () => {
+    const stream = new FabricInputStream(
+      new FabricIota(-5n), sourceOver(Utf8.encode(' ]')).source);
+
+    expect(() => readValue(stream)).toThrow(/^1:2: Unmatched `\]`\.$/);
+  });
+
+  test.each`
+    split                   | text           | values
+    ${null}                 | ${'a\nb\r\nc'} | ${['"a"', '"b"', '"c"']}
+    ${null}                 | ${'a\nb\n'}    | ${['"a"', '"b"', '""']}
+    ${null}                 | ${''}          | ${['""']}
+    ${'@newlineSeparated'}  | ${'\r\r\n'}    | ${['""', '""', '""']}
+    ${'@newlineTerminated'} | ${'x\ny\rz\r\n'} | ${['"x\\n"', '"y\\r"', '"z\\r\\n"']}
+    ${'@newlineTerminated'} | ${'a\nb'}      | ${['"a\\n"', '"b"']}
+    ${'@newlineTerminated'} | ${''}          | ${[]}
+    ${'@nullSeparated'}     | ${'a\0b\nc\0'} | ${['"a"', '"b\\nc"', '""']}
+    ${'@nullTerminated'}    | ${'a\0b'}      | ${['"a\\u{0}"', '"b"']}
+  `('reads `string` split as $split: $text', ({ split, text, values }) => {
+    const options = (split === null)
+      ? '{ format: @string }'
+      : `{ format: @string, split: ${split} }`;
+
+    expect(readValues(streamOfText(text, 1), options)).toStrictEqual(values);
+  });
+
+  test('a `-separated` string read gives the final empty string only after a separator it read', () => {
+    const options = '{ format: @string }';
+    const stream  = streamOfText('a\n');
+
+    expect(readValue(stream, options)).toBe('"a"');
+    expect(readByte(stream)).toBeNull();
+    expect(readValue(stream, options)).toBe('""');
+    expect(readValue(stream, options)).toBeNull();
+
+    const taken = streamOfText('a\nb');
+
+    expect(readValue(taken, options)).toBe('"a"');
+    expect(readByte(taken)).toBe(0x62);
+    expect(readValue(taken, options)).toBeNull();
+  });
+
+  test('locates `string` input which is not UTF-8 in the input as a whole', () => {
+    const stream = streamOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
+    const options = Fval1Parser.parseOne('{ format: @string }');
+
+    expect(stream._model_readValue(options)).toStrictEqual(new FabricString('a'));
+    expect(() => stream._model_readValue(options))
+      .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
+  });
+
+  test.each`
+    options                                    | message
+    ${'1'}                                     | ${'Argument 1 of `.readValue()` must be a value of type `record`; got `int`.'}
+    ${'{ format: "json" }'}                    | ${'Read option `format` must be a value of type `symbol`; got `string`.'}
+    ${'{ format: @xml }'}                      | ${'Unknown read format: `xml`.'}
+    ${'{ format: @string, split: @comma }'}    | ${'Unknown read split: `comma`.'}
+    ${'{ split: @nullSeparated }'}             | ${'Cannot use the read option `split` with the format `fval1`.'}
+    ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the read option `split` with the format `json`.'}
+    ${'{ formats: @json }'}                    | ${'Unknown read option: `formats`.'}
+  `('checks its options: $options', ({ options, message }) => {
+    const stream = streamOfText('1');
+
+    expect(() => readValue(stream, options)).toThrow(FabrivalRuntimeError);
+    expect(() => readValue(stream, options)).toThrow(message);
+    expect(readValue(stream)).toBe('1');
+  });
+
+  test('takes at most one argument', () => {
+    expect(BaseFabricValue.optionalArgumentsOf(
+      FabricInputStream.prototype._model_readValue)).toBe(1);
+  });
+});
+
+describe('FabricInputStream reading from a failing source', () => {
+  /**
+   * Makes a stream whose source gives some bytes, and then throws.
+   *
+   * @param {*} thrown What the source throws.
+   * @param {?string} [name] The stream's name.
+   * @returns {FabricInputStream} The stream.
+   */
+  const failingStream = (thrown, name = 'in') => {
+    let given = false;
+    const source = {
+      read: (buffer) => {
+        if (given) {
+          throw thrown;
+        }
+
+        given = true;
+        buffer[0] = 0x31;
+
+        return 1;
+      }
+    };
+
+    return new FabricInputStream(new FabricIota(-5n, name), source);
+  };
+
+  test('makes a host error a runtime error, for every read', () => {
+    const error = new Error('EIO: i/o error, read');
+
+    for (const read of [
+      (s) => s._model_readAll(),
+      (s) => readBytes(s, 2),
+      (s) => s._model_readValue(),
+      (s) => readValue(s, '{ format: @string }')
+    ]) {
+      const stream = failingStream(error);
+
+      expect(() => read(stream)).toThrow(FabrivalRuntimeError);
+    }
+
+    expect(() => failingStream(error)._model_readAll())
+      .toThrow('Cannot read from `in`: EIO: i/o error, read');
+    expect(() => failingStream('broken', null)._model_readAll())
+      .toThrow('Cannot read from an input stream: broken');
+  });
+
+  test('keeps what it read before the failure', () => {
+    const stream = failingStream(new Error('nope'));
+
+    expect(readByte(stream)).toBe(0x31);
+    expect(() => readByte(stream)).toThrow('Cannot read from `in`: nope');
+  });
+
+  test('passes a library error through as it is', () => {
+    const error = FabrivalRuntimeError.textTooLong(1);
+
+    expect(() => failingStream(error)._model_readAll()).toThrow(error);
   });
 });

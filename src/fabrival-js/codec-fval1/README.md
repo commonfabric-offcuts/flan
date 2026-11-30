@@ -5,7 +5,9 @@ FVAL1, the strict interchange syntax for values. `Fval1Parser` reads it: a
 series of values or exactly one, each optionally prefixed `fval1:`, over
 `@this/fval-syntax`'s `BaseValueParser`, throwing a syntax error for any
 instance or hash tag outside the tag syntax (`@this/util`'s `TagSyntax`), quoted
-tags included. Its entry points, `parseOne()` and `parseStream()`, take a source (a
+tags included. Its entry points, `parseOne()`, `parseStream()`, and
+`parseNext()` (the next value of a series, and how much text it and what was
+before it took, for a reader of one value at a time), take a source (a
 string or an iterator of chunks), a path for error locations, and the read
 options, of which `errors` is `located` (the default) or `minimal`: minimal
 errors have the message without the line and column, and keep the parser from

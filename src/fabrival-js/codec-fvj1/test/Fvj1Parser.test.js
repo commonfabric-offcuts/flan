@@ -220,6 +220,32 @@ describe('Fvj1Parser.parseStream()', () => {
   });
 });
 
+describe('Fvj1Parser.parseNext()', () => {
+  test('consumes the whitespace before a value, and the value, and nothing after it', () => {
+    const text = ' fvj1:[1, 2] fvj1:3';
+    const { value, length } = Fvj1Parser.parseNext(text);
+
+    expect(compact(value)).toBe('[1.,2.]');
+    expect(text.slice(length)).toBe(' fvj1:3');
+  });
+
+  test('gives `null` at the end, having consumed everything', () => {
+    expect(Fvj1Parser.parseNext('  ')).toStrictEqual({ value: null, length: 2 });
+  });
+
+  test('reads no further into a chunk source than the value needs', () => {
+    const source = lineSource(['fvj1:[1,\n', '2]\n', 'fvj1:3\n']);
+
+    expect(Fvj1Parser.parseNext(source.chunks).length).toBe(11);
+    expect(source.pulled()).toBe(2);
+  });
+
+  test('locates an error from the `origin` read option', () => {
+    expect(() => Fvj1Parser.parseNext(' ]', 'in', { origin: { line: 4, column: 2 } }))
+      .toThrow('in:4:3: ');
+  });
+});
+
 describe('Fvj1Parser\'s `errors` read option', () => {
   test('minimal: decoding errors have the bare message, with the value index', () => {
     const text = 'fvj1:1\nfvj1:{"/Bytes@1": 5}';

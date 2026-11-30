@@ -17,7 +17,11 @@ sink that whatever makes the stream supplies. `FabricInputStream` is the
 input stream object, of class `inputStream`, a place to read from (such as
 the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
 from the byte source that whatever makes the stream supplies, waiting for
-the bytes, with one position across them.
+the bytes, with one position across them, and its `readValue()` reads the
+next value from the same bytes, in a format (the codecs', or text split into
+strings), taking only the bytes of the text it consumed, with each parser's
+`parseNext()` saying how much that was, and the line and column it has
+counted over the bytes before as the parser's `origin` read option.
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
 arguments, and its environment variables.

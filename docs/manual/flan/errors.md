@@ -765,6 +765,22 @@ unbound variable:
   `` Cannot use a `border` palette entry without a print option `width` of a
   number of columns. `` A value which `printValue`'s format cannot write
   is that format's encoding error, below, located at the method call.
+* The messages of an [input stream](../runtime/streams.md#input-streams)'s
+  methods: for the options of `readValue`
+  ([the read options](../runtime/streams.md#the-read-options)),
+  `` Unknown read option: `<key>`. ``,
+  `` Read option `<key>` must be a value of type `<expected>`; got
+  `<actual>`. ``, `` Unknown read format: `<name>`. ``,
+  `` Unknown read split: `<name>`. ``, and
+  `` Cannot use the read option `<key>` with the format `<format>`. ``;
+  and for a read which the stream's source of bytes fails, as a host's
+  input does with an I/O error, `` Cannot read from `<stream>`: <problem> ``
+  (or `Cannot read from an input stream: <problem>` for a stream with no
+  name), where `<problem>` is what the source said, in the host's words,
+  such as `EIO: i/o error, read`. Each is located at the method call. Input
+  which `readValue` cannot read in its format is the format's syntax error,
+  located in the input as a whole and named by the stream's name, as
+  `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
 
 ### FVAL1 encoding errors
 

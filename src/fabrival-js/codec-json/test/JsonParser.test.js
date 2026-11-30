@@ -205,6 +205,33 @@ describe.each(PARSERS)('$name.parseStream()', ({ Parser }) => {
   });
 });
 
+describe.each(PARSERS)('$name.parseNext()', ({ Parser }) => {
+  test('consumes what is before a value, and the value, and nothing after it', () => {
+    const text = ' [1, 2]\n3';
+    const { value, length } = Parser.parseNext(text);
+
+    expect(compact(value)).toBe('[1.,2.]');
+    expect(text.slice(length)).toBe('\n3');
+    expect(Parser.parseNext('12 x').length).toBe(2);
+  });
+
+  test('gives `null` at the end, having consumed everything', () => {
+    expect(Parser.parseNext(' \n ')).toStrictEqual({ value: null, length: 3 });
+  });
+
+  test('reads no further into a chunk source than the value needs', () => {
+    const source = lineSource(['{"a":\n', '1}\n', '2\n']);
+
+    expect(Parser.parseNext(source.chunks).length).toBe(8);
+    expect(source.pulled()).toBe(2);
+  });
+
+  test('locates an error from the `origin` read option', () => {
+    expect(() => Parser.parseNext('\n ]', 'in', { origin: { line: 2, column: 4 } }))
+      .toThrow('in:3:2: ');
+  });
+});
+
 describe('JsonParser', () => {
   test.each`
     text               | message

@@ -18,7 +18,7 @@ import { LineTally } from '#p/LineTally';
  */
 export class LineColumnLocator {
   /** @type {LineTally} The count through {@link #countedPosition}. */
-  #tally = new LineTally();
+  #tally;
 
   /** @type {number} The position up to which {@link #tally} has counted. */
   #countedPosition = 0;
@@ -32,7 +32,18 @@ export class LineColumnLocator {
   /** @type {number} The position at which the current value starts. */
   #valueStart = 0;
 
-  // @defaultConstructor
+  /**
+   * Constructs an instance.
+   *
+   * @param {?{ line: number, column: number, afterCR: boolean }} [origin]
+   *   Where the text starts, for a text which continues a longer one (see
+   *   `CharStream.optionsFrom()`'s `origin`), or `null` for line 1, column 1.
+   */
+  constructor(origin = null) {
+    this.#tally = (origin === null)
+      ? new LineTally()
+      : LineTally.startingAt(origin);
+  }
 
   /**
    * Notes that a top-level value starts at a position: from then on, the stream

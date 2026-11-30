@@ -621,6 +621,62 @@ describe('parseStream()', () => {
   });
 });
 
+describe('parseNext()', () => {
+  /**
+   * Parses the next value of a text, and gives it compactly, with the rest.
+   *
+   * @param {string} text The text.
+   * @returns {Array<?string>} The value compactly (`null` for none), and the
+   *   text after what was consumed.
+   */
+  const next = (text) => {
+    const { value, length } = Fval1Parser.parseNext(text);
+    const written = (value === null)
+      ? null
+      : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+
+    return [written, text.slice(length)];
+  };
+
+  test('consumes what is before a value, and the value, and nothing after it', () => {
+    expect(next('  123\nX')).toStrictEqual(['123', '\nX']);
+    expect(next('[1, 2]  X')).toStrictEqual(['[1,2]', '  X']);
+    expect(next('{a: 1}{b: 2}')).toStrictEqual(['{a:1}', '{b: 2}']);
+    expect(next('/* c */ // d\n @sym  {')).toStrictEqual(['@sym', '  {']);
+    expect(next('#Abc@1 { a: 1 } Y')).toStrictEqual(['#Abc@1{a:1}', ' Y']);
+    expect(next('fval1: "s" 6')).toStrictEqual(['"s"', ' 6']);
+    expect(next('-infinity,')).toStrictEqual(['-infinity', ',']);
+  });
+
+  test('gives `null` at the end, having consumed everything', () => {
+    expect(next('')).toStrictEqual([null, '']);
+    expect(next(' \n// c\n')).toStrictEqual([null, '']);
+  });
+
+  test('throws for a prefix with no value after it', () => {
+    expect(() => Fval1Parser.parseNext('fval1: ')).toThrow('1:8: Expected a value; found none.');
+  });
+
+  test('reads no further into a chunk source than the value needs', () => {
+    const source = lineSource(['[1,\n', '2]\n', '3\n']);
+
+    expect(Fval1Parser.parseNext(source.chunks).length).toBe(6);
+    expect(source.pulled()).toBe(2);
+  });
+
+  test('locates an error from the `origin` read option', () => {
+    const origin = { line: 3, column: 5 };
+
+    expect(() => Fval1Parser.parseNext(' ]', 'stdin', { origin }))
+      .toThrow('stdin:3:6: Unmatched `]`.');
+    expect(() => Fval1Parser.parseNext('1\n ]', 'stdin', { origin }))
+      .not.toThrow();
+    expect(() => Fval1Parser.parseNext('\n ]', 'stdin',
+      { origin: { line: 3, column: 1, afterCR: true } }))
+      .toThrow('stdin:3:2: Unmatched `]`.');
+  });
+});
+
 describe('control characters in strings', () => {
   test.each`
     text                 | message

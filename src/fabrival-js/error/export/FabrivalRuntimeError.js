@@ -580,15 +580,34 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A print option which the chosen format does not take.
+   * A read of an input stream which its source failed, as a host's input
+   * does with an I/O error.
+   *
+   * @param {?string} objectName The stream's name, or `null` if it has none.
+   * @param {string} problem What the source said went wrong.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static inputReadFailed(objectName, problem) {
+    const stream = (objectName === null)
+      ? 'an input stream'
+      : `\`${objectName}\``;
+
+    return new FabrivalRuntimeError(`Cannot read from ${stream}: ${problem}`);
+  }
+
+  /**
+   * A print or read option which the chosen format does not take.
    *
    * @param {string} key The option's key.
    * @param {string} format The format's name.
+   * @param {string} [subject] What the options are of: `print` (the
+   *   default) or `read`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static printOptionNotForFormat(key, format) {
+  static printOptionNotForFormat(key, format, subject = 'print') {
     return new FabrivalRuntimeError(
-      `Cannot use the print option \`${key}\` with the format \`${format}\`.`);
+      `Cannot use the ${subject} option \`${key}\` with the format`
+      + ` \`${format}\`.`);
   }
 
   /**
@@ -705,6 +724,28 @@ export class FabrivalRuntimeError extends FabrivalError {
   static unknownPrintOption(key, subject = 'print') {
     return new FabrivalRuntimeError(
       `Unknown ${subject} option: \`${key}\`.`);
+  }
+
+  /**
+   * A read format, for an input stream's `readValue`, which is not one there
+   * is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownReadFormat(name) {
+    return new FabrivalRuntimeError(`Unknown read format: \`${name}\`.`);
+  }
+
+  /**
+   * A way for `string` input to split into strings, for an input stream's
+   * `readValue`, which is not one there is.
+   *
+   * @param {string} name The name given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownReadSplit(name) {
+    return new FabrivalRuntimeError(`Unknown read split: \`${name}\`.`);
   }
 
   /**
@@ -950,7 +991,8 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * Gets the start of a message about one option of an options record:
-   * `Print option` for a stream's print methods; for another subject,
+   * `Print option` for a stream's print methods, `Read option` for an input
+   * stream's `readValue`; for another subject,
    * `The <subject> option`, the subject being a name which is written as it
    * is.
    *
@@ -958,7 +1000,19 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @returns {string} The start of the message.
    */
   static #optionStart(subject) {
-    return (subject === 'print') ? 'Print option' : `The ${subject} option`;
+    switch (subject) {
+      case 'print': {
+        return 'Print option';
+      }
+
+      case 'read': {
+        return 'Read option';
+      }
+
+      default: {
+        return `The ${subject} option`;
+      }
+    }
   }
 
   static {

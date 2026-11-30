@@ -132,8 +132,8 @@ export class CharStream {
    * @param {?string} [path] The file path or other designation of the source
    *   (such as `stdin`), carried into syntax errors' locations; `null` if the
    *   source has no name.
-   * @param {{ errors?: string }} [options] The read options; see
-   *   {@link CharStream.optionsFrom}.
+   * @param {{ errors?: string, origin?: object }} [options] The read
+   *   options; see {@link CharStream.optionsFrom}.
    */
   constructor(source, path = null, options = {}) {
     if (typeof source === 'string') {
@@ -148,12 +148,12 @@ export class CharStream {
       throw FabrivalArgumentError.mustBeOneOf('path', ['string', 'null']);
     }
 
-    const { errors } = CharStream.optionsFrom(options);
+    const { errors, origin } = CharStream.optionsFrom(options);
 
     this.#path    = path;
     this.#locator = (errors === 'minimal')
       ? new MinimalLocator()
-      : new LineColumnLocator();
+      : new LineColumnLocator(origin);
   }
 
   //
@@ -779,16 +779,26 @@ export class CharStream {
   static MAX_LOOKAHEAD = 10;
 
   /**
-   * Validates read options, filling in the defaults. The one option is
-   * `errors`, which selects what a syntax error carries: `located` (the
-   * default) for the line and column where it was found, in its message and as
-   * properties, at the cost of keeping the current value's text; or `minimal`
-   * for the message alone (and, at a parser's document level, the index of the
-   * value being read), keeping nothing. Reading well-formed text is the same
-   * either way.
+   * Validates read options, filling in the defaults. The options are:
    *
-   * @param {{ errors?: string }} options The options.
-   * @returns {{ errors: string }} The options, defaults filled in, frozen.
+   * * `errors`, which selects what a syntax error carries: `located` (the
+   *   default) for the line and column where it was found, in its message and
+   *   as properties, at the cost of keeping the current value's text; or
+   *   `minimal` for the message alone (and, at a parser's document level, the
+   *   index of the value being read), keeping nothing. Reading well-formed
+   *   text is the same either way.
+   * * `origin`, for a text which continues a longer one, such as the rest of
+   *   an input of which a reader has already taken some: where the text
+   *   starts, so that located errors give lines and columns of the whole, as
+   *   `{ line, column, afterCR }`, the 1-based line and column of the text's
+   *   first character and whether the character before it was a carriage
+   *   return (so that a newline first in the text completes that line break).
+   *   `null` (the default) is the start of a text: line 1, column 1. Minimal
+   *   errors have no use for it.
+   *
+   * @param {{ errors?: string, origin?: ?object }} options The options.
+   * @returns {{ errors: string, origin: ?{ line: number, column: number,
+   *   afterCR: boolean } }} The options, defaults filled in, frozen.
    * @throws {FabrivalArgumentError} Thrown if an option is unknown or has a
    *   bad value.
    */
@@ -798,19 +808,44 @@ export class CharStream {
     }
 
     for (const key of Object.keys(options)) {
-      if (key !== 'errors') {
+      if ((key !== 'errors') && (key !== 'origin')) {
         throw FabrivalArgumentError.unknownOption('options', key);
       }
     }
 
-    const { errors = 'located' } = options;
+    const { errors = 'located', origin = null } = options;
 
     if (!CharStream.ERRORS_VALUES.includes(errors)) {
       throw FabrivalArgumentError.mustBeOptionValue(
         'errors', CharStream.ERRORS_VALUES, errors);
     }
 
-    return Object.freeze({ errors });
+    return Object.freeze({ errors, origin: CharStream.#originFrom(origin) });
+  }
+
+  /**
+   * Validates the `origin` read option (see {@link #optionsFrom}).
+   *
+   * @param {*} origin The option's value.
+   * @returns {?{ line: number, column: number, afterCR: boolean }} The
+   *   origin, frozen, or `null` for none.
+   * @throws {FabrivalArgumentError} Thrown if it is neither `null` nor an
+   *   origin.
+   */
+  static #originFrom(origin) {
+    if (origin === null) {
+      return null;
+    }
+
+    const { line, column, afterCR = false } = origin;
+    const isCount = (n) => Number.isSafeInteger(n) && (n >= 1);
+
+    if (!(isCount(line) && isCount(column) && (typeof afterCR === 'boolean'))) {
+      throw FabrivalArgumentError.mustBe(
+        'origin', '{ line: number, column: number, afterCR?: boolean }');
+    }
+
+    return Object.freeze({ line, column, afterCR });
   }
 
   /**
