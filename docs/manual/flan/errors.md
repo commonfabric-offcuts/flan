@@ -775,10 +775,12 @@ unbound variable:
   `` Cannot use the read option `<key>` with the format `<format>`. ``, and
   `` Cannot use the read option `split` with `toEnd: true`. ``;
   and for a read which the stream's source of bytes fails, as a host's
-  input does with an I/O error, `` Cannot read from `<stream>`: <problem> ``
-  (or `Cannot read from an input stream: <problem>` for a stream with no
-  name), where `<problem>` is what the source said, in the host's words,
-  such as `EIO: i/o error, read`. Each is located at the method call. Input
+  input does with an I/O error, `` Cannot read from `<stream>`: <problem>. ``
+  (or `Cannot read from an input stream: <problem>.` for a stream with no
+  name), where `<problem>` is what the source said: for a host's input, the
+  error's code alone, such as `EIO` (the POSIX name of the error), so that
+  the message is the same wherever the tool runs. Each is located at the
+  method call. Input
   which `readValue` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
@@ -896,7 +898,12 @@ mentions a variable that nothing binds as
 `program:<line>:<column>-<endColumn>: <message>`, the variable's extent; in
 both, with the file's path in place of `program` when the program is loaded
 from a file (`--load-from`), and with no pointer to `--help`, which is for
-errors in the options. A message with a position to cite has no `fvi:` before
-it; `fvi:` begins only those with nothing to locate, such as a usage error in
-the options or a file that cannot be opened. See the
+errors in the options. An input whose read fails partway, as with an I/O
+error, is reported at the input, as `<source>: Cannot read: <code>.`, where
+`<code>` is the host's error code alone, such as `EIO`; a file an option
+names (`--load-from`, `--tty=@<path>`) is reported the same way, as that
+option's usage error (`fvi: --load-from: <path>: Cannot read: <code>.`). A
+message with a position to cite has no `fvi:` before it; `fvi:` begins only
+those with nothing to locate, such as a usage error in the options or a file
+that cannot be opened. See the
 [`fvi` manual](../fvi/README.md).

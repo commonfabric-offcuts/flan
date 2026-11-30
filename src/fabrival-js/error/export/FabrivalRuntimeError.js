@@ -584,7 +584,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    * does with an I/O error.
    *
    * @param {?string} objectName The stream's name, or `null` if it has none.
-   * @param {string} problem What the source said went wrong.
+   * @param {string} problem What the source said went wrong: for a host's
+   *   input, its error code, such as `EIO`.
    * @returns {FabrivalRuntimeError} The error.
    */
   static inputReadFailed(objectName, problem) {
@@ -592,7 +593,20 @@ export class FabrivalRuntimeError extends FabrivalError {
       ? 'an input stream'
       : `\`${objectName}\``;
 
-    return new FabrivalRuntimeError(`Cannot read from ${stream}: ${problem}`);
+    return new FabrivalRuntimeError(`Cannot read from ${stream}: ${problem}.`);
+  }
+
+  /**
+   * A read of an input of a command-line tool (its input values, a program
+   * file, an option file) which the input failed, as a host's input does
+   * with an I/O error. The tool names the input before the message.
+   *
+   * @param {string} problem What the input said went wrong: for a host's
+   *   input, its error code, such as `EIO`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotRead(problem) {
+    return new FabrivalRuntimeError(`Cannot read: ${problem}.`);
   }
 
   /**

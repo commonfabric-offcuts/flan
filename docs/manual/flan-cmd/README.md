@@ -110,7 +110,10 @@ program).
 A message with a position to cite begins with it, in the forms the
 [errors page](../flan/errors.md#location) gives, and has no `flan:` before it;
 only a message with nothing to locate (a usage error, or a file that cannot be
-opened) begins with `flan:`. Runtime errors are located at the extent of the
+opened) begins with `flan:`. A program whose read fails partway, as with an
+I/O error, is reported as `<path>: Cannot read: <code>.` (`stdin` for `-`),
+where `<code>` is the host's error code alone, such as `EIO`. Runtime errors
+are located at the extent of the
 part of the program where they arose:
 
 ```

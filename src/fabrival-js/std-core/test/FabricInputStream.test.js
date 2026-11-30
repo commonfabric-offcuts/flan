@@ -528,7 +528,7 @@ describe('FabricInputStream reading from a failing source', () => {
   };
 
   test('makes a host error a runtime error, for every read', () => {
-    const error = new Error('EIO: i/o error, read');
+    const error = new Error('EIO');
 
     for (const read of [
       (s) => s._model_readAll(),
@@ -542,9 +542,9 @@ describe('FabricInputStream reading from a failing source', () => {
     }
 
     expect(() => failingStream(error)._model_readAll())
-      .toThrow('Cannot read from `in`: EIO: i/o error, read');
+      .toThrow('Cannot read from `in`: EIO.');
     expect(() => failingStream('broken', null)._model_readAll())
-      .toThrow('Cannot read from an input stream: broken');
+      .toThrow('Cannot read from an input stream: broken.');
   });
 
   test('keeps what it read before the failure', () => {

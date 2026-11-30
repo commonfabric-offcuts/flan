@@ -905,6 +905,10 @@ Try `fvi --help`.
 ```
 
 A file that cannot be opened is reported as `fvi: <path>: Cannot open file.`
+An input whose read fails partway, as with an I/O error, is reported at the
+input, as `<source>: Cannot read: <code>.` (a value error), where `<code>`
+is the host's error code alone, such as `EIO`; a file an option names, as
+that option's usage error (`fvi: --load-from: <path>: Cannot read: <code>.`).
 
 Three of the usage errors above have a position to cite: an argument that
 does not parse, a variable `fvi` does not bind, and an expression that cannot

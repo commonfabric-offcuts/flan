@@ -409,7 +409,8 @@ error](../flan/errors.md#syntax-errors), whose location is in the input as a
 whole, counted across every read before it, and begins with the stream's
 name: `` stdin:2:5: Unmatched `]`. `` An option which is not as described is a
 [runtime error](../flan/errors.md#runtime-errors), as is a read which the
-source of the bytes fails, such as with an I/O error.
+source of the bytes fails, such as with an I/O error, reported by the host's
+error code alone: `` Cannot read from `stdin`: EIO. ``
 
 ```
 $ printf 'one\ntwo\n' | flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string, split: @newlineTerminated })]'

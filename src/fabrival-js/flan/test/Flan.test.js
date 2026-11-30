@@ -109,14 +109,19 @@ describe('run()', () => {
   });
 
   test('reports a failed read of `stdin` as a runtime error, located at the read', () => {
-    const stdinError = new Error('EIO: i/o error, read');
+    const stdinError = new Error('EIO');
 
     expect(run(['--eval', '1; stdin.readAll()'], { stdin: 'x', stdinError }))
       .toEqual({
         status: 1,
         stdout: '',
-        stderr: 'program:1:4-18: Cannot read from `stdin`: EIO: i/o error, read\n'
+        stderr: 'program:1:4-18: Cannot read from `stdin`: EIO.\n'
       });
+  });
+
+  test('reports a failed read of the program at the program, by its code', () => {
+    expect(run(['-'], { stdin: '1', stdinError: new Error('EIO') }))
+      .toEqual({ status: 1, stdout: '', stderr: 'stdin: Cannot read: EIO.\n' });
   });
 
   test('has `stdin` at its end for a program read from stdin', () => {

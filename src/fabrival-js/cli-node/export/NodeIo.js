@@ -9,7 +9,9 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * @typedef {object} OpenInput An input a tool reads, as its `openSource`
  *   gives one.
  * @property {(buffer: Uint8Array) => number} read Reads some bytes into the
- *   buffer, giving how many; `0` at the end.
+ *   buffer, giving how many; `0` at the end. A read which fails throws an
+ *   `Error` whose message is the host's error code (such as `EIO`), so the
+ *   tools report it in the same words wherever they run.
  * @property {() => void} close Closes the input.
  */
 
@@ -71,6 +73,10 @@ export class NodeIo {
     this.openOutput   = this.openOutput.bind(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {{ argv: Array<string>, env: object, isTTY: boolean,
    *   columns: ?number, stderrIsTTY: boolean, stderrColumns: ?number }} What
@@ -127,9 +133,15 @@ export class NodeIo {
     const asStdin = (fd === 0) || this.#isStdinTerminal(fd);
 
     return {
-      read: (buffer) => asStdin
-        ? this.#readStdin(fd, buffer)
-        : this.#readSome(fd, buffer),
+      read: (buffer) => {
+        try {
+          return asStdin
+            ? this.#readStdin(fd, buffer)
+            : this.#readSome(fd, buffer);
+        } catch (e) {
+          throw NodeIo.#readFailureOf(e);
+        }
+      },
       close: () => {
         if (fd !== 0) {
           fs.closeSync(fd);
@@ -301,6 +313,26 @@ export class NodeIo {
     return SyncIoUtil.readSome(
       () => fs.readSync(fd, buffer, 0, buffer.length, null),
       (msec) => this.#pause(msec));
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Gets the error a failed read is reported as: for a host error with a
+   * code (Node's system errors have one, a POSIX name such as `EIO`, or
+   * `UNKNOWN`), an `Error` whose message is that code alone, rather than
+   * Node's wording; anything else, which is not a failure of the input
+   * itself, as it is.
+   *
+   * @param {*} error What the read threw.
+   * @returns {*} What to throw instead.
+   */
+  static #readFailureOf(error) {
+    const code = error?.code;
+
+    return (typeof code === 'string') ? new Error(code) : error;
   }
 
   static {

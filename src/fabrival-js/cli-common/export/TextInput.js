@@ -1,4 +1,5 @@
-import { FabrivalRuntimeError, StringUtil, Utf8Decoder } from '@this/fabrival';
+import { FabrivalError, FabrivalRuntimeError, StringUtil, Utf8Decoder }
+  from '@this/fabrival';
 
 /**
  * Text read by a command-line tool: an open input decoded as UTF-8 into
@@ -51,8 +52,10 @@ export class TextInput {
    * each chunk as soon as it has been read; reads the next chunk only when
    * the caller asks for more text, so a parser consuming the chunks reads
    * the input only as far as it needs, until the input ends; then closes it.
-   * For an invalid byte sequence, throws the decoder's syntax error, for the
-   * caller to report like any other.
+   * For an invalid byte sequence, throws the decoder's syntax error, and for
+   * a read which the input fails, a runtime error saying what the input said
+   * (its message, a host error code such as `EIO` for the tools' inputs),
+   * for the caller to report like any other.
    *
    * @param {{ read: Function, close: Function }} input The open input.
    * @param {string} name How the input is named in error messages.
@@ -64,7 +67,7 @@ export class TextInput {
 
     try {
       for (;;) {
-        const count = input.read(buffer);
+        const count = TextInput.#readSome(input, buffer);
 
         if (count === 0) {
           break;
@@ -111,6 +114,27 @@ export class TextInput {
     }
 
     return TextInput.joined(chunks, length);
+  }
+
+  /**
+   * Reads some bytes of an open input, making a failed read a runtime error.
+   *
+   * @param {{ read: Function }} input The open input.
+   * @param {Uint8Array} buffer Where to read to.
+   * @returns {number} How many bytes were read; `0` at the end.
+   * @throws {FabrivalRuntimeError} Thrown if the read fails.
+   */
+  static #readSome(input, buffer) {
+    try {
+      return input.read(buffer);
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        throw e;
+      }
+
+      throw FabrivalRuntimeError.cannotRead(
+        (e instanceof Error) ? e.message : String(e));
+    }
   }
 
   static {

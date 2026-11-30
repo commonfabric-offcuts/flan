@@ -14,14 +14,22 @@ import { ReadFormat } from '#p/ReadFormat';
  * Makes an input over bytes, as `Fvi.run()` opens one.
  *
  * @param {Uint8Array} bytes The bytes.
+ * @param {?Error} [error] What a read throws once the bytes are given, as a
+ *   host's input does for an I/O error; `null` (the default) to end there
+ *   instead.
  * @returns {{ read: Function, close: Function }} The input.
  */
-function inputOver(bytes) {
+function inputOver(bytes, error = null) {
   let at = 0;
 
   return {
     read: (buffer) => {
       const count = Math.min(buffer.length, bytes.length - at);
+
+      if ((count === 0) && (error !== null)) {
+        throw error;
+      }
+
       buffer.set(bytes.subarray(at, at + count));
       at += count;
       return count;
@@ -36,7 +44,8 @@ function inputOver(bytes) {
  * any other (stdin included) is an error, as a missing file is.
  *
  * @param {Array<string>} args The arguments.
- * @param {object} [files] The openable files, name to text (or bytes).
+ * @param {object} [files] The openable files, name to text (or bytes, or
+ *   `{ text, error }` for an input whose read throws `error` after `text`).
  * @param {object} [env] The environment variables.
  * @param {{ isTTY: boolean, columns?: ?number, stderrIsTTY?: boolean,
  *   stderrColumns?: ?number,
@@ -64,6 +73,11 @@ function run(args, files = {}, env = {},
         throw new Error('Cannot open file.');
       }
       const content = files[path];
+
+      if (Object.hasOwn(content, 'error')) {
+        return inputOver(new TextEncoder().encode(content.text), content.error);
+      }
+
       return inputOver(
         (typeof content === 'string') ? new TextEncoder().encode(content) : content);
     }
@@ -1426,6 +1440,35 @@ describe('globals', () => {
   test('requires `io.argv`', () => {
     expect(() => Fvi.run(['--no-read', '1'], { version: 'test', write: () => null }))
       .toThrow('io.argv');
+  });
+});
+
+describe('an input whose read fails', () => {
+  const eio = new Error('EIO');
+
+  test('reports a failed read of the input at its source, by its code', () => {
+    expect(run(['--write-format=compact', 'it'], { '-': { text: '1 2', error: eio } }))
+      .toStrictEqual({ status: 1, stdout: '1\n', stderr: 'stdin: Cannot read: EIO.\n' });
+    expect(run(['--read-from=in.fval', 'it'], { 'in.fval': { text: '', error: eio } }))
+      .toStrictEqual(
+        { status: 1, stdout: '', stderr: 'in.fval: Cannot read: EIO.\n' });
+    expect(run(['--read-format=string:whole-file', '--read-from=in.txt', 'it'],
+      { 'in.txt': { text: 'abc', error: eio } }))
+      .toStrictEqual(
+        { status: 1, stdout: '', stderr: 'in.txt: Cannot read: EIO.\n' });
+  });
+
+  test('reports a failed read of an option file as a usage error of the option', () => {
+    const usage = (message) => ({
+      status: 2, stdout: '', stderr: `fvi: ${message}\nTry \`fvi --help\`.\n`
+    });
+
+    expect(run(['--no-read', '--load-from=prog.flan'],
+      { 'prog.flan': { text: '1', error: eio } }))
+      .toStrictEqual(usage('--load-from: prog.flan: Cannot read: EIO.'));
+    expect(run(['--no-read', '--tty=@tty.fval', '1'],
+      { 'tty.fval': { text: '{', error: eio } }))
+      .toStrictEqual(usage('--tty: tty.fval: Cannot read: EIO.'));
   });
 });
 

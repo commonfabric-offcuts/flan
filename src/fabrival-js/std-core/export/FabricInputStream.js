@@ -22,7 +22,8 @@ import { ReadOptions } from '#p/ReadOptions';
  * and gives how many, `0` meaning the input has ended. (A host's open
  * input, such as a tool's `openSource()` gives, is one.) A `read()` which
  * throws, as a host's does for an I/O error, fails the stream's read with a
- * runtime error.
+ * runtime error which gives the message of what it threw: for a tool's
+ * input, the host's error code, such as `EIO`.
  */
 
 /**
