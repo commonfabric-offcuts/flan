@@ -4,6 +4,7 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#p/ApplyExec').ApplyExec} ApplyExec */
 /** @typedef {import('#p/BlockExec').BlockExec} BlockExec */
 /** @typedef {import('#p/CallExec').CallExec} CallExec */
+/** @typedef {import('#p/IfExec').IfExec} IfExec */
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
 /** @typedef {import('#p/VarRefExec').VarRefExec} VarRefExec */
 /**
@@ -18,7 +19,7 @@ import { FabrivalRuntimeError } from '@this/error';
 
 /**
  * @typedef {LiteralExec|VarRefExec|CallExec|ApplyExec|VoidWranglerExec
- *   |BlockExec} ExpressionExec
+ *   |BlockExec|IfExec} ExpressionExec
  * An expression node, translated: each has `evaluateElseNull(env)`, which
  * gives its value or `null` if it produces none, and `span`, the span an
  * error about it carries.

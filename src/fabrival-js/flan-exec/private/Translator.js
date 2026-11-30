@@ -4,6 +4,7 @@ import { FabricIntrinsics } from '@this/std-core';
 import { ApplyExec } from '#p/ApplyExec';
 import { BlockExec } from '#p/BlockExec';
 import { CallExec } from '#p/CallExec';
+import { IfExec } from '#p/IfExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { StatementSequenceExec } from '#p/StatementSequenceExec';
 import { VarDefExec } from '#p/VarDefExec';
@@ -13,6 +14,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
+/** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
@@ -23,7 +25,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If}
  *   FlanExpression
  * An expression node.
  */
@@ -86,6 +88,16 @@ export class Translator {
           Translator.translateExpression(node.target, inner),
           node.name,
           node.args.map((arg) => Translator.translateExpression(arg, inner)),
+          span);
+      }
+
+      case 'if': {
+        return new IfExec(
+          Translator.translateExpression(node.test, inner),
+          Translator.translateExpression(node.then, inner),
+          (node.else === null)
+            ? null
+            : Translator.translateExpression(node.else, inner),
           span);
       }
 

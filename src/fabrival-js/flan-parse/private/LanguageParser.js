@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, Intrinsics, Literal, VarDef, VarRef,
+  Apply, Block, Call, FlanAst, If, Intrinsics, Literal, VarDef, VarRef,
   VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
@@ -14,7 +14,7 @@ import { SpreadItem } from '#p/SpreadItem';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If}
  *   FlanExpression
  * An expression node.
  */
@@ -59,6 +59,15 @@ export class LanguageParser extends LanguageValueParser {
    * parentheses of its own, as an operand.
    */
   #prefixForms = new WeakMap();
+
+  /**
+   * @type {WeakMap<If, object>} Each `if` parsed where it stands bare (not
+   * in parentheses), with the location of its word `if`. An `if` ends the
+   * expression it begins and is no operand: nothing may follow it in the
+   * expression, and no operator may take it as an operand, but in
+   * parentheses (see {@link #parseOperand}).
+   */
+  #bareIfs = new WeakMap();
 
   // @defaultConstructor
 
@@ -274,6 +283,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = this.expressionOf(this.parseExpression(false, ')'));
 
     this.#prefixForms.delete(/** @type {*} */ (node));
+    this.#bareIfs.delete(/** @type {*} */ (node));
 
     return node;
   }
@@ -478,6 +488,11 @@ export class LanguageParser extends LanguageValueParser {
       const token = this._prot_next();
       let   name;
       let   args;
+
+      if ((token.kind !== 'end')
+          && this.#bareIfs.has(/** @type {*} */ (node))) {
+        throw FabrivalSyntaxError.ifNotOperand(token.location);
+      }
       /** @type {Array<?TextSpan>} */
       let   argSpans  = [];
       let   argsStart = null;
@@ -589,6 +604,7 @@ export class LanguageParser extends LanguageValueParser {
       this.#skipToOperand(inList);
 
       operand = this.#parseOperand(inList, closer, commaEnds, null, null);
+      this.#checkNotBareIf(operand.node);
 
       operands.push(this.expressionOf(operand));
       end = operand.end;
@@ -635,6 +651,8 @@ export class LanguageParser extends LanguageValueParser {
 
     const second = this.#parseOperand(inList, closer, commaEnds, null, null);
 
+    this.#checkNotBareIf(second.node);
+
     if (second.operator !== null) {
       const { location } = this._prot_next();
 
@@ -672,6 +690,73 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
     this._prot_tokenizer.atEnd();
+  }
+
+  /**
+   * Throws if a node is an `if` which stands bare, as the operand of an
+   * operator: an `if` is an operand only in parentheses.
+   *
+   * @param {FlanExpression} node The operand's node.
+   */
+  #checkNotBareIf(node) {
+    const location = this.#bareIfs.get(/** @type {*} */ (node));
+
+    if (location !== undefined) {
+      throw FabrivalSyntaxError.ifNotOperand(location);
+    }
+  }
+
+  /**
+   * Parses the rest of an `if`, after the word `if`, per the manual's Flan
+   * page: the test in parentheses, then a block, then, if the word `else`
+   * follows on the same line, either another block or another `if`. After
+   * `if (...)` and after `else`, a `{` begins a block, never a record. The
+   * `if` is marked as standing bare, which parentheses around it undo (see
+   * {@link #bareIfs}).
+   *
+   * @param {Token} keyword The word `if`, just read.
+   * @param {boolean} inList Whether the `if` is in a list, where a line
+   *   break ends it: so an `else` must follow its `}` on the same line.
+   * @returns {If} The `if`.
+   */
+  #parseIfRest(keyword, inList) {
+    this._prot_expectPunctuation('(');
+
+    const test = this._impl_parseExpression();
+
+    this._prot_expectPunctuation(')');
+
+    const thenBranch =
+      this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
+    let elseBranch = null;
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+
+    if ((next.kind === 'word') && (next.text === If.ELSE_KEYWORD)) {
+      this._prot_next();
+
+      const token = this._prot_next();
+
+      if ((token.kind === 'word') && (token.text === If.KEYWORD)) {
+        elseBranch = this.#parseIfRest(token, inList);
+        this.#bareIfs.delete(elseBranch);
+      } else if (token.isPunctuation('{')) {
+        elseBranch = this._impl_parseBlockRest(token);
+      } else {
+        throw this._prot_mismatch(token, '`{` or `if`');
+      }
+    }
+
+    const node = If.of(test, thenBranch, elseBranch,
+      this.#spanOf(keyword.position));
+
+    this.#bareIfs.set(node, keyword.location);
+
+    return node;
   }
 
   /**
@@ -724,6 +809,9 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parsePrefixRest(operator, inList, closer, commaEnds) {
     const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
+
+    this.#checkNotBareIf(operand.node);
+
     const methodName =
       /** @type {string} */
       (LanguageParser.#PREFIX_OPERATORS.get(operator.text));
@@ -790,6 +878,10 @@ export class LanguageParser extends LanguageValueParser {
             prefix, token.location);
         } else if (token.text === VarDef.KEYWORD) {
           throw FabrivalSyntaxError.constNotStatement(token.location);
+        } else if (token.text === If.KEYWORD) {
+          return this.#parseIfRest(token, inList);
+        } else if (token.text === If.ELSE_KEYWORD) {
+          throw FabrivalSyntaxError.elseWithoutIf(token.location);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces no value: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -1131,6 +1223,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #isReservedWord(word) {
     return (word === VarDef.KEYWORD)
+      || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

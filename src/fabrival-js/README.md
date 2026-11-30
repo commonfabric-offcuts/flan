@@ -124,7 +124,8 @@ order, each depending only on those before it:
   does nothing, each node a value (an instance tagged
   `core.flan.ast.<ClassName>@1`). `StatementSequence` (a parsed statement
   list, of expressions and `const` declarations, each a `VarDef`), `Block`,
-  `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, and `Intrinsics`,
+  `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`, and
+  `Intrinsics`,
   each with a `kind` and a static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and

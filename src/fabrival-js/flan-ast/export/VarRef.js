@@ -4,6 +4,7 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { AstPayload } from '#p/AstPayload';
+import { If } from '#x/If';
 import { VarDef } from '#x/VarDef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -108,6 +109,7 @@ export class VarRef extends FabricInstance {
 
     const isBare = IdentifierUtil.isIdentifier(name)
       && (name !== VarDef.KEYWORD)
+      && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     return isBare

@@ -122,11 +122,12 @@ export class Block extends FabricInstance {
   static TAG = AstPayload.tag('Block');
 
   /** @type {string} What the result must be, for argument errors. */
-  static #RESULT = 'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block';
+  static #RESULT =
+    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If';
 
   /** @type {string} What the statements must be, for argument errors. */
   static #STATEMENTS = 'Array<Literal|VarRef|Call|Apply|VoidWrangler'
-    + '|Intrinsics|Block|VarDef>';
+    + '|Intrinsics|Block|If|VarDef>';
 
   /**
    * Makes an instance.

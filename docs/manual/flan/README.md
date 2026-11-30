@@ -137,6 +137,11 @@ chapter specifies them. The additions:
   describes: `{ const n = it.length; => [n, n] }`. A `{` begins a block
   unless what follows it makes a record. In FVAL1, `{` always begins a
   record, and `=>` is not a token.
+* **`if`.** `if (<test>) <block> else <block>` is an expression which
+  evaluates the test, a `boolean`, and then one of the blocks, producing what
+  it produces, as the [`if`](#if) section describes:
+  `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
+  `else` are reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -978,6 +983,61 @@ $ fvi --no-read '1; => 2'
 program:1:4: Cannot use a `=>` statement outside a block.
 ```
 
+### `if`
+
+An **`if`** is an expression which chooses between two others by a test:
+
+```
+if (<test>) <block>
+if (<test>) <block> else <block>
+if (<test>) <block> else if (<test>) <block> ...
+```
+
+It evaluates the test, an expression in parentheses, which must produce a
+`boolean`: if it produces no value, or a value of another type, that is a
+runtime error, located at the test. If the test is `true`, the `if`
+evaluates the first block and produces what it produces; if `false`, the
+`else` block, and produces what that produces, or, with no `else`, no
+value. Only the block the test chooses is evaluated. A block produces a
+value only through its `=>` statement (see [blocks](#blocks)), so an `if`
+which yields a value is written with one in each block:
+`if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
+instead of a block, to choose among more than two.
+
+After `if (<test>)`, and after `else`, a `{` always begins a block, never a
+record: `if (c) {}` is an empty block, and `if (c) { a: 1 }` is a syntax
+error inside the block. A block is required in both places; there is no
+form with a bare expression.
+
+**One line.** Where a line break ends a statement (in a statement list or
+a block, outside every delimiter), it ends an `if` too, so the `{` of each
+block and the word `else` must be on the same line as what comes before
+them: `} else {`, not `else` at the start of a line, which is a syntax
+error. Inside parentheses, brackets, or a call's arguments, line breaks are
+whitespace, and the parts of an `if` may be on separate lines.
+
+**Not an operand.** An `if` ends the expression it begins: nothing may
+follow it in the expression, and no operator may take it as an operand,
+unless it is in parentheses. `if (c) { => 1 }.type` and
+`1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is not.
+An `if` may stand wherever an expression may otherwise: as a statement, a
+`const` value, a block's result, an argument, an array element, or a record
+value.
+
+```
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
+if (n > 2) { => @long } else { => @short }
+if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
+if (false) { => 1 }
+[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).type]'
+@long
+@three
+[1,@int]
+
+$ fvi --no-read 'if (1) { => 2 }'
+program:1:5: If test must be a value of type `boolean`; got `int`.
+```
+
 ### Examples
 
 From `fvi`, which binds the variable `it` to each value read:
@@ -1272,7 +1332,8 @@ parentheses.
 statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
-expression     ::= operand | operand "??" expression | comparison
+expression     ::= operand | operand "??" expression | comparison | ifExpr
+ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
@@ -1343,9 +1404,14 @@ In a `statementList` and in a `block`, a line break outside every unclosed
 delimiter and every comment ends the statement it follows and stands for a
 `;` (see [statement lists](#statement-lists)); every other line break is
 whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
-begins a `block` or a `record` is as the [blocks](#blocks) section states.
-A `variable` which is an `identifier` is not the word `const`, nor a word the
-value syntax reserves, in an expression and as a `declaration`'s name alike.
+begins a `block` or a `record` is as the [blocks](#blocks) section states,
+except in an `ifExpr`, where each `{` begins a `block`; the line breaks
+which end a statement end an `ifExpr` too, so its `{`s and its `else` are on
+the line of what comes before them (see [`if`](#if)). An `ifExpr` is a whole
+`expression`, not an `operand`: in parentheses, it is a `primary`.
+A `variable` which is an `identifier` is not the word `const`, `if`, or
+`else`, nor a word the value syntax reserves, in an expression and as a
+`declaration`'s name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References

@@ -20,8 +20,9 @@ which desugar to calls of the intrinsics object's methods and of arrays'
 intrinsics' target, like a comparison operator's, is an `Intrinsics`), an `Apply` (a call of a method with its arguments given as
 one expression, an array: every method call or call with an argument spread
 among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
-next), or an `Intrinsics` (the intrinsics object itself, which a runtime
-evaluates without looking any name up).
+next), an `If` (a test and one or two branches, of which the test chooses
+one to evaluate), or an `Intrinsics` (the intrinsics object itself, which a
+runtime evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses
 leave no node. `FreeVariables.of()` lists
 the names a program or expression refers to, which the environment it is

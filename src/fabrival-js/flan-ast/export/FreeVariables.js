@@ -3,6 +3,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
+/** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /**
@@ -14,8 +15,8 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|Intrinsics|Literal|StatementSequence|VarDef|VarRef
- *   |VoidWrangler} FlanNode
+ * @typedef {Apply|Block|Call|If|Intrinsics|Literal|StatementSequence|VarDef
+ *   |VarRef|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -73,6 +74,16 @@ export class FreeVariables {
           for (const arg of node.args) {
             this.#add(arg);
           }
+        }
+        break;
+      }
+
+      case 'if': {
+        this.#add(node.test);
+        this.#add(node.then);
+
+        if (node.else !== null) {
+          this.#add(node.else);
         }
         break;
       }

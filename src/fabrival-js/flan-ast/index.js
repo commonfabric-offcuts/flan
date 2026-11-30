@@ -3,6 +3,7 @@ export { Block } from '#x/Block';
 export { Call } from '#x/Call';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
+export { If } from '#x/If';
 export { Intrinsics } from '#x/Intrinsics';
 export { Literal } from '#x/Literal';
 export { StatementSequence } from '#x/StatementSequence';

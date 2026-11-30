@@ -370,6 +370,34 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An `else` which does not follow the `}` of an `if`'s block on the same
+   * line: one which begins a statement (after a line break, which ends the
+   * `if`), or which stands anywhere else an `if` has not just ended.
+   *
+   * @param {object} location Where the `else` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static elseWithoutIf(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use `else` except after the `}` of an `if`, on the same line.',
+      location);
+  }
+
+  /**
+   * An `if` used as the operand of an operator, or followed by an access,
+   * without parentheses around it: an `if` ends the expression it begins, and
+   * stands as an operand only in parentheses.
+   *
+   * @param {object} location Where the operator or access is, or, for an
+   *   operator before the `if`, where the `if` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static ifNotOperand(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use an `if` as an operand without parentheses.', location);
+  }
+
+  /**
    * A second comparison operator after the two operands of a first: the
    * comparison operators do not chain.
    *

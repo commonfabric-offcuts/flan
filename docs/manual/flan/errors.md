@@ -389,13 +389,26 @@ Each of these is located at the start of the offending token.
   earlier statement of the same list or block declares. Located at the second
   declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
-  name is `const`, `void`, or a keyword value. Located at the word.
+  name is `const`, `if`, `else`, `void`, or a keyword value. Located at the
+  word.
 * ``Cannot use a `=>` statement except as the last of a block.`` -- A
   [block](./README.md#blocks)'s `=>` statement, its result, followed by
   anything but an optional `;` and the block's `}` (or the end of the text,
   for a block without braces). Located at what follows.
 * ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
   statement list, which has no result. Located at the `=>`.
+* ``Cannot use `else` except after the `}` of an `if`, on the same line.``
+  -- The word `else` anywhere but directly after the `}` of an
+  [`if`](./README.md#if)'s block on the same line: in particular, one which
+  begins a line after that `}`, since the line break ended the `if` (and
+  its statement) there. Located at the `else`.
+* ``Cannot use an `if` as an operand without parentheses.`` -- An
+  [`if`](./README.md#if) with an access or a binary operator after it, or as
+  the operand of an operator (`if (c) { => 1 }.type`,
+  `1 == if (c) { => 1 }`, `!if (c) { => true }`): an `if` ends the expression
+  it begins, and is an operand only in parentheses,
+  `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
+  operator before it, at the `if`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
@@ -627,8 +640,8 @@ unbound variable:
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`; `the arguments of a call`
   (or of `a method call`, and so on: those of a call with an argument
-  spread); ``the value of a `const` ``; and, from the library's
-  `evaluate()`, `a result`. (The operands of a comparison operator, an
+  spread); ``the value of a `const` ``; `an if test`; and, from the
+  library's `evaluate()`, `a result`. (The operands of a comparison operator, an
   instance's tag and payload, an array literal's elements, spreads'
   operands, and hole counts, and a record literal's computed keys and
   values and spreads' operands are method arguments: see
@@ -692,6 +705,9 @@ unbound variable:
   reports a tag which is not a `symbol` the same way, as `Instance tag`, at
   the call: `#(1)(2)` reports
   `` Instance tag must be a value of type `symbol`; got `int`. ``
+  An [`if`](./README.md#if)'s test which produces a value other than a
+  `boolean` reports `If test`, at the test: `if (1) { => 2 }` reports
+  `` If test must be a value of type `boolean`; got `int`. ``
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
   (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics

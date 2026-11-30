@@ -263,3 +263,54 @@ $ flan --tty='{ color: @ansi16, width: 50 }' --debug-ast --eval 'x' | quote
 }
 """
 --
+
+$ flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}'
+#core.flan.ast.If@1 {
+  else: #core.flan.ast.If@1 {
+    span: {
+      length: 9,
+      start: 21
+    },
+    test: #core.flan.ast.VarRef@1 {
+      name: @b,
+      span: {
+        length: 1,
+        start: 25
+      }
+    },
+    then: #core.flan.ast.Block@1 {
+      span: {
+        length: 2,
+        start: 28
+      },
+      statements: []
+    }
+  },
+  span: {
+    length: 30,
+    path: "program",
+    start: 0
+  },
+  test: #core.flan.ast.VarRef@1 {
+    name: @a,
+    span: {
+      length: 1,
+      start: 4
+    }
+  },
+  then: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.Literal@1 {
+      span: {
+        length: 1,
+        start: 12
+      },
+      value: 1
+    },
+    span: {
+      length: 8,
+      start: 7
+    },
+    statements: []
+  }
+}
+--

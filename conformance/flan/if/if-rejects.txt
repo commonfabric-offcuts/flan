@@ -1,0 +1,156 @@
+#
+# `if`s that are errors: a test which is not a `boolean` or produces no
+# value (runtime errors), and the syntax errors: an `else` not on the line
+# of its `}`, an `if` as an operand, and a missing `(` or block.
+#
+
+#
+# The test must produce a `boolean`. Located at the test.
+#
+
+$ fvi --no-read 'if (1) { => 2 }'
+--
+stderr:
+program:1:5: If test must be a value of type `boolean`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'if ("yes") { => 2 } else { => 3 }'
+--
+stderr:
+program:1:5-9: If test must be a value of type `boolean`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'if (void) { => 2 }'
+--
+stderr:
+program:1:5-8: Cannot use an expression which produces no value as an if test.
+--
+exit 1
+
+#
+# An error in the test, or in the chosen branch, is located there.
+#
+
+$ fvi --no-read 'if ([1][5]) { => 2 }'
+--
+stderr:
+program:1:5-10: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi --no-read 'if (true) { => [1][5] }'
+--
+stderr:
+program:1:16-21: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# `else` must follow its `}` on the same line: a line break ends the `if`.
+#
+
+$ fvi --no-read $'if (true) {\n  => 1\n}\nelse {\n  => 2\n}'
+--
+stderr:
+program:4:1: Cannot use `else` except after the `}` of an `if`, on the same line.
+--
+exit 2
+
+$ fvi --no-read 'else { => 1 }'
+--
+stderr:
+program:1:1: Cannot use `else` except after the `}` of an `if`, on the same line.
+--
+exit 2
+
+#
+# An `if` is no operand, but in parentheses.
+#
+
+$ fvi --no-read 'if (true) { => @a }.name'
+--
+stderr:
+program:1:20: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'if (true) { => 1 } == 1'
+--
+stderr:
+program:1:20: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 == if (true) { => 1 }'
+--
+stderr:
+program:1:6: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'void ?? if (true) { => 1 }'
+--
+stderr:
+program:1:9: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read '!if (true) { => true }'
+--
+stderr:
+program:1:2: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+#
+# The test is in parentheses, and each branch is a block, whose `{` never
+# begins a record.
+#
+
+$ fvi --no-read 'if true { => 1 }'
+--
+stderr:
+program:1:4: Unexpected token `true`; expected `(`.
+--
+exit 2
+
+$ fvi --no-read 'if (true) 1'
+--
+stderr:
+program:1:11: Unexpected token `1`; expected `{`.
+--
+exit 2
+
+$ fvi --no-read 'if (true) { => 1 } else 2'
+--
+stderr:
+program:1:25: Unexpected token `2`; expected `{` or `if`.
+--
+exit 2
+
+$ fvi --no-read 'if (true) { a: 1 }'
+--
+stderr:
+program:1:13: Cannot use the format prefix `a:` in an expression.
+--
+exit 2
+
+#
+# `if` and `else` are reserved.
+#
+
+$ fvi --no-read 'const if = 1'
+--
+stderr:
+program:1:7: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'const else = 1'
+--
+stderr:
+program:1:7: Cannot declare `else`: it is a reserved word.
+--
+exit 2

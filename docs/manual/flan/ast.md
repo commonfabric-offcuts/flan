@@ -91,8 +91,8 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is a `Literal`, a `VarRef`, a `Call`, an
-`Apply`, a `VoidWrangler`, an `Intrinsics`, or a `Block`: a node which
-evaluates to a value (or, for some, to no value).
+`Apply`, a `VoidWrangler`, an `Intrinsics`, a `Block`, or an `If`: a node
+which evaluates to a value (or, for some, to no value).
 
 ### StatementSequence
 
@@ -116,6 +116,21 @@ is one, without its braces.
   possibly none; no two `VarDef`s of one name.
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
+
+### If
+
+`core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
+which must produce a `boolean`, and then the branch the test chooses, and
+produces what that branch produces; with no `else`, a `false` test produces
+no value. Only the chosen branch is evaluated.
+
+* `test`: an expression.
+* `then`: an expression, the branch for a `true` test.
+* `else`: an expression, the branch for a `false` test. Not present if the
+  `if` has none.
+
+The syntax gives a `Block` as each branch, or an `If` as the `else` (for
+`else if`), but either may be any expression.
 
 ### VarDef
 
@@ -240,6 +255,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A block is a `Block`, each of its statements but a `=>` one an expression
   or a `VarDef`, and its `=>` statement's expression its `result`. A program
   that `flan` runs is a `Block` too, whose text has no braces.
+* An `if` is an `If`, its test the parenthesized expression, `then` its
+  first block, and `else` its `else` block, or the `If` of an `else if`.
 * `void` as an expression (anywhere but an array element or a record
   entry's value, where it is the literal's hole or absent entry) is the empty
   `Block`: no statements and no `result`.

@@ -21,7 +21,8 @@ import { VoidItem } from '#p/VoidItem';
  *   |import('@this/flan-ast').Apply
  *   |import('@this/flan-ast').VoidWrangler
  *   |import('@this/flan-ast').Intrinsics
- *   |import('@this/flan-ast').Block} FlanExpression
+ *   |import('@this/flan-ast').Block
+ *   |import('@this/flan-ast').If} FlanExpression
  * An expression node.
  */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
