@@ -167,9 +167,9 @@ describe('compareIntraType()', () => {
     expect(two.compareIntraType(one)).toBe(1);
     expect(answers(one, two)).toStrictEqual(answersFor(-1));
     expect(() => one.compareIntraType(print)).toThrow(
-      'Cannot compare objects of different classes: `function`, `outputStream`.');
+      'Cannot compare objects of different classes: `Function`, `OutputStream`.');
     expect(() => print.equalsIntraType(one)).toThrow(
-      'Cannot compare objects of different classes: `outputStream`, `function`.');
+      'Cannot compare objects of different classes: `OutputStream`, `Function`.');
     expect(() => one.compareIntraType(one.iota)).toThrow(
       'Cannot compare values of different types: `object`, `iota`.');
     expect(one.iota.compareIntraType(two.iota)).toBe(-1);

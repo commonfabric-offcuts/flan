@@ -18,8 +18,8 @@ Hello!
 ## The value
 
 An output stream is a value of type `object`, and has what every object
-has. Its [class](./object.md#the-value), which `.class` yields, is
-`@outputStream`. What it
+has. Its [class](./class.md), which `.class` yields, is
+`core.OutputStream`. What it
 prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A
@@ -301,7 +301,7 @@ string is printed.
 ## Input streams
 
 An input stream is a value of type `object`, and has what every object has.
-Its [class](./object.md#the-value) is `@inputStream`. It reads bytes from
+Its [class](./class.md) is `core.InputStream`. It reads bytes from
 where the evaluating context says its input is, each read waiting until the
 bytes are there or the input has ended. In `flan`, `stdin` is the standard
 input of the process; `fvi` reads its standard input as its own input, and

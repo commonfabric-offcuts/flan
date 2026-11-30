@@ -59,15 +59,16 @@ const ONE = new FabricInt(1n);
 const TWO = new FabricInt(2n);
 
 describe('FabricIntrinsics', () => {
-  test('the intrinsics object is an object of class `intrinsics`', () => {
+  test('the intrinsics object is an object of class `Intrinsics`', () => {
     const object = FabricIntrinsics.INSTANCE;
 
     expect(object.typeName).toBe('object');
-    expect(object.className).toBe('intrinsics');
+    expect(object.className).toBe('Intrinsics');
     expect(object.name).toBe('intrinsics');
     expect(object.equals(object)).toBe(true);
     expect(Object.isFrozen(FabricIntrinsics)).toBe(true);
-    expect(evaluate(newVat(), 'intrinsics.class').string).toBe('intrinsics');
+    expect(evaluate(newVat(), 'intrinsics.class')).toBe(FabricIntrinsics.CLASS);
+    expect(FabricIntrinsics.CLASS.iota.sequence).toBe(-11n);
   });
 
   test('the comparison operators and computed instances are calls of its methods', () => {
@@ -247,7 +248,7 @@ describe('FabricIntrinsics', () => {
     ['#T@1(1)', '#U@1(1)',
       'Cannot compare instances of different tags: `T@1`, `U@1`.'],
     ['stdout', 'iota',
-      'Cannot compare objects of different classes: `outputStream`, `function`.'],
+      'Cannot compare objects of different classes: `OutputStream`, `Function`.'],
     ['#quant[m: 1.]', '#quant[s: 1.]',
       'Cannot compare quants of different units: `m`, `s`.'],
     ['#quant[m: 1]', '#quant[m: 1.]',

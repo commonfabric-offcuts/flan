@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricObject } from '@this/data-model';
+import { BaseFabricValue, FabricClass, FabricObject } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
@@ -134,7 +134,10 @@ export class FabricOutputStream extends FabricObject {
   //
 
   /** @override */
-  static CLASS_NAME = 'outputStream';
+  static CLASS_NAME = 'OutputStream';
+
+  /** @type {FabricClass} The class of these objects, `OutputStream`. */
+  static CLASS = FabricClass.define('OutputStream', -9n);
 
   /**
    * Indicates whether a string has no unpaired surrogate, and so can be

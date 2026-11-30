@@ -1,5 +1,5 @@
 #
-# The intrinsics object: an `object` of class `intrinsics`, bound in the
+# The intrinsics object: an `object` of class `Intrinsics`, bound in the
 # standard global environment as `intrinsics`, whose methods the comparison
 # operators and instance literals with expressions in them are calls of.
 #
@@ -9,8 +9,8 @@
 #
 
 $ fvi --no-read --write-format=compact \
-  '[intrinsics.type, intrinsics.class, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
-[@object,@intrinsics,"intrinsics",true]
+  '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
+[@object,@Intrinsics,"intrinsics",true]
 --
 
 $ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'

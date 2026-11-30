@@ -44,7 +44,7 @@ describe('Vat', () => {
     const env = vat.globalEnvironment;
 
     expect(env).toBeInstanceOf(Environment);
-    expect(env.names).toStrictEqual([...BuiltIns.NAMES].sort());
+    expect(env.names).toStrictEqual([...BuiltIns.NAMES, 'core'].sort());
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
     expect(env.lookup('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(env.lookup('stderr')).toBeInstanceOf(FabricOutputStream);

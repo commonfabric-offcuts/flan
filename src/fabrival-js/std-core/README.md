@@ -10,11 +10,11 @@ operators and instance literals with expressions in them call (each
 `infix <operator>` method, and `instance`); it uses no state of a vat, so
 there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to.
-`FabricOutputStream` is the output stream object, of class `outputStream`, a
+`FabricOutputStream` is the output stream object, of class `OutputStream`, a
 place to print to (such as the standard output): a value of type `object`
 whose `printStr()` and `printValue()` hand what a program prints to the print
 sink that whatever makes the stream supplies. `FabricInputStream` is the
-input stream object, of class `inputStream`, a place to read from (such as
+input stream object, of class `InputStream`, a place to read from (such as
 the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
 from the byte source that whatever makes the stream supplies, waiting for
 the bytes, with one position across them, and its `readValue()` reads the
@@ -24,7 +24,13 @@ strings), taking only the bytes of the text it consumed, with each parser's
 counted over the bytes before as the parser's `origin` read option.
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
-arguments, and its environment variables.
+arguments, and its environment variables. `FabricCore` is the standard
+global `core`, the system's namespace for general use: an `instance` tagged
+`core.Core` whose getters (`core.Function` and so on) give the built-in
+classes, each the static `CLASS` of its object class (a `FabricClass`, from
+`@this/data-model`); the intrinsics object has the same getters, for the
+forms parsing generates. `BuiltIns.make()` binds `core` after the built-in
+objects; being data, it has no `iota`.
 
 ## References
 
@@ -32,6 +38,7 @@ arguments, and its environment variables.
   `docs/manual/runtime/intrinsics.md`, `docs/manual/runtime/comparison.md`,
   `docs/manual/runtime/streams.md`, and `docs/manual/runtime/globals.md`:
   the built-in objects, the intrinsics object and its comparison methods,
-  the `stream` object's methods, and the `globals` value's form.
+  the `stream` object's methods, and the `globals` value's form; and
+  `docs/manual/runtime/class.md`: the classes and `core`.
 * `docs/development/implementation-notes.md`, "Built-in objects' sequence
   numbers": the numbers `BuiltIns` gives.

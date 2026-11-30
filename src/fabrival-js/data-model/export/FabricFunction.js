@@ -2,6 +2,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
+import { FabricClass } from '#x/FabricClass';
 import { FabricObject } from '#x/FabricObject';
 
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
@@ -130,7 +131,10 @@ export class FabricFunction extends FabricObject {
   //
 
   /** @override */
-  static CLASS_NAME = 'function';
+  static CLASS_NAME = 'Function';
+
+  /** @type {FabricClass} The class of these objects, `Function`. */
+  static CLASS = FabricClass.define('Function', -8n);
 
   static {
     this._prot_variadic('op ()');

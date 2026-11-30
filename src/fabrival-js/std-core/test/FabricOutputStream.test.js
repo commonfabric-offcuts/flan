@@ -47,14 +47,14 @@ describe('FabricOutputStream', () => {
     expect(BaseFabricValue.classForTypeName('object')).toBe(FabricObject);
   });
 
-  test('has the class `outputStream`', () => {
+  test('has the class `OutputStream`', () => {
     const stream =
       new FabricOutputStream(new FabricIota(-7n, 'out'), QUIET_SINK);
 
-    expect(FabricOutputStream.CLASS_NAME).toBe('outputStream');
-    expect(stream.className).toBe('outputStream');
-    expect(stream['_model_get class']())
-      .toStrictEqual(new FabricSymbol('outputStream'));
+    expect(FabricOutputStream.CLASS_NAME).toBe('OutputStream');
+    expect(stream.className).toBe('OutputStream');
+    expect(stream['_model_get class']()).toBe(FabricOutputStream.CLASS);
+    expect(FabricOutputStream.CLASS.iota.sequence).toBe(-9n);
   });
 
   test('a subclass which names no class cannot be instantiated', () => {

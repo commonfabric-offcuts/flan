@@ -1,30 +1,38 @@
 #
-# An object's class, which `.class` yields: a symbol saying which kind of
-# object it is. A function's is `@function`, an output stream's is
-# `@outputStream`, and the intrinsics object's is `@intrinsics`.
+# An object's class, which `.class` yields: itself an object, a class. A
+# function's is `core.Function`, an output stream's is `core.OutputStream`,
+# the intrinsics object's is `core.Intrinsics`, and a class's is
+# `core.Class`.
 #
 
 #
-# The built-in function `iota`, the intrinsics object, and the two streams.
+# The built-in function `iota`, the intrinsics object, and the two streams,
+# by their classes' names.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.class; intrinsics.class; stdout.class; stderr.class'
-@function
-@intrinsics
-@outputStream
-@outputStream
+  'iota.class.name; intrinsics.class.name; stdout.class.name; stderr.class.name'
+@Function
+@Intrinsics
+@OutputStream
+@OutputStream
 --
 
 #
-# The class is a symbol, and the getter is the method `get class`.
+# The class is an object, the class `core` names; the getter is the method
+# `get class`.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.class.type; stdout."get class"(); iota."get class"().type'
-@symbol
-@outputStream
-@symbol
+  'iota.class.type; stdout."get class"() == core.OutputStream; iota."get class"() == core.Function'
+@object
+true
+true
+--
+
+$ fvi --no-read --write-format=debug:compact \
+  '[iota.class, stdout.class, intrinsics.class, core.Class]'
+[#object(Function),#object(OutputStream),#object(Intrinsics),#object(Class)]
 --
 
 #
@@ -44,9 +52,84 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'const out = stdout; const f = iota; [out.class, f.class]'
-[@outputStream,@function]
+  'const out = stdout; const f = iota; [out.class == core.OutputStream, f.class == core.Function]'
+[true,true]
 --
+
+#
+# A class's class is `Class`, which is its own class. Every class but `Base`
+# has `Base` as its superclass; `Base` has none.
+#
+
+$ fvi --no-read --write-format=compact \
+  'stdout.class.class == core.Class; core.Class.class == core.Class; core.Class.class.class.name; core.Function.superclass == core.Base; core.Class.superclass == core.Base; core.Base.superclass ?? @none'
+true
+true
+@Class
+true
+true
+@none
+--
+
+#
+# `isInstance()` says whether a value is an object of the class or of a class
+# under it. A value which is not an object is an instance of no class.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[core.Function.isInstance(iota), core.Function.isInstance(stdout), core.OutputStream.isInstance(stderr), core.InputStream.isInstance(stdout)]; [core.Base.isInstance(iota), core.Base.isInstance(intrinsics), core.Base.isInstance(core.Base), core.Class.isInstance(core.Base), core.Class.isInstance(iota)]; [core.Base.isInstance(1), core.Base.isInstance(iota.iota), core.Base.isInstance(core), core.Function.isInstance(@Function)]'
+[true,false,true,false]
+[true,true,true,true,false]
+[false,false,false,false]
+--
+
+$ fvi --no-read 'core.Base.isInstance()'
+--
+stderr:
+program:1:1-22: Method `.isInstance()` takes 1 argument; got 0.
+--
+exit 1
+
+#
+# Classes are equal only to themselves, and compare as objects of one class
+# do, by their `iota`s.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[core.Base == core.Base, core.Base == core.Class, core.Base :==: core.Base, core.Base :<: core.Class, core.Base > core.Class]'
+[true,false,true,false,true]
+--
+
+#
+# A class is not data, so it cannot be written in an interchange format.
+#
+
+$ fvi --no-read 'stdout.class'
+--
+stderr:
+Cannot write a value of type `object` as FVAL1.
+--
+exit 1
+
+#
+# `core` is the system's namespace: data (a runtime value), with a getter
+# for each class. The intrinsics object has the same getters, for the forms
+# parsing generates.
+#
+
+$ fvi --no-read --write-format=compact \
+  'core.type; core.tag; [core.Function == intrinsics.Function, core.Class == intrinsics.Class, core.Base == intrinsics.Base, core.OutputStream == intrinsics.OutputStream, core.InputStream == intrinsics.InputStream, core.Intrinsics == intrinsics.Intrinsics]'
+@instance
+@core.Core
+[true,true,true,true,true,true]
+--
+
+$ fvi --no-read 'core.NoSuchClass'
+--
+stderr:
+program:1:1-16: Cannot get `.NoSuchClass` of a value of type `instance`.
+--
+exit 1
 
 #
 # Only an object has a class: a value of any other type has no such getter,
@@ -74,7 +157,7 @@ program:1:1-9: Cannot get `.class` of a value of type `array`.
 --
 exit 1
 
-$ fvi --no-read '(@function).class'
+$ fvi --no-read '(@Function).class'
 --
 stderr:
 program:1:1-17: Cannot get `.class` of a value of type `symbol`.
@@ -92,13 +175,6 @@ $ fvi --no-read 'iota().class'
 --
 stderr:
 program:1:1-12: Cannot get `.class` of a value of type `iota`.
---
-exit 1
-
-$ fvi --no-read 'stdout.class.class'
---
-stderr:
-program:1:1-18: Cannot get `.class` of a value of type `symbol`.
 --
 exit 1
 

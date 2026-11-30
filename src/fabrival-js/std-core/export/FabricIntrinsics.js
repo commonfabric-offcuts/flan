@@ -1,12 +1,16 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricInstance, FabricInt,
-  FabricIota, FabricObject, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
+  FabricInstance, FabricInt, FabricIota, FabricObject, FabricRecord,
+  FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
+import { FabricInputStream } from '#x/FabricInputStream';
+import { FabricOutputStream } from '#x/FabricOutputStream';
+
 /**
  * The intrinsics object, per the manual's runtime chapter: an `object` of
- * class `intrinsics` whose methods are what the forms of Flan which are not
+ * class `Intrinsics` whose methods are what the forms of Flan which are not
  * method calls of a value parse to calls of. Those are the comparison
  * operators, each a method named `infix ` followed by the operator, of two
  * arguments, the operands (the names differ from the operators' own so as not
@@ -278,12 +282,60 @@ export class FabricIntrinsics extends FabricObject {
     return FabricIntrinsics.#EMPTY_RECORD.withPairs(args, 'record');
   }
 
+  /** @returns {FabricClass} The model method `get Base`: the root class. */
+  ['_model_get Base']() {
+    return FabricClass.BASE;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get Class`: the class of
+   * classes.
+   */
+  ['_model_get Class']() {
+    return FabricClass.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get Function`: the class of
+   * functions.
+   */
+  ['_model_get Function']() {
+    return FabricFunction.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get InputStream`: the class of
+   * input streams.
+   */
+  ['_model_get InputStream']() {
+    return FabricInputStream.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get Intrinsics`: the class of
+   * the intrinsics object.
+   */
+  ['_model_get Intrinsics']() {
+    return FabricIntrinsics.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get OutputStream`: the class of
+   * output streams.
+   */
+  ['_model_get OutputStream']() {
+    return FabricOutputStream.CLASS;
+  }
+
   //
   // Static members
   //
 
-  /** @type {string} The class name, which `.class` gives as a symbol. */
-  static CLASS_NAME = 'intrinsics';
+  /** @override */
+  static CLASS_NAME = 'Intrinsics';
+
+  /** @type {FabricClass} The class of these objects, `Intrinsics`. */
+  static CLASS = FabricClass.define('Intrinsics', -11n);
 
   /** @type {string} The name it is bound under, and its `iota`'s name. */
   static NAME = 'intrinsics';

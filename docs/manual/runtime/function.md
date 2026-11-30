@@ -11,7 +11,7 @@ binds.
 ## The value
 
 A function is a value of type `object`, and has what every object has. Its
-[class](./object.md#the-value), which `.class` yields, is `@function`. It is
+[class](./class.md), which `.class` yields, is `core.Function`. It is
 a function by having the method `op ()`, which is what a call calls: an
 object without that method cannot be called, and calling one is a
 [runtime error](../flan/errors.md#runtime-error-catalog).

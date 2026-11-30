@@ -1,6 +1,7 @@
 import { FabricFunction, FabricIota } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
+import { FabricCore } from '#x/FabricCore';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricOutputStream } from '#x/FabricOutputStream';
@@ -33,7 +34,8 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  * `iota`, the output streams `stdout` and `stderr`, the intrinsics object
  * (`FabricIntrinsics`), whose methods the comparison operators and instances
  * with expressions in them parse to calls of, and the input stream
- * `stdin`. Each vat makes its own, as the
+ * `stdin`; and `core` (`FabricCore`), the system's things for general use,
+ * which is data and so has no `iota`. Each vat makes its own, as the
  * bindings of its standard global environment ({@link BuiltIns.make}), but
  * for the intrinsics object, which is the one every vat shares.
  *
@@ -107,12 +109,13 @@ export class BuiltIns {
    */
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
 
+
   /**
    * Makes the built-in objects of a vat, as the bindings of its standard
    * global environment: each object under its name, in the order of
-   * {@link BuiltIns.NAMES}. A stream is made only if it is given its print
-   * sink or byte source; with none, the vat has no such stream, and its name
-   * is not bound.
+   * {@link BuiltIns.NAMES}, then `core` (`FabricCore`). A stream is
+   * made only if it is given its print sink or byte source; with none, the
+   * vat has no such stream, and its name is not bound.
    *
    * @param {IotaFactory} iotaFactory The vat's maker of `iota`s, which the
    *   function `iota` makes its `iota`s with.
@@ -151,6 +154,8 @@ export class BuiltIns {
 
       sequence--;
     }
+
+    result.set('core', FabricCore.INSTANCE);
 
     return result;
   }

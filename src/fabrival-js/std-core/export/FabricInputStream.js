@@ -2,7 +2,8 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser, JsoncParser } from '@this/codec-json';
 import {
-  BaseFabricValue, FabricBlob, FabricInt, FabricObject, FabricString
+  BaseFabricValue, FabricBlob, FabricClass, FabricInt, FabricObject,
+  FabricString
 } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
@@ -632,7 +633,10 @@ export class FabricInputStream extends FabricObject {
   //
 
   /** @override */
-  static CLASS_NAME = 'inputStream';
+  static CLASS_NAME = 'InputStream';
+
+  /** @type {FabricClass} The class of these objects, `InputStream`. */
+  static CLASS = FabricClass.define('InputStream', -10n);
 
   /** @type {number} How many bytes the stream asks its source for at once. */
   static #BLOCK_SIZE = 65536;

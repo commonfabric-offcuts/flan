@@ -105,6 +105,13 @@ others do not move; and a new built-in object goes at the end, which changes
 no existing number or case. In JS the order is `@this/std-core`'s
 `BuiltIns.NAMES`.
 
+The built-in classes follow, shared by every vat as the intrinsics object
+is: `Base` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
+(`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`). Each is fixed where it
+is made: `FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`,
+and each object class's static `CLASS`, from `FabricClass.define()`. The
+standard global `core` is data and has no number.
+
 ## Hashing
 
 Every value hashes (`.hash()`), but the base class cannot import

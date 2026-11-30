@@ -23,14 +23,14 @@ stdout.printValue(stdin.readAll(), { layout: @compact })
 --
 
 #
-# `stdin` is an object of class `@inputStream`, numbered after the other
+# `stdin` is an object of class `InputStream`, numbered after the other
 # built-in objects.
 #
 
-$ flan --eval '[stdin.type, stdin.class, stdin.iota.sequence, stdin.iota.name]' < empty.txt
+$ flan --eval '[stdin.type, stdin.class.name, stdin.iota.sequence, stdin.iota.name]' < empty.txt
 [
   @object,
-  @inputStream,
+  @InputStream,
   -5,
   "stdin"
 ]

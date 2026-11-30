@@ -3,7 +3,8 @@ import { FabrivalArgumentError } from '@this/error';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
-  BuiltIns, FabricInputStream, FabricIntrinsics, FabricOutputStream
+  BuiltIns, FabricCore, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -47,13 +48,14 @@ describe('BuiltIns', () => {
     const bindings = BuiltIns.make(new IotaFactory(),
       { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
 
-    expect([...bindings.keys()]).toStrictEqual(BuiltIns.NAMES);
+    expect([...bindings.keys()]).toStrictEqual([...BuiltIns.NAMES, 'core']);
+    expect(bindings.get('core')).toBe(FabricCore.INSTANCE);
     expect(bindings.get('iota')).toBeInstanceOf(FabricFunction);
     expect(bindings.get('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stderr')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('intrinsics')).toBe(FabricIntrinsics.INSTANCE);
     expect(bindings.get('stdin')).toBeInstanceOf(FabricInputStream);
-    [...bindings.values()].forEach((value, i) => {
+    [...bindings.values()].slice(0, -1).forEach((value, i) => {
       const { iota } = /** @type {FabricObject} */ (value);
 
       expect(iota.sequence).toBe(BigInt(-1 - i));
@@ -71,7 +73,7 @@ describe('BuiltIns', () => {
     expect(none.has('stderr')).toBe(false);
     expect(none.has('stdin')).toBe(false);
     expect([...none.keys()]).toStrictEqual(
-      BuiltIns.NAMES.filter((name) => !name.startsWith('std')));
+      [...BuiltIns.NAMES.filter((name) => !name.startsWith('std')), 'core']);
     expect(/** @type {*} */ (none.get('intrinsics')).iota.sequence)
       .toBe(-4n);
     expect(/** @type {*} */ (outOnly.get('stdout')).iota.sequence)
@@ -146,7 +148,7 @@ describe('BuiltIns', () => {
       vat.globalEnvironment.lookup('stdin'));
 
     expect(stdin.typeName).toBe('object');
-    expect(stdin.className).toBe('inputStream');
+    expect(stdin.className).toBe('InputStream');
     expect(stdin.iota.sequence).toBe(-5n);
     expect(stdin.iota.name).toBe('stdin');
   });

@@ -6,22 +6,26 @@ forms of Flan which are not calls of a value's own methods are defined as:
 each [comparison operator](../flan/README.md#comparison-operators) is a call
 of one of its methods, and so is each
 [instance literal](../data-model/instance.md#flan-syntax) with an expression
-in it. It also has methods which make arrays and records. It is a
+in it. It also has methods which make arrays and records, and getters for
+the built-in classes. It is a
 [built-in object](./README.md#the-standard-global-environment), bound as
-`intrinsics` in the standard global environment, so a program can call its
-methods directly too.
+`intrinsics` in the standard global environment so that it can be handed to
+what evaluates parsed programs; it is the system's object for the calls that
+parsing generates, not for general use, though a program can call its
+methods directly. What is for general use is in
+[`core`](./README.md#core).
 
 ## The value
 
-The intrinsics object is an `object` of class `intrinsics`: `.type` yields
-`@object` and `.class` yields `@intrinsics`. Like every object it has an
+The intrinsics object is an `object` of class `Intrinsics`: `.type` yields
+`@object` and `.class` yields `core.Intrinsics`. Like every object it has an
 `iota` (named `intrinsics`, with a negative sequence number, as a built-in
 object's is), is [equal](../data-model/README.md#equality) only to itself,
 and has the [universal methods](../data-model/README.md#universal-methods).
 
 ```
-$ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class, intrinsics.iota.name, intrinsics :==: intrinsics]'
-[@object,@intrinsics,"intrinsics",true]
+$ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
+[@object,@Intrinsics,"intrinsics",true]
 ```
 
 ## Methods
@@ -61,6 +65,10 @@ each argument must be a value. A call with another number of arguments is a
   winning over an earlier one of the same key: `intrinsics.record(@a, 1)` is
   `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
   [`.with()`](../data-model/record.md#methods) of an empty record.
+* `.Base`, `.Class`, `.Function`, `.InputStream`, `.Intrinsics`,
+  `.OutputStream` -- The [classes](./class.md) of those names, for the forms
+  that parsing generates. A program reaches them through
+  [`core`](./README.md#core) instead (`core.Function` and so on).
 
 The comparison methods are named for their operators with `infix ` before
 them, not `op `, because every value, this object included, already has

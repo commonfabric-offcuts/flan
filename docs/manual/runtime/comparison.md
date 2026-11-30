@@ -378,7 +378,7 @@ $ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
 program:1:1-30: Cannot compare quants of different units: `m`, `s`.
 
 $ fvi --no-read 'stdout == iota'
-program:1:1-14: Cannot compare objects of different classes: `outputStream`, `function`.
+program:1:1-14: Cannot compare objects of different classes: `OutputStream`, `Function`.
 ```
 
 Two values of one shape are equal if every pair of their corresponding parts

@@ -17,6 +17,8 @@ Contents:
 * [`iota`](./iota.md): the type of the least thing that has identity, and the
   function `iota`, which makes one.
 * [`object`](./object.md): the type of a thing which has an `iota`.
+* [Classes](./class.md): the objects `.class` yields, which say what an
+  object does; and `core`, where a program finds them.
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
@@ -93,11 +95,30 @@ The built-in objects, each with its name:
 | `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
 | `intrinsics` | An object: [the intrinsics object](./intrinsics.md) |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
+| `core`       | A runtime value: [the system's namespace](#core) |
 
 The comparison operators and instance literals with expressions in them
 call the intrinsics object's methods without looking `intrinsics` up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's binding of the
 name does not change what they do.
+
+## `core`
+
+`core` is the system's namespace for general use: what a program reaches
+for by name, as opposed to the intrinsics object, which is for the calls
+that parsing generates. For now it holds the built-in
+[classes](./class.md), each by name: `core.Function`, `core.Class`, and so
+on. It may later hold more, including namespaces of its own.
+
+It is a [runtime value](#runtime-values), an instance tagged `core.Core`
+whose payload is a record of the classes by name, with a getter for each;
+being data, it has no `iota`. It is the same in every vat.
+
+```
+$ fvi --no-read --write-format=compact 'iota.class == core.Function; core.type'
+true
+@instance
+```
 
 ## Identity-bearing objects
 
@@ -113,8 +134,9 @@ of them:
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
   and the object's sequence number is that `iota`'s. A
   [function](./function.md) is an object, and so are a
-  [stream](./streams.md) and the [intrinsics object](./intrinsics.md); which
-  of them an object is, is its class, which `.class` yields.
+  [stream](./streams.md), the [intrinsics object](./intrinsics.md), and a
+  [class](./class.md); which of them an object is, is its class, which
+  `.class` yields.
 
 Sequence numbers are given out by the vat. The first `iota` a program makes
 has the number `0`, and each one after it the number one more than the one

@@ -2,7 +2,6 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
-import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A value of type `object`, per the manual's runtime chapter: a thing
@@ -10,9 +9,10 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * to itself). Every object has the getters `iota` and `class`; what else one
  * responds to is a matter of its class (in the manual's sense), and each
  * such class is a subclass of this one, which defines the class's methods as
- * the members of its model protocol and names it as its static `CLASS_NAME`,
- * the name of the symbol which `get class` yields. All of them have the one
- * type: a class is not a type, and `get type` does not tell classes apart. An
+ * the members of its model protocol, names it as its static `CLASS_NAME`, and
+ * holds the class itself, a `FabricClass`, as its static `CLASS`, which `get
+ * class` yields. All of them have the one type: a class is not a type, and
+ * `get type` does not tell classes apart. An
  * object's name, for the `debug` form and for messages, is its `iota`'s, if
  * that has one.
  *
@@ -123,11 +123,14 @@ export class FabricObject extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricSymbol} The model method `get class`: the object's
-   * class, a `symbol` whose name is {@link #className}.
+   * @returns {BaseFabricValue} The model method `get class`: the object's
+   * class, its JS class's static `CLASS` (a `FabricClass`).
    */
   ['_model_get class']() {
-    return new FabricSymbol(this.className);
+    const cls = /** @type {{ CLASS: BaseFabricValue }} */ (
+      /** @type {unknown} */ (this.constructor));
+
+    return cls.CLASS;
   }
 
   /** @returns {FabricIota} The model method `get iota`: the object's. */
@@ -141,8 +144,8 @@ export class FabricObject extends BaseFabricValue {
 
   /**
    * @type {?string} The name of the class of this class's instances, which
-   * is the name of the symbol `get class` yields. `null` here; each concrete
-   * subclass defines it.
+   * is the name of the class `get class` yields. `null` here; each concrete
+   * subclass defines it, and its `CLASS`.
    */
   static CLASS_NAME = null;
 

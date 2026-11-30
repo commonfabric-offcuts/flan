@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
-  FabricString, FabricSymbol
+  FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { FabricInputStream } from '@this/std-core';
@@ -71,7 +71,7 @@ const bytesOf = (blob) => {
 };
 
 describe('FabricInputStream', () => {
-  test('is an object of the class `inputStream`', () => {
+  test('is an object of the class `InputStream`', () => {
     const iota   = new FabricIota(-5n, 'in');
     const stream = new FabricInputStream(iota, sourceOver([]).source);
 
@@ -79,9 +79,9 @@ describe('FabricInputStream', () => {
     expect(stream.typeName).toBe('object');
     expect(stream.name).toBe('in');
     expect(stream.iota).toBe(iota);
-    expect(FabricInputStream.CLASS_NAME).toBe('inputStream');
-    expect(stream['_model_get class']())
-      .toStrictEqual(new FabricSymbol('inputStream'));
+    expect(FabricInputStream.CLASS_NAME).toBe('InputStream');
+    expect(stream['_model_get class']()).toBe(FabricInputStream.CLASS);
+    expect(FabricInputStream.CLASS.iota.sequence).toBe(-10n);
     expect(Object.isFrozen(stream)).toBe(true);
     expect(stream.equals(stream)).toBe(true);
     expect(stream.equals(streamOver([]))).toBe(false);

@@ -5,8 +5,8 @@ An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
 identity, and the object is whatever else it is besides. The objects there
 are today are the built-in ones, which the
 [standard global environment](./README.md#the-standard-global-environment)
-binds: the function `iota`, the streams `stdout` and `stderr`, and the
-[intrinsics object](./intrinsics.md).
+binds: the function `iota`, the streams `stdout`, `stderr`, and `stdin`, and
+the [intrinsics object](./intrinsics.md); and the [classes](./class.md).
 
 ## The value
 
@@ -26,16 +26,14 @@ Comparing two objects of different classes that way is an error.
 Every object is of a **class**, and an object's class is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type
 `object`, and `.type` does not tell them apart; [`.class`](#methods) does.
-The classes there are:
+A class is itself an object (see [classes](./class.md)). The classes of
+objects there are, each reached by name in [`core`](./README.md#core):
 
-* `@function` -- A [function](./function.md).
-* `@outputStream` -- An [output stream](./streams.md).
-* `@inputStream` -- An [input stream](./streams.md#input-streams).
-* `@intrinsics` -- The [intrinsics object](./intrinsics.md).
-
-That a class is a [`symbol`](../data-model/symbol.md) is a placeholder
-implementation: what is settled is that every object has a class and that
-`.class` yields it.
+* `core.Function` -- A [function](./function.md).
+* `core.OutputStream` -- An [output stream](./streams.md).
+* `core.InputStream` -- An [input stream](./streams.md#input-streams).
+* `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
+* `core.Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.
 Every object has the methods below and the
@@ -51,8 +49,7 @@ messages.
 
 ## Methods
 
-* `.class` -- The object's class, a [`symbol`](../data-model/symbol.md):
-  `@function`, `@outputStream`, `@inputStream`, or `@intrinsics`.
+* `.class` -- The object's [class](./class.md), itself an object.
 * `.iota` -- The object's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.
@@ -66,10 +63,10 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'iota.class; stdout.class; stderr.class'
-@function
-@outputStream
-@outputStream
+$ fvi --no-read --write-format=compact 'iota.class == core.Function; stdout.class == stderr.class; stdout.class.name'
+true
+true
+@OutputStream
 ```
 
 ## Output forms
