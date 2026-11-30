@@ -181,9 +181,9 @@ exit 2
 $ fvi --no-read 'void :<: 1'
 --
 stderr:
-program:1:1: Unexpected word: `void`.
+program:1:1-4: Cannot use an expression which produces no value as a method argument.
 --
-exit 2
+exit 1
 
 #
 # An operator is one token, and these are not it.

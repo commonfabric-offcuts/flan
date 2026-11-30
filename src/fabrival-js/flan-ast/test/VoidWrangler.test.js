@@ -213,8 +213,7 @@ describe('`??` in an expression', () => {
     ${'1 ? 2'}           | ${'1:3: Unexpected character: `?`.'}
     ${'1 ? ? 2'}         | ${'1:3: Unexpected character: `?`.'}
     ${'1 ??? 2'}         | ${'1:5: Unexpected character: `?`.'}
-    ${'void ?? 1'}       | ${'1:1: Unexpected word: `void`.'}
-    ${'1 ?? void'}       | ${'1:6: Unexpected word: `void`.'}
+    ${'[void ?? 1]'}     | ${'1:7: Unexpected token `??`; expected `,` or `]`.'}
     ${'{ z: 0, "a" ?? "b": 1 }'} | ${'1:13: Unexpected token `??`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);

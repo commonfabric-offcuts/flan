@@ -222,7 +222,6 @@ describe('the prefix operators', () => {
     ${'!!t ?? 1'}   | ${'1:5: Cannot mix `!` with `??` without parentheses.'}
     ${'[!t ?? 1]'}  | ${'1:5: Cannot mix `!` with `??` without parentheses.'}
     ${'t ?? !t ?? 1'} | ${'1:9: Cannot mix `!` with `??` without parentheses.'}
-    ${'!void'}      | ${'1:2: Unexpected word: `void`.'}
     ${'t!'}         | ${'1:2: Unexpected token `!` after the expression.'}
     ${'1 ~ 2'}      | ${'1:3: Unexpected token `~` after the expression.'}
     ${'1 !~ 2'}     | ${'1:3: Unexpected token `!` after the expression.'}
@@ -241,7 +240,6 @@ describe('the prefix operators', () => {
     ${'+n ?? 1'}    | ${'1:4: Cannot mix `+` with `??` without parentheses.'}
     ${'- 1 ?? 1'}   | ${'1:5: Cannot mix `-` with `??` without parentheses.'}
     ${'n ?? -n ?? 1'} | ${'1:9: Cannot mix `-` with `??` without parentheses.'}
-    ${'-void'}      | ${'1:2: Unexpected word: `void`.'}
     ${'-= 1'}       | ${'1:2: Unexpected token `=`; expected an expression.'}
     ${'n - 1'}      | ${'1:3: Unexpected token `-` after the expression.'}
     ${'n + 1'}      | ${'1:3: Unexpected token `+` after the expression.'}

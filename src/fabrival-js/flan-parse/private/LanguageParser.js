@@ -323,6 +323,7 @@ export class LanguageParser extends LanguageValueParser {
 
           return !(next.isPunctuation(':')
             || (LanguageParser.#isIdentifier(first)
+              && !LanguageParser.#isReservedWord(first.text)
               && (next.isPunctuation(',') || next.isPunctuation('}'))));
         }
 
@@ -789,6 +790,9 @@ export class LanguageParser extends LanguageValueParser {
             prefix, token.location);
         } else if (token.text === VarDef.KEYWORD) {
           throw FabrivalSyntaxError.constNotStatement(token.location);
+        } else if (token.text === LanguageParser.#VOID_WORD) {
+          // `void` as an expression produces no value: the empty block.
+          return Block.of([], null, this.#spanOf(token.position));
         } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)) {
           break;
         } else if (!LanguageParser.#isIdentifier(token)) {
@@ -1060,6 +1064,13 @@ export class LanguageParser extends LanguageValueParser {
    * value.
    */
   static #VALUE_OPENERS = Object.freeze(['[', '{', '#']);
+
+  /**
+   * @type {string} The word which, as an expression, produces no value. At
+   * an array element or a record entry's value, the value syntax reads it
+   * first, as a hole or as the entry's absence.
+   */
+  static #VOID_WORD = 'void';
 
   /**
    * Indicates whether a token is a binary operator.

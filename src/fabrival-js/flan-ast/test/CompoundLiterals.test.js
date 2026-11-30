@@ -188,11 +188,11 @@ describe('parsing', () => {
     ${'value[(1)]'}              | ${null}
     ${'{ a: void }'}             | ${null}
     ${'{ (k): void }'}           | ${null}
-    ${'{ a: (void) }'}           | ${'1:7: Unexpected word: `void`.'}
+    ${'{ a: (void) }'}           | ${null}
     ${'{ a: void * 2 }'}         | ${'1:11: Unexpected token `*`; expected `,` or `}`.'}
     ${'{ a: void.size }'}        | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
-    ${'void'}                    | ${'1:1: Unexpected word: `void`.'}
-    ${'{ void }'}                 | ${'1:8: Unexpected token `}`; expected `:`.'}
+    ${'void'}                    | ${null}
+    ${'{ void }'}                | ${null}
   `('parses $text, or throws a syntax error for it', ({ text, message }) => {
     if (message === null) {
       expect(() => FlanParser.parseExpression(text)).not.toThrow();

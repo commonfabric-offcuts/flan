@@ -161,12 +161,16 @@ are those of the
   [`globals`](../runtime/globals.md) to what the host provides, as its
   [manual](../fvi/README.md#expressions) describes. The words the value syntax
   reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
-  `void`) are never variables: the first six are literals, and `void`
-  is not a value at all, but syntax of two compound literals: an array
+  `void`) are never variables: the first six are literals, and `void` is
+  an expression which produces no value (the empty
+  [block](#blocks), as `{ void }` is). As an array element or a record
+  entry's value, where no value would be no element or no entry, `void` is
+  the syntax of the literal there, with the same sense: an array
   [hole](../data-model/array.md#fval1-syntax), and a record's
-  [`void` entry](../data-model/record.md#flan-syntax). Anywhere a value is
-  expected, `void` is a syntax error. A word which is not an identifier
-  (`Tag@1`, `a@b`) is a syntax error.
+  [`void` entry](../data-model/record.md#flan-syntax). Anywhere else a value
+  is required, `void` is the usual error for an expression which produces
+  no value. A word which is not an identifier (`Tag@1`, `a@b`) is a syntax
+  error.
 
   A variable is also written `#ident("<name>")`: the word `ident` directly
   after a `#`, then one string in parentheses, whose content is the name.
@@ -479,8 +483,10 @@ expression after the `??` is the **alternative**.
   operand of a spread (`...a ?? b` spreads `a ?? b`), and in parentheses,
   which is where a key position of a literal takes it, as it takes any
   expression.
-* `void` is not an expression (it is syntax of a literal, for a hole or an
-  absent entry), so it is not an operand: `void ?? 1` is a syntax error.
+* `void` is an expression which produces no value, so `void ?? 1` is `1`.
+  As an array element or a record entry's value, though, `void` is the
+  literal's hole or absent entry, so `[void ?? 1]` is a syntax error: there,
+  an operand that may produce no value goes in parentheses.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
@@ -935,7 +941,9 @@ result produces none, the block [produces no value](#no-value). The
 statements' own values are not used. A `=>` statement anywhere but last in a
 block is a syntax error, and so is one in a statement list, which has no
 result. A block holds at least a statement or a result: `{}` is the empty
-record, and an empty element (`{ ; }`) is a syntax error, as in a list.
+record, and an empty element (`{ ; }`) is a syntax error, as in a list. A
+block that does nothing is written `{ void }`, or simply `void`, which is
+the same.
 
 A block is a scope of its own: a name it declares is in scope from the
 statement after the declaration through the end of the block, its result
@@ -949,6 +957,8 @@ follows the `{` decides: it is a record if it is a `}` (the empty record), a
 identifier and a `,` or a `}`; it is a block otherwise, whether or not what
 follows is a valid block. So `{ a: 1 }` is a record, `{ a }` and `{ a, b }`
 are records (not valid ones yet), and `{ a; }` and `{ a.b() }` are blocks.
+A reserved word is not an identifier, so `{ void }` and `{ true }` are
+blocks.
 
 ```
 $ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
@@ -1162,7 +1172,9 @@ is applied for what it prints. An expression whose last getter call, method
 call, bracket form, or call produces no value produces none itself, and so
 does that expression in parentheses. A getter may produce no value too,
 where what it gets is not there, as the `.name` of an
-[`iota`](../runtime/iota.md) which has no name does.
+[`iota`](../runtime/iota.md) which has no name does. The expression `void`
+produces no value and does nothing else, as does a [block](#blocks)
+without a result.
 
 * At the top level, an expression which produces no value yields no result:
   a context which writes each result, as `fvi` does, writes nothing for it.
@@ -1172,8 +1184,10 @@ where what it gets is not there, as the `.name` of an
   hole count, a record key or value, or an instance's tag or payload; and as
   the operand of a spread entry, and the arguments of a call with an
   argument spread. It does not make a
-  hole or an absent entry: those are what the `void` of a literal means, and
-  `void` is syntax, not an expression.
+  hole or an absent entry: those are what `void` written as an array
+  element or a record entry's value means, where the literal's syntax reads
+  it before any expression (so `[void]` has a hole, and `[(void)]` is the
+  error).
 * A [`void` wrangler](#the-void-wrangler) gives an expression which may
   produce no value an alternative: `a ?? b` is what `a` produces, or else
   what `b` does. It is how a program has a value either way.

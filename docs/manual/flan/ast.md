@@ -240,6 +240,9 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A block is a `Block`, each of its statements but a `=>` one an expression
   or a `VarDef`, and its `=>` statement's expression its `result`. A program
   that `flan` runs is a `Block` too, whose text has no braces.
+* `void` as an expression (anywhere but an array element or a record
+  entry's value, where it is the literal's hole or absent entry) is the empty
+  `Block`: no statements and no `result`.
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `void` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it

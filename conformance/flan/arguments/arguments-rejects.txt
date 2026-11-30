@@ -3,7 +3,9 @@
 # expression does, or, among a method's arguments, as a spread, so what can
 # begin neither is the error for the start of an expression: a missing argument,
 # a trailing comma, a spread with no expression. A bracket form holds one
-# expression, and a spread there is an error of its own. `void` is no value.
+# expression, and a spread there is an error of its own. `void` produces no
+# value, so as an argument, a spread's operand, or a key it is the runtime
+# error for one which produces none.
 # After an argument, only more of its expression (`[`, `.`, `(`, or `??`), or what
 # ends it (a `,` or the `)` among a method call's arguments, the `]` in
 # brackets), may follow.
@@ -58,9 +60,9 @@ exit 2
 $ fvi 'it.f(...void)' < null.fval
 --
 stderr:
-program:1:9: Unexpected word: `void`.
+stdin: program:1:9-12: Cannot use an expression which produces no value as the arguments of a method call.
 --
-exit 2
+exit 1
 
 $ fvi 'it.f(...it' < null.fval
 --
@@ -79,16 +81,16 @@ exit 2
 $ fvi 'it.f(void)' < null.fval
 --
 stderr:
-program:1:6: Unexpected word: `void`.
+stdin: program:1:6-9: Cannot use an expression which produces no value as a method argument.
 --
-exit 2
+exit 1
 
 $ fvi 'it[void]' < null.fval
 --
 stderr:
-program:1:4: Unexpected word: `void`.
+stdin: program:1:4-7: Cannot use an expression which produces no value as a bracket key.
 --
-exit 2
+exit 1
 
 $ fvi 'it.f(1,)' < null.fval
 --

@@ -193,6 +193,71 @@ describe('Block', () => {
     });
   });
 
+  describe('`void` as an expression', () => {
+    test('parses to an empty block, spanning the word', () => {
+      const node = /** @type {Block} */ (
+        FlanParser.parseExpression('void', 'p'));
+
+      expect(node.kind).toBe('block');
+      expect(node.statements).toEqual([]);
+      expect(node.result).toBeNull();
+      expect(node.span?.start).toBe(0);
+      expect(node.span?.length).toBe(4);
+    });
+
+    test.each`
+    text
+    ${'{ void }'}
+    ${'{ => void }'}
+    ${'{ true }'}
+    `('parses `$text` as a block', ({ text }) => {
+      expect(FlanParser.parseExpression(text).kind).toBe('block');
+    });
+
+    test('produces no value', () => {
+      expect(run('void')).toBeNull();
+      expect(run('{ => void }')).toBeNull();
+      expect(run('(void)')).toBeNull();
+    });
+
+    test('has `??` give its alternative', () => {
+      expect(run('void ?? x')).toBe(7n);
+    });
+
+    test('keeps the literal meanings in arrays and records', () => {
+      const arr = /** @type {*} */ (
+        FlanRuntime.prepareExpression(FlanParser.parseExpression('[void, 1]'))
+          .evaluateElseNull(new Vat().globalEnvironment));
+      const rec = /** @type {*} */ (
+        FlanRuntime.prepareExpression(FlanParser.parseExpression('{ a: void }'))
+          .evaluateElseNull(new Vat().globalEnvironment));
+
+      expect(arr.length).toBe(2);
+      expect(arr.getElseNull(0)).toBeNull();
+      expect(rec.size).toBe(0);
+    });
+
+    test.each`
+    text
+    ${'void.type'}
+    ${'[(void)]'}
+    ${'{ a: (void) }'}
+    ${'[1].f(void)'}
+    `('is a runtime error where a value is required: `$text`', ({ text }) => {
+      expect(() => run(text)).toThrow(FabrivalRuntimeError);
+    });
+
+    test('is a runtime error as a `const` value', () => {
+      expect(() => run('{ const a = void; => 1 }'))
+        .toThrow(FabrivalRuntimeError);
+    });
+
+    test('is a syntax error as a `??` operand in an array element', () => {
+      expect(() => FlanParser.parseExpression('[void ?? 1]'))
+        .toThrow(FabrivalSyntaxError);
+    });
+  });
+
   describe('free variables', () => {
     test('are those not declared before their use in the block', () => {
       const block = FlanParser.parseExpression('{ const a = b; => [a, c] }');

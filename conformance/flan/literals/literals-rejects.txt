@@ -29,13 +29,6 @@ program:1:1: Cannot use the format prefix `fval2:` in an expression.
 --
 exit 2
 
-$ fvi 'void' < null.fval
---
-stderr:
-program:1:1: Unexpected word: `void`.
---
-exit 2
-
 $ fvi 'x' < null.fval
 --
 stderr:

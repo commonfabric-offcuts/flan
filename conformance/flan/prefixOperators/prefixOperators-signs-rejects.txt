@@ -82,9 +82,9 @@ exit 2
 $ fvi --no-read '-void'
 --
 stderr:
-program:1:2: Unexpected word: `void`.
+program:1:1-5: Cannot use an expression which produces no value as the receiver of a method call.
 --
-exit 2
+exit 1
 
 #
 # There is no binary `+` or `-`, so each of these is an operand followed by

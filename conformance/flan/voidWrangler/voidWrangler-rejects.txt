@@ -128,25 +128,6 @@ program:1:5: Unexpected character: `?`.
 exit 2
 
 #
-# `void` is not an expression: it is syntax for a hole or an absent entry,
-# inside a literal.
-#
-
-$ fvi --no-read 'void ?? 1'
---
-stderr:
-program:1:1: Unexpected word: `void`.
---
-exit 2
-
-$ fvi --no-read '1 ?? void'
---
-stderr:
-program:1:6: Unexpected word: `void`.
---
-exit 2
-
-#
 # A key position takes a part, in parentheses, and a `void` wrangler there is
 # inside them.
 #

@@ -125,6 +125,17 @@ $ flan --debug-ast --eval '{ const a = 1; => a }; => 2'
 }
 --
 
+$ flan --debug-ast --eval 'void'
+#core.flan.ast.Block@1 {
+  span: {
+    length: 4,
+    path: "program",
+    start: 0
+  },
+  statements: []
+}
+--
+
 $ flan --debug-ast --eval 'x.f(1)'
 #core.flan.ast.Call@1 {
   args: [

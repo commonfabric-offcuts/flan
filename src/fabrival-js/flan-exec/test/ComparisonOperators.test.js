@@ -165,7 +165,6 @@ describe('the comparison operators', () => {
     ${'1 :== 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 : ==: 1'}         | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 :=: 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
-    ${'void :==: 1'}       | ${'1:1: Unexpected word: `void`.'}
     ${'{ z: 0, a:==: 1 }'}       | ${'1:10: Unexpected token `:==:`; expected `:`.'}
     ${'{ z: 0, "a" :==: "b": 1 }'} | ${'1:13: Unexpected token `:==:`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {

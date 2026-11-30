@@ -486,9 +486,16 @@ describe('variables', () => {
       .evaluate(Environment.EMPTY).string).toBe(typeName);
   });
 
-  test('`void` is reserved, not a variable', () => {
-    expect(() => FlanParser.parseExpression('void')).toThrow('Unexpected word: `void`.');
-    expect(() => FlanParser.parseExpression('void.type')).toThrow(FabrivalSyntaxError);
+  test('`void` is reserved: an expression with no value, not a variable', () => {
+    const expression = FlanParser.parseExpression('void');
+
+    expect(rootOf(expression).kind).toBe('block');
+    expect(FreeVariables.of(expression)).toStrictEqual([]);
+    expect(FlanRuntime.prepareExpression(expression)
+      .evaluateElseNull(Environment.EMPTY)).toBeNull();
+    expect(() => FlanRuntime.prepareExpression(
+      FlanParser.parseExpression('void.type')).evaluate(Environment.EMPTY))
+      .toThrow(FabrivalRuntimeError);
   });
 
   test('a word which is not an identifier is a syntax error', () => {
@@ -715,7 +722,6 @@ describe('method calls', () => {
     ${'value.f(a;)'}      | ${'1:10: Unexpected token `;`; expected `,` or `)`.'}
     ${'value.f(a]'}       | ${'1:10: Unexpected token `]`; expected `,` or `)`.'}
     ${'value.f(1)x'}      | ${'1:11: Unexpected token `x` after the expression.'}
-    ${'value.f(void)'}    | ${'1:9: Unexpected word: `void`.'}
     ${'value.f(...)'}     | ${'1:12: Unexpected token `)`; expected an expression.'}
     ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected an expression.'}
     ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `,` or `)`.'}

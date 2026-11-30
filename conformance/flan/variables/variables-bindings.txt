@@ -122,9 +122,3 @@ program:1:1: Not an identifier: `a@b`.
 --
 exit 2
 
-$ fvi 'void' < array.fval
---
-stderr:
-program:1:1: Unexpected word: `void`.
---
-exit 2
