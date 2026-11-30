@@ -11,9 +11,9 @@ import { Evaluation } from '#p/Evaluation';
  * The executable form of a `VarDef`: what evaluating a `const`
  * declaration does, which is to evaluate its expression, which must produce a
  * value, for the value its name is to be bound to. Binding the name is the
- * work of whatever runs the statements (`ProgramExec`), since the binding is
- * for the statements which follow this one and not for this one. One of the
- * internal objects that `Translator` makes from a parsed program.
+ * work of whatever runs the statements (`StatementSequenceExec`), since the
+ * binding is for the statements which follow this one and not for this one. One
+ * of the internal objects that `Translator` makes from a parsed program.
  */
 export class VarDefExec {
   /** @type {string} The name, which may be any string. */

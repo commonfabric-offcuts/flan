@@ -10,7 +10,14 @@ import {
 
 /** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/fabrival').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/fabrival').Program} Program */
+/** @typedef {import('@this/fabrival').Block} Block */
+/** @typedef {import('@this/fabrival').Call} Call */
+/**
+ * @typedef {Block|Call|import('@this/fabrival').Literal
+ *   |import('@this/fabrival').VarRef|import('@this/fabrival').Apply
+ *   |import('@this/fabrival').VoidWrangler
+ *   |import('@this/fabrival').Intrinsics} FlanExpression
+ */
 
 /**
  * A run of `flan`: the command line read, the program read and parsed, and
@@ -260,11 +267,15 @@ failed as it ran; 2 for a usage error.`;
       : StreamStyles.forIo(tty, io, queryBackground);
     const { text, name }  = FlanRunner.#programOf(rest[0], evaluate, io);
 
-    /** @type {Program} */
+    // A program is a block without braces; with `--eval`, it may instead be
+    // one expression.
+    /** @type {FlanExpression} */
     let program;
 
     try {
-      program = FlanParser.parseProgram(text, name);
+      program = evaluate
+        ? FlanParser.parseExpressionOrBlock(text, name)
+        : FlanParser.parseBlock(text, name);
     } catch (e) {
       if (e instanceof FabrivalSyntaxError) {
         return FlanRunner.#fail(io, e.message);
@@ -303,24 +314,17 @@ failed as it ran; 2 for a usage error.`;
       args: rest.slice(1).map((a) => new FabricString(a))
     }));
 
-    const prepared = FlanRuntime.prepareProgram(program);
+    const prepared = FlanRuntime.prepareExpression(program);
 
-    // With `--eval`, the value of the program's last statement, if that is
-    // an expression which produces one, is printed to `stdout` as the
-    // program's own `stdout.printValue()` would with no options. Every other
-    // result is discarded: output is what the program prints.
-    const statements = program.statements;
-    const printLast  = evaluate
-      && (statements[statements.length - 1].kind !== 'varDef');
-    let   last       = null;
-
+    // With `--eval`, the program's value, if it produces one, is printed to
+    // `stdout` as the program's own `stdout.printValue()` would with no
+    // options: the expression's, or the block's (its `=>` result). A
+    // program run from a file prints only what it prints itself.
     try {
-      for (const result of prepared.results(env)) {
-        last = result;
-      }
+      const value = prepared.evaluateElseNull(env);
 
-      if (printLast && (last !== null)) {
-        stdout.printValue(last, PrintFormat.DEFAULT);
+      if (evaluate && (value !== null)) {
+        stdout.printValue(value, PrintFormat.DEFAULT);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
@@ -336,7 +340,7 @@ failed as it ran; 2 for a usage error.`;
    * Writes the program's AST to stdout, as FVAL1 in the default layout,
    * styled and laid out per `--tty` and what the output is.
    *
-   * @param {Program} program The program.
+   * @param {FlanExpression} program The program.
    * @param {TtyOptions} tty The tty options.
    * @param {object} io The I/O environment.
    * @param {() => ?{ r: number, g: number, b: number }} queryBackground

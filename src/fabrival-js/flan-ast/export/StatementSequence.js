@@ -11,9 +11,9 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * A parsed statement list, per the manual's Flan page: one or more
  * statements, each an expression or a `const` declaration, to be evaluated in
- * order in one environment. `FlanParser.parseProgram()` makes one from text,
- * and `FlanRuntime.prepareProgram()` prepares one for evaluation. Make one
- * directly with {@link Program.of}.
+ * order in one environment. `FlanParser.parseStatementSequence()` makes one
+ * from text, and `FlanRuntime.prepareStatementSequence()` prepares one for
+ * evaluation. Make one directly with {@link StatementSequence.of}.
  *
  * Flan's scoping is lexical: a name refers to the binding in scope where the
  * name is written, which in a list is the nearest declaration of it before
@@ -24,10 +24,10 @@ import { AstPayload } from '#p/AstPayload';
  * `FreeVariables.of()` is the same rule applied to the text alone.
  *
  * As a value, it is the instance
- * `core.flan.ast.Program@1 { statements }` (see the manual's page on
+ * `core.flan.ast.StatementSequence@1 { statements }` (see the manual's page on
  * Flan AST types).
  */
-export class Program extends FabricInstance {
+export class StatementSequence extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -37,8 +37,8 @@ export class Program extends FabricInstance {
   #statements;
 
   /**
-   * Constructs an instance. Use {@link Program.of} (or
-   * `FlanParser.parseProgram()`) rather than calling this directly.
+   * Constructs an instance. Use {@link StatementSequence.of} (or
+   * `FlanParser.parseStatementSequence()`) rather than calling this directly.
    *
    * @param {Array<FlanExpression|VarDef>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
@@ -46,7 +46,7 @@ export class Program extends FabricInstance {
    */
   constructor(statements, span = null) {
     if (!Array.isArray(statements) || (statements.length === 0)) {
-      throw FabrivalArgumentError.mustBe('statements', Program.#STATEMENTS);
+      throw FabrivalArgumentError.mustBe('statements', StatementSequence.#STATEMENTS);
     }
 
     const declared = new Set();
@@ -59,14 +59,14 @@ export class Program extends FabricInstance {
         }
         declared.add(statement.name);
       } else if (!AstPayload.isExpression(statement)) {
-        throw FabrivalArgumentError.mustBe('statements', Program.#STATEMENTS);
+        throw FabrivalArgumentError.mustBe('statements', StatementSequence.#STATEMENTS);
       }
     }
 
     const theStatements = Object.freeze([...statements]);
     const theSpan       = AstPayload.spanOf(span);
 
-    super(Program.TAG, AstPayload.payload(
+    super(StatementSequence.TAG, AstPayload.payload(
       [['statements', AstPayload.array(theStatements)]], theSpan));
 
     this.#statements = theStatements;
@@ -77,9 +77,9 @@ export class Program extends FabricInstance {
   // Instance members
   //
 
-  /** @returns {'program'} The kind of node this is. */
+  /** @returns {'statementSequence'} The kind of node this is. */
   get kind() {
-    return 'program';
+    return 'statementSequence';
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -100,7 +100,7 @@ export class Program extends FabricInstance {
   //
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
-  static TAG = AstPayload.tag('Program');
+  static TAG = AstPayload.tag('StatementSequence');
 
   /** @type {string} What the statements must be, for argument errors. */
   static #STATEMENTS = 'non-empty Array<Literal|VarRef|Call'
@@ -112,10 +112,10 @@ export class Program extends FabricInstance {
    * @param {Array<FlanExpression|VarDef>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @returns {Program} The instance.
+   * @returns {StatementSequence} The instance.
    */
   static of(statements, span = null) {
-    return new Program(statements, span);
+    return new StatementSequence(statements, span);
   }
 
   static {

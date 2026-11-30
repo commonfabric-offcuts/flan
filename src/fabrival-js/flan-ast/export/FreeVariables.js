@@ -1,16 +1,20 @@
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
 /** @typedef {import('#x/Apply').Apply} Apply */
+/** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
-/** @typedef {import('#x/Program').Program} Program */
+/**
+ * @typedef {import('#x/StatementSequence').StatementSequence}
+ * StatementSequence
+ */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Call|Intrinsics|Literal|Program|VarDef|VarRef
+ * @typedef {Apply|Block|Call|Intrinsics|Literal|StatementSequence|VarDef|VarRef
  *   |VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
@@ -57,6 +61,11 @@ export class FreeVariables {
         break;
       }
 
+      case 'block': {
+        this.#addScope(node.statements, node.result);
+        break;
+      }
+
       case 'call': {
         this.#add(node.target);
 
@@ -78,8 +87,8 @@ export class FreeVariables {
         break;
       }
 
-      case 'program': {
-        this.#addProgram(node);
+      case 'statementSequence': {
+        this.#addScope(node.statements, null);
         break;
       }
 
@@ -105,18 +114,21 @@ export class FreeVariables {
   }
 
   /**
-   * Adds the names a program refers to: each statement's, but for those a
-   * statement before it declares.
+   * Adds the names a scope's statements (a statement sequence's, or a
+   * block's) and its result refer to: each statement's, and the result's,
+   * but for those a statement before it in the scope declares.
    *
-   * @param {Program} program The program.
+   * @param {ReadonlyArray<FlanNode>} statements The statements, in order.
+   * @param {?FlanNode} result The result, or `null` for none.
    */
-  #addProgram(program) {
+  #addScope(statements, result) {
     const declared = new Set();
+    const parts    = (result === null) ? statements : [...statements, result];
 
-    for (const statement of program.statements) {
+    for (const part of parts) {
       const inner = new FreeVariables();
 
-      inner.#add(statement);
+      inner.#add(part);
 
       for (const [name, variable] of inner.#variables) {
         if (!declared.has(name) && !this.#variables.has(name)) {
@@ -124,8 +136,8 @@ export class FreeVariables {
         }
       }
 
-      if (statement.kind === 'varDef') {
-        declared.add(statement.name);
+      if (part.kind === 'varDef') {
+        declared.add(part.name);
       }
     }
   }

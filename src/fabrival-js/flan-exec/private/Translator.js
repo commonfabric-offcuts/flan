@@ -2,25 +2,29 @@ import { FabrivalInternalError } from '@this/error';
 import { FabricIntrinsics } from '@this/std-core';
 
 import { ApplyExec } from '#p/ApplyExec';
+import { BlockExec } from '#p/BlockExec';
 import { CallExec } from '#p/CallExec';
 import { LiteralExec } from '#p/LiteralExec';
-import { ProgramExec } from '#p/ProgramExec';
+import { StatementSequenceExec } from '#p/StatementSequenceExec';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
 import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /** @typedef {import('@this/flan-ast').Apply} Apply */
+/** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
-/** @typedef {import('@this/flan-ast').Program} Program */
+/** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
+/** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics} FlanExpression
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block}
+ *   FlanExpression
  * An expression node.
  */
 
@@ -68,6 +72,15 @@ export class Translator {
           span);
       }
 
+      case 'block': {
+        return new BlockExec(
+          Translator.#translateStatements(node.statements, inner),
+          (node.result === null)
+            ? null
+            : Translator.translateExpression(node.result, inner),
+          span);
+      }
+
       case 'call': {
         return new CallExec(
           Translator.translateExpression(node.target, inner),
@@ -106,25 +119,38 @@ export class Translator {
   /**
    * Translates a program.
    *
-   * @param {Program} program The program.
-   * @returns {ProgramExec} Its translation.
+   * @param {StatementSequence} program The program.
+   * @returns {StatementSequenceExec} Its translation.
    */
-  static translateProgram(program) {
+  static translateStatementSequence(program) {
     const span  = Translator.#spanOf(program, null);
     const inner = span?.path ?? null;
 
-    return new ProgramExec(program.statements.map((statement) => {
+    return new StatementSequenceExec(
+      Translator.#translateStatements(program.statements, inner), span);
+  }
+
+  /**
+   * Translates the statements of a scope (a statement sequence's or a
+   * block's).
+   *
+   * @param {ReadonlyArray<FlanExpression|VarDef>} statements The statements.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {Array<ExpressionExec|VarDefExec>} Their translations.
+   */
+  static #translateStatements(statements, path) {
+    return statements.map((statement) => {
       if (statement.kind === 'varDef') {
-        const defSpan = Translator.#spanOf(statement, inner);
+        const defSpan = Translator.#spanOf(statement, path);
 
         return new VarDefExec(statement.name,
           Translator.translateExpression(
-            statement.expression, defSpan?.path ?? inner),
+            statement.expression, defSpan?.path ?? path),
           defSpan);
       }
 
-      return Translator.translateExpression(statement, inner);
-    }), span);
+      return Translator.translateExpression(statement, path);
+    });
   }
 
   /**

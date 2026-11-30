@@ -36,8 +36,8 @@ export function spanText(source, fn) {
 
 /**
  * Wraps a prepared expression or program (`FlanRuntime.prepareExpression()`
- * or `prepareProgram()`) so that what evaluating it throws is rewritten as
- * {@link spanText} rewrites it.
+ * or `prepareStatementSequence()`) so that what evaluating it throws is
+ * rewritten as {@link spanText} rewrites it.
  *
  * @template {object} T
  * @param {*} source The source text the expression or program was parsed

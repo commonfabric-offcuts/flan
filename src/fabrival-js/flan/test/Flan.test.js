@@ -144,11 +144,31 @@ describe('run()', () => {
       .toEqual({ status: 0, stdout: '', stderr: '' });
   });
 
-  test('prints the last statement\'s value with `--eval`, if it has one', () => {
-    expect(run(['--eval', '1; [2]; "three"']))
+  test('prints the value of `--eval`\'s one expression', () => {
+    expect(run(['--eval', '"three"']))
       .toEqual({ status: 0, stdout: '"three"\n', stderr: '' });
-    expect(run(['--eval', 'const n = 2; [n]']).stdout)
+  });
+
+  test('prints the `=>` value of `--eval`\'s block, if it has one', () => {
+    expect(run(['--eval', '1; [2]; => "three"']))
+      .toEqual({ status: 0, stdout: '"three"\n', stderr: '' });
+    expect(run(['--eval', 'const n = 2; => [n]']).stdout)
       .toBe('[\n  2\n]\n');
+    expect(run(['--eval', '{ const n = 2; => n }']).stdout).toBe('2\n');
+  });
+
+  test('prints nothing with `--eval` for a block with no `=>`', () => {
+    expect(run(['--eval', '1; [2]; "three"']))
+      .toEqual({ status: 0, stdout: '', stderr: '' });
+    expect(run(['--eval', '"three";']))
+      .toEqual({ status: 0, stdout: '', stderr: '' });
+  });
+
+  test('prints nothing for a program file\'s `=>` value', () => {
+    const files = { 'p.flan': 'const n = 1\n=> n' };
+
+    expect(run(['p.flan'], { files }))
+      .toEqual({ status: 0, stdout: '', stderr: '' });
   });
 
   test('prints nothing with `--eval` for a last `const` or no value', () => {
@@ -242,9 +262,18 @@ describe('run()', () => {
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
-    expect(result.stdout).toMatch(/^#core\.flan\.ast\.Program@1 \{\n/);
+    expect(result.stdout).toMatch(/^#core\.flan\.ast\.Call@1 \{\n/);
     expect(result.stdout).toContain('path: "program"');
     expect(result.stdout).not.toMatch(/^x/);
+  });
+
+  test('writes a program file\'s AST as a `Block`', () => {
+    const files  = { 'p.flan': 'const n = 1\n=> n' };
+    const result = run(['--debug-ast', 'p.flan'], { files });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/^#core\.flan\.ast\.Block@1 \{\n/);
+    expect(result.stdout).toContain('result: #core.flan.ast.VarRef@1');
   });
 
   test('applies `--tty` to `--debug-ast` output', () => {

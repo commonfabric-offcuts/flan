@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Call, FreeVariables, Program, VarDef, VarRef
+  Call, FreeVariables, StatementSequence, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
@@ -56,11 +56,11 @@ describe('FlanParser', () => {
     });
   });
 
-  describe('parseProgram()', () => {
+  describe('parseStatementSequence()', () => {
     test('parses a statement list, declarations included', () => {
-      const program = FlanParser.parseProgram('const a = 1; a\nx');
+      const program = FlanParser.parseStatementSequence('const a = 1; a\nx');
 
-      expect(program).toBeInstanceOf(Program);
+      expect(program).toBeInstanceOf(StatementSequence);
       expect(program.statements).toHaveLength(3);
       expect(program.statements[0]).toBeInstanceOf(VarDef);
       expect(program.statements[1]).toBeInstanceOf(VarRef);
@@ -69,23 +69,23 @@ describe('FlanParser', () => {
     });
 
     test('parses a single expression as a list of one', () => {
-      const program = FlanParser.parseProgram('x.length');
+      const program = FlanParser.parseStatementSequence('x.length');
 
       expect(program.statements).toHaveLength(1);
       expect(program.statements[0]).toBeInstanceOf(Call);
     });
 
     test('locates an error in the given path', () => {
-      expect(() => FlanParser.parseProgram('1;;', 'some/file'))
+      expect(() => FlanParser.parseStatementSequence('1;;', 'some/file'))
         .toThrow(/^some\/file:1:3: /);
-      expect(() => FlanParser.parseProgram('1;;'))
+      expect(() => FlanParser.parseStatementSequence('1;;'))
         .toThrow(/^1:3: /);
     });
 
     test('parses the same in small chunks as in one', () => {
       const text   = 'const a = [1, 2]\na.length; x';
-      const whole  = FlanParser.parseProgram(text);
-      const chunky = FlanParser.parseProgram(chunkySource(text));
+      const whole  = FlanParser.parseStatementSequence(text);
+      const chunky = FlanParser.parseStatementSequence(chunkySource(text));
 
       expect(chunky.statements).toHaveLength(whole.statements.length);
       expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));

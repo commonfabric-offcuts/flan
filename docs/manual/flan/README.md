@@ -131,6 +131,12 @@ chapter specifies them. The additions:
   a name to a value for the statements after it, as the
   [`const` declarations](#const-declarations) section describes: `const n =
   it.length; [n, n]`. The word `const` is reserved.
+* **Blocks.** `{ <statement>; ... }` is an expression made of statements, in
+  a scope of its own, which produces the value of a final `=> <expression>`
+  statement, or no value without one, as the [blocks](#blocks) section
+  describes: `{ const n = it.length; => [n, n] }`. A `{` begins a block
+  unless what follows it makes a record. In FVAL1, `{` always begins a
+  record, and `=>` is not a token.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -912,6 +918,56 @@ $ fvi --no-read '[const x = 1]'
 program:1:2: Cannot use `const` except to begin a statement.
 ```
 
+### Blocks
+
+A **block** is an expression made of statements: a `{`, statements ended as
+a [statement list](#statement-lists)'s are (by a line break outside every
+delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
+**result**, `=>` and an expression:
+
+```
+{ <statement>; ...; => <expression> }
+```
+
+The block evaluates its statements in order, each once, and then its
+result, and it produces the result's value; without a result, or if the
+result produces none, the block [produces no value](#no-value). The
+statements' own values are not used. A `=>` statement anywhere but last in a
+block is a syntax error, and so is one in a statement list, which has no
+result. A block holds at least a statement or a result: `{}` is the empty
+record, and an empty element (`{ ; }`) is a syntax error, as in a list.
+
+A block is a scope of its own: a name it declares is in scope from the
+statement after the declaration through the end of the block, its result
+included, and nowhere outside the block. It may declare a name which is in
+scope around it, which the block's declaration then hides inside the block;
+it may declare a name only once itself.
+
+**Block or record.** A block and a record literal both begin with `{`. What
+follows the `{` decides: it is a record if it is a `}` (the empty record), a
+`...`, a record key and a `:`, a parenthesized expression and a `:`, or an
+identifier and a `,` or a `}`; it is a block otherwise, whether or not what
+follows is a valid block. So `{ a: 1 }` is a record, `{ a }` and `{ a, b }`
+are records (not valid ones yet), and `{ a; }` and `{ a.b() }` are blocks.
+
+```
+$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
+const n = 5; { const n = 1; => n }; n
+{ stdout.printStr("printed\n") }
+[{ => 1 }, { a: { => 2 } }]'
+[3,3]
+1
+5
+printed
+[1,{a:2}]
+
+$ fvi --no-read '{ => 1; 2 }'
+program:1:9: Cannot use a `=>` statement except as the last of a block.
+
+$ fvi --no-read '1; => 2'
+program:1:4: Cannot use a `=>` statement outside a block.
+```
+
 ### Examples
 
 From `fvi`, which binds the variable `it` to each value read:
@@ -1213,7 +1269,8 @@ postfixed      ::= primary
                  | postfixed "." name "(" arguments? ")"
                  | postfixed "[" key "]"
                  | postfixed "(" arguments? ")"
-primary        ::= variable | literal | "(" expression ")"
+primary        ::= variable | literal | "(" expression ")" | block
+block          ::= "{" (statement ";")* ("=>" expression ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
 name           ::= identifier | string
@@ -1268,9 +1325,11 @@ of the `element` and `property` above. As in FVAL1, an instance's tag, a
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.
 
-In a `statementList`, a line break outside every unclosed delimiter and
-every comment ends the statement it follows and stands for a `;` (see
-[statement lists](#statement-lists)); every other line break is whitespace.
+In a `statementList` and in a `block`, a line break outside every unclosed
+delimiter and every comment ends the statement it follows and stands for a
+`;` (see [statement lists](#statement-lists)); every other line break is
+whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
+begins a `block` or a `record` is as the [blocks](#blocks) section states.
 A `variable` which is an `identifier` is not the word `const`, nor a word the
 value syntax reserves, in an expression and as a `declaration`'s name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.

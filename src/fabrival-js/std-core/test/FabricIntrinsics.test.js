@@ -74,8 +74,9 @@ describe('FabricIntrinsics', () => {
   test('the comparison operators and computed instances are calls of its methods', () => {
     const vat = newVat();
 
-    const program = FlanRuntime.prepareProgram(FlanParser.parseProgram(
-      'const intrinsics = 5; [intrinsics, 1 :<: 2]'));
+    const program = FlanRuntime.prepareStatementSequence(
+      FlanParser.parseStatementSequence(
+        'const intrinsics = 5; [intrinsics, 1 :<: 2]'));
     const [result] = [...program.results(vat.globalEnvironment)];
 
     expect(/** @type {*} */ (result).equals(evaluate(vat, '[5, true]')))

@@ -34,7 +34,7 @@ The top level groups the areas by what their cases are mostly about:
   printing (`flan/streams/`), expressions which produce no value
   (`flan/noValue/`), the `void` wrangler (`flan/voidWrangler/`), statement
   lists and their line breaks (`flan/statementLists/`), `const` declarations
-  (`flan/declarations/`), the `flan`
+  (`flan/declarations/`), blocks (`flan/blocks/`), the `flan`
   hash algorithm (`flan/hashFlan/`), and
   constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,

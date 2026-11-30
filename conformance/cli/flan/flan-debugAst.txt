@@ -1,7 +1,8 @@
 #
 # `--debug-ast` writes the program's AST as FVAL1, in the default layout, with
-# spans, instead of running it. The root's span names the program as its
-# locations do; the nodes inside it inherit that path.
+# spans, instead of running it: a `Block` for a program from a file, and for
+# `--eval`, the expression's node or else a `Block`. The root's span names the
+# program as its locations do; the nodes inside it inherit that path.
 #
 
 prog.flan:
@@ -10,7 +11,7 @@ const n = it.length;
 --
 
 $ flan --debug-ast prog.flan
-#core.flan.ast.Program@1 {
+#core.flan.ast.Block@1 {
   span: {
     length: 31,
     path: "prog.flan",
@@ -76,127 +77,151 @@ $ flan --debug-ast prog.flan
 }
 --
 
+$ flan --debug-ast --eval '{ const a = 1; => a }; => 2'
+#core.flan.ast.Block@1 {
+  result: #core.flan.ast.Literal@1 {
+    span: {
+      length: 1,
+      start: 26
+    },
+    value: 2
+  },
+  span: {
+    length: 27,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.Block@1 {
+      result: #core.flan.ast.VarRef@1 {
+        name: @a,
+        span: {
+          length: 1,
+          start: 18
+        }
+      },
+      span: {
+        length: 21,
+        start: 0
+      },
+      statements: [
+        #core.flan.ast.VarDef@1 {
+          expression: #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 12
+            },
+            value: 1
+          },
+          name: @a,
+          span: {
+            length: 11,
+            start: 2
+          }
+        }
+      ]
+    }
+  ]
+}
+--
+
 $ flan --debug-ast --eval 'x.f(1)'
-#core.flan.ast.Program@1 {
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.Literal@1 {
+      span: {
+        length: 1,
+        start: 4
+      },
+      value: 1
+    }
+  ],
+  name: @f,
   span: {
     length: 6,
     path: "program",
     start: 0
   },
-  statements: [
+  target: #core.flan.ast.VarRef@1 {
+    name: @x,
+    span: {
+      length: 1,
+      start: 0
+    }
+  }
+}
+--
+
+$ flan --debug-ast --eval 'a == b'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @a,
+      span: {
+        length: 1,
+        start: 0
+      }
+    },
+    #core.flan.ast.VarRef@1 {
+      name: @b,
+      span: {
+        length: 1,
+        start: 5
+      }
+    }
+  ],
+  name: @"infix ==",
+  span: {
+    length: 6,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Intrinsics@1(null)
+}
+--
+
+$ flan --debug-ast --eval '#T@1({ a: (x) })'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.Literal@1 {
+      span: {
+        length: 3,
+        start: 1
+      },
+      value: @T@1
+    },
     #core.flan.ast.Call@1 {
       args: [
         #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 4
+            start: 7
           },
-          value: 1
-        }
-      ],
-      name: @f,
-      span: {
-        length: 6,
-        start: 0
-      },
-      target: #core.flan.ast.VarRef@1 {
-        name: @x,
-        span: {
-          length: 1,
-          start: 0
-        }
-      }
-    }
-  ]
-}
---
-
-$ flan --debug-ast --eval 'a == b'
-#core.flan.ast.Program@1 {
-  span: {
-    length: 6,
-    path: "program",
-    start: 0
-  },
-  statements: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @a,
-          span: {
-            length: 1,
-            start: 0
-          }
+          value: @a
         },
         #core.flan.ast.VarRef@1 {
-          name: @b,
+          name: @x,
           span: {
             length: 1,
-            start: 5
+            start: 11
           }
         }
       ],
-      name: @"infix ==",
+      name: @record,
       span: {
-        length: 6,
-        start: 0
+        length: 10,
+        start: 5
       },
       target: #core.flan.ast.Intrinsics@1(null)
     }
-  ]
-}
---
-
-$ flan --debug-ast --eval '#T@1({ a: (x) })'
-#core.flan.ast.Program@1 {
+  ],
+  name: @instance,
   span: {
     length: 16,
     path: "program",
     start: 0
   },
-  statements: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.Literal@1 {
-          span: {
-            length: 3,
-            start: 1
-          },
-          value: @T@1
-        },
-        #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.Literal@1 {
-              span: {
-                length: 1,
-                start: 7
-              },
-              value: @a
-            },
-            #core.flan.ast.VarRef@1 {
-              name: @x,
-              span: {
-                length: 1,
-                start: 11
-              }
-            }
-          ],
-          name: @record,
-          span: {
-            length: 10,
-            start: 5
-          },
-          target: #core.flan.ast.Intrinsics@1(null)
-        }
-      ],
-      name: @instance,
-      span: {
-        length: 16,
-        start: 0
-      },
-      target: #core.flan.ast.Intrinsics@1(null)
-    }
-  ]
+  target: #core.flan.ast.Intrinsics@1(null)
 }
 --
 
@@ -217,21 +242,13 @@ exit 1
 
 $ flan --tty='{ color: @ansi16, width: 50 }' --debug-ast --eval 'x' | quote
 """
-\e[1;32m#core.flan.ast.Program@1\e[0m {
+\e[1;32m#core.flan.ast.VarRef@1\e[0m {
+  \e[1;31mname\e[0m: \e[32m@x\e[0m,
   \e[1;31mspan\e[0m: {
     \e[1;31mlength\e[0m: \e[34m1\e[0m,
     \e[1;31mpath\e[0m: \e[32m"program"\e[0m,
     \e[1;31mstart\e[0m: \e[34m0\e[0m
-  },
-  \e[1;31mstatements\e[0m: [
-    \e[1;32m#core.flan.ast.VarRef@1\e[0m {
-      \e[1;31mname\e[0m: \e[32m@x\e[0m,
-      \e[1;31mspan\e[0m: {
-        \e[1;31mlength\e[0m: \e[34m1\e[0m,
-        \e[1;31mstart\e[0m: \e[34m0\e[0m
-      }
-    }
-  ]
+  }
 }
 """
 --

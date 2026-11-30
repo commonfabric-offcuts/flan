@@ -2,8 +2,9 @@
 ===============
 
 Flan's evaluation, of the AST of `@this/flan-ast`. `FlanRuntime` prepares a
-parsed program or expression for evaluation: `prepareProgram()` makes a
-`PreparedProgram`, whose `results(env)` evaluates the statements in order,
+parsed program or expression for evaluation: `prepareStatementSequence()`
+makes a `PreparedStatementSequence`, whose `results(env)` evaluates the
+statements in order,
 yielding each expression's result (`null` for one which produces no value)
 and nothing for a declaration, whose name is bound for the statements after
 it by threading the environment from statement to statement; and

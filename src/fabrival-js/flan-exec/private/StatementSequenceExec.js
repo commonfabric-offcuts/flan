@@ -12,12 +12,12 @@ import { VarDefExec } from '#p/VarDefExec';
  */
 
 /**
- * The executable form of a `Program`: what evaluating a statement list does,
- * which is to evaluate its statements in order in one scope, each `const`
- * binding its name for the statements after it. One of the internal objects
- * that `Translator` makes from a parsed program.
+ * The executable form of a `StatementSequence`: what evaluating a statement
+ * list does, which is to evaluate its statements in order in one scope, each
+ * `const` binding its name for the statements after it. One of the internal
+ * objects that `Translator` makes from a parsed program.
  */
-export class ProgramExec {
+export class StatementSequenceExec {
   /**
    * @type {ReadonlyArray<ExpressionExec|VarDefExec>} The statements,
    * translated, in order.

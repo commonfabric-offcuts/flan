@@ -3,10 +3,12 @@
 
 Flan's parsed form: the AST, the program's desugared form. A parsed program
 or expression is a tree of nodes which are data and do nothing, each with a
-`kind` naming what it is and a static factory, `of()`. `Program` is a parsed
-statement list, each statement an expression or a `const` declaration (a
-`VarDef`, with a `name` and the `expression` whose value the name is bound
-to). An expression is a `VarRef` (a name the environment must bind, written
+`kind` naming what it is and a static factory, `of()`. `StatementSequence`
+is a parsed statement list, each statement an expression or a `const`
+declaration (a `VarDef`, with a `name` and the `expression` whose value the
+name is bound to). An expression is a `Block` (statements in a scope of
+their own and an optional `result`, the expression of a final `=>`
+statement), a `VarRef` (a name the environment must bind, written
 as an identifier or as `#ident("<name>")`; its static `referenceTextOf()`
 gives that written form), a `Literal` (a value in Flan, which is FVAL1's plus
 the broad tag forms FVAL1 cannot carry, with no format prefix), a `Call` (a

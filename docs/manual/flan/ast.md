@@ -91,15 +91,31 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is a `Literal`, a `VarRef`, a `Call`, an
-`Apply`, a `VoidWrangler`, or an `Intrinsics`: a node which evaluates to a
-value (or, for some, to no value).
+`Apply`, a `VoidWrangler`, an `Intrinsics`, or a `Block`: a node which
+evaluates to a value (or, for some, to no value).
 
-### Program
+### StatementSequence
 
-`core.flan.ast.Program@1`: a [statement list](./README.md#statement-lists).
+`core.flan.ast.StatementSequence@1`: a
+[statement list](./README.md#statement-lists), such as `fvi`'s program, whose
+statements are evaluated in order in one scope and each of whose expressions'
+values is used by what evaluates it, one by one. It is not an expression, and
+has no result.
 
 * `statements`: an `array` of expressions and `VarDef` nodes, in order, at
   least one; no two `VarDef`s of one name.
+
+### Block
+
+`core.flan.ast.Block@1`: a [block](./README.md#blocks), an expression whose
+statements are evaluated in order in a scope of its own, and which produces
+its result's value, or no value if it has none. A program that `flan` runs
+is one, without its braces.
+
+* `statements`: an `array` of expressions and `VarDef` nodes, in order,
+  possibly none; no two `VarDef`s of one name.
+* `result`: an expression, the expression of the block's `=>` statement. Not
+  present if the block has none.
 
 ### VarDef
 
@@ -218,9 +234,12 @@ with `??` between each and the next.
 
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
-* A statement list is a `Program`, each statement in it an expression or a
-  `VarDef`. An expression parsed by itself, not as a statement, is that
-  expression's node.
+* A statement list is a `StatementSequence`, each statement in it an
+  expression or a `VarDef`. An expression parsed by itself, not as a
+  statement, is that expression's node.
+* A block is a `Block`, each of its statements but a `=>` one an expression
+  or a `VarDef`, and its `=>` statement's expression its `result`. A program
+  that `flan` runs is a `Block` too, whose text has no braces.
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `void` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
@@ -343,7 +362,7 @@ The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
 `intrinsics.array(n).concat(intrinsics.emptyArray(n)).append(n.f(1))`:
 
 ```
-#core.flan.ast.Program@1 {
+#core.flan.ast.StatementSequence@1 {
   statements: [
     #core.flan.ast.VarDef@1 {
       expression: #core.flan.ast.Call@1 {

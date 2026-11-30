@@ -1,0 +1,89 @@
+#
+# Blocks that are errors: a `=>` statement misplaced, a block not closed, a
+# name declared twice in one block, a name used outside the block that
+# declares it, and the record forms a `{` begins that are not records yet.
+#
+
+null.fval:
+null
+--
+
+#
+# A `=>` statement is the last of a block, and only of a block.
+#
+
+$ fvi --no-read '{ => 1; 2 }'
+--
+stderr:
+program:1:9: Cannot use a `=>` statement except as the last of a block.
+--
+exit 2
+
+$ fvi --no-read '1; => 2'
+--
+stderr:
+program:1:4: Cannot use a `=>` statement outside a block.
+--
+exit 2
+
+$ fvi --no-read '=> 1'
+--
+stderr:
+program:1:1: Cannot use a `=>` statement outside a block.
+--
+exit 2
+
+#
+# A block ends at its `}`.
+#
+
+$ fvi --no-read '{ 1'
+--
+stderr:
+program:1:4: Expected `}`.
+--
+exit 2
+
+$ fvi --no-read '{ 1 2 }'
+--
+stderr:
+program:1:5: Unexpected token `2`; expected an expression operator, end of statement, or `}`.
+--
+exit 2
+
+#
+# A block declares a name once, and the name is in scope only in it.
+#
+
+$ fvi --no-read '{ const a = 1; const a = 2 }'
+--
+stderr:
+program:1:22: Cannot declare `a` twice.
+--
+exit 2
+
+$ fvi --no-read '{ const a = 1 }; a'
+--
+stderr:
+program:1:18: Unbound variable: `a`.
+--
+exit 2
+
+#
+# An identifier followed by a `,` or a `}` begins a record, which is not a
+# valid one yet.
+#
+
+$ fvi --no-read '{ a }'
+--
+stderr:
+program:1:5: Unexpected token `}`; expected `:`.
+--
+exit 2
+
+$ fvi --no-read '{ a, b }'
+--
+stderr:
+program:1:4: Unexpected token `,`; expected `:`.
+--
+exit 2

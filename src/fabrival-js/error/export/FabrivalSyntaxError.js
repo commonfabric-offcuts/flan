@@ -345,6 +345,31 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A `=>` statement which is not the last of a block: a block's result
+   * ends it, so only the `}` (or, for a block without braces, the end of
+   * the text) may follow, after an optional `;`.
+   *
+   * @param {object} location Where what follows the result is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static resultNotLast(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use a `=>` statement except as the last of a block.', location);
+  }
+
+  /**
+   * A `=>` statement outside every block: in a statement sequence, whose
+   * statements produce their values one by one and which has no result.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static resultOutsideBlock(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use a `=>` statement outside a block.', location);
+  }
+
+  /**
    * A second comparison operator after the two operands of a first: the
    * comparison operators do not chain.
    *

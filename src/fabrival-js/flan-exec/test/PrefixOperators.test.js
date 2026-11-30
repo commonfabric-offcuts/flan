@@ -22,11 +22,11 @@ const prepare = (text) => withSpanText(text,
  * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
- *   program, as `withSpanText()` wraps it.
+ * @returns {ReturnType<typeof FlanRuntime.prepareStatementSequence>} The
+ *   prepared program, as `withSpanText()` wraps it.
  */
-const prepareProgram = (text) => withSpanText(text,
-  FlanRuntime.prepareProgram(FlanParser.parseProgram(text, 'test')));
+const prepareStatementSequence = (text) => withSpanText(text,
+  FlanRuntime.prepareStatementSequence(FlanParser.parseStatementSequence(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -60,7 +60,7 @@ const run = (text) => prepare(text).evaluateElseNull(
  * @returns {Array<*>} The results' JS values.
  */
 const runProgram = (text) =>
-  [...prepareProgram(text).results(newVat().globalEnvironment)]
+  [...prepareStatementSequence(text).results(newVat().globalEnvironment)]
     .map((v) => /** @type {*} */ (v).value);
 
 describe('the prefix operators', () => {
@@ -229,7 +229,7 @@ describe('the prefix operators', () => {
     ${'! = 1'}      | ${'1:3: Unexpected token `=`; expected an expression.'}
     ${'~= 1'}       | ${'1:2: Unexpected token `=`; expected an expression.'}
     ${'[1 !]'}      | ${'1:4: Unexpected token `!`; expected `,` or `]`.'}
-    ${'{ !t: 1 }'}  | ${'1:3: Unexpected token `!`; expected a record key.'}
+    ${'{ z: 0, !t: 1 }'}  | ${'1:9: Unexpected token `!`; expected a record key.'}
     ${'-'}          | ${'1:2: Expected an expression.'}
     ${'+'}          | ${'1:2: Expected an expression.'}
     ${'--'}         | ${'1:3: Expected an expression.'}
@@ -261,7 +261,7 @@ describe('the prefix operators', () => {
     ${'+nan'}       | ${'1:1: Invalid number: `+nan`.'}
     ${'[1 -1]'}     | ${'1:4: Unexpected token `-1`; expected `,` or `]`.'}
     ${'[1 +]'}      | ${'1:4: Unexpected token `+`; expected `,` or `]`.'}
-    ${'{ -a: 1 }'}  | ${'1:3: Unexpected token `-`; expected a record key.'}
+    ${'{ z: 0, -a: 1 }'}  | ${'1:9: Unexpected token `-`; expected a record key.'}
     ${'{ -1: 1 }'}  | ${'1:3: Invalid record key: `-1`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);
@@ -275,7 +275,7 @@ describe('the prefix operators', () => {
     ${'-\n1'}       | ${'1:2: Expected an expression.'}
     ${'+ // c\n1'}  | ${'1:7: Expected an expression.'}
   `('end at a line break in a list, like any expression: $source', ({ source, message }) => {
-    expect(() => FlanParser.parseProgram(source)).toThrow(message);
+    expect(() => FlanParser.parseStatementSequence(source)).toThrow(message);
   });
 
   test.each`

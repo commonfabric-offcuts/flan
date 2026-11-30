@@ -5,13 +5,13 @@ import { FreeVariables } from '#x/FreeVariables';
 
 describe('of()', () => {
   test('gives each name once, in order of first appearance', () => {
-    const program = FlanParser.parseProgram('b; a.x(b, [c]); a', 'test');
+    const program = FlanParser.parseStatementSequence('b; a.x(b, [c]); a', 'test');
 
     expect(FreeVariables.of(program)).toStrictEqual(['b', 'a', 'c']);
   });
 
   test('leaves out a name declared before the statement that uses it', () => {
-    const program = FlanParser.parseProgram('const a = b; a; c', 'test');
+    const program = FlanParser.parseStatementSequence('const a = b; a; c', 'test');
 
     expect(FreeVariables.of(program)).toStrictEqual(['b', 'c']);
   });
@@ -31,7 +31,7 @@ describe('of()', () => {
 
 describe('occurrencesOf()', () => {
   test('gives the first occurrence of each, in the order `of()` gives names', () => {
-    const program = FlanParser.parseProgram('b; a.x(b, [c]); a', 'test');
+    const program = FlanParser.parseStatementSequence('b; a.x(b, [c]); a', 'test');
     const result  = FreeVariables.occurrencesOf(program);
 
     expect(result.map((v) => v.name)).toStrictEqual(FreeVariables.of(program));
@@ -40,7 +40,7 @@ describe('occurrencesOf()', () => {
   });
 
   test('locates a name used before a later declaration at its first use', () => {
-    const program = FlanParser.parseProgram('const a = 1; b; const b = 2; b', 'test');
+    const program = FlanParser.parseStatementSequence('const a = 1; b; const b = 2; b', 'test');
     const [first] = FreeVariables.occurrencesOf(program);
 
     expect(first.name).toBe('b');

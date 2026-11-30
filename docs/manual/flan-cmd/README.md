@@ -19,7 +19,7 @@ flan --version
 Options:
 
 * `--eval`: take `<program>` as the program's text, in place of a path, and
-  print the value of its last statement (see [below](#running)).
+  print the program's value, if it has one (see [below](#running)).
 * `--debug-ast`: write the program's AST instead of running it (see
   [below](#writing-the-ast)).
 * `--tty=<record>`: the tty options, as `fvi` takes them (see
@@ -32,8 +32,11 @@ summary, and `--version` the version, to stdout.
 
 ## The program
 
-`<program-path>` names the file holding the program, a statement list, which
-is read as UTF-8. The path `-` means stdin. With `--eval`, `<program>` is the
+`<program-path>` names the file holding the program, which is read as UTF-8.
+A program is a [block](../flan/README.md#blocks) without its braces: its
+statements, and optionally a final `=>` statement. With `--eval`, it may
+instead be one expression: a single statement which is an expression, with no
+`;` and no `=>`. The path `-` means stdin. With `--eval`, `<program>` is the
 program's text itself, and `-` is then just that text.
 
 The program's name, which locations and the AST's spans give, is the path as
@@ -52,14 +55,16 @@ with `globals` bound as well (there is no `it`):
   first, then every argument as given, options and all.
 * `globals.env` is the environment variables.
 
-The program's [statements](../flan/README.md#const-declarations) run in order.
-The values of its expressions are discarded: what the program prints to
-`stdout` and `stderr` (see [streams](../runtime/streams.md)) is its output.
-With `--eval`, though, if the last statement is an expression which produces
-a value, that value is printed to `stdout` as the program's own
-`stdout.printValue()` would print it with no options; a last statement which
-is a `const` declaration, or an expression which produces no value, prints
-nothing.
+The program runs as a block does: its statements in order, their values
+discarded, and then its `=>` statement's expression, if it has one, for the
+program's value. What the program prints to `stdout` and `stderr` (see
+[streams](../runtime/streams.md)) is its output; a program run from a file
+prints nothing more. With `--eval`, the program's value, if it has one, is
+printed to `stdout` as the program's own `stdout.printValue()` would print it
+with no options: the value of the one expression, or of the block's `=>`
+statement. A block with no `=>` statement, or whose result produces no value,
+prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'`
+prints `b`'s value.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
@@ -88,11 +93,14 @@ $ flan --eval 'stdout.printValue([1, 2].length)'
 2
 $ flan --eval '[1, 2].length'
 2
-$ flan --eval 'const n = [1, 2, 3].length; [n, n]'
+$ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 [
   3,
   3
 ]
+$ flan --eval 'const n = [1, 2, 3].length; [n, n]'
+$ flan --eval '{ const n = 2; => n }'
+2
 $ flan --eval 'stdout.printValue(globals.args, { layout: @compact })' a --b
 ["a","--b"]
 ```
@@ -143,21 +151,13 @@ not parse is reported as when running it.
 
 ```
 $ flan --debug-ast --eval 'x'
-#core.flan.ast.Program@1 {
+#core.flan.ast.VarRef@1 {
+  name: @x,
   span: {
     length: 1,
     path: "program",
     start: 0
-  },
-  statements: [
-    #core.flan.ast.VarRef@1 {
-      name: @x,
-      span: {
-        length: 1,
-        start: 0
-      }
-    }
-  ]
+  }
 }
 ```
 

@@ -77,17 +77,24 @@ dashes
 --
 
 #
-# With `--eval`, the value of the last statement, if it is an expression which
-# produces one, is printed to `stdout` as `stdout.printValue()` prints with no
-# options; earlier statements' values are discarded, and a last `const` or a
-# last expression with no value prints nothing.
+# With `--eval`, the program is one expression, or else a block without its
+# braces. The program's value, if it has one, is printed to `stdout` as
+# `stdout.printValue()` prints with no options: the expression's, or the
+# block's `=>` statement's. A block with no `=>` statement prints nothing,
+# whatever its statements produce.
 #
 
 $ flan --eval '[1, 2].length; 3'
+--
+
+$ flan --eval '[1, 2].length; => 3'
 3
 --
 
 $ flan --eval 'const n = [1, 2, 3].length; [n, n]'
+--
+
+$ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 [
   3,
   3
@@ -96,6 +103,35 @@ $ flan --eval 'const n = [1, 2, 3].length; [n, n]'
 
 $ flan --eval 'const n = 1'
 --
+
+$ flan --eval '{ const n = 2; => n }'
+2
+--
+
+$ flan --eval '=> stdout.printStr("no value\n")'
+no value
+--
+
+#
+# A program run from a file is a block without its braces, and prints only
+# what it prints itself, its `=>` statement's value included.
+#
+
+result.flan:
+stdout.printStr("ran\n")
+=> [1, 2]
+--
+
+$ flan result.flan
+ran
+--
+
+$ flan --eval '1; => 2; 3'
+--
+stderr:
+program:1:10: Cannot use a `=>` statement except as the last of a block.
+--
+exit 1
 
 $ flan --eval 'stdout.printStr("printed\n")'
 printed

@@ -188,24 +188,24 @@ exit 2
 # operator, and not a property.
 #
 
-$ fvi --no-read '{ a:==: 1 }'
+$ fvi --no-read '{ z: 0, a:==: 1 }'
 --
 stderr:
-program:1:4: Unexpected token `:==:`; expected `:`.
+program:1:10: Unexpected token `:==:`; expected `:`.
 --
 exit 2
 
-$ fvi --no-read '{ "a" :==: "b": 1 }'
+$ fvi --no-read '{ z: 0, "a" :==: "b": 1 }'
 --
 stderr:
-program:1:7: Unexpected token `:==:`; expected `:`.
+program:1:13: Unexpected token `:==:`; expected `:`.
 --
 exit 2
 
-$ fvi --no-read '{ ("a" :==: "b").type.string: 1 }'
+$ fvi --no-read '{ z: 0, ("a" :==: "b").type.string: 1 }'
 --
 stderr:
-program:1:17: Unexpected token `.`; expected `:`.
+program:1:23: Unexpected token `.`; expected `:`.
 --
 exit 2
 

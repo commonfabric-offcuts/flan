@@ -28,7 +28,7 @@ export class AstPayload {
    * those which evaluate to a value (or, for some, to no value).
    */
   static EXPRESSION_KINDS = Object.freeze([
-    'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics'
+    'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics', 'block'
   ]);
 
   /** @type {string} The tag namespace of the Flan AST types. */

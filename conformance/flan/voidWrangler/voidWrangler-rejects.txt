@@ -151,10 +151,10 @@ exit 2
 # inside them.
 #
 
-$ fvi --no-read '{ "a" ?? "b": 1 }'
+$ fvi --no-read '{ z: 0, "a" ?? "b": 1 }'
 --
 stderr:
-program:1:7: Unexpected token `??`; expected `:`.
+program:1:13: Unexpected token `??`; expected `:`.
 --
 exit 2
 

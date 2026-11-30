@@ -98,6 +98,12 @@ export class BaseValueParser extends BaseParser {
   #itemPositions;
 
   /**
+   * @type {boolean} Whether the grammar has forms beginning with `{` at a
+   * value position other than a record (see {@link #_impl_wantsBraceForms}).
+   */
+  #braceForms;
+
+  /**
    * @type {number} The position of the count token of the run of holes just
    * read, when the grammar asks for item positions, or `-1` if the run's
    * count is not written.
@@ -129,6 +135,7 @@ export class BaseValueParser extends BaseParser {
     this.#hexTokenizer       = new HexTokenizer(stream, tokenizer);
     this.#base64UrlTokenizer = new Base64UrlTokenizer(stream, tokenizer);
     this.#itemPositions      = this._impl_wantsItemPositions();
+    this.#braceForms         = this._impl_wantsBraceForms();
   }
 
   //
@@ -268,6 +275,24 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses what a `{` begins at a value position, if the grammar has a form
+   * there which is not a record: asked, when the grammar has such forms
+   * (see {@link #_impl_wantsBraceForms}), before the `{` is read as the start
+   * of a record, with the stream right after the `{` and nothing of the
+   * form consumed. The base grammar has no such form.
+   *
+   * @param {Token} token_unused The `{` token.
+   * @param {string} position_unused The position: `element`, `recordValue`,
+   *   or `holeCount`.
+   * @returns {?object} What the grammar makes of it, which must not be a
+   *   value, consumed up to the `,` or closing bracket after it; or `null`
+   *   if the `{` begins a record, with nothing consumed.
+   */
+  _impl_parseBraceAt(token_unused, position_unused) {
+    return null;
+  }
+
+  /**
    * Parses what the grammar admits, beyond FVAL1, between the parentheses
    * of the payload of an instance, `#<tag>(...)`, after the `(`, which has
    * just been read, through the `)`. A grammar which admits nothing more
@@ -352,6 +377,20 @@ export class BaseValueParser extends BaseParser {
    * @returns {boolean} `true` iff the grammar asks for item positions.
    */
   _impl_wantsItemPositions() {
+    return false;
+  }
+
+  /**
+   * Indicates whether this grammar has forms beginning with `{` at a value
+   * position which are not records, which this class then asks about (see
+   * {@link #_impl_parseBraceAt}). Asked once, as the instance is
+   * constructed, so it must depend on nothing the subclass sets up. A
+   * grammar with none leaves this unimplemented: this default returns
+   * `false`, and a `{` always begins a record.
+   *
+   * @returns {boolean} `true` iff the grammar has such forms.
+   */
+  _impl_wantsBraceForms() {
     return false;
   }
 
@@ -520,6 +559,15 @@ export class BaseValueParser extends BaseParser {
         }
 
         case '{': {
+          if (this.#braceForms && (position !== null)) {
+            const parsed = this._impl_parseBraceAt(token, position);
+
+            if (parsed !== null) {
+              this.#nonValueCount++;
+              return parsed;
+            }
+          }
+
           return this.#beginRecord(token, stack);
         }
 

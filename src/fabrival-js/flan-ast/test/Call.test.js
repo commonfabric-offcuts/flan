@@ -119,8 +119,8 @@ describe('Call', () => {
     // @ts-expect-error: a value, not a `Literal`, for a target, on purpose
     expect(() => Call.of(new FabricInt(1n), 'f', []))
       .toThrow(FabrivalArgumentError);
-    // @ts-expect-error: a `Program` for a target, on purpose
-    expect(() => Call.of(FlanParser.parseProgram('a'), 'f', []))
+    // @ts-expect-error: a `StatementSequence` for a target, on purpose
+    expect(() => Call.of(FlanParser.parseStatementSequence('a'), 'f', []))
       .toThrow(FabrivalArgumentError);
   });
 

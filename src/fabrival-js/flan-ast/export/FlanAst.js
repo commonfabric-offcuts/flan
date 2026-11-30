@@ -2,9 +2,10 @@ import { FabrivalInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { Apply } from '#x/Apply';
+import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Literal } from '#x/Literal';
-import { Program } from '#x/Program';
+import { StatementSequence } from '#x/StatementSequence';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VoidWrangler } from '#x/VoidWrangler';
@@ -109,6 +110,12 @@ export class FlanAst {
           /** @type {*} */ (map(node.args)), span);
       }
 
+      case 'block': {
+        return Block.of(/** @type {*} */ (mapAll(node.statements)),
+          (node.result === null) ? null : /** @type {*} */ (map(node.result)),
+          span);
+      }
+
       case 'call': {
         return Call.of(/** @type {*} */ (map(node.target)), node.name,
           /** @type {*} */ (mapAll(node.args)), span);
@@ -127,8 +134,9 @@ export class FlanAst {
         return Literal.of(node.value, span);
       }
 
-      case 'program': {
-        return Program.of(/** @type {*} */ (mapAll(node.statements)), span);
+      case 'statementSequence': {
+        return StatementSequence.of(
+          /** @type {*} */ (mapAll(node.statements)), span);
       }
 
       case 'varRef': {

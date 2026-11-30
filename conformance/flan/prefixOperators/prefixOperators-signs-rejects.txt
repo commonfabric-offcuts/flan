@@ -293,10 +293,10 @@ exit 2
 # `quant`, whose number is a literal.
 #
 
-$ fvi --no-read '{ -a: 1 }'
+$ fvi --no-read '{ z: 0, -a: 1 }'
 --
 stderr:
-program:1:3: Unexpected token `-`; expected a record key.
+program:1:9: Unexpected token `-`; expected a record key.
 --
 exit 2
 

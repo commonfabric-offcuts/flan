@@ -1,0 +1,92 @@
+import { FabrivalRuntimeError } from '@this/error';
+
+import { VarDefExec } from '#p/VarDefExec';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Environment').Environment} Environment */
+
+/**
+ * The executable form of a `Block`: what evaluating a block does, which is to
+ * evaluate its statements in order in a scope of its own, each `const`
+ * binding its name for what follows it in the block, discarding the
+ * statements' values, and then to produce its result's value, or no value if
+ * it has no result. One of the internal objects that `Translator` makes from
+ * a parsed expression.
+ */
+export class BlockExec {
+  /**
+   * @type {ReadonlyArray<ExpressionExec|VarDefExec>} The statements,
+   * translated, in order.
+   */
+  #statements;
+
+  /** @type {?ExpressionExec} The result, translated, or `null` for none. */
+  #result;
+
+  /** @type {?FlanSpan} The span to report errors with. */
+  #span;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {Array<ExpressionExec|VarDefExec>} statements The block's
+   *   statements, translated, in order.
+   * @param {?ExpressionExec} result The block's result, translated, or
+   *   `null` for none.
+   * @param {?FlanSpan} span The span to report errors with: the node's own,
+   *   with any path it inherits filled in, or `null` if it has none.
+   */
+  constructor(statements, result, span) {
+    this.#statements = Object.freeze([...statements]);
+    this.#result     = result;
+    this.#span       = span;
+    Object.freeze(this);
+  }
+
+  /**
+   * @returns {?FlanSpan} The span an error about this block carries (that it
+   * produces no value where one is required), or `null` if it has none.
+   */
+  get span() {
+    return this.#span;
+  }
+
+  /**
+   * Evaluates the statements in order, starting in the given environment,
+   * and then the result, in the environment as the statements leave it. A
+   * statement which fails throws its runtime error, and nothing after it is
+   * evaluated; the error carries the block's span if nothing nearer the
+   * problem had one to give it.
+   *
+   * @param {Environment} env The environment.
+   * @returns {?BaseFabricValue} The result's value, or `null` if there is no
+   *   result or it produces no value.
+   * @throws {FabrivalRuntimeError} Thrown if a statement or the result
+   *   fails.
+   */
+  evaluateElseNull(env) {
+    let current = env;
+
+    try {
+      for (const statement of this.#statements) {
+        if (statement instanceof VarDefExec) {
+          current = current.with(statement.name, statement.evaluate(current));
+        } else {
+          statement.evaluateElseNull(current);
+        }
+      }
+
+      return (this.#result === null)
+        ? null
+        : this.#result.evaluateElseNull(current);
+    } catch (e) {
+      throw FabrivalRuntimeError.withSpan(e, this.#span);
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

@@ -213,7 +213,7 @@ exit 2
 $ fvi --no-read '1 => 2'
 --
 stderr:
-program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+program:1:3: Unexpected token `=>`; expected an expression operator or end of statement.
 --
 exit 2
 
@@ -255,7 +255,7 @@ exit 2
 $ fvi --no-read '1 < => 2'
 --
 stderr:
-program:1:5: Unexpected token `=`; expected an expression.
+program:1:5: Unexpected token `=>`; expected an expression.
 --
 exit 2
 
@@ -319,17 +319,17 @@ exit 2
 # In a record, a key is followed by `:`.
 #
 
-$ fvi --no-read '{ a < 1 }'
+$ fvi --no-read '{ z: 0, a < 1 }'
 --
 stderr:
-program:1:5: Unexpected token `<`; expected `:`.
+program:1:11: Unexpected token `<`; expected `:`.
 --
 exit 2
 
-$ fvi --no-read '{ a <=> 1 }'
+$ fvi --no-read '{ z: 0, a <=> 1 }'
 --
 stderr:
-program:1:5: Unexpected token `<=>`; expected `:`.
+program:1:11: Unexpected token `<=>`; expected `:`.
 --
 exit 2
 

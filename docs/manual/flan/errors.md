@@ -386,10 +386,16 @@ Each of these is located at the start of the offending token.
   parentheses. Located at the second operator.
 * ``Cannot declare `<name>` twice.`` -- A
   [`const` declaration](./README.md#const-declarations) of a name which an
-  earlier statement of the same list declares. Located at the second
+  earlier statement of the same list or block declares. Located at the second
   declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
   name is `const`, `void`, or a keyword value. Located at the word.
+* ``Cannot use a `=>` statement except as the last of a block.`` -- A
+  [block](./README.md#blocks)'s `=>` statement, its result, followed by
+  anything but an optional `;` and the block's `}` (or the end of the text,
+  for a block without braces). Located at what follows.
+* ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
+  statement list, which has no result. Located at the `=>`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression

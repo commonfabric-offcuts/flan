@@ -424,7 +424,9 @@ plus the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
 input can. Each expression of the list yields a result, which is written,
 and a [`const` declaration](../flan/README.md#const-declarations) yields
 none; the list is evaluated afresh for each value read, so a declaration is
-evaluated once per value and nothing it binds carries over to the next.
+evaluated once per value and nothing it binds carries over to the next. A
+list has no result of its own, so a `=>` statement, which ends a
+[block](../flan/README.md#blocks), is a syntax error in it.
 Expressions are evaluated in an environment of variable bindings:
 the [standard global
 environment](../runtime/README.md#the-standard-global-environment), which

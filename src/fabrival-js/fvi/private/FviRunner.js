@@ -14,7 +14,10 @@ import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
 /** @typedef {import('@this/fabrival').Environment} Environment */
-/** @typedef {import('@this/fabrival').PreparedProgram} PreparedProgram */
+/**
+ * @typedef {import('@this/fabrival').PreparedStatementSequence}
+ * PreparedStatementSequence
+ */
 /** @typedef {import('#p/Options').Options} Options */
 
 /**
@@ -42,8 +45,8 @@ export class FviRunner {
   #options;
 
   /**
-   * @type {PreparedProgram} The program, ready to evaluate: the statements
-   * to evaluate.
+   * @type {PreparedStatementSequence} The program, ready to evaluate: the
+   *   statements to evaluate.
    */
   #program;
 
@@ -74,7 +77,7 @@ export class FviRunner {
    * @param {Destination} output Where the results go.
    * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
-   * @param {PreparedProgram} program The program, ready to evaluate.
+   * @param {PreparedStatementSequence} program The program, ready to evaluate.
    * @param {ValuePrinter} printer What prints the results.
    * @param {RunEnvironment} runEnv The environment of the run.
    * @param {ResultsOutput} results Where the run prints.
@@ -240,7 +243,7 @@ export class FviRunner {
     try {
       // A program from the command line has no path, so its errors are
       // located in `program`, as an input's are in its source.
-      program = FlanParser.parseProgram(
+      program = FlanParser.parseStatementSequence(
         options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL);
     } catch (e) {
       if (e instanceof FabrivalError) {
@@ -312,7 +315,7 @@ export class FviRunner {
 
     // The program is translated once, here, for every input it runs over.
     return new FviRunner(bufferedIo, output, buffer, options,
-      FlanRuntime.prepareProgram(program), printer, runEnv, results);
+      FlanRuntime.prepareStatementSequence(program), printer, runEnv, results);
   }
 
   /**

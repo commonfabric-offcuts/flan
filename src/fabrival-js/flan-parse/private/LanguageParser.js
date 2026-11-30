@@ -1,7 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Call, FlanAst, Intrinsics, Literal, VarDef, VarRef, VoidWrangler
+  Apply, Block, Call, FlanAst, Intrinsics, Literal, VarDef, VarRef,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -13,8 +14,16 @@ import { SpreadItem } from '#p/SpreadItem';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics} FlanExpression
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block}
+ *   FlanExpression
  * An expression node.
+ */
+
+/**
+ * @typedef {{ statements: Array<FlanExpression|VarDef>,
+ * result: ?FlanExpression, separated: boolean }} ParsedBody
+ * What {@link LanguageParser#parseBlockBody} parses: a block's statements,
+ * its result (`null` if it has none), and whether a `;` ended any of them.
  */
 
 /**
@@ -38,7 +47,7 @@ import { SpreadItem } from '#p/SpreadItem';
 export class LanguageParser extends LanguageValueParser {
   /**
    * @type {Set<string>} The names declared so far by the statements of the
-   * list being parsed.
+   * list or block being parsed (the innermost, for a block inside another).
    */
   #declared = new Set();
 
@@ -73,7 +82,9 @@ export class LanguageParser extends LanguageValueParser {
     const first = this._prot_next();
 
     if ((first.kind === 'word') && (first.text === VarDef.KEYWORD)) {
-      return this.#parseDeclaration(first);
+      return this.#parseDeclaration(first, null);
+    } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+      throw FabrivalSyntaxError.resultOutsideBlock(first.location);
     }
 
     return this.expressionOf(
@@ -165,6 +176,91 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the inside of a block, per the manual's Flan page: its
+   * statements, each an expression or a `const` declaration, ended as a
+   * list's are (by a `;` or a line break outside every delimiter), and
+   * optionally a final `=>` statement, whose expression is the block's
+   * result; then the closing delimiter, which is consumed, or the end of the
+   * text, for a block without braces. A block is a scope of its own: the
+   * names it declares are noted apart from those of any block around it, so
+   * that it may declare a name one around it declares, and may declare a
+   * name only once itself.
+   *
+   * @param {?string} closer The closing delimiter, `}`, or `null` for a
+   *   block without braces, which the end of the text ends.
+   * @returns {ParsedBody} The statements, the result, and whether a `;`
+   *   ended any statement.
+   */
+  parseBlockBody(closer) {
+    const outer = this.#declared;
+
+    this.#declared = new Set();
+
+    try {
+      /** @type {Array<FlanExpression|VarDef>} */
+      const statements = [];
+      let   result     = null;
+      let   separated  = false;
+
+      for (;;) {
+        this._prot_skipWhitespace();
+
+        const next = this._prot_peek();
+
+        if ((closer !== null) && next.isPunctuation(closer)) {
+          this._prot_next();
+          break;
+        } else if ((next.kind === 'end')
+            && ((closer !== null) || (statements.length !== 0))) {
+          if (closer !== null) {
+            throw this._prot_mismatch(next, `\`${closer}\``);
+          }
+          break;
+        }
+
+        this._prot_endAtLineBreaks();
+
+        const first = this._prot_next();
+
+        if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+          this._prot_endAtLineBreaks();
+          this._prot_tokenizer.atEnd();
+          result = this.expressionOf(this.parseExpression(true, closer));
+          separated =
+            (this._prot_consumePunctuation(';') !== null) || separated;
+          this._prot_skipWhitespace();
+
+          const after = this._prot_next();
+
+          const ended = (closer === null)
+            ? (after.kind === 'end')
+            : after.isPunctuation(closer);
+
+          if (ended) {
+            break;
+          } else if (after.kind === 'end') {
+            throw this._prot_mismatch(after, `\`${closer}\``);
+          }
+
+          throw FabrivalSyntaxError.resultNotLast(after.location);
+        }
+
+        statements.push(
+          ((first.kind === 'word') && (first.text === VarDef.KEYWORD))
+            ? this.#parseDeclaration(first, closer)
+            : this.expressionOf(this.parseExpression(true, closer, false,
+              this.#primaryFrom(first, closer, true, false), first.position)));
+
+        separated = (this._prot_consumePunctuation(';') !== null) || separated;
+      }
+
+      return { statements, result, separated };
+    } finally {
+      this.#declared = outer;
+    }
+  }
+
+  /**
    * Parses the expression inside parentheses, after the `(`, up to the
    * `)`, which is left unconsumed. The parentheses are syntax only: the
    * result is the inner expression's node, whose span is its own text. A
@@ -199,6 +295,78 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Tells whether the `{` just read begins a block rather than a record, by
+   * what follows it, per the manual's Flan page: a record if the `{` is
+   * followed by a `}` (the empty record), a `...`, a key and a `:`, a
+   * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
+   * a block otherwise. The key is read as a record's is, in a tag's place.
+   * Consumes nothing: the tokens are read past a mark, which is then reset.
+   *
+   * @override
+   * @returns {boolean} `true` iff a block follows.
+   */
+  _impl_blockAhead() {
+    const mark = this._prot_mark();
+
+    try {
+      const first = this._prot_nextInTagPlace();
+
+      if (first.isPunctuation('}') || first.isPunctuation('...')) {
+        return false;
+      } else if (first.isPunctuation('(')) {
+        return !this.#colonAfterParentheses();
+      }
+
+      switch (first.kind) {
+        case 'word': {
+          const next = this._prot_next();
+
+          return !(next.isPunctuation(':')
+            || (LanguageParser.#isIdentifier(first)
+              && (next.isPunctuation(',') || next.isPunctuation('}'))));
+        }
+
+        case 'number':
+        case 'string': {
+          return !this._prot_next().isPunctuation(':');
+        }
+
+        default: {
+          return true;
+        }
+      }
+    } catch (e) {
+      // Text that does not tokenize: whichever it is, parsing it reports
+      // the error, and a block's parse is the general one.
+      if (e instanceof FabrivalSyntaxError) {
+        return true;
+      }
+      throw e;
+    } finally {
+      mark.reset();
+    }
+  }
+
+  /**
+   * Parses the rest of a block, after its `{`: its statements and result,
+   * through its `}` (see {@link #parseBlockBody}). What follows the `}` is
+   * read as what preceded the `{` was, as to line breaks (see
+   * `StatementTokenizer`).
+   *
+   * @override
+   * @param {Token} open The `{`.
+   * @returns {Block} The block.
+   */
+  _impl_parseBlockRest(open) {
+    const lineMode = this._prot_saveLineMode();
+    const { statements, result } = this.parseBlockBody('}');
+
+    this._prot_restoreLineMode(lineMode, open.position);
+
+    return Block.of(statements, result, this.#spanOf(open.position));
+  }
+
+  /**
    * Parses the rest of a `const` declaration, after the word `const`: the
    * name, an `=`, and the expression whose value the name is bound to,
    * through what ends the statement, which is left unconsumed. The name is
@@ -206,9 +374,11 @@ export class LanguageParser extends LanguageValueParser {
    * as `#ident("<name>")`, and one which the list has not declared already.
    *
    * @param {Token} keyword The `const`.
+   * @param {?string} closer The closing delimiter of the block the
+   *   declaration is in, `}`, or `null` for none.
    * @returns {VarDef} The declaration.
    */
-  #parseDeclaration(keyword) {
+  #parseDeclaration(keyword, closer) {
     this._prot_endAtLineBreaks();
 
     const nameToken = this._prot_next();
@@ -239,7 +409,7 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_endAtLineBreaks();
     this._prot_tokenizer.atEnd();
 
-    const parsed = this.parseExpression(true);
+    const parsed = this.parseExpression(true, closer);
 
     // The name is in scope from the statement after this one, so we note
     // it only now.
@@ -312,7 +482,10 @@ export class LanguageParser extends LanguageValueParser {
       let   argsStart = null;
 
       if (token.kind === 'end') {
-        if (closer !== null) {
+        // In a list (a block's statements among them), the end token is
+        // also a line break's, which ends the statement; the block finds a
+        // true end of the text missing its `}`.
+        if ((closer !== null) && !inList) {
           throw this._prot_mismatch(token,
             LanguageParser.#expressionEnds(closer, commaEnds));
         }
@@ -636,6 +809,8 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseVariableFormRest(token);
         } else if (LanguageParser.#PREFIX_OPERATORS.has(token.text)) {
           return this.#parsePrefixRest(token, inList, closer, commaEnds);
+        } else if (token.isPunctuation('{') && this._impl_blockAhead()) {
+          return this._impl_parseBlockRest(token);
         } else if (!LanguageParser.#VALUE_OPENERS.includes(token.text)) {
           throw ((closer === null) && token.isCloser())
             ? FabrivalSyntaxError.unmatchedCloser(
@@ -662,6 +837,29 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return Literal.of(value, span);
+  }
+
+  /**
+   * Reads past a parenthesized expression whose `(` was just read, to the
+   * `)` that matches it, and tells whether a `:` follows. Reads tokens only;
+   * the caller resets the stream.
+   *
+   * @returns {boolean} `true` iff a `:` follows the matching `)`.
+   */
+  #colonAfterParentheses() {
+    for (let depth = 1; depth > 0; /*empty*/) {
+      const token = this._prot_next();
+
+      if (token.kind === 'end') {
+        return false;
+      } else if (token.isPunctuation('(')) {
+        depth++;
+      } else if (token.isPunctuation(')')) {
+        depth--;
+      }
+    }
+
+    return this._prot_next().isPunctuation(':');
   }
 
   /**
@@ -854,6 +1052,9 @@ export class LanguageParser extends LanguageValueParser {
     ['-', 'op -']
   ]);
 
+  /** @type {string} The token which begins a block's result. */
+  static #RESULT_ARROW = '=>';
+
   /**
    * @type {ReadonlyArray<string>} The punctuation tokens that open a
    * value.
@@ -942,7 +1143,11 @@ export class LanguageParser extends LanguageValueParser {
   static #afterOperandError(token, inList, closer, commaEnds) {
     const { text, location } = token;
 
-    if (closer !== null) {
+    if ((closer !== null) && inList) {
+      return FabrivalSyntaxError.unexpectedToken(
+        text, `an expression operator, end of statement, or \`${closer}\``,
+        location);
+    } else if (closer !== null) {
       return FabrivalSyntaxError.unexpectedToken(
         text, LanguageParser.#expressionEnds(closer, commaEnds), location);
     } else if (token.isCloser()) {

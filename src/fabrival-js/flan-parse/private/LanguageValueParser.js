@@ -20,7 +20,8 @@ import { VoidItem } from '#p/VoidItem';
  *   |import('@this/flan-ast').Call
  *   |import('@this/flan-ast').Apply
  *   |import('@this/flan-ast').VoidWrangler
- *   |import('@this/flan-ast').Intrinsics} FlanExpression
+ *   |import('@this/flan-ast').Intrinsics
+ *   |import('@this/flan-ast').Block} FlanExpression
  * An expression node.
  */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
@@ -127,6 +128,29 @@ export class LanguageValueParser extends BaseValueParser {
   _impl_parseEntryExpression(closer_unused, primary_unused = null,
       start_unused = null) {
     throw FabrivalInternalError.abstractMethod('_impl_parseEntryExpression');
+  }
+
+  /**
+   * Tells whether the `{` just read begins a block rather than a record, by
+   * what follows it, consuming nothing. A grammar without blocks leaves this
+   * unimplemented: this default returns `false`, and a `{` always begins a
+   * record.
+   *
+   * @returns {boolean} `true` iff a block follows.
+   */
+  _impl_blockAhead() {
+    return false;
+  }
+
+  /**
+   * Parses the rest of a block, after its `{`, through its `}`.
+   *
+   * @abstract
+   * @param {Token} open_unused The `{`.
+   * @returns {FlanExpression} The block.
+   */
+  _impl_parseBlockRest(open_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_parseBlockRest');
   }
 
   /**
@@ -331,6 +355,42 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Parses a block at a value position, if the `{` begins one rather than a
+   * record (see {@link #_impl_blockAhead}): the block, with what follows it,
+   * as the expression it begins.
+   *
+   * @override
+   * @param {Token} token The `{` token.
+   * @param {string} position The position: `element`, `recordValue`, or
+   *   `holeCount`.
+   * @returns {?NodeBox} The expression, in a box, or `null` if the `{`
+   *   begins a record.
+   */
+  _impl_parseBraceAt(token, position) {
+    if (!this._impl_blockAhead()) {
+      return null;
+    }
+
+    // The block, and what follows it, as an expression whose `primary` it
+    // is. (Its `{` was read already, and the look ahead leaves nothing to
+    // rewind to it by.)
+    const block      = this._impl_parseBlockRest(token);
+    const expression = this._impl_parseEntryExpression(
+      LanguageValueParser.#closerAt(position), block, token.position);
+
+    if (position !== 'holeCount') {
+      return new NodeBox(expression);
+    }
+
+    const run = Call.of(Intrinsics.of(),
+      LanguageValueParser.#EMPTY_ARRAY_METHOD, [expression]);
+
+    this.#holeRuns.add(run);
+
+    return new NodeBox(run);
+  }
+
+  /**
    * Parses a variable reference of the form `#ident("<name>")` at a value
    * position, with what follows it, as the expression it begins: the `#`
    * begins that form, and not a value, when the form's word is right after
@@ -439,6 +499,43 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _impl_wantsItemPositions() {
     return true;
+  }
+
+  /**
+   * Admits blocks at a value position (see {@link #_impl_parseBraceAt}).
+   *
+   * @override
+   * @returns {boolean} `true`, always.
+   */
+  _impl_wantsBraceForms() {
+    return true;
+  }
+
+  /**
+   * Gets the tokenizer's line-mode state (see `StatementTokenizer`'s
+   * `saveLineMode()`), or `null` if the tokenizer has no line mode.
+   *
+   * @returns {?{ lineMode: boolean, opener: number }} The state.
+   */
+  _prot_saveLineMode() {
+    return this.#statementTokenizer?.saveLineMode() ?? null;
+  }
+
+  /**
+   * Restores the tokenizer's line-mode state that {@link #_prot_saveLineMode}
+   * gave, and then, as after a part's `)`, turns line mode back on if the
+   * opening delimiter at the given position is the one that turned it off.
+   *
+   * @param {?{ lineMode: boolean, opener: number }} state The state.
+   * @param {number} openerPosition The position of the opening delimiter.
+   */
+  _prot_restoreLineMode(state, openerPosition) {
+    const tokenizer = this.#statementTokenizer;
+
+    if ((tokenizer !== null) && (state !== null)) {
+      tokenizer.restoreLineMode(state);
+      tokenizer.resumeAtLineBreaks(openerPosition);
+    }
   }
 
   /**

@@ -1,0 +1,92 @@
+#
+# Blocks, `{ <statement>; ...; => <expression> }`: the value of the `=>`
+# statement's expression, or no value without one; a scope of their own;
+# and which `{` begins a block and which a record.
+#
+
+#
+# A block's value is its result's; with no result, it produces none.
+#
+
+values.flan:
+{ const n = [1, 2, 3].length; => [n, n] }
+{ => 1 }.type
+{ 1; 2 }
+{ const x = 1 }
+--
+
+$ fvi --no-read --write-format=compact --load-from=values.flan
+[3,3]
+@int
+--
+
+effects.flan:
+{ stdout.printStr("a\n"); stdout.printStr("b\n") }
+{ => stdout.printStr("c\n") }
+[1]
+--
+
+$ fvi --no-read --write-format=compact --load-from=effects.flan
+a
+b
+c
+[1]
+--
+
+#
+# A block is a scope of its own: its declarations hide those around it, in
+# it, and are not seen outside it.
+#
+
+scopes.flan:
+const a = 5
+{ const a = 1; => a }
+{ const a = 1; => { const a = 2; => [a] } }
+a
+--
+
+$ fvi --no-read --write-format=compact --load-from=scopes.flan
+1
+[2]
+5
+--
+
+#
+# Statements end at line breaks outside every delimiter, as a list's do; a
+# block ends at its `}` wherever that is.
+#
+
+lines.flan:
+{
+  const a = [1,
+    2]
+  => a.length
+}
+{ const b = 3
+  => b }
+--
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+2
+3
+--
+
+#
+# A block may stand anywhere an expression does, an element and a record
+# value included, and something may follow it.
+#
+
+$ fvi --no-read --write-format=compact '[{ => 1 }, { a: { => 2 } }, void * { => 2 }]; { => [1, 2] }.length; [{ => [3] }.length]'
+[1,{a:2},void*2]
+2
+[1]
+--
+
+#
+# Which `{` begins a record: one followed by a `}`, a `...`, a key and a
+# `:`, or a parenthesized expression and a `:`.
+#
+
+$ fvi --no-read --write-format=compact '[{}, { a: 1 }, { "b": 2 }, { 10: 3 }, { (@c): 4 }, { ...{ d: 5 } }]'
+[{},{a:1},{b:2},{10:3},{c:4},{d:5}]
+--

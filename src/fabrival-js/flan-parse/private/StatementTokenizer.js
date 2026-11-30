@@ -82,6 +82,28 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
+   * Gets the line mode's state, for {@link #restoreLineMode}: for a construct
+   * between delimiters whose inside turns line mode on and off as a list's
+   * statements do (a block), so that what follows the closing delimiter is
+   * read as it was before the opening one.
+   *
+   * @returns {{ lineMode: boolean, opener: number }} The state.
+   */
+  saveLineMode() {
+    return { lineMode: this.#lineMode, opener: this.#lineModeOpener };
+  }
+
+  /**
+   * Restores the line mode's state that {@link #saveLineMode} gave.
+   *
+   * @param {{ lineMode: boolean, opener: number }} state The state.
+   */
+  restoreLineMode(state) {
+    this.#lineMode       = state.lineMode;
+    this.#lineModeOpener = state.opener;
+  }
+
+  /**
    * Reads a sign (`+` or `-`) not directly before a number as a prefix
    * operator's token, and any other token as the ordinary tokenizer does.
    * A sign is directly before a number when a digit follows it, or a `.` and
@@ -140,16 +162,17 @@ export class StatementTokenizer extends ValueTokenizer {
    * which begins a spread entry; `??`, the operator of a `void` wrangler;
    * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
    * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); `=`, which
-   * follows the name in a `const` declaration; and the prefix operators, `!`,
+   * follows the name in a `const` declaration; `=>`, which begins a block's
+   * result; and the prefix operators, `!`,
    * `~`, `+`, and `-` (a sign directly before a number being part of the
    * number's token instead). A longer token is tried before one it begins
    * with (a `...` before a `.`, a comparison operator before a `:`, `==`
-   * before `=`, `!=` before `!`, `<=>` before `<=` before `<`, `>=` before
-   * `>`), so that it is one token. Otherwise the order of the operators
+   * and `=>` before `=`, `!=` before `!`, `<=>` before `<=` before `<`, `>=`
+   * before `>`), so that it is one token. Otherwise the order of the operators
    * among themselves does not matter. Flan's own tokens which begin with an
-   * FVAL token are tried just before that token, and so after the tokens
-   * that come before that one, which are the ones most often read (the
-   * delimiters and the comma); the rest are tried after all of FVAL's.
+   * FVAL token are tried just before that token, and so after the tokens that
+   * come before that one, which are the ones most often read (the delimiters
+   * and the comma); the rest are tried after all of FVAL's.
    */
   static PUNCTUATION_SET = new PunctuationSet(
     ValueTokenizer.PUNCTUATION.flatMap((text) => {
@@ -157,8 +180,8 @@ export class StatementTokenizer extends ValueTokenizer {
 
       return [...longer, text];
     }).concat(
-      ['??', '==', '!=', '=', '<=>', '<=', '>=', '<', '>', '!', '~', '+',
-        '-']));
+      ['??', '==', '!=', '=>', '=', '<=>', '<=', '>=', '<', '>', '!', '~',
+        '+', '-']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

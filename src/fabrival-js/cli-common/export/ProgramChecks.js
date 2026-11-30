@@ -1,7 +1,5 @@
 import { FreeVariables, VarRef } from '@this/fabrival';
 
-/** @typedef {import('@this/fabrival').Program} Program */
-
 /**
  * What the command-line tools check of a program before running it: that
  * every variable it mentions is one the run binds.
@@ -18,7 +16,9 @@ export class ProgramChecks {
    * bind, in the order the variables first appear (as
    * `FreeVariables.occurrencesOf()` gives them), and gives its error.
    *
-   * @param {Program} program The program.
+   * @param {Parameters<typeof FreeVariables.occurrencesOf>[0]} program The
+   *   program: a statement sequence, or an expression (a block among
+   *   them).
    * @param {Iterable<string>} bound The names the run binds.
    * @param {(name: string) => string} [hintOf] Function that gives text to
    *   add to the message for a name, just before its final period (`''`,

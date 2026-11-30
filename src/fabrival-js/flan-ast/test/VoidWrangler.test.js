@@ -58,7 +58,7 @@ const wranglerOf = (text) =>
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<*>} */ (FlanParser.parseProgram(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text).statements);
 
 describe('VoidWrangler', () => {
   test('checks its arguments', () => {
@@ -215,7 +215,7 @@ describe('`??` in an expression', () => {
     ${'1 ??? 2'}         | ${'1:5: Unexpected character: `?`.'}
     ${'void ?? 1'}       | ${'1:1: Unexpected word: `void`.'}
     ${'1 ?? void'}       | ${'1:6: Unexpected word: `void`.'}
-    ${'{ "a" ?? "b": 1 }'} | ${'1:7: Unexpected token `??`; expected `:`.'}
+    ${'{ z: 0, "a" ?? "b": 1 }'} | ${'1:13: Unexpected token `??`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);
   });

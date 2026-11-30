@@ -4,31 +4,34 @@ import { Translator } from '#p/Translator';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#p/ProgramExec').ProgramExec} ProgramExec */
-/** @typedef {import('@this/flan-ast').Program} Program */
+/**
+ * @typedef {import('#p/StatementSequenceExec').StatementSequenceExec}
+ * StatementSequenceExec
+ */
+/** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
 
 /**
  * A parsed statement list made ready for evaluation, in any number of
- * environments: what `FlanRuntime.prepareProgram()` returns. Its statements
- * are evaluated in order in one scope, per the manual's Flan page, each
- * `const` binding its name for the statements after it.
+ * environments: what `FlanRuntime.prepareStatementSequence()` returns. Its
+ * statements are evaluated in order in one scope, per the manual's Flan page,
+ * each `const` binding its name for the statements after it.
  */
-export class PreparedProgram {
-  /** @type {ProgramExec} The program, translated. */
+export class PreparedStatementSequence {
+  /** @type {StatementSequenceExec} The program, translated. */
   #exec;
 
   /**
-   * Constructs an instance. Use `FlanRuntime.prepareProgram()` rather than
-   * calling this directly.
+   * Constructs an instance. Use `FlanRuntime.prepareStatementSequence()` rather
+   * than calling this directly.
    *
-   * @param {Program} program The program.
+   * @param {StatementSequence} program The program.
    */
   constructor(program) {
-    if (program?.kind !== 'program') {
-      throw FabrivalArgumentError.mustBe('program', 'Program');
+    if (program?.kind !== 'statementSequence') {
+      throw FabrivalArgumentError.mustBe('program', 'StatementSequence');
     }
 
-    this.#exec = Translator.translateProgram(program);
+    this.#exec = Translator.translateStatementSequence(program);
     Object.freeze(this);
   }
 

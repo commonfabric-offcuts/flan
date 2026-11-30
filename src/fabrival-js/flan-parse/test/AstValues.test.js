@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import {
-  Call, FlanAst, Literal, Program, VarDef, VarRef
+  Call, FlanAst, Literal, StatementSequence, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -111,9 +111,9 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('a program with a declaration', () => {
-      const program = FlanParser.parseProgram('const a = 1; a');
+      const program = FlanParser.parseStatementSequence('const a = 1; a');
 
-      expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.Program@1{statements:[`
+      expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.StatementSequence@1{statements:[`
         + `#${T}.VarDef@1{expression:#${T}.Literal@1{value:1},name:@a},`
         + `#${T}.VarRef@1{name:@a}]}`);
     });
@@ -125,11 +125,11 @@ describe('Flan AST nodes as values', () => {
       'it ?? 1 ?? -it.x; !it == #"t" (it); it(1, it.g)',
       '#ident("a b").c; "😀".length'
     ]) {
-      const program = FlanParser.parseProgram(source, 'some/path');
+      const program = FlanParser.parseStatementSequence(source, 'some/path');
       const text    = Fval1Stringifier.stringify(program);
       const back    = Fval1Parser.parseOne(text);
 
-      expect(back).not.toBeInstanceOf(Program);
+      expect(back).not.toBeInstanceOf(StatementSequence);
       expect(back.equals(program)).toBe(true);
       expect(program.equals(back)).toBe(true);
       expect(Fval1Stringifier.stringify(back)).toBe(text);
@@ -238,11 +238,11 @@ describe('Flan AST nodes as values', () => {
   });
 
   test('gives a node another span, its inside unchanged', () => {
-    const program = FlanParser.parseProgram('it.a(1); [(it), 2]');
+    const program = FlanParser.parseStatementSequence('it.a(1); [(it), 2]');
     const moved   = FlanAst.withSpan(program, { path: 'q', start: 7 });
     const pathed  = FlanAst.withPath(program.statements[1], 'r');
 
-    expect(moved).toBeInstanceOf(Program);
+    expect(moved).toBeInstanceOf(StatementSequence);
     expect(moved.span).toStrictEqual({ path: 'q', start: 7 });
     expect(moved.statements).toStrictEqual(program.statements);
     expect(FlanAst.withSpan(program, null).span).toBe(null);
@@ -289,12 +289,12 @@ describe('Flan AST nodes as values', () => {
 
     test.each([
       ['it.f(1, (it), ...it[2])', [
-        'program: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
+        'statementSequence: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
         'varRef: it', 'call: (1, (it), ...it[2])', 'call: 1, (it)',
         'literal: 1', 'varRef: it', 'call: it[2]', 'varRef: it', 'literal: 2'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
-        'program: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
+        'statementSequence: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
            + 'x.length',
         'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
         'call: [1, (it), void * 2, { a: void, b: it.c }]',
@@ -305,16 +305,16 @@ describe('Flan AST nodes as values', () => {
         'call: x.length', 'varRef: x'
       ]],
       ['it[0] ?? 5 ?? it.q', [
-        'program: it[0] ?? 5 ?? it.q', 'voidWrangler: it[0] ?? 5 ?? it.q',
+        'statementSequence: it[0] ?? 5 ?? it.q', 'voidWrangler: it[0] ?? 5 ?? it.q',
         'call: it[0]', 'varRef: it', 'literal: 0', 'literal: 5', 'call: it.q',
         'varRef: it'
       ]],
       ['!it; 1 ==  it', [
-        'program: !it; 1 ==  it', 'call: !it', 'varRef: it', 'call: 1 ==  it',
+        'statementSequence: !it; 1 ==  it', 'call: !it', 'varRef: it', 'call: 1 ==  it',
         'intrinsics', 'literal: 1', 'varRef: it'
       ]],
       ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
-        'program: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
+        'statementSequence: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
         'call: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
         'call: [1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }',
         'literal: [1, 2]',
@@ -325,18 +325,18 @@ describe('Flan AST nodes as values', () => {
         'literal: #"u" (5)'
       ]],
       ['[void, void * 3, (it), void, void * (it)]', [
-        'program: [void, void * 3, (it), void, void * (it)]',
+        'statementSequence: [void, void * 3, (it), void, void * (it)]',
         'call: [void, void * 3, (it), void, void * (it)]',
         'call: void, void * 3, (it)', 'literal: void, void * 3',
         'varRef: it', 'literal: void', 'call: void * (it)', 'intrinsics',
         'varRef: it'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
-        'program: it.f(\n  1,\n  it.g\n)', 'call: it.f(\n  1,\n  it.g\n)',
+        'statementSequence: it.f(\n  1,\n  it.g\n)', 'call: it.f(\n  1,\n  it.g\n)',
         'varRef: it', 'literal: 1', 'call: it.g', 'varRef: it'
       ]]
     ])('give each node of `%s` the text it is parsed from', (source, expected) => {
-      const program = FlanParser.parseProgram(source, 'the/path');
+      const program = FlanParser.parseStatementSequence(source, 'the/path');
       const got     = [];
 
       walk(program, (node) => {
@@ -347,7 +347,7 @@ describe('Flan AST nodes as values', () => {
         } else {
           // The program alone has the path, which the others inherit.
           expect(span.path).toBe(
-            (kind === 'program') ? 'the/path' : undefined);
+            (kind === 'statementSequence') ? 'the/path' : undefined);
           got.push(`${kind}: ${textOf(source, span)}`);
         }
       });
@@ -356,7 +356,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('fold runs of holes counted by a number into the literal stretch they are in', () => {
-      const program = FlanParser.parseProgram('[void, void * 2, (it)]', 'p');
+      const program = FlanParser.parseStatementSequence('[void, void * 2, (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
 
       // `[void * 3].append(it)`.
@@ -371,7 +371,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('make a run of holes counted by an expression a call of `emptyArray`', () => {
-      const program = FlanParser.parseProgram('[1, void * (it)]', 'p');
+      const program = FlanParser.parseStatementSequence('[1, void * (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
       const run     = call.args[0];
 
@@ -384,7 +384,7 @@ describe('Flan AST nodes as values', () => {
 
     test('leave a literal array with runs of holes as FVAL1 reads it', () => {
       const text    = '[void, void * 2, 1, void]';
-      const program = FlanParser.parseProgram(text, 'p');
+      const program = FlanParser.parseStatementSequence(text, 'p');
       const literal = /** @type {*} */ (program.statements[0]);
 
       expect(literal.kind).toBe('literal');
@@ -393,7 +393,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('stand in for source text, which no node keeps', () => {
-      const program = FlanParser.parseProgram(
+      const program = FlanParser.parseStatementSequence(
         'const a = it.f(it[0], it); [(a)] ?? a.g(...it)', 'p');
       const [decl, expr]  = /** @type {*} */ (program.statements);
       const method        = decl.expression;
@@ -411,7 +411,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('count code points, from the start of the source', () => {
-      const program = FlanParser.parseProgram('"😀😀".x[0]', 'p');
+      const program = FlanParser.parseStatementSequence('"😀😀".x[0]', 'p');
       const outer   = /** @type {*} */ (program.statements[0]);
 
       expect(program.span).toStrictEqual({ path: 'p', start: 0, length: 9 });
@@ -422,8 +422,8 @@ describe('Flan AST nodes as values', () => {
 
     test('come from a source given in chunks as from the whole text', () => {
       const text   = 'it.a("😀", it[0]) ?? [1, (it.b)]';
-      const whole  = FlanParser.parseProgram(text, 'p');
-      const chunks = FlanParser.parseProgram(
+      const whole  = FlanParser.parseStatementSequence(text, 'p');
+      const chunks = FlanParser.parseStatementSequence(
         ['it.a("', '😀', '", it[0]', ') ?? [1, (it', '.b)]'][Symbol.iterator](),
         'p');
 
@@ -431,7 +431,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('have no path in a parse with no path', () => {
-      const program = FlanParser.parseProgram('it.a; it[0] ?? [1, (it)]');
+      const program = FlanParser.parseStatementSequence('it.a; it[0] ?? [1, (it)]');
 
       walk(program, (node) => {
         if (node.kind === 'intrinsics') {
@@ -448,11 +448,11 @@ describe('Flan AST nodes as values', () => {
 
     test('are what `FlanAst.withoutSpans()` drops', () => {
       const source  = 'const a = [1, (it), { b: void }]; a.f(...it) ?? -a[0]';
-      const program = FlanParser.parseProgram(source, 'p');
+      const program = FlanParser.parseStatementSequence(source, 'p');
       const bare    = FlanAst.withoutSpans(program);
 
       expect(bare.equals(program)).toBe(false);
-      expect(bare.equals(FlanAst.withoutSpans(FlanParser.parseProgram(
+      expect(bare.equals(FlanAst.withoutSpans(FlanParser.parseStatementSequence(
         `  ${source}`, 'q')))).toBe(true);
       expect(fval1(bare)).not.toContain('span');
       expect(bare.statements[0].kind).toBe(program.statements[0].kind);

@@ -1,4 +1,4 @@
-import { FlanAst, Program } from '@this/flan-ast';
+import { Block, FlanAst, StatementSequence } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
@@ -11,10 +11,13 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block}
  * FlanExpression An expression node.
  */
-/** @typedef {Program|FlanExpression} ParseRoot What a parse can produce. */
+/**
+ * @typedef {StatementSequence|FlanExpression} ParseRoot What a parse can
+ * produce.
+ */
 
 /**
  * The parsing of Flan text, per the manual's Flan page: a statement list,
@@ -32,8 +35,8 @@ export class FlanParser {
   /**
    * Parses the text of one expression. A line break in it is whitespace like
    * any other, since only a statement list ends an expression at one (see
-   * {@link #parseProgram}). A `const` declaration is a statement and not an
-   * expression, so its text is a syntax error here.
+   * {@link #parseStatementSequence}). A `const` declaration is a statement and
+   * not an expression, so its text is a syntax error here.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -62,11 +65,11 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @returns {Program} The parsed program.
+   * @returns {StatementSequence} The parsed program.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid statement list.
    */
-  static parseProgram(source, path = null) {
+  static parseStatementSequence(source, path = null) {
     const parser     = new LanguageParser(source, path);
     const statements = [];
 
@@ -77,9 +80,78 @@ export class FlanParser {
 
       if (!parser.consumeSeparator()) {
         return FlanParser.#rooted(
-          Program.of(statements, FlanParser.#spanCovering(statements)), path);
+          StatementSequence.of(statements,
+            FlanParser.#spanCovering(statements)),
+          path);
       }
     }
+  }
+
+  /**
+   * Parses the text of a block without its braces, per the manual's Flan
+   * page: statements, ended as a statement sequence's are, and optionally a
+   * final `=>` statement, whose expression is the block's result. A program
+   * that `flan` runs is one. An empty text, an empty element, a second
+   * declaration of a name, and a `=>` statement anywhere but last are syntax
+   * errors.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @returns {Block} The parsed block.
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
+   *   valid block.
+   */
+  static parseBlock(source, path = null) {
+    const parser = new LanguageParser(source, path);
+
+    return FlanParser.#rooted(FlanParser.#blockOf(parser.parseBlockBody(null)),
+      path);
+  }
+
+  /**
+   * Parses text which is either one expression or a block without its
+   * braces (see {@link #parseBlock}): one expression if it is a single
+   * statement which is an expression, with no `;` and no `=>`, and a block
+   * otherwise. For `flan --eval`, which prints the expression's value, or the
+   * block's.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @returns {FlanExpression} The parsed expression, which is a `Block` if
+   *   the text is a block.
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is
+   *   neither.
+   */
+  static parseExpressionOrBlock(source, path = null) {
+    const parser = new LanguageParser(source, path);
+    const body   = parser.parseBlockBody(null);
+    const { statements, result, separated } = body;
+
+    const root = ((result === null) && !separated && (statements.length === 1)
+        && (statements[0].kind !== 'varDef'))
+      ? /** @type {FlanExpression} */ (statements[0])
+      : FlanParser.#blockOf(body);
+
+    return FlanParser.#rooted(root, path);
+  }
+
+  /**
+   * Makes the block for a parsed block without braces, whose span covers its
+   * statements and result.
+   *
+   * @param {{ statements: Array<*>, result: ?FlanExpression }} body The
+   *   parsed statements and result.
+   * @returns {Block} The block.
+   */
+  static #blockOf({ statements, result }) {
+    const parts = (result === null) ? statements : [...statements, result];
+
+    return Block.of(statements, result,
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
   }
 
   /**

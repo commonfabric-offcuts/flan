@@ -35,7 +35,7 @@ const evaluate = (expr, text) =>
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<*>} */ (FlanParser.parseProgram(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text).statements);
 
 /**
  * Gets the name of the variable an expression begins with.
@@ -122,7 +122,7 @@ describe('parse()', () => {
   });
 });
 
-describe('a statement list (`FlanParser.parseProgram()`)', () => {
+describe('a statement list (`FlanParser.parseStatementSequence()`)', () => {
   test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
     expect(expressionsOf('value').map((e) => chainLength(e)))
       .toStrictEqual([0]);
@@ -170,7 +170,7 @@ describe('line breaks in a statement list', () => {
    * @returns {Array<string>} The results.
    */
   const results = (text) => spanText(text, () =>
-    /** @type {Array<*>} */ (FlanParser.parseProgram(text, 'test')
+    /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text, 'test')
       .statements).map((e) =>
       Fval1Stringifier.stringify(FlanRuntime.prepareExpression(e).evaluate(env('{ a: [1, 2], b: "xy" }')),
         Fval1Stringifier.COMPACT)));
@@ -455,8 +455,8 @@ describe('record keys in the tag syntax', () => {
       .toThrow('1:3: Invalid record key: `a.b`.');
     expect(() => FlanParser.parseExpression('{ (value): 1, a .b@1: 1 }'))
       .toThrow('1:17: Unexpected token `.`; expected `:`.');
-    expect(() => FlanParser.parseExpression('{ @sym: 1 }'))
-      .toThrow('1:3: Unexpected token `@sym`; expected a record key.');
+    expect(() => FlanParser.parseExpression('{ z: 0, @sym: 1 }'))
+      .toThrow('1:9: Unexpected token `@sym`; expected a record key.');
   });
 });
 

@@ -82,7 +82,7 @@ function constructionOf(value) {
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<*>} */ (FlanParser.parseProgram(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text).statements);
 
 /**
  * Parses a statement list and evaluates each expression.

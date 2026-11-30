@@ -3,7 +3,7 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  FlanAst, FreeVariables, Program, VarDef
+  FlanAst, FreeVariables, StatementSequence, VarDef
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -18,11 +18,11 @@ import { VarDefExec } from '#p/VarDefExec';
  * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareProgram>} The prepared
- *   program, as `withSpanText()` wraps it.
+ * @returns {ReturnType<typeof FlanRuntime.prepareStatementSequence>} The
+ *   prepared program, as `withSpanText()` wraps it.
  */
-const prepareProgram = (text) => withSpanText(text,
-  FlanRuntime.prepareProgram(FlanParser.parseProgram(text, 'test')));
+const prepareStatementSequence = (text) => withSpanText(text,
+  FlanRuntime.prepareStatementSequence(FlanParser.parseStatementSequence(text, 'test')));
 
 /**
  * Evaluates a declaration, as its program does, for the value its name is to
@@ -52,34 +52,36 @@ const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
  * @param {string} text The statement list.
  * @returns {Array<*>} The results.
  */
-const run = (text) => [...prepareProgram(text).results(env())].map(
+const run = (text) => [...prepareStatementSequence(text).results(env())].map(
   (result) => ((result === null) ? null : /** @type {*} */ (result).value));
 
-describe('Program', () => {
+describe('StatementSequence', () => {
   test('checks its arguments', () => {
     const one  = FlanParser.parseExpression('1');
     const decl = new VarDef('a', one);
     const bad  = (/** @type {*} */ thing) => thing;
 
-    expect(() => new Program([])).toThrow(FabrivalArgumentError);
-    expect(() => new Program(bad('1'))).toThrow(FabrivalArgumentError);
-    expect(() => new Program([bad(new FabricInt(1n))]))
+    expect(() => new StatementSequence([])).toThrow(FabrivalArgumentError);
+    expect(() => new StatementSequence(bad('1'))).toThrow(FabrivalArgumentError);
+    expect(() => new StatementSequence([bad(new FabricInt(1n))]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Program([decl, new VarDef('a', one)]))
+    expect(() => new StatementSequence([decl, new VarDef('a', one)]))
       .toThrow(FabrivalArgumentError);
 
-    const program = new Program([decl, one]);
+    const program = new StatementSequence([decl, one]);
 
     expect(program.statements).toStrictEqual([decl, one]);
     expect(Object.isFrozen(program)).toBe(true);
     expect(Object.isFrozen(program.statements)).toBe(true);
-    expect(() => [...FlanRuntime.prepareProgram(program).results(bad({}))])
+    const prepared = FlanRuntime.prepareStatementSequence(program);
+
+    expect(() => [...prepared.results(bad({}))])
       .toThrow(FabrivalArgumentError);
   });
 
   test('parses expressions and declarations, in order', () => {
     const { statements } =
-      FlanParser.parseProgram('const a = x.type; a; const b = 2\nb', 'p');
+      FlanParser.parseStatementSequence('const a = x.type; a; const b = 2\nb', 'p');
 
     expect(statements).toHaveLength(4);
     expect(statements[0]).toBeInstanceOf(VarDef);
@@ -91,7 +93,7 @@ describe('Program', () => {
 
     expect(first.name).toBe('a');
     // The path is the program's alone, which its nodes inherit.
-    expect(FlanParser.parseProgram('a', 'p').span)
+    expect(FlanParser.parseStatementSequence('a', 'p').span)
       .toStrictEqual({ path: 'p', start: 0, length: 1 });
     expect(first.expression.span).toStrictEqual({ start: 10, length: 6 });
     expect(first.expression.kind).toBe('call');
@@ -121,7 +123,7 @@ describe('Program', () => {
     expect(run('const #ident("") = 8; #ident("")')).toStrictEqual([8n]);
     expect(run('const #ident("n") = 7; n; const m = 9; #ident("m")'))
       .toStrictEqual([7n, 9n]);
-    expect(FreeVariables.of(FlanParser.parseProgram('const #ident("a b") = 1; #ident("a b"); c'))).toStrictEqual(['c']);
+    expect(FreeVariables.of(FlanParser.parseStatementSequence('const #ident("a b") = 1; #ident("a b"); c'))).toStrictEqual(['c']);
     expect(() => run('const #ident("a b") = 1; const #ident("a b") = 2'))
       .toThrow('Cannot declare `#ident("a b")` twice.');
     expect(() => run('const x = 1; const #ident("x") = 2'))
@@ -136,7 +138,7 @@ describe('Program', () => {
   });
 
   test('binds a value of any type, an object included', () => {
-    const results = [...prepareProgram(
+    const results = [...prepareStatementSequence(
       'const make = iota; const a = make(); const b = make(); a; b; a'
     ).results(env())];
 
@@ -154,8 +156,8 @@ describe('Program', () => {
 
   test('evaluates a statement when its turn comes, and each once', () => {
     const vat     = new Vat();
-    const program = FlanParser.parseProgram('const a = iota(); a.sequence; iota().sequence');
-    const prepared = FlanRuntime.prepareProgram(program);
+    const program = FlanParser.parseStatementSequence('const a = iota(); a.sequence; iota().sequence');
+    const prepared = FlanRuntime.prepareStatementSequence(program);
     const results  = prepared.results(vat.globalEnvironment);
 
     expect(vat.makeIota().sequence).toBe(0n);
@@ -179,7 +181,7 @@ describe('Program', () => {
   });
 
   test('stops at the statement which fails', () => {
-    const results = prepareProgram('1; x[0]; 3').results(env());
+    const results = prepareStatementSequence('1; x[0]; 3').results(env());
 
     expect(/** @type {*} */ (results.next().value).value).toBe(1n);
     expect(() => results.next()).toThrow(FabrivalRuntimeError);
@@ -187,7 +189,7 @@ describe('Program', () => {
 
   test('gives the names the environment must bind, by scope', () => {
     const free = (/** @type {string} */ text) =>
-      FreeVariables.of(FlanParser.parseProgram(text));
+      FreeVariables.of(FlanParser.parseStatementSequence(text));
 
     expect(free('1')).toStrictEqual([]);
     expect(free('b; a; b')).toStrictEqual(['b', 'a']);
@@ -233,26 +235,27 @@ describe('Program', () => {
     ${'1 =< 2'}                       | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
     ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
-    expect(() => FlanParser.parseProgram(text)).toThrow(message);
-    expect(() => FlanParser.parseProgram(text)).toThrow(FabrivalSyntaxError);
+    expect(() => FlanParser.parseStatementSequence(text)).toThrow(message);
+    expect(() => FlanParser.parseStatementSequence(text))
+      .toThrow(FabrivalSyntaxError);
   });
 
   test('rejects a name which is a word but not an identifier', () => {
     const long = 'a'.repeat(101);
 
-    expect(() => FlanParser.parseProgram(`const ${long} = 1`))
+    expect(() => FlanParser.parseStatementSequence(`const ${long} = 1`))
       .toThrow(`1:7: Not an identifier: \`${long}\`.`);
   });
 
   test('notes a declared name only once its declaration is complete', () => {
     // The first declaration fails, so nothing is declared twice.
-    expect(() => FlanParser.parseProgram('const a = ; const a = 1'))
+    expect(() => FlanParser.parseStatementSequence('const a = ; const a = 1'))
       .toThrow('Unexpected token `;`; expected an expression.');
   });
 
   test('takes `const` as a name after a `.`, as a key, and in a symbol', () => {
     expect(run('{ const: 1 }["const"]')).toStrictEqual([1n]);
-    expect(/** @type {*} */ ([...prepareProgram('@const')
+    expect(/** @type {*} */ ([...prepareStatementSequence('@const')
       .results(env())][0]).string).toBe('const');
     expect(() => run('x.const')).toThrow('Cannot get `.const`');
   });

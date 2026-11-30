@@ -5,7 +5,7 @@ import { FabricGlobals, ValuePrinter, Vat } from '@this/fabrival';
 /** @typedef {import('@this/fabrival').Environment} Environment */
 /** @typedef {import('@this/fabrival').PrintFormat} PrintFormat */
 /** @typedef {import('@this/fabrival').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/fabrival').Program} Program */
+/** @typedef {import('@this/fabrival').StatementSequence} StatementSequence */
 /** @typedef {import('#p/ResultsOutput').ResultsOutput} ResultsOutput */
 
 /**
@@ -100,7 +100,7 @@ export class RunEnvironment {
    * of the standard global environment's, `globals`, or `it` (unless there is
    * no input). This is checked before reading any input.
    *
-   * @param {Program} program The program.
+   * @param {StatementSequence} program The program.
    * @param {Environment} globalEnv The standard global environment.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
    * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}

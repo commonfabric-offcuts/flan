@@ -122,23 +122,24 @@ order, each depending only on those before it:
   variables.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (an instance tagged
-  `core.flan.ast.<ClassName>@1`). `Program` (a parsed statement list, of
-  expressions and `const` declarations, each a `VarDef`), `VarRef`,
-  `Literal`, `Construction` (records only), `Call`, `Apply`, `VoidWrangler`,
-  `Intrinsics`, `Spread` (records only), and `VoidEntry`, each with a `kind`
-  and a static factory;
+  `core.flan.ast.<ClassName>@1`). `StatementSequence` (a parsed statement
+  list, of expressions and `const` declarations, each a `VarDef`), `Block`,
+  `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, and `Intrinsics`,
+  each with a `kind` and a static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
 * `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
-  text (`parseProgram()`, `parseExpression()`, by the private
+  text (`parseStatementSequence()`, `parseExpression()`, `parseBlock()`,
+  `parseExpressionOrBlock()`, by the private
   `LanguageParser`). An expression's literals are read by the private
   `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag
   forms (any quoted tag, and an unquoted tag with a prefix and no version).
 * `flan-exec/` (`@this/flan-exec`): Flan's evaluation. `FlanRuntime`
   prepares an AST for evaluation, translating it once into private internal
-  objects which carry the behavior: `prepareProgram()` makes a
-  `PreparedProgram`, whose `results(env)` evaluates the statements in order
+  objects which carry the behavior: `prepareStatementSequence()` makes a
+  `PreparedStatementSequence`, whose `results(env)` evaluates the statements
+  in order
   and yields each expression's result, and `prepareExpression()` makes a
   `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
   the expression produces none, and whose `evaluateElseNull(env)` returns
