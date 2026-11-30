@@ -70,7 +70,7 @@ function run(args, files = {}, env = {},
     write:           (fd, text) => out[fd].push(text),
     openSource:      (path) => {
       if (!Object.hasOwn(files, path)) {
-        throw new Error('Cannot open file.');
+        throw new Error('Cannot open file: ENOENT.');
       }
       const content = files[path];
 
@@ -663,7 +663,7 @@ describe('--tty', () => {
         },
         write:           (fd_unused, text) => out.push(text),
         openSource:      () => {
-          throw new Error('Cannot open file.');
+          throw new Error('Cannot open file: ENOENT.');
         }
       });
 
@@ -720,7 +720,7 @@ describe('--tty', () => {
 
       expect(result.status).toBe(2);
       expect(result.stderr).toBe(
-        'fvi: --tty: nope.fval: Cannot open file.\nTry `fvi --help`.\n');
+        'fvi: --tty: nope.fval: Cannot open file: ENOENT.\nTry `fvi --help`.\n');
     });
 
     test('is a usage error naming a file whose contents are not the record',
@@ -1527,7 +1527,7 @@ describe('--load-from', () => {
 
   test('is a usage error without a readable file, or with stdin', () => {
     expect(run(['--no-read', '--load-from=missing.flan']))
-      .toStrictEqual(usage('--load-from: missing.flan: Cannot open file.'));
+      .toStrictEqual(usage('--load-from: missing.flan: Cannot open file: ENOENT.'));
     expect(run(['--no-read', '--load-from=-']))
       .toStrictEqual(usage('Cannot read `--load-from` from stdin.'));
     expect(run(['--no-read', '--load-from']))
@@ -1673,7 +1673,7 @@ describe('--incremental-writes', () => {
       write:           (fd, text) => events.push(`${fd}: ${text}`),
       openSource:      (path) => {
         if (!Object.hasOwn(files, path)) {
-          throw new Error('Cannot open file.');
+          throw new Error('Cannot open file: ENOENT.');
         }
         return inputOver(new TextEncoder().encode(files[path]));
       }
@@ -1883,7 +1883,7 @@ describe('--write-to and --append-to', () => {
       write:      (fd, text) => events.push(`${fd}: ${text}`),
       openSource: (path) => {
         if (!Object.hasOwn(files, path)) {
-          throw new Error('Cannot open file.');
+          throw new Error('Cannot open file: ENOENT.');
         }
         const input = inputOver(new TextEncoder().encode(files[path]));
 
@@ -1897,7 +1897,7 @@ describe('--write-to and --append-to', () => {
       },
       openOutput: (path, append) => {
         if (!Object.hasOwn(outputs, path)) {
-          throw new Error('Cannot open file.');
+          throw new Error('Cannot open file: ENOENT.');
         }
 
         events.push(`open ${path} ${append ? 'append' : 'write'}`);
@@ -1956,7 +1956,7 @@ describe('--write-to and --append-to', () => {
     for (const option of ['write-to', 'append-to']) {
       expect(runWith([`--${option}=nowhere/out`, '--read-from=in'],
         { files: { in: '1' } }).events).toStrictEqual([
-        `2: fvi: --${option}: nowhere/out: Cannot open file.\nTry \`fvi --help\`.\n`
+        `2: fvi: --${option}: nowhere/out: Cannot open file: ENOENT.\nTry \`fvi --help\`.\n`
       ]);
       expect(runWith([`--${option}=nowhere/out`]).status).toBe(2);
     }

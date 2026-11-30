@@ -46,7 +46,7 @@ exit 1
 $ flan no-such-file.flan
 --
 stderr:
-flan: no-such-file.flan: Cannot open file.
+flan: no-such-file.flan: Cannot open file: ENOENT.
 --
 exit 1
 

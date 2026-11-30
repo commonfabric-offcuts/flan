@@ -105,7 +105,7 @@ exit 2
 $ fvi --load-from=missing.flan < value.fval
 --
 stderr:
-fvi: --load-from: missing.flan: Cannot open file.
+fvi: --load-from: missing.flan: Cannot open file: ENOENT.
 Try `fvi --help`.
 --
 exit 2

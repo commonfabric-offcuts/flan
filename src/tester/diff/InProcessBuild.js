@@ -77,13 +77,13 @@ export class InProcessBuild extends BaseBuild {
         const bytes = (path === '-') ? stdin : files.get(path);
 
         if (bytes === undefined) {
-          throw new Error('Cannot open file.');
+          throw new Error('Cannot open file: ENOENT.');
         }
 
         return InProcessBuild.#inputOver(bytes);
       },
       openOutput: () => {
-        throw new Error('Cannot open file.');
+        throw new Error('Cannot open file: ENOENT.');
       }
     });
   }

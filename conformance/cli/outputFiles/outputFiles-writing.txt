@@ -117,7 +117,7 @@ exit 1
 $ fvi --write-to=nowhere/out.txt < values.fval
 --
 stderr:
-fvi: --write-to: nowhere/out.txt: Cannot open file.
+fvi: --write-to: nowhere/out.txt: Cannot open file: ENOENT.
 Try `fvi --help`.
 --
 exit 2
@@ -125,7 +125,7 @@ exit 2
 $ fvi --append-to=. < values.fval
 --
 stderr:
-fvi: --append-to: .: Cannot open file.
+fvi: --append-to: .: Cannot open file: EISDIR.
 Try `fvi --help`.
 --
 exit 2
@@ -133,7 +133,7 @@ exit 2
 $ fvi --read-from=missing.fval --write-to=nowhere/out.txt
 --
 stderr:
-fvi: --write-to: nowhere/out.txt: Cannot open file.
+fvi: --write-to: nowhere/out.txt: Cannot open file: ENOENT.
 Try `fvi --help`.
 --
 exit 2

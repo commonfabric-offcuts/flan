@@ -100,14 +100,17 @@ export class InProcessRun {
           }
           const section = file.fileNamed(path);
           if (section === null) {
-            throw new Error('Cannot open file.');
+            throw new Error('Cannot open file: ENOENT.');
           }
           return inputOver(section.bytes);
         },
         // There are no files to write here: opening one fails as opening
-        // a file that is not there does.
-        openOutput: () => {
-          throw new Error('Cannot open file.');
+        // a file that is not there does, or, for the current directory, as
+        // opening a directory to write does.
+        openOutput: (path) => {
+          throw new Error((path === '.')
+            ? 'Cannot open file: EISDIR.'
+            : 'Cannot open file: ENOENT.');
         }
       });
 

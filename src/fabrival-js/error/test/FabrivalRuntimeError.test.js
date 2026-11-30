@@ -76,6 +76,15 @@ describe('FabrivalRuntimeError', () => {
       .toBe('Record key must be a `symbol` or `string`; got a value of type `int`.');
   });
 
+  test('`cannotOpenFile()` gives the host\'s code, or none', () => {
+    expect(FabrivalRuntimeError.cannotOpenFile('ENOENT').message)
+      .toBe('Cannot open file: ENOENT.');
+    expect(FabrivalRuntimeError.cannotOpenFile(null).message)
+      .toBe('Cannot open file.');
+    expect(FabrivalRuntimeError.cannotOpenFile().message)
+      .toBe('Cannot open file.');
+  });
+
   test('the runtime gives the error the span of where it arose', () => {
     let caught = null;
 

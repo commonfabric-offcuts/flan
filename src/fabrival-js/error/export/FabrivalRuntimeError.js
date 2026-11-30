@@ -610,6 +610,20 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A file which a command-line tool cannot open, to read or to write. The
+   * tool names the file before the message.
+   *
+   * @param {?string} [problem] What the host said went wrong: its error code,
+   *   such as `ENOENT`; or `null` if it gave none.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotOpenFile(problem = null) {
+    return new FabrivalRuntimeError((problem === null)
+      ? 'Cannot open file.'
+      : `Cannot open file: ${problem}.`);
+  }
+
+  /**
    * A print or read option which the chosen format does not take.
    *
    * @param {string} key The option's key.

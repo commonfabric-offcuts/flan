@@ -71,7 +71,7 @@ function run(args, opts = {}) {
       } else if (Object.hasOwn(files, path)) {
         return inputOver(files[path]);
       }
-      throw new Error('Cannot open file.');
+      throw new Error('Cannot open file: ENOENT.');
     }
   });
 
@@ -204,7 +204,7 @@ describe('run()', () => {
 
   test('reports a file that cannot be opened, with status 1', () => {
     expect(run(['nope.flan'])).toEqual({
-      status: 1, stdout: '', stderr: 'flan: nope.flan: Cannot open file.\n'
+      status: 1, stdout: '', stderr: 'flan: nope.flan: Cannot open file: ENOENT.\n'
     });
   });
 

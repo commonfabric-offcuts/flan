@@ -119,6 +119,6 @@ exit 2
 $ fvi --read-from=missing.txt
 --
 stderr:
-fvi: missing.txt: Cannot open file.
+fvi: missing.txt: Cannot open file: ENOENT.
 --
 exit 1

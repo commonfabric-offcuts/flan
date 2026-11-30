@@ -194,7 +194,9 @@ $ fvi --write-format=compact --read-from=header.txt --read-from=- < body.txt
 
 Combining `--read-from` with `--read-value` or `--no-read` is an error. A file
 that cannot be opened is an error at the point it is reached, after any output
-already produced for earlier files, reported as `fvi: <path>: Cannot open file.`
+already produced for earlier files, reported as
+`fvi: <path>: Cannot open file: <code>.` (see
+[Errors and exit status](#errors-and-exit-status)).
 
 ### Reading exactly one value
 
@@ -513,8 +515,8 @@ $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
 
 Stdin is for values, so `--load-from=-` is a usage error, as are the option
 without a path, the option repeated, and a file that cannot be opened:
-``fvi: --load-from: <path>: Cannot open file.`` A program that does not parse
-is the usage error a program on the command line would give
+``fvi: --load-from: <path>: Cannot open file: <code>.`` A program that does
+not parse is the usage error a program on the command line would give
 (``program:<line>:<column>: <message>``), located in the file instead:
 ``<path>:<line>:<column>: <message>``.
 
@@ -695,7 +697,7 @@ empties it first, as the shell's `>` does, and `--append-to` keeps what it
 holds and writes after it, as `>>` does, without looking at it (so a result
 appended to a file that does not end with a newline starts on that file's
 last line). A file that cannot be opened is a usage error, reported before any
-input is read, as `fvi: --write-to: <path>: Cannot open file.` (or
+input is read, as `fvi: --write-to: <path>: Cannot open file: <code>.` (or
 `--append-to`). There is no check that the output is not also an input: with
 `--write-to`, such an input is emptied before it is read.
 
@@ -904,8 +906,12 @@ fvi: <message>
 Try `fvi --help`.
 ```
 
-A file that cannot be opened is reported as `fvi: <path>: Cannot open file.`
-An input whose read fails partway, as with an I/O error, is reported at the
+A file that cannot be opened is reported as
+`fvi: <path>: Cannot open file: <code>.`, where `<code>` is the host's error
+code alone, such as `ENOENT` (or `fvi: <path>: Cannot open file.` if the host
+gives none); a file an option names, as that option's usage error
+(`fvi: --write-to: <path>: Cannot open file: <code>.`). An input whose read
+fails partway, as with an I/O error, is reported at the
 input, as `<source>: Cannot read: <code>.` (a value error), where `<code>`
 is the host's error code alone, such as `EIO`; a file an option names, as
 that option's usage error (`fvi: --load-from: <path>: Cannot read: <code>.`).

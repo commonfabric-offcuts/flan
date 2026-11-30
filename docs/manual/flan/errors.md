@@ -905,5 +905,7 @@ names (`--load-from`, `--tty=@<path>`) is reported the same way, as that
 option's usage error (`fvi: --load-from: <path>: Cannot read: <code>.`). A
 message with a position to cite has no `fvi:` before it; `fvi:` begins only
 those with nothing to locate, such as a usage error in the options or a file
-that cannot be opened. See the
+that cannot be opened (`fvi: <path>: Cannot open file: <code>.`, with the
+host's error code alone, such as `ENOENT`, or `Cannot open file.` if the host
+gives none). See the
 [`fvi` manual](../fvi/README.md).

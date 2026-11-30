@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 import process from 'node:process';
 import * as tty from 'node:tty';
 
+import { FabrivalRuntimeError } from '@this/fabrival';
+
 import { SyncIoUtil } from '#p/SyncIoUtil';
 import { TerminalQuery } from '#x/TerminalQuery';
 
@@ -119,15 +121,16 @@ export class NodeIo {
    *
    * @param {string} path The path.
    * @returns {OpenInput} The open input.
-   * @throws {Error} Thrown, saying why, if it cannot be opened.
+   * @throws {FabrivalRuntimeError} Thrown if it cannot be opened, saying so
+   *   with the host's error code (`Cannot open file: ENOENT.`).
    */
   openSource(path) {
     let fd;
 
     try {
       fd = (path === '-') ? 0 : fs.openSync(path, 'r');
-    } catch {
-      throw new Error('Cannot open file.');
+    } catch (e) {
+      throw NodeIo.#openFailureOf(e);
     }
 
     const asStdin = (fd === 0) || this.#isStdinTerminal(fd);
@@ -156,15 +159,16 @@ export class NodeIo {
    * @param {string} path The path.
    * @param {boolean} append Whether to append rather than truncate.
    * @returns {OpenOutput} The open output.
-   * @throws {Error} Thrown, saying why, if it cannot be opened.
+   * @throws {FabrivalRuntimeError} Thrown if it cannot be opened, saying so
+   *   with the host's error code (`Cannot open file: ENOENT.`).
    */
   openOutput(path, append) {
     let fd;
 
     try {
       fd = fs.openSync(path, append ? 'a' : 'w');
-    } catch {
-      throw new Error('Cannot open file.');
+    } catch (e) {
+      throw NodeIo.#openFailureOf(e);
     }
 
     const stream = tty.isatty(fd) ? new tty.WriteStream(fd) : null;
@@ -333,6 +337,21 @@ export class NodeIo {
     const code = error?.code;
 
     return (typeof code === 'string') ? new Error(code) : error;
+  }
+
+  /**
+   * Gives the error to report for a file which could not be opened: the
+   * tools' message with the host's error code (such as `ENOENT`), if it gave
+   * one, and without it otherwise.
+   *
+   * @param {*} error The error opening threw.
+   * @returns {FabrivalRuntimeError} The error to report.
+   */
+  static #openFailureOf(error) {
+    const code = error?.code;
+
+    return FabrivalRuntimeError.cannotOpenFile(
+      (typeof code === 'string') ? code : null);
   }
 
   static {
