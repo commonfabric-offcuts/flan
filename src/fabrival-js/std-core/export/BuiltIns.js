@@ -2,50 +2,57 @@ import { FabricFunction, FabricIota } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { FabricCore } from '#x/FabricCore';
+import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricOutputStream } from '#x/FabricOutputStream';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
+/** @typedef {import('#x/FabricFileSystem').FileOpener} FileOpener */
 /** @typedef {import('#x/FabricInputStream').ByteSource} ByteSource */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/FabricOutputStream').PrintSink} PrintSink */
 
 /**
- * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource }}
- * TypeStreams The print sinks of a vat's output streams and the byte source
- * of its input stream, by name, each `null` if the vat has no such stream.
+ * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
+ * fileSystem: ?FileOpener }} TypeStreams What a vat's host supplies, by
+ * name: the print sinks of its output streams, the byte source of its input
+ * stream, and the file opener of its file system, each `null` if the vat has
+ * no such object.
  */
 /**
- * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource }}
- * TypeStreamOptions The streams {@link BuiltIns.make} is given, each optional.
+ * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
+ * fileSystem?: ?FileOpener }} TypeStreamOptions What {@link BuiltIns.make}
+ * is given, each optional.
  */
 /**
- * @typedef {{ name: string, make: (iotaFactory: IotaFactory, iota: FabricIota,
- * streams: TypeStreams) => ?BaseFabricValue }} TypeBuiltIn A built-in object:
- * its name, which is the name of its `iota` and the name it is bound under,
- * and a function that makes it, with the `iota` which is its own, or yields
- * `null` if the vat has none.
+ * @typedef {{ name: string, sequence: bigint, make: (iotaFactory:
+ * IotaFactory, iota: FabricIota, streams: TypeStreams) => ?BaseFabricValue }}
+ * TypeBuiltIn A built-in object: its name, which is the name of its `iota`
+ * and the name it is bound under; its `iota`'s sequence number; and a
+ * function that makes it, with the `iota` which is its own, or yields `null`
+ * if the vat has none.
  */
 
 /**
  * The built-in objects, per the manual's runtime chapter: the function
  * `iota`, the output streams `stdout` and `stderr`, the intrinsics object
  * (`FabricIntrinsics`), whose methods the comparison operators and instances
- * with expressions in them parse to calls of, and the input stream
- * `stdin`; and `core` (`FabricCore`), the system's things for general use,
- * which is data and so has no `iota`. Each vat makes its own, as the
- * bindings of its standard global environment ({@link BuiltIns.make}), but
- * for the intrinsics object, which is the one every vat shares.
+ * with expressions in them parse to calls of, the input stream `stdin`, and
+ * the file system `fileSystem` (`FabricFileSystem`); and `core`
+ * (`FabricCore`), the system's things for general use, which is data and so
+ * has no `iota`. Each vat makes its own, as the bindings of its standard
+ * global environment ({@link BuiltIns.make}), but for the intrinsics object,
+ * which is the one every vat shares.
  *
- * The `iota` of a built-in object has a negative sequence number, `-1` for
- * the first in {@link BuiltIns.NAMES} and one less for each after it,
- * whether or not the vat has the object (a stream it has no sink or source
- * for), as
- * the convention among this project's implementations has it (see
- * "Built-in objects' sequence numbers" in
- * `docs/development/implementation-notes.md`).
+ * The `iota` of a built-in object has a negative sequence number, fixed per
+ * object whether or not the vat has the object (a stream or file system it
+ * has no sink, source, or opener for), as the convention among this
+ * project's implementations has it (see "Built-in objects' sequence
+ * numbers" in `docs/development/implementation-notes.md`): `-1` through
+ * `-5` for the first five, then `-14` for `fileSystem`, after the built-in
+ * classes' numbers.
  */
 export class BuiltIns {
   //
@@ -54,18 +61,20 @@ export class BuiltIns {
 
   /**
    * @type {ReadonlyArray<TypeBuiltIn>} The built-in objects, in the order of
-   * their sequence numbers, `-1` first.
+   * their sequence numbers, `-1` first, highest to lowest.
    */
   static #TABLE = Object.freeze([
     Object.freeze({
-      name: 'iota',
+      name:     'iota',
+      sequence: -1n,
       make: (/** @type {IotaFactory} */ iotaFactory,
           /** @type {FabricIota} */ iota) => {
         return new FabricFunction(iota, 0, () => iotaFactory.makeIota());
       }
     }),
     Object.freeze({
-      name: 'stdout',
+      name:     'stdout',
+      sequence: -2n,
       make: (/** @type {IotaFactory} */ iotaFactory_unused,
           /** @type {FabricIota} */ iota,
           /** @type {TypeStreams} */ streams) => {
@@ -75,7 +84,8 @@ export class BuiltIns {
       }
     }),
     Object.freeze({
-      name: 'stderr',
+      name:     'stderr',
+      sequence: -3n,
       make: (/** @type {IotaFactory} */ iotaFactory_unused,
           /** @type {FabricIota} */ iota,
           /** @type {TypeStreams} */ streams) => {
@@ -85,14 +95,16 @@ export class BuiltIns {
       }
     }),
     Object.freeze({
-      name: FabricIntrinsics.NAME,
+      name:     FabricIntrinsics.NAME,
+      sequence: FabricIntrinsics.SEQUENCE,
       // The one shared object, whose `iota` has this place's sequence
       // number (`FabricIntrinsics.SEQUENCE`), and so stands in for the one
       // made here.
       make: () => FabricIntrinsics.INSTANCE
     }),
     Object.freeze({
-      name: 'stdin',
+      name:     'stdin',
+      sequence: -5n,
       make: (/** @type {IotaFactory} */ iotaFactory_unused,
           /** @type {FabricIota} */ iota,
           /** @type {TypeStreams} */ streams) => {
@@ -100,12 +112,25 @@ export class BuiltIns {
           ? null
           : new FabricInputStream(iota, streams.stdin);
       }
+    }),
+    // After the built-in classes' numbers (`-6` through `-13`), which
+    // followed `stdin`'s.
+    Object.freeze({
+      name:     'fileSystem',
+      sequence: -14n,
+      make: (/** @type {IotaFactory} */ iotaFactory,
+          /** @type {FabricIota} */ iota,
+          /** @type {TypeStreams} */ streams) => {
+        return (streams.fileSystem === null)
+          ? null
+          : new FabricFileSystem(iota, iotaFactory, streams.fileSystem);
+      }
     })
   ]);
 
   /**
    * @type {ReadonlyArray<string>} The names of the built-in objects, in the
-   * order of their sequence numbers, `-1` first.
+   * order of their sequence numbers, `-1` first, highest to lowest.
    */
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
 
@@ -118,13 +143,15 @@ export class BuiltIns {
    * vat has no such stream, and its name is not bound.
    *
    * @param {IotaFactory} iotaFactory The vat's maker of `iota`s, which the
-   *   function `iota` makes its `iota`s with.
-   * @param {object} [streams] Where the streams' bytes go and come from:
-   *   `stdout` and `stderr`, each the print sink where what a program prints
-   *   to the stream of that name goes (see `FabricOutputStream`), and
-   *   `stdin`, the byte source the stream of that name reads from (see
-   *   `FabricInputStream`); each `null` (the default) if the vat has no such
-   *   stream.
+   *   function `iota`, and the file system for the streams it opens, make
+   *   their `iota`s with.
+   * @param {object} [streams] What the host supplies: `stdout` and
+   *   `stderr`, each the print sink where what a program prints to the
+   *   stream of that name goes (see `FabricOutputStream`); `stdin`, the byte
+   *   source the stream of that name reads from (see `FabricInputStream`);
+   *   and `fileSystem`, the file opener the file system of that name opens
+   *   files with (see `FabricFileSystem`); each `null` (the default) if the
+   *   vat has no such object.
    * @returns {Map<string, BaseFabricValue>} The bindings.
    */
   static make(iotaFactory, streams = {}) {
@@ -132,27 +159,26 @@ export class BuiltIns {
       throw FabrivalArgumentError.mustBe('streams', 'object');
     }
 
-    const { stdout = null, stderr = null, stdin = null, ...rest } =
-      /** @type {TypeStreamOptions} */ (streams);
+    const {
+      stdout = null, stderr = null, stdin = null, fileSystem = null, ...rest
+    } = /** @type {TypeStreamOptions} */ (streams);
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
       throw FabrivalArgumentError.unknownOption('streams', unknown[0]);
     }
 
-    const allStreams = Object.freeze({ stdout, stderr, stdin });
+    const allStreams =
+      Object.freeze({ stdout, stderr, stdin, fileSystem });
     const result     = new Map();
-    let   sequence   = -1n;
 
-    for (const { name, make } of BuiltIns.#TABLE) {
+    for (const { name, sequence, make } of BuiltIns.#TABLE) {
       const value =
         make(iotaFactory, new FabricIota(sequence, name), allStreams);
 
       if (value !== null) {
         result.set(name, value);
       }
-
-      sequence--;
     }
 
     result.set('core', FabricCore.INSTANCE);

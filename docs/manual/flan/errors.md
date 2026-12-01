@@ -818,6 +818,19 @@ unbound variable:
   which `readValue` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
+* `` Cannot read from `<stream>`: it is closed. `` and
+  `` Cannot write to `<stream>`: it is closed. `` (`an input stream` or
+  `an output stream` in place of `` `<stream>` `` for a stream with no
+  name) -- A read of an input stream, or a print or write to an output
+  stream, which the program has [closed](../runtime/streams.md#methods).
+  Located at the method call.
+* The messages of the [file system](../runtime/file-system.md)'s methods:
+  `Cannot open file: <code>.` for a file which cannot be opened, with the
+  host's error code alone, such as `ENOENT` (or `Cannot open file.` if the
+  host gives none); and for the options of `openWrite`,
+  `` Unknown write option: `<key>`. `` and
+  `` Write option `append` must be a value of type `boolean`; got
+  `<actual>`. `` Each is located at the method call.
 * ``Cannot escape: its `escape` has finished.`` -- A call of an
   [escaper](../runtime/escaper.md)'s method `escape` once the `escape` which
   made it has finished. Located at the call.

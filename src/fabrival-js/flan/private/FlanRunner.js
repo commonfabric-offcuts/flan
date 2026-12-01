@@ -3,7 +3,8 @@ import {
   TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
-  FabricGlobals, FabricString, FabrivalError, FabrivalRuntimeError,
+  FabricFileSystem, FabricGlobals, FabricString, FabrivalError,
+  FabrivalRuntimeError,
   FabrivalSyntaxError, FlanParser, FlanRuntime, PrintFormat, TextPrintSink,
   ValuePrinter, Vat
 } from '@this/fabrival';
@@ -103,8 +104,17 @@ failed as it ran; 2 for a usage error.`;
       }
     };
 
+    // Bytes go after the text held, so that everything comes out in the
+    // order it was written; a host with no way to write bytes has none.
+    const writeBytes = (typeof io.writeBytes === 'function')
+      ? (/** @type {number} */ fd, /** @type {Uint8Array} */ bytes) => {
+        buffer.flush();
+        io.writeBytes(fd, bytes);
+      }
+      : undefined;
+
     try {
-      return FlanRunner.#run(args, Object.freeze({ ...io, write }));
+      return FlanRunner.#run(args, Object.freeze({ ...io, write, writeBytes }));
     } finally {
       buffer.flush();
     }
@@ -294,8 +304,9 @@ failed as it ran; 2 for a usage error.`;
     const stdout    = FlanRunner.#sinkFor(1, io, styles);
     const globalEnv = new Vat({
       stdout,
-      stderr: FlanRunner.#sinkFor(2, io, styles),
-      stdin:  FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io)
+      stderr:     FlanRunner.#sinkFor(2, io, styles),
+      stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
+      fileSystem: FlanRunner.#fileOpenerOf(io)
     }).globalEnvironment;
     const unbound   =
       ProgramChecks.unboundOf(program, [...globalEnv.names, 'globals']);
@@ -322,6 +333,10 @@ failed as it ran; 2 for a usage error.`;
     // `stdout` as the program's own `stdout.printValue()` would with no
     // options: the expression's, or the block's (its `=>` result). A
     // program run from a file prints only what it prints itself.
+    // The files the program opened and left open are closed when it ends,
+    // however it ends.
+    const fileSystem = globalEnv.lookupElseNull('fileSystem');
+
     try {
       const value = prepared.evaluateElseNull(env);
 
@@ -333,9 +348,36 @@ failed as it ran; 2 for a usage error.`;
         return FlanRunner.#fail(io, SpanLocations.messageOf(e, text, name));
       }
       throw e;
+    } finally {
+      if (fileSystem instanceof FabricFileSystem) {
+        fileSystem.closeAll();
+      }
     }
 
     return 0;
+  }
+
+  /**
+   * Gets the file opener of the program's `fileSystem`: the host's opens,
+   * if it has a way to open files to write; otherwise none, and the program
+   * has no `fileSystem`. A path is a path: `-` is the file of that name, not
+   * stdin.
+   *
+   * @param {object} io The I/O environment.
+   * @returns {?{ openSource: Function, openOutput: Function }} The opener,
+   *   or `null` for none.
+   */
+  static #fileOpenerOf(io) {
+    if (typeof io.openOutput !== 'function') {
+      return null;
+    }
+
+    return Object.freeze({
+      openSource: (/** @type {string} */ path) =>
+        io.openSource((path === '-') ? './-' : path),
+      openOutput: (/** @type {string} */ path, /** @type {boolean} */ append) =>
+        io.openOutput(path, append)
+    });
   }
 
   /**
@@ -403,10 +445,19 @@ failed as it ran; 2 for a usage error.`;
    * @param {number} fd The stream: `1` for stdout, `2` for stderr.
    * @param {object} io The I/O environment.
    * @param {StreamStyles} styles The streams' settings.
-   * @returns {{ printStr: Function, printValue: Function }} The sink.
+   * @returns {{ printStr: Function, printValue: Function,
+   *   writeBytes: (Function|undefined) }} The sink.
    */
   static #sinkFor(fd, io, styles) {
     const sink = new TextPrintSink((t) => io.write(fd, t));
+
+    /**
+     * @param {Uint8Array} bytes The bytes.
+     * @returns {void}
+     */
+    const writeBytes = (typeof io.writeBytes === 'function')
+      ? (bytes) => io.writeBytes(fd, bytes)
+      : undefined;
 
     /**
      * @param {string} text The text.
@@ -423,7 +474,7 @@ failed as it ran; 2 for a usage error.`;
     const printValue = (value, format) =>
       sink.printValue(value, styles.formatFor(fd, format));
 
-    return Object.freeze({ printStr, printValue });
+    return Object.freeze({ printStr, printValue, writeBytes });
   }
 
   static {

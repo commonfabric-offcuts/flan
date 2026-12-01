@@ -24,6 +24,8 @@ Contents:
   prints to, and `stdin`, which it reads from.
 * [Escapers](./escaper.md): the objects an `escape` makes, whose `escape`
   ends it early.
+* [The file system](./file-system.md): the object through which a program
+  opens files, as streams.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
   comparison operators and instance literals with expressions in them
   call.
@@ -97,6 +99,7 @@ The built-in objects, each with its name:
 | `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
 | `intrinsics` | An object: [the intrinsics object](./intrinsics.md) |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
+| `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `core`       | A runtime value: [the system's namespace](#core) |
 
 The comparison operators and instance literals with expressions in them

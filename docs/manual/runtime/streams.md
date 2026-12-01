@@ -8,7 +8,8 @@ binds where the evaluating context has them: `stdout`, the standard output,
 and `stderr`, the standard error. An **input stream** is one it reads from;
 there is one, `stdin`, the standard input, which the standard global
 environment likewise binds where the context has it (see
-[input streams](#input-streams)).
+[input streams](#input-streams)). A program which has a
+[file system](./file-system.md) opens files as streams of both kinds.
 
 ```
 $ fvi --no-read 'stdout.printStr("Hello!\n")'
@@ -24,7 +25,8 @@ prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A
 program embedding the library gives a vat its streams when it makes the vat;
-a stream it gives none for is not bound.
+a stream it gives none for is not bound. A stream a
+[file system](./file-system.md) opens to write writes to its file.
 
 ## Methods
 
@@ -46,8 +48,20 @@ Besides [an object's](./object.md#methods):
   printed, unless the option `incrementalWrites` says to write it as it is
   made.
 
-Neither method produces a value (see
-[no value](../flan/README.md#no-value)): a call of one is for what it prints.
+* `.writeBytes(<blob>)` -- Writes a [`blob`](../data-model/blob.md)'s
+  bytes as they are: nothing added, and in no style. (Where the evaluating
+  context has no way to write bytes to the stream, they go to it as text,
+  and must then be UTF-8.)
+* `.close()` -- Closes the stream: after it, printing or writing to the
+  stream is a [runtime error](../flan/errors.md#runtime-error-catalog),
+  located at the call. Closing a closed stream does nothing. Any stream may
+  be closed, `stdout` and `stderr` included, with what follows from that
+  (an error message with nowhere to go, say) being the program's to live
+  with. The evaluating context closes the streams a file system opened
+  which are still open when the program ends.
+
+No method produces a value (see
+[no value](../flan/README.md#no-value)): a call of one is for what it does.
 
 ```
 $ fvi --no-read 'stdout.printValue({ a: [1, "x"] })'
@@ -156,7 +170,9 @@ takes them from the host's settings for that stream. `fvi` and
 does for its results, from their [`--tty` option](../fvi/fvi-tty.md) and
 what they detect about where the stream goes (so a stream which is not a
 terminal is plain, and not laid out, unless `--tty` says otherwise); a host
-with no such settings prints such a value plain, and not laid out. What the
+with no such settings prints such a value plain, and not laid out, and so
+does a stream a [file system](./file-system.md) opens, which is never a
+terminal and has no settings. What the
 options give is used as given: the program gives the palette to style by,
 each of its colors exactly the color to write, and no color is worked out
 from another.
@@ -306,7 +322,8 @@ where the evaluating context says its input is, each read waiting until the
 bytes are there or the input has ended. In `flan`, `stdin` is the standard
 input of the process; `fvi` reads its standard input as its own input, and
 does not bind `stdin`. A program embedding the library gives a vat its
-`stdin`, if any, as a source of bytes when it makes the vat.
+`stdin`, if any, as a source of bytes when it makes the vat. A stream a
+[file system](./file-system.md) opens to read reads from its file.
 
 The end of the input is no value, so that
 [`??`](../flan/README.md#the-void-wrangler) gives what to use instead.
@@ -328,6 +345,13 @@ Besides [an object's](./object.md#methods):
   format is [FVAL1](../formats/fval1/README.md). The options are a record,
   [below](#the-read-options). Each call reads one value; with `toEnd`, that
   value is the whole rest of the input.
+* `.close()` -- Closes the stream: after it, reading from it is a
+  [runtime error](../flan/errors.md#runtime-error-catalog), located at the
+  call, and what was read but not yet handed out is let go of. Closing a
+  closed stream does nothing, and any input stream may be closed, `stdin`
+  included. The evaluating context closes the streams a
+  [file system](./file-system.md) opened which are still open when the
+  program ends.
 
 The reads share one position in the input: each starts where the last one
 stopped, whichever method made it, so that a program can mix reads of bytes

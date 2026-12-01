@@ -74,6 +74,13 @@ of `readValue` (or the whole rest of stdin as one value, with the read option
 the program likes. For a program given as `-`, stdin has been read to its end
 for the program's text, so `stdin` is at its end from the start.
 
+The program opens files through `fileSystem`, the
+[file system](../runtime/file-system.md), which `flan` binds always: to read
+(`fileSystem.openRead(<path>)`) or to write (`fileSystem.openWrite(<path>)`,
+emptying the file first, or adding to it with `{ append: true }`), each
+file a stream. A path is relative to the current directory. `flan` closes
+the files still open when the program ends, however it ends.
+
 ```
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3

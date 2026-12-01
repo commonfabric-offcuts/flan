@@ -41,14 +41,18 @@ export class Fvi {
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for
    *   colored output to a terminal); `write(fd,
-   *   text)` (writes to stdout, `1`, or stderr, `2`); `openSource(path)`,
+   *   text)` (writes to stdout, `1`, or stderr, `2`); `writeBytes(fd,
+   *   bytes)` (optional: writes a `Uint8Array` as it is; without it, bytes
+   *   a program writes to `stdout` or `stderr` go as text, and must be
+   *   UTF-8); `openSource(path)`,
    *   which opens an input (`-` for stdin) as `{ read(buffer), close() }`,
    *   `read` filling the start of a `Uint8Array` and returning how many bytes
    *   it read (`0` at the end), or throws an `Error` whose message says why it
    *   could not be opened; and `openOutput(path, append)`, which opens a file
    *   for the results of `--write-to` (emptied first) or, with `append`,
    *   `--append-to` (its contents kept), creating it if absent, as `{
-   *   write(text), close(), isTTY, columns, queryBackground() }` (the last
+   *   write(text), writeBytes(bytes), close(), isTTY, columns,
+   *   queryBackground() }` (`writeBytes` optional, as for `io`; the last
    *   three as for stdout, `queryBackground()` asking that terminal; all
    *   three optional, for a file that is no terminal), or throws an `Error`
    *   as `openSource()` does. The output is written in batches, each

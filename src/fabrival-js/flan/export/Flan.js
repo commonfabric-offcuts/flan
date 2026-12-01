@@ -42,12 +42,19 @@ export class Flan {
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for
    *   colored output to a terminal); `write(fd, text)` (writes to stdout,
-   *   `1`, or stderr, `2`); and `openSource(path)`, which opens a file
-   *   (`-` for stdin) as `{ read(buffer), close() }`, `read` filling the
-   *   start of a `Uint8Array` and returning how many bytes it read (`0` at
-   *   the end), or throws an `Error` whose message says why it could not be
-   *   opened. The output is written in batches, and all of it before `run()`
-   *   returns or throws.
+   *   `1`, or stderr, `2`); `writeBytes(fd, bytes)` (optional: writes a
+   *   `Uint8Array` as it is; without it, bytes a program writes to `stdout`
+   *   or `stderr` go as text, and must be UTF-8); `openSource(path)`, which
+   *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
+   *   filling the start of a `Uint8Array` and returning how many bytes it
+   *   read (`0` at the end), or throws an `Error` whose message says why it
+   *   could not be opened (and whose `code`, if it has one, is the host's
+   *   error code, such as `ENOENT`); and `openOutput(path, append)`
+   *   (optional), which opens a file to write, emptied first or appended
+   *   to, as `{ write(text), writeBytes(bytes), close() }`, or throws as
+   *   `openSource` does. With `openOutput`, the program has `fileSystem`,
+   *   which opens files with these two; without it, it has none. The output
+   *   is written in batches, and all of it before `run()` returns or throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {

@@ -8,6 +8,12 @@ export class Destination {
   /** @type {(text: string) => void} Function that writes text to it. */
   #write;
 
+  /**
+   * @type {?(bytes: Uint8Array) => void} Function that writes bytes to it,
+   * as they are, or `null` if there is no way to.
+   */
+  #writeBytes;
+
   /** @type {() => void} Function that closes it. */
   #close;
 
@@ -30,12 +36,16 @@ export class Destination {
    * Constructs an instance. Use {@link Destination.open}, which makes one.
    *
    * @param {object} parts The parts, as named by the fields: `write`,
-   *   `close`, `isTTY`, `columns`, and `queryBackground`.
+   *   `writeBytes` (optional), `close`, `isTTY`, `columns`, and
+   *   `queryBackground`.
    */
   constructor(parts) {
-    const { write, close, isTTY, columns, queryBackground } = parts;
+    const {
+      write, writeBytes = null, close, isTTY, columns, queryBackground
+    } = parts;
 
     this.#write           = write;
+    this.#writeBytes      = writeBytes;
     this.#close           = close;
     this.#isTTY           = isTTY;
     this.#columns         = columns;
@@ -87,6 +97,22 @@ export class Destination {
     this.#write(text);
   }
 
+  /**
+   * Writes bytes, as they are, if there is a way to.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {boolean} Whether they were written: `false` if there is no
+   *   way to write bytes here, and nothing was written.
+   */
+  writeBytes(bytes) {
+    if (this.#writeBytes === null) {
+      return false;
+    }
+
+    this.#writeBytes(bytes);
+    return true;
+  }
+
   //
   // Static members
   //
@@ -113,6 +139,9 @@ export class Destination {
 
       return new Destination({
         write:           (text) => io.write(1, text),
+        writeBytes:      (typeof io.writeBytes === 'function')
+          ? (bytes) => io.writeBytes(1, bytes)
+          : null,
         close:           () => null,
         isTTY,
         columns:         isTTY ? (io.columns ?? null) : null,
@@ -125,6 +154,9 @@ export class Destination {
 
     return new Destination({
       write:           (text) => opened.write(text),
+      writeBytes:      (typeof opened.writeBytes === 'function')
+        ? (bytes) => opened.writeBytes(bytes)
+        : null,
       close:           () => opened.close(),
       isTTY,
       columns:         isTTY ? (opened.columns ?? null) : null,

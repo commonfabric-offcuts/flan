@@ -597,6 +597,24 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A use of a stream which the program has closed: a read of an input
+   * stream, or a write to an output stream.
+   *
+   * @param {?string} objectName The stream's name, or `null` if it has none.
+   * @param {boolean} input Whether it is an input stream (read from) rather
+   *   than an output stream (written to).
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static streamClosed(objectName, input) {
+    const kind   = input ? 'an input stream' : 'an output stream';
+    const stream = (objectName === null) ? kind : `\`${objectName}\``;
+    const verb   = input ? 'read from' : 'write to';
+
+    return new FabrivalRuntimeError(
+      `Cannot ${verb} ${stream}: it is closed.`);
+  }
+
+  /**
    * A read of an input of a command-line tool (its input values, a program
    * file, an option file) which the input failed, as a host's input does
    * with an I/O error. The tool names the input before the message.
@@ -1061,6 +1079,10 @@ export class FabrivalRuntimeError extends FabrivalError {
 
       case 'read': {
         return 'Read option';
+      }
+
+      case 'write': {
+        return 'Write option';
       }
 
       default: {

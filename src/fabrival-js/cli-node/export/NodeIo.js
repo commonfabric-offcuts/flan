@@ -21,6 +21,8 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * @typedef {object} OpenOutput A file a tool writes, as its `openOutput`
  *   gives one.
  * @property {(text: string) => void} write Writes text.
+ * @property {(bytes: Uint8Array) => void} writeBytes Writes bytes as they
+ *   are.
  * @property {() => void} close Closes the file.
  * @property {boolean} isTTY Whether the file is a terminal.
  * @property {?number} columns The terminal's width, or `null`.
@@ -71,6 +73,7 @@ export class NodeIo {
   constructor(batchSize) {
     this.#writeBuffer = new Uint8Array(batchSize * 3);
     this.write        = this.write.bind(this);
+    this.writeBytes   = this.writeBytes.bind(this);
     this.openSource   = this.openSource.bind(this);
     this.openOutput   = this.openOutput.bind(this);
   }
@@ -175,6 +178,7 @@ export class NodeIo {
 
     return {
       write:           (text) => this.write(fd, text),
+      writeBytes:      (bytes) => this.writeBytes(fd, bytes),
       close:           () => fs.closeSync(fd),
       isTTY:           stream !== null,
       columns:         stream?.columns ?? null,
@@ -245,6 +249,28 @@ export class NodeIo {
           this.#writeBuffer.subarray(0, written), writeOnce, pause);
         rest = rest.slice(read);
       }
+    } catch (e) {
+      if (/** @type {*} */ (e).code === 'EPIPE') {
+        process.exit(0);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Writes bytes to a descriptor, as they are, synchronously and all of
+   * them. If the reader has gone away (`EPIPE`), exits quietly.
+   *
+   * @param {number} fd The descriptor.
+   * @param {Uint8Array} bytes The bytes.
+   */
+  writeBytes(fd, bytes) {
+    const writeOnce = (b, offset, length) =>
+      fs.writeSync(fd, b, offset, length);
+    const pause = (msec) => this.#pause(msec);
+
+    try {
+      SyncIoUtil.writeAll(bytes, writeOnce, pause);
     } catch (e) {
       if (/** @type {*} */ (e).code === 'EPIPE') {
         process.exit(0);

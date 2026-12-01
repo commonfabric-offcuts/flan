@@ -1,0 +1,57 @@
+Runtime library: the file system
+================================
+
+The file system is the [`object`](./object.md) through which a program opens
+files, by path, to read from or to write to: each file it opens is a
+[stream](./streams.md). It is a capability the evaluating context hands a
+program, as it hands it `stdin` and `stdout`: the
+[standard global environment](./README.md#the-standard-global-environment)
+binds it as `fileSystem` where the context gives one, and a program which is
+not given one cannot open files. In [`flan`](../flan-cmd/README.md),
+`fileSystem` opens the files of the process's file system; `fvi` does not
+bind it. A program embedding the library gives a vat its file system, if
+any, as a way to open files when it makes the vat.
+
+## The value
+
+The file system is a value of type `object`, and has what every object has.
+Its [class](./class.md), which `.class` yields, is `core.FileSystem`.
+
+## Methods
+
+Besides [an object's](./object.md#methods):
+
+* `.openRead(<path>)` -- Opens the file at a path to read, as an
+  [input stream](./streams.md#input-streams).
+* `.openWrite(<path>)`, `.openWrite(<path>, <options>)` -- Opens the file at
+  a path to write, as an [output stream](./streams.md): emptying it first,
+  or, with the option `append`, adding to its end. A file which is not there
+  is created. The options are a record whose one key, optional, is `append`,
+  a `boolean` (`false` with no such key); another key, or another type, is a
+  [runtime error](../flan/errors.md#runtime-error-catalog).
+
+A path is a `string`, which the evaluating context resolves, as relative to
+the current directory for `flan`; nothing in it is expanded, and `-` is a
+file of that name, not the standard input or output. Each stream opened is a
+new object, which takes the next `iota` sequence number of its
+[vat](./README.md#vats), and whose `iota` has the path as its name, which
+messages name the stream by. A file which cannot be opened is a runtime
+error, located at the call: `Cannot open file: <code>.`, with the code the
+host gives for why, such as `ENOENT` for a file which is not there.
+
+A stream opened to write is never a terminal, so what is printed to it is
+styled or laid out only as the program's options say. Close a stream with
+its `.close()`; the evaluating context closes the ones still open when the
+program ends.
+
+```
+$ flan --eval 'const out = fileSystem.openWrite("notes.txt")
+out.printStr("one\n")
+out.printValue([1, 2], { format: @fval1, layout: @compact })
+out.close()
+=> fileSystem.openRead("notes.txt").readValue({ format: @string, toEnd: true })'
+"""
+one
+[1,2]
+"""
+```

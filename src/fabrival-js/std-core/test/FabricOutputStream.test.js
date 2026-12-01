@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricInt, FabricIota, FabricObject, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { FabricOutputStream } from '@this/std-core';
@@ -191,5 +191,67 @@ describe('FabricOutputStream', () => {
       parse('{ color: @rgb }')))
       .toThrow('Unknown print option: `color`.');
     expect(calls).toHaveLength(3);
+  });
+
+  test('`writeBytes` passes the bytes to the print sink as they are', () => {
+    const written = [];
+    const stream  = new FabricOutputStream(new FabricIota(-7n, 'out'), {
+      ...QUIET_SINK,
+      writeBytes: (bytes) => written.push([...bytes])
+    });
+
+    expect(stream._model_writeBytes(
+      new FabricBlob(Uint8Array.of(0xff, 0, 0x41)))).toBeNull();
+    expect(written).toStrictEqual([[0xff, 0, 0x41]]);
+  });
+
+  test('`writeBytes` to a print sink with no way to take bytes goes as text, which must be UTF-8', () => {
+    const { stream, calls } = recording();
+
+    stream._model_writeBytes(new FabricBlob(Uint8Array.of(0x68, 0x69)));
+    expect(calls).toStrictEqual([['str', 'hi']]);
+    expect(() => stream._model_writeBytes(
+      new FabricBlob(Uint8Array.of(0xff)))).toThrow();
+  });
+
+  test('`writeBytes` takes only a `blob`', () => {
+    const { stream } = recording();
+
+    expect(() => stream._model_writeBytes(new FabricString('x')))
+      .toThrow(new FabrivalRuntimeError(
+        'Argument 1 of `.writeBytes()` must be a value of type `blob`;'
+        + ' got `string`.'));
+  });
+
+  test('`close` closes the print sink once, and after it every write is an error', () => {
+    let   closes = 0;
+    const stream = new FabricOutputStream(new FabricIota(-7n, 'out'), {
+      ...QUIET_SINK,
+      writeBytes: () => null,
+      close:      () => { closes++; }
+    });
+    const closed =
+      new FabrivalRuntimeError('Cannot write to `out`: it is closed.');
+
+    expect(stream.closed).toBe(false);
+    expect(stream._model_close()).toBeNull();
+    expect(stream._model_close()).toBeNull();
+    expect(stream.closed).toBe(true);
+    expect(closes).toBe(1);
+    expect(() => stream._model_printStr(new FabricString('x')))
+      .toThrow(closed);
+    expect(() => stream._model_printValue(new FabricInt(1n)))
+      .toThrow(closed);
+    expect(() => stream._model_writeBytes(new FabricBlob(Uint8Array.of(1))))
+      .toThrow(closed);
+  });
+
+  test('`close` of a stream with no name, or a print sink with no `close`, is fine', () => {
+    const stream = new FabricOutputStream(new FabricIota(-7n), QUIET_SINK);
+
+    stream._model_close();
+    expect(() => stream._model_printStr(new FabricString('x')))
+      .toThrow(new FabrivalRuntimeError(
+        'Cannot write to an output stream: it is closed.'));
   });
 });

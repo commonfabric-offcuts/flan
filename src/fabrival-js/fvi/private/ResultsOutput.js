@@ -148,6 +148,26 @@ export class ResultsOutput {
   }
 
   /**
+   * Writes bytes to a stream, as they are: a stream's `writeBytes()`. Bytes
+   * for where the results go are written after the results held, in their
+   * place among them; for `stdout` or `stderr` when that is elsewhere, the
+   * results held are written first and the bytes go straight to their
+   * stream.
+   *
+   * @param {number} target The stream, `stdout` (`1`) or `stderr` (`2`).
+   * @param {Uint8Array} bytes The bytes.
+   */
+  writeBytes(target, bytes) {
+    if (bytes.length === 0) {
+      return;
+    } else if (this.#isResults(target)) {
+      this.#io.writeBytes(1, bytes);
+    } else {
+      this.#io.writeBytesOutside(target, bytes);
+    }
+  }
+
+  /**
    * Indicates whether a place to print to is where the results go: it is
    * {@link ResultsOutput.RESULTS} itself, or `stdout` (`1`) when no
    * `--write-to` or `--append-to` names a file.

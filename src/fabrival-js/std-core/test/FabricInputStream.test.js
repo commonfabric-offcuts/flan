@@ -559,4 +559,36 @@ describe('FabricInputStream reading from a failing source', () => {
 
     expect(() => failingStream(error)._model_readAll()).toThrow(error);
   });
+
+  test('`close` closes the source once, and after it every read is an error', () => {
+    let   closes = 0;
+    const source = {
+      ...sourceOver([1, 2, 3]).source,
+      close: () => { closes++; }
+    };
+    const stream = new FabricInputStream(new FabricIota(-5n, 'in'), source);
+    const closed =
+      new FabrivalRuntimeError('Cannot read from `in`: it is closed.');
+
+    expect(stream._model_readByte()?.equals(new FabricInt(1n))).toBe(true);
+    expect(stream.closed).toBe(false);
+    expect(stream._model_close()).toBeNull();
+    expect(stream._model_close()).toBeNull();
+    expect(stream.closed).toBe(true);
+    expect(closes).toBe(1);
+    expect(() => stream._model_readByte()).toThrow(closed);
+    expect(() => stream._model_readBytes(new FabricInt(0n))).toThrow(closed);
+    expect(() => stream._model_readAll()).toThrow(closed);
+    expect(() => stream._model_readValue()).toThrow(closed);
+  });
+
+  test('`close` of a stream with no name, or a source with no `close`, is fine', () => {
+    const stream = new FabricInputStream(
+      new FabricIota(-5n), sourceOver([1]).source);
+
+    stream._model_close();
+    expect(() => stream._model_readAll())
+      .toThrow(new FabrivalRuntimeError(
+        'Cannot read from an input stream: it is closed.'));
+  });
 });

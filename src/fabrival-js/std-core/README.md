@@ -1,10 +1,12 @@
 @this/std-core
 ==============
 
-The runtime library's built-in objects, streams, the intrinsics object, and
-`globals`. `BuiltIns` is the table of the built-in objects: `BuiltIns.make()`
-makes a vat's, as the bindings of its standard global environment, given the
-vat's `IotaFactory` and the print sinks of the streams it has.
+The runtime library's built-in objects, streams, the file system, the
+intrinsics object, and `globals`. `BuiltIns` is the table of the built-in
+objects: `BuiltIns.make()` makes a vat's, as the bindings of its standard
+global environment, given the vat's `IotaFactory`, the print sinks and byte
+source of the streams it has, and the file opener of its file system, if
+any.
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison
 operators and instance literals with expressions in them call (each
 `infix <operator>` method, and `instance`); it uses no state of a vat, so
@@ -12,8 +14,9 @@ there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to.
 `FabricOutputStream` is the output stream object, of class `OutputStream`, a
 place to print to (such as the standard output): a value of type `object`
-whose `printStr()` and `printValue()` hand what a program prints to the print
-sink that whatever makes the stream supplies. `FabricInputStream` is the
+whose `printStr()`, `printValue()`, and `writeBytes()` hand what a program
+writes to the print sink that whatever makes the stream supplies, and whose
+`close()` closes it. `FabricInputStream` is the
 input stream object, of class `InputStream`, a place to read from (such as
 the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
 from the byte source that whatever makes the stream supplies, waiting for
@@ -22,6 +25,13 @@ next value from the same bytes, in a format (the codecs', or text split into
 strings), taking only the bytes of the text it consumed, with each parser's
 `parseNext()` saying how much that was, and the line and column it has
 counted over the bytes before as the parser's `origin` read option.
+Both streams' `close()` makes later reads or writes errors.
+`FabricFileSystem` is the file system, of class `FileSystem`, a capability
+the host hands a program as `fileSystem`: its `openRead()` and `openWrite()`
+open files, through the file opener the host supplies (a tool's
+`openSource()` and `openOutput()`), as input and output streams, each with
+the next `iota` of the vat, named by its path; `closeAll()` closes those
+still open, as the host does when the program ends.
 `FabricEscaper` is the escaper an `escape` makes, of class `Escaper`: its
 `escape()` throws what only the `escape` which made it catches (its
 `escapeOf()` recognizes it), until that `escape` finishes it.

@@ -3,6 +3,7 @@ import {
 } from '@this/data-model';
 
 import { FabricEscaper } from '#x/FabricEscaper';
+import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricOutputStream } from '#x/FabricOutputStream';
@@ -28,6 +29,7 @@ export class FabricCore extends FabricInstance {
       ['Base',         FabricClass.BASE],
       ['Class',        FabricClass.CLASS],
       ['Escaper',      FabricEscaper.CLASS],
+      ['FileSystem',   FabricFileSystem.CLASS],
       ['Function',     FabricFunction.CLASS],
       ['InputStream',  FabricInputStream.CLASS],
       ['Intrinsics',   FabricIntrinsics.CLASS],
@@ -52,6 +54,11 @@ export class FabricCore extends FabricInstance {
   /** @returns {FabricClass} The model method `get Escaper`. */
   ['_model_get Escaper']() {
     return FabricEscaper.CLASS;
+  }
+
+  /** @returns {FabricClass} The model method `get FileSystem`. */
+  ['_model_get FileSystem']() {
+    return FabricFileSystem.CLASS;
   }
 
   /** @returns {FabricClass} The model method `get Function`. */

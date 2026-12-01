@@ -30,6 +30,17 @@ class Output {
 }
 
 /**
+ * Makes the error a host gives for a file it cannot open, as Node's has a
+ * `code` and the tools report it by.
+ *
+ * @param {string} code The host's error code, such as `ENOENT`.
+ * @returns {Error} The error.
+ */
+function openFailure(code) {
+  return Object.assign(new Error(`Cannot open file: ${code}.`), { code });
+}
+
+/**
  * Makes an input over bytes, as `Fvi.run()` opens one.
  *
  * @param {Uint8Array} bytes The bytes.
@@ -100,7 +111,7 @@ export class InProcessRun {
           }
           const section = file.fileNamed(path);
           if (section === null) {
-            throw new Error('Cannot open file: ENOENT.');
+            throw openFailure('ENOENT');
           }
           return inputOver(section.bytes);
         },
@@ -108,9 +119,7 @@ export class InProcessRun {
         // a file that is not there does, or, for the current directory, as
         // opening a directory to write does.
         openOutput: (path) => {
-          throw new Error((path === '.')
-            ? 'Cannot open file: EISDIR.'
-            : 'Cannot open file: ENOENT.');
+          throw openFailure((path === '.') ? 'EISDIR' : 'ENOENT');
         }
       });
 

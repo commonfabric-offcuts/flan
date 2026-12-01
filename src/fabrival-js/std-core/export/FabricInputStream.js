@@ -17,11 +17,13 @@ import { ReadOptions } from '#p/ReadOptions';
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 
 /**
- * @typedef {{ read: (buffer: Uint8Array) => number }} ByteSource Where an
- * input stream's bytes come from, which whatever makes the stream supplies:
- * `read()` reads some bytes into the buffer, waiting until there are some,
- * and gives how many, `0` meaning the input has ended. (A host's open
- * input, such as a tool's `openSource()` gives, is one.) A `read()` which
+ * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void }}
+ * ByteSource Where an input stream's bytes come from, which whatever makes
+ * the stream supplies: `read()` reads some bytes into the buffer, waiting
+ * until there are some, and gives how many, `0` meaning the input has
+ * ended; and, optionally, `close()` closes it, when the program closes the
+ * stream. (A host's open input, such as a tool's `openSource()` gives, is
+ * one.) A `read()` which
  * throws, as a host's does for an I/O error, fails the stream's read with a
  * runtime error which gives the message of what it threw: for a tool's
  * input, the host's error code, such as `EIO`.
@@ -67,6 +69,9 @@ export class FabricInputStream extends FabricObject {
   /** @type {boolean} Whether the source has said its input has ended. */
   #ended = false;
 
+  /** @type {boolean} Whether the program has closed the stream. */
+  #closed = false;
+
   /**
    * @type {number} How many bytes of the input came before the buffer's
    * start, and have been let go of.
@@ -110,12 +115,45 @@ export class FabricInputStream extends FabricObject {
   // Instance members
   //
 
+  /** @returns {boolean} Whether the stream is closed. */
+  get closed() {
+    return this.#closed;
+  }
+
+  /**
+   * Closes the stream, as the host does at the end of a program, which is
+   * what the model method `close` does too: what was read but not handed
+   * out is let go of, and the source is closed, if it can be. Closing a
+   * closed stream does nothing.
+   */
+  close() {
+    if (!this.#closed) {
+      this.#closed = true;
+      this.#buffer = new Uint8Array(0);
+      this.#start  = 0;
+      this.#end    = 0;
+      this.#source.close?.();
+    }
+  }
+
+  /**
+   * Applies the model method `close`: closes the stream, after which a read
+   * of it is an error. Closing a closed stream does nothing.
+   *
+   * @returns {null} No value.
+   */
+  _model_close() {
+    this.close();
+    return null;
+  }
+
   /**
    * Applies the model method `readAll`: reads the rest of the input.
    *
    * @returns {FabricBlob} The bytes, possibly none.
    */
   _model_readAll() {
+    this.#checkOpen();
     while (this.#fill(this.#available + 1)) {
       // Keep reading.
     }
@@ -130,6 +168,7 @@ export class FabricInputStream extends FabricObject {
    *   input.
    */
   _model_readByte() {
+    this.#checkOpen();
     if (!this.#fill(1)) {
       return null;
     }
@@ -158,6 +197,8 @@ export class FabricInputStream extends FabricObject {
       throw FabrivalRuntimeError.methodArgumentType(
         'readBytes', 1, 'int', count.typeName);
     }
+
+    this.#checkOpen();
 
     const wanted = count.value;
 
@@ -213,6 +254,8 @@ export class FabricInputStream extends FabricObject {
 
       format = ReadOptions.fromOptions(options);
     }
+
+    this.#checkOpen();
 
     if (format.toEnd) {
       return this.#readToEnd(format);
@@ -297,6 +340,17 @@ export class FabricInputStream extends FabricObject {
     }
 
     return pieces.join('');
+  }
+
+  /**
+   * Checks that the stream is open.
+   *
+   * @throws {FabrivalRuntimeError} Thrown if it is closed.
+   */
+  #checkOpen() {
+    if (this.#closed) {
+      throw FabrivalRuntimeError.streamClosed(this.name, true);
+    }
   }
 
   /**

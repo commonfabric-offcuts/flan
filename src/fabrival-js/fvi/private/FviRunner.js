@@ -3,7 +3,7 @@ import {
 } from '@this/cli-common';
 import {
   FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError, FlanParser,
-  FlanRuntime, PrintFormat, ValuePrinter
+  FlanRuntime, PrintFormat, Utf8, ValuePrinter
 } from '@this/fabrival';
 
 import { CommandLine } from '#p/CommandLine';
@@ -307,7 +307,7 @@ export class FviRunner {
     const buffer       =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
-    const bufferedIo = FviRunner.#bufferedIo(io, buffer);
+    const bufferedIo = FviRunner.#bufferedIo(io, buffer, output);
     const results    =
       new ResultsOutput(bufferedIo, isTerminal, toStdout, streamStyles);
 
@@ -344,11 +344,18 @@ export class FviRunner {
    * that the results before an error message come before it. ({@link
    * #finish} flushes it at the end, however the run ends.)
    *
+   * The same goes for bytes, which a program writes with a stream's
+   * `writeBytes()`: `writeBytes(1, ...)` writes them to the output, and
+   * `writeBytesOutside()` to stdout or stderr themselves, each after the
+   * output held. Where the host, or the output, has no way to write bytes,
+   * they go as text, which they must then be: UTF-8.
+   *
    * @param {object} io The I/O environment.
    * @param {OutputBuffer} buffer The buffer for the output.
+   * @param {Destination} output The output.
    * @returns {object} The buffered I/O environment.
    */
-  static #bufferedIo(io, buffer) {
+  static #bufferedIo(io, buffer, output) {
     const write = (fd, text) => {
       if (fd === 1) {
         buffer.write(text);
@@ -377,7 +384,32 @@ export class FviRunner {
       io.write(fd, text);
     };
 
-    return Object.freeze({ ...io, write, writeOutside, openSource });
+    const writeBytes = (fd, bytes) => {
+      if (fd !== 1) {
+        writeBytesOutside(fd, bytes);
+        return;
+      }
+
+      buffer.flush();
+
+      if (!output.writeBytes(bytes)) {
+        output.write(Utf8.decode(bytes));
+      }
+    };
+
+    const writeBytesOutside = (fd, bytes) => {
+      buffer.flush();
+
+      if (typeof io.writeBytes === 'function') {
+        io.writeBytes(fd, bytes);
+      } else {
+        io.write(fd, Utf8.decode(bytes));
+      }
+    };
+
+    return Object.freeze({
+      ...io, write, writeOutside, writeBytes, writeBytesOutside, openSource
+    });
   }
 
   /**

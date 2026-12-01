@@ -29,10 +29,12 @@ export class Vat {
    *
    * @param {object} [options] Options: `stdout` and `stderr`, each the print
    *   sink of the stream of that name, which is where what a program prints
-   *   to the stream goes (see {@link FabricOutputStream}); and `stdin`, the
-   *   byte source the stream of that name reads from (see `@this/std-core`'s
-   *   `FabricInputStream`). Each is `null` (the default) if the vat has no
-   *   such stream, in which case the name is not bound.
+   *   to the stream goes (see {@link FabricOutputStream}); `stdin`, the byte
+   *   source the stream of that name reads from (see `@this/std-core`'s
+   *   `FabricInputStream`); and `fileSystem`, the file opener the file
+   *   system of that name opens files with (see `FabricFileSystem`). Each
+   *   is `null` (the default) if the vat has no such object, in which case
+   *   the name is not bound.
    */
   constructor(options = {}) {
     this.#globalEnvironment = Environment.fromBindings(

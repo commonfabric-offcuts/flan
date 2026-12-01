@@ -25,7 +25,9 @@ async function main() {
       new URL('../package.json', import.meta.url)),
     queryBackground: () => io.queryBackground(1),
     write:           io.write,
-    openSource:      io.openSource
+    writeBytes:      io.writeBytes,
+    openSource:      io.openSource,
+    openOutput:      io.openOutput
   });
 
   io.exit(status);

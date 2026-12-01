@@ -13,12 +13,13 @@ export class IotaFactory {
   #nextSequence = 0n;
 
   /**
-   * Makes an `iota`, with the next sequence number and no name.
+   * Makes an `iota`, with the next sequence number.
    *
+   * @param {?string} [name] Its name, or `null` (the default) for none.
    * @returns {FabricIota} The `iota`.
    */
-  makeIota() {
-    const result = new FabricIota(this.#nextSequence);
+  makeIota(name = null) {
+    const result = new FabricIota(this.#nextSequence, name);
 
     this.#nextSequence++;
 

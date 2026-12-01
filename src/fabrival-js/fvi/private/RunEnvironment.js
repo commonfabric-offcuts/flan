@@ -87,6 +87,9 @@ export class RunEnvironment {
 
         output.printValue(
           fd, new ValuePrinter(output.formatFor(fd, format)), value);
+      },
+      writeBytes: (/** @type {Uint8Array} */ bytes) => {
+        outputOf().writeBytes(fd, bytes);
       }
     });
 

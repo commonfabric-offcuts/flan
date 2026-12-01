@@ -6,6 +6,7 @@ import {
 import { FabrivalRuntimeError } from '@this/error';
 
 import { FabricEscaper } from '#x/FabricEscaper';
+import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
 
@@ -302,6 +303,14 @@ export class FabricIntrinsics extends FabricObject {
    */
   ['_model_get Escaper']() {
     return FabricEscaper.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get FileSystem`: the class of
+   * file systems.
+   */
+  ['_model_get FileSystem']() {
+    return FabricFileSystem.CLASS;
   }
 
   /**

@@ -98,20 +98,25 @@ this project's implementations, not part of the language and not a
 compatibility guarantee: it is there so that conformance cases which show
 the numbers (`debug` output, the order of identity-bearing objects, `flan`
 hashes) agree across the implementations of one version. The convention is
-that the built-in objects are numbered from `-1` down, in this order:
-`iota`, `stdout`, `stderr`, `intrinsics`, `stdin`. A stream which a vat has
-no print sink or byte source for keeps its number, unused, so that the
-others do not move; and a new built-in object goes at the end, which changes
-no existing number or case. In JS the order is `@this/std-core`'s
-`BuiltIns.NAMES`.
+that the built-in objects and the built-in classes are numbered from `-1`
+down, each new one taking the next number below all those before it, which
+changes no existing number or case:
 
-The built-in classes follow, shared by every vat as the intrinsics object
-is: `Base` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
-(`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Escaper` (`-12`). Each
-is fixed where it is made: `FabricClass.BASE` and `FabricClass.CLASS` in
-`@this/data-model`, and each object class's static `CLASS`, from
-`FabricClass.define()`. The standard global `core` is data and has no
-number.
+* The built-in objects first: `iota` (`-1`), `stdout` (`-2`), `stderr`
+  (`-3`), `intrinsics` (`-4`), `stdin` (`-5`).
+* Then the built-in classes, shared by every vat as the intrinsics object
+  is: `Base` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
+  (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Escaper` (`-12`),
+  `FileSystem` (`-13`).
+* Then the built-in object `fileSystem` (`-14`).
+
+A stream or file system which a vat has no print sink, byte source, or file
+opener for keeps its number, unused, so that the others do not move. In JS
+the built-in objects' numbers are `@this/std-core`'s `BuiltIns` table, in
+the order of `BuiltIns.NAMES`; each class's is fixed where it is made:
+`FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`, and each
+object class's static `CLASS`, from `FabricClass.define()`. The standard
+global `core` is data and has no number.
 
 ## Hashing
 

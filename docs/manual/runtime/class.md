@@ -23,6 +23,7 @@ namespace for general use:
 * `core.InputStream` -- [Input streams](./streams.md#input-streams).
 * `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
 * `core.Escaper` -- [Escapers](./escaper.md).
+* `core.FileSystem` -- The [file system](./file-system.md).
 
 The superclass of each class but `Base` is `Base`.
 

@@ -3,8 +3,8 @@ import { FabrivalArgumentError } from '@this/error';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
-  BuiltIns, FabricCore, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream
+  BuiltIns, FabricCore, FabricFileSystem, FabricInputStream,
+  FabricIntrinsics, FabricOutputStream
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -29,6 +29,12 @@ const QUIET_SINK = Object.freeze({
 /** A byte source which has ended. */
 const EMPTY_SOURCE = Object.freeze({ read: () => 0 });
 
+/** A file opener which opens nothing. */
+const NO_FILES = Object.freeze({
+  openSource: () => { throw new Error('nope'); },
+  openOutput: () => { throw new Error('nope'); }
+});
+
 /**
  * Makes a vat with both of its output streams.
  *
@@ -39,16 +45,20 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
 describe('BuiltIns', () => {
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'iota', 'stdout', 'stderr', 'intrinsics', 'stdin'
+      'iota', 'stdout', 'stderr', 'intrinsics', 'stdin', 'fileSystem'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
 
   test('`make()` makes each built-in object, under its name, in order', () => {
-    const bindings = BuiltIns.make(new IotaFactory(),
-      { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
+    const bindings = BuiltIns.make(new IotaFactory(), {
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
+      fileSystem: NO_FILES
+    });
+    const numbers  = [-1n, -2n, -3n, -4n, -5n, -14n];
 
     expect([...bindings.keys()]).toStrictEqual([...BuiltIns.NAMES, 'core']);
+    expect(bindings.get('fileSystem')).toBeInstanceOf(FabricFileSystem);
     expect(bindings.get('core')).toBe(FabricCore.INSTANCE);
     expect(bindings.get('iota')).toBeInstanceOf(FabricFunction);
     expect(bindings.get('stdout')).toBeInstanceOf(FabricOutputStream);
@@ -58,7 +68,7 @@ describe('BuiltIns', () => {
     [...bindings.values()].slice(0, -1).forEach((value, i) => {
       const { iota } = /** @type {FabricObject} */ (value);
 
-      expect(iota.sequence).toBe(BigInt(-1 - i));
+      expect(iota.sequence).toBe(numbers[i]);
       expect(iota.name).toBe(BuiltIns.NAMES[i]);
     });
   });
@@ -72,8 +82,11 @@ describe('BuiltIns', () => {
     expect(none.has('stdout')).toBe(false);
     expect(none.has('stderr')).toBe(false);
     expect(none.has('stdin')).toBe(false);
+    expect(none.has('fileSystem')).toBe(false);
     expect([...none.keys()]).toStrictEqual(
-      [...BuiltIns.NAMES.filter((name) => !name.startsWith('std')), 'core']);
+      [...BuiltIns.NAMES.filter(
+        (name) => !name.startsWith('std') && (name !== 'fileSystem')),
+      'core']);
     expect(/** @type {*} */ (none.get('intrinsics')).iota.sequence)
       .toBe(-4n);
     expect(/** @type {*} */ (outOnly.get('stdout')).iota.sequence)
