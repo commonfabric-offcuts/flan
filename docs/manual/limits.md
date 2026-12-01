@@ -153,7 +153,10 @@ second and no more memory than `fvi` starts with (about 65 MiB); an
 integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
 reads back from FVJ1, each in under a second; and a value nested 512 levels
 deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
-alike (see [nesting depth](#nesting-depth)).
+alike (see [nesting depth](#nesting-depth)). For Flan programs it states
+source nesting to 256 levels, through every form that nests (see the same
+section), which the conformance suite tests and which is met with about twice
+that to spare.
 
 ### Nesting depth
 
@@ -189,13 +192,17 @@ alike (see [nesting depth](#nesting-depth)).
   stack (FVJ1, for records it escapes with `/object`; FVAL1 and JSON, about a
   tenth), so the limit holds when the writer is called with at least that much
   of the stack free, as from a program's top level.
-* **Flan programs.** A literal in a program is read as FVAL1 text is, so a
-  literal whose containers nest past 512 levels within it is the same syntax
-  error. Nesting through what the expression grammar reads, inside a literal
-  or outside one (an expression that begins with a variable or a `(`, a
-  spread's operand, a method call's or a call's arguments, a bracket form's
-  key), is not counted; it
-  recurses, and is bounded by the engine's call stack, as below.
+* **Flan programs.** A literal's arrays and records are read as FVAL1 text
+  is, so a literal whose arrays and records nest past 512 levels within it is
+  the same syntax error. Nesting through what the expression grammar reads,
+  inside a literal or outside one (parentheses, an expression that begins with
+  a variable, an instance literal's parenthesized payload, a spread's operand,
+  a method call's or a call's arguments, a bracket form's key, a block, an
+  `if`, an operator's operands), is not counted that way: it recurses, and is
+  guaranteed to **256 levels**, the limit on Flan source nesting. Deeper may
+  work or may not; past what the engine's call stack holds, the run ends with
+  the engine's own error, as below. So a value nested deeper than 256 levels
+  through instances is read from input or built, not written as one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, and the library's `equals()`, which are one
   implementation) and the order (the comparisons `:<=>:`, `:<:`, `:<=:`,
@@ -235,13 +242,17 @@ alike (see [nesting depth](#nesting-depth)).
 | Nesting | Deepest that works |
 |---------|--------------------|
 | A value of nested arrays, written in the `debug` form | about 3,600 levels |
-| A Flan program: nested parentheses | about 1,400 levels |
-| A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
-| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 650 levels |
-| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 650 levels |
+| A Flan program: nested parentheses | about 1,050 levels |
+| A Flan program: nested constructions, as in `[([(...)])]` | about 520 levels |
+| A Flan program: nested instance payloads, as in `#T@1(#T@1(...))` | about 520 levels |
+| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 1,050 levels |
+| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 1,050 levels |
+| A Flan program: nested blocks, as in `{ => { => ... } }` | about 780 levels |
+| A Flan program: nested `if`s or operators, as in `(1 + (1 + ...))` | about 670 levels |
 
 Text is read only to 512 levels, so the figure for the `debug` form is for a
-value built through the library, on the same engine as the binary.
+value built through the library, on the same engine as the binary. The Flan
+figures are for the binary; only the 256 levels above are promised.
 
 ### Sizes
 
