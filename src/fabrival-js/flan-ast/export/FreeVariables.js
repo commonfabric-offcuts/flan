@@ -3,6 +3,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
+/** @typedef {import('#x/Escape').Escape} Escape */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
@@ -15,8 +16,8 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|If|Intrinsics|Literal|StatementSequence|VarDef
- *   |VarRef|VoidWrangler} FlanNode
+ * @typedef {Apply|Block|Call|Escape|If|Intrinsics|Literal|StatementSequence
+ *   |VarDef|VarRef|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -73,6 +74,20 @@ export class FreeVariables {
         if (!node.argsAreLiterals) {
           for (const arg of node.args) {
             this.#add(arg);
+          }
+        }
+        break;
+      }
+
+      case 'escape': {
+        // The name is bound in the expression only.
+        const inner = new FreeVariables();
+
+        inner.#add(node.expr);
+
+        for (const [name, variable] of inner.#variables) {
+          if ((name !== node.name) && !this.#variables.has(name)) {
+            this.#variables.set(name, variable);
           }
         }
         break;

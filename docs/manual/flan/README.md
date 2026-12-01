@@ -142,6 +142,10 @@ chapter specifies them. The additions:
   it produces, as the [`if`](#if) section describes:
   `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
   `else` are reserved.
+* **`escape`.** `escape <name> { ... }` is an expression which evaluates its
+  block, which `escape <name>` or `escape <name> => <expr>` inside it ends
+  at once, as the [`escape`](#escape) section describes. The words `escape`
+  and `escaper` are reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -1038,6 +1042,55 @@ $ fvi --no-read 'if (1) { => 2 }'
 program:1:5: If test must be a value of type `boolean`; got `int`.
 ```
 
+### `escape`
+
+An **`escape`** is an expression which evaluates a block that may end
+early, with a value or with none:
+
+```
+escape <name> { ... }
+escape <name>
+escape <name> => <expression>
+```
+
+The first form makes a new escaper, an object of class `Escaper` (see
+[escapers](../runtime/escaper.md)), binds it for the block, and evaluates the
+block. While the block is being evaluated, `escape <name>` ends it at once,
+and the `escape` produces no value; `escape <name> => <expression>` ends it
+with the expression's value, or no value if it produces none. If neither is
+evaluated, the `escape` produces what its block produces. An escape ends
+whatever is being evaluated inside the block, however deeply: the rest of an
+array, a call's other arguments, an `if`, an inner `escape` (an escape to an
+outer escaper ends the inner `escape` too, which produces nothing). A runtime
+error in the block is not caught: it goes on out of the `escape`.
+
+The escaper is bound under the name `escape <name>`, which is not an
+identifier, so the plain `<name>` is not bound: `escape <name>` is a call of
+the escaper's method `escape` (`#ident("escape <name>").escape()`), and
+`escape <name> => <expression>` passes it the expression's value. To have
+the escaper itself as a value, to pass it along, say, write
+`escaper <name>`. Once the `escape` which made an escaper has finished, a
+call of its `escape` is a runtime error. An escaper is an identity-bearing
+object, so each `escape` evaluated takes the next `iota` sequence number.
+
+As with `if`, a `{` after the name is a block, never a record, and must be
+on the name's line where a line break ends a statement; without one, the
+form is an escape. Neither an `escape` nor an escape is an operand: an
+operator or access after one, or an operator before one, is a syntax error,
+but in parentheses. `<name>` is an identifier, not a reserved word.
+
+```
+$ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
+escape found { if (items[1] == 1) { escape found => @one }; => @none }
+escape k { => [1, escape k => 9, 3] }
+escape a { => [escape b { escape a => 1 }, 2] }
+escape k { => (escaper k).class.name }'
+@one
+9
+1
+@Escaper
+```
+
 ### Examples
 
 From `fvi`, which binds the variable `it` to each value read:
@@ -1333,7 +1386,10 @@ statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
 expression     ::= operand | operand "??" expression | comparison | ifExpr
+                 | escapeExpr | escapeCall
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
+escapeExpr     ::= "escape" identifier block
+escapeCall     ::= "escape" identifier ("=>" expression)?
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
@@ -1345,6 +1401,7 @@ postfixed      ::= primary
                  | postfixed "[" key "]"
                  | postfixed "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")" | block
+                 | "escaper" identifier
 block          ::= "{" (statement ";")* ("=>" expression ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
@@ -1408,10 +1465,13 @@ begins a `block` or a `record` is as the [blocks](#blocks) section states,
 except in an `ifExpr`, where each `{` begins a `block`; the line breaks
 which end a statement end an `ifExpr` too, so its `{`s and its `else` are on
 the line of what comes before them (see [`if`](#if)). An `ifExpr` is a whole
-`expression`, not an `operand`: in parentheses, it is a `primary`.
-A `variable` which is an `identifier` is not the word `const`, `if`, or
-`else`, nor a word the value syntax reserves, in an expression and as a
-`declaration`'s name alike.
+`expression`, not an `operand`: in parentheses, it is a `primary`. So are an
+`escapeExpr` and an `escapeCall`, which are told apart by a `{` after the
+`identifier` on its line; the `identifier` after `escape` or `escaper` is not
+a reserved word.
+A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
+`escape`, or `escaper`, nor a word the value syntax reserves, in an expression
+and as a `declaration`'s name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References
@@ -1446,3 +1506,11 @@ method calls, and two of its operators, have precedents in other languages:
   quaternary compare operators. Perl's `<=>` returns `undef` when an operand
   is a NaN, and `<`, `<=`, `>`, and `>=` are then false, as the quaternary
   compare produces no value for an unordered pair.
+* E's [`escape` expression](http://www.erights.org/elang/blocks/escapeExpr.html)
+  (erights.org, "The 'escape' Expression"), `escape <hatch> { <body> }`:
+  the form and meaning of Flan's [`escape`](#escape), a body which an
+  escape-hatch function bound for it exits with a value, and which otherwise
+  completes normally, the one primitive from which exits such as `return`,
+  `break`, and `continue` are made. In E the hatch is the plain name, called
+  as a function; in Flan it is invoked as `escape <name>`, so that it does
+  not look like a call, and `escaper <name>` names it.

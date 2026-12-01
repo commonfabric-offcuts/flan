@@ -409,6 +409,10 @@ Each of these is located at the start of the offending token.
   it begins, and is an operand only in parentheses,
   `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
   operator before it, at the `if`.
+* ``Cannot use an `escape` as an operand without parentheses.`` -- The same,
+  for an [`escape`](./README.md#escape) and for an escape (`escape <name>`
+  and `escape <name> => <expression>`), which likewise end the expression
+  they begin.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
@@ -806,6 +810,9 @@ unbound variable:
   which `readValue` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
+* ``Cannot escape: its `escape` has finished.`` -- A call of an
+  [escaper](../runtime/escaper.md)'s method `escape` once the `escape` which
+  made it has finished. Located at the call.
 
 ### FVAL1 encoding errors
 

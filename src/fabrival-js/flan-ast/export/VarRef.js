@@ -4,6 +4,7 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { AstPayload } from '#p/AstPayload';
+import { Escape } from '#x/Escape';
 import { If } from '#x/If';
 import { VarDef } from '#x/VarDef';
 
@@ -96,8 +97,9 @@ export class VarRef extends FabricInstance {
   /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
-   * identifier which is not a reserved word), and otherwise the
-   * `#ident("<name>")` form.
+   * identifier which is not a reserved word); for the name an `escape`
+   * binds its escaper under, `escape <name>`, the form `escaper <name>`;
+   * and otherwise the `#ident("<name>")` form.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -110,12 +112,27 @@ export class VarRef extends FabricInstance {
     const isBare = IdentifierUtil.isIdentifier(name)
       && (name !== VarDef.KEYWORD)
       && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
+      && (name !== Escape.KEYWORD) && (name !== Escape.ESCAPER_KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
-    return isBare
-      ? name
-      : `#${VarRef.FORM_WORD}(${
-        StringUtil.quoted(StringUtil.escapeContent(name))})`;
+    if (isBare) {
+      return name;
+    }
+
+    // The name an `escape` binds its escaper under, `escape <name>`, is
+    // referred to as `escaper <name>`.
+    const prefix = `${Escape.KEYWORD} `;
+
+    if (name.startsWith(prefix)) {
+      const rest = name.slice(prefix.length);
+
+      if (VarRef.referenceTextOf(rest) === rest) {
+        return `${Escape.ESCAPER_KEYWORD} ${rest}`;
+      }
+    }
+
+    return `#${VarRef.FORM_WORD}(${
+      StringUtil.quoted(StringUtil.escapeContent(name))})`;
   }
 
   static {

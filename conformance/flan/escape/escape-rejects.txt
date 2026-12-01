@@ -1,0 +1,110 @@
+#
+# `escape`s that are errors: an escape by an escaper whose `escape` has
+# finished, errors which an `escape` does not catch, and the syntax errors.
+#
+
+#
+# An escaper whose `escape` has finished cannot escape. Located at the call.
+#
+
+$ fvi --no-read 'const e = escape k { => escaper k }; e.escape(1)'
+--
+stderr:
+program:1:38-48: Cannot escape: its `escape` has finished.
+--
+exit 1
+
+#
+# An error inside the block is not caught by the `escape`.
+#
+
+$ fvi --no-read 'escape k { => [1][5] }'
+--
+stderr:
+program:1:15-20: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# An escape needs the escaper to be bound: outside its `escape`, the name is
+# unbound.
+#
+
+$ fvi --no-read 'escape k => 1'
+--
+stderr:
+program:1:1-8: Unbound variable: `escaper k`.
+--
+exit 2
+
+$ fvi --no-read 'escaper k'
+--
+stderr:
+program:1:1-9: Unbound variable: `escaper k`.
+--
+exit 2
+
+#
+# `escape` takes at most one value.
+#
+
+$ fvi --no-read 'escape k { #ident("escape k").escape(1, 2) }'
+--
+stderr:
+program:1:12-42: Method `.escape()` takes 0 or 1 arguments; got 2.
+--
+exit 1
+
+#
+# The name is an identifier, not a reserved word.
+#
+
+$ fvi --no-read 'escape if {}'
+--
+stderr:
+program:1:8: Unexpected token `if`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'escape 1 {}'
+--
+stderr:
+program:1:8: Unexpected token `1`; expected an identifier.
+--
+exit 2
+
+#
+# Neither an `escape` nor an escape is an operand without parentheses.
+#
+
+$ fvi --no-read 'escape k {} == 1'
+--
+stderr:
+program:1:13: Cannot use an `escape` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'escape k { escape k.x }'
+--
+stderr:
+program:1:20: Cannot use an `escape` as an operand without parentheses.
+--
+exit 2
+
+#
+# `escape` and `escaper` are reserved.
+#
+
+$ fvi --no-read 'const escape = 1'
+--
+stderr:
+program:1:7: Cannot declare `escape`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'const escaper = 1'
+--
+stderr:
+program:1:7: Cannot declare `escaper`: it is a reserved word.
+--
+exit 2

@@ -16,7 +16,8 @@ import {
  * @typedef {Block|Call|import('@this/fabrival').Literal
  *   |import('@this/fabrival').VarRef|import('@this/fabrival').Apply
  *   |import('@this/fabrival').VoidWrangler
- *   |import('@this/fabrival').Intrinsics|import('@this/fabrival').If}
+ *   |import('@this/fabrival').Intrinsics|import('@this/fabrival').If
+ *   |import('@this/fabrival').Escape}
  *   FlanExpression
  */
 

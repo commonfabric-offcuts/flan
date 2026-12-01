@@ -33,6 +33,7 @@ objects there are, each reached by name in [`core`](./README.md#core):
 * `core.OutputStream` -- An [output stream](./streams.md).
 * `core.InputStream` -- An [input stream](./streams.md#input-streams).
 * `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
+* `core.Escaper` -- An [escaper](./escaper.md).
 * `core.Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.

@@ -36,7 +36,7 @@ export class Vat {
    */
   constructor(options = {}) {
     this.#globalEnvironment = Environment.fromBindings(
-      BuiltIns.make(this.#iotaFactory, options));
+      BuiltIns.make(this.#iotaFactory, options), this.#iotaFactory);
     Object.freeze(this);
   }
 

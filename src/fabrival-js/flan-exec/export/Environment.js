@@ -1,6 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+
 /**
  * An environment: the bindings of variable names to values that an
  * expression is evaluated in. Instances are immutable; {@link #with} makes a
@@ -16,21 +18,40 @@ export class Environment {
   #bindings;
 
   /**
+   * @type {?IotaFactory} The maker of the `iota`s of the vat this
+   * environment is of, or `null` if it is of none.
+   */
+  #iotaFactory;
+
+  /**
    * Constructs an instance. Use {@link Environment.EMPTY},
    * {@link Environment.fromBindings}, and {@link #with} rather than calling
    * this directly.
    *
    * @param {Map<string, BaseFabricValue>} bindings The bindings, which this
    *   instance takes ownership of.
+   * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
+   *   this environment is of, or `null` (the default) if it is of none.
    */
-  constructor(bindings) {
-    this.#bindings = bindings;
+  constructor(bindings, iotaFactory = null) {
+    this.#bindings    = bindings;
+    this.#iotaFactory = iotaFactory;
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {?IotaFactory} The maker of the `iota`s of the vat this
+   * environment is of (which evaluation uses to make an object, such as an
+   * escaper), or `null` if it is of none. Every environment made from a
+   * vat's global environment is of that vat.
+   */
+  get iotaFactory() {
+    return this.#iotaFactory;
+  }
 
   /** @returns {ReadonlyArray<string>} The bound names, sorted. */
   get names() {
@@ -90,7 +111,7 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, value);
-    return new Environment(bindings);
+    return new Environment(bindings, this.#iotaFactory);
   }
 
   //
@@ -108,9 +129,11 @@ export class Environment {
    * @param {Iterable<[string, BaseFabricValue]>} bindings The bindings, each
    *   a name (any string) and its value, as a `Map` iterates them; a later
    *   binding of a name replaces an earlier one.
+   * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
+   *   the environment is of, or `null` (the default) if it is of none.
    * @returns {Environment} The environment.
    */
-  static fromBindings(bindings) {
+  static fromBindings(bindings, iotaFactory = null) {
     const result = new Map();
 
     for (const [name, value] of bindings) {
@@ -119,7 +142,7 @@ export class Environment {
       result.set(name, value);
     }
 
-    return new Environment(result);
+    return new Environment(result, iotaFactory);
   }
 
   /**

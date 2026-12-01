@@ -314,3 +314,50 @@ $ flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}'
   }
 }
 --
+
+#
+# An `escape`, and the escape inside it: a `Call` of `escape` on the
+# `VarRef` of `escape <name>`.
+#
+
+$ flan --debug-ast --eval 'escape k { escape k => 1 }'
+#core.flan.ast.Escape@1 {
+  expr: #core.flan.ast.Block@1 {
+    span: {
+      length: 17,
+      start: 9
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 23
+            },
+            value: 1
+          }
+        ],
+        name: @escape,
+        span: {
+          length: 13,
+          start: 11
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @"escape k",
+          span: {
+            length: 8,
+            start: 11
+          }
+        }
+      }
+    ]
+  },
+  name: @"escape k",
+  span: {
+    length: 26,
+    path: "program",
+    start: 0
+  }
+}
+--

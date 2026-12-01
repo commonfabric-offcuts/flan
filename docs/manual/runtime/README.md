@@ -22,6 +22,8 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
+* [Escapers](./escaper.md): the objects an `escape` makes, whose `escape`
+  ends it early.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
   comparison operators and instance literals with expressions in them
   call.

@@ -5,6 +5,7 @@ import {
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
+import { FabricEscaper } from '#x/FabricEscaper';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
 
@@ -293,6 +294,14 @@ export class FabricIntrinsics extends FabricObject {
    */
   ['_model_get Class']() {
     return FabricClass.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get Escaper`: the class of
+   * escapers.
+   */
+  ['_model_get Escaper']() {
+    return FabricEscaper.CLASS;
   }
 
   /**

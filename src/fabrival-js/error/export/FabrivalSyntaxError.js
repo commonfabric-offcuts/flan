@@ -384,17 +384,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An `if` used as the operand of an operator, or followed by an access,
-   * without parentheses around it: an `if` ends the expression it begins, and
-   * stands as an operand only in parentheses.
+   * A form which ends the expression it begins (an `if`, an `escape`, or an
+   * escape's invocation), used as the operand of an operator, or followed by
+   * an access, without parentheses around it: such a form stands as an
+   * operand only in parentheses.
    *
+   * @param {string} word The word which begins the form: `if` or `escape`.
    * @param {object} location Where the operator or access is, or, for an
-   *   operator before the `if`, where the `if` is.
+   *   operator before the form, where the form is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static ifNotOperand(location) {
+  static formNotOperand(word, location) {
     return new FabrivalSyntaxError(
-      'Cannot use an `if` as an operand without parentheses.', location);
+      `Cannot use an \`${word}\` as an operand without parentheses.`,
+      location);
   }
 
   /**

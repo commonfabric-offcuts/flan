@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, If, Intrinsics, Literal, VarDef, VarRef,
+  Apply, Block, Call, Escape, FlanAst, If, Intrinsics, Literal, VarDef, VarRef,
   VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
@@ -14,7 +14,7 @@ import { SpreadItem } from '#p/SpreadItem';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape}
  *   FlanExpression
  * An expression node.
  */
@@ -61,13 +61,15 @@ export class LanguageParser extends LanguageValueParser {
   #prefixForms = new WeakMap();
 
   /**
-   * @type {WeakMap<If, object>} Each `if` parsed where it stands bare (not
-   * in parentheses), with the location of its word `if`. An `if` ends the
-   * expression it begins and is no operand: nothing may follow it in the
-   * expression, and no operator may take it as an operand, but in
-   * parentheses (see {@link #parseOperand}).
+   * @type {WeakMap<FlanExpression, { word: string, location: object }>}
+   * Each form which ends the expression it begins (an `if`, an `escape`, or
+   * an escape's invocation) parsed where it stands bare (not in
+   * parentheses), with its first word and that word's location. Such a form
+   * is no operand: nothing may follow it in the expression, and no operator
+   * may take it as an operand, but in parentheses (see
+   * {@link #parseOperand}).
    */
-  #bareIfs = new WeakMap();
+  #bareForms = new WeakMap();
 
   // @defaultConstructor
 
@@ -283,7 +285,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = this.expressionOf(this.parseExpression(false, ')'));
 
     this.#prefixForms.delete(/** @type {*} */ (node));
-    this.#bareIfs.delete(/** @type {*} */ (node));
+    this.#bareForms.delete(node);
 
     return node;
   }
@@ -489,9 +491,10 @@ export class LanguageParser extends LanguageValueParser {
       let   name;
       let   args;
 
-      if ((token.kind !== 'end')
-          && this.#bareIfs.has(/** @type {*} */ (node))) {
-        throw FabrivalSyntaxError.ifNotOperand(token.location);
+      const bareForm = this.#bareForms.get(node);
+
+      if ((token.kind !== 'end') && (bareForm !== undefined)) {
+        throw FabrivalSyntaxError.formNotOperand(bareForm.word, token.location);
       }
       /** @type {Array<?TextSpan>} */
       let   argSpans  = [];
@@ -604,7 +607,7 @@ export class LanguageParser extends LanguageValueParser {
       this.#skipToOperand(inList);
 
       operand = this.#parseOperand(inList, closer, commaEnds, null, null);
-      this.#checkNotBareIf(operand.node);
+      this.#checkNotBare(operand.node);
 
       operands.push(this.expressionOf(operand));
       end = operand.end;
@@ -651,7 +654,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const second = this.#parseOperand(inList, closer, commaEnds, null, null);
 
-    this.#checkNotBareIf(second.node);
+    this.#checkNotBare(second.node);
 
     if (second.operator !== null) {
       const { location } = this._prot_next();
@@ -693,17 +696,98 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Throws if a node is an `if` which stands bare, as the operand of an
-   * operator: an `if` is an operand only in parentheses.
+   * Throws if a node is a form which stands bare (see {@link #bareForms}), as
+   * the operand of an operator: such a form is an operand only in
+   * parentheses.
    *
    * @param {FlanExpression} node The operand's node.
    */
-  #checkNotBareIf(node) {
-    const location = this.#bareIfs.get(/** @type {*} */ (node));
+  #checkNotBare(node) {
+    const bareForm = this.#bareForms.get(node);
 
-    if (location !== undefined) {
-      throw FabrivalSyntaxError.ifNotOperand(location);
+    if (bareForm !== undefined) {
+      throw FabrivalSyntaxError.formNotOperand(
+        bareForm.word, bareForm.location);
     }
+  }
+
+  /**
+   * Parses the rest of an `escape` or an escape's invocation, after the word
+   * `escape`, per the manual's Flan page: the name, then, if a `{` follows
+   * on the same line, a block, making an `escape` which binds the escaper
+   * under the name `escape <name>`; otherwise an invocation of that escaper,
+   * a call of its method `escape`, with the value of the expression after a
+   * `=>` if one follows, or with none. Either is marked as standing bare,
+   * which parentheses around it undo (see {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `escape`, just read.
+   * @param {boolean} inList Whether the form is in a list, where a line
+   *   break ends it.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {Escape|Call} The `escape`, or the invocation.
+   */
+  #parseEscapeRest(keyword, inList, closer, commaEnds) {
+    const name       = this.#escapeNameAfter();
+    const targetSpan = this.#spanOf(keyword.position);
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+    let   node;
+
+    if (next.isPunctuation('{')) {
+      node = Escape.of(name, this._impl_parseBlockRest(this._prot_next()),
+        this.#spanOf(keyword.position));
+    } else {
+      const args = [];
+
+      if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+        this._prot_next();
+        args.push(this.expressionOf(
+          this.parseExpression(inList, closer, commaEnds)));
+      }
+
+      node = Call.of(VarRef.of(name, targetSpan), Escape.KEYWORD, args,
+        this.#spanOf(keyword.position));
+    }
+
+    this.#bareForms.set(node,
+      { word: Escape.KEYWORD, location: keyword.location });
+
+    return node;
+  }
+
+  /**
+   * Parses the rest of `escaper <name>`, after the word `escaper`: a
+   * reference to the escaper bound under the name `escape <name>`.
+   *
+   * @param {Token} keyword The word `escaper`, just read.
+   * @returns {VarRef} The reference.
+   */
+  #parseEscaperRest(keyword) {
+    const name = this.#escapeNameAfter();
+
+    return VarRef.of(name, this.#spanOf(keyword.position));
+  }
+
+  /**
+   * Parses the name after `escape` or `escaper`, which must be an
+   * identifier and not a reserved word.
+   *
+   * @returns {string} The name the escaper is bound under: `escape <name>`.
+   */
+  #escapeNameAfter() {
+    const token = this._prot_next();
+
+    if ((token.kind !== 'word') || !LanguageParser.#isIdentifier(token)
+        || LanguageParser.#isReservedWord(token.text)) {
+      throw this._prot_mismatch(token, 'an identifier');
+    }
+
+    return Escape.bindingNameOf(token.text);
   }
 
   /**
@@ -712,7 +796,7 @@ export class LanguageParser extends LanguageValueParser {
    * follows on the same line, either another block or another `if`. After
    * `if (...)` and after `else`, a `{` begins a block, never a record. The
    * `if` is marked as standing bare, which parentheses around it undo (see
-   * {@link #bareIfs}).
+   * {@link #bareForms}).
    *
    * @param {Token} keyword The word `if`, just read.
    * @param {boolean} inList Whether the `if` is in a list, where a line
@@ -743,7 +827,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if ((token.kind === 'word') && (token.text === If.KEYWORD)) {
         elseBranch = this.#parseIfRest(token, inList);
-        this.#bareIfs.delete(elseBranch);
+        this.#bareForms.delete(elseBranch);
       } else if (token.isPunctuation('{')) {
         elseBranch = this._impl_parseBlockRest(token);
       } else {
@@ -754,7 +838,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = If.of(test, thenBranch, elseBranch,
       this.#spanOf(keyword.position));
 
-    this.#bareIfs.set(node, keyword.location);
+    this.#bareForms.set(node, { word: If.KEYWORD, location: keyword.location });
 
     return node;
   }
@@ -810,7 +894,7 @@ export class LanguageParser extends LanguageValueParser {
   #parsePrefixRest(operator, inList, closer, commaEnds) {
     const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
 
-    this.#checkNotBareIf(operand.node);
+    this.#checkNotBare(operand.node);
 
     const methodName =
       /** @type {string} */
@@ -882,6 +966,10 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseIfRest(token, inList);
         } else if (token.text === If.ELSE_KEYWORD) {
           throw FabrivalSyntaxError.elseWithoutIf(token.location);
+        } else if (token.text === Escape.KEYWORD) {
+          return this.#parseEscapeRest(token, inList, closer, commaEnds);
+        } else if (token.text === Escape.ESCAPER_KEYWORD) {
+          return this.#parseEscaperRest(token);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces no value: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -1224,6 +1312,7 @@ export class LanguageParser extends LanguageValueParser {
   static #isReservedWord(word) {
     return (word === VarDef.KEYWORD)
       || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
+      || (word === Escape.KEYWORD) || (word === Escape.ESCAPER_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

@@ -22,6 +22,9 @@ next value from the same bytes, in a format (the codecs', or text split into
 strings), taking only the bytes of the text it consumed, with each parser's
 `parseNext()` saying how much that was, and the line and column it has
 counted over the bytes before as the parser's `origin` read option.
+`FabricEscaper` is the escaper an `escape` makes, of class `Escaper`: its
+`escape()` throws what only the `escape` which made it catches (its
+`escapeOf()` recognizes it), until that `escape` finishes it.
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
 arguments, and its environment variables. `FabricCore` is the standard

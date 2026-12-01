@@ -4,6 +4,7 @@ import { AstPayload } from '#p/AstPayload';
 import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
+import { Escape } from '#x/Escape';
 import { If } from '#x/If';
 import { Literal } from '#x/Literal';
 import { StatementSequence } from '#x/StatementSequence';
@@ -120,6 +121,10 @@ export class FlanAst {
       case 'call': {
         return Call.of(/** @type {*} */ (map(node.target)), node.name,
           /** @type {*} */ (mapAll(node.args)), span);
+      }
+
+      case 'escape': {
+        return Escape.of(node.name, /** @type {*} */ (map(node.expr)), span);
       }
 
       case 'if': {

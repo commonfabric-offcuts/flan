@@ -20,11 +20,12 @@ private), each evaluating its own part, polymorphically.
 `MethodCaller`, which `CallExec` and `ApplyExec` share, is where a method's
 name becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values, with
-nothing of Flan's syntax in it. `Vat` makes the standard global environment
-(the bindings of the built-in objects, from `@this/std-core`'s `BuiltIns`,
-the streams `stdout` and `stderr` among them where its constructor is given
-their print sinks) and has the `IotaFactory` that gives the `iota`s made in it
-their sequence numbers.
+nothing of Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
+any, which an `EscapeExec` makes its escaper's `iota` with. `Vat` makes the
+standard global environment (the bindings of the built-in objects, from
+`@this/std-core`'s `BuiltIns`, the streams `stdout` and `stderr` among them
+where its constructor is given their print sinks), of itself, and has the
+`IotaFactory` that gives the `iota`s made in it their sequence numbers.
 
 This package does not depend on `@this/flan-parse`: what it evaluates is an
 AST, however it was made.

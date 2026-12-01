@@ -792,6 +792,17 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A call of an escaper's `escape` after the `escape` which made it has
+   * finished, so there is no evaluation left for it to end.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static escaperFinished() {
+    return new FabrivalRuntimeError(
+      'Cannot escape: its `escape` has finished.');
+  }
+
+  /**
    * A method argument which is an array with a hole, where the method takes
    * an array of values, such as the arguments of a call.
    *

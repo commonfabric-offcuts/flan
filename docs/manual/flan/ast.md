@@ -91,8 +91,8 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is a `Literal`, a `VarRef`, a `Call`, an
-`Apply`, a `VoidWrangler`, an `Intrinsics`, a `Block`, or an `If`: a node
-which evaluates to a value (or, for some, to no value).
+`Apply`, a `VoidWrangler`, an `Intrinsics`, a `Block`, an `If`, or an
+`Escape`: a node which evaluates to a value (or, for some, to no value).
 
 ### StatementSequence
 
@@ -131,6 +131,22 @@ no value. Only the chosen branch is evaluated.
 
 The syntax gives a `Block` as each branch, or an `If` as the `else` (for
 `else if`), but either may be any expression.
+
+### Escape
+
+`core.flan.ast.Escape@1`: an [`escape`](./README.md#escape), which makes a
+new escaper (an [identity-bearing object](../runtime/escaper.md), so it takes
+the next `iota` sequence number), binds `name` to it in `expr`'s scope only,
+and evaluates `expr`. If the escaper's method `escape` is called while `expr`
+is being evaluated, the `Escape` produces at once what that call gives it, a
+value or no value; otherwise it produces what `expr` produces. A runtime
+error in `expr` is not caught.
+
+* `name`: a `symbol`, the name the escaper is bound to, any name.
+* `expr`: an expression.
+
+The syntax binds the escaper under the name `escape <name>`, and gives a
+`Block` as `expr`; the node itself binds whatever name it holds.
 
 ### VarDef
 
@@ -257,6 +273,11 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   that `flan` runs is a `Block` too, whose text has no braces.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
+* `escape <name> { ... }` is an `Escape`, its `name` `escape <name>` and its
+  `expr` the block. `escape <name>` and `escape <name> => <expression>` are a
+  `Call` of `escape` on the `VarRef` of `escape <name>`, with no argument or
+  with the expression as its one argument; `escaper <name>` is that
+  `VarRef`.
 * `void` as an expression (anywhere but an array element or a record
   entry's value, where it is the literal's hole or absent entry) is the empty
   `Block`: no statements and no `result`.
