@@ -81,6 +81,12 @@ export class LanguageValueParser extends BaseValueParser {
   #sourceText;
 
   /**
+   * @type {Set<number>} The positions where an operand begins with a sign
+   * or a prefix operator (see {@link #_prot_signedStarts}).
+   */
+  #signedStarts = new Set();
+
+  /**
    * @type {WeakSet<object>} The calls of the intrinsic `emptyArray` made for
    * runs of holes counted by an expression, which an array's desugaring
    * (see {@link #_impl_construct}) places as runs, not as elements.
@@ -286,6 +292,15 @@ export class LanguageValueParser extends BaseValueParser {
     const primary   = (valueSpan === null)
       ? node
       : FlanAst.withSpan(node, valueSpan);
+
+    // A number literal written with a sign may not be the base of `**`
+    // (see `LanguageParser`), so where one begins is noted; its text is
+    // short.
+    if ((node instanceof Literal)
+        && LanguageValueParser.#NUMBER_TYPES.has(node.value.typeName)
+        && /^[+-]/.test(stream.retainedTextFrom(start) ?? '')) {
+      this.#signedStarts.add(start);
+    }
 
     return new NodeBox(this._impl_parseEntryExpression(
       LanguageValueParser.#closerAt(position), primary, start));
@@ -548,6 +563,17 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _prot_endAtLineBreaks() {
     this.#statementTokenizer?.endAtLineBreaks();
+  }
+
+  /**
+   * @returns {Set<number>} The positions, as the stream counts them, where
+   * an operand begins with a sign or a prefix operator (a number written
+   * with a sign, or a prefix operator's form), which a base of `**` must not
+   * (see `LanguageParser`). Positions are unique within a text, so noting
+   * them here costs the recursive parsing methods no frame space.
+   */
+  get _prot_signedStarts() {
+    return this.#signedStarts;
   }
 
   /**
@@ -931,6 +957,12 @@ export class LanguageValueParser extends BaseValueParser {
   //
   // Static members
   //
+
+  /**
+   * @type {Set<string>} The type names of the numbers, whose
+   * literals may be written with a sign.
+   */
+  static #NUMBER_TYPES = new Set(['int', 'float']);
 
   /**
    * @type {ReadonlyArray<string>} The punctuation tokens that can begin an

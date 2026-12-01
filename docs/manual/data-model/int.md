@@ -123,8 +123,15 @@ its `.type` is `@int`, an `int` has:
   `/` calls: the quotient of the two, truncated toward zero, so that
   `7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of
   `0` is a runtime error.
+* `<value> ** <other>` -- The method `op **`, of one argument, an `int`,
+  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  `**` calls: the value raised to the power of the argument, so that
+  `2 ** 10` is `1024`, and `0 ** 0` is `1`. A negative argument is a
+  runtime error (``Exponent must not be negative; got `-1`.``), since an
+  `int` cannot hold the result.
 
-The argument of `op +`, `op -`, `op *`, and `op /` must be an `int`: one of
+The argument of `op +`, `op -`, `op *`, `op /`, and `op **` must be an
+`int`: one of
 another type is a runtime error (``Cannot multiply values of different
 types: `int`, `float`.``), as is a result too large for an `int` (see
 [limits](../limits.md)).

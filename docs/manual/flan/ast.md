@@ -413,7 +413,7 @@ the forms call are the AST's **intrinsics**:
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
-* `infix +`, `infix -`, `infix *`, `infix /`: the
+* `infix +`, `infix -`, `infix *`, `infix /`, `infix **`: the
   [arithmetic operators](./README.md#arithmetic-operators)' methods.
 * `instance`: the
   [method `instance`](../data-model/instance.md#the-method-instance).

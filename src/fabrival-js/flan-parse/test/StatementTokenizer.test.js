@@ -91,6 +91,15 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads two `*` together as one `**` token, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('a ** b*c**d', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation:**@2', 'word:b@5', 'punctuation:*@6',
+        'word:c@7', 'punctuation:**@8', 'word:d@10', 'end:@11'
+      ]);
+    }
+  });
+
   test('reads `!` and `~` as tokens, and `!=` before `!`, in either mode', () => {
     for (const lineMode of [true, false]) {
       expect(tokensOf('!a ~1 ~-1 !!~', lineMode)).toStrictEqual([

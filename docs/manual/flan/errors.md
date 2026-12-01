@@ -379,6 +379,13 @@ Each of these is located at the start of the offending token.
   [prefix operator](./README.md#prefix-operators)'s form directly before a
   `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`. Located at
   the `??`.
+* ``Cannot use a signed operand as the base of `**` without parentheses.``
+  -- A base of the [arithmetic operator](./README.md#arithmetic-operators)
+  `**` (its first operand) which begins with a sign or a
+  [prefix operator](./README.md#prefix-operators), outside parentheses:
+  `-2 ** 2`, `+2 ** 2`, `-a ** 2`, `2 ** -a ** 2`. `-2 ** 2` reads as the
+  negation of `2 ** 2`, but would be `(-2) ** 2`; it is written
+  `(-2) ** 2` or `-(2 ** 2)`. Located at the `**`.
 * `Cannot chain comparison operators.` -- A second
   [comparison operator](./README.md#comparison-operators) after the two
   operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
@@ -722,16 +729,20 @@ unbound variable:
   `` If test must be a value of type `boolean`; got `int`. ``
 * ``Cannot <verb> values of different types: `<type>`, `<type>`.`` -- An
   [arithmetic operator](./README.md#arithmetic-operators) (`+`, `-`, `*`,
-  or `/`, which call the intrinsics object's methods of those names with
-  `infix ` before them, and so the first operand's method `op +`, `op -`,
-  `op *`, or `op /`) of two values of different types, the first operand's
-  type named first: `<verb>` is `add`, `subtract`, `multiply`, or `divide`.
+  `/`, or `**`, which call the intrinsics object's methods of those names
+  with `infix ` before them, and so the first operand's method `op +`,
+  `op -`, `op *`, `op /`, or `op **`) of two values of different types, the
+  first operand's type named first: `<verb>` is `add`, `subtract`,
+  `multiply`, `divide`, or `exponentiate`.
   So `1 + 1.5` reports ``Cannot add values of different types: `int`,
   `float`.`` A first operand whose type has no such method reports the
   error of a method call of a method its type does not have: `"a" + 1`
   reports ``Cannot call `."op +"()` on a value of type `string`.``
 * `Division by zero.` -- The arithmetic operator `/`, or the method `op /`,
   with a divisor of zero: `1 / 0`.
+* ``Exponent must not be negative; got `<exponent>`.`` -- The arithmetic
+  operator `**`, or the method `op **`, of an `int` with a negative
+  exponent, whose power an `int` cannot hold: `2 ** -1`.
 * ``` `int` too large: more than <max> bits. ``` -- An arithmetic operator,
   or its method, whose result's magnitude has more bits than an `int` can
   here (see [limits](../limits.md)), as a literal too large is a syntax

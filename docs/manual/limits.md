@@ -374,8 +374,9 @@ value built through the library, on the same engine as the binary.
   syntax error, located at its literal or FVJ1 state:
   `` `int` too large: more than 536870912 bits. ``, and a larger result of an
   [arithmetic operator](./flan/README.md#arithmetic-operators) is the
-  runtime error of the same text, a product which is certain to be too large
-  before it is computed. A hex or binary literal or
+  runtime error of the same text, a product or a power which is certain to
+  be too large before it is computed (so `2 ** 1000000000` is that error at
+  once). A hex or binary literal or
   an FVJ1 state is that error before it is converted where its count of digits
   or bytes shows it to be too large, as a hex literal of more than 2^27
   significant digits does; a binary literal reaches the bound on tokens first,

@@ -47,10 +47,11 @@ each argument must be a value. A call with another number of arguments is a
   `."infix <="()`, `."infix >"()`, `."infix >="()` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
-* `."infix +"()`, `."infix -"()`, `."infix *"()`, `."infix /"()` -- The
+* `."infix +"()`, `."infix -"()`, `."infix *"()`, `."infix /"()`,
+  `."infix **"()` -- The
   [arithmetic operators](../flan/README.md#arithmetic-operators)' methods:
-  each calls the first argument's method `op +` (or `op -`, `op *`, `op /`)
-  with the second, so `intrinsics."infix -"(9, 4)` is `5`.
+  each calls the first argument's method `op +` (or `op -`, `op *`, `op /`,
+  `op **`) with the second, so `intrinsics."infix -"(9, 4)` is `5`.
 * `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.

@@ -134,6 +134,49 @@ export class FabricInt extends BaseFabricValue {
   }
 
   /**
+   * The model method `op **`, which the binary operator `**` calls (through
+   * the intrinsics object): this value raised to the power of the other,
+   * which must not be negative (`0 ** 0` is `1`). A power's bit length is
+   * close to the exponent times the base's binary logarithm, so one certain
+   * to be past the limit is refused before it is made, however large the
+   * exponent.
+   *
+   * @param {BaseFabricValue} other The exponent.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op **'](other) {
+    const exponent = FabricInt.#otherValue(other, 'exponentiate');
+    const base     = this.#value;
+
+    if (exponent < 0n) {
+      throw FabrivalRuntimeError.negativeExponent(`${exponent}`);
+    } else if (exponent === 0n) {
+      return new FabricInt(1n);
+    } else if ((base === 0n) || (base === 1n)) {
+      return this;
+    } else if (base === -1n) {
+      return new FabricInt(((exponent % 2n) === 0n) ? 1n : -1n);
+    }
+
+    // `|base| >= 2`, so the result has more bits than the exponent: an
+    // exponent past the limit is refused without converting it.
+    const maxBits = FabricInt.MAX_BITS;
+
+    if (exponent >= BigInt(maxBits)) {
+      throw FabrivalRuntimeError.intTooLarge(maxBits);
+    }
+
+    // The estimate is within a small fraction of a bit for any exponent
+    // under the limit; the margin covers that, and the bounds are checked
+    // as for the other operators.
+    const estimate = Number(exponent) * FabricInt.#log2Of(base);
+    const least    = Math.max(0, Math.floor(estimate - 2));
+    const most     = Math.ceil(estimate + 2);
+
+    return FabricInt.#within(() => base ** exponent, least, most);
+  }
+
+  /**
    * @returns {FabricInt} The model method `op ~`, which the prefix operator
    * `~` calls: the bitwise "not" (ones' complement) of this value, read as
    * an unbounded two's complement, which is `-n - 1` for the value `n`.
@@ -269,6 +312,21 @@ export class FabricInt extends BaseFabricValue {
 
     return ((hex.length - 1) * 4)
       + Number.parseInt(hex[0], 16).toString(2).length;
+  }
+
+  /**
+   * Gets the binary logarithm of the magnitude of a nonzero `bigint`, from
+   * its leading 53 bits and its bit length, so to within the precision of a
+   * `number`.
+   *
+   * @param {bigint} value The value.
+   * @returns {number} The logarithm.
+   */
+  static #log2Of(value) {
+    const magnitude = (value < 0n) ? -value : value;
+    const shift     = Math.max(0, FabricInt.#bitsOf(magnitude) - 53);
+
+    return Math.log2(Number(magnitude >> BigInt(shift))) + shift;
   }
 
   /**

@@ -114,11 +114,11 @@ chapter specifies them. The additions:
   ten more say whether two values are equal and how they are ordered, as the
   [comparison operators](#comparison-operators) section describes:
   `it.length :>: 3`. In FVAL1, none is a token.
-* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, and `a / b` are the
-  sum, difference, product, and quotient of two `int`s, as the
-  [arithmetic operators](#arithmetic-operators) section describes:
-  `it.length - 1`. In FVAL1, `+` and `-` are only a number's sign, `/` is
-  no token, and `*` is only part of a run of holes.
+* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, and
+  `a ** b` are the sum, difference, product, quotient, and power of two
+  `int`s, as the [arithmetic operators](#arithmetic-operators) section
+  describes: `it.length - 1`. In FVAL1, `+` and `-` are only a number's
+  sign, `/` and `**` are no tokens, and `*` is only part of a run of holes.
 * **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
   bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
   itself of an `int` or a `float`, each a method call on the expression
@@ -707,7 +707,7 @@ argument list follows a function.
 
 ### Arithmetic operators
 
-There are four **arithmetic operators**, each written between two
+There are five **arithmetic operators**, each written between two
 expressions, its operands, and each defined as a call of a method of the
 intrinsics object (see
 [core syntax and transformations](#core-syntax-and-transformations)), which
@@ -724,6 +724,10 @@ with the second operand:
   `(a)."op /"(b)`. On two `int`s, it is their quotient, truncated toward
   zero, so `7 / 2` is `3` and `-7 / 2` is `-3`. A divisor of zero is a
   runtime error.
+* `a ** b` is defined as `intrinsics."infix **"(a, b)`, which is
+  `(a)."op **"(b)`. On two `int`s, it is `a` raised to the power `b`, and
+  `0 ** 0` is `1`. A negative exponent is a runtime error, since an `int`
+  cannot hold the result.
 
 See [`int`](../data-model/int.md#methods) for the methods. Only `int` has
 them for now: the two operands must both be `int`s, an `int` and a value of
@@ -733,24 +737,33 @@ the runtime error of a method call of a method its type does not have. A
 result too large for an `int` is a runtime error, as a literal too large is
 a syntax error (see [limits](../limits.md)).
 
-* `*` and `/` bind tighter than `+` and `-`, and operators of one level
-  join from the left: `1 + 2 * 3` is `7`, `10 - 3 - 2` is `5`, and
-  `8 / 2 * 3` is `12`. Parentheses group otherwise: `(1 + 2) * 3` is `9`.
-* The four are one cluster of operators, as the comparison operators are
+* `**` binds tightest, then `*` and `/`, then `+` and `-`. Operators of one
+  level join from the left, but `**` joins from the right: `1 + 2 * 3` is
+  `7`, `10 - 3 - 2` is `5`, `8 / 2 * 3` is `12`, `2 * 3 ** 2` is `18`, and
+  `2 ** 3 ** 2` is `2 ** 9`, `512`. Parentheses group otherwise:
+  `(1 + 2) * 3` is `9`.
+* The base of `**` (its first operand) cannot begin with a sign or a prefix
+  operator, outside parentheses: `-2 ** 2`, `+2 ** 2`, `-a ** 2`, and
+  `!a ** b` are syntax errors, since `-2 ** 2` reads as the negation of
+  `2 ** 2` but, the prefix operator binding tighter, would be `(-2) ** 2`.
+  Write `(-2) ** 2` or `-(2 ** 2)`, whichever is meant. An exponent may
+  begin with a sign: `2 ** -a` is `2 ** (-a)`.
+* The five are one cluster of operators, as the comparison operators are
   another and `??` a third: an expression with operators of two clusters
   outside parentheses is a syntax error, so `a + b == c` and `a ?? b + c`
   are written `(a + b) == c` and `a ?? (b + c)`.
 * A getter call, a method call, a bracket form, or a call applies to the
   operand it follows, and a prefix operator to the operand after it, both
   binding tighter than an arithmetic operator: `-a * b[0]` is
-  `(-a) * (b[0])`.
+  `(-a) * (b[0])` (and, as above, `-a ** b` is a syntax error).
 * Each operator is one token, and the whitespace around it is optional. A
   `+` or `-` directly after something that ends an operand (a name, a
   literal, or a closing `)`, `]`, or `}`) is the binary operator, even
   directly before a number: `x-1`, `x -1`, `1-2`, and `x +1` are each a sum
   or a difference, never an operand and then a signed number. Anywhere else
   it is a number's sign or a prefix operator, as before: `1 - -1` is `2`, and
-  `[1, -2]` holds `-2`. Since `//` and `/*` begin comments, a `/` directly
+  `[1, -2]` holds `-2`. Two `*` together are the one token `**`. Since `//`
+  and `/*` begin comments, a `/` directly
   followed by `/` or `*` is no operator: `a // b` is `a` and a comment.
 * An arithmetic expression is an expression like any other, wherever an
   expression is.
@@ -1546,9 +1559,10 @@ loopCall       ::= "break" ("=>" expression)? | "continue"
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
-sum            ::= product (("+" | "-") product)+ | product "*" operand
-                 | product "/" operand
-product        ::= operand | product ("*" | "/") operand
+sum            ::= product (("+" | "-") product)+ | product ("*" | "/") power
+                 | postfixed "**" power
+product        ::= power | product ("*" | "/") power
+power          ::= operand | postfixed "**" power
 operand        ::= prefixOp operand | postfixed
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
@@ -1593,6 +1607,11 @@ a <= b   is defined as  intrinsics."infix <="(a, b)
 a > b    is defined as  intrinsics."infix >"(a, b)
 a >= b   is defined as  intrinsics."infix >="(a, b)
 a <=> b  is defined as  intrinsics."infix <=>"(a, b)
+a + b    is defined as  intrinsics."infix +"(a, b)
+a - b    is defined as  intrinsics."infix -"(a, b)
+a * b    is defined as  intrinsics."infix *"(a, b)
+a / b    is defined as  intrinsics."infix /"(a, b)
+a ** b   is defined as  intrinsics."infix **"(a, b)
 !a       is defined as  (a)."op !"()
 ~a       is defined as  (a)."op ~"()
 +a       is defined as  (a)."op +"()
@@ -1605,7 +1624,9 @@ which is core syntax and has no other form. A `comparison` has one
 `operand`. Each `comparisonOp` and `prefixOp` is one token, and a `!`
 directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
 one [arithmetic operator](#arithmetic-operators), whose operators of one
-level join from the left. A `+` or `-` directly after the end of an `operand`
+level join from the left, but for `**`, which joins from the right; the
+`postfixed` before a `**` is not a number written with a sign, and `**` is
+one token. A `+` or `-` directly after the end of an `operand`
 is the binary operator; otherwise, directly before a digit, a `.` and a
 digit, or the word `infinity` or `nan`, it is the sign of a number, part of
 its token, and not a `prefixOp`. A `key` ends at the `]`

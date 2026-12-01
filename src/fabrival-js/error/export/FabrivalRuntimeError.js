@@ -170,6 +170,18 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An exponentiation of an `int` whose exponent is negative, whose result
+   * an `int` cannot hold.
+   *
+   * @param {string} exponent The exponent, as it is written.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static negativeExponent(exponent) {
+    return new FabrivalRuntimeError(
+      `Exponent must not be negative; got \`${exponent}\`.`);
+  }
+
+  /**
    * An `int` result whose magnitude has more bits than this implementation's
    * integers can: an implementation limit, as for a literal (see
    * `FabrivalSyntaxError.intTooLarge()`, whose text this is).

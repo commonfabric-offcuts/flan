@@ -88,11 +88,35 @@ describe('FabricInt', () => {
     ${'op /'} | ${7n}  | ${-2n}  | ${-3n}
     ${'op /'} | ${-7n} | ${-2n}  | ${3n}
     ${'op /'} | ${0n}  | ${5n}   | ${0n}
+    ${'op **'} | ${2n}  | ${10n}  | ${1024n}
+    ${'op **'} | ${-2n} | ${3n}   | ${-8n}
+    ${'op **'} | ${-2n} | ${4n}   | ${16n}
+    ${'op **'} | ${0n}  | ${0n}   | ${1n}
+    ${'op **'} | ${0n}  | ${7n}   | ${0n}
+    ${'op **'} | ${big} | ${0n}   | ${1n}
+    ${'op **'} | ${big} | ${2n}   | ${big * big}
+    ${'op **'} | ${1n}  | ${big}  | ${1n}
+    ${'op **'} | ${-1n} | ${big}  | ${1n}
+    ${'op **'} | ${-1n} | ${big + 1n} | ${-1n}
     `('`$method` of $a and $b is $expected', ({ method, a, b, expected }) => {
       const result = new FabricInt(a)[`_model_${method}`](new FabricInt(b));
 
       expect(result).toBeInstanceOf(FabricInt);
       expect(result.value).toBe(expected);
+    });
+
+    test('`op **` with a negative exponent is a runtime error', () => {
+      expect(() => new FabricInt(2n)['_model_op **'](new FabricInt(-1n)))
+        .toThrow(new FabrivalRuntimeError(
+          'Exponent must not be negative; got `-1`.'));
+    });
+
+    test('`op **` of `0` or `1` returns the value itself', () => {
+      for (const v of [0n, 1n]) {
+        const int = new FabricInt(v);
+
+        expect(int['_model_op **'](new FabricInt(5n))).toBe(int);
+      }
     });
 
     test('`op /` by zero is a runtime error', () => {
@@ -106,6 +130,7 @@ describe('FabricInt', () => {
     ${'op -'} | ${'subtract'}
     ${'op *'} | ${'multiply'}
     ${'op /'} | ${'divide'}
+    ${'op **'} | ${'exponentiate'}
     `('`$method` of a value of another type is a runtime error', ({ method, verb }) => {
       const int = new FabricInt(1n);
 
@@ -129,7 +154,24 @@ describe('FabricInt', () => {
         expect(() => new FabricInt(16n)['_model_op *'](new FabricInt(16n)))
           .toThrow(message);
         expect(() => max['_model_op *'](max)).toThrow(FabrivalRuntimeError);
+        expect(new FabricInt(2n)['_model_op **'](new FabricInt(7n)).value)
+          .toBe(128n);
+        expect(() => new FabricInt(2n)['_model_op **'](new FabricInt(8n)))
+          .toThrow(message);
+        expect(new FabricInt(-3n)['_model_op **'](new FabricInt(5n)).value)
+          .toBe(-243n);
+        expect(() => new FabricInt(3n)['_model_op **'](new FabricInt(6n)))
+          .toThrow(message);
       });
+    });
+
+    test('`op **` refuses a power past `MAX_BITS` without computing it', () => {
+      const huge = new FabricInt(1n << 100n);
+
+      expect(() => new FabricInt(2n)['_model_op **'](huge))
+        .toThrow(FabrivalRuntimeError);
+      expect(() => new FabricInt(3n)['_model_op **'](new FabricInt(400000000n)))
+        .toThrow(FabrivalRuntimeError);
     });
   });
 

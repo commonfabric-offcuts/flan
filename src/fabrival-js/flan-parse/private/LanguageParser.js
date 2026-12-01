@@ -106,6 +106,8 @@ export class LanguageParser extends LanguageValueParser {
       throw FabrivalSyntaxError.resultOutsideBlock(first.location);
     }
 
+    this.#noteSigned(first);
+
     return this.expressionOf(
       this.parseExpression(true, null, false,
         this.#primaryFrom(first, null, true, false), first.position));
@@ -264,11 +266,14 @@ export class LanguageParser extends LanguageValueParser {
           throw FabrivalSyntaxError.resultNotLast(after.location);
         }
 
-        statements.push(
-          ((first.kind === 'word') && (first.text === VarDef.KEYWORD))
-            ? this.#parseDeclaration(first, closer)
-            : this.expressionOf(this.parseExpression(true, closer, false,
-              this.#primaryFrom(first, closer, true, false), first.position)));
+        if ((first.kind === 'word') && (first.text === VarDef.KEYWORD)) {
+          statements.push(this.#parseDeclaration(first, closer));
+        } else {
+          this.#noteSigned(first);
+          statements.push(this.expressionOf(this.parseExpression(true, closer,
+            false, this.#primaryFrom(first, closer, true, false),
+            first.position)));
+        }
 
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
       }
@@ -459,7 +464,11 @@ export class LanguageParser extends LanguageValueParser {
    *   token, if there is one.
    * @returns {ParsedExpression & { operator: ?string }} The operand's node,
    *   where its text starts and ends, and the binary operator the operand
-   *   ended at, or `null` if it ended with the expression.
+   *   ended at, or `null` if it ended with the expression. (An operand whose
+   *   text begins with a sign or a prefix operator has its start noted in
+   *   `_prot_signedStarts`, for a base of `**`; noting it there rather than
+   *   returning it keeps this method's frame, which recurs for each level of
+   *   nested parentheses, as small as it was.)
    */
   #parseOperand(inList, closer, commaEnds, givenPrimary, givenStart) {
     if (inList) {
@@ -473,6 +482,7 @@ export class LanguageParser extends LanguageValueParser {
       const token = this._prot_next();
 
       start = token.position;
+      this.#noteSigned(token);
       node  = this.#primaryFrom(token, closer, inList, commaEnds);
     }
 
@@ -699,8 +709,13 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of an expression whose first operand ended at an
    * arithmetic operator: the operators and operands that follow, all of them
-   * arithmetic, joined by precedence (`*` and `/` binding tighter than `+`
-   * and `-`) and, within a level, from the left. Each operator makes a call
+   * arithmetic, joined by precedence (`**` binding tighter than `*` and
+   * `/`, which bind tighter than `+` and `-`) and, within a level, from the
+   * left, but for `**`, which joins from the right (`a ** b ** c` is
+   * `a ** (b ** c)`). A base of `**` whose text begins with a sign or a
+   * prefix operator (`-2 ** 2`, `-a ** 2`) is a syntax error, as it would
+   * read as the negation of the power but be the power of the negation; it
+   * goes in parentheses. Each operator makes a call
    * of the intrinsics object's method it names, as for a comparison (see
    * {@link #parseComparison}): `a + b` is `intrinsics."infix +"(a, b)`, with
    * an `Intrinsics` node as the target. An operator of another cluster is a
@@ -717,12 +732,22 @@ export class LanguageParser extends LanguageValueParser {
   #parseArithmetic(first, inList, closer, commaEnds) {
     const operators = LanguageParser.#BINARY_OPERATORS;
 
-    /** @type {Array<{ node: FlanExpression, start: ?number, end: number }>} */
+    const signedStarts = this._prot_signedStarts;
+
+    /**
+     * @type {Array<{ node: FlanExpression, start: ?number, end: number,
+     *   signed: boolean }>}
+     */
     const operands  = [{
-      node: this.expressionOf(first), start: first.start, end: first.end
+      node:   this.expressionOf(first),
+      start:  first.start,
+      end:    first.end,
+      signed: (first.start !== null) && signedStarts.has(first.start)
     }];
     /** @type {Array<string>} */
     const ops       = [];
+    /** @type {Array<Token>} */
+    const opTokens  = [];
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token = this._prot_next();
@@ -734,41 +759,68 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       ops.push(operand.operator);
+      opTokens.push(token);
       this.#skipToOperand(inList);
 
       operand = this.#parseOperand(inList, closer, commaEnds, null, null);
       this.#checkNotBare(operand.node);
 
       operands.push({
-        node: this.expressionOf(operand), start: operand.start, end: operand.end
+        node:   this.expressionOf(operand),
+        start:  operand.start,
+        end:    operand.end,
+        signed: (operand.start !== null)
+          && signedStarts.has(operand.start)
       });
     }
 
-    // Joins the operands around the operators of one level, from the left.
-    const join = (level) => {
-      for (let i = 0; i < ops.length; /*i*/) {
-        const info = /** @type {*} */ (operators.get(ops[i]));
+    // A signed base of `**` is checked before anything is joined, so that
+    // it is found by its own text, whatever is around it.
+    for (let i = 0; i < ops.length; i++) {
+      if ((ops[i] === LanguageParser.#POWER_OPERATOR) && operands[i].signed) {
+        throw FabrivalSyntaxError.signedPowerBase(opTokens[i].location);
+      }
+    }
 
-        if (info.level !== level) {
-          i++;
-          continue;
+    // Joins the operands around the operator at index `i`.
+    const joinAt = (i) => {
+      const info  = /** @type {*} */ (operators.get(ops[i]));
+      const left  = operands[i];
+      const right = operands[i + 1];
+
+      operands.splice(i, 2, {
+        node: Call.of(Intrinsics.of(), info.methodName,
+          [left.node, right.node], this.#spanOf(left.start, right.end)),
+        start:  left.start,
+        end:    right.end,
+        signed: left.signed
+      });
+      ops.splice(i, 1);
+    };
+
+    // Joins the operands around the operators of one level, from the left,
+    // or for `**` from the right.
+    const join = (level, fromRight) => {
+      if (fromRight) {
+        for (let i = ops.length - 1; i >= 0; i--) {
+          if (operators.get(ops[i])?.level === level) {
+            joinAt(i);
+          }
         }
-
-        const left  = operands[i];
-        const right = operands[i + 1];
-
-        operands.splice(i, 2, {
-          node: Call.of(Intrinsics.of(), info.methodName,
-            [left.node, right.node], this.#spanOf(left.start, right.end)),
-          start: left.start,
-          end:   right.end
-        });
-        ops.splice(i, 1);
+      } else {
+        for (let i = 0; i < ops.length; /*i*/) {
+          if (operators.get(ops[i])?.level === level) {
+            joinAt(i);
+          } else {
+            i++;
+          }
+        }
       }
     };
 
-    join(2);
-    join(1);
+    join(3, true);
+    join(2, false);
+    join(1, false);
 
     const [{ node, start, end }] = operands;
 
@@ -1322,6 +1374,8 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_stream.resetToken();
     }
 
+    this.#noteSigned(token);
+
     const parsed = this.parseExpression(
       false, closer, commaEnds, primary, token.position);
 
@@ -1406,6 +1460,18 @@ export class LanguageParser extends LanguageValueParser {
     return (start === null) ? null : this._prot_spanOf(start, end);
   }
 
+  /**
+   * Notes in `_prot_signedStarts` the start of an operand whose first token
+   * begins it with a sign or a prefix operator (see {@link #isSignedStart}).
+   *
+   * @param {Token} token The operand's first token.
+   */
+  #noteSigned(token) {
+    if (LanguageParser.#isSignedStart(token)) {
+      this._prot_signedStarts.add(token.position);
+    }
+  }
+
   //
   // Static members
   //
@@ -1441,7 +1507,8 @@ export class LanguageParser extends LanguageValueParser {
     ['+',          { cluster: 'arithmetic', methodName: 'infix +', level: 1 }],
     ['-',          { cluster: 'arithmetic', methodName: 'infix -', level: 1 }],
     ['*',          { cluster: 'arithmetic', methodName: 'infix *', level: 2 }],
-    ['/',          { cluster: 'arithmetic', methodName: 'infix /', level: 2 }]
+    ['/',          { cluster: 'arithmetic', methodName: 'infix /', level: 2 }],
+    ['**',         { cluster: 'arithmetic', methodName: 'infix **', level: 3 }]
   ]);
 
   /**
@@ -1473,10 +1540,30 @@ export class LanguageParser extends LanguageValueParser {
   static #VOID_WORD = 'void';
 
   /**
+   * @type {string} The power operator, which joins from the right, and whose
+   * base must not begin with a sign (see {@link #parseArithmetic}).
+   */
+  static #POWER_OPERATOR = '**';
+
+  /**
+   * Indicates whether a token, the first of an operand, begins it with a sign
+   * or a prefix operator: a prefix operator, or a number written with a
+   * sign.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isSignedStart(token) {
+    return (token.kind === 'punctuation')
+      ? LanguageParser.#PREFIX_OPERATORS.has(token.text)
+      : ((token.kind === 'number') && /^[+-]/.test(token.text));
+  }
+
+  /**
    * Indicates whether a token is a binary operator.
    *
    * @param {Token} token The token.
-   * @returns {boolean} `true` iff it is one.
+   * @returns {boolean} `true` iff so.
    */
   static #isBinaryOperator(token) {
     return (token.kind === 'punctuation')

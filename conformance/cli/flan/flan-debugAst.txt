@@ -487,3 +487,48 @@ $ flan --debug-ast --eval 'while (a) { break => 1 }'
   }
 }
 --
+
+$ flan --debug-ast --eval 'a ** b ** c'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @a,
+      span: {
+        length: 1,
+        start: 0
+      }
+    },
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @b,
+          span: {
+            length: 1,
+            start: 5
+          }
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @c,
+          span: {
+            length: 1,
+            start: 10
+          }
+        }
+      ],
+      name: @"infix **",
+      span: {
+        length: 6,
+        start: 5
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    }
+  ],
+  name: @"infix **",
+  span: {
+    length: 11,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Intrinsics@1(null)
+}
+--

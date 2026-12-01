@@ -239,7 +239,8 @@ export class StatementTokenizer extends ValueTokenizer {
    */
   static #LONGER_TOKENS = new Map([
     [':', [':<=>:', ':==:', ':!=:', ':<=:', ':>=:', ':<:', ':>:']],
-    ['.', ['...']]
+    ['.', ['...']],
+    ['*', ['**']]
   ]);
 
   /**
@@ -248,17 +249,18 @@ export class StatementTokenizer extends ValueTokenizer {
    * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
    * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); `=`, which
    * follows the name in a `const` declaration; `=>`, which begins a block's
-   * result; the prefix operators, `!`, `~`, `+`, and `-`, which with `/` (and
-   * FVAL's `*`) are also the arithmetic operators (a sign directly before a
-   * number being part of the number's token instead, unless it follows an
-   * operand; see {@link #_impl_next}). A longer token is tried before one it
-   * begins with (a `...` before a `.`, a comparison operator before a `:`, `==`
-   * and `=>` before `=`, `!=` before `!`, `<=>` before `<=` before `<`, `>=`
-   * before `>`), so that it is one token. Otherwise the order of the operators
-   * among themselves does not matter. Flan's own tokens which begin with an
-   * FVAL token are tried just before that token, and so after the tokens that
-   * come before that one, which are the ones most often read (the delimiters
-   * and the comma); the rest are tried after all of FVAL's.
+   * result; the prefix operators, `!`, `~`, `+`, and `-`, which with `/`,
+   * `**`, and FVAL's `*` are also the arithmetic operators (a sign directly
+   * before a number being part of the number's token instead, unless it
+   * follows an operand; see {@link #_impl_next}). A longer token is tried
+   * before one it begins with (a `...` before a `.`, `**` before `*`, a
+   * comparison operator before a `:`, `==` and `=>` before `=`, `!=` before
+   * `!`, `<=>` before `<=` before `<`, `>=` before `>`), so that it is one
+   * token. Otherwise the order of the operators among themselves does not
+   * matter. Flan's own tokens which begin with an FVAL token are tried just
+   * before that token, and so after the tokens that come before that one,
+   * which are the ones most often read (the delimiters and the comma); the
+   * rest are tried after all of FVAL's.
    */
   static PUNCTUATION_SET = new PunctuationSet(
     ValueTokenizer.PUNCTUATION.flatMap((text) => {

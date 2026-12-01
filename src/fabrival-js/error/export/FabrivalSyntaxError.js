@@ -457,6 +457,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A base of `**` which begins with a sign or a prefix operator (as in
+   * `-2 ** 2`), with no parentheses to say whether the sign applies to the
+   * base or to the power.
+   *
+   * @param {object} location Where the `**` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static signedPowerBase(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use a signed operand as the base of `**` without parentheses.',
+      location);
+  }
+
+  /**
    * A format prefix at the top level of a text which is not the one FVAL
    * recognizes.
    *

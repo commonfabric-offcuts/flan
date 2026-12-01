@@ -257,6 +257,18 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `infix **`: the first value's method `op **` called with the
+   * second, which is what the binary operator `**` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix **'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op **', b);
+  }
+
+  /**
    * The method `array`: makes a dense array of the arguments, in order. It
    * takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
