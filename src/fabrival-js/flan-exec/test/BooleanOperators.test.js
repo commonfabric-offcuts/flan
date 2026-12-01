@@ -1,0 +1,150 @@
+import { FabricBoolean, FabricInt } from '@this/data-model';
+import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
+import { FlanAst, If, Literal, VarRef } from '@this/flan-ast';
+import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Makes a print sink which records the strings printed with it.
+ *
+ * @returns {{ printed: Array<string>, sink: object }} The strings printed,
+ *   and the sink.
+ */
+const makeSink = () => {
+  const printed = [];
+
+  return {
+    printed,
+    sink: Object.freeze({
+      printStr:   (text) => { printed.push(text); },
+      printValue: () => null
+    })
+  };
+};
+
+/**
+ * Evaluates an expression in a new vat's standard global environment, with
+ * `x` bound to `7`, giving the JS value of the result, or `null` for no
+ * value.
+ *
+ * @param {string} text The expression.
+ * @param {*} [stdout] The vat's `stdout` sink, if any.
+ * @returns {*} The result.
+ */
+const run = (text, stdout = undefined) => {
+  const vat    = new Vat((stdout === undefined) ? {} : { stdout });
+  const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+    .evaluateElseNull(vat.globalEnvironment.with('x', new FabricInt(7n)));
+
+  return (result === null) ? null : /** @type {*} */ (result).value;
+};
+
+/**
+ * Gets the message of the error thrown by a function, and checks its class.
+ *
+ * @param {function(): *} fn The function.
+ * @param {*} errorClass The class the error must be.
+ * @returns {string} The message.
+ */
+const messageOf = (fn, errorClass) => {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(errorClass);
+    return /** @type {Error} */ (e).message;
+  }
+
+  throw new Error('Did not throw.');
+};
+
+describe('boolean operators', () => {
+  describe('parsing', () => {
+    test('`a && b` is an `If` testing `b` in its `then`', () => {
+      const node = FlanAst.withoutSpans(FlanParser.parseExpression('a && b'));
+      const t    = Literal.of(FabricBoolean.TRUE);
+      const f    = Literal.of(FabricBoolean.FALSE);
+
+      expect(node).toEqual(
+        If.of(VarRef.of('a'), If.of(VarRef.of('b'), t, f), f));
+    });
+
+    test('`a || b` is an `If` testing `b` in its `else`', () => {
+      const node = FlanAst.withoutSpans(FlanParser.parseExpression('a || b'));
+      const t    = Literal.of(FabricBoolean.TRUE);
+      const f    = Literal.of(FabricBoolean.FALSE);
+
+      expect(node).toEqual(
+        If.of(VarRef.of('a'), t, If.of(VarRef.of('b'), t, f)));
+    });
+
+    test('gives each `If` the span of the operator\'s whole expression', () => {
+      const node = /** @type {If} */ (
+        FlanParser.parseExpression('a && b', 'test'));
+
+      expect(node.span?.start).toBe(0);
+      expect(node.span?.length).toBe(6);
+    });
+
+    test.each`
+    text                       | mixed
+    ${'1 + 1 && true'}         | ${'+'}
+    ${'true && 1 + 1 == 2'}    | ${'&&'}
+    ${'a && b ?? c'}           | ${'&&'}
+    ${'a ?? b || c'}           | ${'??'}
+    `('rejects $text, mixing clusters', ({ text, mixed }) => {
+      const message = messageOf(
+        () => FlanParser.parseExpression(text), FabrivalSyntaxError);
+
+      expect(message).toContain(`Cannot mix \`${mixed}\``);
+    });
+
+    test('rejects chained comparisons inside a boolean chain', () => {
+      const message = messageOf(
+        () => FlanParser.parseExpression('1 == 1 == true && false'),
+        FabrivalSyntaxError);
+
+      expect(message).toContain('Cannot chain comparison operators.');
+    });
+  });
+
+  describe('evaluation', () => {
+    test.each`
+    text                                  | expected
+    ${'true && true'}                     | ${true}
+    ${'true && false'}                    | ${false}
+    ${'false && true'}                    | ${false}
+    ${'false && false'}                   | ${false}
+    ${'true || true'}                     | ${true}
+    ${'true || false'}                    | ${true}
+    ${'false || true'}                    | ${true}
+    ${'false || false'}                   | ${false}
+    ${'x == 7 && x < 8'}                  | ${true}
+    ${'x == 1 || x > 5'}                  | ${true}
+    ${'true || false && false'}           | ${true}
+    ${'(true || false) && false'}         | ${false}
+    ${'!false && true'}                   | ${true}
+    ${'true && true && false'}            | ${false}
+    `('$text is $expected', ({ text, expected }) => {
+      expect(run(text)).toBe(expected);
+    });
+
+    test('evaluates the right operand only if it decides the result', () => {
+      const { printed, sink } = makeSink();
+
+      expect(run('false && (stdout.printStr("a") == 1)', sink)).toBe(false);
+      expect(run('true || (stdout.printStr("b") == 1)', sink)).toBe(true);
+      expect(run('false && ((1 / 0) == 1)')).toBe(false);
+      expect(printed).toEqual([]);
+    });
+
+    test.each`
+    text            | message
+    ${'true && 5'}  | ${'If test must be a value of type `boolean`; got `int`.'}
+    ${'5 || true'}  | ${'If test must be a value of type `boolean`; got `int`.'}
+    ${'false || x'} | ${'If test must be a value of type `boolean`; got `int`.'}
+    `('rejects a non-boolean operand in $text', ({ text, message }) => {
+      expect(messageOf(() => run(text), FabrivalRuntimeError))
+        .toContain(message);
+    });
+  });
+});

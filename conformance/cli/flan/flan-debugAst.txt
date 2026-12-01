@@ -532,3 +532,47 @@ $ flan --debug-ast --eval 'a ** b ** c'
   target: #core.flan.ast.Intrinsics@1(null)
 }
 --
+
+#
+# `a && b` is an `If` whose `then` is another `If`, testing `b`, with the
+# `true` and `false` literals as its results.
+#
+
+$ flan --debug-ast --eval 'a && b'
+#core.flan.ast.If@1 {
+  else: #core.flan.ast.Literal@1 {
+    value: false
+  },
+  span: {
+    length: 6,
+    path: "program",
+    start: 0
+  },
+  test: #core.flan.ast.VarRef@1 {
+    name: @a,
+    span: {
+      length: 1,
+      start: 0
+    }
+  },
+  then: #core.flan.ast.If@1 {
+    else: #core.flan.ast.Literal@1 {
+      value: false
+    },
+    span: {
+      length: 6,
+      start: 0
+    },
+    test: #core.flan.ast.VarRef@1 {
+      name: @b,
+      span: {
+        length: 1,
+        start: 5
+      }
+    },
+    then: #core.flan.ast.Literal@1 {
+      value: true
+    }
+  }
+}
+--

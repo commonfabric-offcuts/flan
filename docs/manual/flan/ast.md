@@ -320,10 +320,16 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
-* Each getter call, method call, bracket form, and call, and each prefix and
-  comparison operator, is a `Call`, as [above](#call), except that a method
-  call or a call with an argument written with `...` is an `Apply`, as
-  [above](#apply).
+* Each getter call, method call, bracket form, and call, and each prefix,
+  comparison, and arithmetic operator, is a `Call`, as [above](#call),
+  except that a method call or a call with an argument written with `...`
+  is an `Apply`, as [above](#apply).
+* `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
+  else: false }`, and `a || b` is `If { test: a, then: true, else: If {
+  test: b, then: true, else: false } }`, the `true`s and `false`s being
+  `Literal`s: so both operands must be `boolean`s, and `b` is evaluated only
+  if it decides the result. Each `If` has the span of the operator's whole
+  expression.
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
 ### Arrays

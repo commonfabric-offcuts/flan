@@ -114,6 +114,10 @@ chapter specifies them. The additions:
   ten more say whether two values are equal and how they are ordered, as the
   [comparison operators](#comparison-operators) section describes:
   `it.length :>: 3`. In FVAL1, none is a token.
+* **Boolean operators.** `a && b` and `a || b` are the "and" and "or" of two
+  `boolean`s, evaluating `b` only if it decides the result, as the
+  [boolean operators](#boolean-operators) section describes:
+  `it.length > 0 && it[0] == 1`. In FVAL1, neither is a token.
 * **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, and
   `a ** b` are the sum, difference, product, quotient, and power of two
   `int`s, as the [arithmetic operators](#arithmetic-operators) section
@@ -627,9 +631,11 @@ What follows holds for all fourteen:
   parentheses, so `a :==: b :==: c`, `a :<: b :<: c`, `a :<=>: b :==: c`,
   `a == b :==: c`, and `a < b < c` are syntax errors, and
   `(a :==: b) :!=: c` says which comparison is an operand of the other.
-* A comparison operator has no precedence with `??`, the operator of the
-  [`void` wrangler](#the-void-wrangler), which is another cluster: the two
-  together need parentheses.
+* A comparison may be an operand of a
+  [boolean operator](#boolean-operators) as it stands, binding tighter:
+  `a == b && c < d`. With an operator of any other cluster, such as `??`,
+  the operator of the [`void` wrangler](#the-void-wrangler), it needs
+  parentheses (see [operator clusters](#operator-clusters)).
 * A getter call, a method call, a bracket form, or a call applies to the
   operand it follows, and binds tighter than a comparison operator:
   `a.b :==: c[0]` is `(a.b) :==: (c[0])`. One which applies to the result
@@ -752,10 +758,10 @@ infinity or `nan`, a result too large gives an infinity, `-0.` is kept, and
   `2 ** 2` but, the prefix operator binding tighter, would be `(-2) ** 2`.
   Write `(-2) ** 2` or `-(2 ** 2)`, whichever is meant. An exponent may
   begin with a sign: `2 ** -a` is `2 ** (-a)`.
-* The five are one cluster of operators, as the comparison operators are
-  another and `??` a third: an expression with operators of two clusters
-  outside parentheses is a syntax error, so `a + b == c` and `a ?? b + c`
-  are written `(a + b) == c` and `a ?? (b + c)`.
+* The five are one cluster of operators (see
+  [operator clusters](#operator-clusters)), so `a + b == c` and
+  `a ?? b + c` are syntax errors, written `(a + b) == c` and
+  `a ?? (b + c)`.
 * A getter call, a method call, a bracket form, or a call applies to the
   operand it follows, and a prefix operator to the operand after it, both
   binding tighter than an arithmetic operator: `-a * b[0]` is
@@ -787,6 +793,38 @@ program:1:1-5: Division by zero.
 $ fvi --no-read '1 + 2 == 3'
 program:1:7: Cannot mix `+` with `==` without parentheses.
 ```
+
+### Boolean operators
+
+There are two **boolean operators**, `&&` (and) and `||` (or), each written
+between two expressions, its operands. Unlike the other binary operators,
+they are not calls: each is defined as an [`if`](#if), so that the right
+operand is evaluated only when it decides the result, and both operands
+must be `boolean`s:
+
+* `a && b` is `if (a) { => if (b) { => true } else { => false } } else {
+  => false }`: `true` if both are, without evaluating `b` if `a` is
+  `false`.
+* `a || b` is `if (a) { => true } else { => if (b) { => true } else { =>
+  false } }`: `true` if either is, without evaluating `b` if `a` is
+  `true`.
+
+So the result is always a `boolean`, and an operand of another type, on
+either side, is the `if` test's error, located at that operand. Unlike
+JavaScript's, the operators do not produce an operand's value: Flan has no
+truthiness.
+
+```
+$ fvi --no-read --write-format=compact '[true && false, 1 == 1 && 2 < 3, false || !false, false && ((1 / 0) == 1)]'
+[false,true,true,false]
+$ fvi --no-read 'true && 5'
+program:1:9: If test must be a value of type `boolean`; got `int`.
+```
+
+`&&` binds tighter than `||`, and each joins from the left: `a || b && c`
+is `a || (b && c)`. The comparison operators bind tighter than both, and
+may be their operands as they stand (see
+[operator clusters](#operator-clusters)).
 
 ### Prefix operators
 
@@ -822,7 +860,8 @@ have.
   expression, the getter calls, method calls, bracket forms, and calls apply
   first, then the prefix operators, from the one nearest its operand
   outward, and the binary operators last. A prefix operator belongs to no
-  cluster, and it needs no parentheses beside a comparison operator. One
+  [cluster](#operator-clusters), and it needs no parentheses beside a binary
+  operator but `??` (below). One
   which applies to a comparison or a `void` wrangler takes it in
   parentheses: `!(a == b)`, `!(a ?? b)`.
 * A prefix operator's form directly before a `??` is a syntax error, since
@@ -891,6 +930,28 @@ program:1:1-12: Cannot use an expression which produces no value as the receiver
 $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
 ```
+
+### Operator clusters
+
+The binary operators come in **clusters**: `??` (the
+[`void` wrangler](#the-void-wrangler)); the
+[comparison](#comparison-operators) and [boolean](#boolean-operators)
+operators; and the [arithmetic](#arithmetic-operators) operators. Outside
+parentheses, the binary operators of an expression are of one cluster; an
+expression with operators of two is a syntax error, which parentheses
+resolve. The one combination allowed is a comparison as an operand of `&&`
+or `||`, as the comparison and boolean operators are one cluster. Within a
+cluster, from the tightest-binding:
+
+| Cluster | Operators, tightest first | Joining |
+|:--------|:--------------------------|:--------|
+| arithmetic | `**`; then `*`, `/`; then `+`, `-` | `**` from the right; the others from the left |
+| comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
+| `void` wrangler | `??` | a chain of any length |
+
+A prefix operator (`!`, `~`, `+`, `-`) is in no cluster: it binds tighter
+than every binary operator, and stands beside any of them but `??` (see
+[prefix operators](#prefix-operators)).
 
 ### Statement lists
 
@@ -1553,7 +1614,8 @@ parentheses.
 statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
-expression     ::= operand | operand "??" expression | comparison | sum
+expression     ::= operand | operand "??" expression | comparison | logical
+                 | sum
                  | ifExpr | escapeExpr | escapeCall | whileExpr | loopCall
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 escapeExpr     ::= "escape" identifier block
@@ -1561,6 +1623,8 @@ escapeCall     ::= "escape" identifier ("=>" expression)?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" ("=>" expression)? | "continue"
 comparison     ::= operand comparisonOp operand
+logical        ::= conjunct (("&&" | "||") conjunct)+
+conjunct       ::= comparison | operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
 sum            ::= product (("+" | "-") product)+ | product ("*" | "/") power
@@ -1625,7 +1689,10 @@ a ** b   is defined as  intrinsics."infix **"(a, b)
 An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
 which is core syntax and has no other form. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
-`operand`. Each `comparisonOp` and `prefixOp` is one token, and a `!`
+`operand` (but a [boolean operator](#boolean-operators) may, making the
+comparison a `conjunct`). A `logical` has at least one `&&` or `||`, `&&`
+binding tighter, each joining from the left; `&&` and `||` are each one
+token. Each `comparisonOp` and `prefixOp` is one token, and a `!`
 directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
 one [arithmetic operator](#arithmetic-operators), whose operators of one
 level join from the left, but for `**`, which joins from the right; the

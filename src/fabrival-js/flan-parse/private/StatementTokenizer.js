@@ -246,8 +246,9 @@ export class StatementTokenizer extends ValueTokenizer {
   /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`,
    * which begins a spread entry; `??`, the operator of a `void` wrangler;
-   * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
-   * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); `=`, which
+   * the boolean operators `&&` and `||`; the comparison operators (`:==:`,
+   * `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`, `:<=>:`, `==`, `!=`, `<`, `<=`,
+   * `>`, `>=`, and `<=>`); `=`, which
    * follows the name in a `const` declaration; `=>`, which begins a block's
    * result; the prefix operators, `!`, `~`, `+`, and `-`, which with `/`,
    * `**`, and FVAL's `*` are also the arithmetic operators (a sign directly
@@ -268,8 +269,8 @@ export class StatementTokenizer extends ValueTokenizer {
 
       return [...longer, text];
     }).concat(
-      ['??', '==', '!=', '=>', '=', '<=>', '<=', '>=', '<', '>', '!', '~',
-        '+', '-', '/']));
+      ['??', '&&', '||', '==', '!=', '=>', '=', '<=>', '<=', '>=', '<', '>',
+        '!', '~', '+', '-', '/']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

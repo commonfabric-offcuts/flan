@@ -1,0 +1,47 @@
+#
+# The boolean operators `&&` and `||`, each defined as an `if`: `a && b` is
+# `if (a) { => if (b) { => true } else { => false } } else { => false }`,
+# and `a || b` is `if (a) { => true } else { => if (b) { => true } else {
+# => false } }`. The result is always a `boolean`, and the right operand is
+# evaluated only if it decides the result. `&&` binds tighter than `||`,
+# each joins from the left, and comparisons bind tighter than both.
+#
+
+$ fvi --no-read --write-format=compact '[true && true, true && false, false && true, false && false]'
+[true,false,false,false]
+--
+
+$ fvi --no-read --write-format=compact '[true || true, true || false, false || true, false || false]'
+[true,true,true,false]
+--
+
+#
+# The right operand is not evaluated when the left decides: neither its
+# error nor its output happens.
+#
+
+$ fvi --no-read --write-format=compact '[false && ((1 / 0) == 1), true || ((1 / 0) == 1)]'
+[false,true]
+--
+
+$ fvi --no-read --write-format=compact 'false && stdout.printStr("never") == 1; true || (stdout.printStr("never") == 1)'
+false
+true
+--
+
+#
+# Precedence: comparisons bind tighter than `&&`, which binds tighter than
+# `||`; a prefix operator binds tighter than all of them.
+#
+
+$ fvi --no-read --write-format=compact '[1 == 1 && 2 < 3, 1 == 2 || 2 < 3, true || false && false, (true || false) && false]'
+[true,true,true,false]
+--
+
+$ fvi --no-read --write-format=compact '[!false && true, !(true && false), true && !true, 1 :<: 2 && 2 :==: 2]'
+[true,true,false,true]
+--
+
+$ fvi --no-read --write-format=compact '[true && true && false, false || false || true, (1 + 1) == 2 && true]'
+[false,true,true]
+--
