@@ -123,6 +123,12 @@ its `.type` is `@int`, an `int` has:
   `/` calls: the quotient of the two, truncated toward zero, so that
   `7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of
   `0` is a runtime error.
+* `<value> % <other>` -- The method `op %`, of one argument, an `int`,
+  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  `%` calls: the remainder of dividing the value by the argument, with the
+  value's sign (the quotient being truncated toward zero, as for `/`), so
+  that `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. An argument of
+  `0` is a runtime error.
 * `<value> ** <other>` -- The method `op **`, of one argument, an `int`,
   which the [arithmetic operator](../flan/README.md#arithmetic-operators)
   `**` calls: the value raised to the power of the argument, so that
@@ -142,9 +148,9 @@ its `.type` is `@int`, an `int` has:
   or", and "or" of the two, read as unbounded two's complements, so that
   `12 & 10` is `8`, `-1 ^ 5` is `-6`, and `-8 | 3` is `-5`.
 
-The argument of `op +`, `op -`, `op *`, `op /`, `op **`, `op <<`, `op >>`,
-`op &`, `op ^`, and `op |` must be an `int`: one of
-another type is a runtime error (``Cannot multiply values of different
+The argument of `op +`, `op -`, `op *`, `op /`, `op %`, `op **`, `op <<`,
+`op >>`, `op &`, `op ^`, and `op |` must be an `int`: one of another type is
+a runtime error (``Cannot multiply values of different
 types: `int`, `float`.``), as is a result too large for an `int` (see
 [limits](../limits.md)).
 * `~<value>` -- The method `op ~`, which the

@@ -143,3 +143,31 @@ $ fvi --no-read --write-format=compact '[(0. / 0.) ** 0., 1. ** (0. / 0.), (-1.)
 $ fvi --no-read --write-format=compact '[(1.5)."op +"(1.5), (1.5)."op -"(), (6.)."op /"(4.), (2.)."op **"(10.)]'
 [3.,-1.5,1.5,1024.]
 --
+
+#
+# `%` is the remainder, as JS's `%` gives it: on `int`s it has the
+# dividend's sign (the quotient being truncated toward zero, as for `/`); on
+# `float`s it follows JS, so a divisor of zero or an infinite dividend gives
+# `nan`, an infinite divisor gives the dividend, and the sign of zero is
+# kept. `%` binds as `*` and `/` do.
+#
+
+$ fvi --no-read --write-format=compact '[7 % 2, -7 % 2, 7 % -2, -7 % -2, 0 % 5, 6 % 3]'
+[1,-1,1,-1,0,0]
+--
+
+$ fvi --no-read --write-format=compact '[1 + 7 % 4, 2 * 7 % 4, 7 % 4 * 2, 17 % 7 % 2, 7%2]'
+[4,2,6,1,1]
+--
+
+$ fvi --no-read --write-format=compact '[5.5 % 2., -5.5 % 2., 5.5 % -2., 4. % -2., -0. % 1.]'
+[1.5,-1.5,1.5,0.,-0.]
+--
+
+$ fvi --no-read --write-format=compact '[1. % 0., (1. / 0.) % 2., 3. % (1. / 0.), (0. / 0.) % 1.]'
+[nan,nan,3.,nan]
+--
+
+$ fvi --no-read --write-format=compact '[intrinsics."infix %"(9, 4), (9)."op %"(4), (9.5)."op %"(4.)]'
+[1,1,1.5]
+--

@@ -1588,6 +1588,7 @@ export class LanguageParser extends LanguageValueParser {
     ['-',          { cluster: 'arithmetic', methodName: 'infix -', level: 1 }],
     ['*',          { cluster: 'arithmetic', methodName: 'infix *', level: 2 }],
     ['/',          { cluster: 'arithmetic', methodName: 'infix /', level: 2 }],
+    ['%',          { cluster: 'arithmetic', methodName: 'infix %', level: 2 }],
     ['**',         { cluster: 'arithmetic', methodName: 'infix **', level: 3,
       fromRight: true }],
     ['<<',         { cluster: 'bitwise', methodName: 'infix <<', level: 4 }],

@@ -92,6 +92,7 @@ describe('FabricIntrinsics', () => {
     ${'infix -'} | ${7n} | ${2n} | ${5n}
     ${'infix *'} | ${7n} | ${2n} | ${14n}
     ${'infix /'} | ${7n} | ${2n} | ${3n}
+    ${'infix %'} | ${7n} | ${2n} | ${1n}
     ${'infix **'} | ${7n} | ${2n} | ${49n}
     ${'infix <<'} | ${7n} | ${2n} | ${28n}
     ${'infix >>'} | ${7n} | ${2n} | ${1n}

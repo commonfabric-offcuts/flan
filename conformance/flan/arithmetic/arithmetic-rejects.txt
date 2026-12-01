@@ -229,3 +229,45 @@ stderr:
 program:1:1-8: Cannot exponentiate values of different types: `int`, `float`.
 --
 exit 1
+
+$ fvi --no-read '1 % 0'
+--
+stderr:
+program:1:1-5: Division by zero.
+--
+exit 1
+
+$ fvi --no-read '(5)."op %"(0)'
+--
+stderr:
+program:1:1-13: Division by zero.
+--
+exit 1
+
+$ fvi --no-read '7 % 2.'
+--
+stderr:
+program:1:1-6: Cannot take the remainder of values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '7. % 2'
+--
+stderr:
+program:1:1-6: Cannot take the remainder of values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '7 % 2 == 1'
+--
+stderr:
+program:1:7: Cannot mix `%` with `==` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '"a" % 2'
+--
+stderr:
+program:1:1-7: Cannot call `."op %"()` on a value of type `string`.
+--
+exit 1

@@ -161,6 +161,21 @@ export class FabricFloat extends BaseFabricValue {
   }
 
   /**
+   * The model method `op %`, which the binary operator `%` calls (through
+   * the intrinsics object): the remainder of dividing this value by the
+   * other, as JS's `%` defines it: it has this value's sign, a divisor of
+   * zero or an infinite dividend gives `nan`, and an infinite divisor gives
+   * this value.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricFloat} The result.
+   */
+  ['_model_op %'](other) {
+    return new FabricFloat(
+      this.#value % FabricFloat.#otherValue(other, 'take the remainder of'));
+  }
+
+  /**
    * The model method `op **`, which the binary operator `**` calls (through
    * the intrinsics object): this value raised to the power of the other, as
    * JS's `**` defines it. That is IEEE 754's `pow` except where JS's

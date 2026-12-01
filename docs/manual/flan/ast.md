@@ -419,7 +419,7 @@ the forms call are the AST's **intrinsics**:
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
-* `infix +`, `infix -`, `infix *`, `infix /`, `infix **`: the
+* `infix +`, `infix -`, `infix *`, `infix /`, `infix %`, `infix **`: the
   [arithmetic operators](./README.md#arithmetic-operators)' methods.
 * `infix <<`, `infix >>`, `infix &`, `infix ^`, `infix |`: the
   [bitwise operators](./README.md#bitwise-operators)' methods.

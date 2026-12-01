@@ -88,6 +88,12 @@ describe('FabricInt', () => {
     ${'op /'} | ${7n}  | ${-2n}  | ${-3n}
     ${'op /'} | ${-7n} | ${-2n}  | ${3n}
     ${'op /'} | ${0n}  | ${5n}   | ${0n}
+    ${'op %'} | ${7n}  | ${2n}   | ${1n}
+    ${'op %'} | ${-7n} | ${2n}   | ${-1n}
+    ${'op %'} | ${7n}  | ${-2n}  | ${1n}
+    ${'op %'} | ${-7n} | ${-2n}  | ${-1n}
+    ${'op %'} | ${6n}  | ${3n}   | ${0n}
+    ${'op %'} | ${big + 5n} | ${big} | ${5n}
     ${'op **'} | ${2n}  | ${10n}  | ${1024n}
     ${'op **'} | ${-2n} | ${3n}   | ${-8n}
     ${'op **'} | ${-2n} | ${4n}   | ${16n}
@@ -124,12 +130,18 @@ describe('FabricInt', () => {
         .toThrow(new FabrivalRuntimeError('Division by zero.'));
     });
 
+    test('`op %` by zero is a runtime error', () => {
+      expect(() => new FabricInt(1n)['_model_op %'](new FabricInt(0n)))
+        .toThrow(new FabrivalRuntimeError('Division by zero.'));
+    });
+
     test.each`
     method    | verb
     ${'op +'} | ${'add'}
     ${'op -'} | ${'subtract'}
     ${'op *'} | ${'multiply'}
     ${'op /'} | ${'divide'}
+    ${'op %'} | ${'take the remainder of'}
     ${'op **'} | ${'exponentiate'}
     `('`$method` of a value of another type is a runtime error', ({ method, verb }) => {
       const int = new FabricInt(1n);

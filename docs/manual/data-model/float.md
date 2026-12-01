@@ -170,9 +170,13 @@ its `.type` is `@float`, a `float` has:
   the sign and nothing else. So `0.` and `-0.` are each the other's
   negation, as are `infinity` and `-infinity`, and the negation of `nan` is
   `nan`. With one argument: the difference.
-* `<value> * <other>`, `<value> / <other>`, `<value> ** <other>` -- The
-  methods `op *`, `op /`, and `op **`, which the arithmetic operators call:
-  the product, the quotient, and the power.
+* `<value> * <other>`, `<value> / <other>`, `<value> % <other>`,
+  `<value> ** <other>` -- The methods `op *`, `op /`, `op %`, and `op **`,
+  which the arithmetic operators call: the product, the quotient, the
+  remainder (as JS's `%` gives it: with the value's sign, `nan` for a
+  divisor of zero or an infinite value, and the value itself for an
+  infinite divisor, so `5.5 % 2.` is `1.5` and `-5.5 % 2.` is `-1.5`), and
+  the power.
 * `.floor()`, `.ceil()`, `.round()`, `.trunc()` -- The whole number at or
   below the value, at or above it, nearest to it, and toward zero from it,
   each a `float`, as JS's `Math.floor()` and so on give them. `.round()`

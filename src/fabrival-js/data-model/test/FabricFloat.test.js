@@ -56,6 +56,13 @@ describe('FabricFloat', () => {
     ${'op /'}  | ${1}        | ${0}        | ${Infinity}
     ${'op /'}  | ${-1}       | ${0}        | ${-Infinity}
     ${'op /'}  | ${0}        | ${0}        | ${NaN}
+    ${'op %'}  | ${5.5}      | ${2}        | ${1.5}
+    ${'op %'}  | ${-5.5}     | ${2}        | ${-1.5}
+    ${'op %'}  | ${5.5}      | ${-2}       | ${1.5}
+    ${'op %'}  | ${1}        | ${0}        | ${NaN}
+    ${'op %'}  | ${Infinity} | ${2}        | ${NaN}
+    ${'op %'}  | ${3}        | ${Infinity} | ${3}
+    ${'op %'}  | ${-0}       | ${1}        | ${-0}
     ${'op *'}  | ${-0}       | ${1}        | ${-0}
     ${'op +'}  | ${-0}       | ${-0}       | ${-0}
     ${'op *'}  | ${1e308}    | ${10}       | ${Infinity}
@@ -79,6 +86,7 @@ describe('FabricFloat', () => {
     ${'op -'}  | ${'subtract'}
     ${'op *'}  | ${'multiply'}
     ${'op /'}  | ${'divide'}
+    ${'op %'}  | ${'take the remainder of'}
     ${'op **'} | ${'exponentiate'}
     `('rejects another type: $method', ({ method, verb }) => {
       const call = () =>

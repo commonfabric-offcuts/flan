@@ -134,6 +134,26 @@ export class FabricInt extends BaseFabricValue {
   }
 
   /**
+   * The model method `op %`, which the binary operator `%` calls (through
+   * the intrinsics object): the remainder of dividing this value by the
+   * other, which has this value's sign, as the quotient of `op /` is
+   * truncated toward zero (so `-7 % 2` is `-1` and `7 % -2` is `1`). Its
+   * magnitude is less than the other's.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op %'](other) {
+    const value = FabricInt.#otherValue(other, 'take the remainder of');
+
+    if (value === 0n) {
+      throw FabrivalRuntimeError.divisionByZero();
+    }
+
+    return new FabricInt(this.#value % value);
+  }
+
+  /**
    * The model method `op **`, which the binary operator `**` calls (through
    * the intrinsics object): this value raised to the power of the other,
    * which must not be negative (`0 ** 0` is `1`). A power's bit length is

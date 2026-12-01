@@ -621,3 +621,31 @@ $ flan --debug-ast --eval 'a & b << c'
   target: #core.flan.ast.Intrinsics@1(null)
 }
 --
+
+$ flan --debug-ast --eval 'a % b'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @a,
+      span: {
+        length: 1,
+        start: 0
+      }
+    },
+    #core.flan.ast.VarRef@1 {
+      name: @b,
+      span: {
+        length: 1,
+        start: 4
+      }
+    }
+  ],
+  name: @"infix %",
+  span: {
+    length: 5,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Intrinsics@1(null)
+}
+--

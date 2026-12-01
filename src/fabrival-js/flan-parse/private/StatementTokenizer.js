@@ -271,7 +271,7 @@ export class StatementTokenizer extends ValueTokenizer {
       return [...longer, text];
     }).concat(
       ['??', '&&', '||', '==', '!=', '=>', '=', '<=>', '<<', '<=', '>>', '>=',
-        '<', '>', '&', '|', '^', '!', '~', '+', '-', '/']));
+        '<', '>', '&', '|', '^', '!', '~', '+', '-', '/', '%']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

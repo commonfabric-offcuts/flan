@@ -48,10 +48,10 @@ each argument must be a value. A call with another number of arguments is a
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
 * `."infix +"()`, `."infix -"()`, `."infix *"()`, `."infix /"()`,
-  `."infix **"()` -- The
+  `."infix %"()`, `."infix **"()` -- The
   [arithmetic operators](../flan/README.md#arithmetic-operators)' methods:
   each calls the first argument's method `op +` (or `op -`, `op *`, `op /`,
-  `op **`) with the second, so `intrinsics."infix -"(9, 4)` is `5`.
+  `op %`, `op **`) with the second, so `intrinsics."infix -"(9, 4)` is `5`.
 * `."infix <<"()`, `."infix >>"()`, `."infix &"()`, `."infix ^"()`,
   `."infix |"()` -- The
   [bitwise operators](../flan/README.md#bitwise-operators)' methods: each

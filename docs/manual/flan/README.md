@@ -118,11 +118,12 @@ chapter specifies them. The additions:
   `boolean`s, evaluating `b` only if it decides the result, as the
   [boolean operators](#boolean-operators) section describes:
   `it.length > 0 && it[0] == 1`. In FVAL1, neither is a token.
-* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, and
-  `a ** b` are the sum, difference, product, quotient, and power of two
-  `int`s, as the [arithmetic operators](#arithmetic-operators) section
-  describes: `it.length - 1`. In FVAL1, `+` and `-` are only a number's
-  sign, `/` and `**` are no tokens, and `*` is only part of a run of holes.
+* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, `a % b`,
+  and `a ** b` are the sum, difference, product, quotient, remainder, and
+  power of two `int`s, as the [arithmetic operators](#arithmetic-operators)
+  section describes: `it.length - 1`. In FVAL1, `+` and `-` are only a
+  number's sign, `/`, `%`, and `**` are no tokens, and `*` is only part of a
+  run of holes.
 * **Bitwise operators.** `a << b`, `a >> b`, `a & b`, `a ^ b`, and `a | b`
   are the shifts and the bitwise "and", "exclusive or", and "or" of two
   `int`s, as the [bitwise operators](#bitwise-operators) section describes:
@@ -390,9 +391,9 @@ transformation too, as a call of a function and not of a method of an
 operand: `a :==: b` is defined as `intrinsics."infix :==:"(a, b)`, and each of
 the other thirteen likewise, with its own name. So is an
 [arithmetic operator](#arithmetic-operators): `a + b` is defined as
-`intrinsics."infix +"(a, b)`, and `-`, `*`, and `/` likewise; each of these
-calls the first operand's method `op +` (or `op -`, `op *`, `op /`) with the
-second.
+`intrinsics."infix +"(a, b)`, and `-`, `*`, `/`, and `%` likewise; each of
+these calls the first operand's method `op +` (or `op -`, `op *`, `op /`,
+`op %`) with the second.
 
 A [prefix operator](#prefix-operators) is defined by a transformation too, as
 a call of a method of its operand, with no arguments: `!a` is defined as
@@ -717,7 +718,7 @@ argument list follows a function.
 
 ### Arithmetic operators
 
-There are five **arithmetic operators**, each written between two
+There are six **arithmetic operators**, each written between two
 expressions, its operands, and each defined as a call of a method of the
 intrinsics object (see
 [core syntax and transformations](#core-syntax-and-transformations)), which
@@ -734,6 +735,10 @@ with the second operand:
   `(a)."op /"(b)`: the quotient. On two `int`s it is truncated toward
   zero, so `7 / 2` is `3` and `-7 / 2` is `-3`, and a divisor of zero is a
   runtime error.
+* `a % b` is defined as `intrinsics."infix %"(a, b)`, which is
+  `(a)."op %"(b)`: the remainder, as JS's `%` gives it, so it has the sign
+  of `a`: `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. On two
+  `int`s a divisor of zero is a runtime error, as for `/`.
 * `a ** b` is defined as `intrinsics."infix **"(a, b)`, which is
   `(a)."op **"(b)`: `a` raised to the power `b`. On two `int`s, `0 ** 0` is
   `1`, and a negative exponent is a runtime error, since an `int` cannot
@@ -748,12 +753,14 @@ runtime error of a method call of a method its type does not have. On
 `int`s, a result too large is a runtime error, as a literal too large is a
 syntax error (see [limits](../limits.md)). On `float`s, the operators follow
 IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an
-infinity or `nan`, a result too large gives an infinity, `-0.` is kept, and
-`**` takes any exponent (`2. ** -1.` is `0.5`).
+infinity or `nan` (and a remainder by zero, `nan`), a result too large gives
+an infinity, `-0.` is kept, and `**` takes any exponent (`2. ** -1.` is
+`0.5`).
 
-* `**` binds tightest, then `*` and `/`, then `+` and `-`. Operators of one
-  level join from the left, but `**` joins from the right: `1 + 2 * 3` is
-  `7`, `10 - 3 - 2` is `5`, `8 / 2 * 3` is `12`, `2 * 3 ** 2` is `18`, and
+* `**` binds tightest, then `*`, `/`, and `%`, then `+` and `-`. Operators
+  of one level join from the left, but `**` joins from the right:
+  `1 + 2 * 3` is `7`, `10 - 3 - 2` is `5`, `8 / 2 * 3` is `12`,
+  `1 + 7 % 4` is `4`, `2 * 3 ** 2` is `18`, and
   `2 ** 3 ** 2` is `2 ** 9`, `512`. Parentheses group otherwise:
   `(1 + 2) * 3` is `9`.
 * The base of `**` (its first operand) cannot begin with a sign or a prefix
@@ -762,7 +769,7 @@ infinity or `nan`, a result too large gives an infinity, `-0.` is kept, and
   `2 ** 2` but, the prefix operator binding tighter, would be `(-2) ** 2`.
   Write `(-2) ** 2` or `-(2 ** 2)`, whichever is meant. An exponent may
   begin with a sign: `2 ** -a` is `2 ** (-a)`.
-* The five are one cluster of operators (see
+* The six are one cluster of operators (see
   [operator clusters](#operator-clusters)), so `a + b == c` and
   `a ?? b + c` are syntax errors, written `(a + b) == c` and
   `a ?? (b + c)`.
@@ -785,8 +792,8 @@ infinity or `nan`, a result too large gives an infinity, `-0.` is kept, and
   one for an argument of a call, which it is.
 
 ```
-$ fvi --no-read --write-format=compact '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2]'
-[3,-2,42,3,-3]
+$ fvi --no-read --write-format=compact '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2, -7 % 2]'
+[3,-2,42,3,-3,-1]
 
 $ fvi --no-read --write-format=compact '[1 + 2 * 3, (1 + 2) * 3, 10 - 3 - 2, 1-1, 1 - -1]'
 [7,9,5,0,2]
@@ -997,7 +1004,7 @@ cluster, from the tightest-binding:
 
 | Cluster | Operators, tightest first | Joining |
 |:--------|:--------------------------|:--------|
-| arithmetic | `**`; then `*`, `/`; then `+`, `-` | `**` from the right; the others from the left |
+| arithmetic | `**`; then `*`, `/`, `%`; then `+`, `-` | `**` from the right; the others from the left |
 | bitwise | `<<`, `>>`; then `&`; then `^`; then `|` | from the left |
 | comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
@@ -1680,9 +1687,9 @@ logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
-sum            ::= product (("+" | "-") product)+ | product ("*" | "/") power
+sum            ::= product (("+" | "-") product)+ | product ("*" | "/" | "%") power
                  | postfixed "**" power
-product        ::= power | product ("*" | "/") power
+product        ::= power | product ("*" | "/" | "%") power
 power          ::= operand | postfixed "**" power
 bitwise        ::= bitOr
 bitOr          ::= bitXor ("|" bitXor)*
@@ -1737,6 +1744,7 @@ a + b    is defined as  intrinsics."infix +"(a, b)
 a - b    is defined as  intrinsics."infix -"(a, b)
 a * b    is defined as  intrinsics."infix *"(a, b)
 a / b    is defined as  intrinsics."infix /"(a, b)
+a % b    is defined as  intrinsics."infix %"(a, b)
 a ** b   is defined as  intrinsics."infix **"(a, b)
 !a       is defined as  (a)."op !"()
 ~a       is defined as  (a)."op ~"()
