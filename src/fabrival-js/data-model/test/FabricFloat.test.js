@@ -1,4 +1,4 @@
-import { FabricFloat } from '@this/data-model';
+import { FabricFloat, FabricInt } from '@this/data-model';
 
 describe('FabricFloat', () => {
   describe('the model method `op +`', () => {
@@ -17,7 +17,7 @@ describe('FabricFloat', () => {
       expect(float['_model_op +']()).toBe(float);
     });
 
-    test('takes no arguments', () => {
+    test('has no required argument', () => {
       expect(FabricFloat.prototype['_model_op +'].length).toBe(0);
     });
   });
@@ -41,8 +41,86 @@ describe('FabricFloat', () => {
       expect(Object.is(result.value, expected)).toBe(true);
     });
 
-    test('takes no arguments', () => {
+    test('has no required argument', () => {
       expect(FabricFloat.prototype['_model_op -'].length).toBe(0);
+    });
+  });
+
+  describe('the arithmetic model methods', () => {
+    test.each`
+    method     | a           | b           | expected
+    ${'op +'}  | ${1.5}      | ${2.25}     | ${3.75}
+    ${'op -'}  | ${1}        | ${3}        | ${-2}
+    ${'op *'}  | ${2}        | ${0.5}      | ${1}
+    ${'op /'}  | ${7}        | ${2}        | ${3.5}
+    ${'op /'}  | ${1}        | ${0}        | ${Infinity}
+    ${'op /'}  | ${-1}       | ${0}        | ${-Infinity}
+    ${'op /'}  | ${0}        | ${0}        | ${NaN}
+    ${'op *'}  | ${-0}       | ${1}        | ${-0}
+    ${'op +'}  | ${-0}       | ${-0}       | ${-0}
+    ${'op *'}  | ${1e308}    | ${10}       | ${Infinity}
+    ${'op **'} | ${2}        | ${-1}       | ${0.5}
+    ${'op **'} | ${-8}       | ${1 / 3}    | ${NaN}
+    ${'op **'} | ${NaN}      | ${0}        | ${1}
+    ${'op **'} | ${1}        | ${NaN}      | ${NaN}
+    ${'op **'} | ${-1}       | ${Infinity} | ${NaN}
+    ${'op **'} | ${-0}       | ${-1}       | ${-Infinity}
+    `('$a $method $b is $expected', ({ method, a, b, expected }) => {
+      const result =
+        new FabricFloat(a)[`_model_${method}`](new FabricFloat(b));
+
+      expect(result).toBeInstanceOf(FabricFloat);
+      expect(Object.is(result.value, expected)).toBe(true);
+    });
+
+    test.each`
+    method     | verb
+    ${'op +'}  | ${'add'}
+    ${'op -'}  | ${'subtract'}
+    ${'op *'}  | ${'multiply'}
+    ${'op /'}  | ${'divide'}
+    ${'op **'} | ${'exponentiate'}
+    `('rejects another type: $method', ({ method, verb }) => {
+      const call = () =>
+        new FabricFloat(1)[`_model_${method}`](new FabricInt(1n));
+
+      expect(call).toThrow(
+        `Cannot ${verb} values of different types: \`float\`, \`int\`.`);
+    });
+  });
+
+  describe('the rounding model methods', () => {
+    test.each`
+    value        | floor        | ceil         | round        | trunc
+    ${2.5}       | ${2}         | ${3}         | ${3}         | ${2}
+    ${-2.5}      | ${-3}        | ${-2}        | ${-2}        | ${-2}
+    ${2.4}       | ${2}         | ${3}         | ${2}         | ${2}
+    ${-2.6}      | ${-3}        | ${-2}        | ${-3}        | ${-2}
+    ${-0.5}      | ${-1}        | ${-0}        | ${-0}        | ${-0}
+    ${-0.4}      | ${-1}        | ${-0}        | ${-0}        | ${-0}
+    ${-0}        | ${-0}        | ${-0}        | ${-0}        | ${-0}
+    ${Infinity}  | ${Infinity}  | ${Infinity}  | ${Infinity}  | ${Infinity}
+    ${-Infinity} | ${-Infinity} | ${-Infinity} | ${-Infinity} | ${-Infinity}
+    ${NaN}       | ${NaN}       | ${NaN}       | ${NaN}       | ${NaN}
+    `('rounds $value', ({ value, floor, ceil, round, trunc }) => {
+      const float = new FabricFloat(value);
+
+      const cases =
+        [['floor', floor], ['ceil', ceil], ['round', round], ['trunc', trunc]];
+
+      for (const [name, expected] of cases) {
+        const result = float[`_model_${name}`]();
+
+        expect(result).toBeInstanceOf(FabricFloat);
+        expect(Object.is(result.value, expected)).toBe(true);
+      }
+    });
+
+    test('gives back the same value when nothing changes', () => {
+      const float = new FabricFloat(3);
+
+      expect(float['_model_round']()).toBe(float);
+      expect(float['_model_floor']()).toBe(float);
     });
   });
 });

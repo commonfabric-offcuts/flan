@@ -105,9 +105,14 @@ describe('FabricIntrinsics', () => {
         .toThrow('Cannot call `."op *"()` on a value of type `boolean`.');
     });
 
-    test('a method which takes no argument is a runtime error', () => {
+    test('works on `float`s, which follow IEEE 754', () => {
+      expect(evaluate(newVat(), '1.5 + 2.25').value).toBe(3.75);
+      expect(evaluate(newVat(), '1. / 0.').value).toBe(Infinity);
+    });
+
+    test('operands of two types are a runtime error', () => {
       expect(() => evaluate(newVat(), '1.5 + 1'))
-        .toThrow('Method `."op +"()` takes 0 arguments; got 1.');
+        .toThrow('Cannot add values of different types: `float`, `int`.');
     });
 
     test('the operators are calls of them, by precedence and from the left', () => {

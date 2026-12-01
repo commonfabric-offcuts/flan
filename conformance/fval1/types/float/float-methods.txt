@@ -80,3 +80,41 @@ $ fvi --write-format=compact \
 0.0015
 20.
 --
+
+#
+# The rounding methods `floor()`, `ceil()`, `round()`, and `trunc()`, each
+# giving a `float`, as JS's `Math.floor()` and so on do: `round()` takes a
+# value halfway between two whole numbers to the greater, `nan` and the
+# infinities are themselves, and a result of zero keeps the value's sign.
+#
+
+rounding.fval:
+[2.5, -2.5, 2.4, -2.6, 0.5, -0.5, -0.4, 3., -0., infinity, -infinity, nan]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact '[it[0].floor(), it[1].floor(), it[2].floor(), it[3].floor(), it[5].floor(), it[7].floor(), it[8].floor()]' < rounding.fval
+[2.,-3.,2.,-3.,-1.,3.,-0.]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact '[it[0].ceil(), it[1].ceil(), it[2].ceil(), it[3].ceil(), it[5].ceil(), it[6].ceil(), it[8].ceil()]' < rounding.fval
+[3.,-2.,3.,-2.,-0.,-0.,-0.]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact '[it[0].round(), it[1].round(), it[2].round(), it[3].round(), it[4].round(), it[5].round(), it[6].round(), it[8].round()]' < rounding.fval
+[3.,-2.,2.,-3.,1.,-0.,-0.,-0.]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact '[it[0].trunc(), it[1].trunc(), it[2].trunc(), it[3].trunc(), it[5].trunc(), it[6].trunc(), it[7].trunc()]' < rounding.fval
+[2.,-2.,2.,-2.,-0.,-0.,3.]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact '[it[9].floor(), it[10].ceil(), it[11].round(), it[11].trunc(), it[9].trunc(), it[10].round()]' < rounding.fval
+[infinity,-infinity,nan,nan,infinity,-infinity]
+--
+
+$ fvi --no-read '(1.5).floor(1)'
+--
+stderr:
+program:1:1-14: Method `.floor()` takes 0 arguments; got 1.
+--
+exit 1
