@@ -84,10 +84,17 @@ describe('StatementTokenizer', () => {
       ]);
       expect(tokensOf('????', lineMode)).toStrictEqual(
         ['punctuation:??@0', 'punctuation:??@2', 'end:@4']);
-      expect(() => tokensOf('a ? b', lineMode))
-        .toThrow('1:3: Unexpected character: `?`.');
-      expect(() => tokensOf('a ??? b', lineMode))
-        .toThrow('1:5: Unexpected character: `?`.');
+    }
+  });
+
+  test('reads one `?` alone, and a third after `??`, as `?`', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('a ? b', lineMode)).toStrictEqual(
+        ['word:a@0', 'punctuation:?@2', 'word:b@4', 'end:@5']);
+      expect(tokensOf('a ??? b', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation:??@2', 'punctuation:?@4', 'word:b@6',
+        'end:@7'
+      ]);
     }
   });
 

@@ -330,6 +330,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `Literal`s: so both operands must be `boolean`s, and `b` is evaluated only
   if it decides the result. Each `If` has the span of the operator's whole
   expression.
+* `c ? a : b` is `If { test: c, then: a, else: b }`, with the span of the
+  whole conditional.
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
 
 ### Arrays

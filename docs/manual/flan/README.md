@@ -118,6 +118,10 @@ chapter specifies them. The additions:
   `boolean`s, evaluating `b` only if it decides the result, as the
   [boolean operators](#boolean-operators) section describes:
   `it.length > 0 && it[0] == 1`. In FVAL1, neither is a token.
+* **The conditional operator.** `c ? a : b` is `a` if `c` is `true` and `b`
+  if it is `false`, evaluating only the one chosen, as the
+  [conditional operator](#the-conditional-operator) section describes:
+  `it.length > 0 ? it[0] : @none`. In FVAL1, `?` is not a token.
 * **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, `a % b`,
   and `a ** b` are the sum, difference, product, quotient, remainder, and
   power of two `int`s, as the [arithmetic operators](#arithmetic-operators)
@@ -837,6 +841,37 @@ is `a || (b && c)`. The comparison operators bind tighter than both, and
 may be their operands as they stand (see
 [operator clusters](#operator-clusters)).
 
+### The conditional operator
+
+The **conditional operator** is written `<test> ? <then> : <else>`. Like the
+boolean operators, it is not a call: it is defined as an [`if`](#if),
+`if (<test>) { => <then> } else { => <else> }`, so that only the part the
+test chooses is evaluated, and the test must be a `boolean` (an operand of
+another type is the `if` test's error, located at the test). Unlike the
+boolean operators, the result is whatever the chosen part produces, a value
+of any type or no value.
+
+```
+$ fvi --no-read --write-format=compact '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
+[1,2,@fine]
+$ fvi --no-read '1 ? 2 : 3'
+program:1:1: If test must be a value of type `boolean`; got `int`.
+```
+
+It binds loosest of all the operators: the test is a whole expression of any
+operators (`(a + b) > c ? a : b`, and `a ?? b ? c : d` is `(a ?? b) ? c :
+d`), and so are the other two parts, which makes conditionals join from the
+right: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`, and `a ? b ? c : d : e`
+is `a ? (b ? c : d) : e`. As the operand of an operator, a conditional goes
+in parentheses: `(a ? b : c) + 1`. A [keyword form](#keyword-forms) is none
+of its three parts except in parentheses.
+
+`:` begins the tokens of the comparison operators that start with it
+(`:<:`, `:==:`, and the like), and the longest token is read: write a space
+after the `:` in `a ? b : <...>` should anything after it begin so. As for
+every operator, the line-break rule of [statement lists](#statement-lists)
+holds: in a list, outside parentheses, a conditional is on one line.
+
 ### Bitwise operators
 
 There are five **bitwise operators**, each written between two expressions,
@@ -999,8 +1034,11 @@ operators; the [arithmetic](#arithmetic-operators) operators; and the
 parentheses, the binary operators of an expression are of one cluster; an
 expression with operators of two is a syntax error, which parentheses
 resolve. The one combination allowed is a comparison as an operand of `&&`
-or `||`, as the comparison and boolean operators are one cluster. Within a
-cluster, from the tightest-binding:
+or `||`, as the comparison and boolean operators are one cluster. The
+[conditional operator](#the-conditional-operator) is in no cluster: it binds
+loosest of all, so that each of its three parts may be an expression of any
+cluster's operators, and it is an operand of an operator only in
+parentheses. Within a cluster, from the tightest-binding:
 
 | Cluster | Operators, tightest first | Joining |
 |:--------|:--------------------------|:--------|
@@ -1674,9 +1712,10 @@ parentheses.
 statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
-expression     ::= operand | operand "??" expression | comparison | logical
-                 | sum | bitwise
+expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | escapeExpr | escapeCall | whileExpr | loopCall
+operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
+                 | sum | bitwise
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 escapeExpr     ::= "escape" identifier block
 escapeCall     ::= "escape" identifier ("=>" expression)?
@@ -1752,8 +1791,12 @@ a ** b   is defined as  intrinsics."infix **"(a, b)
 -a       is defined as  (a)."op -"()
 ```
 
-An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
-which is core syntax and has no other form. A `comparison` has one
+An `expression` with a `?` is a
+[conditional](#the-conditional-operator), defined as an `if`, whose test is
+an `operatorExpr` and whose other two parts are `expression`s, which makes
+it bind loosest and join from the right. An `operatorExpr` with a `??` is a
+[`void` wrangler](#the-void-wrangler), which is core syntax and has no other
+form. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the
 comparison a `conjunct`). A `logical` has at least one `&&` or `||`, `&&`

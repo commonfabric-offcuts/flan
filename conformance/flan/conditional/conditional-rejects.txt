@@ -1,0 +1,80 @@
+#
+# What is not a valid use of the conditional operator: a test that is not a
+# `boolean` (the `if` test's error, located at the test), a missing `:` or
+# part, a keyword form as a part without parentheses, and a conditional on
+# more than one line outside parentheses.
+#
+
+$ fvi --no-read '1 ? 2 : 3'
+--
+stderr:
+program:1:1: If test must be a value of type `boolean`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'void ? 1 : 2'
+--
+stderr:
+program:1:1-4: Cannot use an expression which produces no value as an if test.
+--
+exit 1
+
+$ fvi --no-read 'true ? 1'
+--
+stderr:
+program:1:9: Expected `:`.
+--
+exit 2
+
+$ fvi --no-read 'true ? 1 :'
+--
+stderr:
+program:1:11: Expected an expression.
+--
+exit 2
+
+$ fvi --no-read 'true ? : 1'
+--
+stderr:
+program:1:8: Unexpected token `:`; expected an expression.
+--
+exit 2
+
+#
+# `:` begins the comparison operators that start with it, and the longest
+# token is read: `true ? 1 :<: 2` has no `:` of its own.
+#
+
+$ fvi --no-read 'true ? 1 :<: 2'
+--
+stderr:
+program:1:15: Expected `:`.
+--
+exit 2
+
+#
+# A keyword form is no part of a conditional except in parentheses.
+#
+
+$ fvi --no-read 'true ? if (true) { => 1 } : 2'
+--
+stderr:
+program:1:8: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+#
+# Outside parentheses, in a list, a line break ends the statement.
+#
+
+split.flan:
+const x = true
+  ? 1 : 2
+--
+
+$ flan split.flan
+--
+stderr:
+split.flan:2:3: Unexpected token `?`; expected an expression.
+--
+exit 1

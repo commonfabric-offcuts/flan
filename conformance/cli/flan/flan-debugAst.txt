@@ -649,3 +649,39 @@ $ flan --debug-ast --eval 'a % b'
   target: #core.flan.ast.Intrinsics@1(null)
 }
 --
+
+#
+# `c ? a : b` is an `If` of the three, with the span of the whole
+# conditional.
+#
+
+$ flan --debug-ast --eval 'c ? a : b'
+#core.flan.ast.If@1 {
+  else: #core.flan.ast.VarRef@1 {
+    name: @b,
+    span: {
+      length: 1,
+      start: 8
+    }
+  },
+  span: {
+    length: 9,
+    path: "program",
+    start: 0
+  },
+  test: #core.flan.ast.VarRef@1 {
+    name: @c,
+    span: {
+      length: 1,
+      start: 0
+    }
+  },
+  then: #core.flan.ast.VarRef@1 {
+    name: @a,
+    span: {
+      length: 1,
+      start: 4
+    }
+  }
+}
+--

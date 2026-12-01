@@ -126,7 +126,9 @@ export class LanguageParser extends LanguageValueParser {
    *
    * An expression is one operand ({@link #parseOperand}), or two or more
    * with a binary operator between each and the next
-   * ({@link #parseOperatorChain}).
+   * ({@link #parseOperatorChain}); and either of those may be the test of a
+   * conditional, `<test> ? <then> : <else>` ({@link #parseConditionalRest}),
+   * which binds loosest of all.
    *
    * In a list, the tokenizer is in line mode (see `StatementTokenizer`)
    * wherever the expression is outside every delimiter, so that a line break
@@ -158,9 +160,11 @@ export class LanguageParser extends LanguageValueParser {
       givenPrimary = null, givenStart = null) {
     const operand = this.#parseOperand(
       inList, closer, commaEnds, givenPrimary, givenStart);
-    return (operand.operator === null)
+    const test    = (operand.operator === null)
       ? operand
       : this.#parseOperatorChain(operand, inList, closer, commaEnds);
+
+    return this.#parseConditionalRest(test, inList, closer, commaEnds);
   }
 
   /**
@@ -555,6 +559,13 @@ export class LanguageParser extends LanguageValueParser {
           node, bare, operator: token.text, start,
           end: this._prot_stream.position
         };
+      } else if (token.isPunctuation('?')) {
+        // The `?` of a conditional, which `parseExpression()` reads.
+        this._prot_stream.resetToken();
+
+        return {
+          node, bare, operator: null, start, end: this._prot_stream.position
+        };
       } else {
         throw LanguageParser.#afterOperandError(
           token, inList, closer, commaEnds);
@@ -899,6 +910,71 @@ export class LanguageParser extends LanguageValueParser {
     const [{ node, start, end }] = operands;
 
     return { node, bare: false, start, end };
+  }
+
+  /**
+   * Parses the rest of a conditional, `<test> ? <then> : <else>`, if a `?`
+   * follows the expression read so far, which is its test; otherwise returns
+   * that expression as it is. The conditional is an `If` of the three,
+   * which evaluates only the branch the test chooses, and requires a
+   * `boolean` test. It binds loosest of all: the test is a whole expression
+   * of operators (`a + b > c ? d : e`, `a ?? b ? c : d`); the `then` part is
+   * a whole expression, conditionals included, ended by the `:`; and the
+   * `else` part is a whole expression too, so that conditionals join from
+   * the right (`a ? b : c ? d : e` is `a ? b : (c ? d : e)`). As an operand
+   * of an operator, a conditional goes in parentheses. A keyword form (an
+   * `if`, say) is none of its three parts except in parentheses, as it is
+   * no operator's operand. The node's span covers all three parts.
+   *
+   * @param {ParsedExpression} test The expression read so far.
+   * @param {boolean} inList Whether the expression is one of a list.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {ParsedExpression} The conditional, or `test` if no `?`
+   *   follows it.
+   */
+  #parseConditionalRest(test, inList, closer, commaEnds) {
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    if (this._prot_consumePunctuation('?') === null) {
+      return test;
+    }
+
+    this.#checkNotBare(test.node);
+    this.#skipToOperand(inList);
+
+    const thenPart = this.parseExpression(inList, ':', commaEnds);
+
+    this.#checkNotBare(thenPart.node);
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const colon = this._prot_next();
+
+    if (!colon.isPunctuation(':')) {
+      throw this._prot_mismatch(colon, '`:`');
+    }
+
+    this.#skipToOperand(inList);
+
+    const elsePart = this.parseExpression(inList, closer, commaEnds);
+
+    this.#checkNotBare(elsePart.node);
+
+    const { start } = test;
+    const { end }   = elsePart;
+
+    return {
+      node: If.of(test.node, thenPart.node, elsePart.node,
+        this.#spanOf(start, end)),
+      bare: false,
+      start,
+      end
+    };
   }
 
   /**

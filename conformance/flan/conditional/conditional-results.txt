@@ -1,0 +1,112 @@
+#
+# The conditional operator, `c ? a : b`, defined as an `if`: `if (c) { => a
+# } else { => b }`. Only the chosen part is evaluated, and the result is
+# whatever it produces. It binds loosest of all the operators: its test may
+# be an expression of any cluster's operators, and its other two parts are
+# whole expressions, so that conditionals join from the right.
+#
+
+$ fvi --no-read --write-format=compact '[true ? 1 : 2, false ? 1 : 2, true ? "a" : @b, false ? [1] : { k: 2 }]'
+[1,2,"a",{k:2}]
+--
+
+#
+# The part not chosen is not evaluated: neither its error nor its output
+# happens.
+#
+
+$ fvi --no-read --write-format=compact '[true ? 1 : [][9], false ? (1 / 0) : 2]'
+[1,2]
+--
+
+$ fvi --no-read --write-format=compact 'true ? 1 : stdout.printStr("never")'
+1
+--
+
+#
+# A part may produce no value, which is then what the conditional produces.
+#
+
+$ fvi --no-read --write-format=compact 'false ? 1 : void; (true ? void : 2) ?? @none'
+@none
+--
+
+#
+# Nesting: conditionals join from the right, and a conditional may be the
+# `then` part of another.
+#
+
+$ fvi --no-read --write-format=compact '[false ? 1 : true ? 2 : 3, false ? 1 : false ? 2 : 3, true ? false ? 1 : 2 : 3, true ? true ? 1 : 2 : 3]'
+[2,3,2,1]
+--
+
+#
+# Precedence: the test is a whole expression of operators (comparisons,
+# boolean operators, `??`, arithmetic in parentheses), and the parts after
+# `?` and `:` are whole expressions too.
+#
+
+$ fvi --no-read --write-format=compact '[(1 + 1) > 1 ? @big : @small, 1 == 2 || 2 < 3 ? @yes : @no, true ? 1 + 2 : 3 * 4, false ? 1 + 2 : 3 * 4]'
+[@big,@yes,3,12]
+--
+
+$ fvi --no-read 'void ?? true ? 1 : 2'
+1
+--
+
+$ fvi --no-read --write-format=compact '[!false ? 1 : 2, -1 < 0 ? @neg : @pos]'
+[1,@neg]
+--
+
+#
+# As an operand of an operator, a conditional goes in parentheses.
+#
+
+$ fvi --no-read --write-format=compact '[(true ? 1 : 2) + 10, ((false ? 1 : 2) == 2) && true]'
+[11,true]
+--
+
+#
+# In records, arrays, arguments, and computed keys; and with `const`, in a
+# block's result, and in `if`.
+#
+
+$ fvi --no-read --write-format=compact '{ k: true ? 1 : 2, j: false ? 1 : 2, (true ? @a : @b): 3 }'
+{a:3,j:2,k:1}
+--
+
+$ fvi --no-read --write-format=compact '[[1, 2, 3].append(true ? 4 : 5), [true ? 1 : 2]]'
+[[1,2,3,4],[1]]
+--
+
+$ fvi --no-read --write-format=compact 'const n = 3; const s = n > 2 ? @many : @few; [s, { => n == 3 ? @three : @other }, if (true) { => false ? 1 : 2 }]'
+[@many,@three,2]
+--
+
+#
+# `{ x ? y : z }` is a block, by the first-item rule (its first item is an
+# expression, not a record's key).
+#
+
+$ fvi --no-read --write-format=compact '{ true ? 1 : 2; => 3 }'
+3
+--
+
+#
+# Inside parentheses, a conditional may span lines.
+#
+
+multi.flan:
+const x = (true
+  ? @one
+  : @two)
+stdout.printValue(x)
+--
+
+$ flan multi.flan
+@one
+--
+
+$ flan --eval -- 'true ? 1 : 2'
+1
+--

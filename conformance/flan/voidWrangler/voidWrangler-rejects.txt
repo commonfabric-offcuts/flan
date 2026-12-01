@@ -102,28 +102,28 @@ program:1:8: Expected `)`.
 exit 2
 
 #
-# The operator is two `?` together: one alone, and two apart, are not it, and
-# of three the third is one alone.
+# The operator is two `?` together: one alone is the conditional operator's
+# `?`, two apart are two of those, and of three the third is one alone.
 #
 
 $ fvi --no-read '1 ? 2'
 --
 stderr:
-program:1:3: Unexpected character: `?`.
+program:1:6: Expected `:`.
 --
 exit 2
 
 $ fvi --no-read '1 ? ? 2'
 --
 stderr:
-program:1:3: Unexpected character: `?`.
+program:1:5: Unexpected token `?`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read '1 ??? 2'
 --
 stderr:
-program:1:5: Unexpected character: `?`.
+program:1:5: Unexpected token `?`; expected an expression.
 --
 exit 2
 

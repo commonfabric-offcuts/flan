@@ -246,7 +246,8 @@ export class StatementTokenizer extends ValueTokenizer {
 
   /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`, which
-   * begins a spread entry; `??`, the operator of a `void` wrangler; the boolean
+   * begins a spread entry; `??`, the operator of a `void` wrangler; `?`,
+   * which with FVAL's `:` makes the conditional operator; the boolean
    * operators `&&` and `||`; the comparison operators (`:==:`, `:!=:`, `:<:`,
    * `:<=:`, `:>:`, `:>=:`, `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
    * `<=>`); `=`, which follows the name in a `const` declaration; `=>`, which
@@ -258,11 +259,12 @@ export class StatementTokenizer extends ValueTokenizer {
    * it begins with (a `...` before a `.`, `**` before `*`, a comparison
    * operator before a `:`, `==` and `=>` before `=`, `!=` before `!`, `<=>` and
    * `<<` before `<=` before `<`, `>>` before `>=` before `>`, `&&` before `&`,
-   * `||` before `|`), so that it is one token. Otherwise the order of the
-   * operators among themselves does not matter. Flan's own tokens which begin
-   * with an FVAL token are tried just before that token, and so after the
-   * tokens that come before that one, which are the ones most often read (the
-   * delimiters and the comma); the rest are tried after all of FVAL's.
+   * `||` before `|`, `??` before `?`), so that it is one token. Otherwise the
+   * order of the operators among themselves does not matter. Flan's own
+   * tokens which begin with an FVAL token are tried just before that token,
+   * and so after the tokens that come before that one, which are the ones
+   * most often read (the delimiters and the comma); the rest are tried after
+   * all of FVAL's.
    */
   static PUNCTUATION_SET = new PunctuationSet(
     ValueTokenizer.PUNCTUATION.flatMap((text) => {
@@ -271,7 +273,7 @@ export class StatementTokenizer extends ValueTokenizer {
       return [...longer, text];
     }).concat(
       ['??', '&&', '||', '==', '!=', '=>', '=', '<=>', '<<', '<=', '>>', '>=',
-        '<', '>', '&', '|', '^', '!', '~', '+', '-', '/', '%']));
+        '<', '>', '&', '|', '^', '!', '~', '+', '-', '/', '%', '?']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to
