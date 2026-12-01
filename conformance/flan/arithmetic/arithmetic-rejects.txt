@@ -1,0 +1,121 @@
+#
+# What is not a valid use of the arithmetic operators: mixing them with
+# another cluster's operators without parentheses (a syntax error), and the
+# runtime errors of the calls they are defined as.
+#
+
+$ fvi --no-read '1 + 2 == 3'
+--
+stderr:
+program:1:7: Cannot mix `+` with `==` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 == 2 + 3'
+--
+stderr:
+program:1:8: Cannot mix `==` with `+` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 ?? 2 + 3'
+--
+stderr:
+program:1:8: Cannot mix `??` with `+` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 + 2 ?? 3'
+--
+stderr:
+program:1:7: Cannot mix `+` with `??` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 +'
+--
+stderr:
+program:1:4: Expected an expression.
+--
+exit 2
+
+$ fvi --no-read '1 * * 2'
+--
+stderr:
+program:1:5: Unexpected token `*`; expected an expression.
+--
+exit 2
+
+#
+# Runtime errors.
+#
+
+$ fvi --no-read '1 / 0'
+--
+stderr:
+program:1:1-5: Division by zero.
+--
+exit 1
+
+$ fvi --no-read '(5)."op /"(0)'
+--
+stderr:
+program:1:1-13: Division by zero.
+--
+exit 1
+
+$ fvi --no-read '1 + 1.5'
+--
+stderr:
+program:1:1-7: Cannot add values of different types: `int`, `float`.
+--
+exit 1
+
+$ fvi --no-read '1 * "2"'
+--
+stderr:
+program:1:1-7: Cannot multiply values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read '"a" + 1'
+--
+stderr:
+program:1:1-7: Cannot call `."op +"()` on a value of type `string`.
+--
+exit 1
+
+$ fvi --no-read 'true - 1'
+--
+stderr:
+program:1:1-8: Cannot call `."op -"()` on a value of type `boolean`.
+--
+exit 1
+
+$ fvi --no-read '1.5 * 2'
+--
+stderr:
+program:1:1-7: Cannot call `."op *"()` on a value of type `float`.
+--
+exit 1
+
+$ fvi --no-read '1 + iota().name'
+--
+stderr:
+program:1:5-15: Cannot use an expression which produces no value as a method argument.
+--
+exit 1
+
+$ fvi --no-read '(5)."op *"()'
+--
+stderr:
+program:1:1-12: Method `."op *"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read '(5)."op +"(1, 2)'
+--
+stderr:
+program:1:1-16: Method `."op +"()` takes 0 or 1 arguments; got 2.
+--
+exit 1

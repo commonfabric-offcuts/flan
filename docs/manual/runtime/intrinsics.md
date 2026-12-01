@@ -30,7 +30,8 @@ $ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name,
 
 ## Methods
 
-Each comparison method, and `instance`, takes two arguments, `emptyArray`
+Each comparison and arithmetic method, and `instance`, takes two
+arguments, `emptyArray`
 takes one, `array` takes any number, and `record` takes any even number;
 each argument must be a value. A call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
@@ -46,6 +47,10 @@ each argument must be a value. A call with another number of arguments is a
   `."infix <="()`, `."infix >"()`, `."infix >="()` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
+* `."infix +"()`, `."infix -"()`, `."infix *"()`, `."infix /"()` -- The
+  [arithmetic operators](../flan/README.md#arithmetic-operators)' methods:
+  each calls the first argument's method `op +` (or `op -`, `op *`, `op /`)
+  with the second, so `intrinsics."infix -"(9, 4)` is `5`.
 * `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.
@@ -71,10 +76,11 @@ each argument must be a value. A call with another number of arguments is a
   that parsing generates. A program reaches them through
   [`core`](./README.md#core) instead (`core.Function` and so on).
 
-The comparison methods are named for their operators with `infix ` before
-them, not `op `, because every value, this object included, already has
-methods named `op :==:`, `op ==`, `op :<=>:`, and `op <=>`, each of one
-argument: the receiver's own comparison with another value.
+The comparison and arithmetic methods are named for their operators with
+`infix ` before them, not `op `, because every value, this object included,
+already has methods named `op :==:`, `op ==`, `op :<=>:`, and `op <=>`, each
+of one argument: the receiver's own comparison with another value. (An
+arithmetic method calls the operand's method named with `op `.)
 
 ```
 $ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'

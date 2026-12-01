@@ -108,15 +108,43 @@ describe('StatementTokenizer', () => {
 
   test('reads a sign directly before a number as part of the number, in either mode', () => {
     for (const lineMode of [true, false]) {
-      expect(tokensOf('-1 +1 -1.5 +.5 -0x1f +1e+3 -infinity +nan', lineMode))
+      expect(tokensOf('-1,+1,-1.5,+.5,-0x1f,+1e+3,-infinity,+nan', lineMode))
         .toStrictEqual([
-          'number:-1@0', 'number:+1@3', 'number:-1.5@6', 'number:+.5@11',
-          'number:-0x1f@15', 'number:+1e+3@21', 'number:-infinity@27',
-          'number:+nan@37', 'end:@41'
+          'number:-1@0', 'punctuation:,@2', 'number:+1@3', 'punctuation:,@5',
+          'number:-1.5@6', 'punctuation:,@10', 'number:+.5@11',
+          'punctuation:,@14', 'number:-0x1f@15', 'punctuation:,@20',
+          'number:+1e+3@21', 'punctuation:,@26', 'number:-infinity@27',
+          'punctuation:,@36', 'number:+nan@37', 'end:@41'
         ]);
-      expect(tokensOf('-infinity.x -1.type', lineMode)).toStrictEqual([
-        'number:-infinity.x@0', 'number:-1.type@12', 'end:@19'
+      expect(tokensOf('-infinity.x', lineMode)).toStrictEqual([
+        'number:-infinity.x@0', 'end:@11'
       ]);
+    }
+  });
+
+  test('reads a sign directly before a number as an operator after an operand, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('x-1 1+1 "a"-1 @s+1 (1)-1 [1]-1 {}-1 1e+3-1', lineMode))
+        .toStrictEqual([
+          'word:x@0', 'punctuation:-@1', 'number:1@2',
+          'number:1@4', 'punctuation:+@5', 'number:1@6',
+          'string:"a"@8', 'punctuation:-@11', 'number:1@12',
+          'symbol:@s@14', 'punctuation:+@16', 'number:1@17',
+          'punctuation:(@19', 'number:1@20', 'punctuation:)@21',
+          'punctuation:-@22', 'number:1@23',
+          'punctuation:[@25', 'number:1@26', 'punctuation:]@27',
+          'punctuation:-@28', 'number:1@29',
+          'punctuation:{@31', 'punctuation:}@32', 'punctuation:-@33',
+          'number:1@34',
+          'number:1e+3@36', 'punctuation:-@40', 'number:1@41', 'end:@42'
+        ]);
+      expect(tokensOf('= -1 ( -1 , -1 == -1 * -1 / -1', lineMode))
+        .toStrictEqual([
+          'punctuation:=@0', 'number:-1@2', 'punctuation:(@5', 'number:-1@7',
+          'punctuation:,@10', 'number:-1@12', 'punctuation:==@15',
+          'number:-1@18', 'punctuation:*@21', 'number:-1@23',
+          'punctuation:/@26', 'number:-1@28', 'end:@30'
+        ]);
     }
   });
 

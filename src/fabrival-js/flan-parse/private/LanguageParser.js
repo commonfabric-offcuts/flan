@@ -571,7 +571,9 @@ export class LanguageParser extends LanguageValueParser {
    * can come to bind tighter than another by how this is written.)
    *
    * A chain of `??` is a `void` wrangler ({@link VoidWrangler}); a
-   * comparison operator makes a call ({@link #parseComparison}).
+   * comparison operator makes a call ({@link #parseComparison}); and a chain
+   * of arithmetic operators makes calls by their precedence
+   * ({@link #parseArithmetic}).
    *
    * A prefix operator's form is in no cluster, and may be an operand of a
    * comparison as it stands. Before a `??`, though, it must be in
@@ -591,8 +593,14 @@ export class LanguageParser extends LanguageValueParser {
   #parseOperatorChain(first, inList, closer, commaEnds) {
     const operator = /** @type {string} */ (first.operator);
 
-    if (LanguageParser.#methodOf(operator) !== null) {
-      return this.#parseComparison(first, inList, closer, commaEnds);
+    switch (LanguageParser.#BINARY_OPERATORS.get(operator)?.cluster) {
+      case 'comparison': {
+        return this.#parseComparison(first, inList, closer, commaEnds);
+      }
+
+      case 'arithmetic': {
+        return this.#parseArithmetic(first, inList, closer, commaEnds);
+      }
     }
 
     const operands = [this.expressionOf(first)];
@@ -686,6 +694,85 @@ export class LanguageParser extends LanguageValueParser {
       start,
       end
     };
+  }
+
+  /**
+   * Parses the rest of an expression whose first operand ended at an
+   * arithmetic operator: the operators and operands that follow, all of them
+   * arithmetic, joined by precedence (`*` and `/` binding tighter than `+`
+   * and `-`) and, within a level, from the left. Each operator makes a call
+   * of the intrinsics object's method it names, as for a comparison (see
+   * {@link #parseComparison}): `a + b` is `intrinsics."infix +"(a, b)`, with
+   * an `Intrinsics` node as the target. An operator of another cluster is a
+   * syntax error. Each call's span covers its two operands and the operator.
+   *
+   * @param {ParsedExpression & { operator: ?string }} first The first
+   *   operand, as {@link #parseOperand} returned it, with its operator.
+   * @param {boolean} inList Whether the expression is one of a list.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {ParsedExpression} The calls, and where the text of all of it
+   *   starts and ends.
+   */
+  #parseArithmetic(first, inList, closer, commaEnds) {
+    const operators = LanguageParser.#BINARY_OPERATORS;
+
+    /** @type {Array<{ node: FlanExpression, start: ?number, end: number }>} */
+    const operands  = [{
+      node: this.expressionOf(first), start: first.start, end: first.end
+    }];
+    /** @type {Array<string>} */
+    const ops       = [];
+
+    for (let operand = first; operand.operator !== null; /*empty*/) {
+      const token = this._prot_next();
+
+      if (operators.get(operand.operator)?.cluster !== 'arithmetic') {
+        throw FabrivalSyntaxError.mixedOperators(
+          /** @type {string} */ (first.operator), operand.operator,
+          token.location);
+      }
+
+      ops.push(operand.operator);
+      this.#skipToOperand(inList);
+
+      operand = this.#parseOperand(inList, closer, commaEnds, null, null);
+      this.#checkNotBare(operand.node);
+
+      operands.push({
+        node: this.expressionOf(operand), start: operand.start, end: operand.end
+      });
+    }
+
+    // Joins the operands around the operators of one level, from the left.
+    const join = (level) => {
+      for (let i = 0; i < ops.length; /*i*/) {
+        const info = /** @type {*} */ (operators.get(ops[i]));
+
+        if (info.level !== level) {
+          i++;
+          continue;
+        }
+
+        const left  = operands[i];
+        const right = operands[i + 1];
+
+        operands.splice(i, 2, {
+          node: Call.of(Intrinsics.of(), info.methodName,
+            [left.node, right.node], this.#spanOf(left.start, right.end)),
+          start: left.start,
+          end:   right.end
+        });
+        ops.splice(i, 1);
+      }
+    };
+
+    join(2);
+    join(1);
+
+    const [{ node, start, end }] = operands;
+
+    return { node, bare: false, start, end };
   }
 
   /**
@@ -1324,14 +1411,16 @@ export class LanguageParser extends LanguageValueParser {
   //
 
   /**
-   * @type {ReadonlyMap<string, { cluster: string, methodName: ?string }>}
-   * The binary operators: for each, the cluster it belongs to, and the name
-   * of the intrinsics object's method it calls, or `null` if it is not
-   * defined as a call. An expression has operators of one cluster only (see
-   * {@link #parseOperatorChain}). The clusters are the `void` wrangler,
-   * which is `??` alone, and the comparison operators, each of which is
-   * defined as a call of the intrinsics object's method named `infix ` and
-   * then the operator.
+   * @type {ReadonlyMap<string, { cluster: string, methodName: ?string,
+   *   level?: number }>}
+   * The binary operators: for each, the cluster it belongs to, the name of
+   * the intrinsics object's method it calls, or `null` if it is not defined
+   * as a call, and for an arithmetic operator its precedence level (the
+   * higher binding tighter). An expression has operators of one cluster only
+   * (see {@link #parseOperatorChain}). The clusters are the `void` wrangler,
+   * which is `??` alone; the comparison operators; and the arithmetic
+   * operators; each operator of the last two is defined as a call of the
+   * intrinsics object's method named `infix ` and then the operator.
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
@@ -1348,7 +1437,11 @@ export class LanguageParser extends LanguageValueParser {
     ['<=',                  { cluster: 'comparison', methodName: 'infix <=' }],
     ['>',                   { cluster: 'comparison', methodName: 'infix >' }],
     ['>=',                  { cluster: 'comparison', methodName: 'infix >=' }],
-    ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>' }]
+    ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>' }],
+    ['+',          { cluster: 'arithmetic', methodName: 'infix +', level: 1 }],
+    ['-',          { cluster: 'arithmetic', methodName: 'infix -', level: 1 }],
+    ['*',          { cluster: 'arithmetic', methodName: 'infix *', level: 2 }],
+    ['/',          { cluster: 'arithmetic', methodName: 'infix /', level: 2 }]
   ]);
 
   /**

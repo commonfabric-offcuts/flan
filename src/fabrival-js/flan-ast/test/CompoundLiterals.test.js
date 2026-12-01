@@ -564,7 +564,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[void * s]'}         | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[void * "x"]'}       | ${'`"x"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[void * x[0].type]'} | ${'`x[0].type`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.'}
-    ${'[void * (n - 1)]'}   | ${null}
+    ${'[void * (n *)]'}    | ${null}
     ${'[[x[9]]]'}           | ${'`x[9]`: Index 9 out of range (length 2).'}
   `('$text fails with: $message', ({ text, message }) => {
     if (message === null) {

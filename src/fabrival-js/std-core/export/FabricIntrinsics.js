@@ -4,6 +4,7 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
+import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { FabricEscaper } from '#x/FabricEscaper';
 import { FabricFileSystem } from '#x/FabricFileSystem';
@@ -14,14 +15,15 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  * The intrinsics object, per the manual's runtime chapter: an `object` of
  * class `Intrinsics` whose methods are what the forms of Flan which are not
  * method calls of a value parse to calls of. Those are the comparison
- * operators, each a method named `infix ` followed by the operator, of two
- * arguments, the operands (the names differ from the operators' own so as not
- * to collide with the universal methods `op ==` and `op <=>`, which every
- * value has, this object included); `instance`, which an instance with an
- * expression in it parses to a call of; `array` and `emptyArray`, which make
- * arrays; and `record`, which makes records. A Flan AST's `Intrinsics` node
- * evaluates to it, and the standard global environment binds it as
- * `intrinsics`.
+ * and arithmetic operators, each a method named `infix ` followed by the
+ * operator, of two arguments, the operands (the names differ from the
+ * operators' own so as not to collide with the universal methods `op ==` and
+ * `op <=>`, which every value has, this object included; an arithmetic one
+ * calls the first operand's method `op ` and the operator with the second);
+ * `instance`, which an instance with an expression in it parses to a call
+ * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
+ * records. A Flan AST's `Intrinsics` node evaluates to it, and the standard
+ * global environment binds it as `intrinsics`.
  *
  * Its methods use no state of a vat, so there is one instance, shared by
  * every vat ({@link FabricIntrinsics.INSTANCE}). Its `iota` has the sequence
@@ -207,6 +209,54 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `infix +`: the first value's method `op +` called with the
+   * second, which is what the binary operator `+` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix +'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op +', b);
+  }
+
+  /**
+   * The method `infix -`: the first value's method `op -` called with the
+   * second, which is what the binary operator `-` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix -'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op -', b);
+  }
+
+  /**
+   * The method `infix *`: the first value's method `op *` called with the
+   * second, which is what the binary operator `*` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix *'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op *', b);
+  }
+
+  /**
+   * The method `infix /`: the first value's method `op /` called with the
+   * second, which is what the binary operator `/` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix /'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op /', b);
+  }
+
+  /**
    * The method `array`: makes a dense array of the arguments, in order. It
    * takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
@@ -370,6 +420,40 @@ export class FabricIntrinsics extends FabricObject {
 
   /** @type {FabricRecord} An empty record, which `record()` builds on. */
   static #EMPTY_RECORD = new FabricRecord([]);
+
+  /**
+   * Calls a value's model method with one argument, as a method call of it
+   * in Flan would: an error if the value has no such method, or if the
+   * method takes no argument (a value whose `op +` is only the prefix
+   * operator's, say).
+   *
+   * @param {BaseFabricValue} target The value.
+   * @param {string} name The method's name.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {BaseFabricValue} What the method returns.
+   */
+  static #callBinary(target, name, arg) {
+    const method = /** @type {*} */ (target)[`_model_${name}`];
+
+    // An error names the method as a method call in Flan writes it (as the
+    // runtime's own errors for a method call do): as the string literal
+    // that denotes it, since no `op ` name is an identifier.
+    const nameText = IdentifierUtil.isIdentifier(name)
+      ? name
+      : `"${StringUtil.escapeContent(name)}"`;
+
+    if (typeof method !== 'function') {
+      throw FabrivalRuntimeError.unsupportedMethod(nameText, target.typeName);
+    }
+
+    const most = method.length + BaseFabricValue.optionalArgumentsOf(method);
+
+    if (most < 1) {
+      throw FabrivalRuntimeError.methodArgumentCount(nameText, most, 1);
+    }
+
+    return method.call(target, arg);
+  }
 
   /**
    * Gets the symbol for a comparison's answer, as the trinary and quaternary

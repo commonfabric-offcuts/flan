@@ -191,6 +191,51 @@ $ flan --debug-ast --eval 'a == b'
 }
 --
 
+$ flan --debug-ast --eval 'a - b * 2'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @a,
+      span: {
+        length: 1,
+        start: 0
+      }
+    },
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @b,
+          span: {
+            length: 1,
+            start: 4
+          }
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 8
+          },
+          value: 2
+        }
+      ],
+      name: @"infix *",
+      span: {
+        length: 5,
+        start: 4
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    }
+  ],
+  name: @"infix -",
+  span: {
+    length: 9,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Intrinsics@1(null)
+}
+--
+
 $ flan --debug-ast --eval '#T@1({ a: (x) })'
 #core.flan.ast.Call@1 {
   args: [

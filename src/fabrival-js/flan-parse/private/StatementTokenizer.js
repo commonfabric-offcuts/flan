@@ -24,11 +24,12 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * that `LanguageValueParser` reads, and {@link #endAtLineBreaks} after
  * anything else).
  * Outside line mode it reads exactly as the ordinary tokenizer does, except
- * that its punctuation includes Flan's `...`, `??`, `=`, the comparison
- * operators, and the prefix operators ({@link #PUNCTUATION_SET}), and that a
- * sign (`+` or `-`) not directly before a number is a prefix operator's token
- * ({@link #_impl_next}), where the ordinary tokenizer reads every sign as the
- * start of a number token.
+ * that its punctuation includes Flan's `...`, `??`, `=`, the comparison and
+ * arithmetic operators, and the prefix operators ({@link #PUNCTUATION_SET}),
+ * and that a sign (`+` or `-`) is an operator's token, not the start of a
+ * number token, where it is not directly before a number, or where it
+ * directly follows a token that ends an operand ({@link #_impl_next}); the
+ * ordinary tokenizer reads every sign as the start of a number token.
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**
@@ -42,6 +43,38 @@ export class StatementTokenizer extends ValueTokenizer {
    * line mode off, or `-1` if none did since {@link #endAtLineBreaks}.
    */
   #lineModeOpener = -1;
+
+  /**
+   * @type {boolean} Whether the token last read ends an operand (see
+   * {@link #endsOperand}), so that a sign after it is an operator.
+   */
+  #lastEndsOperand = false;
+
+  /**
+   * @type {number} The position just past the token last read, so that a
+   * token read at an earlier position is known to be read again, after the
+   * stream was rewound (a peek, or a parser's lookahead).
+   */
+  #lastEnd = -1;
+
+  /**
+   * @type {number} The position of the sign directly before a number last
+   * read, with {@link #lastSignIsOperator} its reading, for the common case
+   * of reading it again at once (a peek and then the read).
+   */
+  #lastSignAt = -1;
+
+  /** @type {boolean} The reading of the sign at {@link #lastSignAt}. */
+  #lastSignIsOperator = false;
+
+  /**
+   * @type {Set<number>} The positions of the signs directly before a number
+   * read so far as operators. A sign read again after a rewind, when the
+   * token last read is not the one before it, is an operator if it was the
+   * first time, which this records (a number's sign, the more common, being
+   * what is not recorded).
+   */
+  #operatorSigns = new Set();
 
   /**
    * Constructs an instance.
@@ -104,11 +137,29 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
-   * Reads a sign (`+` or `-`) not directly before a number as a prefix
-   * operator's token, and any other token as the ordinary tokenizer does.
-   * A sign is directly before a number when a digit follows it, or a `.` and
-   * a digit, or the word `infinity` or `nan` (with no word character after
-   * it), and it is then the start of the number's token, as in FVAL.
+   * Reads a token as the ordinary tokenizer does, noting whether it ends an
+   * operand, for a sign after it (see {@link #_impl_next}).
+   *
+   * @override
+   */
+  next() {
+    const token = super.next();
+
+    this.#lastEndsOperand = StatementTokenizer.#endsOperand(token);
+    this.#lastEnd         = this._prot_stream.position;
+
+    return token;
+  }
+
+  /**
+   * Reads a sign (`+` or `-`) as an operator's token where it is not
+   * directly before a number, or where it directly follows a token which
+   * ends an operand (a number, a string, a symbol, a word, or a closing `)`,
+   * `]`, or `}`), so that `x -1` and `1-1` are subtractions; and any other
+   * token as the ordinary tokenizer does. A sign is directly before a number
+   * when a digit follows it, or a `.` and a digit, or the word `infinity` or
+   * `nan` (with no word character after it), and where no operand comes
+   * before it, it is then the start of the number's token, as in FVAL.
    *
    * A sign's token skips the ordinary tokenizer's note of a tag's place,
    * as an `end` token does: in Flan, a sign in a tag's place (after `#`, or
@@ -120,7 +171,7 @@ export class StatementTokenizer extends ValueTokenizer {
   _impl_next() {
     const stream = this._prot_stream;
 
-    if (StatementTokenizer.#isBareSign(stream)) {
+    if (StatementTokenizer.#isBareSign(stream) || this.#isOperatorSign()) {
       return /** @type {Token} */ (
         this._prot_punctuation(StatementTokenizer.PUNCTUATION_SET));
     }
@@ -144,6 +195,40 @@ export class StatementTokenizer extends ValueTokenizer {
     }
   }
 
+  /**
+   * Indicates whether the stream is at a sign directly before a number which
+   * is nonetheless an operator, because the token before it ends an operand.
+   *
+   * @returns {boolean} `true` iff so.
+   */
+  #isOperatorSign() {
+    const stream = this._prot_stream;
+    const c      = stream.peek();
+
+    if ((c !== '+') && (c !== '-')) {
+      return false;
+    }
+
+    const position = stream.tokenStart;
+
+    if (position === this.#lastSignAt) {
+      return this.#lastSignIsOperator;
+    }
+
+    const result = (position < this.#lastEnd)
+      ? this.#operatorSigns.has(position)
+      : this.#lastEndsOperand;
+
+    if (result) {
+      this.#operatorSigns.add(position);
+    }
+
+    this.#lastSignAt         = position;
+    this.#lastSignIsOperator = result;
+
+    return result;
+  }
+
   //
   // Static members
   //
@@ -163,10 +248,11 @@ export class StatementTokenizer extends ValueTokenizer {
    * the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
    * `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`); `=`, which
    * follows the name in a `const` declaration; `=>`, which begins a block's
-   * result; and the prefix operators, `!`,
-   * `~`, `+`, and `-` (a sign directly before a number being part of the
-   * number's token instead). A longer token is tried before one it begins
-   * with (a `...` before a `.`, a comparison operator before a `:`, `==`
+   * result; the prefix operators, `!`, `~`, `+`, and `-`, which with `/` (and
+   * FVAL's `*`) are also the arithmetic operators (a sign directly before a
+   * number being part of the number's token instead, unless it follows an
+   * operand; see {@link #_impl_next}). A longer token is tried before one it
+   * begins with (a `...` before a `.`, a comparison operator before a `:`, `==`
    * and `=>` before `=`, `!=` before `!`, `<=>` before `<=` before `<`, `>=`
    * before `>`), so that it is one token. Otherwise the order of the operators
    * among themselves does not matter. Flan's own tokens which begin with an
@@ -181,7 +267,7 @@ export class StatementTokenizer extends ValueTokenizer {
       return [...longer, text];
     }).concat(
       ['??', '==', '!=', '=>', '=', '<=>', '<=', '>=', '<', '>', '!', '~',
-        '+', '-']));
+        '+', '-', '/']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to
@@ -200,6 +286,33 @@ export class StatementTokenizer extends ValueTokenizer {
 
   /** @type {RegExp} Matcher for a word character. */
   static #WORD_CHAR_REGEX = /^[0-9A-Za-z_]$/;
+
+  /**
+   * Indicates whether a token ends an operand: a number, a string, a symbol,
+   * a word, or a closing `)`, `]`, or `}`.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff so.
+   */
+  static #endsOperand(token) {
+    switch (token.kind) {
+      case 'number':
+      case 'string':
+      case 'symbol':
+      case 'word': {
+        return true;
+      }
+
+      case 'punctuation': {
+        return token.isPunctuation(')') || token.isPunctuation(']')
+          || token.isPunctuation('}');
+      }
+
+      default: {
+        return false;
+      }
+    }
+  }
 
   /**
    * Indicates whether the stream is at a sign not directly before a number:

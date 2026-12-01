@@ -2,8 +2,9 @@
 # The prefix operators `+` and `-`: `+a` is `(a)."op +"()`, the value
 # itself of an `int` or a `float`, and `-a` is `(a)."op -"()`, its negation.
 # A sign directly before a number (a digit, a `.` and a digit, or the word
-# `infinity` or `nan`) is part of the number's token, as in FVAL1; any other
-# is an operator.
+# `infinity` or `nan`) is part of the number's token, as in FVAL1, unless it
+# follows an operand, where it is the binary operator; any other is an
+# operator.
 #
 
 values.fval:

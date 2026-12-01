@@ -241,24 +241,12 @@ describe('the prefix operators', () => {
     ${'- 1 ?? 1'}   | ${'1:5: Cannot mix `-` with `??` without parentheses.'}
     ${'n ?? -n ?? 1'} | ${'1:9: Cannot mix `-` with `??` without parentheses.'}
     ${'-= 1'}       | ${'1:2: Unexpected token `=`; expected an expression.'}
-    ${'n - 1'}      | ${'1:3: Unexpected token `-` after the expression.'}
-    ${'n + 1'}      | ${'1:3: Unexpected token `+` after the expression.'}
-    ${'n -1'}       | ${'1:3: Unexpected token `-1` after the expression.'}
-    ${'n +1'}       | ${'1:3: Unexpected token `+1` after the expression.'}
-    ${'n-1'}        | ${'1:2: Unexpected token `-1` after the expression.'}
-    ${'1 -1'}       | ${'1:3: Unexpected token `-1` after the expression.'}
-    ${'1 -'}        | ${'1:3: Unexpected token `-` after the expression.'}
-    ${'1+1'}        | ${'1:2: Unexpected token `+1` after the expression.'}
-    ${'1-1'}        | ${'1:2: Unexpected token `-1` after the expression.'}
-    ${'1+ 1'}       | ${'1:2: Unexpected token `+` after the expression.'}
-    ${'1.5-n'}      | ${'1:4: Unexpected token `-` after the expression.'}
-    ${'0x1e+5'}     | ${'1:5: Unexpected token `+5` after the expression.'}
+    ${'1 -'}        | ${'1:4: Expected an expression.'}
     ${'1e+'}        | ${'1:1: Invalid number: `1e+`.'}
     ${'-1.type'}    | ${'1:1: Invalid number: `-1.type`.'}
     ${'-nan'}       | ${'1:1: Invalid number: `-nan`.'}
     ${'+nan'}       | ${'1:1: Invalid number: `+nan`.'}
-    ${'[1 -1]'}     | ${'1:4: Unexpected token `-1`; expected `,` or `]`.'}
-    ${'[1 +]'}      | ${'1:4: Unexpected token `+`; expected `,` or `]`.'}
+    ${'[1 +]'}      | ${'1:5: Unexpected token `]`; expected an expression.'}
     ${'{ z: 0, -a: 1 }'}  | ${'1:9: Unexpected token `-`; expected a record key.'}
     ${'{ -1: 1 }'}  | ${'1:3: Invalid record key: `-1`.'}
   `('reports $message for $source', ({ source, message }) => {
@@ -299,7 +287,7 @@ describe('the prefix operators', () => {
     ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of type `int`.'}
     ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
     ${'(-iota().name) ?? 1'}   | ${'`-iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
-    ${'n."op -"(1)'}           | ${'`n."op -"(1)`: Method `."op -"()` takes 0 arguments; got 1.'}
+    ${'n."op -"(1, 2)'}        | ${'`n."op -"(1, 2)`: Method `."op -"()` takes 0 or 1 arguments; got 2.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(message);
   });

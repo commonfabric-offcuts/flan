@@ -720,6 +720,22 @@ unbound variable:
   An [`if`](./README.md#if)'s test which produces a value other than a
   `boolean` reports `If test`, at the test: `if (1) { => 2 }` reports
   `` If test must be a value of type `boolean`; got `int`. ``
+* ``Cannot <verb> values of different types: `<type>`, `<type>`.`` -- An
+  [arithmetic operator](./README.md#arithmetic-operators) (`+`, `-`, `*`,
+  or `/`, which call the intrinsics object's methods of those names with
+  `infix ` before them, and so the first operand's method `op +`, `op -`,
+  `op *`, or `op /`) of two values of different types, the first operand's
+  type named first: `<verb>` is `add`, `subtract`, `multiply`, or `divide`.
+  So `1 + 1.5` reports ``Cannot add values of different types: `int`,
+  `float`.`` A first operand whose type has no such method reports the
+  error of a method call of a method its type does not have: `"a" + 1`
+  reports ``Cannot call `."op +"()` on a value of type `string`.``
+* `Division by zero.` -- The arithmetic operator `/`, or the method `op /`,
+  with a divisor of zero: `1 / 0`.
+* ``` `int` too large: more than <max> bits. ``` -- An arithmetic operator,
+  or its method, whose result's magnitude has more bits than an `int` can
+  here (see [limits](../limits.md)), as a literal too large is a syntax
+  error with the same text.
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
   (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics

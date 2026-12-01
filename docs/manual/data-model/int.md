@@ -105,12 +105,29 @@ $ fvi --no-read '(1).type; (-42).type'
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@int`, an `int` has:
 
-* `+<value>` -- The method `op +`, which the
-  [prefix operator](../flan/README.md#prefix-operators) `+` calls: the
-  value itself.
-* `-<value>` -- The method `op -`, which the
-  [prefix operator](../flan/README.md#prefix-operators) `-` calls: the
-  negation of the value. `-0` is `0`.
+* `+<value>`, `<value> + <other>` -- The method `op +`. With no argument,
+  which the [prefix operator](../flan/README.md#prefix-operators) `+`
+  calls, the value itself; with one, an `int`, which the
+  [arithmetic operator](../flan/README.md#arithmetic-operators) `+` calls,
+  the sum of the two.
+* `-<value>`, `<value> - <other>` -- The method `op -`. With no argument,
+  which the [prefix operator](../flan/README.md#prefix-operators) `-`
+  calls, the negation of the value (`-0` is `0`); with one, an `int`, which
+  the [arithmetic operator](../flan/README.md#arithmetic-operators) `-`
+  calls, the difference of the two.
+* `<value> * <other>` -- The method `op *`, of one argument, an `int`,
+  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  `*` calls: the product of the two.
+* `<value> / <other>` -- The method `op /`, of one argument, an `int`,
+  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  `/` calls: the quotient of the two, truncated toward zero, so that
+  `7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of
+  `0` is a runtime error.
+
+The argument of `op +`, `op -`, `op *`, and `op /` must be an `int`: one of
+another type is a runtime error (``Cannot multiply values of different
+types: `int`, `float`.``), as is a result too large for an `int` (see
+[limits](../limits.md)).
 * `~<value>` -- The method `op ~`, which the
   [prefix operator](../flan/README.md#prefix-operators) `~` calls: the
   bitwise "not", or ones' complement, of the value. An `int` has no fixed

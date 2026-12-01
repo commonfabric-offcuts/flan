@@ -1,5 +1,5 @@
-import { FabricInt } from '@this/data-model';
-import { FabrivalSyntaxError } from '@this/error';
+import { BaseFabricValue, FabricFloat, FabricInt, FabricString } from '@this/data-model';
+import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 
 describe('FabricInt', () => {
   const tooLarge = () => new FabrivalSyntaxError('Too large.', {
@@ -40,8 +40,11 @@ describe('FabricInt', () => {
       expect(int['_model_op +']()).toBe(int);
     });
 
-    test('takes no arguments', () => {
-      expect(FabricInt.prototype['_model_op +'].length).toBe(0);
+    test('takes one optional argument', () => {
+      const method = FabricInt.prototype['_model_op +'];
+
+      expect(method.length).toBe(0);
+      expect(BaseFabricValue.optionalArgumentsOf(method)).toBe(1);
     });
   });
 
@@ -60,8 +63,73 @@ describe('FabricInt', () => {
       expect(result.value).toBe(expected);
     });
 
-    test('takes no arguments', () => {
-      expect(FabricInt.prototype['_model_op -'].length).toBe(0);
+    test('takes one optional argument', () => {
+      const method = FabricInt.prototype['_model_op -'];
+
+      expect(method.length).toBe(0);
+      expect(BaseFabricValue.optionalArgumentsOf(method)).toBe(1);
+    });
+  });
+
+  describe('the arithmetic model methods, with an argument', () => {
+    const big = 1n << 64n;
+
+    test.each`
+    method    | a      | b       | expected
+    ${'op +'} | ${2n}  | ${3n}   | ${5n}
+    ${'op +'} | ${-2n} | ${big}  | ${big - 2n}
+    ${'op -'} | ${2n}  | ${3n}   | ${-1n}
+    ${'op -'} | ${big} | ${-big} | ${2n * big}
+    ${'op *'} | ${6n}  | ${-7n}  | ${-42n}
+    ${'op *'} | ${big} | ${big}  | ${big * big}
+    ${'op *'} | ${0n}  | ${big}  | ${0n}
+    ${'op /'} | ${7n}  | ${2n}   | ${3n}
+    ${'op /'} | ${-7n} | ${2n}   | ${-3n}
+    ${'op /'} | ${7n}  | ${-2n}  | ${-3n}
+    ${'op /'} | ${-7n} | ${-2n}  | ${3n}
+    ${'op /'} | ${0n}  | ${5n}   | ${0n}
+    `('`$method` of $a and $b is $expected', ({ method, a, b, expected }) => {
+      const result = new FabricInt(a)[`_model_${method}`](new FabricInt(b));
+
+      expect(result).toBeInstanceOf(FabricInt);
+      expect(result.value).toBe(expected);
+    });
+
+    test('`op /` by zero is a runtime error', () => {
+      expect(() => new FabricInt(1n)['_model_op /'](new FabricInt(0n)))
+        .toThrow(new FabrivalRuntimeError('Division by zero.'));
+    });
+
+    test.each`
+    method    | verb
+    ${'op +'} | ${'add'}
+    ${'op -'} | ${'subtract'}
+    ${'op *'} | ${'multiply'}
+    ${'op /'} | ${'divide'}
+    `('`$method` of a value of another type is a runtime error', ({ method, verb }) => {
+      const int = new FabricInt(1n);
+
+      expect(() => int[`_model_${method}`](new FabricFloat(1.5))).toThrow(
+        `Cannot ${verb} values of different types: \`int\`, \`float\`.`);
+      expect(() => int[`_model_${method}`](new FabricString('1'))).toThrow(
+        `Cannot ${verb} values of different types: \`int\`, \`string\`.`);
+    });
+
+    test('a result past `MAX_BITS` is a runtime error', () => {
+      FabricInt._testing_withMaxBits(8, () => {
+        const message = '`int` too large: more than 8 bits.';
+        const max     = new FabricInt(255n);
+
+        expect(max['_model_op +'](new FabricInt(0n)).value).toBe(255n);
+        expect(() => max['_model_op +'](new FabricInt(1n))).toThrow(message);
+        expect(() => new FabricInt(-255n)['_model_op -'](new FabricInt(1n)))
+          .toThrow(message);
+        expect(new FabricInt(15n)['_model_op *'](new FabricInt(17n)).value)
+          .toBe(255n);
+        expect(() => new FabricInt(16n)['_model_op *'](new FabricInt(16n)))
+          .toThrow(message);
+        expect(() => max['_model_op *'](max)).toThrow(FabrivalRuntimeError);
+      });
     });
   });
 

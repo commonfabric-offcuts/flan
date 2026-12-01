@@ -114,13 +114,19 @@ chapter specifies them. The additions:
   ten more say whether two values are equal and how they are ordered, as the
   [comparison operators](#comparison-operators) section describes:
   `it.length :>: 3`. In FVAL1, none is a token.
+* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, and `a / b` are the
+  sum, difference, product, and quotient of two `int`s, as the
+  [arithmetic operators](#arithmetic-operators) section describes:
+  `it.length - 1`. In FVAL1, `+` and `-` are only a number's sign, `/` is
+  no token, and `*` is only part of a run of holes.
 * **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
   bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
   itself of an `int` or a `float`, each a method call on the expression
   after it, as the [prefix operators](#prefix-operators) section describes:
   `!(it.length :>: 3)`, `-it[0]`. A sign directly before a number is part
-  of the number, as in FVAL1. In FVAL1, `!` and `~` are not tokens, and a
-  sign which is not directly before a number is an invalid number.
+  of the number, as in FVAL1, unless it follows an operand, where it is the
+  binary operator. In FVAL1, `!` and `~` are not tokens, and a sign which is
+  not directly before a number is an invalid number.
 * **Statement lists.** Several statements, one per line or separated by
   `;`, are evaluated in order: `it.type; it.length`. A statement is an
   expression, which yields its own result, or a declaration. In a list, a
@@ -374,7 +380,11 @@ gives:
 A [comparison operator](#comparison-operators) is defined by a
 transformation too, as a call of a function and not of a method of an
 operand: `a :==: b` is defined as `intrinsics."infix :==:"(a, b)`, and each of
-the other thirteen likewise, with its own name.
+the other thirteen likewise, with its own name. So is an
+[arithmetic operator](#arithmetic-operators): `a + b` is defined as
+`intrinsics."infix +"(a, b)`, and `-`, `*`, and `/` likewise; each of these
+calls the first operand's method `op +` (or `op -`, `op *`, `op /`) with the
+second.
 
 A [prefix operator](#prefix-operators) is defined by a transformation too, as
 a call of a method of its operand, with no arguments: `!a` is defined as
@@ -695,6 +705,72 @@ An error from the function, or from the second operand, names the call by
 the operator and the second operand, which follow the first operand as an
 argument list follows a function.
 
+### Arithmetic operators
+
+There are four **arithmetic operators**, each written between two
+expressions, its operands, and each defined as a call of a method of the
+intrinsics object (see
+[core syntax and transformations](#core-syntax-and-transformations)), which
+calls the first operand's method named `op`, one space, and the operator,
+with the second operand:
+
+* `a + b` is defined as `intrinsics."infix +"(a, b)`, which is
+  `(a)."op +"(b)`. On two `int`s, it is their sum.
+* `a - b` is defined as `intrinsics."infix -"(a, b)`, which is
+  `(a)."op -"(b)`. On two `int`s, it is their difference.
+* `a * b` is defined as `intrinsics."infix *"(a, b)`, which is
+  `(a)."op *"(b)`. On two `int`s, it is their product.
+* `a / b` is defined as `intrinsics."infix /"(a, b)`, which is
+  `(a)."op /"(b)`. On two `int`s, it is their quotient, truncated toward
+  zero, so `7 / 2` is `3` and `-7 / 2` is `-3`. A divisor of zero is a
+  runtime error.
+
+See [`int`](../data-model/int.md#methods) for the methods. Only `int` has
+them for now: the two operands must both be `int`s, an `int` and a value of
+another type are a runtime error (``Cannot add values of different types:
+`int`, `float`.``), and a first operand whose type has no such method is
+the runtime error of a method call of a method its type does not have. A
+result too large for an `int` is a runtime error, as a literal too large is
+a syntax error (see [limits](../limits.md)).
+
+* `*` and `/` bind tighter than `+` and `-`, and operators of one level
+  join from the left: `1 + 2 * 3` is `7`, `10 - 3 - 2` is `5`, and
+  `8 / 2 * 3` is `12`. Parentheses group otherwise: `(1 + 2) * 3` is `9`.
+* The four are one cluster of operators, as the comparison operators are
+  another and `??` a third: an expression with operators of two clusters
+  outside parentheses is a syntax error, so `a + b == c` and `a ?? b + c`
+  are written `(a + b) == c` and `a ?? (b + c)`.
+* A getter call, a method call, a bracket form, or a call applies to the
+  operand it follows, and a prefix operator to the operand after it, both
+  binding tighter than an arithmetic operator: `-a * b[0]` is
+  `(-a) * (b[0])`.
+* Each operator is one token, and the whitespace around it is optional. A
+  `+` or `-` directly after something that ends an operand (a name, a
+  literal, or a closing `)`, `]`, or `}`) is the binary operator, even
+  directly before a number: `x-1`, `x -1`, `1-2`, and `x +1` are each a sum
+  or a difference, never an operand and then a signed number. Anywhere else
+  it is a number's sign or a prefix operator, as before: `1 - -1` is `2`, and
+  `[1, -2]` holds `-2`. Since `//` and `/*` begin comments, a `/` directly
+  followed by `/` or `*` is no operator: `a // b` is `a` and a comment.
+* An arithmetic expression is an expression like any other, wherever an
+  expression is.
+* An operand which [produces no value](#no-value) is a runtime error, the
+  one for an argument of a call, which it is.
+
+```
+$ fvi --no-read --write-format=compact '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2]'
+[3,-2,42,3,-3]
+
+$ fvi --no-read --write-format=compact '[1 + 2 * 3, (1 + 2) * 3, 10 - 3 - 2, 1-1, 1 - -1]'
+[7,9,5,0,2]
+
+$ fvi --no-read '1 / 0'
+program:1:1-5: Division by zero.
+
+$ fvi --no-read '1 + 2 == 3'
+program:1:7: Cannot mix `+` with `==` without parentheses.
+```
+
 ### Prefix operators
 
 There are four **prefix operators**, each written before an expression, its
@@ -743,12 +819,14 @@ have.
   it and its operand: `! a` is `!a`. `!=` is one token, a comparison
   operator, so a `!` directly followed by `=` is never a prefix operator:
   `a !=b` is `a != b`, and `! = b` is a syntax error. A prefix operator
-  stands only before an operand: `a!` and `a ~ b` are syntax errors, and so
-  are `a - b` and `a + b`, there being no binary `-` or `+`, and `a -1`,
-  which is the operand `a` and then the number `-1`.
+  stands only before an operand: `a!` and `a ~ b` are syntax errors. A `+`
+  or `-` after an operand is the binary
+  [arithmetic operator](#arithmetic-operators), so `a - b`, `a -1`, and
+  `a-1` are each a difference.
 * A `+` or `-` directly before a number (before a digit, a `.` and a digit,
-  or the word `infinity` or `nan`) is the number's sign, part of its token
-  as in FVAL1, and any other `+` or `-` is a prefix operator. So `-1`,
+  or the word `infinity` or `nan`), where no operand comes before it, is the
+  number's sign, part of its token as in FVAL1, and any other `+` or `-` not
+  after an operand is a prefix operator. So `-1`,
   `+1.5`, `-.5`, and `-infinity` are literals (`+1` is the `int` `1`), and
   `-nan` is an invalid number, as in FVAL1 (see
   [`int`](../data-model/int.md#fval1-syntax) and
@@ -1458,8 +1536,8 @@ parentheses.
 statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
-expression     ::= operand | operand "??" expression | comparison | ifExpr
-                 | escapeExpr | escapeCall | whileExpr | loopCall
+expression     ::= operand | operand "??" expression | comparison | sum
+                 | ifExpr | escapeExpr | escapeCall | whileExpr | loopCall
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 escapeExpr     ::= "escape" identifier block
 escapeCall     ::= "escape" identifier ("=>" expression)?
@@ -1468,6 +1546,9 @@ loopCall       ::= "break" ("=>" expression)? | "continue"
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
+sum            ::= product (("+" | "-") product)+ | product "*" operand
+                 | product "/" operand
+product        ::= operand | product ("*" | "/") operand
 operand        ::= prefixOp operand | postfixed
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
@@ -1522,9 +1603,12 @@ An `expression` with a `??` is a [`void` wrangler](#the-void-wrangler),
 which is core syntax and has no other form. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand`. Each `comparisonOp` and `prefixOp` is one token, and a `!`
-directly followed by `=` is the `comparisonOp` `!=`. A `+` or `-` directly
-before a digit, a `.` and a digit, or the word `infinity` or `nan` is the
-sign of a number, part of its token, and not a `prefixOp`. A `key` ends at the `]`
+directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
+one [arithmetic operator](#arithmetic-operators), whose operators of one
+level join from the left. A `+` or `-` directly after the end of an `operand`
+is the binary operator; otherwise, directly before a digit, a `.` and a
+digit, or the word `infinity` or `nan`, it is the sign of a number, part of
+its token, and not a `prefixOp`. A `key` ends at the `]`
 after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
 of the `element` and `property` above. As in FVAL1, an instance's tag, a

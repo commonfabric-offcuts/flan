@@ -85,6 +85,39 @@ describe('FabricIntrinsics', () => {
     expect(evaluate(vat, '#A@1([1][0])').tag.string).toBe('A@1');
   });
 
+  describe('the arithmetic methods', () => {
+    test.each`
+    name         | a     | b     | expected
+    ${'infix +'} | ${7n} | ${2n} | ${9n}
+    ${'infix -'} | ${7n} | ${2n} | ${5n}
+    ${'infix *'} | ${7n} | ${2n} | ${14n}
+    ${'infix /'} | ${7n} | ${2n} | ${3n}
+    `('`$name` calls the first value\'s method with the second', ({ name, a, b, expected }) => {
+      const result = methodOf(name)(new FabricInt(a), new FabricInt(b));
+
+      expect(result).toBeInstanceOf(FabricInt);
+      expect(result.value).toBe(expected);
+    });
+
+    test('a value with no such method is a runtime error, named as Flan writes it', () => {
+      expect(() => methodOf('infix *')(FabricBoolean.TRUE, ONE))
+        .toThrow('Cannot call `."op *"()` on a value of type `boolean`.');
+    });
+
+    test('a method which takes no argument is a runtime error', () => {
+      expect(() => evaluate(newVat(), '1.5 + 1'))
+        .toThrow('Method `."op +"()` takes 0 arguments; got 1.');
+    });
+
+    test('the operators are calls of them, by precedence and from the left', () => {
+      const vat = newVat();
+
+      expect(evaluate(vat, '1 + 2 * 3 - 8 / 4 / 2').value).toBe(6n);
+      expect(evaluate(vat, '(1 + 2) * 3').value).toBe(9n);
+      expect(evaluate(vat, '1-1').value).toBe(0n);
+    });
+  });
+
   test('the inter-type equality methods are methods of two arguments', () => {
     const equal = methodOf('infix :==:');
     const not   = methodOf('infix :!=:');

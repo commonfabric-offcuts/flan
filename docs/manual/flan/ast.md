@@ -164,7 +164,8 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
 A [comparison operator](./README.md#comparison-operators), `a == b` for
-instance, is the call of the [intrinsics object](#the-intrinsics-object)'s
+instance, or an [arithmetic operator](./README.md#arithmetic-operators),
+`a + b`, is the call of the [intrinsics object](#the-intrinsics-object)'s
 method for the operator: a `Call` whose `target` is an `Intrinsics` node,
 whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
 `args` are the two operands. An instance literal with an expression in it,
@@ -397,8 +398,8 @@ itself.
 
 ## The intrinsics object
 
-The comparison operators, and the instance, array, and record literals with
-an expression in them, parse to calls of the methods of the
+The comparison and arithmetic operators, and the instance, array, and
+record literals with an expression in them, parse to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an
 `Intrinsics` node. That node stands for the intrinsics object itself: it is
 evaluated to it without any lookup, so what an environment binds, the name
@@ -412,6 +413,8 @@ the forms call are the AST's **intrinsics**:
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
+* `infix +`, `infix -`, `infix *`, `infix /`: the
+  [arithmetic operators](./README.md#arithmetic-operators)' methods.
 * `instance`: the
   [method `instance`](../data-model/instance.md#the-method-instance).
 * `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and

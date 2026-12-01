@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -55,20 +55,82 @@ export class FabricInt extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricInt} The model method `op +`, which the prefix operator
-   * `+` calls: this value itself.
+   * The model method `op +`: with no argument, what the prefix operator `+`
+   * calls, this value itself; with one, what the binary operator `+` calls
+   * (through the intrinsics object), the sum of this value and the other.
+   *
+   * @param {?BaseFabricValue} [other] The other value, or `null` for none.
+   * @returns {FabricInt} The result.
    */
-  ['_model_op +']() {
-    return this;
+  ['_model_op +'](other = null) {
+    if (other === null) {
+      return this;
+    }
+
+    const value = FabricInt.#otherValue(other, 'add');
+    const bits  = Math.max(FabricInt.#bitsOf(this.#value),
+      FabricInt.#bitsOf(value)) + 1;
+
+    return FabricInt.#within(() => this.#value + value, 0, bits);
   }
 
   /**
-   * @returns {FabricInt} The model method `op -`, which the prefix operator
-   * `-` calls: the negation of this value. Its magnitude is this value's, so
-   * it is within `MAX_BITS` as this value is.
+   * The model method `op -`: with no argument, what the prefix operator `-`
+   * calls, the negation of this value (whose magnitude is this value's, so
+   * it is within `MAX_BITS` as this value is); with one, what the binary
+   * operator `-` calls (through the intrinsics object), the difference of
+   * this value and the other.
+   *
+   * @param {?BaseFabricValue} [other] The other value, or `null` for none.
+   * @returns {FabricInt} The result.
    */
-  ['_model_op -']() {
-    return new FabricInt(-this.#value);
+  ['_model_op -'](other = null) {
+    if (other === null) {
+      return new FabricInt(-this.#value);
+    }
+
+    const value = FabricInt.#otherValue(other, 'subtract');
+    const bits  = Math.max(FabricInt.#bitsOf(this.#value),
+      FabricInt.#bitsOf(value)) + 1;
+
+    return FabricInt.#within(() => this.#value - value, 0, bits);
+  }
+
+  /**
+   * The model method `op *`, which the binary operator `*` calls (through
+   * the intrinsics object): the product of this value and the other. A
+   * product's bit length is the sum of its factors' or one less, so one
+   * certain to be past the limit is refused before it is made.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op *'](other) {
+    const value = FabricInt.#otherValue(other, 'multiply');
+    const a     = FabricInt.#bitsOf(this.#value);
+    const b     = FabricInt.#bitsOf(value);
+    const least = ((a === 0) || (b === 0)) ? 0 : (a + b - 1);
+
+    return FabricInt.#within(() => this.#value * value, least, a + b);
+  }
+
+  /**
+   * The model method `op /`, which the binary operator `/` calls (through
+   * the intrinsics object): the quotient of this value and the other,
+   * truncated toward zero (so `-7 / 2` is `-3`). Its magnitude is at most
+   * this value's.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op /'](other) {
+    const value = FabricInt.#otherValue(other, 'divide');
+
+    if (value === 0n) {
+      throw FabrivalRuntimeError.divisionByZero();
+    }
+
+    return new FabricInt(this.#value / value);
   }
 
   /**
@@ -193,6 +255,55 @@ export class FabricInt extends BaseFabricValue {
   }
 
   /**
+   * Gets the bit length of the magnitude of a `bigint`: `0` for zero.
+   *
+   * @param {bigint} value The value.
+   * @returns {number} The bit length.
+   */
+  static #bitsOf(value) {
+    if (value === 0n) {
+      return 0;
+    }
+
+    const hex = ((value < 0n) ? -value : value).toString(16);
+
+    return ((hex.length - 1) * 4)
+      + Number.parseInt(hex[0], 16).toString(2).length;
+  }
+
+  /**
+   * Gets the `bigint` of an arithmetic operation's other operand, which
+   * must be an `int` too.
+   *
+   * @param {BaseFabricValue} other The other operand.
+   * @param {string} verb What the operation does, for the error.
+   * @returns {bigint} Its value.
+   */
+  static #otherValue(other, verb) {
+    if (other instanceof FabricInt) {
+      return other.#value;
+    }
+
+    throw FabrivalRuntimeError.cannotCombineTypes(
+      verb, FabricInt.TYPE_NAME, other.typeName);
+  }
+
+  /**
+   * Computes an arithmetic result which must be within {@link #MAX_BITS}, as
+   * {@link #convertWithin} does, throwing the runtime error for one which is
+   * not.
+   *
+   * @param {() => bigint} compute The computation.
+   * @param {number} leastBits The least bit length the result can have.
+   * @param {number} mostBits The greatest bit length the result can have.
+   * @returns {FabricInt} The result.
+   */
+  static #within(compute, leastBits, mostBits) {
+    return new FabricInt(FabricInt.convertWithin(compute, leastBits,
+      mostBits, () => FabrivalRuntimeError.intTooLarge(FabricInt.MAX_BITS)));
+  }
+
+  /**
    * Indicates whether the magnitude of a `bigint` has at most the given
    * number of bits, without making a copy of a non-negative one.
    *
@@ -213,6 +324,8 @@ export class FabricInt extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_optionalArguments('op +', 1);
+    this._prot_optionalArguments('op -', 1);
     Object.freeze(this);
   }
 }

@@ -147,6 +147,41 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An arithmetic operation on values of two types.
+   *
+   * @param {string} verb What the operation does, as a verb: `add`,
+   *   `subtract`, `multiply`, or `divide`.
+   * @param {string} first The type name of the first value.
+   * @param {string} second The type name of the second value.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotCombineTypes(verb, first, second) {
+    return new FabrivalRuntimeError(
+      `Cannot ${verb} values of different types: \`${first}\`, \`${second}\`.`);
+  }
+
+  /**
+   * A division whose divisor is zero.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static divisionByZero() {
+    return new FabrivalRuntimeError('Division by zero.');
+  }
+
+  /**
+   * An `int` result whose magnitude has more bits than this implementation's
+   * integers can: an implementation limit, as for a literal (see
+   * `FabrivalSyntaxError.intTooLarge()`, whose text this is).
+   *
+   * @param {number} max The most bits an integer's magnitude can have.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static intTooLarge(max) {
+    return new FabrivalRuntimeError(`\`int\` too large: more than ${max} bits.`);
+  }
+
+  /**
    * An intra-type comparison of two objects of different classes.
    *
    * @param {string} first The first object's class name.
