@@ -14,12 +14,13 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
 /**
  * The intrinsics object, per the manual's runtime chapter: an `object` of
  * class `Intrinsics` whose methods are what the forms of Flan which are not
- * method calls of a value parse to calls of. Those are the comparison
- * and arithmetic operators, each a method named `infix ` followed by the
- * operator, of two arguments, the operands (the names differ from the
+ * method calls of a value parse to calls of. Those are the comparison,
+ * arithmetic, and bitwise operators, each a method named `infix ` followed by
+ * the operator, of two arguments, the operands (the names differ from the
  * operators' own so as not to collide with the universal methods `op ==` and
- * `op <=>`, which every value has, this object included; an arithmetic one
- * calls the first operand's method `op ` and the operator with the second);
+ * `op <=>`, which every value has, this object included; an arithmetic or
+ * bitwise one calls the first operand's method `op ` and the operator with
+ * the second);
  * `instance`, which an instance with an expression in it parses to a call
  * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
  * records. A Flan AST's `Intrinsics` node evaluates to it, and the standard
@@ -266,6 +267,66 @@ export class FabricIntrinsics extends FabricObject {
    */
   ['_model_infix **'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op **', b);
+  }
+
+  /**
+   * The method `infix <<`: the first value's method `op <<` called with the
+   * second, which is what the binary operator `<<` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix <<'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op <<', b);
+  }
+
+  /**
+   * The method `infix >>`: the first value's method `op >>` called with the
+   * second, which is what the binary operator `>>` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix >>'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op >>', b);
+  }
+
+  /**
+   * The method `infix &`: the first value's method `op &` called with the
+   * second, which is what the binary operator `&` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix &'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op &', b);
+  }
+
+  /**
+   * The method `infix ^`: the first value's method `op ^` called with the
+   * second, which is what the binary operator `^` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix ^'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op ^', b);
+  }
+
+  /**
+   * The method `infix |`: the first value's method `op |` called with the
+   * second, which is what the binary operator `|` is.
+   *
+   * @param {BaseFabricValue} a The first value.
+   * @param {BaseFabricValue} b The second value.
+   * @returns {BaseFabricValue} The result.
+   */
+  ['_model_infix |'](a, b) {
+    return FabricIntrinsics.#callBinary(a, 'op |', b);
   }
 
   /**

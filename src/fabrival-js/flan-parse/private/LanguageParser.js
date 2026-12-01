@@ -582,8 +582,9 @@ export class LanguageParser extends LanguageValueParser {
    *
    * A chain of `??` is a `void` wrangler ({@link VoidWrangler}); a chain of
    * comparison and boolean operators makes calls and `if`s by their
-   * precedence ({@link #parseLogical}); and a chain of arithmetic operators
-   * makes calls by their precedence ({@link #parseArithmetic}). Comparison
+   * precedence ({@link #parseLogical}); and a chain of arithmetic operators,
+   * or of bitwise ones, makes calls by their precedence
+   * ({@link #parseLeveled}). Comparison
    * operators are the one cluster whose operators may stand in another's
    * chain: a comparison is an operand of `&&` and `||` as it stands.
    *
@@ -611,8 +612,9 @@ export class LanguageParser extends LanguageValueParser {
         return this.#parseLogical(first, inList, closer, commaEnds);
       }
 
-      case 'arithmetic': {
-        return this.#parseArithmetic(first, inList, closer, commaEnds);
+      case 'arithmetic':
+      case 'bitwise': {
+        return this.#parseLeveled(first, inList, closer, commaEnds);
       }
     }
 
@@ -772,11 +774,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of an expression whose first operand ended at an
-   * arithmetic operator: the operators and operands that follow, all of them
-   * arithmetic, joined by precedence (`**` binding tighter than `*` and
-   * `/`, which bind tighter than `+` and `-`) and, within a level, from the
-   * left, but for `**`, which joins from the right (`a ** b ** c` is
-   * `a ** (b ** c)`). A base of `**` whose text begins with a sign or a
+   * arithmetic or bitwise operator: the operators and operands that follow,
+   * all of them of that operator's cluster, joined by precedence and, within
+   * a level, from the left, but for `**`, which joins from the right
+   * (`a ** b ** c` is `a ** (b ** c)`). Arithmetic: `**` binds tighter than
+   * `*` and `/`, which bind tighter than `+` and `-`. Bitwise, as in JS:
+   * `<<` and `>>` bind tighter than `&`, which binds tighter than `^`, which
+   * binds tighter than `|`. A base of `**` whose text begins with a sign or a
    * prefix operator (`-2 ** 2`, `-a ** 2`) is a syntax error, as it would
    * read as the negation of the power but be the power of the negation; it
    * goes in parentheses. Each operator makes a call
@@ -793,8 +797,10 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {ParsedExpression} The calls, and where the text of all of it
    *   starts and ends.
    */
-  #parseArithmetic(first, inList, closer, commaEnds) {
+  #parseLeveled(first, inList, closer, commaEnds) {
     const operators = LanguageParser.#BINARY_OPERATORS;
+    const cluster   =
+      operators.get(/** @type {string} */ (first.operator))?.cluster;
 
     const signedStarts = this._prot_signedStarts;
 
@@ -816,7 +822,7 @@ export class LanguageParser extends LanguageValueParser {
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token = this._prot_next();
 
-      if (operators.get(operand.operator)?.cluster !== 'arithmetic') {
+      if (operators.get(operand.operator)?.cluster !== cluster) {
         throw FabrivalSyntaxError.mixedOperators(
           /** @type {string} */ (first.operator), operand.operator,
           token.location);
@@ -863,8 +869,12 @@ export class LanguageParser extends LanguageValueParser {
     };
 
     // Joins the operands around the operators of one level, from the left,
-    // or for `**` from the right.
-    const join = (level, fromRight) => {
+    // or for an operator that joins from the right (`**`), from the right.
+    const join = (level) => {
+      const fromRight = ops.some((op) =>
+        (operators.get(op)?.level === level)
+          && (operators.get(op)?.fromRight === true));
+
       if (fromRight) {
         for (let i = ops.length - 1; i >= 0; i--) {
           if (operators.get(ops[i])?.level === level) {
@@ -882,9 +892,9 @@ export class LanguageParser extends LanguageValueParser {
       }
     };
 
-    join(3, true);
-    join(2, false);
-    join(1, false);
+    for (let level = 4; level >= 1; level--) {
+      join(level);
+    }
 
     const [{ node, start, end }] = operands;
 
@@ -1542,17 +1552,19 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {ReadonlyMap<string, { cluster: string, methodName: ?string,
-   *   level?: number }>}
-   * The binary operators: for each, the cluster it belongs to, the name of
-   * the intrinsics object's method it calls, or `null` if it is not defined
-   * as a call, and for an arithmetic operator its precedence level (the
-   * higher binding tighter). An expression has operators of one cluster only
-   * (see {@link #parseOperatorChain}), but that comparison operators may be
+   *   level?: number, fromRight?: boolean }>}
+   * The binary operators: for each, the cluster it belongs to, the name of the
+   * intrinsics object's method it calls, or `null` if it is not defined as a
+   * call, and for an arithmetic or bitwise operator its precedence level within
+   * its cluster (the higher binding tighter) and whether it joins from the
+   * right (`**` alone). An expression has operators of one cluster only (see
+   * {@link #parseOperatorChain}), but that comparison operators may be
    * operands' operators in a boolean chain. The clusters are the `void`
    * wrangler, which is `??` alone; the comparison operators; the boolean
-   * operators `&&` and `||`, which make `If`s; and the arithmetic operators;
-   * each comparison and arithmetic operator is defined as a call of the
-   * intrinsics object's method named `infix ` and then the operator.
+   * operators `&&` and `||`, which make `If`s; the arithmetic operators; and
+   * the bitwise operators; each comparison, arithmetic, and bitwise operator is
+   * defined as a call of the intrinsics object's method named `infix ` and then
+   * the operator.
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
@@ -1576,7 +1588,13 @@ export class LanguageParser extends LanguageValueParser {
     ['-',          { cluster: 'arithmetic', methodName: 'infix -', level: 1 }],
     ['*',          { cluster: 'arithmetic', methodName: 'infix *', level: 2 }],
     ['/',          { cluster: 'arithmetic', methodName: 'infix /', level: 2 }],
-    ['**',         { cluster: 'arithmetic', methodName: 'infix **', level: 3 }]
+    ['**',         { cluster: 'arithmetic', methodName: 'infix **', level: 3,
+      fromRight: true }],
+    ['<<',         { cluster: 'bitwise', methodName: 'infix <<', level: 4 }],
+    ['>>',         { cluster: 'bitwise', methodName: 'infix >>', level: 4 }],
+    ['&',          { cluster: 'bitwise', methodName: 'infix &', level: 3 }],
+    ['^',          { cluster: 'bitwise', methodName: 'infix ^', level: 2 }],
+    ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }]
   ]);
 
   /**
@@ -1609,7 +1627,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {string} The power operator, which joins from the right, and whose
-   * base must not begin with a sign (see {@link #parseArithmetic}).
+   * base must not begin with a sign (see {@link #parseLeveled}).
    */
   static #POWER_OPERATOR = '**';
 

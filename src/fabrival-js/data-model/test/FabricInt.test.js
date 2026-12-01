@@ -175,6 +175,70 @@ describe('FabricInt', () => {
     });
   });
 
+  describe('the bitwise model methods', () => {
+    const big = 1n << 64n;
+
+    test.each`
+    method    | a       | b        | expected
+    ${'op &'} | ${12n}  | ${10n}   | ${8n}
+    ${'op &'} | ${-1n}  | ${big}   | ${big}
+    ${'op &'} | ${-8n}  | ${7n}    | ${0n}
+    ${'op |'} | ${12n}  | ${10n}   | ${14n}
+    ${'op |'} | ${-8n}  | ${3n}    | ${-5n}
+    ${'op ^'} | ${12n}  | ${10n}   | ${6n}
+    ${'op ^'} | ${-1n}  | ${5n}    | ${-6n}
+    ${'op <<'} | ${1n}  | ${4n}    | ${16n}
+    ${'op <<'} | ${-3n} | ${2n}    | ${-12n}
+    ${'op <<'} | ${16n} | ${-2n}   | ${4n}
+    ${'op <<'} | ${1n}  | ${-1n}   | ${0n}
+    ${'op <<'} | ${0n}  | ${big}   | ${0n}
+    ${'op <<'} | ${5n}  | ${0n}    | ${5n}
+    ${'op >>'} | ${16n} | ${2n}    | ${4n}
+    ${'op >>'} | ${-5n} | ${1n}    | ${-3n}
+    ${'op >>'} | ${-1n} | ${big}   | ${-1n}
+    ${'op >>'} | ${7n}  | ${big}   | ${0n}
+    ${'op >>'} | ${3n}  | ${-2n}   | ${12n}
+    `('`$method` of $a and $b is $expected', ({ method, a, b, expected }) => {
+      const result = new FabricInt(a)[`_model_${method}`](new FabricInt(b));
+
+      expect(result).toBeInstanceOf(FabricInt);
+      expect(result.value).toBe(expected);
+    });
+
+    test.each`
+    method     | verb
+    ${'op &'}  | ${'bitwise-and'}
+    ${'op |'}  | ${'bitwise-or'}
+    ${'op ^'}  | ${'bitwise-xor'}
+    ${'op <<'} | ${'shift'}
+    ${'op >>'} | ${'shift'}
+    `('`$method` of a value of another type is a runtime error', ({ method, verb }) => {
+      expect(() => new FabricInt(1n)[`_model_${method}`](new FabricFloat(1.5)))
+        .toThrow(
+          `Cannot ${verb} values of different types: \`int\`, \`float\`.`);
+    });
+
+    test('a shift past `MAX_BITS` is refused without computing it', () => {
+      const huge = new FabricInt(1n << 100n);
+
+      expect(() => new FabricInt(1n)['_model_op <<'](huge))
+        .toThrow(FabrivalRuntimeError);
+      expect(() => new FabricInt(1n)['_model_op >>'](new FabricInt(-(1n << 100n))))
+        .toThrow(FabrivalRuntimeError);
+
+      FabricInt._testing_withMaxBits(8, () => {
+        const message = '`int` too large: more than 8 bits.';
+
+        expect(new FabricInt(1n)['_model_op <<'](new FabricInt(7n)).value)
+          .toBe(128n);
+        expect(() => new FabricInt(1n)['_model_op <<'](new FabricInt(8n)))
+          .toThrow(message);
+        expect(() => new FabricInt(255n)['_model_op ^'](new FabricInt(-1n)))
+          .toThrow(message);
+      });
+    });
+  });
+
   describe('the model method `op ~`', () => {
     test.each`
     value                | expected

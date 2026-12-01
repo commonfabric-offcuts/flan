@@ -129,9 +129,21 @@ its `.type` is `@int`, an `int` has:
   `2 ** 10` is `1024`, and `0 ** 0` is `1`. A negative argument is a
   runtime error (``Exponent must not be negative; got `-1`.``), since an
   `int` cannot hold the result.
+* `<value> << <other>`, `<value> >> <other>` -- The methods `op <<` and
+  `op >>`, of one argument, an `int`, which the
+  [bitwise operators](../flan/README.md#bitwise-operators) `<<` and `>>`
+  call: the value shifted left (or right) by the argument's number of bits,
+  read as an unbounded two's complement, as a JS `bigint` is, so that
+  `1 << 4` is `16` and `-5 >> 1` is `-3`. A negative argument shifts the
+  other way: `1 << -1` is `0`.
+* `<value> & <other>`, `<value> ^ <other>`, `<value> | <other>` -- The
+  methods `op &`, `op ^`, and `op |`, of one argument, an `int`, which the
+  bitwise operators of those names call: the bitwise "and", "exclusive
+  or", and "or" of the two, read as unbounded two's complements, so that
+  `12 & 10` is `8`, `-1 ^ 5` is `-6`, and `-8 | 3` is `-5`.
 
-The argument of `op +`, `op -`, `op *`, `op /`, and `op **` must be an
-`int`: one of
+The argument of `op +`, `op -`, `op *`, `op /`, `op **`, `op <<`, `op >>`,
+`op &`, `op ^`, and `op |` must be an `int`: one of
 another type is a runtime error (``Cannot multiply values of different
 types: `int`, `float`.``), as is a result too large for an `int` (see
 [limits](../limits.md)).

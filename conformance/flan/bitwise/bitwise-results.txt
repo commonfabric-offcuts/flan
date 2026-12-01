@@ -1,0 +1,46 @@
+#
+# The bitwise operators `<<`, `>>`, `&`, `^`, and `|` on `int`s: `a & b` is
+# `intrinsics."infix &"(a, b)`, which calls `(a)."op &"(b)`, and so on. An
+# `int` is read as an unbounded two's complement, as a JS `bigint` is; `>>`
+# rounds toward negative infinity, and a negative amount shifts the other
+# way. `<<` and `>>` bind tightest, then `&`, then `^`, then `|`, each level
+# joining from the left. A prefix operator binds tighter than any of them.
+#
+
+$ fvi --no-read --write-format=compact '[12 & 10, 12 | 10, 12 ^ 10, 1 << 4, 16 >> 2]'
+[8,14,6,16,4]
+--
+
+$ fvi --no-read --write-format=compact '[-8 & 7, -8 | 3, -1 ^ 5, -3 << 2, -5 >> 1, -1 >> 100]'
+[0,-5,-6,-12,-3,-1]
+--
+
+$ fvi --no-read --write-format=compact '[1 << -1, 16 << -2, 3 >> -2, 7 >> 1000000000000, 0 << 1000000000000]'
+[0,4,12,0,0]
+--
+
+$ fvi --no-read --write-format=compact '[1 | 2 ^ 3 & 4 << 1, ((1 | 2) ^ 3) & 4, 1 << 2 << 3, 64 >> 2 >> 1]'
+[3,0,32,8]
+--
+
+$ fvi --no-read --write-format=compact '[~5, ~-1, ~5 & 3, -1 & 6, ~0 << 3]'
+[-6,0,2,6,-8]
+--
+
+#
+# Each operator is one token, the longest that matches: `&&` before `&`,
+# `||` before `|`, `<<` before `<=` before `<`, and `>>` before `>=` before
+# `>`; spaces around them are optional.
+#
+
+$ fvi --no-read --write-format=compact '[6&3, 6|3, 6^3, 1<<3, 16>>2, 1<2, 1<=2, 2>=1, 2>1, 1<=>2]'
+[2,7,5,8,4,true,true,true,true,@"<"]
+--
+
+$ fvi --no-read --write-format=compact '[true&&false, true||false, (6&3)==2, (1<<3)>(2>>1)]'
+[false,true,true,true]
+--
+
+$ fvi --no-read --write-format=compact '[(5)."op &"(3), intrinsics."infix |"(4, 1), (2)."op <<"(3)]'
+[1,5,16]
+--

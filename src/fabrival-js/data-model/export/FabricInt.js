@@ -177,12 +177,131 @@ export class FabricInt extends BaseFabricValue {
   }
 
   /**
+   * The model method `op <<`, which the binary operator `<<` calls (through
+   * the intrinsics object): this value shifted left by the other's number of
+   * bits, that is, times two to that power; a negative amount shifts right
+   * instead, as `>>` does. A result certain to be past the limit is refused
+   * before it is made, however large the amount.
+   *
+   * @param {BaseFabricValue} other The number of bits.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op <<'](other) {
+    return this.#shifted(FabricInt.#otherValue(other, 'shift'));
+  }
+
+  /**
+   * The model method `op >>`, which the binary operator `>>` calls (through
+   * the intrinsics object): this value shifted right by the other's number
+   * of bits, as an unbounded two's complement, so the quotient by two to that
+   * power rounded toward negative infinity (`-5 >> 1` is `-3`); a negative
+   * amount shifts left instead, as `<<` does.
+   *
+   * @param {BaseFabricValue} other The number of bits.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op >>'](other) {
+    return this.#shifted(-FabricInt.#otherValue(other, 'shift'));
+  }
+
+  /**
+   * The model method `op &`, which the binary operator `&` calls (through the
+   * intrinsics object): the bitwise "and" of this value and the other, read
+   * as unbounded two's complements.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op &'](other) {
+    const value = FabricInt.#otherValue(other, 'bitwise-and');
+
+    return this.#bitwise(() => this.#value & value, value);
+  }
+
+  /**
+   * The model method `op ^`, which the binary operator `^` calls (through the
+   * intrinsics object): the bitwise "exclusive or" of this value and the
+   * other, read as unbounded two's complements.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op ^'](other) {
+    const value = FabricInt.#otherValue(other, 'bitwise-xor');
+
+    return this.#bitwise(() => this.#value ^ value, value);
+  }
+
+  /**
+   * The model method `op |`, which the binary operator `|` calls (through the
+   * intrinsics object): the bitwise "or" of this value and the other, read
+   * as unbounded two's complements.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricInt} The result.
+   */
+  ['_model_op |'](other) {
+    const value = FabricInt.#otherValue(other, 'bitwise-or');
+
+    return this.#bitwise(() => this.#value | value, value);
+  }
+
+  /**
    * @returns {FabricInt} The model method `op ~`, which the prefix operator
    * `~` calls: the bitwise "not" (ones' complement) of this value, read as
    * an unbounded two's complement, which is `-n - 1` for the value `n`.
    */
   ['_model_op ~']() {
     return new FabricInt(~this.#value);
+  }
+
+  /**
+   * Computes a bitwise "and", "or", or "exclusive or" of this value and
+   * another. The result's magnitude has at most one bit more than the
+   * longer operand's, so only a result near the limit is checked.
+   *
+   * @param {() => bigint} compute The computation.
+   * @param {bigint} other The other operand.
+   * @returns {FabricInt} The result.
+   */
+  #bitwise(compute, other) {
+    const most = Math.max(
+      FabricInt.#bitsOf(this.#value), FabricInt.#bitsOf(other)) + 1;
+
+    return FabricInt.#within(compute, 0, most);
+  }
+
+  /**
+   * Shifts this value left by a number of bits, or right by a negative
+   * number. A left shift's result has exactly the value's bit length plus
+   * the amount, so one past the limit is refused before it is made; a right
+   * shift by at least the value's bit length is `0`, or `-1` for a negative
+   * value, without shifting.
+   *
+   * @param {bigint} amount The number of bits, positive to shift left.
+   * @returns {FabricInt} The result.
+   */
+  #shifted(amount) {
+    const value = this.#value;
+    const bits  = FabricInt.#bitsOf(value);
+
+    if ((value === 0n) || (amount === 0n)) {
+      return this;
+    } else if (amount < 0n) {
+      return (-amount >= BigInt(bits))
+        ? new FabricInt((value < 0n) ? -1n : 0n)
+        : new FabricInt(value >> -amount);
+    }
+
+    const maxBits = FabricInt.MAX_BITS;
+
+    if (amount >= BigInt(maxBits)) {
+      throw FabrivalRuntimeError.intTooLarge(maxBits);
+    }
+
+    const total = bits + Number(amount);
+
+    return FabricInt.#within(() => value << amount, total, total);
   }
 
   //

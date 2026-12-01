@@ -85,7 +85,7 @@ describe('FabricIntrinsics', () => {
     expect(evaluate(vat, '#A@1([1][0])').tag.string).toBe('A@1');
   });
 
-  describe('the arithmetic methods', () => {
+  describe('the arithmetic and bitwise methods', () => {
     test.each`
     name         | a     | b     | expected
     ${'infix +'} | ${7n} | ${2n} | ${9n}
@@ -93,6 +93,11 @@ describe('FabricIntrinsics', () => {
     ${'infix *'} | ${7n} | ${2n} | ${14n}
     ${'infix /'} | ${7n} | ${2n} | ${3n}
     ${'infix **'} | ${7n} | ${2n} | ${49n}
+    ${'infix <<'} | ${7n} | ${2n} | ${28n}
+    ${'infix >>'} | ${7n} | ${2n} | ${1n}
+    ${'infix &'} | ${7n} | ${2n} | ${2n}
+    ${'infix ^'} | ${7n} | ${2n} | ${5n}
+    ${'infix |'} | ${7n} | ${2n} | ${7n}
     `('`$name` calls the first value\'s method with the second', ({ name, a, b, expected }) => {
       const result = methodOf(name)(new FabricInt(a), new FabricInt(b));
 

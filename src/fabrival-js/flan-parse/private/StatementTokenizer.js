@@ -24,8 +24,9 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * that `LanguageValueParser` reads, and {@link #endAtLineBreaks} after
  * anything else).
  * Outside line mode it reads exactly as the ordinary tokenizer does, except
- * that its punctuation includes Flan's `...`, `??`, `=`, the comparison and
- * arithmetic operators, and the prefix operators ({@link #PUNCTUATION_SET}),
+ * that its punctuation includes Flan's `...`, `??`, `=`, the comparison,
+ * arithmetic, and bitwise operators, and the prefix operators
+ * ({@link #PUNCTUATION_SET}),
  * and that a sign (`+` or `-`) is an operator's token, not the start of a
  * number token, where it is not directly before a number, or where it
  * directly follows a token that ends an operand ({@link #_impl_next}); the
@@ -244,24 +245,24 @@ export class StatementTokenizer extends ValueTokenizer {
   ]);
 
   /**
-   * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`,
-   * which begins a spread entry; `??`, the operator of a `void` wrangler;
-   * the boolean operators `&&` and `||`; the comparison operators (`:==:`,
-   * `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`, `:<=>:`, `==`, `!=`, `<`, `<=`,
-   * `>`, `>=`, and `<=>`); `=`, which
-   * follows the name in a `const` declaration; `=>`, which begins a block's
-   * result; the prefix operators, `!`, `~`, `+`, and `-`, which with `/`,
-   * `**`, and FVAL's `*` are also the arithmetic operators (a sign directly
-   * before a number being part of the number's token instead, unless it
-   * follows an operand; see {@link #_impl_next}). A longer token is tried
-   * before one it begins with (a `...` before a `.`, `**` before `*`, a
-   * comparison operator before a `:`, `==` and `=>` before `=`, `!=` before
-   * `!`, `<=>` before `<=` before `<`, `>=` before `>`), so that it is one
-   * token. Otherwise the order of the operators among themselves does not
-   * matter. Flan's own tokens which begin with an FVAL token are tried just
-   * before that token, and so after the tokens that come before that one,
-   * which are the ones most often read (the delimiters and the comma); the
-   * rest are tried after all of FVAL's.
+   * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`, which
+   * begins a spread entry; `??`, the operator of a `void` wrangler; the boolean
+   * operators `&&` and `||`; the comparison operators (`:==:`, `:!=:`, `:<:`,
+   * `:<=:`, `:>:`, `:>=:`, `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
+   * `<=>`); `=`, which follows the name in a `const` declaration; `=>`, which
+   * begins a block's result; the prefix operators, `!`, `~`, `+`, and `-`,
+   * which with `/`, `**`, and FVAL's `*` are also the arithmetic operators (a
+   * sign directly before a number being part of the number's token instead,
+   * unless it follows an operand; see {@link #_impl_next}); and the bitwise
+   * operators `<<`, `>>`, `&`, `^`, and `|`. A longer token is tried before one
+   * it begins with (a `...` before a `.`, `**` before `*`, a comparison
+   * operator before a `:`, `==` and `=>` before `=`, `!=` before `!`, `<=>` and
+   * `<<` before `<=` before `<`, `>>` before `>=` before `>`, `&&` before `&`,
+   * `||` before `|`), so that it is one token. Otherwise the order of the
+   * operators among themselves does not matter. Flan's own tokens which begin
+   * with an FVAL token are tried just before that token, and so after the
+   * tokens that come before that one, which are the ones most often read (the
+   * delimiters and the comma); the rest are tried after all of FVAL's.
    */
   static PUNCTUATION_SET = new PunctuationSet(
     ValueTokenizer.PUNCTUATION.flatMap((text) => {
@@ -269,8 +270,8 @@ export class StatementTokenizer extends ValueTokenizer {
 
       return [...longer, text];
     }).concat(
-      ['??', '&&', '||', '==', '!=', '=>', '=', '<=>', '<=', '>=', '<', '>',
-        '!', '~', '+', '-', '/']));
+      ['??', '&&', '||', '==', '!=', '=>', '=', '<=>', '<<', '<=', '>>', '>=',
+        '<', '>', '&', '|', '^', '!', '~', '+', '-', '/']));
 
   /**
    * @type {RegExp} Run regex for the rest of a line comment: everything up to

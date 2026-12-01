@@ -52,6 +52,11 @@ each argument must be a value. A call with another number of arguments is a
   [arithmetic operators](../flan/README.md#arithmetic-operators)' methods:
   each calls the first argument's method `op +` (or `op -`, `op *`, `op /`,
   `op **`) with the second, so `intrinsics."infix -"(9, 4)` is `5`.
+* `."infix <<"()`, `."infix >>"()`, `."infix &"()`, `."infix ^"()`,
+  `."infix |"()` -- The
+  [bitwise operators](../flan/README.md#bitwise-operators)' methods: each
+  calls the first argument's method `op <<` (or `op >>`, `op &`, `op ^`,
+  `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
 * `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.

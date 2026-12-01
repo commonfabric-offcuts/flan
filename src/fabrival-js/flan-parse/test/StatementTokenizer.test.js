@@ -100,6 +100,22 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads the bitwise operators, each longest first, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('a&&b&c||d|e^f', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation:&&@1', 'word:b@3', 'punctuation:&@4',
+        'word:c@5', 'punctuation:||@6', 'word:d@8', 'punctuation:|@9',
+        'word:e@10', 'punctuation:^@11', 'word:f@12', 'end:@13'
+      ]);
+      expect(tokensOf('a<<b<c<=d<=>e>>f>g>=h', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation:<<@1', 'word:b@3', 'punctuation:<@4',
+        'word:c@5', 'punctuation:<=@6', 'word:d@8', 'punctuation:<=>@9',
+        'word:e@12', 'punctuation:>>@13', 'word:f@15', 'punctuation:>@16',
+        'word:g@17', 'punctuation:>=@18', 'word:h@20', 'end:@21'
+      ]);
+    }
+  });
+
   test('reads `!` and `~` as tokens, and `!=` before `!`, in either mode', () => {
     for (const lineMode of [true, false]) {
       expect(tokensOf('!a ~1 ~-1 !!~', lineMode)).toStrictEqual([

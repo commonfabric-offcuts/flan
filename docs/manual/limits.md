@@ -384,10 +384,11 @@ figures are for the binary; only the 256 levels above are promised.
   the limit stays within the engine's as that changes. A larger integer is a
   syntax error, located at its literal or FVJ1 state:
   `` `int` too large: more than 536870912 bits. ``, and a larger result of an
-  [arithmetic operator](./flan/README.md#arithmetic-operators) is the
-  runtime error of the same text, a product or a power which is certain to
-  be too large before it is computed (so `2 ** 1000000000` is that error at
-  once). A hex or binary literal or
+  [arithmetic](./flan/README.md#arithmetic-operators) or
+  [bitwise](./flan/README.md#bitwise-operators) operator is the runtime error
+  of the same text, a product, a power, or a left shift which is certain to
+  be too large before it is computed (so `2 ** 1000000000` and
+  `1 << 1000000000` are that error at once). A hex or binary literal or
   an FVJ1 state is that error before it is converted where its count of digits
   or bytes shows it to be too large, as a hex literal of more than 2^27
   significant digits does; a binary literal reaches the bound on tokens first,

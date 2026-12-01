@@ -123,6 +123,10 @@ chapter specifies them. The additions:
   `int`s, as the [arithmetic operators](#arithmetic-operators) section
   describes: `it.length - 1`. In FVAL1, `+` and `-` are only a number's
   sign, `/` and `**` are no tokens, and `*` is only part of a run of holes.
+* **Bitwise operators.** `a << b`, `a >> b`, `a & b`, `a ^ b`, and `a | b`
+  are the shifts and the bitwise "and", "exclusive or", and "or" of two
+  `int`s, as the [bitwise operators](#bitwise-operators) section describes:
+  `it & 0xff`. In FVAL1, none is a token.
 * **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
   bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
   itself of an `int` or a `float`, each a method call on the expression
@@ -826,6 +830,53 @@ is `a || (b && c)`. The comparison operators bind tighter than both, and
 may be their operands as they stand (see
 [operator clusters](#operator-clusters)).
 
+### Bitwise operators
+
+There are five **bitwise operators**, each written between two expressions,
+its operands, and each defined, as an arithmetic operator is, as a call of a
+method of the intrinsics object, which calls the first operand's method
+named `op`, one space, and the operator, with the second operand:
+
+* `a << b` is defined as `intrinsics."infix <<"(a, b)`, which is
+  `(a)."op <<"(b)`: `a` shifted left by `b` bits, so `a` times two to the
+  power `b`.
+* `a >> b` is defined as `intrinsics."infix >>"(a, b)`, which is
+  `(a)."op >>"(b)`: `a` shifted right by `b` bits, so the quotient by two to
+  the power `b` rounded toward negative infinity (`-5 >> 1` is `-3`).
+* `a & b` is defined as `intrinsics."infix &"(a, b)`, which is
+  `(a)."op &"(b)`: the bitwise "and".
+* `a ^ b` is defined as `intrinsics."infix ^"(a, b)`, which is
+  `(a)."op ^"(b)`: the bitwise "exclusive or".
+* `a | b` is defined as `intrinsics."infix |"(a, b)`, which is
+  `(a)."op |"(b)`: the bitwise "or".
+
+`int` has the methods (see [`int`](../data-model/int.md#methods)), and they
+work as JS's on `bigint`s do: an `int` is read as an unbounded two's
+complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount
+shifts the other way (`1 << -1` is `0`). There is no `>>>`, which has no
+meaning on unbounded numbers. A second operand of another type is a runtime
+error (``Cannot bitwise-and values of different types: `int`, `float`.``,
+and "shift", "bitwise-or", and "bitwise-xor" likewise), and a left shift
+whose result would be too large is the runtime error for an `int` too large,
+before anything is computed. The prefix operator `~`, the bitwise "not",
+is a [prefix operator](#prefix-operators).
+
+`<<` and `>>` bind tightest, then `&`, then `^`, then `|`, as in JS, and
+operators of one level join from the left: `1 | 2 ^ 3 & 4 << 1` is
+`1 | (2 ^ (3 & (4 << 1)))`. The five are one cluster of operators (see
+[operator clusters](#operator-clusters)), so JS's surprise `a & b == c`
+(which is `a & (b == c)` there) is a syntax error, written `(a & b) == c`.
+Each operator is one token, the longest that matches: `a&&b` is `&&`, and
+`a<<b` is `<<`.
+
+```
+$ fvi --no-read --write-format=compact '[12 & 10, 12 | 10, 12 ^ 10, 1 << 4, -5 >> 1, ~5]'
+[8,14,6,16,-3,-6]
+
+$ fvi --no-read '1 & 2 == 2'
+program:1:7: Cannot mix `&` with `==` without parentheses.
+```
+
 ### Prefix operators
 
 There are four **prefix operators**, each written before an expression, its
@@ -936,7 +987,8 @@ program:1:14: Cannot mix `!` with `??` without parentheses.
 The binary operators come in **clusters**: `??` (the
 [`void` wrangler](#the-void-wrangler)); the
 [comparison](#comparison-operators) and [boolean](#boolean-operators)
-operators; and the [arithmetic](#arithmetic-operators) operators. Outside
+operators; the [arithmetic](#arithmetic-operators) operators; and the
+[bitwise](#bitwise-operators) operators. Outside
 parentheses, the binary operators of an expression are of one cluster; an
 expression with operators of two is a syntax error, which parentheses
 resolve. The one combination allowed is a comparison as an operand of `&&`
@@ -946,6 +998,7 @@ cluster, from the tightest-binding:
 | Cluster | Operators, tightest first | Joining |
 |:--------|:--------------------------|:--------|
 | arithmetic | `**`; then `*`, `/`; then `+`, `-` | `**` from the right; the others from the left |
+| bitwise | `<<`, `>>`; then `&`; then `^`; then `|` | from the left |
 | comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
@@ -1615,7 +1668,7 @@ statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
 expression     ::= operand | operand "??" expression | comparison | logical
-                 | sum
+                 | sum | bitwise
                  | ifExpr | escapeExpr | escapeCall | whileExpr | loopCall
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 escapeExpr     ::= "escape" identifier block
@@ -1631,6 +1684,11 @@ sum            ::= product (("+" | "-") product)+ | product ("*" | "/") power
                  | postfixed "**" power
 product        ::= power | product ("*" | "/") power
 power          ::= operand | postfixed "**" power
+bitwise        ::= bitOr
+bitOr          ::= bitXor ("|" bitXor)*
+bitXor         ::= bitAnd ("^" bitAnd)*
+bitAnd         ::= shift ("&" shift)*
+shift          ::= operand (("<<" | ">>") operand)*
 operand        ::= prefixOp operand | postfixed
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
@@ -1697,7 +1755,12 @@ directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
 one [arithmetic operator](#arithmetic-operators), whose operators of one
 level join from the left, but for `**`, which joins from the right; the
 `postfixed` before a `**` is not a number written with a sign, and `**` is
-one token. A `+` or `-` directly after the end of an `operand`
+one token. A `bitwise` has at least one
+[bitwise operator](#bitwise-operators) (so it is not a lone `operand`),
+each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
+one token, the longest that matches (`&&` and `||` before `&` and `|`,
+`<<` before `<=` and `<`, `>>` before `>=` and `>`). A `+` or `-` directly
+after the end of an `operand`
 is the binary operator; otherwise, directly before a digit, a `.` and a
 digit, or the word `infinity` or `nan`, it is the sign of a number, part of
 its token, and not a `prefixOp`. A `key` ends at the `]`

@@ -733,7 +733,10 @@ unbound variable:
   with `infix ` before them, and so the first operand's method `op +`,
   `op -`, `op *`, `op /`, or `op **`) of two values of different types, the
   first operand's type named first: `<verb>` is `add`, `subtract`,
-  `multiply`, `divide`, or `exponentiate`.
+  `multiply`, `divide`, or `exponentiate`. A
+  [bitwise operator](./README.md#bitwise-operators) (`<<`, `>>`, `&`, `^`,
+  or `|`) reports the same way, `<verb>` being `shift` (for `<<` and `>>`),
+  `bitwise-and`, `bitwise-xor`, or `bitwise-or`.
   So `1 + 1.5` reports ``Cannot add values of different types: `int`,
   `float`.`` A first operand whose type has no such method reports the
   error of a method call of a method its type does not have: `"a" + 1`

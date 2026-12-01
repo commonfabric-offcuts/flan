@@ -607,8 +607,6 @@ describe('the intra-type ordering operators', () => {
     ${'1 ?? 2 < 3'}        | ${'1:8: Cannot mix `??` with `<` without parentheses.'}
     ${'1 <=> 2 ?? 3'}      | ${'1:9: Cannot mix `<=>` with `??` without parentheses.'}
     ${'1 <> 2'}            | ${'1:4: Unexpected token `>`; expected an expression.'}
-    ${'1 << 2'}            | ${'1:4: Unexpected token `<`; expected an expression.'}
-    ${'1 >> 2'}            | ${'1:4: Unexpected token `>`; expected an expression.'}
     ${'1 < = 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
     ${'1 <== 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
     ${'1 <=>: 2'}          | ${'1:6: Unexpected token `:`; expected an expression.'}
