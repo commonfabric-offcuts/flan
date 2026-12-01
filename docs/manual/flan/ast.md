@@ -90,21 +90,43 @@ it inherits, and whoever has the source finds the text there.
 
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
-the types named. An **expression** is a `Literal`, a `VarRef`, a `Call`, an
-`Apply`, a `VoidWrangler`, an `Intrinsics`, a `Block`, an `If`, an
-`Escape`, or a `Loop`: a node which evaluates to a value (or, for some, to
-no value).
+the types named. An **expression** is an `Apply`, a `Block`, a `Call`, an
+`Escape`, an `If`, an `Intrinsics`, a `Literal`, a `Loop`, a `VarRef`, or a
+`VoidWrangler`: a node which evaluates to a value (or, for some, to no
+value).
 
-### StatementSequence
+### Apply
 
-`core.flan.ast.StatementSequence@1`: a
-[statement list](./README.md#statement-lists), such as `fvi`'s program, whose
-statements are evaluated in order in one scope and each of whose expressions'
-values is used by what evaluates it, one by one. It is not an expression, and
-has no result.
+`core.flan.ast.Apply@1`: a call of a method of a value, with its arguments
+given as one array.
 
-* `statements`: an `array` of expressions and `VarDef` nodes, in order, at
-  least one; no two `VarDef`s of one name.
+* `target`: an expression, whose value's method is called.
+* `name`: a `symbol`, the method's name.
+* `args`: an expression, whose value is the arguments: an `array` with no
+  holes, whose elements are the arguments, in order.
+
+A method call or a call with an
+[argument spread](./README.md#expressions) among its arguments is an
+`Apply`, with the `name` its form is defined as calling (as for a
+[`Call`](#call)). Its `args` is the spread's operand if the arguments are
+just one spread, and otherwise the node an
+[array literal](#arrays) of the same items is, with the argument list's span,
+from its `(` through its `)`:
+
+| Form                | `name`      | `args`                                   |
+|:--------------------|:------------|:-----------------------------------------|
+| `f(...xs)`          | `@"op ()"`  | `xs`                                     |
+| `t.m(...xs)`        | `@m`        | `xs`                                     |
+| `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
+| `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
+
+The target is evaluated, then `args`, then the method is looked up and its
+argument count checked against the array's length, as for a `Call`. An
+`args` whose value is not an `array`, or has a hole, is a runtime error,
+located at `args`, as is an error about one of the arguments which the
+method reports. For a function, `Apply` with `name` `@"op ()"` is what the
+function's method [`apply`](../runtime/function.md) does: `f(...xs)` and
+`f.apply(xs)` call `f` alike.
 
 ### Block
 
@@ -117,57 +139,6 @@ is one, without its braces.
   possibly none; no two `VarDef`s of one name.
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
-
-### If
-
-`core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
-which must produce a `boolean`, and then the branch the test chooses, and
-produces what that branch produces; with no `else`, a `false` test produces
-no value. Only the chosen branch is evaluated.
-
-* `test`: an expression.
-* `then`: an expression, the branch for a `true` test.
-* `else`: an expression, the branch for a `false` test. Not present if the
-  `if` has none.
-
-The syntax gives a `Block` as each branch, or an `If` as the `else` (for
-`else if`), but either may be any expression.
-
-### Escape
-
-`core.flan.ast.Escape@1`: an [`escape`](./README.md#escape), which makes a
-new escaper (an [identity-bearing object](../runtime/escaper.md), so it takes
-the next `iota` sequence number), binds `name` to it in `expr`'s scope only,
-and evaluates `expr`. If the escaper's method `escape` is called while `expr`
-is being evaluated, the `Escape` produces at once what that call gives it, a
-value or no value; otherwise it produces what `expr` produces. A runtime
-error in `expr` is not caught.
-
-* `name`: a `symbol`, the name the escaper is bound to, any name.
-* `expr`: an expression.
-
-The syntax binds the escaper under the name `escape <name>`, and gives a
-`Block` as `expr`; the node itself binds whatever name it holds.
-
-### Loop
-
-`core.flan.ast.Loop@1`: a loop, which evaluates `expr` again and again,
-forever, and does nothing with what each evaluation produces. Only an
-escape ends it (or a runtime error, which it does not catch), so it is
-always inside an `Escape`; on its own it never produces anything.
-
-* `expr`: an expression.
-
-There is no syntax for a `Loop` alone: a [`while`](./README.md#while) is
-made of one, as [below](#from-text-to-nodes).
-
-### VarDef
-
-`core.flan.ast.VarDef@1`: a
-[`const` declaration](./README.md#const-declarations).
-
-* `name`: a `symbol`, the name declared, which may be any string.
-* `expression`: an expression, whose value the name is bound to.
 
 ### Call
 
@@ -205,38 +176,36 @@ chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
 
-### Apply
+### Escape
 
-`core.flan.ast.Apply@1`: a call of a method of a value, with its arguments
-given as one array.
+`core.flan.ast.Escape@1`: an [`escape`](./README.md#escape), which makes a
+new escaper (an [identity-bearing object](../runtime/escaper.md), so it takes
+the next `iota` sequence number), binds `name` to it in `expr`'s scope only,
+and evaluates `expr`. If the escaper's method `escape` is called while `expr`
+is being evaluated, the `Escape` produces at once what that call gives it, a
+value or no value; otherwise it produces what `expr` produces. A runtime
+error in `expr` is not caught.
 
-* `target`: an expression, whose value's method is called.
-* `name`: a `symbol`, the method's name.
-* `args`: an expression, whose value is the arguments: an `array` with no
-  holes, whose elements are the arguments, in order.
+* `name`: a `symbol`, the name the escaper is bound to, any name.
+* `expr`: an expression.
 
-A method call or a call with an
-[argument spread](./README.md#expressions) among its arguments is an
-`Apply`, with the `name` its form is defined as calling (as for a
-[`Call`](#call)). Its `args` is the spread's operand if the arguments are
-just one spread, and otherwise the node an
-[array literal](#arrays) of the same items is, with the argument list's span,
-from its `(` through its `)`:
+The syntax binds the escaper under the name `escape <name>`, and gives a
+`Block` as `expr`; the node itself binds whatever name it holds.
 
-| Form                | `name`      | `args`                                   |
-|:--------------------|:------------|:-----------------------------------------|
-| `f(...xs)`          | `@"op ()"`  | `xs`                                     |
-| `t.m(...xs)`        | `@m`        | `xs`                                     |
-| `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
-| `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
+### If
 
-The target is evaluated, then `args`, then the method is looked up and its
-argument count checked against the array's length, as for a `Call`. An
-`args` whose value is not an `array`, or has a hole, is a runtime error,
-located at `args`, as is an error about one of the arguments which the
-method reports. For a function, `Apply` with `name` `@"op ()"` is what the
-function's method [`apply`](../runtime/function.md) does: `f(...xs)` and
-`f.apply(xs)` call `f` alike.
+`core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
+which must produce a `boolean`, and then the branch the test chooses, and
+produces what that branch produces; with no `else`, a `false` test produces
+no value. Only the chosen branch is evaluated.
+
+* `test`: an expression.
+* `then`: an expression, the branch for a `true` test.
+* `else`: an expression, the branch for a `false` test. Not present if the
+  `if` has none.
+
+The syntax gives a `Block` as each branch, or an `If` as the `else` (for
+`else if`), but either may be any expression.
 
 ### Intrinsics
 
@@ -245,13 +214,6 @@ the [intrinsics object](../runtime/intrinsics.md), the target of the calls
 the comparison operators and computed instance and array literals parse to.
 See
 [below](#the-intrinsics-object).
-
-### VarRef
-
-`core.flan.ast.VarRef@1`: a variable reference, written as a name or as
-`#ident("<name>")`.
-
-* `name`: a `symbol`, the name referred to, which may be any string.
 
 ### Literal
 
@@ -265,6 +227,44 @@ Every value that stands in an AST as itself is in a `Literal`. So anywhere
 else, a `symbol` or an `array` in a field is never a value of the program, but
 plain data: one of the field values described for the node's type, such as a
 `Call`'s `name` or its `args`.
+
+### Loop
+
+`core.flan.ast.Loop@1`: a loop, which evaluates `expr` again and again,
+forever, and does nothing with what each evaluation produces. Only an
+escape ends it (or a runtime error, which it does not catch), so it is
+always inside an `Escape`; on its own it never produces anything.
+
+* `expr`: an expression.
+
+There is no syntax for a `Loop` alone: a [`while`](./README.md#while) is
+made of one, as [below](#from-text-to-nodes).
+
+### StatementSequence
+
+`core.flan.ast.StatementSequence@1`: a
+[statement list](./README.md#statement-lists), such as `fvi`'s program, whose
+statements are evaluated in order in one scope and each of whose expressions'
+values is used by what evaluates it, one by one. It is not an expression, and
+has no result.
+
+* `statements`: an `array` of expressions and `VarDef` nodes, in order, at
+  least one; no two `VarDef`s of one name.
+
+### VarDef
+
+`core.flan.ast.VarDef@1`: a
+[`const` declaration](./README.md#const-declarations).
+
+* `name`: a `symbol`, the name declared, which may be any string.
+* `expression`: an expression, whose value the name is bound to.
+
+### VarRef
+
+`core.flan.ast.VarRef@1`: a variable reference, written as a name or as
+`#ident("<name>")`.
+
+* `name`: a `symbol`, the name referred to, which may be any string.
 
 ### VoidWrangler
 
