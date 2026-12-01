@@ -1072,7 +1072,8 @@ The first form makes a new escaper, an object of class `Escaper` (see
 [escapers](../runtime/escaper.md)), binds it for the block, and evaluates the
 block. While the block is being evaluated, `escape <name>` ends it at once,
 and the `escape` produces no value; `escape <name> => <expression>` ends it
-with the expression's value, or no value if it produces none. If neither is
+with the expression's value, which must be a value: an expression which
+produces none there is an error, as for any argument. If neither is
 evaluated, the `escape` produces what its block produces. An escape ends
 whatever is being evaluated inside the block, however deeply: the rest of an
 array, a call's other arguments, an `if`, an inner `escape` (an escape to an
@@ -1121,11 +1122,11 @@ Before each time round, it evaluates the condition, which must produce a
 and then the condition again; if it is `false`, the `while` ends, and
 produces no value. Inside the block (and the condition), `break` ends the
 `while` at once, with no value, and `break => <expression>` ends it with the
-expression's value (or no value if it produces none); `continue` ends the
-current time round at once, and the condition is evaluated again. A `break`
-or `continue` refers to the innermost `while` around it; one with no `while`
-around it is a syntax error, and so is a `=>` after `continue`. A `while`
-and these words are [keyword forms](#keyword-forms).
+expression's value (which must be a value, as with `escape`); `continue`
+ends the current time round at once, and the condition is evaluated again.
+A `break` or `continue` refers to the innermost `while` around it; one with
+no `while` around it is a syntax error, and so is a `=>` after `continue`.
+A `while` and these words are [keyword forms](#keyword-forms).
 
 A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
 forever, and two [`escape`](#escape)s, whose escapers `break` and `continue`
