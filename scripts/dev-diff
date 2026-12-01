@@ -69,7 +69,8 @@
 # `--show` (default 3; `all`) of each class in full. `--out` writes every
 # unexplained difference to a directory of its own under the given one,
 # which must be empty or absent. `--jobs` sets how many runs of an
-# executable are under way at once (default: the number of CPUs).
+# executable are under way at once (default: a quarter of the CPUs, so that
+# both builds together use about half of them).
 #
 # Exit status: 0 when no difference is unexplained, 1 when one is, 2 for a
 # usage error.

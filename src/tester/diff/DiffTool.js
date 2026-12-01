@@ -100,7 +100,7 @@ export class DiffTool {
       via:         options.via,
       baselineMap: await DiffTool.#rulesIn(options.mapBaseline),
       treeMap:     await DiffTool.#rulesIn(options.mapTree),
-      jobs:        options.jobs ?? availableParallelism(),
+      jobs:        options.jobs ?? DiffTool.#defaultJobs(),
       onProgress:  (text) => console.error(text)
     });
     const start  = Date.now();
@@ -406,6 +406,17 @@ export class DiffTool {
 
     await library.Fabrival.init();
     return library;
+  }
+
+  /**
+   * Gets the default number of runs of each executable to have under way at
+   * once: a quarter of the CPUs, so that the two builds together use about
+   * half of them and leave room for other work.
+   *
+   * @returns {number} The number, at least 1.
+   */
+  static #defaultJobs() {
+    return Math.max(1, Math.floor(availableParallelism() / 4));
   }
 
   /**

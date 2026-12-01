@@ -1431,9 +1431,11 @@ the series as identical; identical outcomes that fail at a file `fvi` names
 in its error count the items up to it as identical, and the series goes on
 after it; any other outcome runs each remaining item of the series alone, on
 stdin. `--jobs` sets how many runs of an executable are under way at once
-(default: the number of CPUs). Comparing the conformance corpus and every
-generator (about 1,900 items, 25,000 runs) takes about 16 seconds between two
-JS trees, and about 4 minutes between a JS tree and the standalone binary.
+(default: a quarter of the CPUs, at least 1, so that the two builds together
+use about half of them and leave room for other work). Comparing the
+conformance corpus and every generator takes well under a minute between two
+JS trees, and several minutes between a JS tree and the standalone binary;
+more `--jobs` makes it faster on an otherwise idle machine.
 
 The tool is `src/tester/diff/run-diff.js`; `src/tester/README.md` lists its
 classes.
