@@ -159,19 +159,43 @@ $ fvi --no-read '(1.5).type; (-0.).type'
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@float`, a `float` has:
 
-* `+<value>` -- The method `op +`, which the
-  [prefix operator](../flan/README.md#prefix-operators) `+` calls: the
-  value itself.
-* `-<value>` -- The method `op -`, which the
-  [prefix operator](../flan/README.md#prefix-operators) `-` calls: the
-  negation of the value, as IEEE 754 defines it, which changes the sign and
-  nothing else. So `0.` and `-0.` are each the other's negation, as are
-  `infinity` and `-infinity`, and the negation of `nan` is `nan`.
+* `+<value>`, `<value> + <other>` -- The method `op +`. With no argument,
+  which the [prefix operator](../flan/README.md#prefix-operators) `+`
+  calls: the value itself. With one, which the
+  [arithmetic operator](../flan/README.md#arithmetic-operators) `+` calls:
+  the sum.
+* `-<value>`, `<value> - <other>` -- The method `op -`. With no argument,
+  which the [prefix operator](../flan/README.md#prefix-operators) `-`
+  calls: the negation of the value, as IEEE 754 defines it, which changes
+  the sign and nothing else. So `0.` and `-0.` are each the other's
+  negation, as are `infinity` and `-infinity`, and the negation of `nan` is
+  `nan`. With one argument: the difference.
+* `<value> * <other>`, `<value> / <other>`, `<value> ** <other>` -- The
+  methods `op *`, `op /`, and `op **`, which the arithmetic operators call:
+  the product, the quotient, and the power.
+* `.floor()`, `.ceil()`, `.round()`, `.trunc()` -- The whole number at or
+  below the value, at or above it, nearest to it, and toward zero from it,
+  each a `float`, as JS's `Math.floor()` and so on give them. `.round()`
+  takes a value halfway between two whole numbers to the greater (so
+  `2.5` gives `3.` and `-2.5` gives `-2.`). `nan` and the infinities are
+  themselves, and a zero result keeps the value's sign (`(-0.4).round()` is
+  `-0.`).
+
+The other operand of `op +` and the rest must be a `float`. The arithmetic
+is IEEE 754's, as JS's is: nothing is an error, so dividing by zero gives
+an infinity or `nan` (`1. / 0.` is `infinity`, `0. / 0.` is `nan`), a result
+too large gives an infinity, and `-0.` is kept (`-0. * 1.` is `-0.`). `**` is
+JS's, which is IEEE 754's `pow` but for `1. ** nan` and `1.` or `-1.` to an
+infinite power, all `nan` in JS (IEEE 754 gives `1.`).
 
 ```
 $ fvi --no-read --write-format=compact 'const z = 0.; [-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan]; (1.5)."op -"()'
 [-0.,0.,-1.5,-1.5,-infinity,infinity,nan]
 -1.5
+$ fvi --no-read --write-format=compact '[1.5 + 2.25, 7. / 2., 1. / 0., 0. / 0., 2. ** -1.]'
+[3.75,3.5,infinity,nan,0.5]
+$ fvi --no-read --write-format=compact '[(2.5).round(), (-2.5).round(), (2.7).floor(), (-2.7).trunc()]'
+[3.,-2.,2.,-2.]
 ```
 
 ## References

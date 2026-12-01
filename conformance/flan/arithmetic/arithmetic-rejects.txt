@@ -95,7 +95,35 @@ exit 1
 $ fvi --no-read '1.5 * 2'
 --
 stderr:
-program:1:1-7: Cannot call `."op *"()` on a value of type `float`.
+program:1:1-7: Cannot multiply values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '1.5 - 2'
+--
+stderr:
+program:1:1-7: Cannot subtract values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '1.5 / 2'
+--
+stderr:
+program:1:1-7: Cannot divide values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '1.5 ** 2'
+--
+stderr:
+program:1:1-8: Cannot exponentiate values of different types: `float`, `int`.
+--
+exit 1
+
+$ fvi --no-read '1.5 + "2"'
+--
+stderr:
+program:1:1-9: Cannot add values of different types: `float`, `string`.
 --
 exit 1
 

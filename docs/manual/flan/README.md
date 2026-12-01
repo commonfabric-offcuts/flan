@@ -715,27 +715,31 @@ calls the first operand's method named `op`, one space, and the operator,
 with the second operand:
 
 * `a + b` is defined as `intrinsics."infix +"(a, b)`, which is
-  `(a)."op +"(b)`. On two `int`s, it is their sum.
+  `(a)."op +"(b)`: the sum.
 * `a - b` is defined as `intrinsics."infix -"(a, b)`, which is
-  `(a)."op -"(b)`. On two `int`s, it is their difference.
+  `(a)."op -"(b)`: the difference.
 * `a * b` is defined as `intrinsics."infix *"(a, b)`, which is
-  `(a)."op *"(b)`. On two `int`s, it is their product.
+  `(a)."op *"(b)`: the product.
 * `a / b` is defined as `intrinsics."infix /"(a, b)`, which is
-  `(a)."op /"(b)`. On two `int`s, it is their quotient, truncated toward
-  zero, so `7 / 2` is `3` and `-7 / 2` is `-3`. A divisor of zero is a
+  `(a)."op /"(b)`: the quotient. On two `int`s it is truncated toward
+  zero, so `7 / 2` is `3` and `-7 / 2` is `-3`, and a divisor of zero is a
   runtime error.
 * `a ** b` is defined as `intrinsics."infix **"(a, b)`, which is
-  `(a)."op **"(b)`. On two `int`s, it is `a` raised to the power `b`, and
-  `0 ** 0` is `1`. A negative exponent is a runtime error, since an `int`
-  cannot hold the result.
+  `(a)."op **"(b)`: `a` raised to the power `b`. On two `int`s, `0 ** 0` is
+  `1`, and a negative exponent is a runtime error, since an `int` cannot
+  hold the result.
 
-See [`int`](../data-model/int.md#methods) for the methods. Only `int` has
-them for now: the two operands must both be `int`s, an `int` and a value of
-another type are a runtime error (``Cannot add values of different types:
-`int`, `float`.``), and a first operand whose type has no such method is
-the runtime error of a method call of a method its type does not have. A
-result too large for an `int` is a runtime error, as a literal too large is
-a syntax error (see [limits](../limits.md)).
+`int` and `float` have the methods (see [`int`](../data-model/int.md#methods)
+and [`float`](../data-model/float.md#methods)). The two operands must be of
+one type: an `int` and a `float`, or either with a value of another type,
+are a runtime error (``Cannot add values of different types: `int`,
+`float`.``), and a first operand whose type has no such method is the
+runtime error of a method call of a method its type does not have. On
+`int`s, a result too large is a runtime error, as a literal too large is a
+syntax error (see [limits](../limits.md)). On `float`s, the operators follow
+IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an
+infinity or `nan`, a result too large gives an infinity, `-0.` is kept, and
+`**` takes any exponent (`2. ** -1.` is `0.5`).
 
 * `**` binds tightest, then `*` and `/`, then `+` and `-`. Operators of one
   level join from the left, but `**` joins from the right: `1 + 2 * 3` is

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -97,21 +97,122 @@ export class FabricFloat extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricFloat} The model method `op +`, which the prefix operator
-   * `+` calls: this value itself.
+   * The model method `op +`: with no argument, what the prefix operator `+`
+   * calls, this value itself; with one, what the binary operator `+` calls
+   * (through the intrinsics object), the sum of this value and the other,
+   * as IEEE 754 (and JS) defines it.
+   *
+   * @param {?BaseFabricValue} [other] The other value, or `null` for none.
+   * @returns {FabricFloat} The result.
    */
-  ['_model_op +']() {
-    return this;
+  ['_model_op +'](other = null) {
+    if (other === null) {
+      return this;
+    }
+
+    return new FabricFloat(this.#value + FabricFloat.#otherValue(other, 'add'));
   }
 
   /**
-   * @returns {FabricFloat} The model method `op -`, which the prefix operator
-   * `-` calls: the negation of this value, as IEEE 754 defines it (flipping
-   * the sign, so that `0.` and `-0.` are each the other's negation, as are
-   * the infinities, and `nan`'s is `nan`).
+   * The model method `op -`: with no argument, what the prefix operator `-`
+   * calls, the negation of this value, as IEEE 754 defines it (flipping the
+   * sign, so that `0.` and `-0.` are each the other's negation, as are the
+   * infinities, and `nan`'s is `nan`); with one, what the binary operator `-`
+   * calls (through the intrinsics object), the difference of this value and
+   * the other.
+   *
+   * @param {?BaseFabricValue} [other] The other value, or `null` for none.
+   * @returns {FabricFloat} The result.
    */
-  ['_model_op -']() {
-    return new FabricFloat(-this.#value);
+  ['_model_op -'](other = null) {
+    if (other === null) {
+      return new FabricFloat(-this.#value);
+    }
+
+    return new FabricFloat(
+      this.#value - FabricFloat.#otherValue(other, 'subtract'));
+  }
+
+  /**
+   * The model method `op *`, which the binary operator `*` calls (through
+   * the intrinsics object): the product of this value and the other, as IEEE
+   * 754 (and JS) defines it.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricFloat} The result.
+   */
+  ['_model_op *'](other) {
+    return new FabricFloat(
+      this.#value * FabricFloat.#otherValue(other, 'multiply'));
+  }
+
+  /**
+   * The model method `op /`, which the binary operator `/` calls (through
+   * the intrinsics object): the quotient of this value and the other, as
+   * IEEE 754 (and JS) defines it, so that dividing by zero gives an infinity
+   * or `nan`, not an error.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {FabricFloat} The result.
+   */
+  ['_model_op /'](other) {
+    return new FabricFloat(
+      this.#value / FabricFloat.#otherValue(other, 'divide'));
+  }
+
+  /**
+   * The model method `op **`, which the binary operator `**` calls (through
+   * the intrinsics object): this value raised to the power of the other, as
+   * JS's `**` defines it. That is IEEE 754's `pow` except where JS's
+   * definition differs: `1. ** nan` is `nan` (IEEE gives `1.`), and `1.` or
+   * `-1.` to an infinite power is `nan` (IEEE gives `1.`).
+   *
+   * @param {BaseFabricValue} other The exponent.
+   * @returns {FabricFloat} The result.
+   */
+  ['_model_op **'](other) {
+    return new FabricFloat(
+      this.#value ** FabricFloat.#otherValue(other, 'exponentiate'));
+  }
+
+  /**
+   * @returns {FabricFloat} The model method `ceil`: the least whole number
+   * not less than this value, as JS's `Math.ceil()` gives it (so `nan` and
+   * the infinities are themselves, and a value between `-1.` and `0.` gives
+   * `-0.`).
+   */
+  ['_model_ceil']() {
+    return FabricFloat.#sameOrNew(this, Math.ceil(this.#value));
+  }
+
+  /**
+   * @returns {FabricFloat} The model method `floor`: the greatest whole number
+   * not more than this value, as JS's `Math.floor()` gives it (so `nan` and
+   * the infinities are themselves).
+   */
+  ['_model_floor']() {
+    return FabricFloat.#sameOrNew(this, Math.floor(this.#value));
+  }
+
+  /**
+   * @returns {FabricFloat} The model method `round`: the nearest whole number,
+   * as JS's `Math.round()` gives it: a value halfway between two whole
+   * numbers goes to the greater (so `2.5` gives `3.` and `-2.5` gives `-2.`),
+   * `nan` and the infinities are themselves, and a value from `-0.5` up to
+   * `0.` gives `-0.`.
+   */
+  ['_model_round']() {
+    return FabricFloat.#sameOrNew(this, Math.round(this.#value));
+  }
+
+  /**
+   * @returns {FabricFloat} The model method `trunc`: the whole part of this
+   * value, its fractional part dropped (toward zero), as JS's `Math.trunc()`
+   * gives it (so `nan` and the infinities are themselves, and a value between
+   * `-1.` and `0.` gives `-0.`).
+   */
+  ['_model_trunc']() {
+    return FabricFloat.#sameOrNew(this, Math.trunc(this.#value));
   }
 
   //
@@ -121,8 +222,41 @@ export class FabricFloat extends BaseFabricValue {
   /** @override */
   static TYPE_NAME = 'float';
 
+  /**
+   * Gets the JS value of the other operand of an arithmetic operator, which
+   * must be a `float`.
+   *
+   * @param {BaseFabricValue} other The other operand.
+   * @param {string} verb The operation, for the error message.
+   * @returns {number} The value.
+   */
+  static #otherValue(other, verb) {
+    if (other instanceof FabricFloat) {
+      return other.#value;
+    }
+
+    throw FabrivalRuntimeError.cannotCombineTypes(
+      verb, FabricFloat.TYPE_NAME, other.typeName);
+  }
+
+  /**
+   * Gives a value as a `float`, which is the given one when the value is the
+   * same (so a rounding method that changes nothing makes no new value).
+   *
+   * @param {FabricFloat} original The value operated on.
+   * @param {number} value The result.
+   * @returns {FabricFloat} The result, as a `float`.
+   */
+  static #sameOrNew(original, value) {
+    return Object.is(original.#value, value)
+      ? original
+      : new FabricFloat(value);
+  }
+
   static {
     this._prot_register();
+    this._prot_optionalArguments('op +', 1);
+    this._prot_optionalArguments('op -', 1);
     Object.freeze(this);
   }
 }
