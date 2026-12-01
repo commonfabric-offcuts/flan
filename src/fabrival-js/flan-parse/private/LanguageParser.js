@@ -1,8 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Escape, FlanAst, If, Intrinsics, Literal, VarDef, VarRef,
-  VoidWrangler
+  Apply, Block, Call, Escape, FlanAst, If, Intrinsics, Literal, Loop, VarDef,
+  VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -14,7 +14,8 @@ import { SpreadItem } from '#p/SpreadItem';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape}
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
+ *   |Loop}
  *   FlanExpression
  * An expression node.
  */
@@ -62,14 +63,21 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {WeakMap<FlanExpression, { word: string, location: object }>}
-   * Each form which ends the expression it begins (an `if`, an `escape`, or
-   * an escape's invocation) parsed where it stands bare (not in
+   * Each form which ends the expression it begins (an `if`, an `escape`, a
+   * `while`, or the invocation of an escape, a `break`, or a `continue`)
+   * parsed where it stands bare (not in
    * parentheses), with its first word and that word's location. Such a form
    * is no operand: nothing may follow it in the expression, and no operator
    * may take it as an operand, but in parentheses (see
    * {@link #parseOperand}).
    */
   #bareForms = new WeakMap();
+
+  /**
+   * @type {number} How many `while`s enclose the text being parsed, so that
+   * a `break` or `continue` with none around it is a syntax error.
+   */
+  #loopDepth = 0;
 
   // @defaultConstructor
 
@@ -810,6 +818,11 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation(')');
 
+    if (inList) {
+      // The block's `{` must be on the line of the `)`.
+      this._prot_endAtLineBreaks();
+    }
+
     const thenBranch =
       this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
     let elseBranch = null;
@@ -839,6 +852,115 @@ export class LanguageParser extends LanguageValueParser {
       this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, { word: If.KEYWORD, location: keyword.location });
+
+    return node;
+  }
+
+  /**
+   * Parses the rest of a `while`, after the word `while`, per the manual's
+   * Flan page: the condition in parentheses, then a block. As for `if`, a
+   * `{` there begins a block, never a record. The `while` is made of other
+   * nodes:
+   *
+   * ```
+   * escape break { Loop { escape continue {
+   *   if (<cond>) <block> else { escape break } } } }
+   * ```
+   *
+   * so that `break` and `continue` in it are invocations of the escapers it
+   * binds (see {@link #parseLoopEscapeRest}). The outer `escape` is marked
+   * as standing bare, which parentheses around it undo (see
+   * {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `while`, just read.
+   * @param {boolean} inList Whether the `while` is in a list.
+   * @returns {Escape} The `while`, as the outer `escape`.
+   */
+  #parseWhileRest(keyword, inList) {
+    const breakName    = Escape.bindingNameOf(Loop.BREAK_KEYWORD);
+    const continueName = Escape.bindingNameOf(Loop.CONTINUE_KEYWORD);
+    let   cond;
+    let   body;
+
+    this.#loopDepth++;
+
+    try {
+      this._prot_expectPunctuation('(');
+      cond = this._impl_parseExpression();
+      this._prot_expectPunctuation(')');
+
+      if (inList) {
+        // The block's `{` must be on the line of the `)`.
+        this._prot_endAtLineBreaks();
+      }
+
+      body = this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
+    } finally {
+      this.#loopDepth--;
+    }
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const span    = this.#spanOf(keyword.position);
+    const exitEsc = Call.of(VarRef.of(breakName), Escape.KEYWORD, []);
+    const test    = If.of(cond, body, exitEsc, span);
+    const loop    = Loop.of(Escape.of(continueName, test, span), span);
+    const node    = Escape.of(breakName, loop, span);
+
+    this.#bareForms.set(node,
+      { word: Loop.WHILE_KEYWORD, location: keyword.location });
+
+    return node;
+  }
+
+  /**
+   * Parses the rest of a `break` or `continue`, after the word, per the
+   * manual's Flan page: an invocation of the escaper the innermost
+   * enclosing `while` binds under `escape break` or `escape continue`. A
+   * `break` may be followed by `=>` and the expression whose value it
+   * gives; a `continue` gives no value. Either is a syntax error with no
+   * `while` around it, and is marked as standing bare (see
+   * {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `break` or `continue`, just read.
+   * @param {boolean} inList Whether the form is in a list, where a line
+   *   break ends it.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {Call} The invocation.
+   */
+  #parseLoopEscapeRest(keyword, inList, closer, commaEnds) {
+    const word = keyword.text;
+
+    if (this.#loopDepth === 0) {
+      throw FabrivalSyntaxError.loopEscapeOutsideLoop(word, keyword.location);
+    }
+
+    const targetSpan = this.#spanOf(keyword.position);
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+    const args = [];
+
+    if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+      if (word === Loop.CONTINUE_KEYWORD) {
+        throw FabrivalSyntaxError.continueWithValue(next.location);
+      }
+
+      this._prot_next();
+      args.push(this.expressionOf(
+        this.parseExpression(inList, closer, commaEnds)));
+    }
+
+    const node = Call.of(VarRef.of(Escape.bindingNameOf(word), targetSpan),
+      Escape.KEYWORD, args, this.#spanOf(keyword.position));
+
+    this.#bareForms.set(node, { word, location: keyword.location });
 
     return node;
   }
@@ -970,6 +1092,11 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseEscapeRest(token, inList, closer, commaEnds);
         } else if (token.text === Escape.ESCAPER_KEYWORD) {
           return this.#parseEscaperRest(token);
+        } else if (token.text === Loop.WHILE_KEYWORD) {
+          return this.#parseWhileRest(token, inList);
+        } else if ((token.text === Loop.BREAK_KEYWORD)
+            || (token.text === Loop.CONTINUE_KEYWORD)) {
+          return this.#parseLoopEscapeRest(token, inList, closer, commaEnds);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces no value: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -1313,6 +1440,8 @@ export class LanguageParser extends LanguageValueParser {
     return (word === VarDef.KEYWORD)
       || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
       || (word === Escape.KEYWORD) || (word === Escape.ESCAPER_KEYWORD)
+      || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
+      || (word === Loop.CONTINUE_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

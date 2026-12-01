@@ -6,6 +6,7 @@ import { IdentifierUtil, StringUtil } from '@this/util';
 import { AstPayload } from '#p/AstPayload';
 import { Escape } from '#x/Escape';
 import { If } from '#x/If';
+import { Loop } from '#x/Loop';
 import { VarDef } from '#x/VarDef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -113,6 +114,8 @@ export class VarRef extends FabricInstance {
       && (name !== VarDef.KEYWORD)
       && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
       && (name !== Escape.KEYWORD) && (name !== Escape.ESCAPER_KEYWORD)
+      && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
+      && (name !== Loop.CONTINUE_KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     if (isBare) {

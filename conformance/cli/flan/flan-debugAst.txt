@@ -361,3 +361,84 @@ $ flan --debug-ast --eval 'escape k { escape k => 1 }'
   }
 }
 --
+
+#
+# A `while`: an `Escape` named `escape break` around a `Loop` around an
+# `Escape` named `escape continue` around an `If`, whose `else` is the call
+# of `escape break`; and a `break`, a `Call` of `escape` on its `VarRef`.
+#
+
+$ flan --debug-ast --eval 'while (a) { break => 1 }'
+#core.flan.ast.Escape@1 {
+  expr: #core.flan.ast.Loop@1 {
+    expr: #core.flan.ast.Escape@1 {
+      expr: #core.flan.ast.If@1 {
+        else: #core.flan.ast.Call@1 {
+          args: [],
+          name: @escape,
+          target: #core.flan.ast.VarRef@1 {
+            name: @"escape break"
+          }
+        },
+        span: {
+          length: 24,
+          start: 0
+        },
+        test: #core.flan.ast.VarRef@1 {
+          name: @a,
+          span: {
+            length: 1,
+            start: 7
+          }
+        },
+        then: #core.flan.ast.Block@1 {
+          span: {
+            length: 14,
+            start: 10
+          },
+          statements: [
+            #core.flan.ast.Call@1 {
+              args: [
+                #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 1,
+                    start: 21
+                  },
+                  value: 1
+                }
+              ],
+              name: @escape,
+              span: {
+                length: 10,
+                start: 12
+              },
+              target: #core.flan.ast.VarRef@1 {
+                name: @"escape break",
+                span: {
+                  length: 5,
+                  start: 12
+                }
+              }
+            }
+          ]
+        }
+      },
+      name: @"escape continue",
+      span: {
+        length: 24,
+        start: 0
+      }
+    },
+    span: {
+      length: 24,
+      start: 0
+    }
+  },
+  name: @"escape break",
+  span: {
+    length: 24,
+    path: "program",
+    start: 0
+  }
+}
+--

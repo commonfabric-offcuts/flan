@@ -17,6 +17,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
+/** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
@@ -35,14 +36,15 @@ export class PreparedExpression {
    * Constructs an instance. Use `FlanRuntime.prepareExpression()` rather than
    * calling this directly.
    *
-   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape}
+   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
+   *   |Loop}
    *   expression The expression, an expression node.
    */
   constructor(expression) {
     if (!FlanAst.isExpression(expression)) {
       throw FabrivalArgumentError.mustBe(
         'expression',
-        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape');
+        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape|Loop');
     }
 
     this.#exec = Translator.translateExpression(expression);

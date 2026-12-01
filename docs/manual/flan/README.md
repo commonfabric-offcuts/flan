@@ -146,6 +146,11 @@ chapter specifies them. The additions:
   block, which `escape <name>` or `escape <name> => <expr>` inside it ends
   at once, as the [`escape`](#escape) section describes. The words `escape`
   and `escaper` are reserved.
+* **`while`.** `while (<condition>) <block>` is an expression which
+  evaluates its block again and again while its condition, a `boolean`, is
+  `true`, which `break` and `continue` in it end early, as the
+  [`while`](#while) section describes. The words `while`, `break`, and
+  `continue` are reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -987,6 +992,31 @@ $ fvi --no-read '1; => 2'
 program:1:4: Cannot use a `=>` statement outside a block.
 ```
 
+### Keyword forms
+
+The expressions which begin with a reserved word, `if` and `else`, `escape`,
+and `while`, and the escapes that `escape <name>`, `break`, and `continue`
+make, follow three rules together:
+
+* **A `{` is a block.** A `{` after the word and what goes with it
+  (`if (<test>)`, `else`, `escape <name>`, `while (<condition>)`) always
+  begins a block, never a record: `if (c) {}` is an empty block, and
+  `if (c) { a: 1 }` is a syntax error inside the block. A block is required
+  there; no such form takes a bare expression in its place.
+* **One line.** Where a line break ends a statement (in a statement list or
+  a block, outside every delimiter), it ends these forms too, so a `{` of
+  theirs, and an `else`, must be on the same line as what comes before them:
+  `} else {`, not `else` at the start of a line. Inside parentheses,
+  brackets, or a call's arguments, line breaks are whitespace, and the parts
+  of such a form may be on separate lines.
+* **Not an operand.** Such a form ends the expression it begins: nothing may
+  follow it in the expression, and no operator may take it as an operand,
+  unless it is in parentheses. `if (c) { => 1 }.type` and
+  `1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is
+  not. It may stand wherever an expression may otherwise: as a statement, a
+  `const` value, a block's result, an argument, an array element, or a
+  record value.
+
 ### `if`
 
 An **`if`** is an expression which chooses between two others by a test:
@@ -1008,25 +1038,10 @@ which yields a value is written with one in each block:
 `if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
 instead of a block, to choose among more than two.
 
-After `if (<test>)`, and after `else`, a `{` always begins a block, never a
-record: `if (c) {}` is an empty block, and `if (c) { a: 1 }` is a syntax
-error inside the block. A block is required in both places; there is no
-form with a bare expression.
-
-**One line.** Where a line break ends a statement (in a statement list or
-a block, outside every delimiter), it ends an `if` too, so the `{` of each
-block and the word `else` must be on the same line as what comes before
-them: `} else {`, not `else` at the start of a line, which is a syntax
-error. Inside parentheses, brackets, or a call's arguments, line breaks are
-whitespace, and the parts of an `if` may be on separate lines.
-
-**Not an operand.** An `if` ends the expression it begins: nothing may
-follow it in the expression, and no operator may take it as an operand,
-unless it is in parentheses. `if (c) { => 1 }.type` and
-`1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is not.
-An `if` may stand wherever an expression may otherwise: as a statement, a
-`const` value, a block's result, an argument, an array element, or a record
-value.
+An `if` is a [keyword form](#keyword-forms): its blocks are blocks, never
+records, its `else` is on the line of the `}` before it (an `else` at the
+start of a line is a syntax error), and it is an operand only in
+parentheses.
 
 ```
 $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
@@ -1073,11 +1088,9 @@ the escaper itself as a value, to pass it along, say, write
 call of its `escape` is a runtime error. An escaper is an identity-bearing
 object, so each `escape` evaluated takes the next `iota` sequence number.
 
-As with `if`, a `{` after the name is a block, never a record, and must be
-on the name's line where a line break ends a statement; without one, the
-form is an escape. Neither an `escape` nor an escape is an operand: an
-operator or access after one, or an operator before one, is a syntax error,
-but in parentheses. `<name>` is an identifier, not a reserved word.
+An `escape` and an escape are [keyword forms](#keyword-forms): a `{` on the
+name's line makes the form an `escape`, and without one it is an escape.
+`<name>` is an identifier, not a reserved word.
 
 ```
 $ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
@@ -1089,6 +1102,65 @@ escape k { => (escaper k).class.name }'
 9
 1
 @Escaper
+```
+
+### `while`
+
+A **`while`** is an expression which evaluates a block again and again, for
+as long as a condition is `true`:
+
+```
+while (<condition>) <block>
+break
+break => <expression>
+continue
+```
+
+Before each time round, it evaluates the condition, which must produce a
+`boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
+and then the condition again; if it is `false`, the `while` ends, and
+produces no value. Inside the block (and the condition), `break` ends the
+`while` at once, with no value, and `break => <expression>` ends it with the
+expression's value (or no value if it produces none); `continue` ends the
+current time round at once, and the condition is evaluated again. A `break`
+or `continue` refers to the innermost `while` around it; one with no `while`
+around it is a syntax error, and so is a `=>` after `continue`. A `while`
+and these words are [keyword forms](#keyword-forms).
+
+A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
+forever, and two [`escape`](#escape)s, whose escapers `break` and `continue`
+call:
+
+```
+while (c) { body }   is defined as
+escape break { loop { escape continue {
+  if (c) { body } else { escape break } } } }
+```
+
+so `break` is `escape break` and `continue` is `escape continue`, where an
+`escape` named `break` or `continue` cannot be written directly, those words
+being reserved. Since each time round evaluates the inner `escape`, each
+makes a new escaper, and takes the next `iota` sequence number. To end an
+outer `while` from an inner one, name an `escape` around it: there is no
+other syntax for it.
+
+```
+$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
+escape done { while (true) { while (true) { escape done => @outer } } }
+[while (true) { break => @value }]'
+@outer
+[@value]
+
+$ printf '3 1 4' | flan --eval 'while (true) {
+  const v = stdin.readValue() ?? (break)
+  if (v == 1) { continue }
+  stdout.printValue(v)
+}'
+3
+4
+
+$ fvi --no-read 'continue'
+program:1:1: Cannot use `continue` outside a loop.
 ```
 
 ### Examples
@@ -1386,10 +1458,12 @@ statementList  ::= statement (";" statement)* ";"?
 statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
 expression     ::= operand | operand "??" expression | comparison | ifExpr
-                 | escapeExpr | escapeCall
+                 | escapeExpr | escapeCall | whileExpr | loopCall
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 escapeExpr     ::= "escape" identifier block
 escapeCall     ::= "escape" identifier ("=>" expression)?
+whileExpr      ::= "while" "(" expression ")" block
+loopCall       ::= "break" ("=>" expression)? | "continue"
 comparison     ::= operand comparisonOp operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
                  | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
@@ -1462,16 +1536,19 @@ delimiter and every comment ends the statement it follows and stands for a
 `;` (see [statement lists](#statement-lists)); every other line break is
 whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](#blocks) section states,
-except in an `ifExpr`, where each `{` begins a `block`; the line breaks
-which end a statement end an `ifExpr` too, so its `{`s and its `else` are on
-the line of what comes before them (see [`if`](#if)). An `ifExpr` is a whole
-`expression`, not an `operand`: in parentheses, it is a `primary`. So are an
-`escapeExpr` and an `escapeCall`, which are told apart by a `{` after the
-`identifier` on its line; the `identifier` after `escape` or `escaper` is not
-a reserved word.
+except in the [keyword forms](#keyword-forms) (an `ifExpr`, an
+`escapeExpr`, a `whileExpr`), where each `{` begins a `block`; the line
+breaks which end a statement end those forms too, so their `{`s and an
+`else` are on the line of what comes before them. Each keyword form (those
+three, an `escapeCall`, and a `loopCall`) is a whole `expression`, not an
+`operand`: in parentheses, it is a `primary`. An `escapeExpr` and an
+`escapeCall` are told apart by a `{` after the `identifier` on its line; the
+`identifier` after `escape` or `escaper` is not a reserved word. A
+`loopCall` is inside a `whileExpr`'s condition or block, and `continue` has
+no `=>`.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
-`escape`, or `escaper`, nor a word the value syntax reserves, in an expression
-and as a `declaration`'s name alike.
+`escape`, `escaper`, `while`, `break`, or `continue`, nor a word the value
+syntax reserves, in an expression and as a `declaration`'s name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References

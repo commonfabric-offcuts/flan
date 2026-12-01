@@ -22,7 +22,9 @@ one expression, an array: every method call or call with an argument spread
 among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
 next), an `If` (a test and one or two branches, of which the test chooses
 one to evaluate), an `Escape` (a name bound to a new escaper for an
-expression, which the escaper's `escape` ends early), or an `Intrinsics` (the intrinsics object itself, which a
+expression, which the escaper's `escape` ends early), a `Loop` (an
+expression evaluated forever, which only an escape ends: a `while` is one,
+between two `Escape`s), or an `Intrinsics` (the intrinsics object itself, which a
 runtime evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses
 leave no node. `FreeVariables.of()` lists

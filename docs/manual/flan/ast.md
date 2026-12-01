@@ -91,8 +91,9 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is a `Literal`, a `VarRef`, a `Call`, an
-`Apply`, a `VoidWrangler`, an `Intrinsics`, a `Block`, an `If`, or an
-`Escape`: a node which evaluates to a value (or, for some, to no value).
+`Apply`, a `VoidWrangler`, an `Intrinsics`, a `Block`, an `If`, an
+`Escape`, or a `Loop`: a node which evaluates to a value (or, for some, to
+no value).
 
 ### StatementSequence
 
@@ -147,6 +148,18 @@ error in `expr` is not caught.
 
 The syntax binds the escaper under the name `escape <name>`, and gives a
 `Block` as `expr`; the node itself binds whatever name it holds.
+
+### Loop
+
+`core.flan.ast.Loop@1`: a loop, which evaluates `expr` again and again,
+forever, and does nothing with what each evaluation produces. Only an
+escape ends it (or a runtime error, which it does not catch), so it is
+always inside an `Escape`; on its own it never produces anything.
+
+* `expr`: an expression.
+
+There is no syntax for a `Loop` alone: a [`while`](./README.md#while) is
+made of one, as [below](#from-text-to-nodes).
 
 ### VarDef
 
@@ -278,6 +291,22 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `Call` of `escape` on the `VarRef` of `escape <name>`, with no argument or
   with the expression as its one argument; `escaper <name>` is that
   `VarRef`.
+* `while (<condition>) <block>` is an `Escape` named `escape break` whose
+  `expr` is a `Loop`, whose `expr` is an `Escape` named `escape continue`,
+  whose `expr` is an `If` with the condition as its `test`, the block as
+  `then`, and as `else` a `Call` of `escape` on the `VarRef` of
+  `escape break` with no argument:
+
+  ```
+  Escape { name: @"escape break", expr: Loop { expr:
+    Escape { name: @"escape continue", expr: If { test: <condition>,
+      then: <block>, else: Call { target: VarRef @"escape break",
+        name: @escape, args: [] } } } } }
+  ```
+
+  `break`, `break => <expression>`, and `continue` are the `Call`s that
+  `escape break`, `escape break => <expression>`, and `escape continue`
+  are.
 * `void` as an expression (anywhere but an array element or a record
   entry's value, where it is the literal's hole or absent entry) is the empty
   `Block`: no statements and no `result`.

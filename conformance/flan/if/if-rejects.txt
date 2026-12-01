@@ -48,13 +48,21 @@ program:1:16-21: Index 5 out of range (length 1).
 exit 1
 
 #
-# `else` must follow its `}` on the same line: a line break ends the `if`.
+# `else` must follow its `}` on the same line, and a block's `{` must be on
+# the line of the `)` before it: a line break ends the `if`.
 #
 
 $ fvi --no-read $'if (true) {\n  => 1\n}\nelse {\n  => 2\n}'
 --
 stderr:
 program:4:1: Cannot use `else` except after the `}` of an `if`, on the same line.
+--
+exit 2
+
+$ fvi --no-read $'if (true)\n{\n  => 1\n}'
+--
+stderr:
+program:1:10: Expected `{`.
 --
 exit 2
 

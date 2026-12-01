@@ -7,6 +7,7 @@ export { FreeVariables } from '#x/FreeVariables';
 export { If } from '#x/If';
 export { Intrinsics } from '#x/Intrinsics';
 export { Literal } from '#x/Literal';
+export { Loop } from '#x/Loop';
 export { StatementSequence } from '#x/StatementSequence';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';

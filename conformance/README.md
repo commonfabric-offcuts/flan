@@ -35,7 +35,7 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/noValue/`), the `void` wrangler (`flan/voidWrangler/`), statement
   lists and their line breaks (`flan/statementLists/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
-  `escape` (`flan/escape/`), the
+  `escape` (`flan/escape/`), `while` (`flan/while/`), the
   `flan` hash algorithm (`flan/hashFlan/`), and
   constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,

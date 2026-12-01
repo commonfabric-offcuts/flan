@@ -103,7 +103,7 @@ export class Escape extends FabricInstance {
 
   /** @type {string} What the expression must be, for argument errors. */
   static #EXPRESSION =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape';
+    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape|Loop';
 
   /**
    * Gets the name the syntax binds an escaper to, for the name written after

@@ -123,11 +123,11 @@ export class Block extends FabricInstance {
 
   /** @type {string} What the result must be, for argument errors. */
   static #RESULT =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape';
+    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape|Loop';
 
   /** @type {string} What the statements must be, for argument errors. */
   static #STATEMENTS = 'Array<Literal|VarRef|Call|Apply|VoidWrangler'
-    + '|Intrinsics|Block|If|Escape|VarDef>';
+    + '|Intrinsics|Block|If|Escape|Loop|VarDef>';
 
   /**
    * Makes an instance.

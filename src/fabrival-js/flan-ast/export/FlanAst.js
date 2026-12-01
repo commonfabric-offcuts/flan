@@ -7,6 +7,7 @@ import { Call } from '#x/Call';
 import { Escape } from '#x/Escape';
 import { If } from '#x/If';
 import { Literal } from '#x/Literal';
+import { Loop } from '#x/Loop';
 import { StatementSequence } from '#x/StatementSequence';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
@@ -132,6 +133,10 @@ export class FlanAst {
           /** @type {*} */ (map(node.then)),
           (node.else === null) ? null : /** @type {*} */ (map(node.else)),
           span);
+      }
+
+      case 'loop': {
+        return Loop.of(/** @type {*} */ (map(node.expr)), span);
       }
 
       case 'varDef': {

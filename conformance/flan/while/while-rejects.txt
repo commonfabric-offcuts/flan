@@ -1,0 +1,160 @@
+#
+# `while`s that are errors: a condition that is not a `boolean`, errors in
+# the block, and the syntax errors.
+#
+
+#
+# The condition must produce a `boolean`. A `while` is made of an `if`, so the
+# error is the `if` test's, located at the condition.
+#
+
+$ fvi --no-read 'while (1) {}'
+--
+stderr:
+program:1:8: If test must be a value of type `boolean`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'while (void) {}'
+--
+stderr:
+program:1:8-11: Cannot use an expression which produces no value as an if test.
+--
+exit 1
+
+#
+# An error in the block is not caught by the `while`.
+#
+
+$ fvi --no-read 'while (true) { [1][5] }'
+--
+stderr:
+program:1:16-21: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# `break` and `continue` need a `while` around them.
+#
+
+$ fvi --no-read 'break'
+--
+stderr:
+program:1:1: Cannot use `break` outside a loop.
+--
+exit 2
+
+$ fvi --no-read 'continue'
+--
+stderr:
+program:1:1: Cannot use `continue` outside a loop.
+--
+exit 2
+
+$ fvi --no-read 'escape k { break => 1 }'
+--
+stderr:
+program:1:12: Cannot use `break` outside a loop.
+--
+exit 2
+
+#
+# `continue` gives no value.
+#
+
+$ fvi --no-read 'while (true) { continue => 1 }'
+--
+stderr:
+program:1:25: Cannot use a `=>` after `continue`, which gives no value.
+--
+exit 2
+
+#
+# A `while`, a `break`, and a `continue` are operands only in parentheses.
+#
+
+$ fvi --no-read 'while (false) {}.type'
+--
+stderr:
+program:1:17: Cannot use a `while` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 == while (false) {}'
+--
+stderr:
+program:1:6: Cannot use a `while` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'while (true) { break.type }'
+--
+stderr:
+program:1:21: Cannot use a `break` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'while (true) { continue == 1 }'
+--
+stderr:
+program:1:25: Cannot use a `continue` as an operand without parentheses.
+--
+exit 2
+
+#
+# The condition is in parentheses, and the body is a block (never a record),
+# whose `{` is on the line of the `)` where a line break ends a statement.
+#
+
+$ fvi --no-read 'while true {}'
+--
+stderr:
+program:1:7: Unexpected token `true`; expected `(`.
+--
+exit 2
+
+$ fvi --no-read 'while (true) 1'
+--
+stderr:
+program:1:14: Unexpected token `1`; expected `{`.
+--
+exit 2
+
+$ fvi --no-read 'while (false) { a: 1 }'
+--
+stderr:
+program:1:17: Cannot use the format prefix `a:` in an expression.
+--
+exit 2
+
+$ fvi --no-read $'while (false)\n{}'
+--
+stderr:
+program:1:14: Expected `{`.
+--
+exit 2
+
+#
+# `while`, `break`, and `continue` are reserved words.
+#
+
+$ fvi --no-read 'const while = 1'
+--
+stderr:
+program:1:7: Cannot declare `while`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'const break = 1'
+--
+stderr:
+program:1:7: Cannot declare `break`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'escape continue {}'
+--
+stderr:
+program:1:8: Unexpected token `continue`; expected an identifier.
+--
+exit 2

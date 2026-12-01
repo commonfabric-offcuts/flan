@@ -7,6 +7,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
+/** @typedef {import('#x/Loop').Loop} Loop */
 /**
  * @typedef {import('#x/StatementSequence').StatementSequence}
  * StatementSequence
@@ -16,8 +17,8 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|Escape|If|Intrinsics|Literal|StatementSequence
- *   |VarDef|VarRef|VoidWrangler} FlanNode
+ * @typedef {Apply|Block|Call|Escape|If|Intrinsics|Literal|Loop
+ *   |StatementSequence|VarDef|VarRef|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -100,6 +101,11 @@ export class FreeVariables {
         if (node.else !== null) {
           this.#add(node.else);
         }
+        break;
+      }
+
+      case 'loop': {
+        this.#add(node.expr);
         break;
       }
 

@@ -1,0 +1,235 @@
+import { FabricInt, FabricString } from '@this/data-model';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+} from '@this/error';
+import {
+  Block, Call, Escape, FlanAst, FreeVariables, If, Literal, Loop, VarRef
+} from '@this/flan-ast';
+import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Makes a print sink which records the strings printed with it.
+ *
+ * @returns {{ printed: Array<string>, sink: object }} The strings printed,
+ *   and the sink.
+ */
+const makeSink = () => {
+  const printed = [];
+
+  return {
+    printed,
+    sink: Object.freeze({
+      printStr:   (text) => { printed.push(text); },
+      printValue: () => null
+    })
+  };
+};
+
+/**
+ * Evaluates an expression in a new vat's standard global environment, giving
+ * the JS value of the result, or `null` for no value.
+ *
+ * @param {string} text The expression.
+ * @param {*} [stdout] The vat's `stdout` sink, if any.
+ * @returns {*} The result.
+ */
+const run = (text, stdout = undefined) => {
+  const vat    = new Vat((stdout === undefined) ? {} : { stdout });
+  const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+    .evaluateElseNull(vat.globalEnvironment);
+
+  return (result === null) ? null : /** @type {*} */ (result).value;
+};
+
+/**
+ * Gets the message of the error thrown by a function, and checks its class.
+ *
+ * @param {function(): *} fn The function.
+ * @param {*} errorClass The class the error must be.
+ * @returns {string} The message.
+ */
+const messageOf = (fn, errorClass) => {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(errorClass);
+    return /** @type {Error} */ (e).message;
+  }
+
+  throw new Error('Did not throw.');
+};
+
+describe('Loop', () => {
+  describe('constructor', () => {
+    test('makes a node with an expression', () => {
+      const expr = Block.of([]);
+      const node = Loop.of(expr);
+
+      expect(node.kind).toBe('loop');
+      expect(node.expr).toBe(expr);
+      expect(node.span).toBeNull();
+    });
+
+    test('is the instance `core.flan.ast.Loop@1` with the field', () => {
+      const node = Loop.of(Literal.of(new FabricInt(1n)));
+
+      expect(node.tag.string).toBe('core.flan.ast.Loop@1');
+      const payload = /** @type {*} */ (node.payload);
+
+      expect([...payload.keys()]).toEqual(['expr']);
+      expect(FlanAst.isExpression(node)).toBe(true);
+    });
+
+    test('rejects an expression that is not an expression node', () => {
+      // @ts-expect-error: Deliberately not an expression.
+      expect(() => Loop.of(123)).toThrow(FabrivalArgumentError);
+    });
+
+    test('survives `withoutSpans()`', () => {
+      const node = Loop.of(Block.of([]), { start: 0, length: 3 });
+      const bare = FlanAst.withoutSpans(node);
+
+      expect(bare).toBeInstanceOf(Loop);
+      expect(bare.span).toBeNull();
+    });
+  });
+
+  describe('free variables', () => {
+    test('are those of its expression', () => {
+      const node = Loop.of(VarRef.of('a'));
+
+      expect([...FreeVariables.of(node)]).toEqual(['a']);
+    });
+
+    test('of a `while` exclude the escapers it binds', () => {
+      const node = FlanParser.parseExpression('while (a) { break => b }');
+
+      expect([...FreeVariables.of(node)].sort()).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('evaluation', () => {
+    test('repeats until an escape ends it', () => {
+      const { printed, sink } = makeSink();
+      const body = Block.of([
+        Call.of(VarRef.of('stdout'), 'printStr',
+          [Literal.of(new FabricString('a'))]),
+        Call.of(VarRef.of('k'), 'escape', [Literal.of(new FabricInt(5n))])
+      ]);
+      const loop = Escape.of('k', Loop.of(body));
+      const vat  = new Vat({ stdout: sink });
+      const got  = FlanRuntime.prepareExpression(loop)
+        .evaluateElseNull(vat.globalEnvironment);
+
+      expect(printed).toEqual(['a']);
+      expect(/** @type {*} */ (got).value).toBe(5n);
+    });
+
+    test('passes an error in its expression on out', () => {
+      const node = Loop.of(FlanParser.parseExpression('[1][5]'));
+
+      expect(() => FlanRuntime.prepareExpression(node)
+        .evaluateElseNull(new Vat().globalEnvironment))
+        .toThrow(FabrivalRuntimeError);
+    });
+  });
+});
+
+describe('while', () => {
+  test('parses to `Escape`, `Loop`, `Escape`, and `If`', () => {
+    const node = /** @type {Escape} */ (
+      FlanParser.parseExpression('while (c) { 1 }'));
+
+    expect(node).toBeInstanceOf(Escape);
+    expect(node.name).toBe('escape break');
+
+    const loop = /** @type {Loop} */ (node.expr);
+    expect(loop).toBeInstanceOf(Loop);
+
+    const inner = /** @type {Escape} */ (loop.expr);
+    expect(inner).toBeInstanceOf(Escape);
+    expect(inner.name).toBe('escape continue');
+
+    const test1 = /** @type {If} */ (inner.expr);
+    expect(test1).toBeInstanceOf(If);
+    expect(/** @type {VarRef} */ (test1.test).name).toBe('c');
+
+    const exit = /** @type {Call} */ (test1.else);
+    expect(exit).toBeInstanceOf(Call);
+    expect(exit.name).toBe('escape');
+    expect(/** @type {VarRef} */ (exit.target).name).toBe('escape break');
+  });
+
+  test('`break` and `continue` are calls of `escape` on the escapers', () => {
+    const node = FlanParser.parseExpression(
+      'while (c) { continue; break => 2 }');
+    const body = /** @type {Block} */ (
+      /** @type {If} */ (/** @type {Escape} */ (
+        /** @type {Loop} */ (/** @type {Escape} */ (node).expr).expr).expr)
+        .then);
+    const [cont, brk] = /** @type {Array<Call>} */ (body.statements);
+
+    expect(/** @type {VarRef} */ (cont.target).name).toBe('escape continue');
+    expect(cont.args).toEqual([]);
+    expect(/** @type {VarRef} */ (brk.target).name).toBe('escape break');
+    expect(brk.args.length).toBe(1);
+  });
+
+  test('produces no value when its condition ends it', () => {
+    expect(run('while (false) { 1 }')).toBeNull();
+  });
+
+  test('produces the value of `break => <expr>`', () => {
+    expect(run('while (true) { break => 3 }')).toBe(3n);
+  });
+
+  test('evaluates the block again after `continue`', () => {
+    const { printed, sink } = makeSink();
+
+    run('escape done { while (true) { stdout.printStr("x"); '
+      + 'escape done; continue } }', sink);
+    expect(printed).toEqual(['x']);
+  });
+
+  test('inner `break` ends only the inner `while`', () => {
+    expect(run('while (true) { while (true) { break => 1 }; break => 2 }'))
+      .toBe(2n);
+  });
+
+  test('a non-`boolean` condition is the `if` test error', () => {
+    expect(messageOf(() => run('while (1) {}'), FabrivalRuntimeError))
+      .toBe('@7+1: If test must be a value of type `boolean`; got `int`.');
+  });
+
+  test('`break` and `continue` outside a loop are syntax errors', () => {
+    expect(messageOf(() => FlanParser.parseExpression('break'),
+      FabrivalSyntaxError)).toBe('1:1: Cannot use `break` outside a loop.');
+    expect(messageOf(() => FlanParser.parseExpression('continue'),
+      FabrivalSyntaxError)).toBe('1:1: Cannot use `continue` outside a loop.');
+  });
+
+  test('`continue => <expr>` is a syntax error', () => {
+    expect(messageOf(
+      () => FlanParser.parseExpression('while (true) { continue => 1 }'),
+      FabrivalSyntaxError))
+      .toBe('1:25: Cannot use a `=>` after `continue`, which gives no value.');
+  });
+
+  test('a `while` is an operand only in parentheses', () => {
+    expect(messageOf(
+      () => FlanParser.parseExpression('while (false) {}.type'),
+      FabrivalSyntaxError))
+      .toBe('1:17: Cannot use a `while` as an operand without parentheses.');
+    expect(run('(while (true) { break => 4 }).type == @int')).toBe(true);
+  });
+
+  test('`while`, `break`, and `continue` are reserved', () => {
+    for (const word of ['while', 'break', 'continue']) {
+      expect(messageOf(
+        () => FlanParser.parseStatementSequence(`const ${word} = 1`),
+        FabrivalSyntaxError))
+        .toBe(`1:7: Cannot declare \`${word}\`: it is a reserved word.`);
+    }
+  });
+});

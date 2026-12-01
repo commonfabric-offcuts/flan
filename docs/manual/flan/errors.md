@@ -389,8 +389,8 @@ Each of these is located at the start of the offending token.
   earlier statement of the same list or block declares. Located at the second
   declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
-  name is `const`, `if`, `else`, `void`, or a keyword value. Located at the
-  word.
+  name is `const`, `if`, `else`, `escape`, `escaper`, `while`, `break`,
+  `continue`, `void`, or a keyword value. Located at the word.
 * ``Cannot use a `=>` statement except as the last of a block.`` -- A
   [block](./README.md#blocks)'s `=>` statement, its result, followed by
   anything but an optional `;` and the block's `}` (or the end of the text,
@@ -413,6 +413,14 @@ Each of these is located at the start of the offending token.
   for an [`escape`](./README.md#escape) and for an escape (`escape <name>`
   and `escape <name> => <expression>`), which likewise end the expression
   they begin.
+* ``Cannot use a `while` as an operand without parentheses.`` -- The same,
+  for a [`while`](./README.md#while), and, with `break` or `continue` in
+  place of `while`, for those.
+* ``Cannot use `<word>` outside a loop.`` -- A `break` or `continue`
+  (`<word>`) with no [`while`](./README.md#while) around it, in its
+  condition or block. Located at the word.
+* ``Cannot use a `=>` after `continue`, which gives no value.`` -- A
+  `continue` followed by `=>`. Located at the `=>`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression

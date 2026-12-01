@@ -384,19 +384,47 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A form which ends the expression it begins (an `if`, an `escape`, or an
-   * escape's invocation), used as the operand of an operator, or followed by
-   * an access, without parentheses around it: such a form stands as an
-   * operand only in parentheses.
+   * A `break` or `continue` with no `while` around it: those words escape
+   * the innermost `while` they are written in.
    *
-   * @param {string} word The word which begins the form: `if` or `escape`.
+   * @param {string} word The word: `break` or `continue`.
+   * @param {object} location Where the word is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static loopEscapeOutsideLoop(word, location) {
+    return new FabrivalSyntaxError(
+      `Cannot use \`${word}\` outside a loop.`, location);
+  }
+
+  /**
+   * A `continue` followed by `=>`: a `continue` gives no value.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static continueWithValue(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use a `=>` after `continue`, which gives no value.', location);
+  }
+
+  /**
+   * A form which ends the expression it begins (an `if`, an `escape`, a
+   * `while`, or the invocation of an escape, a `break`, or a `continue`),
+   * used as the operand of an operator, or followed by an access, without
+   * parentheses around it: such a form stands as an operand only in
+   * parentheses.
+   *
+   * @param {string} word The word which begins the form: `if`, `escape`,
+   *   `while`, `break`, or `continue`.
    * @param {object} location Where the operator or access is, or, for an
    *   operator before the form, where the form is.
    * @returns {FabrivalSyntaxError} The error.
    */
   static formNotOperand(word, location) {
+    const article = /^[aeiou]/.test(word) ? 'an' : 'a';
+
     return new FabrivalSyntaxError(
-      `Cannot use an \`${word}\` as an operand without parentheses.`,
+      `Cannot use ${article} \`${word}\` as an operand without parentheses.`,
       location);
   }
 
