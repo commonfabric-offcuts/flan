@@ -305,6 +305,19 @@ a string's `.type` is `@string`, a string has:
   an operating system command), or else just before the next `ESC`, `CAN`, or
   `SUB`, or else the end of the string. An unterminated title or hyperlink
   sequence thus counts none, payload and all.
+* `.startsWith(string)`, `.endsWith(string)` -- Whether this string begins
+  or ends with the given one, a `boolean`. Every string begins and ends with
+  `""`.
+* `.indexOf(string)`, `.lastIndexOf(string)` -- The index of the first or
+  the last place the given string occurs in this one, as an `int` counting
+  code points, as `[index]` does; or, where it does not occur, no value
+  (unlike JavaScript's `-1`), so that `??` gives a default. The empty string
+  occurs at `0` first and at the length last.
+
+The four compare code points, so a search string never matches part of a
+surrogate pair: half of a pair is not found in a string holding the whole
+pair, though an unpaired surrogate is found where it stands alone. A search
+string that is not a `string` is an error.
 
 ```
 $ fvi 'it[1]' <<<'"aé🎉"'
@@ -318,6 +331,15 @@ $ fvi 'it.displayWidth' <<<'"aé🎉"'
 
 $ fvi 'it.displayWidth' <<<'"ab\e]0;title"'
 2
+
+$ fvi --write-format=compact '[it.indexOf("b"), it.lastIndexOf("b")]' <<<'"🎉bab"'
+[1,3]
+
+$ fvi 'it.indexOf("z") ?? -1' <<<'"abc"'
+-1
+
+$ fvi --write-format=compact '[it.startsWith("ab"), it.endsWith("ab")]' <<<'"abc"'
+[true,false]
 ```
 
 ## References
