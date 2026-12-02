@@ -130,6 +130,13 @@ export class Function extends FabricInstance {
   /** @type {string} The word which begins a function. */
   static KEYWORD = 'fn';
 
+  /**
+   * @type {string} The word which escapes the innermost function around it:
+   * `return`, an invocation of the escaper a function whose body uses it
+   * binds under `escape return`.
+   */
+  static RETURN_KEYWORD = 'return';
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Function');
 

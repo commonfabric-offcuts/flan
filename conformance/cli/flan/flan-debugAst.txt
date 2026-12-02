@@ -750,3 +750,64 @@ $ flan --debug-ast --eval '?x'
   }
 }
 --
+
+#
+# A function whose body uses `return`: its `expr` is a `Block` with the
+# escaper `escape return` and the body as its `result`; `return x` is a `Call`
+# of `escape` on the `VarRef` of `escape return`.
+#
+
+$ flan --debug-ast --eval 'fn (x) { return x }'
+#core.flan.ast.Function@1 {
+  expr: #core.flan.ast.Block@1 {
+    escaper: @"escape return",
+    result: #core.flan.ast.Block@1 {
+      span: {
+        length: 12,
+        start: 7
+      },
+      statements: [
+        #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @x,
+              span: {
+                length: 1,
+                start: 16
+              }
+            }
+          ],
+          name: @escape,
+          span: {
+            length: 8,
+            start: 9
+          },
+          target: #core.flan.ast.VarRef@1 {
+            name: @"escape return",
+            span: {
+              length: 8,
+              start: 9
+            }
+          }
+        }
+      ]
+    },
+    span: {
+      length: 12,
+      start: 7
+    },
+    statements: []
+  },
+  params: [
+    {
+      kind: @required,
+      name: @x
+    }
+  ],
+  span: {
+    length: 19,
+    path: "program",
+    start: 0
+  }
+}
+--

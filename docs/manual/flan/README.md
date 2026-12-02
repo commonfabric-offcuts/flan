@@ -1297,8 +1297,8 @@ program:1:4: Cannot use a `=>` statement outside a block.
 ### Keyword forms
 
 The expressions which begin with a reserved word, `if` and `else`, `block`,
-`while`, and `fn`, and the escapes that `escape <name>`, `break`, and
-`continue` make, follow three rules together:
+`while`, and `fn`, and the escapes that `escape <name>`, `break`,
+`continue`, and `return` make, follow three rules together:
 
 * **A `{` is a block.** A `{` after the word and what goes with it
   (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
@@ -1541,6 +1541,31 @@ greet()'
 [1,false,[]]
 [1,true,[3,4]]
 program:4:1-7: Function takes 1 or 2 arguments; got 0.
+```
+
+A **`return`** ends a call of the innermost function around it at once:
+`return` alone with no value, and `return <expression>` with the
+expression's value. Its value follows it as a `break`'s does (see
+[`while`](#while)), so a `return` followed by a line break takes no value,
+as in JS. A `return` refers to the innermost function written around it,
+never to one which only calls the function it is in; with no function
+around it, it is a syntax error. A function whose body uses `return` makes
+the escaper `return` invokes (taking the next sequence number) on each
+call; one whose body does not makes none.
+
+```
+$ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
+sign(-5); sign(0); sign(7)
+(fn () { while (true) { return @fromLoop } })()
+(fn () { return })() ?? @none'
+@negative
+@zero
+@positive
+@fromLoop
+@none
+
+$ fvi --no-read 'return 1'
+program:1:1: Cannot use `return` outside a function.
 ```
 
 An escape reaches out of a function: a function made inside a `block`
@@ -1864,7 +1889,7 @@ ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 escapeExpr     ::= "block" identifier block
 escapeCall     ::= "escape" identifier expression?
 whileExpr      ::= "while" "(" expression ")" block
-loopCall       ::= "break" expression? | "continue"
+loopCall       ::= "break" expression? | "continue" | "return" expression?
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" expression)
 params         ::= param ("," param)* ("," "..." identifier)?
                  | "..." identifier
@@ -1988,13 +2013,15 @@ a `primary`. An `escapeCall`'s and a `loopCall`'s `expression` follows the
 word (and name) directly; a line break that ends a statement, or a `;`,
 `}`, `)`, `]`, `,`, or `:` there, ends the form with none. The `identifier`
 after `block`, `escape`, or `escaper` is not a reserved word. A `loopCall`
-is inside a `whileExpr`'s condition or block (a `functionExpr` in between
-included), and `continue` has no `expression`. A `functionExpr`'s
+that is a `break` or `continue` is inside a `whileExpr`'s condition or
+block (a `functionExpr` in between included), one that is a `return` is
+inside a `functionExpr`'s body, and `continue` has no `expression`. A `functionExpr`'s
 `identifier`s (its name and parameters) are not reserved words, no two of
 its parameters are the same, and its optional parameters (each a `param`
 with a `?`) come after its required ones.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
-`block`, `escape`, `escaper`, `while`, `break`, `continue`, or `fn`, nor a
+`block`, `escape`, `escaper`, `while`, `break`, `continue`, `fn`, or
+`return`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.

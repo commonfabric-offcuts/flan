@@ -187,3 +187,60 @@ $ fvi --no-read --write-format=compact 'const f = fn (a, b?) => [a, b ?? @none];
 $ fvi --no-read --write-format=compact '(fn (a ?, b?) => [a, ?b])(1)'
 [1,false]
 --
+
+#
+# `return` ends a call of the innermost function around it, with a value or
+# none, from inside an `if`, a `while`, or a block, and from inside nested
+# expressions.
+#
+
+$ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }; [sign(-5), sign(0), sign(7)]; (fn () { while (true) { return @fromLoop } })(); (fn () { return })() ?? @none; (fn () { const x = [1, (return @early), 3]; => x })(); (fn (b) => b ? 1 : (return 2))(false)'
+[@negative,@zero,@positive]
+@fromLoop
+@none
+@early
+2
+--
+
+#
+# A `return` refers to the innermost function written around it: an inner
+# function's `return` ends only the inner call.
+#
+
+$ fvi --no-read --write-format=compact '(fn () { const inner = fn () { return @inner }; const got = inner(); => [got, @outer] })()'
+[@inner,@outer]
+--
+
+#
+# A `return`'s value is a whole expression, and a keyword form needs no
+# parentheses there; a line break ends a `return` with no value, so the next
+# line is a statement of its own.
+#
+
+$ fvi --no-read --write-format=compact '(fn (x) { return x > 1 ? @big : @small })(5); (fn (c) { return if (c) { => 1 } else { => 2 } })(false)'
+@big
+2
+--
+
+noValue.flan:
+(fn () {
+  return
+  stdout.printValue(@unreached)
+})() ?? stdout.printValue(@none)
+--
+
+$ flan noValue.flan
+@none
+--
+
+#
+# A function whose body does not use `return` takes no sequence number per
+# call; one whose body does takes one per call (for its escaper).
+#
+
+$ flan --eval 'const f = fn () => 1; const g = fn () { return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'
+[
+  1,
+  3
+]
+--

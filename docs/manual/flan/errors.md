@@ -426,17 +426,21 @@ Each of these is located at the start of the offending token.
   (``Cannot use an `escape` ...``), for an escape (`escape <name>` and
   `escape <name> <expression>`).
 * ``Cannot use a `while` as an operand without parentheses.`` -- The same,
-  for a [`while`](./README.md#while), and, with `break` or `continue` in
-  place of `while`, for those.
+  for a [`while`](./README.md#while), and, with `break`, `continue`, or
+  `return` in place of `while`, for those.
 * ``Cannot use `<word>` outside a loop.`` -- A `break` or `continue`
   (`<word>`) with no [`while`](./README.md#while) around it, in its
   condition or block. Located at the word.
+* ``Cannot use `return` outside a function.`` -- A `return` with no
+  [function](./README.md#functions) around it, in its body. Located at the
+  word.
 * ``Cannot give a value to `continue`.`` -- A `continue` followed by
   anything but what ends it (see [`while`](./README.md#while)). Located at
   what follows the word.
-* ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A `break`
-  or an escape (`<form>`, `break` or `escape <name>`) followed by `=>`: its
-  value follows it directly. Located at the `=>`.
+* ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
+  `break`, a `return`, or an escape (`<form>`, `break`, `return`, or `escape
+  <name>`) followed by `=>`: its value follows it directly. Located at the
+  `=>`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression

@@ -397,6 +397,18 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A `return` with no function around it: `return` escapes the innermost
+   * function it is written in.
+   *
+   * @param {object} location Where the word is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static returnOutsideFunction(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use `return` outside a function.', location);
+  }
+
+  /**
    * A `continue` followed by a value: a `continue` gives no value.
    *
    * @param {object} location Where the value begins.
@@ -423,7 +435,8 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * A form which ends the expression it begins (an `if`, an `escape`, a
-   * `while`, or the invocation of an escape, a `break`, or a `continue`),
+   * `while`, or the invocation of an escape, a `break`, a `continue`, or a
+   * `return`),
    * used as the operand of an operator, or followed by an access, without
    * parentheses around it: such a form stands as an operand only in
    * parentheses.

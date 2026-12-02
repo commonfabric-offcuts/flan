@@ -118,6 +118,7 @@ export class VarRef extends FabricInstance {
       && (name !== Block.KEYWORD)
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
       && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
+      && (name !== Function.RETURN_KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     if (isBare) {

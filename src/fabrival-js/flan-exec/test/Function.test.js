@@ -3,7 +3,7 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  FlanAst, FreeVariables, Function, Literal, VarRef
+  Block, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -300,6 +300,59 @@ describe('Function', () => {
     ])('rejects the wrong count: `%s`', (text, message) => {
       expect(messageOf(() => evaluate(text), FabrivalRuntimeError))
         .toContain(message);
+    });
+
+    describe('`return`', () => {
+      test.each([
+        ['{ const sign = fn (n) { if (n < 0) { return @neg }; => @pos }; '
+          + '=> sign(-1) }', 'neg'],
+        ['{ const sign = fn (n) { if (n < 0) { return @neg }; => @pos }; '
+          + '=> sign(1) }', 'pos'],
+        ['(fn () { while (true) { return @loop } })()', 'loop'],
+        ['(fn () { const x = [(return @early)]; => @late })()', 'early'],
+        ['(fn () { const inner = fn () { return @in }; inner(); => @out })()',
+          'out'],
+        ['(fn (x) { return x ? @yes : @no })(true)', 'yes']
+      ])('ends the call: `%s`', (text, name) => {
+        expect(evaluate(text).string).toBe(name);
+      });
+
+      test('with no value, gives no value', () => {
+        expect(evaluate('(fn () { return })()')).toBeNull();
+      });
+
+      test('wraps the body only when it uses `return`', () => {
+        const escaperOf = (/** @type {string} */ text) => {
+          const fn = FlanParser.parseExpression(text);
+
+          expect(fn).toBeInstanceOf(Function);
+          return /** @type {Block} */ (
+            /** @type {import('@this/flan-ast').Function} */ (fn).expr
+          ).escaper;
+        };
+
+        expect(escaperOf('fn () { 1 }')).toBeNull();
+        expect(escaperOf('fn () { return 1 }')).toBe('escape return');
+        expect(escaperOf('fn () { fn () { return 1 } }')).toBeNull();
+      });
+
+      test('takes a sequence number per call only when used', () => {
+        expect(run('const f = fn () => 1; const g = fn () { return 1 }; '
+          + 'const a = iota().sequence; f(); f(); const b = iota().sequence; '
+          + 'g(); g(); const c = iota().sequence; '
+          + '=> (b - a) * 10 + (c - b)')).toBe(13n);
+      });
+
+      test.each([
+        ['return 1', 'Cannot use `return` outside a function.'],
+        ['fn () { return => 1 }',
+          'Cannot use a `=>` after `return`: write `return <value>`.'],
+        ['fn () { return.type }',
+          'Cannot use a `return` as an operand without parentheses.']
+      ])('rejects `%s`', (text, message) => {
+        expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),
+          FabrivalSyntaxError)).toContain(message);
+      });
     });
   });
 });

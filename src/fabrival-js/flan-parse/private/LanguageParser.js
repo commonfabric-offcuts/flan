@@ -80,6 +80,15 @@ export class LanguageParser extends LanguageValueParser {
    */
   #loopDepth = 0;
 
+  /**
+   * For each function being parsed, innermost last, whether its body (not
+   * counting the bodies of functions inside it) uses `return`. Empty outside
+   * every function, where a `return` is a syntax error.
+   *
+   * @type {Array<boolean>}
+   */
+  #returnUses = [];
+
   // @defaultConstructor
 
   //
@@ -1217,13 +1226,29 @@ export class LanguageParser extends LanguageValueParser {
     const token = this._prot_next();
     let   expr;
 
-    if (token.isPunctuation('{')) {
-      expr = this._impl_parseBlockRest(token);
-    } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-      expr = this.expressionOf(
-        this.parseExpression(inList, closer, commaEnds));
-    } else {
-      throw this._prot_mismatch(token, '`{` or `=>`');
+    let usesReturn;
+
+    this.#returnUses.push(false);
+
+    try {
+      if (token.isPunctuation('{')) {
+        expr = this._impl_parseBlockRest(token);
+      } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+        expr = this.expressionOf(
+          this.parseExpression(inList, closer, commaEnds));
+      } else {
+        throw this._prot_mismatch(token, '`{` or `=>`');
+      }
+    } finally {
+      usesReturn = this.#returnUses.pop();
+    }
+
+    if (usesReturn) {
+      // The body uses `return`: it is evaluated within a block which binds
+      // the escaper `return` invokes. A body which does not use it has no
+      // such block, and so no escaper made for each call.
+      expr = Block.of([], expr, expr.span,
+        Block.escaperNameOf(FunctionNode.RETURN_KEYWORD));
     }
 
     if (inList) {
@@ -1428,6 +1453,41 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the rest of a `return`, after the word, per the manual's Flan
+   * page: an invocation of the escaper the innermost function around it
+   * binds under `escape return`, with the value which follows it, if any
+   * (as for `break`). It is a syntax error with no function around it, and
+   * is marked as standing bare (see {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `return`, just read.
+   * @param {boolean} inList Whether the form is in a list, where a line
+   *   break ends it.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {Call} The invocation.
+   */
+  #parseReturnRest(keyword, inList, closer, commaEnds) {
+    const word = keyword.text;
+    const uses = this.#returnUses;
+
+    if (uses.length === 0) {
+      throw FabrivalSyntaxError.returnOutsideFunction(keyword.location);
+    }
+
+    uses[uses.length - 1] = true;
+
+    const value = this.#escapeValueAfter(word, inList, closer, commaEnds);
+    const node  = Call.of(
+      VarRef.of(Block.escaperNameOf(word), this.#spanOf(keyword.position)),
+      Block.ESCAPE_KEYWORD, (value === null) ? [] : [value],
+      this.#spanOf(keyword.position));
+
+    this.#bareForms.set(node, { word, location: keyword.location });
+
+    return node;
+  }
+
+  /**
    * Parses the name after a `.`: an identifier, or a string literal
    * (the usual escape hatch for a name that is not an identifier, as with
    * quoted record keys, tags, and symbols), whose text is the name.
@@ -1569,6 +1629,8 @@ export class LanguageParser extends LanguageValueParser {
         } else if ((token.text === Loop.BREAK_KEYWORD)
             || (token.text === Loop.CONTINUE_KEYWORD)) {
           return this.#parseLoopEscapeRest(token, inList, closer, commaEnds);
+        } else if (token.text === FunctionNode.RETURN_KEYWORD) {
+          return this.#parseReturnRest(token, inList, closer, commaEnds);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces no value: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -1990,6 +2052,7 @@ export class LanguageParser extends LanguageValueParser {
       || (word === Block.KEYWORD)
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
       || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
+      || (word === FunctionNode.RETURN_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

@@ -220,3 +220,36 @@ stderr:
 program:1:8: Unexpected token `b`; expected `,` or `)`.
 --
 exit 2
+
+#
+# `return` with no function around it, `return =>`, and a `return` as an
+# operand without parentheses are syntax errors.
+#
+
+$ fvi --no-read 'return 1'
+--
+stderr:
+program:1:1: Cannot use `return` outside a function.
+--
+exit 2
+
+$ fvi --no-read 'fn () { return => 1 }'
+--
+stderr:
+program:1:16: Cannot use a `=>` after `return`: write `return <value>`.
+--
+exit 2
+
+$ fvi --no-read 'fn () { return.type }'
+--
+stderr:
+program:1:15: Cannot use a `return` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const return = 1'
+--
+stderr:
+program:1:7: Cannot declare `return`: it is a reserved word.
+--
+exit 2

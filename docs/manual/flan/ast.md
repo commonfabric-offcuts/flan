@@ -320,8 +320,14 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   that `flan` runs is a `Block` too, whose text has no braces.
 * `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
   there is one, its `params` the parameters in order (`?` marking the
-  `optional` ones, and `...` the `rest` one), and its `expr` the block; with `=> <expression>` in place of
-  the block, its `expr` is the expression.
+  `optional` ones, and `...` the `rest` one), and its `expr` the block; with
+  `=> <expression>` in place of the block, its `expr` is the expression. If
+  the body uses `return` (not counting the bodies of functions inside it),
+  the `expr` is instead a `Block` whose `escaper` is `escape return`, with no
+  statements, and whose `result` is the block or expression; `return` and
+  `return <expression>` are the `Call`s that `escape return` and `escape
+  return <expression>` are. A body which does not use `return` has no such
+  `Block`.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * `block <name> { ... }` is a `Block` whose `escaper` is `escape <name>`.
