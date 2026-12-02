@@ -81,6 +81,15 @@ export class LanguageParser extends LanguageValueParser {
   #loopDepth = 0;
 
   /**
+   * The breaker names (`break <name>`) of the `block`s which enclose the text
+   * being parsed, innermost last, so that a `break <name>` outside a loop
+   * whose name is one of them can say how to break that block.
+   *
+   * @type {Array<string>}
+   */
+  #blockNames = [];
+
+  /**
    * For each function being parsed, innermost last, whether its body (not
    * counting the bodies of functions inside it) uses `return`. Empty outside
    * every function, where a `return` is a syntax error.
@@ -1038,7 +1047,18 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const open = this._prot_expectPunctuation('{');
-    const body = this._impl_parseBlockRest(open);
+
+    this.#blockNames.push(name);
+
+    /** @type {*} */
+    let body;
+
+    try {
+      body = this._impl_parseBlockRest(open);
+    } finally {
+      this.#blockNames.pop();
+    }
+
     const node = Block.of(/** @type {*} */ (body.statements), body.result,
       this.#spanOf(keyword.position), name);
 
@@ -1119,6 +1139,45 @@ export class LanguageParser extends LanguageValueParser {
       // Text that does not tokenize: the general parse reports the error.
       if (e instanceof FabrivalSyntaxError) {
         return false;
+      }
+      throw e;
+    } finally {
+      mark.reset();
+    }
+  }
+
+  /**
+   * Finds, after a `break` outside every loop, whether its value is just the
+   * name of a `block` around it: an identifier which is not a reserved word,
+   * followed by what ends the form outright (the end, or one of {@link
+   * #VALUE_ENDERS}), and whose breaker name is one of {@link #blockNames}.
+   * Consumes nothing.
+   *
+   * @returns {?string} The block's name, or `null` if the value is not so.
+   */
+  #enclosingBlockNamedAhead() {
+    const first = this._prot_peek();
+
+    if ((first.kind !== 'word') || !LanguageParser.#isIdentifier(first)
+        || LanguageParser.#isReservedWord(first.text)
+        || !this.#blockNames.includes(Block.breakerNameOf(first.text))) {
+      return null;
+    }
+
+    const mark = this._prot_mark();
+
+    try {
+      this._prot_next();
+
+      const next = this._prot_next();
+      const ends = (next.kind === 'end')
+        || LanguageParser.#VALUE_ENDERS.some((p) => next.isPunctuation(p));
+
+      return ends ? first.text : null;
+    } catch (e) {
+      // Text that does not tokenize: the plain message will do.
+      if (e instanceof FabrivalSyntaxError) {
+        return null;
       }
       throw e;
     } finally {
@@ -1510,7 +1569,12 @@ export class LanguageParser extends LanguageValueParser {
     if ((word === Loop.BREAK_KEYWORD) && this.#namedBreakAhead(inList)) {
       return this.#parseNamedBreakRest(keyword, inList, closer, commaEnds);
     } else if (this.#loopDepth === 0) {
-      throw FabrivalSyntaxError.loopEscapeOutsideLoop(word, keyword.location);
+      const blockName = (word === Loop.BREAK_KEYWORD)
+        ? this.#enclosingBlockNamedAhead()
+        : null;
+
+      throw FabrivalSyntaxError.loopEscapeOutsideLoop(
+        word, keyword.location, blockName);
     }
 
     const targetSpan = this.#spanOf(keyword.position);

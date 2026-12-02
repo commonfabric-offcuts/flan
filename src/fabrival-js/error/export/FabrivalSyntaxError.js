@@ -386,15 +386,23 @@ export class FabrivalSyntaxError extends FabrivalError {
   /**
    * A `break` (other than a named one) or `continue` with no `while` around
    * it: those words end the innermost `while` they are written in, or its
-   * iteration.
+   * iteration. When the `break`'s value is just the name of a `block` around
+   * it, the message says how to break that block instead.
    *
    * @param {string} word The word: `break` or `continue`.
    * @param {object} location Where the word is.
+   * @param {?string} [blockName] The name of the `block` the `break` names,
+   *   or `null` if none.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static loopEscapeOutsideLoop(word, location) {
+  static loopEscapeOutsideLoop(word, location, blockName = null) {
+    const hint = (blockName === null)
+      ? ''
+      : `; to break the block \`${blockName}\`, write `
+        + `\`break ${blockName} => <value>\` or \`break ${blockName} => void\``;
+
     return new FabrivalSyntaxError(
-      `Cannot use \`${word}\` outside a loop.`, location);
+      `Cannot use \`${word}\` outside a loop${hint}.`, location);
   }
 
   /**

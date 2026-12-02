@@ -120,7 +120,8 @@ describe('a block with a breaker', () => {
       expect(messageOf(
         () => FlanParser.parseExpression('block k { break k }'),
         FabrivalSyntaxError))
-        .toBe('1:11: Cannot use `break` outside a loop.');
+        .toBe('1:11: Cannot use `break` outside a loop; to break the block '
+          + '`k`, write `break k => <value>` or `break k => void`.');
 
       const node = /** @type {*} */ (FlanParser.parseExpression(
         'while (true) { break k }')).result.expr.result.then.statements[0];
@@ -129,6 +130,34 @@ describe('a block with a breaker', () => {
       expect(node.args[0]).toBeInstanceOf(VarRef);
       expect(node.args[0].name).toBe('k');
     });
+
+    test.each`
+      text                                    | hint
+      ${'block k { break k }'}                | ${true}
+      ${'block k { block j { break k } }'}    | ${true}
+      ${'block k { fn () { break k } }'}      | ${true}
+      ${'block k { break k; 1 }'}             | ${true}
+      ${'block k { break j }'}                | ${false}
+      ${'block k { break k + 1 }'}            | ${false}
+      ${'block k { break k.type }'}           | ${false}
+      ${'block k { break (k) }'}              | ${false}
+      ${'block k { [1]; continue }'}          | ${false}
+      ${'break k'}                            | ${false}
+    `('a `break` outside a loop in $text: hint $hint', ({ text, hint }) => {
+      const message = messageOf(
+        () => FlanParser.parseExpression(text), FabrivalSyntaxError);
+
+      expect(message).toMatch(/outside a loop/);
+      expect(message.includes('to break the block `k`')).toBe(hint);
+    });
+
+    test('a name of a `block` after `break` in a loop is the loop\'s value',
+      () => {
+        const text =
+          '{ const k = 5; => block k { => while (true) { break k } } }';
+
+        expect(run(text)).toBe(5n);
+      });
 
     test('a named `break` needs a value or `void` after its `=>`', () => {
       expect(() => FlanParser.parseExpression('block k { break k => }'))

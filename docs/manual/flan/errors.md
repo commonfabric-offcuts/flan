@@ -428,7 +428,11 @@ Each of these is located at the start of the offending token.
   `return` in place of `while`, for those (a named `break` included).
 * ``Cannot use `<word>` outside a loop.`` -- A `break` (not a named one) or
   `continue` (`<word>`) with no [`while`](./README.md#while) around it, in
-  its condition or block. Located at the word.
+  its condition or block. Located at the word. When the `break`'s value is
+  just the name of a [`block`](./README.md#named-blocks-and-break) around
+  it, followed by what ends the `break`, the message instead ends ``; to
+  break the block `<name>`, write `break <name> => <value>` or `break <name>
+  => void`.``
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](./README.md#functions) around it, in its body. Located at the
   word.
