@@ -36,7 +36,8 @@ summary, and `--version` the version, to stdout.
 A program is a [block](../flan/README.md#blocks) without its braces: its
 statements, and optionally a final `=>` statement. With `--eval`, it may
 instead be one expression: a single statement which is an expression, with no
-`;` and no `=>`. The path `-` means stdin. With `--eval`, `<program>` is the
+`;` and no `=>` (a [function
+statement](../flan/README.md#function-statements) is no expression). The path `-` means stdin. With `--eval`, `<program>` is the
 program's text itself, and `-` is then just that text.
 
 The program's name, which locations and the AST's spans give, is the path as

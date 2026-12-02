@@ -84,7 +84,7 @@ export class FlanParser {
 
       if (!parser.consumeSeparator()) {
         return FlanParser.#rooted(
-          StatementSequence.of(statements,
+          StatementSequence.of(parser.groupStatements(statements),
             FlanParser.#spanCovering(statements)),
           path);
       }
@@ -136,7 +136,7 @@ export class FlanParser {
     const { statements, result, separated } = body;
 
     const root = ((result === null) && !separated && (statements.length === 1)
-        && (statements[0].kind !== 'varDef'))
+        && FlanAst.isExpression(statements[0]))
       ? /** @type {FlanExpression} */ (statements[0])
       : FlanParser.#blockOf(body);
 

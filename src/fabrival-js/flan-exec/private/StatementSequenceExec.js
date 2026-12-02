@@ -1,9 +1,11 @@
 import { FabrivalRuntimeError } from '@this/error';
 
+import { FunctionDefsExec } from '#p/FunctionDefsExec';
 import { VarDefExec } from '#p/VarDefExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').StatementExec} StatementExec */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
@@ -14,13 +16,14 @@ import { VarDefExec } from '#p/VarDefExec';
 /**
  * The executable form of a `StatementSequence`: what evaluating a statement
  * list does, which is to evaluate its statements in order in one scope, each
- * `const` binding its name for the statements after it. One of the internal
- * objects that `Translator` makes from a parsed program.
+ * `const` (and each run of function definitions) binding its names for the
+ * statements after it. One of the internal objects that `Translator` makes
+ * from a parsed program.
  */
 export class StatementSequenceExec {
   /**
-   * @type {ReadonlyArray<ExpressionExec|VarDefExec>} The statements,
-   * translated, in order.
+   * @type {ReadonlyArray<StatementExec>} The statements, translated, in
+   * order.
    */
   #statements;
 
@@ -30,8 +33,8 @@ export class StatementSequenceExec {
   /**
    * Constructs an instance.
    *
-   * @param {Array<ExpressionExec|VarDefExec>} statements The program's
-   *   statements, translated, in order.
+   * @param {Array<StatementExec>} statements The program's statements,
+   *   translated, in order.
    * @param {?FlanSpan} span The program's span, or `null` if it has none.
    */
   constructor(statements, span) {
@@ -43,11 +46,12 @@ export class StatementSequenceExec {
   /**
    * Evaluates the statements in order, starting in the given environment,
    * and yields the result of each expression as it is produced: its value,
-   * or `null` if it produces none. A declaration yields nothing: its
-   * expression is evaluated, and the statements after it are evaluated in an
-   * environment with its name bound to the value. A statement is evaluated
-   * when its turn comes and not before, so what a statement does (printing,
-   * say) happens between the results on either side of it.
+   * or `null` if it produces none. A definition yields nothing: a
+   * declaration's expression is evaluated, and the statements after it are
+   * evaluated in an environment with its name bound to the value; a run of
+   * function definitions binds its functions' names likewise. A statement
+   * is evaluated when its turn comes and not before, so what a statement
+   * does (printing, say) happens between the results on either side of it.
    * A statement which fails throws its runtime error from the iteration,
    * and the statements after it are not evaluated; the error carries the
    * program's span if nothing nearer the problem had one to give it.
@@ -63,8 +67,9 @@ export class StatementSequenceExec {
       let result;
 
       try {
-        if (statement instanceof VarDefExec) {
-          current = current.with(statement.name, statement.evaluate(current));
+        if ((statement instanceof VarDefExec)
+            || (statement instanceof FunctionDefsExec)) {
+          current = statement.bind(current);
           continue;
         }
 

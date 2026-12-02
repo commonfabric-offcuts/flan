@@ -11,6 +11,13 @@ import { FabrivalArgumentError } from '@this/error';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
+ * @typedef {{ env: ?Environment }} FunctionScope
+ * The holder of the environment a function closes over, which is set once
+ * the function is made (so that it can bind the function itself), before the
+ * function is called.
+ */
+
+/**
  * The executable form of a `Function`: what evaluating an `fn` does, which
  * is to make a new function (a `FabricFunction`, with the next `iota` of the
  * environment's vat, named after the function if it has a name) closing over
@@ -65,6 +72,11 @@ export class FunctionExec {
     Object.freeze(this);
   }
 
+  /** @returns {?string} The function's name, or `null` for none. */
+  get name() {
+    return this.#name;
+  }
+
   /**
    * @returns {?FlanSpan} The span an error about this function's expression
    * carries, or `null` if it has none.
@@ -74,27 +86,50 @@ export class FunctionExec {
   }
 
   /**
-   * Makes a new function closing over the environment.
+   * Makes a new function closing over the environment, which binds its own
+   * name, if it has one, in the scope of its expression.
    *
    * @param {Environment} env The environment, which must be of a vat.
    * @returns {FabricFunction} The function.
    */
   evaluateElseNull(env) {
+    /** @type {FunctionScope} */
+    const scope = { env: null };
+    const self  = this.makeFunction(env, scope);
+    const name  = this.#name;
+
+    scope.env = (name === null) ? env : env.with(name, self);
+
+    return self;
+  }
+
+  /**
+   * Makes a new function, whose calls evaluate its expression in a scope
+   * inside an environment given later, in the given holder, which must be
+   * set before the function is first called: the environment it closes over.
+   * This is how a run of function definitions (see `FunctionDefsExec`) makes
+   * functions which close over the environment binding them all.
+   *
+   * @param {Environment} env The environment the function is made in, which
+   *   must be of a vat (which it takes its `iota` from).
+   * @param {FunctionScope} scope The holder of the environment it closes
+   *   over.
+   * @returns {FabricFunction} The function.
+   */
+  makeFunction(env, scope) {
     const iotaFactory = env.iotaFactory;
 
     if (iotaFactory === null) {
       throw FabrivalArgumentError.mustBe('env', 'an environment of a vat');
     }
 
-    const name     = this.#name;
     const required = this.#required;
     const optional = this.#optional;
     const rest     = this.#rest;
     const expr     = this.#expr;
-    let   self     = null;
 
     const body = (/** @type {Array<BaseFabricValue>} */ ...args) => {
-      let callEnv = (name === null) ? env : env.with(name, self);
+      let callEnv = /** @type {Environment} */ (scope.env);
 
       for (let i = 0; i < required.length; i++) {
         callEnv = callEnv.with(required[i], args[i]);
@@ -116,10 +151,8 @@ export class FunctionExec {
       return expr.evaluateElseNull(callEnv);
     };
 
-    self = new FabricFunction(iotaFactory.makeIota(name), required.length,
+    return new FabricFunction(iotaFactory.makeIota(this.#name), required.length,
       body, rest !== null, optional.length);
-
-    return self;
   }
 
   static {

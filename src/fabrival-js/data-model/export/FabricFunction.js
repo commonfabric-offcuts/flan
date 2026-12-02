@@ -113,22 +113,7 @@ export class FabricFunction extends FabricObject {
    *   the function takes, or by the call itself.
    */
   call(args) {
-    if (this.#hasRest) {
-      if (args.length < this.#arity) {
-        throw FabrivalRuntimeError.functionArgumentCountAtLeast(
-          this.name, this.#arity, args.length);
-      }
-    } else if (this.#optionalCount !== 0) {
-      const most = this.#arity + this.#optionalCount;
-
-      if ((args.length < this.#arity) || (args.length > most)) {
-        throw FabrivalRuntimeError.functionArgumentCountRange(
-          this.name, this.#arity, most, args.length);
-      }
-    } else if (args.length !== this.#arity) {
-      throw FabrivalRuntimeError.functionArgumentCount(
-        this.name, this.#arity, args.length);
-    }
+    this.#checkCount(args.length);
 
     const result = this.#body(...args);
 
@@ -139,13 +124,20 @@ export class FabricFunction extends FabricObject {
    * Applies the model method `op ()`, which a call `f(...)` calls: calls
    * this function with the arguments. It takes any number of arguments
    * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
-   * a matter of the function, which checks the count itself.
+   * a matter of the function, which checks the count itself. It does what
+   * {@link #call} does, written out rather than calling it, so that a call
+   * takes one engine stack frame fewer: see the manual's limit on recursion
+   * depth.
    *
    * @param {...BaseFabricValue} args The arguments.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
   ['_model_op ()'](...args) {
-    return this.call(args);
+    this.#checkCount(args.length);
+
+    const result = this.#body(...args);
+
+    return (result === null) ? null : BaseFabricValue.mustBeValue(result);
   }
 
   /**
@@ -182,6 +174,33 @@ export class FabricFunction extends FabricObject {
 
     return this.call(values);
   }
+
+  /**
+   * Checks a count of arguments against what this function takes.
+   *
+   * @param {number} count The count.
+   * @throws {FabrivalRuntimeError} Thrown if this function does not take
+   *   that many.
+   */
+  #checkCount(count) {
+    if (this.#hasRest) {
+      if (count < this.#arity) {
+        throw FabrivalRuntimeError.functionArgumentCountAtLeast(
+          this.name, this.#arity, count);
+      }
+    } else if (this.#optionalCount !== 0) {
+      const most = this.#arity + this.#optionalCount;
+
+      if ((count < this.#arity) || (count > most)) {
+        throw FabrivalRuntimeError.functionArgumentCountRange(
+          this.name, this.#arity, most, count);
+      }
+    } else if (count !== this.#arity) {
+      throw FabrivalRuntimeError.functionArgumentCount(
+        this.name, this.#arity, count);
+    }
+  }
+
 
   //
   // Static members

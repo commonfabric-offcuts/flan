@@ -38,8 +38,8 @@ $ fvi --no-read --write-format=compact '{ void }; { void; => 3 }'
 --
 
 #
-# Where a value is required, `void` is an error, as any expression with no
-# value is.
+# Where a value is required, `void` is an error, as any expression which
+# produces `void` is.
 #
 
 $ fvi --no-read 'void.type'

@@ -1,8 +1,8 @@
 import { BaseFabricValue, FabricBoolean } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, Function as FunctionNode, If, Intrinsics,
-  IsVoid, Literal, Loop, VarDef, VarRef, VoidWrangler
+  Apply, Block, Call, FlanAst, Function as FunctionNode, FunctionDefs, If,
+  Intrinsics, IsVoid, Literal, Loop, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -22,7 +22,11 @@ import { SpreadItem } from '#p/SpreadItem';
  */
 
 /**
- * @typedef {{ statements: Array<FlanExpression|VarDef>,
+ * @typedef {FlanExpression|VarDef|FunctionDefs} FlanStatement A statement.
+ */
+
+/**
+ * @typedef {{ statements: Array<FlanStatement>,
  * result: ?FlanExpression, separated: boolean }} ParsedBody
  * What {@link LanguageParser#parseBlockBody} parses: a block's statements,
  * its result (`null` if it has none), and whether a `;` ended any of them.
@@ -75,6 +79,22 @@ export class LanguageParser extends LanguageValueParser {
   #bareForms = new WeakMap();
 
   /**
+   * @type {WeakMap<FlanFunction, { nameLocation: object, start: number,
+   *   end: number }>}
+   * Each named function this parser has made, with the location of its
+   * name and the positions (as the stream counts them) where its text starts
+   * and ends, for when it turns out to be a function statement (see
+   * {@link #statementOf}).
+   */
+  #namedFunctions = new WeakMap();
+
+  /**
+   * @type {WeakSet<FlanFunction>} The function statements this parser has
+   * parsed, which {@link #groupStatements} makes runs of.
+   */
+  #functionStatements = new WeakSet();
+
+  /**
    * @type {number} How many `while`s enclose the text being parsed, so that
    * a `break` or `continue` with none around it is a syntax error.
    */
@@ -107,7 +127,10 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses one statement of a list: a `const` declaration, if the statement
    * begins with that word, and otherwise an expression, through the `;`,
-   * line break, or end of text that ends it, which is left unconsumed.
+   * line break, or end of text that ends it, which is left unconsumed. An
+   * expression which is a named `fn` and nothing else is a function
+   * statement, which defines its name (see {@link #statementOf}); the caller
+   * makes runs of those with {@link #groupStatements}.
    *
    * @returns {FlanExpression|VarDef} The statement.
    */
@@ -127,9 +150,51 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#noteSigned(first);
 
-    return this.expressionOf(
+    return this.#statementOf(this.expressionOf(
       this.parseExpression(true, null, false,
-        this.#primaryFrom(first, null, true, false), first.position));
+        this.#primaryFrom(first, null, true, false), first.position)));
+  }
+
+  /**
+   * Makes the statements of a list or block from those parsed one by one:
+   * each maximal run of adjacent function statements becomes one
+   * `FunctionDefs`, whose span covers the run, and the other statements are
+   * as they were.
+   *
+   * @param {Array<FlanExpression|VarDef>} statements The statements, as
+   *   parsed by this parser.
+   * @returns {Array<FlanStatement>} The statements, with the runs made.
+   */
+  groupStatements(statements) {
+    /** @type {Array<FlanStatement>} */
+    const result = [];
+    /** @type {Array<FlanFunction>} */
+    let   run    = [];
+
+    const endRun = () => {
+      if (run.length !== 0) {
+        const first = this.#namedFunctions.get(run[0]);
+        const last  = this.#namedFunctions.get(run[run.length - 1]);
+
+        result.push(FunctionDefs.of(run,
+          this.#spanOf(first?.start ?? null, last?.end)));
+        run = [];
+      }
+    };
+
+    for (const statement of statements) {
+      if ((statement.kind === 'function')
+          && this.#functionStatements.has(statement)) {
+        run.push(statement);
+      } else {
+        endRun();
+        result.push(statement);
+      }
+    }
+
+    endRun();
+
+    return result;
   }
 
   /**
@@ -293,15 +358,18 @@ export class LanguageParser extends LanguageValueParser {
           statements.push(this.#parseDeclaration(first, closer));
         } else {
           this.#noteSigned(first);
-          statements.push(this.expressionOf(this.parseExpression(true, closer,
-            false, this.#primaryFrom(first, closer, true, false),
-            first.position)));
+          statements.push(this.#statementOf(this.expressionOf(
+            this.parseExpression(true, closer, false,
+              this.#primaryFrom(first, closer, true, false),
+              first.position))));
         }
 
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
       }
 
-      return { statements, result, separated };
+      return {
+        statements: this.groupStatements(statements), result, separated
+      };
     } finally {
       this.#declared = outer;
     }
@@ -413,6 +481,41 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_restoreLineMode(lineMode, open.position);
 
     return Block.of(statements, result, this.#spanOf(open.position));
+  }
+
+  /**
+   * Gets the statement an expression parsed as one is: a function statement,
+   * if the expression is a named `fn` and nothing else (not in parentheses),
+   * which defines the function's name in the list or block (so that its name
+   * must be one the list has not declared already), and otherwise the
+   * expression.
+   *
+   * @param {FlanExpression} node The expression.
+   * @returns {FlanExpression} The statement: the same node, noted as a
+   *   function statement if it is one.
+   */
+  #statementOf(node) {
+    if ((node.kind !== 'function') || !this.#bareForms.has(node)) {
+      return node;
+    }
+
+    const named = this.#namedFunctions.get(node);
+
+    if (named === undefined) {
+      return node;
+    }
+
+    const name = /** @type {string} */ (node.name);
+
+    if (this.#declared.has(name)) {
+      throw FabrivalSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), named.nameLocation);
+    }
+
+    this.#declared.add(name);
+    this.#functionStatements.add(node);
+
+    return node;
   }
 
   /**
@@ -1303,10 +1406,14 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {FunctionNode} The function.
    */
   #parseFunctionRest(keyword, inList, closer, commaEnds) {
-    let name = null;
+    let name         = null;
+    let nameLocation = null;
 
     if (this._prot_peek().kind === 'word') {
-      name = this.#parameterNameOf(this._prot_next());
+      const nameToken = this._prot_next();
+
+      name         = this.#parameterNameOf(nameToken);
+      nameLocation = nameToken.location;
     }
 
     this._prot_expectPunctuation('(');
@@ -1406,6 +1513,14 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#bareForms.set(node,
       { word: FunctionNode.KEYWORD, location: keyword.location });
+
+    if (name !== null) {
+      this.#namedFunctions.set(node, {
+        nameLocation,
+        start: keyword.position,
+        end:   this._prot_stream.position
+      });
+    }
 
     return node;
   }

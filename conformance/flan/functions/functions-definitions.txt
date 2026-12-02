@@ -1,0 +1,153 @@
+#
+# Function statements: a statement which is a named `fn` and nothing else
+# defines its name, as a `const` does, for the statements after it. A run of
+# adjacent function statements is defined all together (`letrec`): each
+# function's body sees every name of the run, whatever their order.
+#
+
+#
+# A function statement defines its name for the statements after it. It is
+# not an expression, so `fvi` writes no result for it.
+#
+
+$ fvi --no-read --write-format=compact 'fn sq(x) => x * x; sq(4); const y = sq(3); y; fn fact(n) { => n <= 1 ? 1 : n * fact(n - 1) }; fact(20)'
+16
+9
+2432902008176640000
+--
+
+#
+# Functions in a run see each other, in either order, so they can be mutually
+# recursive.
+#
+
+$ fvi --no-read --write-format=compact 'fn isEven(n) => n == 0 ? true : isOdd(n - 1); fn isOdd(n) => n == 0 ? false : isEven(n - 1); [isEven(10), isOdd(7), isEven(3)]'
+[true,true,false]
+--
+
+$ fvi --no-read --write-format=compact 'fn first() => second() + 1; fn second() => 41; first()'
+42
+--
+
+run.flan:
+fn count(n) {
+  if (n == 0) {
+    return []
+  }
+  => [...count(n - 1), tag(n)]
+}
+fn tag(n) => ((n % 2) == 0) ? @even : @odd
+
+count(4)
+--
+
+$ fvi --no-read --write-format=compact --load-from=run.flan
+[@odd,@even,@odd,@even]
+--
+
+#
+# In a block, a function statement defines its name for the rest of the
+# block, as a `const` there does, hiding a binding of the same name outside
+# it; the block's runs are `letrec` too.
+#
+
+$ fvi --no-read --write-format=compact 'const f = @outer; { fn f() => @inner; fn g() => f(); => [f(), g()] }; f'
+[@inner,@inner]
+@outer
+--
+
+$ flan --eval '{ fn ping(n) => n == 0 ? @ping : pong(n - 1); fn pong(n) => n == 0 ? @pong : ping(n - 1); => [ping(3), pong(3)] }'
+[
+  @pong,
+  @ping
+]
+--
+
+#
+# A function made by a function statement is a function like any other: a
+# new one each time the statement is evaluated, with its own environment.
+#
+
+$ fvi --no-read --write-format=compact 'const adder = fn (n) { fn add(x) => x + n; => add }; const add2 = adder(2); const add5 = adder(5); [add2(1), add5(1)]'
+[3,6]
+--
+
+#
+# A named `fn` which is not the whole statement is an expression: in
+# parentheses, or with something after it. An anonymous `fn` is always an
+# expression.
+#
+
+$ fvi --no-read --write-format=debug:compact '(fn f(x) => x); (fn f(x) => x)(@called); fn (x) => x'
+#object(f)
+@called
+#object(2)
+--
+
+#
+# `flan --eval` prints the value of a single expression; a single function
+# statement is not one, so the text is a block, which produces `void`.
+#
+
+$ flan --eval 'fn f(x) => x'
+--
+
+$ flan --eval 'fn f(x) => x; => f(@result)'
+@result
+--
+
+#
+# Function statements that are errors.
+#
+
+#
+# A name is defined only from its definition on: a statement before it does
+# not see it, nor does a function in a run which ends before it.
+#
+
+$ fvi --no-read 'f(); fn f() => 1'
+--
+stderr:
+program:1:1: Unbound variable: `f`.
+--
+exit 2
+
+$ fvi --no-read 'fn a() => b(); const x = 1; fn b() => 2; a()'
+--
+stderr:
+program:1:11: Unbound variable: `b`.
+--
+exit 2
+
+#
+# One definition of a name per list or block, whether by a function
+# statement or a `const`, in a run or not. The error is at the second name.
+#
+
+$ fvi --no-read 'fn f() => 1; fn f() => 2'
+--
+stderr:
+program:1:17: Cannot declare `f` twice.
+--
+exit 2
+
+$ fvi --no-read 'const f = 1; fn f() => 2'
+--
+stderr:
+program:1:17: Cannot declare `f` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn f() => 1; const f = 2'
+--
+stderr:
+program:1:20: Cannot declare `f` twice.
+--
+exit 2
+
+$ flan --eval '{ fn g() => 1; g(); fn g() => 2 }'
+--
+stderr:
+program:1:24: Cannot declare `g` twice.
+--
+exit 1

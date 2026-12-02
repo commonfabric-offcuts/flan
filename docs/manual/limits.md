@@ -156,7 +156,10 @@ deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
 alike (see [nesting depth](#nesting-depth)). For Flan programs it states
 source nesting to 256 levels, through every form that nests (see the same
 section), which the conformance suite tests and which is met with about twice
-that to spare.
+that to spare; and recursion to 500 calls deep, for functions whose calls
+are nested in their bodies as the conformance suite's are (see [recursion
+depth](#recursion-depth)), met with from about half again to three times
+that to spare, by the shape of the body.
 
 ### Nesting depth
 
@@ -231,7 +234,8 @@ that to spare.
   bounded only by memory: it keeps what it has still to visit in memory, not
   on the engine's call stack.
 * **Everything else.** Writing the `debug` form and evaluation are
-  recursive, so the depth they handle is bounded by the engine's call stack;
+  recursive, so the depth they handle is bounded by the engine's call stack
+  (for calls of Flan functions, see [recursion depth](#recursion-depth));
   so is a writer called with less of the stack free than it needs. Past the
   bound, the run ends with the engine's own error, as the engine reports it:
   V8's is usually `RangeError: Maximum call stack size exceeded`, and
@@ -253,6 +257,47 @@ that to spare.
 Text is read only to 512 levels, so the figure for the `debug` form is for a
 value built through the library, on the same engine as the binary. The Flan
 figures are for the binary; only the 256 levels above are promised.
+
+### Recursion depth
+
+A call of a Flan [function](./flan/README.md#functions) evaluates the
+function's body on the engine's call stack, as evaluation does everything,
+so how deeply calls can nest (a function calling itself, or functions
+calling each other) is bounded by that stack. What each call takes depends
+on how deeply the call it makes is nested in its body, since each form
+around the call (a block, an `if`, a `while`, an operator, a `return`) takes
+some of the stack too.
+
+Recursion is guaranteed to **500 calls** deep, from a program's top level,
+for functions whose calls are no more deeply nested in their bodies than in
+these, which the conformance suite tests:
+
+* `fn f(n) => (n == 0) ? @bottom : f(n - 1)`, and the same with the body a
+  block, `{ => ... }`;
+* `fn f(n) { => if (n == 0) { => @bottom } else { => f(n - 1) } }`;
+* `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }`;
+* two functions calling each other, in a run of function statements, each
+  `=> (n == 0) ? ... : g(n - 1)`.
+
+A function whose call is nested more deeply in its body may reach less far:
+one whose call is in a `while`, as in the last row below, falls just short of
+the guarantee. Past what the stack holds, the run ends with the engine's own error,
+as for [nesting](#nesting-depth): V8's `RangeError: Maximum call stack size
+exceeded`, as a stack trace on stderr, and status `1`.
+
+| Recursion | Deepest that works |
+|-----------|--------------------|
+| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,560 calls |
+| Two functions calling each other, as above | about 1,560 calls |
+| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 1,170 calls |
+| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 940 calls |
+| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 910 calls |
+| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 790 calls |
+| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 670 calls |
+| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 490 calls |
+
+The figures are for the binary, called from the program's top level; only
+the 500 calls above are promised.
 
 ### Sizes
 

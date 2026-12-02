@@ -175,7 +175,9 @@ chapter specifies them. The additions:
   place of the block, is an expression whose value is a new function, which
   a call evaluates the block or expression of with the parameters bound to
   the arguments, as the [functions](#functions) section describes:
-  `(fn (x, y) => x + y)(1, 2)`. The word `fn` is reserved.
+  `(fn (x, y) => x + y)(1, 2)`. A statement which is a named `fn` and
+  nothing else is a function statement, which binds the name, as a `const`
+  does. The word `fn` is reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -1105,9 +1107,10 @@ than every binary operator, and stands beside any of them but `??` (see
 A `statementList` is one or more **statements**, each ended by a line break
 or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
 command line) accepts, and its statements are evaluated in order. A statement
-is an expression or a [`const` declaration](#const-declarations). The rules
-of this section are the same for both; they are stated for an expression, and
-a declaration ends where its expression does.
+is an expression, a [`const` declaration](#const-declarations), or a
+[function statement](#function-statements). The rules of this section are the
+same for all of them; they are stated for an expression, and a declaration
+ends where its expression does.
 
 Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
 inside a comment or a string ends the statement, and stands for a `;`. Nothing else is
@@ -1202,7 +1205,8 @@ one expression is wanted.
   of that name there refers to whatever binding is in scope there, and with
   none it is an unbound variable.
 * **One declaration of a name per list.** A second declaration of a name in
-  the same list is a syntax error.
+  the same list, by a `const` or a [function
+  statement](#function-statements), is a syntax error.
 * **Shadowing.** A declaration may give a name which the environment already
   binds, such as `it` or `iota`. From the next statement on, the name refers
   to the declaration's value; the declaration's own expression still sees the
@@ -1212,8 +1216,9 @@ one expression is wanted.
 Flan's scoping is **lexical**: a variable refers to the binding which is in
 scope at the place in the text where the variable is written, which is the
 nearest declaration of its name before the statement it is in, or else the
-environment's binding of the name. Which binding that is depends only on
-where the name is written.
+environment's binding of the name (or the run of [function
+statements](#function-statements) it is in). Which binding that is depends
+only on where the name is written.
 
 A value of any type can be bound, an object included:
 
@@ -1262,9 +1267,10 @@ record, and an empty element (`{ ; }`) is a syntax error, as in a list. A
 block that does nothing is written `{ void }`, or simply `void`, which is
 the same.
 
-A block is a scope of its own: a name it declares is in scope from the
-statement after the declaration through the end of the block, its result
-included, and nowhere outside the block. It may declare a name which is in
+A block is a scope of its own: a name it declares (by a `const` or a
+[function statement](#function-statements)) is in scope from the statement
+after the declaration through the end of the block, its result included, and
+nowhere outside the block. It may declare a name which is in
 scope around it, which the block's declaration then hides inside the block;
 it may declare a name only once itself.
 
@@ -1525,7 +1531,8 @@ the expression produces. A call with fewer arguments than there are required
 parameters, or, with no rest parameter, more than there are required and
 optional ones together, is a runtime error. A named function is bound to its
 own name in that scope too, so that it can call itself; the name is bound
-nowhere else.
+nowhere else, unless the function is a [function
+statement](#function-statements).
 
 An omitted optional parameter is bound, so referring to it is no unbound
 variable, but the reference produces `void`, which is an error where a
@@ -1593,6 +1600,61 @@ const late = block k { => fn () { break k => 1 } }; late()'
 @out
 @done
 program:3:35-46: Cannot `break`: its block has finished.
+```
+
+### Function statements
+
+A statement which is a named function expression and nothing else (nothing
+after it in the statement, and not in parentheses) is a **function
+statement**:
+
+```
+fn <name>(<params>) <block>
+fn <name>(<params>) => <expression>
+```
+
+It is not an expression, and yields no result of its own: like a
+[`const` declaration](#const-declarations), it binds its name, to the
+function, for the statements after it in its list or block, the result of a
+block included. As for a `const`, a statement before it does not see the
+name (there is no hoisting, unlike JS's function declarations), a name is
+declared once per list or block, by a function statement or a `const`, and a
+second declaration is a syntax error, and the name may hide a binding of the
+same name outside the block. A function statement is evaluated when its turn
+comes, making a new function each time, as a function expression does.
+
+Adjacent function statements, with no other statement between them, are a
+**run**, and a run's functions are defined together: each closes over an
+environment in which every name of the run is bound, so each can call any of
+them, in either order, and they can be mutually recursive (the semantics of
+`letrec`). A run of one is a function which can call itself by its name.
+Anything else between two function statements (a `const`, or an
+expression) ends the run: a function in the earlier run does not see the
+names of the later one.
+
+Any other `fn` is an expression: one in parentheses, one with something
+after it in the statement (as a call), and an anonymous one. `(fn f(x) =>
+x)` is a function, bound to no name outside its own body. So `flan --eval
+'fn f(x) => x'` prints nothing, since the text is a block without a result
+(see [`flan`](../flan-cmd/README.md)), and `flan --eval '(fn f(x) => x)'`
+prints the function.
+
+How deeply calls can nest is bounded: see [the limit on recursion
+depth](../limits.md#recursion-depth).
+
+```
+$ fvi --no-read --write-format=compact 'fn isEven(n) => n == 0 ? true : isOdd(n - 1)
+fn isOdd(n) => n == 0 ? false : isEven(n - 1)
+[isEven(10), isOdd(10)]
+const base = 100; { fn add(x) => base + x; => add(1) }'
+[true,false]
+101
+
+$ fvi --no-read 'twice(2); fn twice(x) => x * 2'
+program:1:1-5: Unbound variable: `twice`.
+
+$ fvi --no-read 'const f = 1; fn f() => 2'
+program:1:17: Cannot declare `f` twice.
 ```
 
 ### Examples
@@ -1890,8 +1952,9 @@ parentheses.
 
 ```
 statementList  ::= statement (";" statement)* ";"?
-statement      ::= declaration | expression
+statement      ::= declaration | functionStmt | expression
 declaration    ::= "const" variable "=" expression
+functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" expression)
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr
@@ -2035,7 +2098,10 @@ block (a `functionExpr` in between included), one that is a `return` is
 inside a `functionExpr`'s body, and `continue` has no `expression`. A `functionExpr`'s
 `identifier`s (its name and parameters) are not reserved words, no two of
 its parameters are the same, and its optional parameters (each a `param`
-with a `?`) come after its required ones.
+with a `?`) come after its required ones; the same goes for a
+`functionStmt`, which is a statement that is a named `functionExpr` and
+nothing else (with nothing after it in the statement, and not in
+parentheses), and is that rather than an `expression`.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
 `block`, `breaker`, `while`, `break`, `continue`, `fn`, or
 `return`, nor a

@@ -4,6 +4,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/FunctionDefs').FunctionDefs} FunctionDefs */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
@@ -18,8 +19,8 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|FlanFunction|If|Intrinsics|IsVoid|Literal
- *   |Loop|StatementSequence|VarDef|VarRef|VoidWrangler} FlanNode
+ * @typedef {Apply|Block|Call|FlanFunction|FunctionDefs|If|Intrinsics|IsVoid
+ *   |Literal|Loop|StatementSequence|VarDef|VarRef|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -31,7 +32,8 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
  * program, they are each name which a statement refers to with no
  * declaration of it in a statement before that one (a declaration's own
  * expression is before its binding, so a name it refers to is one of these
- * unless an earlier statement declares it), which is Flan's scoping rule
+ * unless an earlier statement declares it; a run of function definitions
+ * binds its names in its own functions too), which is Flan's scoping rule
  * applied to the text alone. Get their names with {@link FreeVariables.of},
  * or the first occurrence of each, as a variable node (with the span of
  * where it is written, if it has one), with
@@ -105,6 +107,23 @@ export class FreeVariables {
         }
 
         inner.#add(node.expr);
+
+        for (const [name, variable] of inner.#variables) {
+          if (!bound.has(name) && !this.#variables.has(name)) {
+            this.#variables.set(name, variable);
+          }
+        }
+        break;
+      }
+
+      case 'functionDefs': {
+        // The names the run binds are bound in its functions, all of them.
+        const inner = new FreeVariables();
+        const bound = new Set(node.names);
+
+        for (const f of node.functions) {
+          inner.#add(f);
+        }
 
         for (const [name, variable] of inner.#variables) {
           if (!bound.has(name) && !this.#variables.has(name)) {
@@ -191,6 +210,10 @@ export class FreeVariables {
 
       if (part.kind === 'varDef') {
         declared.add(part.name);
+      } else if (part.kind === 'functionDefs') {
+        for (const name of part.names) {
+          declared.add(name);
+        }
       }
     }
   }

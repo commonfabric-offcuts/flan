@@ -5,6 +5,7 @@ import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function } from '#x/Function';
+import { FunctionDefs } from '#x/FunctionDefs';
 import { If } from '#x/If';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
@@ -128,6 +129,11 @@ export class FlanAst {
       case 'function': {
         return Function.of(node.name, node.params,
           /** @type {*} */ (map(node.expr)), span);
+      }
+
+      case 'functionDefs': {
+        return FunctionDefs.of(/** @type {*} */ (mapAll(node.functions)),
+          span);
       }
 
       case 'if': {

@@ -1,24 +1,26 @@
 import { FabrivalRuntimeError } from '@this/error';
 
+import { FunctionDefsExec } from '#p/FunctionDefsExec';
 import { VarDefExec } from '#p/VarDefExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').StatementExec} StatementExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
  * The executable form of a `Block`: what evaluating a block does, which is to
- * evaluate its statements in order in a scope of its own, each `const`
- * binding its name for what follows it in the block, discarding the
- * statements' values, and then to produce its result's value, or `void` if
- * it has no result. One of the internal objects that `Translator` makes from
- * a parsed expression.
+ * evaluate its statements in order in a scope of its own, each `const` (and
+ * each run of function definitions) binding its names for what follows it in
+ * the block, discarding the statements' values, and then to produce its
+ * result's value, or `void` if it has no result. One of the internal
+ * objects that `Translator` makes from a parsed expression.
  */
 export class BlockExec {
   /**
-   * @type {ReadonlyArray<ExpressionExec|VarDefExec>} The statements,
-   * translated, in order.
+   * @type {ReadonlyArray<StatementExec>} The statements, translated, in
+   * order.
    */
   #statements;
 
@@ -31,8 +33,8 @@ export class BlockExec {
   /**
    * Constructs an instance.
    *
-   * @param {Array<ExpressionExec|VarDefExec>} statements The block's
-   *   statements, translated, in order.
+   * @param {Array<StatementExec>} statements The block's statements,
+   *   translated, in order.
    * @param {?ExpressionExec} result The block's result, translated, or
    *   `null` for none.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
@@ -71,8 +73,9 @@ export class BlockExec {
 
     try {
       for (const statement of this.#statements) {
-        if (statement instanceof VarDefExec) {
-          current = current.with(statement.name, statement.evaluate(current));
+        if ((statement instanceof VarDefExec)
+            || (statement instanceof FunctionDefsExec)) {
+          current = statement.bind(current);
         } else {
           statement.evaluateElseNull(current);
         }

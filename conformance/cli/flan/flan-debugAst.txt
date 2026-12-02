@@ -686,16 +686,17 @@ $ flan --debug-ast --eval 'c ? a : b'
 #
 # A function: a `Function` with its name, its parameters (each a record of
 # `name` and `kind`, `@required`, `@optional`, or `@rest`), and its
-# expression.
+# expression. In parentheses, since a named `fn` alone would be a function
+# statement.
 #
 
-$ flan --debug-ast --eval 'fn f(a, b?, ...c) => a'
+$ flan --debug-ast --eval '(fn f(a, b?, ...c) => a)'
 #core.flan.ast.Function@1 {
   expr: #core.flan.ast.VarRef@1 {
     name: @a,
     span: {
       length: 1,
-      start: 21
+      start: 22
     }
   },
   name: @f,
@@ -716,8 +717,108 @@ $ flan --debug-ast --eval 'fn f(a, b?, ...c) => a'
   span: {
     length: 22,
     path: "program",
-    start: 0
+    start: 1
   }
+}
+--
+
+#
+# Function statements: each run of adjacent ones is a `FunctionDefs` with the
+# run's `Function`s, whose span covers the run.
+#
+
+$ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
+#core.flan.ast.Block@1 {
+  span: {
+    length: 52,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.FunctionDefs@1 {
+      functions: [
+        #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Call@1 {
+            args: [],
+            name: @"op ()",
+            span: {
+              length: 3,
+              start: 10
+            },
+            target: #core.flan.ast.VarRef@1 {
+              name: @b,
+              span: {
+                length: 1,
+                start: 10
+              }
+            }
+          },
+          name: @a,
+          params: [],
+          span: {
+            length: 13,
+            start: 0
+          }
+        },
+        #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 25
+            },
+            value: 1
+          },
+          name: @b,
+          params: [],
+          span: {
+            length: 11,
+            start: 15
+          }
+        }
+      ],
+      span: {
+        length: 26,
+        start: 0
+      }
+    },
+    #core.flan.ast.VarDef@1 {
+      expression: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 38
+        },
+        value: 2
+      },
+      name: @c,
+      span: {
+        length: 11,
+        start: 28
+      }
+    },
+    #core.flan.ast.FunctionDefs@1 {
+      functions: [
+        #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.VarRef@1 {
+            name: @c,
+            span: {
+              length: 1,
+              start: 51
+            }
+          },
+          name: @d,
+          params: [],
+          span: {
+            length: 11,
+            start: 41
+          }
+        }
+      ],
+      span: {
+        length: 11,
+        start: 41
+      }
+    }
+  ]
 }
 --
 

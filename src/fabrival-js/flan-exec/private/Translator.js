@@ -5,6 +5,7 @@ import { ApplyExec } from '#p/ApplyExec';
 import { BlockExec } from '#p/BlockExec';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
+import { FunctionDefsExec } from '#p/FunctionDefsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
@@ -25,10 +26,12 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
 /** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
+/** @typedef {import('@this/flan-ast').FunctionDefs} FunctionDefs */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').StatementExec} StatementExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
@@ -37,6 +40,8 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  *   FlanExpression
  * An expression node.
  */
+
+/** @typedef {FlanExpression|VarDef|FunctionDefs} FlanStatement A statement. */
 
 /**
  * The translation of a parsed program or expression (an AST, whose nodes are
@@ -183,9 +188,9 @@ export class Translator {
    * Translates the statements of a scope (a statement sequence's or a
    * block's).
    *
-   * @param {ReadonlyArray<FlanExpression|VarDef>} statements The statements.
+   * @param {ReadonlyArray<FlanStatement>} statements The statements.
    * @param {?string} path The path their spans inherit, or `null` for none.
-   * @returns {Array<ExpressionExec|VarDefExec>} Their translations.
+   * @returns {Array<StatementExec>} Their translations.
    */
   static #translateStatements(statements, path) {
     return statements.map((statement) => {
@@ -195,6 +200,15 @@ export class Translator {
         return new VarDefExec(statement.name,
           Translator.translateExpression(
             statement.expression, defSpan?.path ?? path),
+          defSpan);
+      } else if (statement.kind === 'functionDefs') {
+        const defSpan = Translator.#spanOf(statement, path);
+        const inner   = defSpan?.path ?? path;
+
+        return new FunctionDefsExec(
+          statement.functions.map((f) =>
+            /** @type {FunctionExec} */ (
+              Translator.translateExpression(f, inner))),
           defSpan);
       }
 
