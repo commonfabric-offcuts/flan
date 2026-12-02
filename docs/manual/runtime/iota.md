@@ -26,7 +26,7 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
   made in the [vat](./README.md#vats), and negative for the `iota` of a
   built-in object.
 * `.name` -- The name, a [`string`](../data-model/string.md). For an `iota`
-  which has none, it [produces no value](../flan/README.md#no-value).
+  which has none, it [produces `void`](../flan/README.md#producing-void).
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
@@ -34,7 +34,7 @@ $ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota()
 "iota"
 
 $ fvi --no-read '[iota().name]'
-program:1:2-12: Cannot use an expression which produces no value as a method argument.
+program:1:2-12: Cannot use an expression which produces `void` as a method argument.
 
 $ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
 ["(unnamed)"]

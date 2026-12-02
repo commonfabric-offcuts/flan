@@ -18,7 +18,7 @@ exit 1
 $ fvi --no-read 'while (void) {}'
 --
 stderr:
-program:1:8-11: Cannot use an expression which produces no value as an if test.
+program:1:8-11: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 

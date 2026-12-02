@@ -108,7 +108,7 @@ chapter specifies them. The additions:
   `it.f(...args)`. In
   FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
-  produces if `a` [produces no value](#no-value): `iota().name ??
+  produces if `a` [produces `void`](#producing-void): `iota().name ??
   "(unnamed)"`. In FVAL1, a `?` is a syntax error.
 * **Comparison operators.** `a :==: b`, `a :<: b`, `a == b`, `a < b`, and
   ten more say whether two values are equal and how they are ordered, as the
@@ -152,7 +152,7 @@ chapter specifies them. The additions:
   it.length; [n, n]`. The word `const` is reserved.
 * **Blocks.** `{ <statement>; ... }` is an expression made of statements, in
   a scope of its own, which produces the value of a final `=> <expression>`
-  statement, or no value without one, as the [blocks](#blocks) section
+  statement, or `void` without one, as the [blocks](#blocks) section
   describes: `{ const n = it.length; => [n, n] }`. A `{` begins a block
   unless what follows it makes a record. In FVAL1, `{` always begins a
   record, and `=>` is not a token.
@@ -201,14 +201,14 @@ are those of the
   [manual](../fvi/README.md#expressions) describes. The words the value syntax
   reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
   `void`) are never variables: the first six are literals, and `void` is
-  an expression which produces no value (the empty
+  an expression which produces `void` (the empty
   [block](#blocks), as `{ void }` is). As an array element or a record
-  entry's value, where no value would be no element or no entry, `void` is
+  entry's value, where `void` would be no element or no entry, `void` is
   the syntax of the literal there, with the same sense: an array
   [hole](../data-model/array.md#fval1-syntax), and a record's
   [`void` entry](../data-model/record.md#flan-syntax). Anywhere else a value
   is required, `void` is the usual error for an expression which produces
-  no value. A word which is not an identifier (`Tag@1`, `a@b`) is a syntax
+  `void`. A word which is not an identifier (`Tag@1`, `a@b`) is a syntax
   error.
 
   A variable is also written `#ident("<name>")`: the word `ident` directly
@@ -383,7 +383,7 @@ the value it builds, as the [evaluation](#evaluation) rules say.
 The [`void` wrangler](#the-void-wrangler), `a ?? b`, is core syntax as well,
 and is an operator: it is what `a` produces if that is a value, and
 otherwise what `b` produces, and it cannot be a call of a method of `a`,
-since where `a` produces no value there is no receiver to call one on.
+since where `a` produces `void` there is no receiver to call one on.
 Every other form is defined by a transformation into the core syntax rather
 than by a meaning of its own, as a call of a method whose name the form
 gives:
@@ -498,12 +498,12 @@ expression to go on with it.
 ### The `void` wrangler
 
 `a ?? b` is a **`void` wrangler**: it gives a program a value where an
-expression may [produce none](#no-value). `a` is evaluated first. If it
+expression may [produce none](#producing-void). `a` is evaluated first. If it
 produces a value, that value is the result, and `b` is not evaluated.
-Otherwise the result is what `b` produces, which may itself be no value. The
+Otherwise the result is what `b` produces, which may itself be `void`. The
 expression after the `??` is the **alternative**.
 
-* Only an expression which produces no value yields to its alternative.
+* Only an expression which produces `void` yields to its alternative.
   `null` and `undefined` are values, as `false`, `0`, and an empty string
   are: `null ?? 1` is `null`.
 * An error in `a` is an error of the whole expression, as anywhere: the
@@ -526,10 +526,10 @@ expression after the `??` is the **alternative**.
   operand of a spread (`...a ?? b` spreads `a ?? b`), and in parentheses,
   which is where a key position of a literal takes it, as it takes any
   expression.
-* `void` is an expression which produces no value, so `void ?? 1` is `1`.
+* `void` as an expression produces `void`, so `void ?? 1` is `1`.
   As an array element or a record entry's value, though, `void` is the
   literal's hole or absent entry, so `[void ?? 1]` is a syntax error: there,
-  an operand that may produce no value goes in parentheses.
+  an operand that may produce `void` goes in parentheses.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
@@ -573,14 +573,14 @@ false
 `?a`, "has a value", is a [prefix operator](#prefix-operators) which tells
 whether its operand produces a value: it evaluates `a`, fully, and its
 result is `true` if `a` produced a value, or `false` if it produced
-[none](#no-value), the value itself being discarded. It is a test of
+[none](#producing-void), the value itself being discarded. It is a test of
 presence where a [`void` wrangler](#the-void-wrangler) would not do, as
 for an optional parameter whose being given matters, not only its value
 (`if (?x) { ... }`).
 
 * `?a` is defined as `IsVoid(a)."op !"()`: a call of `op !` on what an
   `IsVoid` of the operand produces, an AST node which has no syntax of its
-  own and produces `true` when its expression produces no value (see the
+  own and produces `true` when its expression produces `void` (see the
   [Flan AST types](./ast.md#isvoid)).
 * An error in `a` is an error of the whole expression, as anywhere, and so
   is a reference to an unbound variable: `?` tells about a value, not about
@@ -660,12 +660,12 @@ The intra-type operators:
 * `a <=> b` is defined as `intrinsics."infix <=>"(a, b)`. This is the
   **quaternary compare operator**, which says which of four holds: `@"<"` if `a`
   is before `b`, `@"=="` if the two are equal, `@">"` if `a` is after `b`, and,
-  if the two are unordered, [no value](#no-value).
+  if the two are unordered, [`void`](#producing-void).
 
 So `1 == 1` is `true`, `1 == 1.` and `[1] < [1, 2]` are runtime errors, and
 `nan == nan` is `false`, where `nan :==: nan` is `true`. Two values of one
 shape may be unordered, which only a `nan` brings about: each of `<`, `<=`,
-`>`, and `>=` is then `false`, and `<=>` produces no value. Since a
+`>`, and `>=` is then `false`, and `<=>` produces `void`. Since a
 comparison and a `??` together need parentheses (below), a default for the
 unordered case is written `(a <=> b) ?? @unordered`.
 
@@ -698,7 +698,7 @@ What follows holds for all fourteen:
   `const a = b == c` declares `a` as whether `b` and `c` are equal.
 * A comparison is an expression like any other, wherever an expression is,
   as a [`void` wrangler](#the-void-wrangler) is.
-* An operand which [produces no value](#no-value) is a runtime error, the
+* An operand which [produces `void`](#producing-void) is a runtime error, the
   one for an argument of a call, which it is.
 
 ```
@@ -833,7 +833,7 @@ an infinity, `-0.` is kept, and `**` takes any exponent (`2. ** -1.` is
   followed by `/` or `*` is no operator: `a // b` is `a` and a comment.
 * An arithmetic expression is an expression like any other, wherever an
   expression is.
-* An operand which [produces no value](#no-value) is a runtime error, the
+* An operand which [produces `void`](#producing-void) is a runtime error, the
   one for an argument of a call, which it is.
 
 ```
@@ -890,7 +890,7 @@ boolean operators, it is not a call: it is defined as an [`if`](#if),
 test chooses is evaluated, and the test must be a `boolean` (an operand of
 another type is the `if` test's error, located at the test). Unlike the
 boolean operators, the result is whatever the chosen part produces, a value
-of any type or no value.
+of any type or `void`.
 
 ```
 $ fvi --no-read --write-format=compact '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
@@ -968,7 +968,7 @@ There are five **prefix operators**, each written before an expression, its
 **operand**. Four are each defined as a call, with no arguments, of a method
 of the operand named `op`, one space, and the operator (see
 [core syntax and transformations](#core-syntax-and-transformations)), and
-the fifth, `?`, as a call of `op !` on whether the operand produces no value
+the fifth, `?`, as a call of `op !` on whether the operand produces `void`
 (see [the `?` operator](#the--operator)):
 
 * `!a` is defined as `(a)."op !"()`. On a `boolean`, it is the logical "not"
@@ -1037,9 +1037,9 @@ have.
   `1.type` is.)
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
-* An operand which [produces no value](#no-value) is a runtime error, the one
-  for the receiver of a method call, which it is, but for `?`, whose operand
-  may produce none.
+* An operand which [produces `void`](#producing-void) is a runtime error, the
+  one for the receiver of a method call, which it is, but for `?`, whose
+  operand may produce `void`.
 
 ```
 $ fvi --no-read --write-format=compact '!true; !false; [~0, ~5, ~-1, ~~5]'
@@ -1067,7 +1067,7 @@ $ fvi --no-read '!1'
 program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
 
 $ fvi --no-read '!iota().name'
-program:1:1-12: Cannot use an expression which produces no value as the receiver of a method call.
+program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
 
 $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
@@ -1195,7 +1195,7 @@ one expression is wanted.
 * **The expression** is any expression, to the end of the statement: in
   `const x = a ?? b`, the name is bound to what the whole `void` wrangler
   produces. It must produce a value: one which
-  [produces no value](#no-value) is a runtime error.
+  [produces `void`](#producing-void) is a runtime error.
 * **Scope.** The name is in scope in the statements after the declaration,
   through the end of the list, and nowhere else. It is not in scope in the
   declaration's own expression, nor in the statements before it: a variable
@@ -1254,7 +1254,7 @@ delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
 
 The block evaluates its statements in order, each once, and then its
 result, and it produces the result's value; without a result, or if the
-result produces none, the block [produces no value](#no-value). The
+result produces none, the block [produces `void`](#producing-void). The
 statements' own values are not used. A `=>` statement anywhere but last in a
 block is a syntax error, and so is one in a statement list, which has no
 result. A block holds at least a statement or a result: `{}` is the empty
@@ -1332,11 +1332,11 @@ if (<test>) <block> else if (<test>) <block> ...
 ```
 
 It evaluates the test, an expression in parentheses, which must produce a
-`boolean`: if it produces no value, or a value of another type, that is a
+`boolean`: if it produces `void`, or a value of another type, that is a
 runtime error, located at the test. If the test is `true`, the `if`
 evaluates the first block and produces what it produces; if `false`, the
-`else` block, and produces what that produces, or, with no `else`, no
-value. Only the block the test chooses is evaluated. A block produces a
+`else` block, and produces what that produces, or, with no `else`,
+`void`. Only the block the test chooses is evaluated. A block produces a
 value only through its `=>` statement (see [blocks](#blocks)), so an `if`
 which yields a value is written with one in each block:
 `if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
@@ -1377,7 +1377,7 @@ A `block` makes a new breaker, an object of class `Breaker` (see
 block. While the block is being evaluated, `break <name> => <expression>`
 ends it at once with the expression's value, which must be a value: an
 expression which produces none there is an error, as for any argument; and
-`break <name> => void` ends it with no value. If neither is evaluated, the
+`break <name> => void` ends it with `void`. If neither is evaluated, the
 `block` produces what its block produces. A `break` ends whatever is being
 evaluated inside the block, however deeply: the rest of an array, a call's
 other arguments, an `if`, a `while`, an inner `block` (a `break` of an outer
@@ -1392,9 +1392,9 @@ included, and a keyword form without parentheses; a `{` there begins a
 record or a block expression (`break k => { a: 1 }` breaks with the record),
 and a `?` the [`?` operator](#the--operator). The word `void` alone there
 (followed by the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
-where a line break ends a statement, a line break) means no value, rather
-than an expression which produces none; a `void` which begins a larger
-expression (`void ?? 1`) is part of the value.
+where a line break ends a statement, a line break) means no argument (the
+`break` gives `void`), rather than an argument which produces `void`; a
+`void` which begins a larger expression (`void ?? 1`) is part of the value.
 
 The breaker is bound under the name `break <name>`, which is not an
 identifier, so the plain `<name>` is not bound: `break <name> => void` is a
@@ -1438,8 +1438,8 @@ continue
 Before each time round, it evaluates the condition, which must produce a
 `boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
 and then the condition again; if it is `false`, the `while` ends, and
-produces no value. Inside the block (and the condition), `break` (or
-`break void`) ends the `while` at once, with no value, and
+produces `void`. Inside the block (and the condition), `break` (or
+`break void`) ends the `while` at once, with `void`, and
 `break <expression>` ends it with the expression's value (which must be a
 value, as with a named `break`); `continue`
 ends the current time round at once, and the condition is evaluated again.
@@ -1448,11 +1448,11 @@ text, even from inside a [function](#functions) defined within that
 `while`; one with no `while` around it is a syntax error, and so is a
 value after `continue`. A `break`'s value follows the word directly, a
 whole expression, a `?:` included, and a keyword form without parentheses,
-and `void` alone there means no value, as after a named `break`'s `=>` (see
+and `void` alone there means no argument, as after a named `break`'s `=>` (see
 [named blocks](#named-blocks-and-break)). What ends the `break` ends it with
-no value: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
+`void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
 where a line break ends a statement, a line break. So, as in JS, a `break`
-followed by a line break takes no value, and the next line is a statement of
+followed by a line break breaks with `void`, and the next line is a statement of
 its own. A `=>` directly after `break` is a syntax error.
 A `while` and these words are [keyword forms](#keyword-forms).
 
@@ -1518,9 +1518,9 @@ evaluated in: a call of it evaluates the block, or the expression after
 `=>`, in a scope inside that environment, in which each required parameter
 is bound to the argument in its place; each optional parameter to the
 argument in its place, if the call gives one, and otherwise to
-[no value](#no-value); and the rest parameter, if there is one, to an array
+[`void`](#producing-void); and the rest parameter, if there is one, to an array
 of the arguments after those (empty if there are none). The call produces
-what the block produces (its `=>` value, or no value without one), or what
+what the block produces (its `=>` value, or `void` without one), or what
 the expression produces. A call with fewer arguments than there are required
 parameters, or, with no rest parameter, more than there are required and
 optional ones together, is a runtime error. A named function is bound to its
@@ -1528,8 +1528,8 @@ own name in that scope too, so that it can call itself; the name is bound
 nowhere else.
 
 An omitted optional parameter is bound, so referring to it is no unbound
-variable, but the reference produces no value, which is an error where a
-value is required, as for any expression which produces none. A
+variable, but the reference produces `void`, which is an error where a
+value is required, as for any expression which produces `void`. A
 [`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), and the
 [`?` operator](#the--operator) tells whether it was given (`if (?x) {
 ... }`).
@@ -1556,9 +1556,9 @@ program:4:1-7: Function takes 1 or 2 arguments; got 0.
 ```
 
 A **`return`** ends a call of the innermost function around it at once:
-`return` alone with no value, and `return <expression>` with the
+`return` alone with `void`, and `return <expression>` with the
 expression's value. Its value follows it as a `break`'s does (see
-[`while`](#while)), so a `return` followed by a line break takes no value,
+[`while`](#while)), so a `return` followed by a line break returns `void`,
 as in JS. A `return` refers to the innermost function written around it,
 never to one which only calls the function it is in; with no function
 around it, it is a syntax error. A function whose body uses `return` makes
@@ -1745,7 +1745,7 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   `int`, and so on. So any result can be the receiver of another:
   `it.tag.type` on an instance yields `@symbol`, and `it.blob.length`
   on a hash yields the payload length in bytes. (A method may instead produce
-  [no value](#no-value).)
+  [`void`](#producing-void).)
 * Which methods a value has depends only on its type, except for a value of
   type [`object`](../runtime/object.md), where it depends on the object. For
   example, `.length` applies to every array, string, and `blob`, and to
@@ -1781,22 +1781,22 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   which is that one with the declaration's name bound to the value, in place
   of any binding the name had. A declaration yields no result.
 
-### No value
+### Producing `void`
 
-A method, and so a call of a function, may **produce no value**: it is
-applied for what it does, as a [stream](../runtime/streams.md)'s `printStr`
-is applied for what it prints. An expression whose last getter call, method
-call, bracket form, or call produces no value produces none itself, and so
-does that expression in parentheses. A getter may produce no value too,
-where what it gets is not there, as the `.name` of an
-[`iota`](../runtime/iota.md) which has no name does. The expression `void`
-produces no value and does nothing else, as does a [block](#blocks)
-without a result. A reference to a [function](#functions)'s optional
-parameter which the call did not give produces no value too.
+A method, and so a call of a function, may **produce `void`**, that is, no value
+at all: it is applied for what it does, as a [stream](../runtime/streams.md)'s
+`printStr` is applied for what it prints. An expression whose last getter call,
+method call, bracket form, or call produces `void` produces `void` itself, and
+so does that expression in parentheses. A getter may produce `void` too, where
+what it gets is not there, as the `.name` of an [`iota`](../runtime/iota.md)
+which has no name does. The expression `void` produces `void` and does nothing
+else, as does a [block](#blocks) without a result. A reference to a
+[function](#functions)'s optional parameter which the call did not give produces
+`void` too.
 
-* At the top level, an expression which produces no value yields no result:
+* At the top level, an expression which produces `void` yields no result:
   a context which writes each result, as `fvi` does, writes nothing for it.
-* Anywhere a value is required, an expression which produces no value is a
+* Anywhere a value is required, an expression which produces `void` is a
   runtime error: as the receiver of a getter call, a method call, a bracket
   form, or a call; as an argument or a bracket key; as an array element, a
   hole count, a record key or value, or an instance's tag or payload; and as
@@ -1807,7 +1807,7 @@ parameter which the call did not give produces no value too.
   it before any expression (so `[void]` has a hole, and `[(void)]` is the
   error).
 * A [`void` wrangler](#the-void-wrangler) gives an expression which may
-  produce no value an alternative: `a ?? b` is what `a` produces, or else
+  produce `void` an alternative: `a ?? b` is what `a` produces, or else
   what `b` does. It is how a program has a value either way.
 * The [`?` operator](#the--operator) tells whether an expression produces a
   value: `?a` is `true` or `false`.
@@ -1819,7 +1819,7 @@ a
 b
 
 $ fvi --no-read '[1, stdout.printStr("")]'
-program:1:5-23: Cannot use an expression which produces no value as a method argument.
+program:1:5-23: Cannot use an expression which produces `void` as a method argument.
 
 $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
@@ -1843,7 +1843,7 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * A getter call whose getter the value's type does not have.
 * A call of a value which is not a function, or of a function with the wrong
   number of arguments, or with arguments which are not what it accepts.
-* An expression which [produces no value](#no-value), where a value is
+* An expression which [produces `void`](#producing-void), where a value is
   required.
 * An alternative of a [`void` wrangler](#the-void-wrangler) whose own
   evaluation fails, when it is evaluated. The error names the alternative.
@@ -2027,9 +2027,9 @@ a `primary`. A `break` followed by an `identifier` and a `=>` is a
 follows the word directly; a line break that ends a statement, or a `;`,
 `}`, `)`, `]`, `,`, or `:` there, ends the form with none. A `"void"` (in a
 `namedBreak` or a `loopCall`) is the word `void` followed by what would end
-the form, and means no value; a `void` followed by anything else begins an
-`expression`. The `identifier` after `block`, a `namedBreak`'s `break`, or
-`breaker` is not a reserved word. A `loopCall`
+the form, and means no argument (the form gives `void`); a `void` followed
+by anything else begins an `expression`. The `identifier` after `block`, a
+`namedBreak`'s `break`, or `breaker` is not a reserved word. A `loopCall`
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block (a `functionExpr` in between included), one that is a `return` is
 inside a `functionExpr`'s body, and `continue` has no `expression`. A `functionExpr`'s
@@ -2069,12 +2069,12 @@ method calls, and two of its operators, have precedents in other languages:
   the operator `??`, whose right operand is evaluated only when it is needed,
   and which the grammar keeps from being mixed with `&&` or `||` without
   parentheses. ECMAScript's `??` yields its right operand for `null` and
-  `undefined`; a `void` wrangler yields its alternative only for no value.
+  `undefined`; a `void` wrangler yields its alternative only for `void`.
 * Perl's [`<=>`](https://perldoc.perl.org/perlop#Equality-Operators)
   (`perlop`, "Equality Operators"): the spelling of the trinary and
   quaternary compare operators. Perl's `<=>` returns `undef` when an operand
   is a NaN, and `<`, `<=`, `>`, and `>=` are then false, as the quaternary
-  compare produces no value for an unordered pair.
+  compare produces `void` for an unordered pair.
 * E's [`escape` expression](http://www.erights.org/elang/blocks/escapeExpr.html)
   (erights.org, "The 'escape' Expression"), `escape <hatch> { <body> }`:
   the form and meaning of Flan's [named blocks](#named-blocks-and-break), a

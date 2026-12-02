@@ -44,14 +44,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read 'iota().name.type'
 --
 stderr:
-program:1:1-16: Cannot use an expression which produces no value as the receiver of a getter call.
+program:1:1-16: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read '[iota().name]'
 --
 stderr:
-program:1:2-12: Cannot use an expression which produces no value as a method argument.
+program:1:2-12: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

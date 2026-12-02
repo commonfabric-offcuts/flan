@@ -537,7 +537,7 @@ Every type has these six:
   the value and `<other>` stand in the
   [intra-type order](#order-within-a-shape), as a `symbol`: `@"<"` if the
   value is before `<other>`, `@"=="` if the two are equal, and `@">"` if the
-  value is after it; and no value if the two are unordered. `<other>` must
+  value is after it; and `void` if the two are unordered. `<other>` must
   be of the value's shape: an argument of another shape is an error. The
   answer is `@"=="` exactly when the method `op ==` yields `true`. The
   comparisons `<`, `<=`, `>`, `>=`, and `<=>` call this method. (There are

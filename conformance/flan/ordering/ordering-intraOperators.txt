@@ -76,28 +76,28 @@ $ fvi --no-read --write-format=compact '"before"; nan <=> 1.; "after"'
 $ fvi --no-read 'const x = nan <=> 1.; x'
 --
 stderr:
-program:1:11-20: Cannot use an expression which produces no value as the value of a `const`.
+program:1:11-20: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
 $ fvi --no-read '[nan <=> 1., 1]'
 --
 stderr:
-program:1:2-11: Cannot use an expression which produces no value as a method argument.
+program:1:2-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota(nan <=> 1.)'
 --
 stderr:
-program:1:6-15: Cannot use an expression which produces no value as a call argument.
+program:1:6-15: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
 $ fvi --no-read '(nan <=> 1.) == @"<"'
 --
 stderr:
-program:1:2-11: Cannot use an expression which produces no value as a method argument.
+program:1:2-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -307,14 +307,14 @@ exit 1
 $ fvi --no-read '1 < iota().name'
 --
 stderr:
-program:1:5-15: Cannot use an expression which produces no value as a method argument.
+program:1:5-15: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name <=> 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces no value as a method argument.
+program:1:1-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

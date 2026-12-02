@@ -247,7 +247,7 @@ describe('Function', () => {
       } catch (e) {
         expect(e).toBeInstanceOf(FabrivalRuntimeError);
         expect(/** @type {*} */ (e).message).toBe('@12+1: Cannot use an '
-          + 'expression which produces no value as a method argument.');
+          + 'expression which produces `void` as a method argument.');
         expect(/** @type {*} */ (e).span).toEqual({ start: 12, length: 1 });
         return;
       }

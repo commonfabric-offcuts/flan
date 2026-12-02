@@ -60,7 +60,7 @@ exit 2
 $ fvi 'it.f(...void)' < null.fval
 --
 stderr:
-stdin: program:1:9-12: Cannot use an expression which produces no value as the arguments of a method call.
+stdin: program:1:9-12: Cannot use an expression which produces `void` as the arguments of a method call.
 --
 exit 1
 
@@ -81,14 +81,14 @@ exit 2
 $ fvi 'it.f(void)' < null.fval
 --
 stderr:
-stdin: program:1:6-9: Cannot use an expression which produces no value as a method argument.
+stdin: program:1:6-9: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[void]' < null.fval
 --
 stderr:
-stdin: program:1:4-7: Cannot use an expression which produces no value as a bracket key.
+stdin: program:1:4-7: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 

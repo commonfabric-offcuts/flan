@@ -140,7 +140,7 @@ describe('VoidWrangler', () => {
     expect(run('iota().name ?? iota().name ?? iota().name')).toBeNull();
     expect(() => prepare('iota().name ?? iota().name')
       .evaluate(newVat().globalEnvironment))
-      .toThrow('Cannot use an expression which produces no value as a result.');
+      .toThrow('Cannot use an expression which produces `void` as a result.');
   });
 
   test('evaluates nothing after the operand which produces a value', () => {

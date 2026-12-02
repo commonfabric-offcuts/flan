@@ -15,7 +15,7 @@ exit 1
 $ fvi --no-read 'void ? 1 : 2'
 --
 stderr:
-program:1:1-4: Cannot use an expression which produces no value as an if test.
+program:1:1-4: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 

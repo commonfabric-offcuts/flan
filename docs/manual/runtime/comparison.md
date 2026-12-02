@@ -65,7 +65,7 @@ true
 Each method takes two arguments, each of which must be a value: a call
 with any other number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and so is an
-argument which [produces no value](../flan/README.md#no-value). The result
+argument which [produces `void`](../flan/README.md#producing-void). The result
 is a [`boolean`](../data-model/boolean.md).
 
 `:==:` looks first at the types of the two values:
@@ -264,7 +264,7 @@ two values are equal, or one is before the other, or the two are unordered:
 * `<a> <=> <b>`, which is `intrinsics."infix <=>"(<a>, <b>)` -- **The
   quaternary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
   if the two are equal, and `@">"` if `<a>` is after `<b>`; and
-  [no value](../flan/README.md#the-void-wrangler) if the two are unordered.
+  [`void`](../flan/README.md#the-void-wrangler) if the two are unordered.
 * `<a> < <b>`, which is `intrinsics."infix <"(<a>, <b>)` -- `true` if `<a>`
   is before `<b>`, and `false` if not.
 * `<a> <= <b>`, which is `intrinsics."infix <="(<a>, <b>)` -- `true` if
@@ -306,8 +306,8 @@ first value yields when given the second, and the answer of `!=` is the
 opposite of that. The answer of `<=>` is what the method `op <=>` of the
 first value yields when given the second, and the other four answer from
 that method too: `<` is `true` for `@"<"`; `<=` for `@"<"` or `@"=="`; `>`
-for `@">"`; `>=` for `@">"` or `@"=="`; and each is `false` otherwise, no
-value included. An error from the method is the error of the comparison.
+for `@">"`; `>=` for `@">"` or `@"=="`; and each is `false` otherwise, `void`
+included. An error from the method is the error of the comparison.
 
 Two values of different types are a
 [runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
@@ -437,7 +437,7 @@ Every type has the methods `op ==` and `op <=>`, two of the
 one argument, which must be of the receiver's shape. `op ==` yields a
 `boolean`, whether the receiver and the argument are equal by the intra-type
 comparison; and `op <=>`, the quaternary compare, yields `@"<"`, `@"=="`, or
-`@">"`, or no value if the two are unordered. `op <=>` yields `@"=="`
+`@">"`, or `void` if the two are unordered. `op <=>` yields `@"=="`
 exactly when `op ==` yields `true`. An argument of another shape is the
 runtime error the comparisons give.
 
@@ -468,12 +468,12 @@ program:1:1-13: Cannot call `."op <"()` on a value of type `int`.
 
 ## Errors
 
-An operand which produces no value is a runtime error, as is a direct call
+An operand which produces `void` is a runtime error, as is a direct call
 of one of the methods with any number of arguments but two:
 
 ```
 $ fvi --no-read '1 :!=: iota().name'
-program:1:8-18: Cannot use an expression which produces no value as a method argument.
+program:1:8-18: Cannot use an expression which produces `void` as a method argument.
 
 $ fvi --no-read 'intrinsics."infix :==:"(1)'
 program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.

@@ -26,7 +26,7 @@ one to evaluate), a `Loop` (an expression evaluated forever, which only an
 escape ends: a `while` is one, between two blocks with breakers), a
 `Function` (parameters and an expression, whose
 value is a new function closing over the environment), an `IsVoid` (whether
-an expression produces no value: the `?` operator is a call of `op !` on
+an expression produces `void`: the `?` operator is a call of `op !` on
 one), or an `Intrinsics` (the intrinsics object itself, which a
 runtime evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses

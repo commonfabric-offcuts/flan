@@ -181,7 +181,7 @@ exit 2
 $ fvi --no-read 'void :<: 1'
 --
 stderr:
-program:1:1-4: Cannot use an expression which produces no value as a method argument.
+program:1:1-4: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

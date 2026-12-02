@@ -215,7 +215,7 @@ defaulting to the JSON or JavaScript answer.
   New syntax is added the same way: as a stated rewrite into the core syntax,
   documented as that rewrite, not as a new primitive. A form is core syntax
   only where no rewrite can say what it means, as the `void` wrangler `??`
-  cannot be a call of a method of an operand which produces no value.
+  cannot be a call of a method of an operand which produces `void`.
 * **Binary operators.** An expression's operands are read with no binary
   operator in them, and joined by one kind of operator (see
   `#parseOperatorChain()` in `@this/flan-parse`'s `LanguageParser`), so that no

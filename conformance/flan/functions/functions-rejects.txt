@@ -184,14 +184,14 @@ exit 1
 $ fvi --no-read '(fn (a?) => a + 1)()'
 --
 stderr:
-program:1:13: Cannot use an expression which produces no value as a method argument.
+program:1:13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '(fn (a?) => [a])()'
 --
 stderr:
-program:1:14: Cannot use an expression which produces no value as a method argument.
+program:1:14: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

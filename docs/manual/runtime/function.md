@@ -27,7 +27,7 @@ other number is a runtime error naming the function (or not, for a function
 with no name). What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
-[no value](../flan/README.md#no-value).
+[`void`](../flan/README.md#producing-void).
 
 ## Methods
 
@@ -36,8 +36,8 @@ Besides [an object's](./object.md#methods):
 * `(<arguments>)` -- Calls the function with the arguments, and yields its
   result. It takes as many arguments as the function does.
 * `.apply(<array>)` -- Calls the function with the elements of the array as
-  the arguments, in order, and yields its result, or produces no value where
-  the call produces none: `f.apply([1, 2])` is the call `f(1, 2)`. The
+  the arguments, in order, and yields its result, or produces `void` where
+  the call does: `f.apply([1, 2])` is the call `f(1, 2)`. The
   function checks the count, as for any call. The argument must be an array,
   and it may not have a hole, since a hole is no argument; either is a
   [runtime error](../flan/errors.md#runtime-error-catalog).

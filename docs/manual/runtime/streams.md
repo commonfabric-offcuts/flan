@@ -60,8 +60,8 @@ Besides [an object's](./object.md#methods):
   with. The evaluating context closes the streams a file system opened
   which are still open when the program ends.
 
-No method produces a value (see
-[no value](../flan/README.md#no-value)): a call of one is for what it does.
+Every method produces
+[`void`](../flan/README.md#producing-void): a call of one is for what it does.
 
 ```
 $ fvi --no-read 'stdout.printValue({ a: [1, "x"] })'
@@ -325,7 +325,7 @@ does not bind `stdin`. A program embedding the library gives a vat its
 `stdin`, if any, as a source of bytes when it makes the vat. A stream a
 [file system](./file-system.md) opens to read reads from its file.
 
-The end of the input is no value, so that
+At the end of the input, a read produces `void`, so that
 [`??`](../flan/README.md#the-void-wrangler) gives what to use instead.
 
 ### Methods
@@ -333,15 +333,15 @@ The end of the input is no value, so that
 Besides [an object's](./object.md#methods):
 
 * `.readByte()` -- The next byte, as an [`int`](../data-model/int.md) from 0
-  through 255, or no value at the end of the input.
+  through 255, or `void` at the end of the input.
 * `.readBytes(<count>)` -- The next bytes, at most `<count>` of them, as a
-  [`blob`](../data-model/blob.md): fewer only at the end of the input, and no
-  value if the input has already ended. `<count>` is an `int`, at least `0`;
+  [`blob`](../data-model/blob.md): fewer only at the end of the input, and
+  `void` if the input has already ended. `<count>` is an `int`, at least `0`;
   with `0`, the result is an empty `blob`, and nothing is read.
 * `.readAll()` -- The rest of the input, as a `blob`, empty if the input has
   already ended.
 * `.readValue()`, `.readValue(<options>)` -- The next value, read as text in
-  a format, or no value if the input has none left. With no options, the
+  a format, or `void` if the input has none left. With no options, the
   format is [FVAL1](../formats/fval1/README.md). The options are a record,
   [below](#the-read-options). Each call reads one value; with `toEnd`, that
   value is the whole rest of the input.

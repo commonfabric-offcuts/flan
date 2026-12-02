@@ -84,14 +84,14 @@ exit 1
 $ fvi --no-read 'intrinsics."infix :==:"(iota().name, 1)'
 --
 stderr:
-program:1:25-35: Cannot use an expression which produces no value as a method argument.
+program:1:25-35: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix :!=:"(1, stdout.printStr(""))'
 --
 stderr:
-program:1:28-46: Cannot use an expression which produces no value as a method argument.
+program:1:28-46: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -158,7 +158,7 @@ exit 1
 $ fvi --no-read '"a"."op :==:"(iota().name)'
 --
 stderr:
-program:1:15-25: Cannot use an expression which produces no value as a method argument.
+program:1:15-25: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

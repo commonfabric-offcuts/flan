@@ -38,7 +38,7 @@ A class has what every object has, and:
 
 * `.name` -- The class's name, a [`symbol`](../data-model/symbol.md):
   `@Function`, `@Class`, and so on.
-* `.superclass` -- The class's superclass, or no value for `Base`.
+* `.superclass` -- The class's superclass, or `void` for `Base`.
 * `.isInstance(<value>)` -- Whether the value is an object whose class is
   this class or a class under it, a [`boolean`](../data-model/boolean.md).
   A value which is not an object is an instance of no class.

@@ -231,7 +231,7 @@ describe('If', () => {
         FabrivalRuntimeError);
 
       expect(message).toContain(
-        'Cannot use an expression which produces no value as an if test.');
+        'Cannot use an expression which produces `void` as an if test.');
     });
   });
 

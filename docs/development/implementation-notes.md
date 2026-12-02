@@ -159,8 +159,8 @@ rather than inventing its own wording, and its error classes report stable names
 each class holds its name as a literal so that bundling cannot change it).
 
 A runtime error's message describes the operation that failed in the
-desugared program, such as a method argument with no value, rather than the
-source form it came from, such as an array element. The location, a span of
+desugared program, such as a method argument which produces `void`, rather than
+the source form it came from, such as an array element. The location, a span of
 the source, is what connects the message to what was written: it points at
 the element, the key, or the operand. So a message carries no knowledge of
 the sugar, and the AST stays the plain desugared form; where the location

@@ -204,8 +204,8 @@ describe('the comparison operators', () => {
 
   test.each`
     source                     | message
-    ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
-    ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'1 :==: [1][5]'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'[1][5] :==: 1'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'1 :==: (y)'}            | ${'`y`: Unbound variable: `y`.'}
@@ -342,8 +342,8 @@ describe('the ordering operators', () => {
 
   test.each`
     source                     | message
-    ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
-    ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] :>: 1'}          | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
@@ -480,8 +480,8 @@ describe('the intra-type equality operators', () => {
     ${'[1] == [1, 2]'}                 | ${'`[1] == [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
     ${'{ a: 1 } != { b: 1 }'}          | ${'`{ a: 1 } != { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'`#quant[m: 1.] == #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
-    ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] == 1'}                   | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);
@@ -553,9 +553,9 @@ describe('the intra-type ordering operators', () => {
     expect(run('(nan <=> 1.) ?? @unordered')?.string).toBe('unordered');
     expect(run('(1. <=> 2.) ?? @unordered')?.string).toBe('<');
     expect(() => run('[nan <=> 1.]')).toThrow(
-      'Cannot use an expression which produces no value as a method argument.');
+      'Cannot use an expression which produces `void` as a method argument.');
     expect(() => run('(nan <=> 1.) == @"<"')).toThrow(
-      '`nan <=> 1.`: Cannot use an expression which produces no value '
+      '`nan <=> 1.`: Cannot use an expression which produces `void` '
       + 'as a method argument.');
   });
 
@@ -639,8 +639,8 @@ describe('the intra-type ordering operators', () => {
     ${'{ a: 1 } >= { b: 1 }'}          | ${'`{ a: 1 } >= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`#quant[m: 1.] < #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `OutputStream`, `Function`.'}
-    ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
-    ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces no value as a method argument.'}
+    ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FabrivalRuntimeError);

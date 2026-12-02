@@ -92,8 +92,8 @@ Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
-`VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for some, to no
-value).
+`VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for
+some, to `void`).
 
 ### Apply
 
@@ -132,7 +132,7 @@ function's method [`apply`](../runtime/function.md) does: `f(...xs)` and
 
 `core.flan.ast.Block@1`: a [block](./README.md#blocks), an expression whose
 statements are evaluated in order in a scope of its own, and which produces
-its result's value, or no value if it has none. A program that `flan` runs
+its result's value, or `void` if it has none. A program that `flan` runs
 is one, without its braces.
 
 A block may have a **breaker**, as a
@@ -142,7 +142,7 @@ evaluating it first makes a new breaker (an
 `iota` sequence number), bound under the `breaker` name in the block's
 scope (its statements and its result). If the breaker's method `break` is
 called while the block is being evaluated, the block produces at once what
-that call gives it, a value or no value; otherwise it produces what it
+that call gives it, a value or `void`; otherwise it produces what it
 otherwise would. A runtime error in the block is not caught. A block with
 no breaker makes none.
 
@@ -200,10 +200,10 @@ whose value is a new function (an
 environment the node is evaluated in. A call of the function evaluates
 `expr` in a scope inside that environment, in which each parameter is bound
 (a `required` one to the argument in its place; an `optional` one to the
-argument in its place if the call gives one, and otherwise to no value, so
-that a `VarRef` of it produces none; a `rest` one to an array of the
+argument in its place if the call gives one, and otherwise to `void`, so
+that a `VarRef` of it produces `void`; a `rest` one to an array of the
 arguments after those) and, if there is a `name`, so is the function itself
-under it; it produces what `expr` produces, value or no value. A call with
+under it; it produces what `expr` produces, a value or `void`. A call with
 too few arguments, or with too many and no `rest` parameter, is a runtime
 error.
 
@@ -219,7 +219,7 @@ error.
 `core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
 which must produce a `boolean`, and then the branch the test chooses, and
 produces what that branch produces; with no `else`, a `false` test produces
-no value. Only the chosen branch is evaluated.
+`void`. Only the chosen branch is evaluated.
 
 * `test`: an expression.
 * `then`: an expression, the branch for a `true` test.
@@ -239,9 +239,9 @@ See
 
 ### IsVoid
 
-`core.flan.ast.IsVoid@1`: a test of whether an expression produces no value
-(`void`), which evaluates `expr`, fully, and produces `true` if it produced
-no value, or `false` if it produced a value, which it discards.
+`core.flan.ast.IsVoid@1`: a test of whether an expression produces `void`,
+which evaluates `expr`, fully, and produces `true` if it produced
+`void`, or `false` if it produced a value, which it discards.
 
 * `expr`: an expression.
 

@@ -160,7 +160,7 @@ describe('IsVoid', () => {
       source            | message
       ${'?x'}           | ${'`x`: Unbound variable: `x`.'}
       ${'?[][5]'}       | ${'`[][5]`: Index 5 out of range (length 0).'}
-      ${'?[v][0]'}      | ${'`v`: Cannot use an expression which produces no value as a method argument.'}
+      ${'?[v][0]'}      | ${'`v`: Cannot use an expression which produces `void` as a method argument.'}
     `('reports $message for $source', ({ source, message }) => {
       expect(() => run(source)).toThrow(message);
     });

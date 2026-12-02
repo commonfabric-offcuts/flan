@@ -529,8 +529,8 @@ Each result is written to the output (stdout, unless `--write-to` or
 output form, followed by a newline. The output is canonical: it does not depend
 on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer. An expression which
-[produces no value](../flan/README.md#no-value) has no result, and nothing is
-written for it: no line, in any form.
+[produces `void`](../flan/README.md#producing-void) has no result, and
+nothing is written for it: no line, in any form.
 
 The form is selected with `--write-format=<format>[:<variants>]`:
 

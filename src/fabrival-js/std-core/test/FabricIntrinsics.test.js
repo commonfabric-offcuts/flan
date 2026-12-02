@@ -451,7 +451,7 @@ describe('FabricIntrinsics', () => {
     expect(evaluate(vat, '[nan]."op <=>"([nan]) ?? @unordered').string)
       .toBe('unordered');
     expect(() => evaluate(vat, 'intrinsics."infix <=>"(nan, 1.)')).toThrow(
-      'produces no value');
+      'produces `void`');
   });
 
   test.each(['<', '<=', '>', '>='])('`op %s` is not a method', (name) => {

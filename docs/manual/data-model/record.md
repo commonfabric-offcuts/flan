@@ -131,7 +131,7 @@ spread   ::= "..." expression
   the record has no property with that key. Its key may be of any form, a part
   included: `{ (k): void }`. Here `void` is part of the record's syntax, as it
   is in an array [hole](array.md#fval1-syntax), read before any expression:
-  the [expression `void`](../flan/README.md#no-value) produces no value, so
+  the [expression `void`](../flan/README.md#producing-void) produces `void`, so
   `{ a: (void) }` is the runtime error for a record value which produces
   none, and `{ a: void * 2 }` is a syntax error. The `void` entry is Flan's
   alone: in FVAL1, a record either has a property or does not, and `void`

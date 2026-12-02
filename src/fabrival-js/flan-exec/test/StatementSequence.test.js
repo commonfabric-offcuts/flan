@@ -174,7 +174,7 @@ describe('StatementSequence', () => {
   test('requires a declaration\'s expression to produce a value', () => {
     expect(() => run('const a = iota().name')).toThrow(
       '`iota().name`: Cannot use an expression which '
-        + 'produces no value as the value of a `const`.');
+        + 'produces `void` as the value of a `const`.');
     expect(() => run('const a = iota().name')).toThrow(FabrivalRuntimeError);
     expect(() => run('1; const a = [1][5]; 2')).toThrow(
       '`[1][5]`: Index 5 out of range (length 1).');

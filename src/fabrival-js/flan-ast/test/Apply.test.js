@@ -141,9 +141,9 @@ describe('Apply', () => {
 
     test('requiring the arguments to produce a value', () => {
       expect(run(FlanParser.parseExpression('iota(...iota().name)')))
-        .toThrow('Cannot use an expression which produces no value as the arguments of a call.');
+        .toThrow('Cannot use an expression which produces `void` as the arguments of a call.');
       expect(run(FlanParser.parseExpression('[1].f(...iota().name)')))
-        .toThrow('Cannot use an expression which produces no value as the arguments of a method call.');
+        .toThrow('Cannot use an expression which produces `void` as the arguments of a method call.');
     });
   });
 });

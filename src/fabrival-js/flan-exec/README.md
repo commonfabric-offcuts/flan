@@ -5,7 +5,7 @@ Flan's evaluation, of the AST of `@this/flan-ast`. `FlanRuntime` prepares a
 parsed program or expression for evaluation: `prepareStatementSequence()`
 makes a `PreparedStatementSequence`, whose `results(env)` evaluates the
 statements in order,
-yielding each expression's result (`null` for one which produces no value)
+yielding each expression's result (`null` for one which produces `void`)
 and nothing for a declaration, whose name is bound for the statements after
 it by threading the environment from statement to statement; and
 `prepareExpression()` makes a `PreparedExpression`, whose `evaluate(env)`
@@ -20,7 +20,7 @@ private), each evaluating its own part, polymorphically.
 `MethodCaller`, which `CallExec` and `ApplyExec` share, is where a method's
 name becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values (or to
-no value, as an omitted optional parameter is bound), with nothing of
+`void`, as an omitted optional parameter is bound), with nothing of
 Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
 any, which an `BreakerExec` makes its breaker's `iota` with, and a
 `FunctionExec` its function's. `Vat` makes the

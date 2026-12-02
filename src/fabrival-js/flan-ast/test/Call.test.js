@@ -268,10 +268,10 @@ describe('a call, evaluated', () => {
     const env = new Vat().globalEnvironment;
 
     expect(() => evaluate('[1][iota().name]', env))
-      .toThrow('Cannot use an expression which produces no value as a bracket key.');
+      .toThrow('Cannot use an expression which produces `void` as a bracket key.');
     expect(() => evaluate('iota(iota().name)', env))
-      .toThrow('Cannot use an expression which produces no value as a call argument.');
+      .toThrow('Cannot use an expression which produces `void` as a call argument.');
     expect(() => evaluate('(1)."op :==:"(iota().name)', env))
-      .toThrow('Cannot use an expression which produces no value as a method argument.');
+      .toThrow('Cannot use an expression which produces `void` as a method argument.');
   });
 });

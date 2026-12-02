@@ -133,7 +133,7 @@ exit 1
 $ fvi --no-read 'intrinsics."infix :<=>:"(1, iota().name)'
 --
 stderr:
-program:1:29-39: Cannot use an expression which produces no value as a method argument.
+program:1:29-39: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

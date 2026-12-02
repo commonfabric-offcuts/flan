@@ -622,7 +622,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An expression which produced no value, where a value is required.
+   * An expression which produced `void`, where a value is required.
    *
    * @param {string} use What the value was for, in words with their
    *   article, such as `a method argument` or `the receiver of a getter
@@ -631,7 +631,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static noValueFor(use) {
     return new FabrivalRuntimeError(
-      `Cannot use an expression which produces no value as ${use}.`);
+      `Cannot use an expression which produces \`void\` as ${use}.`);
   }
 
   /**

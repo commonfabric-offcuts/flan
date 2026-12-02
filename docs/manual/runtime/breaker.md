@@ -27,7 +27,7 @@ but only a live one can break.
 Besides [an object's](./object.md#methods):
 
 * `.break()`, `.break(<value>)` -- Ends the evaluation of the `block` which
-  made this breaker, which then produces the value, or no value if none is
+  made this breaker, which then produces the value, or `void` if none is
   given. It never returns: whatever was being evaluated inside that
   `block`, however deeply, is abandoned, including any inner `block`. If
   the breaker is finished, it is a

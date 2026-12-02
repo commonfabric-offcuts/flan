@@ -403,7 +403,7 @@ outside could tell, and the code does neither.
   parameters Flan's method takes, since the runtime takes the arity from the
   function's `length`. An optional argument is a parameter with a default of
   `null`, declared to the base class with `_prot_optionalArguments()`; and a
-  member returns `null` when its method produces no value. The kinds of
+  member returns `null` when its method produces `void`. The kinds of
   `object` are subclasses of `FabricObject`, each defining its kind's
   methods, and all of the one type. A method's name is any text, so most of these members
   have computed names: the method `get length`, which the getter call

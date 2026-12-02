@@ -310,7 +310,7 @@ a string's `.type` is `@string`, a string has:
   `""`.
 * `.indexOf(string)`, `.lastIndexOf(string)` -- The index of the first or
   the last place the given string occurs in this one, as an `int` counting
-  code points, as `[index]` does; or, where it does not occur, no value
+  code points, as `[index]` does; or, where it does not occur, `void`
   (unlike JavaScript's `-1`), so that `??` gives a default. The empty string
   occurs at `0` first and at the length last.
 

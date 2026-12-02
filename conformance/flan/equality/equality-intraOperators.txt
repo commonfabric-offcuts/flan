@@ -307,14 +307,14 @@ exit 1
 $ fvi --no-read '1 == iota().name'
 --
 stderr:
-program:1:6-16: Cannot use an expression which produces no value as a method argument.
+program:1:6-16: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'iota().name != 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces no value as a method argument.
+program:1:1-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

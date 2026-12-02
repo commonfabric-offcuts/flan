@@ -62,7 +62,7 @@ program's value. What the program prints to `stdout` and `stderr` (see
 prints nothing more. With `--eval`, the program's value, if it has one, is
 printed to `stdout` as the program's own `stdout.printValue()` would print it
 with no options: the value of the one expression, or of the block's `=>`
-statement. A block with no `=>` statement, or whose result produces no value,
+statement. A block with no `=>` statement, or whose result produces `void`,
 prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'`
 prints `b`'s value.
 

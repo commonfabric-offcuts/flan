@@ -272,7 +272,7 @@ describe('the prefix operators', () => {
     ${'! [1]'}                 | ${'`! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
     ${'!stdout'}               | ${'`!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
     ${'!n == t'}               | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'(~iota().name) ?? 1'}   | ${'`~iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
+    ${'(~iota().name) ?? 1'}   | ${'`~iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
     ${'![1][5]'}               | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'t."op !"(1)'}           | ${'`t."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
     ${'-t'}                    | ${'`-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
@@ -286,7 +286,7 @@ describe('the prefix operators', () => {
     ${'-stdout'}               | ${'`-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
     ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of type `int`.'}
     ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
-    ${'(-iota().name) ?? 1'}   | ${'`-iota().name`: Cannot use an expression which produces no value as the receiver of a method call.'}
+    ${'(-iota().name) ?? 1'}   | ${'`-iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
     ${'n."op -"(1, 2)'}        | ${'`n."op -"(1, 2)`: Method `."op -"()` takes 0 or 1 arguments; got 2.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(message);

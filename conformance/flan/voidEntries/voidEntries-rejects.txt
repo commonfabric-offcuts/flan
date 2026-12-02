@@ -16,35 +16,35 @@ null
 $ fvi '{ a: (void) }' < null.fval
 --
 stderr:
-stdin: program:1:7-10: Cannot use an expression which produces no value as a method argument.
+stdin: program:1:7-10: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '[(void)]' < null.fval
 --
 stderr:
-stdin: program:1:3-6: Cannot use an expression which produces no value as a method argument.
+stdin: program:1:3-6: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '#T@1(void)' < null.fval
 --
 stderr:
-stdin: program:1:6-9: Cannot use an expression which produces no value as a method argument.
+stdin: program:1:6-9: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '[1].f(void)' < null.fval
 --
 stderr:
-stdin: program:1:7-10: Cannot use an expression which produces no value as a method argument.
+stdin: program:1:7-10: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '{ (void): 1 }' < null.fval
 --
 stderr:
-stdin: program:1:4-7: Cannot use an expression which produces no value as a method argument.
+stdin: program:1:4-7: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

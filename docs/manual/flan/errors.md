@@ -599,7 +599,7 @@ any parentheses, or at the spread's operand among whose elements it
 is: so an array or record literal's computed key, spread, or hole count of
 the wrong type is located there, since the literal desugars to method
 calls; see [arrays](./ast.md#arrays) and [records](./ast.md#records)); a variable with no binding; or the expression of a `const` declaration
-which produces no value. The parts of an
+which produces `void`. The parts of an
 [array literal](./ast.md#arrays) are arguments of the calls it desugars to,
 so an element, a spread's operand, or a hole count which an array rejects is
 located at itself. A part of a
@@ -668,9 +668,9 @@ unbound variable:
   object which is not a function). An object with no name is not named:
   `` Cannot call an object which has no method `op ()`. ``, and likewise
   for the others.
-* `Cannot use an expression which produces no value as <use>.` -- An
-  expression which [produces no value](./README.md#no-value) where a value is
-  required. `<use>` says what the value was for: `the receiver of a getter
+* `` Cannot use an expression which produces `void` as <use>. `` -- An
+  expression which [produces `void`](./README.md#producing-void) where a value
+  is required. `<use>` says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`; `the arguments of a call`
   (or of `a method call`, and so on: those of a call with an argument

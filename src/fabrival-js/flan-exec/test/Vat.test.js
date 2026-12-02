@@ -133,7 +133,7 @@ describe('an expression which produces no value', () => {
       .toBeNull();
     expect(() => FlanRuntime.prepareExpression(expression).evaluate(env()))
       .toThrow(
-        'Cannot use an expression which produces no value as a result.');
+        'Cannot use an expression which produces `void` as a result.');
     expect(prepare('(stdout.printStr("a"))').evaluateElseNull(env()))
       .toBeNull();
     expect(prepare('1').evaluateElseNull(env())).not.toBeNull();
@@ -141,12 +141,12 @@ describe('an expression which produces no value', () => {
 
   test.each`
     text                               | message
-    ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces no value as the receiver of a getter call.'}
-    ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces no value as the receiver of a bracket form.'}
-    ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a call argument.'}
-    ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
-    ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
-    ${'[...stdout.printStr("a")]'}     | ${'`stdout.printStr("a")`: Cannot use an expression which produces no value as a method argument.'}
+    ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces `void` as the receiver of a getter call.'}
+    ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces `void` as the receiver of a bracket form.'}
+    ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a call argument.'}
+    ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'[...stdout.printStr("a")]'}     | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
   `('is an error where a value is required: $text', ({ text, message }) => {
     expect(() => prepare(text).evaluateElseNull(env()))
       .toThrow(message);
