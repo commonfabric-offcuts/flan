@@ -170,11 +170,11 @@ export class Block extends FabricInstance {
   /** @type {string} What the result must be, for argument errors. */
   static #RESULT =
     'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-    + '|Function';
+    + '|Function|IsVoid';
 
   /** @type {string} What the statements must be, for argument errors. */
   static #STATEMENTS = 'Array<Literal|VarRef|Call|Apply|VoidWrangler'
-    + '|Intrinsics|Block|If|Loop|Function|VarDef>';
+    + '|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef>';
 
   /**
    * Gets the name the syntax binds an escaper to, for the name written after

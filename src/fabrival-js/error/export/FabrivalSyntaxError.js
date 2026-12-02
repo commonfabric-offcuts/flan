@@ -662,6 +662,19 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A required parameter after an optional one, in a function's parameters.
+   *
+   * @param {string} name The required parameter's name.
+   * @param {object} location Where it is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static requiredAfterOptional(name, location) {
+    return new FabrivalSyntaxError(
+      `Cannot put the required parameter \`${name}\` after an optional one.`,
+      location);
+  }
+
+  /**
    * A declaration of a name which an earlier statement of the same list
    * declares.
    *

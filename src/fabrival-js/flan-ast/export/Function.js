@@ -13,10 +13,13 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * @typedef {{ name: string, kind: 'required'|'rest' }} FunctionParam
+ * @typedef {{ name: string, kind: 'required'|'optional'|'rest' }}
+ *   FunctionParam
  * A function's parameter: the name it binds, and its kind. A `required`
- * parameter binds one argument; a `rest` one, the last if there is one,
- * binds an array of the arguments after those the required ones take.
+ * parameter binds one argument; an `optional` one binds one argument if the
+ * call gives it, and otherwise binds its name to no value; a `rest` one, the
+ * last if there is one, binds an array of the arguments after those the
+ * others take.
  */
 
 /**
@@ -32,8 +35,8 @@ import { AstPayload } from '#p/AstPayload';
  * As a value, it is the instance `core.flan.ast.Function@1 { name?, params,
  * expr }`, whose `name` is a `symbol` and whose `params` is an array of
  * records `{ name, kind }`, each `name` a `symbol` and each `kind` the symbol
- * `@required` or `@rest` (see the manual's page on Flan AST types); the
- * getters give the names as strings.
+ * `@required`, `@optional`, or `@rest` (see the manual's page on Flan AST
+ * types); the getters give the names as strings.
  */
 export class Function extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -54,8 +57,8 @@ export class Function extends FabricInstance {
    *
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order:
-   *   the `required` ones, then at most one `rest`; no two with the same
-   *   name.
+   *   the `required` ones, then the `optional` ones, then at most one
+   *   `rest`; no two with the same name.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
@@ -133,10 +136,10 @@ export class Function extends FabricInstance {
   /** @type {string} What the expression must be, for argument errors. */
   static #EXPRESSION =
     'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-    + '|Function';
+    + '|Function|IsVoid';
 
   /** @type {ReadonlyArray<string>} The kinds of parameter. */
-  static #KINDS = Object.freeze(['required', 'rest']);
+  static #KINDS = Object.freeze(['required', 'optional', 'rest']);
 
   /**
    * Makes an instance.
@@ -159,24 +162,28 @@ export class Function extends FabricInstance {
    * @returns {ReadonlyArray<FunctionParam>} The copy.
    */
   static #checkParams(params) {
-    const what = 'array of `{ name: string, kind: \'required\'|\'rest\' }`, '
-      + 'the `rest` one last, no name twice';
+    const what = 'array of `{ name: string, kind: '
+      + '\'required\'|\'optional\'|\'rest\' }`, in that order of kind, '
+      + 'at most one `rest`, no name twice';
 
     if (!Array.isArray(params)) {
       throw FabrivalArgumentError.mustBe('params', what);
     }
 
     const names  = new Set();
+    let   order  = 0;
     const result = params.map((param, i) => {
       const { name, kind } = param ?? {};
+      const kindOrder      = Function.#KINDS.indexOf(kind);
 
-      if ((typeof name !== 'string') || !Function.#KINDS.includes(kind)
-          || names.has(name)
+      if ((typeof name !== 'string') || (kindOrder < 0)
+          || names.has(name) || (kindOrder < order)
           || ((kind === 'rest') && (i !== (params.length - 1)))) {
         throw FabrivalArgumentError.mustBe('params', what);
       }
 
       names.add(name);
+      order = kindOrder;
 
       return Object.freeze({ name, kind });
     });

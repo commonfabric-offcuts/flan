@@ -12,8 +12,8 @@ import { VarRef } from '@this/flan-ast';
 /**
  * The executable form of a `VarRef`: what evaluating a variable reference
  * does, which is to produce the value its name is bound to in the
- * environment. One of the internal objects that `Translator` makes from a
- * parsed expression.
+ * environment, or no value for a name bound to none. One of the internal
+ * objects that `Translator` makes from a parsed expression.
  */
 export class VarRefExec {
   /** @type {string} The name. */
@@ -44,16 +44,17 @@ export class VarRefExec {
   }
 
   /**
-   * Evaluates the reference: the value its name is bound to.
+   * Evaluates the reference: the value its name is bound to, or `null` if
+   * it is bound to no value (as an omitted optional parameter is).
    *
    * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The value.
+   * @returns {?BaseFabricValue} The value, or `null` for no value.
    * @throws {FabrivalRuntimeError} Thrown if the name is not bound.
    */
-  evaluate(env) {
+  evaluateElseNull(env) {
     const result = env.lookupElseNull(this.#name);
 
-    if (result === null) {
+    if ((result === null) && !env.has(this.#name)) {
       throw FabrivalRuntimeError.withSpan(
         FabrivalRuntimeError.unboundVariable(
           VarRef.referenceTextOf(this.#name)),
@@ -61,17 +62,6 @@ export class VarRefExec {
     }
 
     return result;
-  }
-
-  /**
-   * Evaluates the reference, as {@link #evaluate} does: a reference always
-   * produces a value, or fails.
-   *
-   * @param {Environment} env The environment.
-   * @returns {BaseFabricValue} The value.
-   */
-  evaluateElseNull(env) {
-    return this.evaluate(env);
   }
 
   static {

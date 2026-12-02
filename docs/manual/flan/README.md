@@ -567,6 +567,41 @@ true
 false
 ```
 
+### The `?` operator
+
+`?a`, "has a value", is a [prefix operator](#prefix-operators) which tells
+whether its operand produces a value: it evaluates `a`, fully, and its
+result is `true` if `a` produced a value, or `false` if it produced
+[none](#no-value), the value itself being discarded. It is a test of
+presence where a [`void` wrangler](#the-void-wrangler) would not do, as
+for an optional parameter whose being given matters, not only its value
+(`if (?x) { ... }`).
+
+* `?a` is defined as `IsVoid(a)."op !"()`: a call of `op !` on what an
+  `IsVoid` of the operand produces, an AST node which has no syntax of its
+  own and produces `true` when its expression produces no value (see the
+  [Flan AST types](./ast.md#isvoid)).
+* An error in `a` is an error of the whole expression, as anywhere, and so
+  is a reference to an unbound variable: `?` tells about a value, not about
+  a name.
+* Like the other prefix operators, it binds tighter than every binary
+  operator, belongs to no [cluster](#operator-clusters), and stands
+  directly before a `??` only in parentheses (`?a` always produces a
+  value).
+* `??` is one token, so at an operand `??a` is a syntax error, not `?(?a)`:
+  the test of a test is written `?(?a)`, or `? ?a`. After an operand, a `?`
+  is the [conditional operator](#the-conditional-operator)'s: `a ? ?b : c`
+  is a conditional whose second part is `?b`. And `a ??? b`, the longest
+  token first, is `a ?? ?b`.
+
+```
+$ fvi --no-read --write-format=compact '[?1, ?void, ?stdout.printStr("printed\n"), ?(?void)]
+const f = fn (x?) { => if (?x) { => x } else { => @none } }; [f(1), f()]'
+printed
+[true,false,false,true]
+[1,@none]
+```
+
 ### Comparison operators
 
 There are fourteen **comparison operators**, in two groups of seven. Each
@@ -873,7 +908,9 @@ of its three parts except in parentheses.
 
 `:` begins the tokens of the comparison operators that start with it
 (`:<:`, `:==:`, and the like), and the longest token is read: write a space
-after the `:` in `a ? b : <...>` should anything after it begin so. As for
+after the `:` in `a ? b : <...>` should anything after it begin so. A `?`
+right after the conditional's `?` is the [`?` operator](#the--operator):
+`a ? ?b : c`. As for
 every operator, the line-break rule of [statement lists](#statement-lists)
 holds: in a list, outside parentheses, a conditional is on one line.
 
@@ -926,10 +963,12 @@ program:1:7: Cannot mix `&` with `==` without parentheses.
 
 ### Prefix operators
 
-There are four **prefix operators**, each written before an expression, its
-**operand**, and each defined as a call, with no arguments, of a method of
-the operand named `op`, one space, and the operator (see
-[core syntax and transformations](#core-syntax-and-transformations)):
+There are five **prefix operators**, each written before an expression, its
+**operand**. Four are each defined as a call, with no arguments, of a method
+of the operand named `op`, one space, and the operator (see
+[core syntax and transformations](#core-syntax-and-transformations)), and
+the fifth, `?`, as a call of `op !` on whether the operand produces no value
+(see [the `?` operator](#the--operator)):
 
 * `!a` is defined as `(a)."op !"()`. On a `boolean`, it is the logical "not"
   (see [`boolean`](../data-model/boolean.md#methods)).
@@ -941,6 +980,9 @@ the operand named `op`, one space, and the operator (see
 * `-a` is defined as `(a)."op -"()`. On an `int` or a `float`, it is the
   negation (see [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
+
+* `?a` is defined as `IsVoid(a)."op !"()`: `true` if `a` produces a value,
+  and `false` if it produces none.
 
 No other type has any of these methods, so `!1`, `~true`, and `-"a"` are
 runtime errors, of a method call of a method the receiver's type does not
@@ -995,7 +1037,8 @@ have.
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces no value](#no-value) is a runtime error, the one
-  for the receiver of a method call, which it is.
+  for the receiver of a method call, which it is, but for `?`, whose operand
+  may produce none.
 
 ```
 $ fvi --no-read --write-format=compact '!true; !false; [~0, ~5, ~-1, ~~5]'
@@ -1052,7 +1095,7 @@ parentheses. Within a cluster, from the tightest-binding:
 | comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
-A prefix operator (`!`, `~`, `+`, `-`) is in no cluster: it binds tighter
+A prefix operator (`?`, `!`, `~`, `+`, `-`) is in no cluster: it binds tighter
 than every binary operator, and stands beside any of them but `??` (see
 [prefix operators](#prefix-operators)).
 
@@ -1347,8 +1390,9 @@ value: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or, where
 a line break ends a statement, a line break. So, as in JS, an escape
 followed by a line break takes no value, and the next line is a statement of
 its own. A `{` after `escape <name>` begins its value, a record or a block
-expression: `escape k { a: 1 }` escapes with the record. A `=>` there is a
-syntax error.
+expression: `escape k { a: 1 }` escapes with the record; and a `?` begins
+it, the [`?` operator](#the--operator): `break ?x` ends a loop with whether
+`x` has a value. A `=>` there is a syntax error.
 
 The escaper is bound under the name `escape <name>`, which is not an
 identifier, so the plain `<name>` is not bound: `escape <name>` is a call of
@@ -1447,9 +1491,10 @@ fn <name>(<params>) => <expression>
 ```
 
 The name is optional. The parameters, in parentheses and separated by
-commas, are identifiers, each a required parameter, and the last may instead
-be `...` and an identifier, a rest parameter; no two have the same name, and
-none is a reserved word. A function is a [keyword form](#keyword-forms), and
+commas, are the required ones, each an identifier; then the optional ones,
+each an identifier and `?` (`x?`); and then, last, at most one rest
+parameter, `...` and an identifier. No two have the same name, and none is a
+reserved word. A function is a [keyword form](#keyword-forms), and
 its block, or its `=>`, must be on the line of its `)` where a line break
 ends a statement.
 
@@ -1459,13 +1504,23 @@ Evaluating a function expression makes a new
 has one. The function closes over the environment the expression is
 evaluated in: a call of it evaluates the block, or the expression after
 `=>`, in a scope inside that environment, in which each required parameter
-is bound to the argument in its place and the rest parameter, if there is
-one, to an array of the arguments after those (empty if there are none).
-The call produces what the block produces (its `=>` value, or no value
-without one), or what the expression produces. A call with fewer arguments
-than there are required parameters, or, with no rest parameter, more, is a
-runtime error. A named function is bound to its own name in that scope too,
-so that it can call itself; the name is bound nowhere else.
+is bound to the argument in its place; each optional parameter to the
+argument in its place, if the call gives one, and otherwise to
+[no value](#no-value); and the rest parameter, if there is one, to an array
+of the arguments after those (empty if there are none). The call produces
+what the block produces (its `=>` value, or no value without one), or what
+the expression produces. A call with fewer arguments than there are required
+parameters, or, with no rest parameter, more than there are required and
+optional ones together, is a runtime error. A named function is bound to its
+own name in that scope too, so that it can call itself; the name is bound
+nowhere else.
+
+An omitted optional parameter is bound, so referring to it is no unbound
+variable, but the reference produces no value, which is an error where a
+value is required, as for any expression which produces none. A
+[`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), and the
+[`?` operator](#the--operator) tells whether it was given (`if (?x) {
+... }`).
 
 ```
 $ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3)
@@ -1476,6 +1531,16 @@ add(1)'
 3628800
 [1,[2,3],10]
 program:4:1-6: Function takes 2 arguments; got 1.
+
+$ fvi --no-read --write-format=compact 'const greet = fn (name, greeting?) => [greeting ?? "hello", name]
+greet("Flan"); greet("Flan", "hi")
+const f = fn (a, b?, ...rest) => [a, ?b, rest]; f(1); f(1, 2, 3, 4)
+greet()'
+["hello","Flan"]
+["hi","Flan"]
+[1,false,[]]
+[1,true,[3,4]]
+program:4:1-7: Function takes 1 or 2 arguments; got 0.
 ```
 
 An escape reaches out of a function: a function made inside a `block`
@@ -1689,7 +1754,8 @@ does that expression in parentheses. A getter may produce no value too,
 where what it gets is not there, as the `.name` of an
 [`iota`](../runtime/iota.md) which has no name does. The expression `void`
 produces no value and does nothing else, as does a [block](#blocks)
-without a result.
+without a result. A reference to a [function](#functions)'s optional
+parameter which the call did not give produces no value too.
 
 * At the top level, an expression which produces no value yields no result:
   a context which writes each result, as `fvi` does, writes nothing for it.
@@ -1706,6 +1772,8 @@ without a result.
 * A [`void` wrangler](#the-void-wrangler) gives an expression which may
   produce no value an alternative: `a ?? b` is what `a` produces, or else
   what `b` does. It is how a program has a value either way.
+* The [`?` operator](#the--operator) tells whether an expression produces a
+  value: `?a` is `true` or `false`.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -1798,8 +1866,9 @@ escapeCall     ::= "escape" identifier expression?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" expression? | "continue"
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" expression)
-params         ::= identifier ("," identifier)* ("," "..." identifier)?
+params         ::= param ("," param)* ("," "..." identifier)?
                  | "..." identifier
+param          ::= identifier "?"?
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -1815,7 +1884,7 @@ bitXor         ::= bitAnd ("^" bitAnd)*
 bitAnd         ::= shift ("&" shift)*
 shift          ::= operand (("<<" | ">>") operand)*
 operand        ::= prefixOp operand | postfixed
-prefixOp       ::= "!" | "~" | "+" | "-"
+prefixOp       ::= "?" | "!" | "~" | "+" | "-"
 postfixed      ::= primary
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
@@ -1864,6 +1933,7 @@ a * b    is defined as  intrinsics."infix *"(a, b)
 a / b    is defined as  intrinsics."infix /"(a, b)
 a % b    is defined as  intrinsics."infix %"(a, b)
 a ** b   is defined as  intrinsics."infix **"(a, b)
+?a       is defined as  IsVoid(a)."op !"()
 !a       is defined as  (a)."op !"()
 ~a       is defined as  (a)."op ~"()
 +a       is defined as  (a)."op +"()
@@ -1875,7 +1945,9 @@ An `expression` with a `?` is a
 an `operatorExpr` and whose other two parts are `expression`s, which makes
 it bind loosest and join from the right. An `operatorExpr` with a `??` is a
 [`void` wrangler](#the-void-wrangler), which is core syntax and has no other
-form. A `comparison` has one
+form. `??` is one token, so the `prefixOp` `?` directly followed by another
+is written with a space or parentheses between them (`? ?a`, `?(?a)`); a
+`?` after an `operand` is the conditional's. A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the
 comparison a `conjunct`). A `logical` has at least one `&&` or `||`, `&&`
@@ -1918,8 +1990,9 @@ word (and name) directly; a line break that ends a statement, or a `;`,
 after `block`, `escape`, or `escaper` is not a reserved word. A `loopCall`
 is inside a `whileExpr`'s condition or block (a `functionExpr` in between
 included), and `continue` has no `expression`. A `functionExpr`'s
-`identifier`s (its name and parameters) are not reserved words, and no two
-of its parameters are the same.
+`identifier`s (its name and parameters) are not reserved words, no two of
+its parameters are the same, and its optional parameters (each a `param`
+with a `?`) come after its required ones.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
 `block`, `escape`, `escaper`, `while`, `break`, `continue`, or `fn`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s

@@ -18,8 +18,10 @@ import { FabricObject } from '#x/FabricObject';
  * A function, per the manual's runtime chapter: an object that can be
  * called, which is to say a value of type `object` of the class which has the
  * method `op ()`. Besides the `iota` every object has, it has an arity, the
- * number of arguments a call must give, or, for one with a rest parameter,
- * the fewest it may give. What a call does is a JS function, the body.
+ * number of arguments a call must give, or, for one with optional or rest
+ * parameters, the fewest it may give; one with optional parameters and no
+ * rest parameter may be given up to that many more. What a call does is a
+ * JS function, the body.
  */
 export class FabricFunction extends FabricObject {
   /** @type {number} How many arguments a call takes. */
@@ -35,6 +37,12 @@ export class FabricFunction extends FabricObject {
   #hasRest;
 
   /**
+   * @type {number} How many more arguments than the arity a call may give,
+   * for a function with optional parameters (and no rest parameter).
+   */
+  #optionalCount;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The function's `iota`.
@@ -43,8 +51,11 @@ export class FabricFunction extends FabricObject {
    * @param {FunctionBody} body Function that a call runs.
    * @param {boolean} [hasRest] Whether a call may give more arguments than
    *   `arity`, which is then the fewest it may give; default `false`.
+   * @param {number} [optionalCount] How many more arguments than `arity` a
+   *   call may give, for a function with that many optional parameters, a
+   *   non-negative integer; default `0`. Of no effect with `hasRest`.
    */
-  constructor(iota, arity, body, hasRest = false) {
+  constructor(iota, arity, body, hasRest = false, optionalCount = 0) {
     super(iota);
 
     if (!Number.isInteger(arity) || (arity < 0)) {
@@ -53,11 +64,15 @@ export class FabricFunction extends FabricObject {
       throw FabrivalArgumentError.mustBe('body', 'function');
     } else if (typeof hasRest !== 'boolean') {
       throw FabrivalArgumentError.mustBe('hasRest', 'boolean');
+    } else if (!Number.isInteger(optionalCount) || (optionalCount < 0)) {
+      throw FabrivalArgumentError.mustBe('optionalCount',
+        'non-negative integer');
     }
 
-    this.#arity   = arity;
-    this.#body    = body;
-    this.#hasRest = hasRest;
+    this.#arity         = arity;
+    this.#body          = body;
+    this.#hasRest       = hasRest;
+    this.#optionalCount = optionalCount;
   }
 
   //
@@ -81,6 +96,14 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
+   * @returns {number} How many more arguments than {@link #arity} a call may
+   * give, for a function with optional parameters: `0` if it has none.
+   */
+  get optionalCount() {
+    return this.#optionalCount;
+  }
+
+  /**
    * Calls this function.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
@@ -94,6 +117,13 @@ export class FabricFunction extends FabricObject {
       if (args.length < this.#arity) {
         throw FabrivalRuntimeError.functionArgumentCountAtLeast(
           this.name, this.#arity, args.length);
+      }
+    } else if (this.#optionalCount !== 0) {
+      const most = this.#arity + this.#optionalCount;
+
+      if ((args.length < this.#arity) || (args.length > most)) {
+        throw FabrivalRuntimeError.functionArgumentCountRange(
+          this.name, this.#arity, most, args.length);
       }
     } else if (args.length !== this.#arity) {
       throw FabrivalRuntimeError.functionArgumentCount(

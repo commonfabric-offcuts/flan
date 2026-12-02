@@ -2,7 +2,7 @@ import { BaseFabricValue, FabricBoolean } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, FlanAst, Function as FunctionNode, If, Intrinsics,
-  Literal, Loop, VarDef, VarRef, VoidWrangler
+  IsVoid, Literal, Loop, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -16,7 +16,7 @@ import { SpreadItem } from '#p/SpreadItem';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction}
+ *   |Loop|FlanFunction|IsVoid}
  *   FlanExpression
  * An expression node.
  */
@@ -1130,12 +1130,13 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a function, after the word `fn`, per the manual's
    * Flan page: an optional name, the parameters in parentheses (each an
-   * identifier, or `...` and an identifier for the rest parameter, which is
-   * last), and then either a block or `=>` and an expression, on the same
-   * line as the `)` where a line break ends a statement. A `{` there begins
-   * a block, never a record. A `break` or `continue` in the function refers
-   * to a `while` in it, not one around it. The function is marked as
-   * standing bare, which parentheses around it undo (see {@link #bareForms}).
+   * identifier for a required parameter, an identifier and `?` for an
+   * optional one, which follows the required ones, or `...` and an
+   * identifier for the rest parameter, which is last), and then either a
+   * block or `=>` and an expression, on the same line as the `)` where a
+   * line break ends a statement. A `{` there begins a block, never a record.
+   * The function is marked as standing bare, which parentheses around it
+   * undo (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `fn`, just read.
    * @param {boolean} inList Whether the function is in a list, where a line
@@ -1155,9 +1156,12 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation('(');
 
-    /** @type {Array<{ name: string, kind: 'required'|'rest' }>} */
-    const params = [];
-    const names  = new Set();
+    /**
+     * @type {Array<{ name: string, kind: 'required'|'optional'|'rest' }>}
+     */
+    const params      = [];
+    const names       = new Set();
+    let   hadOptional = false;
 
     for (;;) {
       let token = this._prot_next();
@@ -1179,14 +1183,29 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       names.add(paramName);
-      params.push({ name: paramName, kind: isRest ? 'rest' : 'required' });
 
-      const after = this._prot_next();
+      let after = this._prot_next();
+      /** @type {'required'|'optional'|'rest'} */
+      let kind  = isRest ? 'rest' : 'required';
+
+      if (!isRest && after.isPunctuation('?')) {
+        kind        = 'optional';
+        hadOptional = true;
+        after       = this._prot_next();
+      } else if ((kind === 'required') && hadOptional) {
+        throw FabrivalSyntaxError.requiredAfterOptional(
+          paramName, token.location);
+      }
+
+      params.push({ name: paramName, kind });
 
       if (after.isPunctuation(')')) {
         break;
-      } else if (isRest || !after.isPunctuation(',')) {
-        throw this._prot_mismatch(after, isRest ? '`)`' : '`,` or `)`');
+      } else if (isRest) {
+        throw this._prot_mismatch(after, '`)`');
+      } else if (!after.isPunctuation(',')) {
+        throw this._prot_mismatch(after,
+          (kind === 'required') ? '`?`, `,`, or `)`' : '`,` or `)`');
       }
     }
 
@@ -1446,9 +1465,12 @@ export class LanguageParser extends LanguageValueParser {
    * it is exactly that which we return, a `Call`, which nothing more follows
    * in the operand the form begins. So a prefix operator applies to the
    * operand after it with all that follows it there, and binds tighter than
-   * any binary operator.
+   * any binary operator. The one prefix operator which names no method is
+   * `?` (has a value): `?a` is a call of `op !` on an `IsVoid` of the
+   * operand, which tells whether the operand produces no value.
    *
-   * The call's span covers the operator and its operand.
+   * The call's span covers the operator and its operand, as does the
+   * `IsVoid`'s, for `?`.
    *
    * @param {Token} operator The operator's token, just read.
    * @param {boolean} inList Whether the expression is one of a list.
@@ -1464,8 +1486,11 @@ export class LanguageParser extends LanguageValueParser {
     const methodName =
       /** @type {string} */
       (LanguageParser.#PREFIX_OPERATORS.get(operator.text));
-    const form    = Call.of(this.expressionOf(operand), methodName, [],
-      this.#spanOf(operator.position, operand.end));
+    const span       = this.#spanOf(operator.position, operand.end);
+    const target     = (operator.text === LanguageParser.#HAS_VALUE_OPERATOR)
+      ? IsVoid.of(this.expressionOf(operand), span)
+      : this.expressionOf(operand);
+    const form       = Call.of(target, methodName, [], span);
 
     this.#prefixForms.set(form, operator.text);
 
@@ -1835,14 +1860,23 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * @type {ReadonlyMap<string, string>} The prefix operators: for each, the
    * name of the method it calls on its operand, which is `op ` and then the
-   * operator (see {@link #parsePrefixRest}).
+   * operator, but for `?`, which calls `op !` on an `IsVoid` of its operand
+   * (see {@link #parsePrefixRest}).
    */
   static #PREFIX_OPERATORS = new Map([
+    ['?', 'op !'],
     ['!', 'op !'],
     ['~', 'op ~'],
     ['+', 'op +'],
     ['-', 'op -']
   ]);
+
+  /**
+   * @type {string} The prefix operator `?`, has a value, which calls `op !`
+   * on an `IsVoid` of its operand rather than on the operand itself (see
+   * {@link #parsePrefixRest}).
+   */
+  static #HAS_VALUE_OPERATOR = '?';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';
@@ -1890,9 +1924,9 @@ export class LanguageParser extends LanguageValueParser {
    * Indicates whether a token, right after an escaping form's keyword (and
    * name), ends the form with no value: the end (of the text, or a line
    * break which ends a statement), one of {@link #VALUE_ENDERS}, or what
-   * can only follow an operand (a `.`, a `?`, or a binary operator which is
-   * not also a prefix operator), so that the form's being no operand is the
-   * error there.
+   * can only follow an operand (a `.`, or a binary operator which is not
+   * also a prefix operator), so that the form's being no operand is the
+   * error there. A `?` there is the prefix operator, beginning the value.
    *
    * @param {Token} token The token.
    * @returns {boolean} `true` iff so.
@@ -1900,7 +1934,7 @@ export class LanguageParser extends LanguageValueParser {
   static #endsEscapeForm(token) {
     return (token.kind === 'end')
       || LanguageParser.#VALUE_ENDERS.some((p) => token.isPunctuation(p))
-      || token.isPunctuation('.') || token.isPunctuation('?')
+      || token.isPunctuation('.')
       || (LanguageParser.#isBinaryOperator(token)
         && !LanguageParser.#PREFIX_OPERATORS.has(token.text));
   }

@@ -19,7 +19,7 @@ import {
  *   |import('@this/fabrival').VoidWrangler
  *   |import('@this/fabrival').Intrinsics|import('@this/fabrival').If
  *   |import('@this/fabrival').Loop
- *   |import('@this/fabrival').Function}
+ *   |import('@this/fabrival').Function|import('@this/fabrival').IsVoid}
  *   FlanExpression
  */
 

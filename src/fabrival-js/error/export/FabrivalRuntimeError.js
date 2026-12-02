@@ -587,6 +587,26 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A function with optional parameters called with a count of arguments
+   * outside the range it takes.
+   *
+   * @param {?string} name The function's name, or `null` if it has none.
+   * @param {number} least The fewest arguments it takes.
+   * @param {number} most The most arguments it takes, more than `least`.
+   * @param {number} actual How many it was given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static functionArgumentCountRange(name, least, most, actual) {
+    const range   = (most === (least + 1))
+      ? `${least} or ${most}`
+      : `${least} through ${most}`;
+    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
+
+    return new FabrivalRuntimeError(
+      `${subject} takes ${range} arguments; got ${actual}.`);
+  }
+
+  /**
    * A method called with the wrong number of arguments.
    *
    * @param {string} name The method name, without the dot.

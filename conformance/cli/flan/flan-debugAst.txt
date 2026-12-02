@@ -685,16 +685,17 @@ $ flan --debug-ast --eval 'c ? a : b'
 
 #
 # A function: a `Function` with its name, its parameters (each a record of
-# `name` and `kind`, `@required` or `@rest`), and its expression.
+# `name` and `kind`, `@required`, `@optional`, or `@rest`), and its
+# expression.
 #
 
-$ flan --debug-ast --eval 'fn f(a, ...b) => a'
+$ flan --debug-ast --eval 'fn f(a, b?, ...c) => a'
 #core.flan.ast.Function@1 {
   expr: #core.flan.ast.VarRef@1 {
     name: @a,
     span: {
       length: 1,
-      start: 17
+      start: 21
     }
   },
   name: @f,
@@ -704,14 +705,48 @@ $ flan --debug-ast --eval 'fn f(a, ...b) => a'
       name: @a
     },
     {
-      kind: @rest,
+      kind: @optional,
       name: @b
+    },
+    {
+      kind: @rest,
+      name: @c
     }
   ],
   span: {
-    length: 18,
+    length: 22,
     path: "program",
     start: 0
+  }
+}
+--
+
+#
+# `?a`: a `Call` of `op !` on an `IsVoid` of the operand, each with the
+# span of the whole `?a`.
+#
+
+$ flan --debug-ast --eval '?x'
+#core.flan.ast.Call@1 {
+  args: [],
+  name: @"op !",
+  span: {
+    length: 2,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.IsVoid@1 {
+    expr: #core.flan.ast.VarRef@1 {
+      name: @x,
+      span: {
+        length: 1,
+        start: 1
+      }
+    },
+    span: {
+      length: 2,
+      start: 0
+    }
   }
 }
 --

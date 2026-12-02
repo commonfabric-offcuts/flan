@@ -129,3 +129,61 @@ $ flan --eval 'while (true) { const v = stdin.readValue() ?? (break); const skip
 1
 3
 --
+
+#
+# Optional parameters, `x?`, after the required ones: one the call does
+# not give is bound to no value, so `??` gives it a default and `?` tells
+# whether it was given.
+#
+
+$ fvi --no-read --write-format=compact 'const greet = fn (name, greeting?) => [greeting ?? "hello", name]; [greet("Flan"), greet("Flan", "hi")]'
+[["hello","Flan"],["hi","Flan"]]
+--
+
+$ fvi --no-read --write-format=compact 'const f = fn (a?, b?) => [a ?? 0, b ?? 0, ?a, ?b]; [f(), f(1), f(1, 2)]'
+[[0,0,false,false],[1,0,true,false],[1,2,true,true]]
+--
+
+#
+# Optional parameters before a rest parameter, which collects what is
+# after them.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn (a, b?, ...rest) => [a, b ?? @none, rest]; [f(1), f(1, 2), f(1, 2, 3, 4)]'
+[[1,@none,[]],[1,2,[]],[1,2,[3,4]]]
+--
+
+#
+# A recursive function with an optional accumulator.
+#
+
+$ fvi --no-read --write-format=compact 'const sum = fn s(n, acc?) => n == 0 ? acc ?? 0 : s(n - 1, (acc ?? 0) + n); sum(10)'
+55
+--
+
+#
+# A reference to an omitted optional parameter produces no value, even
+# from a closure.
+#
+
+$ fvi --no-read --write-format=compact '(fn (a?) => a)() ?? @nothing; (fn (a?) => a)(1); (fn (a?) => fn () => a)()() ?? @still'
+@nothing
+1
+@still
+--
+
+#
+# `.apply()` takes the same counts as a call.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn (a, b?) => [a, b ?? @none]; [f.apply([1]), f.apply([1, 2])]'
+[[1,@none],[1,2]]
+--
+
+#
+# Whitespace may stand between a parameter's name and its `?`.
+#
+
+$ fvi --no-read --write-format=compact '(fn (a ?, b?) => [a, ?b])(1)'
+[1,false]
+--

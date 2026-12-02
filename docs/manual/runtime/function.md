@@ -19,9 +19,12 @@ a function by having the method `op ()`, which is what a call calls: an
 object without that method cannot be called, and calling one is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
-A function takes a fixed number of arguments, or, if it has a rest
-parameter, at least a number of them, and a call with any other number is a
-runtime error naming the function (or not, for a function with no name). What a function accepts as
+A function takes a fixed number of arguments; or, if it has optional
+parameters, a range of numbers of them, from the count of its required
+parameters through that plus the count of its optional ones; or, if it has a
+rest parameter, at least the count of its required ones. A call with any
+other number is a runtime error naming the function (or not, for a function
+with no name). What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
 [no value](../flan/README.md#no-value).

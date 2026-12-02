@@ -140,6 +140,42 @@ describe('FabricFunction', () => {
     expect(second().hasRest).toBe(false);
   });
 
+  test('with one optional argument, takes its arity or one more', () => {
+    const func = new FabricFunction(new FabricIota(0n, 'o'), 1,
+      (...args) => ((args.length === 1) ? ONE : TWO), false, 1);
+
+    expect(func.optionalCount).toBe(1);
+    expect(func.call([ONE])).toBe(ONE);
+    expect(func.call([ONE, ONE])).toBe(TWO);
+    expect(() => func.call([]))
+      .toThrow('Function `o` takes 1 or 2 arguments; got 0.');
+    expect(() => func.call([ONE, ONE, ONE]))
+      .toThrow('Function `o` takes 1 or 2 arguments; got 3.');
+  });
+
+  test('with several optional arguments, takes a range of counts', () => {
+    const func = new FabricFunction(new FabricIota(0n), 0, () => ONE, false,
+      3);
+
+    expect(func.call([])).toBe(ONE);
+    expect(func.call([ONE, ONE, ONE])).toBe(ONE);
+    expect(() => func.call([ONE, ONE, ONE, ONE]))
+      .toThrow('Function takes 0 through 3 arguments; got 4.');
+  });
+
+  test('with a rest parameter, ignores the optional count for the most', () => {
+    const func = new FabricFunction(new FabricIota(0n, 'r'), 1, () => ONE,
+      true, 1);
+
+    expect(func.call([ONE, ONE, ONE, ONE])).toBe(ONE);
+    expect(() => func.call([]))
+      .toThrow('Function `r` takes at least 1 argument; got 0.');
+  });
+
+  test('without optional arguments, has `optionalCount` zero', () => {
+    expect(second().optionalCount).toBe(0);
+  });
+
   test('a body which returns something other than a value is an argument error', () => {
     const func = new FabricFunction(new FabricIota(0n, 'bad'), 0, /** @type {*} */ (() => 1));
 
@@ -168,5 +204,7 @@ describe('FabricFunction', () => {
     expect(make('f', iota, 1.5, body)).toThrow(FabrivalArgumentError);
     expect(make('f', iota, 0, null)).toThrow(FabrivalArgumentError);
     expect(make(iota, 0, body, 'yes')).toThrow(FabrivalArgumentError);
+    expect(make(iota, 0, body, false, -1)).toThrow(FabrivalArgumentError);
+    expect(make(iota, 0, body, false, 0.5)).toThrow(FabrivalArgumentError);
   });
 });

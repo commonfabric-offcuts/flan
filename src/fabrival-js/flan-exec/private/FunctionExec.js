@@ -3,8 +3,8 @@ import { FabrivalArgumentError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
- * @typedef {{ name: string, kind: 'required'|'rest' }} FunctionParam A
- * function's parameter, as the `Function` node holds it.
+ * @typedef {{ name: string, kind: 'required'|'optional'|'rest' }}
+ *   FunctionParam A function's parameter, as the `Function` node holds it.
  */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -15,8 +15,9 @@ import { FabrivalArgumentError } from '@this/error';
  * is to make a new function (a `FabricFunction`, with the next `iota` of the
  * environment's vat, named after the function if it has a name) closing over
  * the environment. A call of that function binds the parameters to the
- * arguments, and the function's own name to the function if it has one, in
- * a scope inside that environment, and evaluates the expression there. One
+ * arguments (an optional parameter the call gives no argument for to no
+ * value), and the function's own name to the function if it has one, in a
+ * scope inside that environment, and evaluates the expression there. One
  * of the internal objects that `Translator` makes from a parsed expression.
  */
 export class FunctionExec {
@@ -25,6 +26,9 @@ export class FunctionExec {
 
   /** @type {ReadonlyArray<string>} The required parameters' names. */
   #required;
+
+  /** @type {ReadonlyArray<string>} The optional parameters' names. */
+  #optional;
 
   /** @type {?string} The rest parameter's name, or `null` for none. */
   #rest;
@@ -40,7 +44,8 @@ export class FunctionExec {
    *
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, as the
-   *   node checked them: the required ones, then at most one rest.
+   *   node checked them: the required ones, then the optional ones, then at
+   *   most one rest.
    * @param {ExpressionExec} expr The expression a call evaluates,
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
@@ -52,6 +57,8 @@ export class FunctionExec {
     this.#name     = name;
     this.#required = Object.freeze(
       params.filter((p) => (p.kind === 'required')).map((p) => p.name));
+    this.#optional = Object.freeze(
+      params.filter((p) => (p.kind === 'optional')).map((p) => p.name));
     this.#rest     = restParam?.name ?? null;
     this.#expr     = expr;
     this.#span     = span;
@@ -81,6 +88,7 @@ export class FunctionExec {
 
     const name     = this.#name;
     const required = this.#required;
+    const optional = this.#optional;
     const rest     = this.#rest;
     const expr     = this.#expr;
     let   self     = null;
@@ -92,16 +100,24 @@ export class FunctionExec {
         callEnv = callEnv.with(required[i], args[i]);
       }
 
+      for (let i = 0; i < optional.length; i++) {
+        const at = required.length + i;
+
+        callEnv = (at < args.length)
+          ? callEnv.with(optional[i], args[at])
+          : callEnv.withVoid(optional[i]);
+      }
+
       if (rest !== null) {
         callEnv = callEnv.with(rest,
-          new FabricArray(args.slice(required.length)));
+          new FabricArray(args.slice(required.length + optional.length)));
       }
 
       return expr.evaluateElseNull(callEnv);
     };
 
     self = new FabricFunction(iotaFactory.makeIota(name), required.length,
-      body, rest !== null);
+      body, rest !== null, optional.length);
 
     return self;
   }

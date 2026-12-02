@@ -102,8 +102,10 @@ program:1:8: Expected `)`.
 exit 2
 
 #
-# The operator is two `?` together: one alone is the conditional operator's
-# `?`, two apart are two of those, and of three the third is one alone.
+# The operator is two `?` together. One alone after an operand is the
+# conditional operator's `?`, and one at an operand is the prefix operator
+# `?` (see `flan/isVoid/`): so `1 ? ? 2` is a conditional with no `:`, and
+# `1 ??? 2` is `1 ?? ?2`, no error.
 #
 
 $ fvi --no-read '1 ? 2'
@@ -116,14 +118,7 @@ exit 2
 $ fvi --no-read '1 ? ? 2'
 --
 stderr:
-program:1:5: Unexpected token `?`; expected an expression.
---
-exit 2
-
-$ fvi --no-read '1 ??? 2'
---
-stderr:
-program:1:5: Unexpected token `?`; expected an expression.
+program:1:8: Expected `:`.
 --
 exit 2
 

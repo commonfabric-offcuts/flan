@@ -71,6 +71,43 @@ describe('Environment', () => {
     expect(ab.lookupElseNull('b')).toBe(two);
   });
 
+  test('`withVoid()` binds a name to no value', () => {
+    const one = new FabricInt(1n);
+    const env = Environment.EMPTY.with('a', one).withVoid('b');
+
+    expect(env.names).toStrictEqual(['a', 'b']);
+    expect(env.has('b')).toBe(true);
+    expect(env.lookupElseNull('b')).toBeNull();
+    expect(() => env.lookup('b')).toThrow(FabrivalArgumentError);
+    expect(env.lookup('a')).toBe(one);
+    expect(Object.isFrozen(env)).toBe(true);
+  });
+
+  test('`withVoid()` and `with()` replace each other\'s bindings', () => {
+    const one     = new FabricInt(1n);
+    const voided  = Environment.EMPTY.with('a', one).withVoid('a');
+    const revalue = voided.with('a', one);
+
+    expect(voided.names).toStrictEqual(['a']);
+    expect(voided.lookupElseNull('a')).toBeNull();
+    expect(revalue.lookup('a')).toBe(one);
+  });
+
+  test('`withVoid()` checks its name', () => {
+    // @ts-expect-error: a number for a name, on purpose
+    expect(() => Environment.EMPTY.withVoid(1))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('a reference to a name bound to no value produces no value', () => {
+    const env = Environment.EMPTY.withVoid('a');
+
+    expect(prepare('a').evaluateElseNull(env)).toBeNull();
+    expect(prepare('a ?? 1').evaluateElseNull(env)).toEqual(new FabricInt(1n));
+    expect(() => prepare('b').evaluateElseNull(env))
+      .toThrow('Unbound variable: `b`.');
+  });
+
   test('`with()` of a bound name replaces the binding', () => {
     const env = Environment.EMPTY
       .with('a', new FabricInt(1n))

@@ -5,8 +5,10 @@ import { FabrivalArgumentError } from '@this/error';
 
 /**
  * An environment: the bindings of variable names to values that an
- * expression is evaluated in. Instances are immutable; {@link #with} makes a
- * new one from an existing one. The context that evaluates expressions
+ * expression is evaluated in. A name may also be bound to no value (see
+ * {@link #withVoid}), as an omitted optional parameter is: it is bound, but
+ * referring to it produces no value. Instances are immutable; {@link #with}
+ * makes a new one from an existing one. The context that evaluates expressions
  * decides what is bound (`fvi` binds `it` to the value read, or does not bind
  * `it` at all with `--no-read`), and an expression that refers to an unbound
  * name fails with a runtime error when it is evaluated. An environment is a
@@ -14,7 +16,10 @@ import { FabrivalArgumentError } from '@this/error';
  * errors are worded where Flan is evaluated.
  */
 export class Environment {
-  /** @type {Map<string, BaseFabricValue>} The bindings. */
+  /**
+   * @type {Map<string, ?BaseFabricValue>} The bindings, `null` for a name
+   * bound to no value.
+   */
   #bindings;
 
   /**
@@ -28,8 +33,9 @@ export class Environment {
    * {@link Environment.fromBindings}, and {@link #with} rather than calling
    * this directly.
    *
-   * @param {Map<string, BaseFabricValue>} bindings The bindings, which this
-   *   instance takes ownership of.
+   * @param {Map<string, ?BaseFabricValue>} bindings The bindings, `null`
+   *   for a name bound to no value, which this instance takes ownership
+   *   of.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
    *   this environment is of, or `null` (the default) if it is of none.
    */
@@ -59,7 +65,7 @@ export class Environment {
   }
 
   /**
-   * Indicates whether the given name is bound.
+   * Indicates whether the given name is bound, to a value or to no value.
    *
    * @param {string} name The name.
    * @returns {boolean} Whether it is bound.
@@ -69,11 +75,12 @@ export class Environment {
   }
 
   /**
-   * Gets the value bound to the given name, which must be bound.
+   * Gets the value bound to the given name, which must be bound to a value.
    *
    * @param {string} name The name.
    * @returns {BaseFabricValue} Its value.
-   * @throws {FabrivalArgumentError} Thrown if the name is not bound.
+   * @throws {FabrivalArgumentError} Thrown if the name is not bound, or is
+   *   bound to no value.
    */
   lookup(name) {
     const result = this.lookupElseNull(name);
@@ -87,10 +94,10 @@ export class Environment {
 
   /**
    * Gets the value bound to the given name, or else `null` if it is not
-   * bound.
+   * bound or is bound to no value ({@link #has} tells the two apart).
    *
    * @param {string} name The name.
-   * @returns {?BaseFabricValue} Its value, or `null` if it is not bound.
+   * @returns {?BaseFabricValue} Its value, or `null` if it has none.
    */
   lookupElseNull(name) {
     return this.#bindings.get(Environment.#checkName(name)) ?? null;
@@ -111,6 +118,23 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, value);
+    return new Environment(bindings, this.#iotaFactory);
+  }
+
+  /**
+   * Makes an environment like this one, with the given name bound to no
+   * value (replacing any existing binding of that name): the name is bound,
+   * so it is no unbound variable, but referring to it produces no value.
+   *
+   * @param {string} name The name, any string.
+   * @returns {Environment} The new environment.
+   */
+  withVoid(name) {
+    Environment.#checkName(name);
+
+    const bindings = new Map(this.#bindings);
+
+    bindings.set(name, null);
     return new Environment(bindings, this.#iotaFactory);
   }
 

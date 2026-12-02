@@ -25,7 +25,9 @@ next), an `If` (a test and one or two branches, of which the test chooses
 one to evaluate), a `Loop` (an expression evaluated forever, which only an
 escape ends: a `while` is one, between two blocks with escapers), a
 `Function` (parameters and an expression, whose
-value is a new function closing over the environment), or an `Intrinsics` (the intrinsics object itself, which a
+value is a new function closing over the environment), an `IsVoid` (whether
+an expression produces no value: the `?` operator is a call of `op !` on
+one), or an `Intrinsics` (the intrinsics object itself, which a
 runtime evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses
 leave no node. `FreeVariables.of()` lists

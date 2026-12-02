@@ -1,0 +1,122 @@
+#
+# The prefix operator `?` in expressions that are errors.
+#
+
+#
+# `??` is one token: at an operand, it is no prefix operator.
+#
+
+$ fvi --no-read '??x'
+--
+stderr:
+program:1:1: Unexpected token `??`; expected an expression.
+--
+exit 2
+
+#
+# Like the other prefix operators, a `?` form directly before `??` needs
+# parentheses.
+#
+
+$ fvi --no-read '?(?x) ?? 1'
+--
+stderr:
+program:1:7: Cannot mix `?` with `??` without parentheses.
+--
+exit 2
+
+#
+# `?` needs an operand.
+#
+
+$ fvi --no-read '?'
+--
+stderr:
+program:1:2: Expected an expression.
+--
+exit 2
+
+$ fvi --no-read 'while (true) { break ? }'
+--
+stderr:
+program:1:24: Unexpected token `}`; expected an expression.
+--
+exit 2
+
+$ fvi --no-read '1 ?'
+--
+stderr:
+program:1:4: Expected an expression.
+--
+exit 2
+
+#
+# A keyword form is an operand only in parentheses.
+#
+
+$ fvi --no-read '?while (true) { break }'
+--
+stderr:
+program:1:2: Cannot use a `while` as an operand without parentheses.
+--
+exit 2
+
+#
+# A prefix form is not the base of `**` without parentheses.
+#
+
+$ fvi --no-read '?1 ** 2'
+--
+stderr:
+program:1:4: Cannot use a signed operand as the base of `**` without parentheses.
+--
+exit 2
+
+#
+# `?` tells about a value, not a name: an unbound variable is still an
+# error (in `fvi`, found before evaluating).
+#
+
+$ fvi --no-read '?unbound'
+--
+stderr:
+program:1:2-8: Unbound variable: `unbound`.
+--
+exit 2
+
+$ flan --eval '?unbound'
+--
+stderr:
+program:1:2-8: Unbound variable: `unbound`.
+--
+exit 1
+
+#
+# An error in the operand is an error of the whole expression, including
+# a no-value error inside it.
+#
+
+$ fvi --no-read '?[][5]'
+--
+stderr:
+program:1:2-6: Index 5 out of range (length 0).
+--
+exit 1
+
+$ fvi --no-read '?[stdout.printStr("")][0]'
+--
+stderr:
+program:1:3-21: Cannot use an expression which produces no value as a method argument.
+--
+exit 1
+
+#
+# A `?` applies to the operand with what follows it.
+#
+
+$ fvi --no-read 'const x = 1; ?x.length'
+--
+stderr:
+program:1:15-22: Cannot get `.length` of a value of type `int`.
+--
+exit 1

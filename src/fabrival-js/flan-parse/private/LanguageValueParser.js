@@ -23,7 +23,8 @@ import { VoidItem } from '#p/VoidItem';
  *   |import('@this/flan-ast').Intrinsics
  *   |import('@this/flan-ast').Block
  *   |import('@this/flan-ast').If
- *   |import('@this/flan-ast').Loop|import('@this/flan-ast').Function}
+ *   |import('@this/flan-ast').Loop|import('@this/flan-ast').Function
+ *   |import('@this/flan-ast').IsVoid}
  *   FlanExpression
  * An expression node.
  */
@@ -970,7 +971,7 @@ export class LanguageValueParser extends BaseValueParser {
    * the prefix operators.
    */
   static #EXPRESSION_OPENERS =
-    Object.freeze(['(', '[', '{', '#', '!', '~', '+', '-']);
+    Object.freeze(['(', '[', '{', '#', '?', '!', '~', '+', '-']);
 
   /**
    * @type {string} The name of the intrinsics object's method a stretch of

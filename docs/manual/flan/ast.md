@@ -91,8 +91,8 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
-`Function`, an `If`, an `Intrinsics`, a `Literal`, a `Loop`, a `VarRef`, or
-a `VoidWrangler`: a node which evaluates to a value (or, for some, to no
+`Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
+`VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for some, to no
 value).
 
 ### Apply
@@ -198,16 +198,19 @@ whose value is a new function (an
 `iota` sequence number, named after `name` if there is one) closing over the
 environment the node is evaluated in. A call of the function evaluates
 `expr` in a scope inside that environment, in which each parameter is bound
-(a `required` one to the argument in its place, a `rest` one to an array of
-the arguments after those) and, if there is a `name`, so is the function
-itself under it; it produces what `expr` produces, value or no value. A
-call with too few arguments, or with too many and no `rest` parameter, is a
-runtime error.
+(a `required` one to the argument in its place; an `optional` one to the
+argument in its place if the call gives one, and otherwise to no value, so
+that a `VarRef` of it produces none; a `rest` one to an array of the
+arguments after those) and, if there is a `name`, so is the function itself
+under it; it produces what `expr` produces, value or no value. A call with
+too few arguments, or with too many and no `rest` parameter, is a runtime
+error.
 
 * `name`: optional; a `symbol`, the function's name.
 * `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
-  the parameter binds, and `kind`, `@required` or `@rest`: the `required`
-  ones first, at most one `rest`, last; no two with the same `name`.
+  the parameter binds, and `kind`, `@required`, `@optional`, or `@rest`: the
+  `required` ones first, then the `optional` ones, then at most one `rest`,
+  last; no two with the same `name`.
 * `expr`: an expression.
 
 ### If
@@ -232,6 +235,18 @@ the [intrinsics object](../runtime/intrinsics.md), the target of the calls
 the comparison operators and computed instance and array literals parse to.
 See
 [below](#the-intrinsics-object).
+
+### IsVoid
+
+`core.flan.ast.IsVoid@1`: a test of whether an expression produces no value
+(`void`), which evaluates `expr`, fully, and produces `true` if it produced
+no value, or `false` if it produced a value, which it discards.
+
+* `expr`: an expression.
+
+There is no syntax for an `IsVoid` alone: the
+[`?` operator](./README.md#the--operator) is a `Call` of `op !` on one, as
+[below](#from-text-to-nodes).
 
 ### Literal
 
@@ -304,8 +319,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   or a `VarDef`, and its `=>` statement's expression its `result`. A program
   that `flan` runs is a `Block` too, whose text has no braces.
 * `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
-  there is one, its `params` the parameters in order (`...` marking the
-  `rest` one), and its `expr` the block; with `=> <expression>` in place of
+  there is one, its `params` the parameters in order (`?` marking the
+  `optional` ones, and `...` the `rest` one), and its `expr` the block; with `=> <expression>` in place of
   the block, its `expr` is the expression.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
@@ -348,6 +363,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   comparison, and arithmetic operator, is a `Call`, as [above](#call),
   except that a method call or a call with an argument written with `...`
   is an `Apply`, as [above](#apply).
+* `?a` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
+  the `Call` and the `IsVoid` each with the span of the whole `?a`.
 * `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
   else: false }`, and `a || b` is `If { test: a, then: true, else: If {
   test: b, then: true, else: false } }`, the `true`s and `false`s being

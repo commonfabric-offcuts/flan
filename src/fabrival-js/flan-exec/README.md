@@ -19,8 +19,9 @@ stands what its value is for, makes a `CallExec` for a `Call`, an
 private), each evaluating its own part, polymorphically.
 `MethodCaller`, which `CallExec` and `ApplyExec` share, is where a method's
 name becomes the member of a value's model protocol that it calls.
-An `Environment` is an immutable set of bindings of names to values, with
-nothing of Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
+An `Environment` is an immutable set of bindings of names to values (or to
+no value, as an omitted optional parameter is bound), with nothing of
+Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
 any, which an `EscapeExec` makes its escaper's `iota` with, and a
 `FunctionExec` its function's. `Vat` makes the
 standard global environment (the bindings of the built-in objects, from

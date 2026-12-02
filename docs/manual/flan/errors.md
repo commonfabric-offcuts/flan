@@ -398,6 +398,10 @@ Each of these is located at the start of the offending token.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
   name is `const`, `if`, `else`, `escape`, `escaper`, `while`, `break`,
   `continue`, `void`, or a keyword value. Located at the word.
+* ``Cannot put the required parameter `<name>` after an optional one.`` --
+  A [function](./README.md#functions)'s required parameter after one of its
+  optional parameters: the optional ones come after all the required ones.
+  Located at the required parameter's name.
 * ``Cannot use a `=>` statement except as the last of a block.`` -- A
   [block](./README.md#blocks)'s `=>` statement, its result, followed by
   anything but an optional `;` and the block's `}` (or the end of the text,
@@ -678,7 +682,11 @@ unbound variable:
   (one a function expression made without one), it is `Function takes ...`,
   with no name. For a function with a rest parameter, called with fewer
   arguments than its required ones, it is `Function `<name>` takes at least
-  <least> argument(s); got <actual>.`
+  <least> argument(s); got <actual>.` For one with optional parameters and
+  no rest parameter, it is `Function `<name>` takes <least> or <most>
+  arguments; got <actual>.` when it has one optional parameter, and
+  `... takes <least> through <most> arguments ...` when it has more, as
+  `` Function `f` takes 1 through 3 arguments; got 4. ``
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts

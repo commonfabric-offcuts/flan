@@ -6,6 +6,7 @@ export { FreeVariables } from '#x/FreeVariables';
 export { Function } from '#x/Function';
 export { If } from '#x/If';
 export { Intrinsics } from '#x/Intrinsics';
+export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { StatementSequence } from '#x/StatementSequence';

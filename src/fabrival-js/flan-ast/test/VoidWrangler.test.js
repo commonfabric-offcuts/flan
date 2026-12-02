@@ -211,8 +211,7 @@ describe('`??` in an expression', () => {
     ${'1 ?? 2 3'}        | ${'1:8: Unexpected token `3` after the expression.'}
     ${'(1 ?? 2'}         | ${'1:8: Expected `)`.'}
     ${'1 ? 2'}           | ${'1:6: Expected `:`.'}
-    ${'1 ? ? 2'}         | ${'1:5: Unexpected token `?`; expected an expression.'}
-    ${'1 ??? 2'}         | ${'1:5: Unexpected token `?`; expected an expression.'}
+    ${'1 ? ? 2'}         | ${'1:8: Expected `:`.'}
     ${'[void ?? 1]'}     | ${'1:7: Unexpected token `??`; expected `,` or `]`.'}
     ${'{ z: 0, "a" ?? "b": 1 }'} | ${'1:13: Unexpected token `??`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {

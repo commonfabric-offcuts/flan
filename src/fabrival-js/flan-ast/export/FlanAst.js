@@ -6,6 +6,7 @@ import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
+import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { StatementSequence } from '#x/StatementSequence';
@@ -134,6 +135,10 @@ export class FlanAst {
           /** @type {*} */ (map(node.then)),
           (node.else === null) ? null : /** @type {*} */ (map(node.else)),
           span);
+      }
+
+      case 'isVoid': {
+        return IsVoid.of(/** @type {*} */ (map(node.expr)), span);
       }
 
       case 'loop': {
