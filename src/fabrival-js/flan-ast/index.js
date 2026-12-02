@@ -1,7 +1,6 @@
 export { Apply } from '#x/Apply';
 export { Block } from '#x/Block';
 export { Call } from '#x/Call';
-export { Escape } from '#x/Escape';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
 export { Function } from '#x/Function';

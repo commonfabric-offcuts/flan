@@ -4,7 +4,7 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { AstPayload } from '#p/AstPayload';
-import { Escape } from '#x/Escape';
+import { Block } from '#x/Block';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { Loop } from '#x/Loop';
@@ -114,8 +114,8 @@ export class VarRef extends FabricInstance {
     const isBare = IdentifierUtil.isIdentifier(name)
       && (name !== VarDef.KEYWORD)
       && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
-      && (name !== Escape.KEYWORD) && (name !== Escape.ESCAPER_KEYWORD)
-      && (name !== Escape.BLOCK_KEYWORD)
+      && (name !== Block.ESCAPE_KEYWORD) && (name !== Block.ESCAPER_KEYWORD)
+      && (name !== Block.KEYWORD)
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
       && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
@@ -126,13 +126,13 @@ export class VarRef extends FabricInstance {
 
     // The name an `escape` binds its escaper under, `escape <name>`, is
     // referred to as `escaper <name>`.
-    const prefix = `${Escape.KEYWORD} `;
+    const prefix = `${Block.ESCAPE_KEYWORD} `;
 
     if (name.startsWith(prefix)) {
       const rest = name.slice(prefix.length);
 
       if (VarRef.referenceTextOf(rest) === rest) {
-        return `${Escape.ESCAPER_KEYWORD} ${rest}`;
+        return `${Block.ESCAPER_KEYWORD} ${rest}`;
       }
     }
 

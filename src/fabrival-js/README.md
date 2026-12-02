@@ -123,9 +123,9 @@ order, each depending only on those before it:
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (an instance tagged
   `core.flan.ast.<ClassName>@1`). `StatementSequence` (a parsed statement
-  list, of expressions and `const` declarations, each a `VarDef`), `Block`,
-  `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`, `Escape`,
-  `Loop`, `Function`, and `Intrinsics`,
+  list, of expressions and `const` declarations, each a `VarDef`), `Block`
+  (which may have an escaper), `VarRef`, `Literal`, `Call`, `Apply`,
+  `VoidWrangler`, `If`, `Loop`, `Function`, and `Intrinsics`,
   each with a `kind` and a static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and

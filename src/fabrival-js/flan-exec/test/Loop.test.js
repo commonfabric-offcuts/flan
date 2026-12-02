@@ -3,7 +3,7 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Block, Call, Escape, FlanAst, FreeVariables, If, Literal, Loop, VarRef
+  Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
 } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -117,7 +117,7 @@ describe('Loop', () => {
           [Literal.of(new FabricString('a'))]),
         Call.of(VarRef.of('k'), 'escape', [Literal.of(new FabricInt(5n))])
       ]);
-      const loop = Escape.of('k', Loop.of(body));
+      const loop = Block.of([], Loop.of(body), null, 'k');
       const vat  = new Vat({ stdout: sink });
       const got  = FlanRuntime.prepareExpression(loop)
         .evaluateElseNull(vat.globalEnvironment);
@@ -137,21 +137,22 @@ describe('Loop', () => {
 });
 
 describe('while', () => {
-  test('parses to `Escape`, `Loop`, `Escape`, and `If`', () => {
-    const node = /** @type {Escape} */ (
+  test('parses to a `Block`, a `Loop`, a `Block`, and an `If`', () => {
+    const node = /** @type {Block} */ (
       FlanParser.parseExpression('while (c) { 1 }'));
 
-    expect(node).toBeInstanceOf(Escape);
-    expect(node.name).toBe('escape break');
+    expect(node).toBeInstanceOf(Block);
+    expect(node.escaper).toBe('escape break');
+    expect(node.statements).toEqual([]);
 
-    const loop = /** @type {Loop} */ (node.expr);
+    const loop = /** @type {Loop} */ (node.result);
     expect(loop).toBeInstanceOf(Loop);
 
-    const inner = /** @type {Escape} */ (loop.expr);
-    expect(inner).toBeInstanceOf(Escape);
-    expect(inner.name).toBe('escape continue');
+    const inner = /** @type {Block} */ (loop.expr);
+    expect(inner).toBeInstanceOf(Block);
+    expect(inner.escaper).toBe('escape continue');
 
-    const test1 = /** @type {If} */ (inner.expr);
+    const test1 = /** @type {If} */ (inner.result);
     expect(test1).toBeInstanceOf(If);
     expect(/** @type {VarRef} */ (test1.test).name).toBe('c');
 
@@ -165,8 +166,8 @@ describe('while', () => {
     const node = FlanParser.parseExpression(
       'while (c) { continue; break 2 }');
     const body = /** @type {Block} */ (
-      /** @type {If} */ (/** @type {Escape} */ (
-        /** @type {Loop} */ (/** @type {Escape} */ (node).expr).expr).expr)
+      /** @type {If} */ (/** @type {Block} */ (
+        /** @type {Loop} */ (/** @type {Block} */ (node).result).expr).result)
         .then);
     const [cont, brk] = /** @type {Array<Call>} */ (body.statements);
 

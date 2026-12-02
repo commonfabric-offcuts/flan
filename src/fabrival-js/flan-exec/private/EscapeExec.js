@@ -7,11 +7,13 @@ import { FabricEscaper } from '@this/std-core';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * The executable form of an `Escape`: what evaluating an `escape` does, which
- * is to make a new escaper, bind its name to it, and evaluate its expression,
- * producing what the expression produces unless the escaper's `escape` is
- * called first, in which case it produces what that call gives it. One of the
- * internal objects that `Translator` makes from a parsed expression.
+ * The executable form of the escaper of a `Block` which has one: what
+ * evaluating such a block does, which is to make a new escaper, bind its name
+ * to it, and evaluate the rest of the block, producing what the block
+ * produces unless the escaper's `escape` is called first, in which case it
+ * produces what that call gives it. One of the internal objects that
+ * `Translator` makes from a parsed expression; a block with no escaper is a
+ * plain `BlockExec`, which makes none.
  */
 export class EscapeExec {
   /** @type {string} The name the escaper is bound to. */

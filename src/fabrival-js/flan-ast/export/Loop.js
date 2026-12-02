@@ -83,7 +83,7 @@ export class Loop extends FabricInstance {
 
   /** @type {string} What the expression must be, for argument errors. */
   static #EXPRESSION =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape|Loop'
+    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
     + '|Function';
 
   /**

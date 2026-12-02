@@ -7,8 +7,9 @@ or expression is a tree of nodes which are data and do nothing, each with a
 is a parsed statement list, each statement an expression or a `const`
 declaration (a `VarDef`, with a `name` and the `expression` whose value the
 name is bound to). An expression is a `Block` (statements in a scope of
-their own and an optional `result`, the expression of a final `=>`
-statement), a `VarRef` (a name the environment must bind, written
+their own, an optional `result`, the expression of a final `=>`
+statement, and an optional `escaper`, a name bound to a new escaper for the
+block, which the escaper's `escape` ends early), a `VarRef` (a name the environment must bind, written
 as an identifier or as `#ident("<name>")`; its static `referenceTextOf()`
 gives that written form), a `Literal` (a value in Flan, which is FVAL1's plus
 the broad tag forms FVAL1 cannot carry, with no format prefix), a `Call` (a
@@ -21,10 +22,9 @@ intrinsics' target, like a comparison operator's, is an `Intrinsics`), an `Apply
 one expression, an array: every method call or call with an argument spread
 among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
 next), an `If` (a test and one or two branches, of which the test chooses
-one to evaluate), an `Escape` (a name bound to a new escaper for an
-expression, which the escaper's `escape` ends early), a `Loop` (an
-expression evaluated forever, which only an escape ends: a `while` is one,
-between two `Escape`s), a `Function` (parameters and an expression, whose
+one to evaluate), a `Loop` (an expression evaluated forever, which only an
+escape ends: a `while` is one, between two blocks with escapers), a
+`Function` (parameters and an expression, whose
 value is a new function closing over the environment), or an `Intrinsics` (the intrinsics object itself, which a
 runtime evaluates without looking any name up).
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses

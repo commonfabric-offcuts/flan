@@ -3,7 +3,7 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Block, Call, Escape, FlanAst, FreeVariables, Literal, VarRef
+  Block, Call, FlanAst, FreeVariables, Literal, VarRef
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -42,44 +42,52 @@ const messageOf = (fn, errorClass) => {
   throw new Error('Did not throw.');
 };
 
-describe('Escape', () => {
+describe('a block with an escaper', () => {
   describe('constructor', () => {
-    test('makes a node with a name and an expression', () => {
-      const expr = Block.of([]);
-      const node = Escape.of('escape k', expr);
+    test('makes a block whose escaper has a name', () => {
+      const node = Block.of([], null, null, 'escape k');
 
-      expect(node.kind).toBe('escape');
-      expect(node.name).toBe('escape k');
-      expect(node.expr).toBe(expr);
+      expect(node.kind).toBe('block');
+      expect(node.escaper).toBe('escape k');
+      expect(node.statements).toEqual([]);
+      expect(node.result).toBeNull();
       expect(node.span).toBeNull();
-      expect(node.tag).toBe(Escape.TAG);
+      expect(node.tag).toBe(Block.TAG);
+      expect(String(/** @type {*} */ (node.payload).getElseNull('escaper')))
+        .toBe(String(new FabricSymbol('escape k')));
     });
 
-    test('rejects a non-string name and a non-expression', () => {
-      expect(() => Escape.of(/** @type {*} */ (1), Block.of([])))
-        .toThrow(FabrivalArgumentError);
-      expect(() => Escape.of('k', /** @type {*} */ ('x')))
+    test('a block with no escaper has none, and no such field', () => {
+      const node = Block.of([]);
+
+      expect(node.escaper).toBeNull();
+      expect(/** @type {*} */ (node.payload).getElseNull('escaper'))
+        .toBeNull();
+    });
+
+    test('rejects a non-string escaper name', () => {
+      expect(() => Block.of([], null, null, /** @type {*} */ (1)))
         .toThrow(FabrivalArgumentError);
     });
 
     test('gives the name the syntax binds', () => {
-      expect(Escape.bindingNameOf('k')).toBe('escape k');
+      expect(Block.escaperNameOf('k')).toBe('escape k');
     });
   });
 
   describe('parsing', () => {
-    test('`block <name> { ... }` is an `Escape` of a block', () => {
-      const node = /** @type {Escape} */ (
+    test('`block <name> { ... }` is a block with an escaper', () => {
+      const node = /** @type {Block} */ (
         FlanAst.withoutSpans(FlanParser.parseExpression('block k { => 1 }')));
 
-      expect(node).toBeInstanceOf(Escape);
-      expect(node.name).toBe('escape k');
-      expect(node.expr).toBeInstanceOf(Block);
+      expect(node).toBeInstanceOf(Block);
+      expect(node.escaper).toBe('escape k');
+      expect(node.result).toBeInstanceOf(Literal);
     });
 
     test('`escape <name>` is a call of `escape` with no argument', () => {
       const node = /** @type {Call} */ (/** @type {*} */ (
-        FlanParser.parseExpression('block k { escape k }')).expr.statements[0]);
+        FlanParser.parseExpression('block k { escape k }')).statements[0]);
 
       expect(node).toBeInstanceOf(Call);
       expect(node.name).toBe('escape');
@@ -91,7 +99,7 @@ describe('Escape', () => {
     test('`escape <name> <expr>` passes the expression', () => {
       const node = /** @type {Call} */ (/** @type {*} */ (
         FlanParser.parseExpression('block k { escape k 2 }'))
-        .expr.statements[0]);
+        .statements[0]);
 
       expect(node.args.length).toBe(1);
       expect(node.args[0]).toBeInstanceOf(Literal);
@@ -107,7 +115,7 @@ describe('Escape', () => {
 
     test('a value follows `escape <name>` directly, ended as a form is', () => {
       const valueCount = (text) => /** @type {*} */ (
-        FlanParser.parseExpression(text)).expr.statements[0].args.length;
+        FlanParser.parseExpression(text)).statements[0].args.length;
 
       expect(valueCount('block k { escape k { a: 1 } }')).toBe(1);
       expect(valueCount('block k { escape k -1 }')).toBe(1);
@@ -195,6 +203,11 @@ describe('Escape', () => {
     test('the escaper takes the next `iota`', () => {
       expect(run('block k { => (escaper k).iota.sequence }')).toBe(0n);
       expect(run('block k { => iota().sequence }')).toBe(1n);
+    });
+
+    test('a block with no escaper takes no `iota`', () => {
+      expect(run('{ => iota().sequence }')).toBe(0n);
+      expect(run('{ const a = { => 1 }; => iota().sequence }')).toBe(0n);
     });
 
     test('needs an environment of a vat', () => {

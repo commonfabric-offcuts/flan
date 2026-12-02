@@ -3,7 +3,6 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
-/** @typedef {import('#x/Escape').Escape} Escape */
 /** @typedef {import('#x/Function').Function} FlanFunction */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
@@ -18,7 +17,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|Escape|FlanFunction|If|Intrinsics|Literal|Loop
+ * @typedef {Apply|Block|Call|FlanFunction|If|Intrinsics|Literal|Loop
  *   |StatementSequence|VarDef|VarRef|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
@@ -66,7 +65,20 @@ export class FreeVariables {
       }
 
       case 'block': {
-        this.#addScope(node.statements, node.result);
+        if (node.escaper === null) {
+          this.#addScope(node.statements, node.result);
+        } else {
+          // The escaper's name is bound in the block only.
+          const inner = new FreeVariables();
+
+          inner.#addScope(node.statements, node.result);
+
+          for (const [name, variable] of inner.#variables) {
+            if ((name !== node.escaper) && !this.#variables.has(name)) {
+              this.#variables.set(name, variable);
+            }
+          }
+        }
         break;
       }
 
@@ -76,20 +88,6 @@ export class FreeVariables {
         if (!node.argsAreLiterals) {
           for (const arg of node.args) {
             this.#add(arg);
-          }
-        }
-        break;
-      }
-
-      case 'escape': {
-        // The name is bound in the expression only.
-        const inner = new FreeVariables();
-
-        inner.#add(node.expr);
-
-        for (const [name, variable] of inner.#variables) {
-          if ((name !== node.name) && !this.#variables.has(name)) {
-            this.#variables.set(name, variable);
           }
         }
         break;

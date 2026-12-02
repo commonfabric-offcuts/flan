@@ -90,10 +90,10 @@ it inherits, and whoever has the source finds the text there.
 
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
-the types named. An **expression** is an `Apply`, a `Block`, a `Call`, an
-`Escape`, a `Function`, an `If`, an `Intrinsics`, a `Literal`, a `Loop`, a
-`VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for
-some, to no value).
+the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
+`Function`, an `If`, an `Intrinsics`, a `Literal`, a `Loop`, a `VarRef`, or
+a `VoidWrangler`: a node which evaluates to a value (or, for some, to no
+value).
 
 ### Apply
 
@@ -135,6 +135,19 @@ statements are evaluated in order in a scope of its own, and which produces
 its result's value, or no value if it has none. A program that `flan` runs
 is one, without its braces.
 
+A block may have an **escaper**, as a
+[`block <name> { ... }`](./README.md#escape) does: then evaluating it first
+makes a new escaper (an [identity-bearing object](../runtime/escaper.md), so
+it takes the next `iota` sequence number), bound under the `escaper` name in the block's
+scope (its statements and its result). If the escaper's method `escape` is
+called while the block is being evaluated, the block produces at once what
+that call gives it, a value or no value; otherwise it produces what it
+otherwise would. A runtime error in the block is not caught. A block with
+no escaper makes none.
+
+* `escaper`: a `symbol`, the name the block's escaper is bound to, any
+  name. Not present if the block has no escaper. The syntax binds it under
+  the name `escape <name>`; the node itself binds whatever name it holds.
 * `statements`: an `array` of expressions and `VarDef` nodes, in order,
   possibly none; no two `VarDef`s of one name.
 * `result`: an expression, the expression of the block's `=>` statement. Not
@@ -176,22 +189,6 @@ literal with an expression in it is calls too, as [below](#arrays). A
 chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
-
-### Escape
-
-`core.flan.ast.Escape@1`: an [`escape`](./README.md#escape), which makes a
-new escaper (an [identity-bearing object](../runtime/escaper.md), so it takes
-the next `iota` sequence number), binds `name` to it in `expr`'s scope only,
-and evaluates `expr`. If the escaper's method `escape` is called while `expr`
-is being evaluated, the `Escape` produces at once what that call gives it, a
-value or no value; otherwise it produces what `expr` produces. A runtime
-error in `expr` is not caught.
-
-* `name`: a `symbol`, the name the escaper is bound to, any name.
-* `expr`: an expression.
-
-The syntax binds the escaper under the name `escape <name>`, and gives a
-`Block` as `expr`; the node itself binds whatever name it holds.
 
 ### Function
 
@@ -254,7 +251,8 @@ plain data: one of the field values described for the node's type, such as a
 `core.flan.ast.Loop@1`: a loop, which evaluates `expr` again and again,
 forever, and does nothing with what each evaluation produces. Only an
 escape ends it (or a runtime error, which it does not catch), so it is
-always inside an `Escape`; on its own it never produces anything.
+always inside a block with an escaper; on its own it never produces
+anything.
 
 * `expr`: an expression.
 
@@ -311,22 +309,24 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   the block, its `expr` is the expression.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
-* `block <name> { ... }` is an `Escape`, its `name` `escape <name>` and its
-  `expr` the block. `escape <name>` and `escape <name> <expression>` are a
+* `block <name> { ... }` is a `Block` whose `escaper` is `escape <name>`.
+  `escape <name>` and `escape <name> <expression>` are a
   `Call` of `escape` on the `VarRef` of `escape <name>`, with no argument or
   with the expression as its one argument; `escaper <name>` is that
   `VarRef`.
-* `while (<condition>) <block>` is an `Escape` named `escape break` whose
-  `expr` is a `Loop`, whose `expr` is an `Escape` named `escape continue`,
-  whose `expr` is an `If` with the condition as its `test`, the block as
+* `while (<condition>) <block>` is a `Block` with no statements whose
+  `escaper` is `escape break` and whose `result` is a `Loop`, whose `expr`
+  is a `Block` with no statements whose `escaper` is `escape continue` and
+  whose `result` is an `If` with the condition as its `test`, the block as
   `then`, and as `else` a `Call` of `escape` on the `VarRef` of
   `escape break` with no argument:
 
   ```
-  Escape { name: @"escape break", expr: Loop { expr:
-    Escape { name: @"escape continue", expr: If { test: <condition>,
-      then: <block>, else: Call { target: VarRef @"escape break",
-        name: @escape, args: [] } } } } }
+  Block { escaper: @"escape break", statements: [], result: Loop { expr:
+    Block { escaper: @"escape continue", statements: [], result:
+      If { test: <condition>, then: <block>,
+        else: Call { target: VarRef @"escape break", name: @escape,
+          args: [] } } } } }
   ```
 
   `break`, `break <expression>`, and `continue` are the `Call`s that

@@ -1,7 +1,7 @@
 import { BaseFabricValue, FabricBoolean } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Escape, FlanAst, Function as FunctionNode, If, Intrinsics,
+  Apply, Block, Call, FlanAst, Function as FunctionNode, If, Intrinsics,
   Literal, Loop, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
@@ -15,7 +15,7 @@ import { SpreadItem } from '#p/SpreadItem';
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction}
  *   FlanExpression
  * An expression node.
@@ -1012,14 +1012,14 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a `block`, after the word `block`, per the manual's
    * Flan page: the name, then a block on the same line (where a line break
-   * ends a statement), making an `escape` which binds the escaper under the
+   * ends a statement), making a block with an escaper, bound under the
    * name `escape <name>`. As for `if`, a `{` there begins a block, never a
-   * record. The `escape` is marked as standing bare, which parentheses
-   * around it undo (see {@link #bareForms}).
+   * record. The block is marked as standing bare, which parentheses around
+   * it undo (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `block`, just read.
    * @param {boolean} inList Whether the form is in a list.
-   * @returns {Escape} The `escape`.
+   * @returns {Block} The block, with its escaper.
    */
   #parseEscapeBlockRest(keyword, inList) {
     const name = this.#escapeNameAfter();
@@ -1029,11 +1029,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const open = this._prot_expectPunctuation('{');
-    const node = Escape.of(name, this._impl_parseBlockRest(open),
-      this.#spanOf(keyword.position));
+    const body = this._impl_parseBlockRest(open);
+    const node = Block.of(/** @type {*} */ (body.statements), body.result,
+      this.#spanOf(keyword.position), name);
 
     this.#bareForms.set(node,
-      { word: Escape.BLOCK_KEYWORD, location: keyword.location });
+      { word: Block.KEYWORD, location: keyword.location });
 
     return node;
   }
@@ -1056,11 +1057,12 @@ export class LanguageParser extends LanguageValueParser {
     const name       = this.#escapeNameAfter();
     const targetSpan = this.#spanOf(keyword.position);
     const value      = this.#escapeValueAfter(name, inList, closer, commaEnds);
-    const node       = Call.of(VarRef.of(name, targetSpan), Escape.KEYWORD,
-      (value === null) ? [] : [value], this.#spanOf(keyword.position));
+    const node       = Call.of(VarRef.of(name, targetSpan),
+      Block.ESCAPE_KEYWORD, (value === null) ? [] : [value],
+      this.#spanOf(keyword.position));
 
     this.#bareForms.set(node,
-      { word: Escape.KEYWORD, location: keyword.location });
+      { word: Block.ESCAPE_KEYWORD, location: keyword.location });
 
     return node;
   }
@@ -1122,7 +1124,7 @@ export class LanguageParser extends LanguageValueParser {
       throw this._prot_mismatch(token, 'an identifier');
     }
 
-    return Escape.bindingNameOf(token.text);
+    return Block.escaperNameOf(token.text);
   }
 
   /**
@@ -1307,17 +1309,17 @@ export class LanguageParser extends LanguageValueParser {
    * ```
    *
    * so that `break` and `continue` in it are invocations of the escapers it
-   * binds (see {@link #parseLoopEscapeRest}). The outer `escape` is marked
-   * as standing bare, which parentheses around it undo (see
+   * binds (see {@link #parseLoopEscapeRest}). The outer block is marked as
+   * standing bare, which parentheses around it undo (see
    * {@link #bareForms}).
    *
    * @param {Token} keyword The word `while`, just read.
    * @param {boolean} inList Whether the `while` is in a list.
-   * @returns {Escape} The `while`, as the outer `escape`.
+   * @returns {Block} The `while`, as the outer block with an escaper.
    */
   #parseWhileRest(keyword, inList) {
-    const breakName    = Escape.bindingNameOf(Loop.BREAK_KEYWORD);
-    const continueName = Escape.bindingNameOf(Loop.CONTINUE_KEYWORD);
+    const breakName    = Block.escaperNameOf(Loop.BREAK_KEYWORD);
+    const continueName = Block.escaperNameOf(Loop.CONTINUE_KEYWORD);
     let   cond;
     let   body;
 
@@ -1343,10 +1345,10 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const span    = this.#spanOf(keyword.position);
-    const exitEsc = Call.of(VarRef.of(breakName), Escape.KEYWORD, []);
+    const exitEsc = Call.of(VarRef.of(breakName), Block.ESCAPE_KEYWORD, []);
     const test    = If.of(cond, body, exitEsc, span);
-    const loop    = Loop.of(Escape.of(continueName, test, span), span);
-    const node    = Escape.of(breakName, loop, span);
+    const loop    = Loop.of(Block.of([], test, span, continueName), span);
+    const node    = Block.of([], loop, span, breakName);
 
     this.#bareForms.set(node,
       { word: Loop.WHILE_KEYWORD, location: keyword.location });
@@ -1398,8 +1400,8 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    const node = Call.of(VarRef.of(Escape.bindingNameOf(word), targetSpan),
-      Escape.KEYWORD, args, this.#spanOf(keyword.position));
+    const node = Call.of(VarRef.of(Block.escaperNameOf(word), targetSpan),
+      Block.ESCAPE_KEYWORD, args, this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, { word, location: keyword.location });
 
@@ -1529,11 +1531,11 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseIfRest(token, inList);
         } else if (token.text === If.ELSE_KEYWORD) {
           throw FabrivalSyntaxError.elseWithoutIf(token.location);
-        } else if (token.text === Escape.BLOCK_KEYWORD) {
+        } else if (token.text === Block.KEYWORD) {
           return this.#parseEscapeBlockRest(token, inList);
-        } else if (token.text === Escape.KEYWORD) {
+        } else if (token.text === Block.ESCAPE_KEYWORD) {
           return this.#parseEscapeRest(token, inList, closer, commaEnds);
-        } else if (token.text === Escape.ESCAPER_KEYWORD) {
+        } else if (token.text === Block.ESCAPER_KEYWORD) {
           return this.#parseEscaperRest(token);
         } else if (token.text === Loop.WHILE_KEYWORD) {
           return this.#parseWhileRest(token, inList);
@@ -1950,8 +1952,8 @@ export class LanguageParser extends LanguageValueParser {
   static #isReservedWord(word) {
     return (word === VarDef.KEYWORD)
       || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
-      || (word === Escape.KEYWORD) || (word === Escape.ESCAPER_KEYWORD)
-      || (word === Escape.BLOCK_KEYWORD)
+      || (word === Block.ESCAPE_KEYWORD) || (word === Block.ESCAPER_KEYWORD)
+      || (word === Block.KEYWORD)
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
       || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);

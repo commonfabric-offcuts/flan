@@ -4,7 +4,6 @@ import { PreparedStatementSequence } from '#x/PreparedStatementSequence';
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
-/** @typedef {import('@this/flan-ast').Escape} Escape */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -30,7 +29,7 @@ export class FlanRuntime {
   /**
    * Prepares a parsed expression for evaluation.
    *
-   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
+   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
    *   |Loop|FlanFunction}
    *   expression The expression, an expression node, as
    *   `FlanParser.parseExpression()` gives it.

@@ -17,7 +17,6 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
-/** @typedef {import('@this/flan-ast').Escape} Escape */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -31,7 +30,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction}
  *   FlanExpression
  * An expression node.
@@ -82,12 +81,26 @@ export class Translator {
       }
 
       case 'block': {
-        return new BlockExec(
-          Translator.#translateStatements(node.statements, inner),
-          (node.result === null)
-            ? null
-            : Translator.translateExpression(node.result, inner),
-          span);
+        const result = (node.result === null)
+          ? null
+          : Translator.translateExpression(node.result, inner);
+
+        if (node.escaper === null) {
+          return new BlockExec(
+            Translator.#translateStatements(node.statements, inner),
+            result, span);
+        }
+
+        // A block with no statements and a result is only its result, in
+        // the scope the escaper is bound in (the shape `while` and `return`
+        // give).
+        const body = ((node.statements.length === 0) && (result !== null))
+          ? result
+          : new BlockExec(
+            Translator.#translateStatements(node.statements, inner),
+            result, span);
+
+        return new EscapeExec(node.escaper, body, span);
       }
 
       case 'call': {
@@ -96,11 +109,6 @@ export class Translator {
           node.name,
           node.args.map((arg) => Translator.translateExpression(arg, inner)),
           span);
-      }
-
-      case 'escape': {
-        return new EscapeExec(node.name,
-          Translator.translateExpression(node.expr, inner), span);
       }
 
       case 'function': {
