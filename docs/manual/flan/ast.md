@@ -91,9 +91,9 @@ it inherits, and whoever has the source finds the text there.
 Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, an
-`Escape`, an `If`, an `Intrinsics`, a `Literal`, a `Loop`, a `VarRef`, or a
-`VoidWrangler`: a node which evaluates to a value (or, for some, to no
-value).
+`Escape`, a `Function`, an `If`, an `Intrinsics`, a `Literal`, a `Loop`, a
+`VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for
+some, to no value).
 
 ### Apply
 
@@ -193,6 +193,26 @@ error in `expr` is not caught.
 The syntax binds the escaper under the name `escape <name>`, and gives a
 `Block` as `expr`; the node itself binds whatever name it holds.
 
+### Function
+
+`core.flan.ast.Function@1`: a [function](./README.md#functions) expression,
+whose value is a new function (an
+[identity-bearing object](../runtime/function.md), so it takes the next
+`iota` sequence number, named after `name` if there is one) closing over the
+environment the node is evaluated in. A call of the function evaluates
+`expr` in a scope inside that environment, in which each parameter is bound
+(a `required` one to the argument in its place, a `rest` one to an array of
+the arguments after those) and, if there is a `name`, so is the function
+itself under it; it produces what `expr` produces, value or no value. A
+call with too few arguments, or with too many and no `rest` parameter, is a
+runtime error.
+
+* `name`: optional; a `symbol`, the function's name.
+* `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
+  the parameter binds, and `kind`, `@required` or `@rest`: the `required`
+  ones first, at most one `rest`, last; no two with the same `name`.
+* `expr`: an expression.
+
 ### If
 
 `core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
@@ -285,6 +305,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A block is a `Block`, each of its statements but a `=>` one an expression
   or a `VarDef`, and its `=>` statement's expression its `result`. A program
   that `flan` runs is a `Block` too, whose text has no braces.
+* `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
+  there is one, its `params` the parameters in order (`...` marking the
+  `rest` one), and its `expr` the block; with `=> <expression>` in place of
+  the block, its `expr` is the expression.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * `escape <name> { ... }` is an `Escape`, its `name` `escape <name>` and its

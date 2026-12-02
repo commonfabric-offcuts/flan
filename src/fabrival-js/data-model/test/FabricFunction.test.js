@@ -125,6 +125,21 @@ describe('FabricFunction', () => {
       .toThrow('Function `one` takes 1 argument; got 0.');
   });
 
+  test('with a rest parameter, takes at least its arity', () => {
+    const func = new FabricFunction(new FabricIota(0n, 'r'), 1,
+      (...args) => ((args.length === 1) ? ONE : TWO), true);
+
+    expect(func.hasRest).toBe(true);
+    expect(func.call([ONE])).toBe(ONE);
+    expect(func.call([ONE, ONE, ONE])).toBe(TWO);
+    expect(() => func.call([]))
+      .toThrow('Function `r` takes at least 1 argument; got 0.');
+  });
+
+  test('without a rest parameter, has `hasRest` false', () => {
+    expect(second().hasRest).toBe(false);
+  });
+
   test('a body which returns something other than a value is an argument error', () => {
     const func = new FabricFunction(new FabricIota(0n, 'bad'), 0, /** @type {*} */ (() => 1));
 
@@ -152,5 +167,6 @@ describe('FabricFunction', () => {
     expect(make('f', iota, -1, body)).toThrow(FabrivalArgumentError);
     expect(make('f', iota, 1.5, body)).toThrow(FabrivalArgumentError);
     expect(make('f', iota, 0, null)).toThrow(FabrivalArgumentError);
+    expect(make(iota, 0, body, 'yes')).toThrow(FabrivalArgumentError);
   });
 });

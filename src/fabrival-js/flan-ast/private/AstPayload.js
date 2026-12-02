@@ -29,7 +29,7 @@ export class AstPayload {
    */
   static EXPRESSION_KINDS = Object.freeze([
     'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics', 'block',
-    'if', 'escape', 'loop'
+    'if', 'escape', 'loop', 'function'
   ]);
 
   /** @type {string} The tag namespace of the Flan AST types. */

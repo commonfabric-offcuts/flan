@@ -570,6 +570,23 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A function with a rest parameter called with fewer arguments than it
+   * takes at least.
+   *
+   * @param {?string} name The function's name, or `null` if it has none.
+   * @param {number} least The fewest arguments it takes.
+   * @param {number} actual How many it was given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static functionArgumentCountAtLeast(name, least, actual) {
+    const noun    = (least === 1) ? 'argument' : 'arguments';
+    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
+
+    return new FabrivalRuntimeError(
+      `${subject} takes at least ${least} ${noun}; got ${actual}.`);
+  }
+
+  /**
    * A method called with the wrong number of arguments.
    *
    * @param {string} name The method name, without the dot.

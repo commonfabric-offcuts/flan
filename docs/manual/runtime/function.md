@@ -4,9 +4,12 @@ Runtime library: functions
 A function is an [`object`](./object.md) that can be called: `f(1, 2)` calls
 the function `f` with two arguments (see
 [calls](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)).
-The one function there is today is the built-in one, `iota`, which the
+There are two sorts: the built-in function `iota`, which the
 [standard global environment](./README.md#the-standard-global-environment)
-binds.
+binds, and the functions a program makes, with a
+[function expression](../flan/README.md#functions), each one new when the
+expression is evaluated, with an `iota` of its own named after the
+function if it has a name.
 
 ## The value
 
@@ -16,8 +19,9 @@ a function by having the method `op ()`, which is what a call calls: an
 object without that method cannot be called, and calling one is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
-A function takes a fixed number of arguments, and a call with any other
-number is a runtime error naming the function. What a function accepts as
+A function takes a fixed number of arguments, or, if it has a rest
+parameter, at least a number of them, and a call with any other number is a
+runtime error naming the function (or not, for a function with no name). What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
 [no value](../flan/README.md#no-value).

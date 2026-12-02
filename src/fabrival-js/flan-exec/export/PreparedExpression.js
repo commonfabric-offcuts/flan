@@ -18,6 +18,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
+/** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
@@ -37,14 +38,15 @@ export class PreparedExpression {
    * calling this directly.
    *
    * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
-   *   |Loop}
+   *   |Loop|FlanFunction}
    *   expression The expression, an expression node.
    */
   constructor(expression) {
     if (!FlanAst.isExpression(expression)) {
       throw FabrivalArgumentError.mustBe(
         'expression',
-        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape|Loop');
+        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape|Loop'
+        + '|Function');
     }
 
     this.#exec = Translator.translateExpression(expression);

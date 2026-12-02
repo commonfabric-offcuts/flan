@@ -1,8 +1,8 @@
 import { BaseFabricValue, FabricBoolean } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Escape, FlanAst, If, Intrinsics, Literal, Loop, VarDef,
-  VarRef, VoidWrangler
+  Apply, Block, Call, Escape, FlanAst, Function as FunctionNode, If, Intrinsics,
+  Literal, Loop, VarDef, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -12,10 +12,11 @@ import { SpreadItem } from '#p/SpreadItem';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
+/** @typedef {import('@this/flan-ast').Function} FlanFunction */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
- *   |Loop}
+ *   |Loop|FlanFunction}
  *   FlanExpression
  * An expression node.
  */
@@ -1088,6 +1089,126 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the rest of a function, after the word `fn`, per the manual's
+   * Flan page: an optional name, the parameters in parentheses (each an
+   * identifier, or `...` and an identifier for the rest parameter, which is
+   * last), and then either a block or `=>` and an expression, on the same
+   * line as the `)` where a line break ends a statement. A `{` there begins
+   * a block, never a record. A `break` or `continue` in the function refers
+   * to a `while` in it, not one around it. The function is marked as
+   * standing bare, which parentheses around it undo (see {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `fn`, just read.
+   * @param {boolean} inList Whether the function is in a list, where a line
+   *   break ends it.
+   * @param {?string} closer What closing delimiter ends the expression, for
+   *   an expression after `=>`.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too, for an
+   *   expression after `=>`.
+   * @returns {FunctionNode} The function.
+   */
+  #parseFunctionRest(keyword, inList, closer, commaEnds) {
+    let name = null;
+
+    if (this._prot_peek().kind === 'word') {
+      name = this.#parameterNameOf(this._prot_next());
+    }
+
+    this._prot_expectPunctuation('(');
+
+    /** @type {Array<{ name: string, kind: 'required'|'rest' }>} */
+    const params = [];
+    const names  = new Set();
+
+    for (;;) {
+      let token = this._prot_next();
+
+      if (token.isPunctuation(')')) {
+        break;
+      }
+
+      const isRest = token.isPunctuation('...');
+
+      if (isRest) {
+        token = this._prot_next();
+      }
+
+      const paramName = this.#parameterNameOf(token);
+
+      if (names.has(paramName)) {
+        throw FabrivalSyntaxError.redeclaration(paramName, token.location);
+      }
+
+      names.add(paramName);
+      params.push({ name: paramName, kind: isRest ? 'rest' : 'required' });
+
+      const after = this._prot_next();
+
+      if (after.isPunctuation(')')) {
+        break;
+      } else if (isRest || !after.isPunctuation(',')) {
+        throw this._prot_mismatch(after, isRest ? '`)`' : '`,` or `)`');
+      }
+    }
+
+    if (inList) {
+      // The body must begin on the line of the `)`.
+      this._prot_endAtLineBreaks();
+    }
+
+    const outerLoopDepth = this.#loopDepth;
+    let   expr;
+
+    this.#loopDepth = 0;
+
+    try {
+      const token = this._prot_next();
+
+      if (token.isPunctuation('{')) {
+        expr = this._impl_parseBlockRest(token);
+      } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+        expr = this.expressionOf(
+          this.parseExpression(inList, closer, commaEnds));
+      } else {
+        throw this._prot_mismatch(token, '`{` or `=>`');
+      }
+    } finally {
+      this.#loopDepth = outerLoopDepth;
+    }
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const node = FunctionNode.of(name, params, expr,
+      this.#spanOf(keyword.position));
+
+    this.#bareForms.set(node,
+      { word: FunctionNode.KEYWORD, location: keyword.location });
+
+    return node;
+  }
+
+  /**
+   * Gets the name a function or one of its parameters binds, from its
+   * token: an identifier, and not a reserved word.
+   *
+   * @param {Token} token The token.
+   * @returns {string} The name.
+   */
+  #parameterNameOf(token) {
+    if (token.kind !== 'word') {
+      throw this._prot_mismatch(token, 'an identifier');
+    } else if (LanguageParser.#isReservedWord(token.text)) {
+      throw FabrivalSyntaxError.reservedName(token.text, token.location);
+    } else if (!LanguageParser.#isIdentifier(token)) {
+      throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
+    }
+
+    return token.text;
+  }
+
+  /**
    * Parses the rest of an `if`, after the word `if`, per the manual's Flan
    * page: the test in parentheses, then a block, then, if the word `else`
    * follows on the same line, either another block or another `if`. After
@@ -1383,6 +1504,8 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseEscaperRest(token);
         } else if (token.text === Loop.WHILE_KEYWORD) {
           return this.#parseWhileRest(token, inList);
+        } else if (token.text === FunctionNode.KEYWORD) {
+          return this.#parseFunctionRest(token, inList, closer, commaEnds);
         } else if ((token.text === Loop.BREAK_KEYWORD)
             || (token.text === Loop.CONTINUE_KEYWORD)) {
           return this.#parseLoopEscapeRest(token, inList, closer, commaEnds);
@@ -1771,7 +1894,7 @@ export class LanguageParser extends LanguageValueParser {
       || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
       || (word === Escape.KEYWORD) || (word === Escape.ESCAPER_KEYWORD)
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
-      || (word === Loop.CONTINUE_KEYWORD)
+      || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

@@ -18,8 +18,8 @@ import { FabricObject } from '#x/FabricObject';
  * A function, per the manual's runtime chapter: an object that can be
  * called, which is to say a value of type `object` of the class which has the
  * method `op ()`. Besides the `iota` every object has, it has an arity, the
- * number of arguments a call must give. What a call does is a JS function,
- * the body.
+ * number of arguments a call must give, or, for one with a rest parameter,
+ * the fewest it may give. What a call does is a JS function, the body.
  */
 export class FabricFunction extends FabricObject {
   /** @type {number} How many arguments a call takes. */
@@ -29,33 +29,55 @@ export class FabricFunction extends FabricObject {
   #body;
 
   /**
+   * @type {boolean} Whether a call may give more arguments than the arity,
+   * for a function with a rest parameter.
+   */
+  #hasRest;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The function's `iota`.
    * @param {number} arity How many arguments a call takes, a non-negative
    *   integer.
    * @param {FunctionBody} body Function that a call runs.
+   * @param {boolean} [hasRest] Whether a call may give more arguments than
+   *   `arity`, which is then the fewest it may give; default `false`.
    */
-  constructor(iota, arity, body) {
+  constructor(iota, arity, body, hasRest = false) {
     super(iota);
 
     if (!Number.isInteger(arity) || (arity < 0)) {
       throw FabrivalArgumentError.mustBe('arity', 'non-negative integer');
     } else if (typeof body !== 'function') {
       throw FabrivalArgumentError.mustBe('body', 'function');
+    } else if (typeof hasRest !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('hasRest', 'boolean');
     }
 
-    this.#arity = arity;
-    this.#body  = body;
+    this.#arity   = arity;
+    this.#body    = body;
+    this.#hasRest = hasRest;
   }
 
   //
   // Instance members
   //
 
-  /** @returns {number} How many arguments a call takes. */
+  /**
+   * @returns {number} How many arguments a call takes, or, for a function
+   * with a rest parameter, the fewest it may give.
+   */
   get arity() {
     return this.#arity;
+  }
+
+  /**
+   * @returns {boolean} Whether a call may give more arguments than
+   * {@link #arity}: whether the function has a rest parameter.
+   */
+  get hasRest() {
+    return this.#hasRest;
   }
 
   /**
@@ -68,7 +90,12 @@ export class FabricFunction extends FabricObject {
    *   the function takes, or by the call itself.
    */
   call(args) {
-    if (args.length !== this.#arity) {
+    if (this.#hasRest) {
+      if (args.length < this.#arity) {
+        throw FabrivalRuntimeError.functionArgumentCountAtLeast(
+          this.name, this.#arity, args.length);
+      }
+    } else if (args.length !== this.#arity) {
       throw FabrivalRuntimeError.functionArgumentCount(
         this.name, this.#arity, args.length);
     }

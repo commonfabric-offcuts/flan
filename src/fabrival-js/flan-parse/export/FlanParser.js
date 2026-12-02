@@ -10,12 +10,13 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
+/** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
- *   |Loop} FlanExpression An expression node.
+ *   |Loop|FlanFunction} FlanExpression An expression node.
  */
 /**
  * @typedef {StatementSequence|FlanExpression} ParseRoot What a parse can

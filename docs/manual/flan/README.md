@@ -170,6 +170,11 @@ chapter specifies them. The additions:
   `true`, which `break` and `continue` in it end early, as the
   [`while`](#while) section describes. The words `while`, `break`, and
   `continue` are reserved.
+* **Functions.** `fn <name>(<params>) <block>`, or `=> <expression>` in
+  place of the block, is an expression whose value is a new function, which
+  a call evaluates the block or expression of with the parameters bound to
+  the arguments, as the [functions](#functions) section describes:
+  `(fn (x, y) => x + y)(1, 2)`. The word `fn` is reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
@@ -1249,14 +1254,15 @@ program:1:4: Cannot use a `=>` statement outside a block.
 ### Keyword forms
 
 The expressions which begin with a reserved word, `if` and `else`, `escape`,
-and `while`, and the escapes that `escape <name>`, `break`, and `continue`
-make, follow three rules together:
+`while`, and `fn`, and the escapes that `escape <name>`, `break`, and
+`continue` make, follow three rules together:
 
 * **A `{` is a block.** A `{` after the word and what goes with it
-  (`if (<test>)`, `else`, `escape <name>`, `while (<condition>)`) always
-  begins a block, never a record: `if (c) {}` is an empty block, and
-  `if (c) { a: 1 }` is a syntax error inside the block. A block is required
-  there; no such form takes a bare expression in its place.
+  (`if (<test>)`, `else`, `escape <name>`, `while (<condition>)`,
+  `fn <name>(<params>)`) always begins a block, never a record: `if (c) {}`
+  is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
+  block. A block is required there, but for `fn`, which takes `=>` and an
+  expression in its place as well.
 * **One line.** Where a line break ends a statement (in a statement list or
   a block, outside every delimiter), it ends these forms too, so a `{` of
   theirs, and an `else`, must be on the same line as what comes before them:
@@ -1378,8 +1384,9 @@ produces no value. Inside the block (and the condition), `break` ends the
 `while` at once, with no value, and `break => <expression>` ends it with the
 expression's value (which must be a value, as with `escape`); `continue`
 ends the current time round at once, and the condition is evaluated again.
-A `break` or `continue` refers to the innermost `while` around it; one with
-no `while` around it is a syntax error, and so is a `=>` after `continue`.
+A `break` or `continue` refers to the innermost `while` around it, in the
+same [function](#functions) if it is in one; one with no such `while` is a
+syntax error, and so is a `=>` after `continue`.
 A `while` and these words are [keyword forms](#keyword-forms).
 
 A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
@@ -1416,6 +1423,47 @@ $ printf '3 1 4' | flan --eval 'while (true) {
 
 $ fvi --no-read 'continue'
 program:1:1: Cannot use `continue` outside a loop.
+```
+
+### Functions
+
+A **function** expression makes a new function:
+
+```
+fn <name>(<params>) <block>
+fn <name>(<params>) => <expression>
+```
+
+The name is optional. The parameters, in parentheses and separated by
+commas, are identifiers, each a required parameter, and the last may instead
+be `...` and an identifier, a rest parameter; no two have the same name, and
+none is a reserved word. A function is a [keyword form](#keyword-forms), and
+its block, or its `=>`, must be on the line of its `)` where a line break
+ends a statement.
+
+Evaluating a function expression makes a new
+[function](../runtime/function.md), an object with an `iota` of its own
+(taking the next sequence number), whose name is the function's name, if it
+has one. The function closes over the environment the expression is
+evaluated in: a call of it evaluates the block, or the expression after
+`=>`, in a scope inside that environment, in which each required parameter
+is bound to the argument in its place and the rest parameter, if there is
+one, to an array of the arguments after those (empty if there are none).
+The call produces what the block produces (its `=>` value, or no value
+without one), or what the expression produces. A call with fewer arguments
+than there are required parameters, or, with no rest parameter, more, is a
+runtime error. A named function is bound to its own name in that scope too,
+so that it can call itself; the name is bound nowhere else.
+
+```
+$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3)
+const fact = fn f(n) => n <= 1 ? 1 : n * f(n - 1); fact(10)
+const k = 10; (fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
+add(1)'
+5
+3628800
+[1,[2,3],10]
+program:4:1-6: Function takes 2 arguments; got 1.
 ```
 
 ### Examples
@@ -1714,6 +1762,7 @@ statement      ::= declaration | expression
 declaration    ::= "const" variable "=" expression
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | escapeExpr | escapeCall | whileExpr | loopCall
+                 | functionExpr
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
@@ -1721,6 +1770,9 @@ escapeExpr     ::= "escape" identifier block
 escapeCall     ::= "escape" identifier ("=>" expression)?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" ("=>" expression)? | "continue"
+functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" expression)
+params         ::= identifier ("," identifier)* ("," "..." identifier)?
+                 | "..." identifier
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -1828,18 +1880,21 @@ delimiter and every comment ends the statement it follows and stands for a
 whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](#blocks) section states,
 except in the [keyword forms](#keyword-forms) (an `ifExpr`, an
-`escapeExpr`, a `whileExpr`), where each `{` begins a `block`; the line
-breaks which end a statement end those forms too, so their `{`s and an
-`else` are on the line of what comes before them. Each keyword form (those
-three, an `escapeCall`, and a `loopCall`) is a whole `expression`, not an
-`operand`: in parentheses, it is a `primary`. An `escapeExpr` and an
+`escapeExpr`, a `whileExpr`, a `functionExpr`), where each `{` begins a
+`block`; the line breaks which end a statement end those forms too, so their
+`{`s, a `functionExpr`'s `=>`, and an `else` are on the line of what comes
+before them. Each keyword form (those four, an `escapeCall`, and a
+`loopCall`) is a whole `expression`, not an `operand`: in parentheses, it is
+a `primary`. An `escapeExpr` and an
 `escapeCall` are told apart by a `{` after the `identifier` on its line; the
 `identifier` after `escape` or `escaper` is not a reserved word. A
-`loopCall` is inside a `whileExpr`'s condition or block, and `continue` has
-no `=>`.
+`loopCall` is inside a `whileExpr`'s condition or block, in the same
+`functionExpr` if any, and `continue` has no `=>`. A `functionExpr`'s
+`identifier`s (its name and parameters) are not reserved words, and no two
+of its parameters are the same.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
-`escape`, `escaper`, `while`, `break`, or `continue`, nor a word the value
-syntax reserves, in an expression and as a `declaration`'s name alike.
+`escape`, `escaper`, `while`, `break`, `continue`, or `fn`, nor a word the
+value syntax reserves, in an expression and as a `declaration`'s name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References

@@ -685,3 +685,36 @@ $ flan --debug-ast --eval 'c ? a : b'
   }
 }
 --
+
+#
+# A function: a `Function` with its name, its parameters (each a record of
+# `name` and `kind`, `@required` or `@rest`), and its expression.
+#
+
+$ flan --debug-ast --eval 'fn f(a, ...b) => a'
+#core.flan.ast.Function@1 {
+  expr: #core.flan.ast.VarRef@1 {
+    name: @a,
+    span: {
+      length: 1,
+      start: 17
+    }
+  },
+  name: @f,
+  params: [
+    {
+      kind: @required,
+      name: @a
+    },
+    {
+      kind: @rest,
+      name: @b
+    }
+  ],
+  span: {
+    length: 18,
+    path: "program",
+    start: 0
+  }
+}
+--

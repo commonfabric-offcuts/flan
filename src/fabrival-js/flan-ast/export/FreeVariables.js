@@ -4,6 +4,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Escape').Escape} Escape */
+/** @typedef {import('#x/Function').Function} FlanFunction */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/Literal').Literal} Literal */
@@ -17,7 +18,7 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|Escape|If|Intrinsics|Literal|Loop
+ * @typedef {Apply|Block|Call|Escape|FlanFunction|If|Intrinsics|Literal|Loop
  *   |StatementSequence|VarDef|VarRef|VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
@@ -88,6 +89,26 @@ export class FreeVariables {
 
         for (const [name, variable] of inner.#variables) {
           if ((name !== node.name) && !this.#variables.has(name)) {
+            this.#variables.set(name, variable);
+          }
+        }
+        break;
+      }
+
+      case 'function': {
+        // The parameters, and the function's own name, are bound in its
+        // expression only.
+        const inner = new FreeVariables();
+        const bound = new Set(node.params.map((p) => p.name));
+
+        if (node.name !== null) {
+          bound.add(node.name);
+        }
+
+        inner.#add(node.expr);
+
+        for (const [name, variable] of inner.#variables) {
+          if (!bound.has(name) && !this.#variables.has(name)) {
             this.#variables.set(name, variable);
           }
         }

@@ -5,6 +5,7 @@ import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Escape } from '#x/Escape';
+import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
@@ -126,6 +127,11 @@ export class FlanAst {
 
       case 'escape': {
         return Escape.of(node.name, /** @type {*} */ (map(node.expr)), span);
+      }
+
+      case 'function': {
+        return Function.of(node.name, node.params,
+          /** @type {*} */ (map(node.expr)), span);
       }
 
       case 'if': {

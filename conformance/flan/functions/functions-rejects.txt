@@ -1,0 +1,108 @@
+#
+# Function expressions that are errors: calls with the wrong number of
+# arguments, and the syntax errors.
+#
+
+#
+# A call with the wrong number of arguments names the function, if it has a
+# name. A function with a rest parameter takes at least as many as its
+# required ones.
+#
+
+$ fvi --no-read '(fn f(x) => x)(1, 2)'
+--
+stderr:
+program:1:1-20: Function `f` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '(fn (x, y) => x)(1)'
+--
+stderr:
+program:1:1-19: Function takes 2 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read '(fn g(a, ...r) => r)()'
+--
+stderr:
+program:1:1-22: Function `g` takes at least 1 argument; got 0.
+--
+exit 1
+
+#
+# An error in the body is not caught by the call.
+#
+
+$ fvi --no-read '(fn (xs) => xs[5])([1])'
+--
+stderr:
+program:1:13-17: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# Parameters: no two the same, none a reserved word, and a rest parameter
+# only last.
+#
+
+$ fvi --no-read 'fn (x, x) => x'
+--
+stderr:
+program:1:8: Cannot declare `x` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn (if) => 1'
+--
+stderr:
+program:1:5: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn (...a, b) => 1'
+--
+stderr:
+program:1:9: Unexpected token `,`; expected `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn (x) 1'
+--
+stderr:
+program:1:8: Unexpected token `1`; expected `{` or `=>`.
+--
+exit 2
+
+#
+# A function is a keyword form: an operand only in parentheses.
+#
+
+$ fvi --no-read 'fn () {}.x'
+--
+stderr:
+program:1:9: Cannot use a `fn` as an operand without parentheses.
+--
+exit 2
+
+#
+# `fn` is reserved.
+#
+
+$ fvi --no-read 'const fn = 1; fn'
+--
+stderr:
+program:1:7: Cannot declare `fn`: it is a reserved word.
+--
+exit 2
+
+#
+# A `break` in a function does not refer to a `while` around the function.
+#
+
+$ fvi --no-read 'while (true) { (fn () { break })() }'
+--
+stderr:
+program:1:25: Cannot use `break` outside a loop.
+--
+exit 2

@@ -1,0 +1,100 @@
+#
+# Function expressions: `fn <name>(<params>) <block>` and `fn <name>(<params>)
+# => <expression>`. Each evaluation makes a new function closing over the
+# environment; a call binds the parameters to the arguments (a rest
+# parameter to an array of the rest) and produces what the block or
+# expression produces.
+#
+
+#
+# Calls, with a block body and with a `=>` body, and an anonymous function
+# called directly (in parentheses, as a keyword form needs to be).
+#
+
+$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3); const neg = fn (x) { => -x }; neg(4); (fn () => @none)(); (fn (x, y) { const s = x * y; => [s, s] })(2, 3)'
+5
+-4
+@none
+[6,6]
+--
+
+#
+# A block with no `=>` produces no value, and so does the call.
+#
+
+$ fvi --no-read --write-format=compact '(fn () { 1 })() ?? @nothing; (fn () {})() ?? @empty'
+@nothing
+@empty
+--
+
+#
+# Closures: a function sees the variables of the scope it was made in, and
+# each evaluation makes a new function with its own environment.
+#
+
+$ fvi --no-read --write-format=compact 'const k = 10; const f = fn (x) => [x, k]; f(1); const adder = fn (n) => fn (x) => x + n; const add2 = adder(2); const add5 = adder(5); [add2(1), add5(1)]'
+[1,10]
+[3,6]
+--
+
+#
+# Rest parameters collect the arguments after the required ones into an
+# array, possibly empty.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn (first, ...rest) => [first, rest]; [f(1), f(1, 2, 3)]; (fn (...all) => all)(); (fn (...all) => all)(@a, "b", 3)'
+[[1,[]],[1,[2,3]]]
+[]
+[@a,"b",3]
+--
+
+#
+# A named function binds its own name inside its body, so it can call
+# itself; the name is bound nowhere else.
+#
+
+$ fvi --no-read --write-format=compact 'const fact = fn f(n) => n <= 1 ? 1 : n * f(n - 1); fact(20); const fib = fn fib(n) { => n < 2 ? n : fib(n - 1) + fib(n - 2) }; fib(15)'
+2432902008176640000
+610
+--
+
+$ fvi --no-read 'const g = fn f() => 1; f'
+--
+stderr:
+program:1:24: Unbound variable: `f`.
+--
+exit 2
+
+#
+# Functions are values: passed as arguments, returned, and called with
+# `.apply()`.
+#
+
+$ fvi --no-read --write-format=compact 'const twice = fn (f, x) => f(f(x)); twice(fn (n) => n * 3, 2); const add = fn (x, y) => x + y; add.apply([4, 5])'
+18
+9
+--
+
+#
+# A function is an object of class `Function`, with an `iota` of its own
+# named after the function, taking the next sequence number.
+#
+
+$ fvi --no-read --write-format=compact '(fn f() => 1).class == core.Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; iota().sequence'
+true
+"g"
+@unnamed
+3
+--
+
+$ fvi --no-read --write-format=debug:compact '[fn sq(x) => x * x, fn (x) => x]'
+[#object(sq),#object(1)]
+--
+
+#
+# A `break` or `continue` in a function refers to a `while` in the function.
+#
+
+$ fvi --no-read --write-format=compact '(fn () { => while (true) { break => @inner } })()'
+@inner
+--

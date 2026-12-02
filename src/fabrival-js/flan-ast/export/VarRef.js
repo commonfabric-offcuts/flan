@@ -5,6 +5,7 @@ import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { AstPayload } from '#p/AstPayload';
 import { Escape } from '#x/Escape';
+import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { Loop } from '#x/Loop';
 import { VarDef } from '#x/VarDef';
@@ -115,7 +116,7 @@ export class VarRef extends FabricInstance {
       && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
       && (name !== Escape.KEYWORD) && (name !== Escape.ESCAPER_KEYWORD)
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
-      && (name !== Loop.CONTINUE_KEYWORD)
+      && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     if (isBare) {

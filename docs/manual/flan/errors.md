@@ -669,7 +669,11 @@ unbound variable:
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry:
-  `` Function `iota` takes 0 arguments; got 1. ``
+  `` Function `iota` takes 0 arguments; got 1. `` For a function with no name
+  (one a function expression made without one), it is `Function takes ...`,
+  with no name. For a function with a rest parameter, called with fewer
+  arguments than its required ones, it is `Function `<name>` takes at least
+  <least> argument(s); got <actual>.`
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts

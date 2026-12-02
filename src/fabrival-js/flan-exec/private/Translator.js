@@ -5,6 +5,7 @@ import { ApplyExec } from '#p/ApplyExec';
 import { BlockExec } from '#p/BlockExec';
 import { CallExec } from '#p/CallExec';
 import { EscapeExec } from '#p/EscapeExec';
+import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
@@ -21,6 +22,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
+/** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
@@ -30,7 +32,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Escape
- *   |Loop}
+ *   |Loop|FlanFunction}
  *   FlanExpression
  * An expression node.
  */
@@ -98,6 +100,11 @@ export class Translator {
 
       case 'escape': {
         return new EscapeExec(node.name,
+          Translator.translateExpression(node.expr, inner), span);
+      }
+
+      case 'function': {
+        return new FunctionExec(node.name, node.params,
           Translator.translateExpression(node.expr, inner), span);
       }
 
