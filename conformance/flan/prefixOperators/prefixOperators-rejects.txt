@@ -431,7 +431,7 @@ program:1:1-16: Method `."op ~"()` takes 0 arguments; got 2.
 exit 1
 
 #
-# An operand which produces no value has no receiver for the method call.
+# An operand which produces `void` has no receiver for the method call.
 #
 
 $ fvi --no-read '!stdout.printStr("")'

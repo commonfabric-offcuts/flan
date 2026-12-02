@@ -1,10 +1,10 @@
 #
 # Intra-type order for `float`s, which is that of IEEE 754: a `nan` is
 # unordered with every `float`, itself included, so that all four ordering
-# intrinsics answer `false` and the quaternary compare produces no value; and
+# intrinsics answer `false` and the quaternary compare produces `void`; and
 # `-0.` is equal to `0.`, neither before nor after it. Each line is one pair,
 # as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with `@unordered`
-# where the quaternary compare produces no value.
+# where the quaternary compare produces `void`.
 #
 
 floats.flan:

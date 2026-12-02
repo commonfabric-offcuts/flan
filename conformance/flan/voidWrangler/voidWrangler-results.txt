@@ -1,7 +1,7 @@
 #
 # The `void` wrangler, `a ?? b`: what `a` produces if it produces a value,
 # and otherwise what `b` does. An `iota` which a call makes has no name, so
-# `iota().name` is an expression which produces no value, and so is a call of
+# `iota().name` is an expression which produces `void`, and so is a call of
 # a print method; `stdout.iota.name` produces one.
 #
 
@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# Only an expression which produces no value yields to its alternative:
+# Only an expression which produces `void` yields to its alternative:
 # `null` and `undefined` are values, and so is anything false or empty.
 #
 
@@ -57,8 +57,8 @@ printed
 --
 
 #
-# With no value on either side, there is none: nothing is written at the top
-# level, and it is an error where a value is required.
+# With `void` on both sides, the result is `void`: nothing is written at the
+# top level, and it is an error where a value is required.
 #
 
 $ fvi --no-read --write-format=compact \

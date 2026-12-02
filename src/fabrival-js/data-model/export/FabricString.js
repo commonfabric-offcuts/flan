@@ -124,10 +124,10 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * The method `indexOf`: the code-point index of the first occurrence of
-   * the given string, or no value if there is none.
+   * the given string, or `void` if there is none.
    *
    * @param {BaseFabricValue} other The string to look for.
-   * @returns {?FabricInt} The index, or `null` for no value.
+   * @returns {?FabricInt} The index, or `null` for `void`.
    */
   _model_indexOf(other) {
     const value  = this.#value;
@@ -145,10 +145,10 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * The method `lastIndexOf`: the code-point index of the last occurrence of
-   * the given string, or no value if there is none.
+   * the given string, or `void` if there is none.
    *
    * @param {BaseFabricValue} other The string to look for.
-   * @returns {?FabricInt} The index, or `null` for no value.
+   * @returns {?FabricInt} The index, or `null` for `void`.
    */
   _model_lastIndexOf(other) {
     const value  = this.#value;

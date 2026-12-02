@@ -81,7 +81,7 @@ export class FabricOutputStream extends FabricObject {
    * Applies the model method `close`: closes the stream, after which a
    * write to it is an error. Closing a closed stream does nothing.
    *
-   * @returns {null} No value.
+   * @returns {null} `void`.
    */
   _model_close() {
     this.close();
@@ -96,7 +96,7 @@ export class FabricOutputStream extends FabricObject {
    * @param {BaseFabricValue} string The string, a `string` value.
    * @param {?BaseFabricValue} [options] The options, a `record` value; an
    *   optional argument (see `_prot_optionalArguments()`).
-   * @returns {null} No value.
+   * @returns {null} `void`.
    * @throws {FabrivalRuntimeError} Thrown if the first argument is not a
    *   string or has an unpaired surrogate, if the options are not as
    *   described, or if the stream is closed.
@@ -143,7 +143,7 @@ export class FabricOutputStream extends FabricObject {
    * @param {BaseFabricValue} value The value.
    * @param {?BaseFabricValue} [options] The options, a `record` value; an
    *   optional argument (see `_prot_optionalArguments()`).
-   * @returns {null} No value.
+   * @returns {null} `void`.
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
    *   described, if the value cannot be written in the format, or if the
    *   stream is closed.
@@ -177,7 +177,7 @@ export class FabricOutputStream extends FabricObject {
    * UTF-8.
    *
    * @param {BaseFabricValue} blob The bytes, a `blob` value.
-   * @returns {null} No value.
+   * @returns {null} `void`.
    * @throws {FabrivalRuntimeError} Thrown if the argument is not a `blob`,
    *   or if the stream is closed.
    */

@@ -32,7 +32,7 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the streams and their
   printing (`flan/streams/`), expressions which produce `void`
-  (`flan/noValue/`), the `void` wrangler (`flan/voidWrangler/`), statement
+  (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), statement
   lists and their line breaks (`flan/statementLists/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
   named `break` (`flan/namedBreak/`), `while` (`flan/while/`), the prefix operator

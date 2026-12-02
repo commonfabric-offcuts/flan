@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=compact 'true ? 1 : stdout.printStr("never")'
 --
 
 #
-# A part may produce no value, which is then what the conditional produces.
+# A part may produce `void`, which is then what the conditional produces.
 #
 
 $ fvi --no-read --write-format=compact 'false ? 1 : void; (true ? void : 2) ?? @none'

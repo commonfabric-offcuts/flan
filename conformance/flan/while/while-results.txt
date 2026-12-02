@@ -3,7 +3,7 @@
 # condition is `true`. `break` ends it at once (`break <expr>` with a
 # value), and `continue` ends the current time round, after which the
 # condition is evaluated again. A `while` which its condition ends produces
-# no value.
+# `void`.
 #
 
 #
@@ -16,7 +16,7 @@ $ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while
 
 #
 # A `while` whose condition is `false` at once never evaluates its block, and
-# produces no value.
+# produces `void`.
 #
 
 $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }; (while (false) {}) ?? @none'
@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n
 --
 
 #
-# `break` with no value, and `break <expr>` with one.
+# `break` with `void`, and `break <expr>` with a value.
 #
 
 $ fvi --no-read --write-format=compact 'while (true) { break }; while (true) { break @value }; [while (true) { break 1 }]'

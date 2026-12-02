@@ -1,13 +1,13 @@
 #
 # Named `break`: `block <name> { ... }` makes a new breaker, binds it for
 # its block under the name `break <name>`, and evaluates the block.
-# `break <name> => <expr>` (or `break <name> => void`, for no value) ends
-# the block at once, the block producing that value or no value; otherwise
+# `break <name> => <expr>` (or `break <name> => void`, for `void`) ends
+# the block at once, the block producing that value or `void`; otherwise
 # the block produces what it would anyway.
 #
 
 #
-# Breaking with a value, with no value, and not breaking.
+# Breaking with a value, with `void`, and not breaking.
 #
 
 $ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k { break k => void; => 2 }; block k { => 3 }; block k {}'
@@ -140,7 +140,7 @@ $ fvi --no-read --write-format=compact 'block k { break k => false ? 1 : 2 }'
 --
 
 #
-# `void` alone after the `=>` gives no value: followed by a `;`, a `,`, a
+# `void` alone after the `=>` gives `void`: followed by a `;`, a `,`, a
 # `)`, a line break. A `void` which begins a larger expression is part of
 # the value.
 #

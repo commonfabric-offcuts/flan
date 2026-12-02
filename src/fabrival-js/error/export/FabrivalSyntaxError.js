@@ -418,7 +418,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A `continue` followed by a value: a `continue` gives no value.
+   * A `continue` followed by a value: a `continue` takes none.
    *
    * @param {object} location Where the value begins.
    * @returns {FabrivalSyntaxError} The error.

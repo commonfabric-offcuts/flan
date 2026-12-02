@@ -183,7 +183,7 @@ $ fvi --read-value='{ format: @fval1, layout: @compact }' 'stdout.printValue([1,
 
 #
 # What is printed and the results come out in the order they are produced,
-# with nothing written for an expression which produces no value: with each
+# with nothing written for an expression which produces `void`: with each
 # result made whole before it is written, and with each written as it is
 # made.
 #

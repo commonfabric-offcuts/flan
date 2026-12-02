@@ -178,7 +178,7 @@ exit 1
 
 #
 # Using an omitted optional parameter where a value is required is the
-# no-value error, located at the reference.
+# `void` error, located at the reference.
 #
 
 $ fvi --no-read '(fn (a?) => a + 1)()'

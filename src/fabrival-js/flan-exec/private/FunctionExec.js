@@ -15,8 +15,8 @@ import { FabrivalArgumentError } from '@this/error';
  * is to make a new function (a `FabricFunction`, with the next `iota` of the
  * environment's vat, named after the function if it has a name) closing over
  * the environment. A call of that function binds the parameters to the
- * arguments (an optional parameter the call gives no argument for to no
- * value), and the function's own name to the function if it has one, in a
+ * arguments (an optional parameter the call gives no argument for to
+ * `void`), and the function's own name to the function if it has one, in a
  * scope inside that environment, and evaluates the expression there. One
  * of the internal objects that `Translator` makes from a parsed expression.
  */

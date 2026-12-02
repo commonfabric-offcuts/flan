@@ -17,7 +17,7 @@ import { AstPayload } from '#p/AstPayload';
  *   FunctionParam
  * A function's parameter: the name it binds, and its kind. A `required`
  * parameter binds one argument; an `optional` one binds one argument if the
- * call gives it, and otherwise binds its name to no value; a `rest` one, the
+ * call gives it, and otherwise binds its name to `void`; a `rest` one, the
  * last if there is one, binds an array of the arguments after those the
  * others take.
  */
@@ -27,7 +27,7 @@ import { AstPayload } from '#p/AstPayload';
  * value is a new function, which closes over the environment the expression
  * is evaluated in. A call of it binds the parameters to the arguments, in a
  * scope inside that environment, and produces what the function's expression
- * produces there, value or no value. A named one also binds its own name to
+ * produces there, value or `void`. A named one also binds its own name to
  * itself, in that scope, so that it can call itself. The syntax is `fn
  * <name>?(<params>) <block>`, or with `=> <expression>` in place of the
  * block. Make one with {@link Function.of}.

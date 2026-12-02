@@ -12,7 +12,7 @@ import { AstPayload } from '#p/AstPayload';
  * A block, per the manual's Flan page: an expression made of statements,
  * each an expression or a `const` declaration, evaluated in order in a scope
  * of its own, and optionally a result, the expression of a final `=>`
- * statement. The block produces its result's value, or no value if it has no
+ * statement. The block produces its result's value, or `void` if it has no
  * result (or its result produces none); the statements' own values are not
  * used. Make one directly with {@link Block.of}.
  *

@@ -1,6 +1,6 @@
 #
 # `void` entries that are errors. As a record entry's value, `void` is record
-# syntax; elsewhere it is the expression which produces no value, so where a
+# syntax; elsewhere it is the expression which produces `void`, so where a
 # value is required (inside a part or a payload's parentheses, as a method
 # argument, as a key's part) it is the runtime error for an expression which
 # produces none. A hole count has no meaning in a record, so `void * 2` there

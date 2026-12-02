@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 
 #
 # `nan` is unordered with everything: each ordering operator answers
-# `false`, and the quaternary compare operator produces no value, which in
+# `false`, and the quaternary compare operator produces `void`, which in
 # parentheses a `void` wrangler takes. The first pair of parts which is not
 # equal decides for a compound.
 #
@@ -63,9 +63,9 @@ $ fvi --no-read --write-format=compact '[[1, nan] < [2, nan], [1, nan] <= [1, na
 --
 
 #
-# The quaternary compare of an unordered pair produces no value: as a
+# The quaternary compare of an unordered pair produces `void`: as a
 # statement it prints nothing, and elsewhere it is what any expression
-# which produces no value is there.
+# which produces `void` is there.
 #
 
 $ fvi --no-read --write-format=compact '"before"; nan <=> 1.; "after"'
@@ -301,7 +301,7 @@ program:1:1-13: Cannot compare objects of different classes: `OutputStream`, `Fu
 exit 1
 
 #
-# An operand which produces no value, and an error inside an operand.
+# An operand which produces `void`, and an error inside an operand.
 #
 
 $ fvi --no-read '1 < iota().name'

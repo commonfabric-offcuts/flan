@@ -26,7 +26,7 @@ import { Environment } from '#x/Environment';
  * A parsed expression made ready for evaluation, in any number of
  * environments: what `FlanRuntime.prepareExpression()` returns. Evaluating it
  * does what the manual's Flan page says of the expression; an expression may
- * produce no value, which {@link #evaluateElseNull} accepts and
+ * produce `void`, which {@link #evaluateElseNull} accepts and
  * {@link #evaluate} does not.
  */
 export class PreparedExpression {
@@ -59,13 +59,13 @@ export class PreparedExpression {
 
   /**
    * Evaluates the expression in the given environment, for its value: an
-   * expression which produces no value is a runtime error here.
+   * expression which produces `void` is a runtime error here.
    *
    * @param {Environment} env The environment, which must bind every name
    *   which `FreeVariables.of()` gives for the expression.
    * @returns {BaseFabricValue} The result.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or
-   *   produces no value.
+   *   produces `void`.
    */
   evaluate(env) {
     return Evaluation.valueOf(
@@ -74,12 +74,12 @@ export class PreparedExpression {
 
   /**
    * Evaluates the expression in the given environment, accepting that it may
-   * produce no value, as the top level of a program does.
+   * produce `void`, as the top level of a program does.
    *
    * @param {Environment} env The environment, which must bind every name
    *   which `FreeVariables.of()` gives for the expression.
    * @returns {?BaseFabricValue} The result, or `null` if the expression
-   *   produces no value.
+   *   produces `void`.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails.
    */
   evaluateElseNull(env) {

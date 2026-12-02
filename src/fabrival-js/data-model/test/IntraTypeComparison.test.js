@@ -17,7 +17,7 @@ const METHODS = ['==', '<=>'];
  * @param {BaseFabricValue} a The receiver.
  * @param {BaseFabricValue} b The argument.
  * @returns {Array<*>} What `op ==` answers, as a JS boolean, and what
- *   `op <=>` answers, as the string of its symbol or `null` for no value.
+ *   `op <=>` answers, as the string of its symbol or `null` for `void`.
  */
 const answers = (a, b) => {
   const equal = /** @type {*} */ (a)['_model_op =='](b);

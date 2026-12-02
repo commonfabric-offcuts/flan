@@ -629,7 +629,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    *   call`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static noValueFor(use) {
+  static voidFor(use) {
     return new FabrivalRuntimeError(
       `Cannot use an expression which produces \`void\` as ${use}.`);
   }

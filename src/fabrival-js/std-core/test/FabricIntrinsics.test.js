@@ -416,7 +416,7 @@ describe('FabricIntrinsics', () => {
         .toBe(expected[i]);
     });
 
-    // The quaternary compare says the same: a symbol, or no value.
+    // The quaternary compare says the same: a symbol, or `void`.
     const [lt, le, gt, ge] = expected;
     let   want     = null;
 
@@ -441,7 +441,7 @@ describe('FabricIntrinsics', () => {
       .toBe(want === '==');
   });
 
-  test('the quaternary compare produces no value for an unordered pair', () => {
+  test('the quaternary compare produces `void` for an unordered pair', () => {
     const vat = newVat();
 
     expect(evaluate(vat, 'intrinsics."infix <=>"(nan, 1.) ?? @unordered').string)

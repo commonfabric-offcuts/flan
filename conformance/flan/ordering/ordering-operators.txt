@@ -188,7 +188,7 @@ true
 --
 
 #
-# An operand which produces no value, and an error in an operand: the call
+# An operand which produces `void`, and an error in an operand: the call
 # is named by the operator and the second operand.
 #
 

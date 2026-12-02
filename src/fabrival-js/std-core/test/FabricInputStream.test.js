@@ -103,7 +103,7 @@ describe('FabricInputStream', () => {
     expect(reads).toStrictEqual([]);
   });
 
-  test('`readByte()` gives each byte as an `int`, then no value', () => {
+  test('`readByte()` gives each byte as an `int`, then `void`', () => {
     const stream = streamOver([0, 1, 255, 128]);
 
     for (const byte of [0n, 1n, 255n, 128n]) {
@@ -117,7 +117,7 @@ describe('FabricInputStream', () => {
     expect(stream._model_readByte()).toBeNull();
   });
 
-  test('`readBytes()` gives up to the count, fewer only at the end, then no value', () => {
+  test('`readBytes()` gives up to the count, fewer only at the end, then `void`', () => {
     const stream = streamOver([1, 2, 3, 4, 5]);
 
     expect(bytesOf(readBytes(stream, 2))).toStrictEqual([1, 2]);
@@ -264,7 +264,7 @@ const readByte = (stream) => {
 };
 
 describe('FabricInputStream.readValue()', () => {
-  test('reads FVAL1 by default, a value per call, then no value', () => {
+  test('reads FVAL1 by default, a value per call, then `void`', () => {
     const stream = streamOfText('  123\n[1, 2]{a: 1} // c\n"x" @y\n');
 
     expect(readValues(stream)).toStrictEqual(

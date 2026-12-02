@@ -2058,7 +2058,7 @@ describe('the streams `stdout` and `stderr`', () => {
       { status: 0, stdout: 'a\n1\n[\n  2\n]\n3\n', stderr: 'e\n' });
   });
 
-  test('writes nothing at all for a program which produces no value', () => {
+  test('writes nothing at all for a program which produces `void`', () => {
     for (const format of ['fval1', 'fvj1', 'json', 'jsonc:prefixed', 'debug']) {
       expect(run(['--no-read', `--write-format=${format}`,
         'stdout.printStr("")']))

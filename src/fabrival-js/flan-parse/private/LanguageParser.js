@@ -1190,7 +1190,7 @@ export class LanguageParser extends LanguageValueParser {
    * escaping form (`break void`, `break <name> => void`, `return void`):
    * followed by the end of the text, a line break where one ends a
    * statement, or `;`, `}`, `)`, `]`, `,`, or `:`. Then it is consumed, and
-   * the form gives no value. A `void` which begins a larger expression
+   * the form gives `void`. A `void` which begins a larger expression
    * (`void ?? 1`) is not consumed.
    *
    * @returns {boolean} `true` iff the `void` was consumed.
@@ -1552,7 +1552,7 @@ export class LanguageParser extends LanguageValueParser {
    * if a name and `=>` follow a `break`, and otherwise an invocation of the
    * breaker the innermost enclosing `while` binds under `break break` or
    * `break continue`. Such a `break` may be followed by the expression whose
-   * value it gives, or `void` for none; a `continue` gives no value. Either
+   * value it gives, or `void` for none; a `continue` takes none. Either
    * is a syntax error with no `while` around it, and is marked as standing
    * bare (see {@link #bareForms}).
    *
@@ -1681,7 +1681,7 @@ export class LanguageParser extends LanguageValueParser {
    * operand after it with all that follows it there, and binds tighter than
    * any binary operator. The one prefix operator which names no method is
    * `?` (has a value): `?a` is a call of `op !` on an `IsVoid` of the
-   * operand, which tells whether the operand produces no value.
+   * operand, which tells whether the operand produces `void`.
    *
    * The call's span covers the operator and its operand, as does the
    * `IsVoid`'s, for `?`.
@@ -1784,7 +1784,7 @@ export class LanguageParser extends LanguageValueParser {
         } else if (token.text === FunctionNode.RETURN_KEYWORD) {
           return this.#parseReturnRest(token, inList, closer, commaEnds);
         } else if (token.text === LanguageParser.#VOID_WORD) {
-          // `void` as an expression produces no value: the empty block.
+          // `void` as an expression produces `void`: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
         } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)) {
           break;
@@ -2097,7 +2097,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {ReadonlyArray<string>} The punctuation which, right after an
-   * escaping form's keyword (and name), ends it with no value.
+   * escaping form's keyword (and name), ends it with `void`.
    */
   static #VALUE_ENDERS = Object.freeze([';', '}', ')', ']', ',', ':']);
 
@@ -2108,7 +2108,7 @@ export class LanguageParser extends LanguageValueParser {
   static #VALUE_OPENERS = Object.freeze(['[', '{', '#']);
 
   /**
-   * @type {string} The word which, as an expression, produces no value. At
+   * @type {string} The word which, as an expression, produces `void`. At
    * an array element or a record entry's value, the value syntax reads it
    * first, as a hole or as the entry's absence.
    */
@@ -2136,7 +2136,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Indicates whether a token, right after an escaping form's keyword (and
-   * name), ends the form with no value: the end (of the text, or a line
+   * name), ends the form with `void`: the end (of the text, or a line
    * break which ends a statement), one of {@link #VALUE_ENDERS}, or what
    * can only follow an operand (a `.`, or a binary operator which is not
    * also a prefix operator), so that the form's being no operand is the

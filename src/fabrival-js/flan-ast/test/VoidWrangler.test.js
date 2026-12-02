@@ -34,10 +34,10 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`. There, `iota().name` produces no value.
+ * `x` bound to `7`. There, `iota().name` produces `void`.
  *
  * @param {string} text The expression.
- * @returns {*} The result, or `null` for no value.
+ * @returns {*} The result, or `null` for `void`.
  */
 const run = (text) => prepare(text).evaluateElseNull(
   newVat().globalEnvironment.with('x', new FabricInt(7n)));
@@ -135,7 +135,7 @@ describe('VoidWrangler', () => {
     expect(run('false ?? 1')?.value).toBe(false);
   });
 
-  test('produces no value when no operand does', () => {
+  test('produces `void` when no operand does', () => {
     expect(run('iota().name ?? iota().name')).toBeNull();
     expect(run('iota().name ?? iota().name ?? iota().name')).toBeNull();
     expect(() => prepare('iota().name ?? iota().name')

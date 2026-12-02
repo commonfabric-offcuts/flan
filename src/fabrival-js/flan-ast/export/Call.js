@@ -21,7 +21,7 @@ import { AstPayload } from '#p/AstPayload';
  *   |FlanFunction|IsVoid}
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
- * no value).
+ * `void`).
  */
 
 /**

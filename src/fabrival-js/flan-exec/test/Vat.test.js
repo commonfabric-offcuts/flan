@@ -122,7 +122,7 @@ describe('Vat', () => {
   });
 });
 
-describe('an expression which produces no value', () => {
+describe('an expression which produces `void`', () => {
   const sink = { printStr: () => null, printValue: () => null };
   const env  = () => new Vat({ stdout: sink }).globalEnvironment;
 
@@ -152,7 +152,7 @@ describe('an expression which produces no value', () => {
       .toThrow(message);
   });
 
-  test('a function may produce no value', () => {
+  test('a function may produce `void`', () => {
     const quiet = new FabricFunction(new FabricIota(-9n, 'quiet'), 0,
       () => null);
 

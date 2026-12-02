@@ -73,9 +73,9 @@ export class ApplyExec {
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
-   *   no value.
+   *   `void`.
    * @throws {FabrivalRuntimeError} Thrown if the target or the arguments'
-   *   expression fails, the target or the arguments produce no value, the
+   *   expression fails, the target or the arguments produce `void`, the
    *   arguments are not an array with no holes, the receiver lacks the
    *   method, the count is wrong, or the method fails.
    */
@@ -108,7 +108,7 @@ export class ApplyExec {
    * @param {Environment} env The environment.
    * @returns {FabricArray} The array.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or produces
-   *   no value, or its value is not an array with no holes.
+   *   `void`, or its value is not an array with no holes.
    */
   #argsArray(env) {
     const exec  = this.#args;

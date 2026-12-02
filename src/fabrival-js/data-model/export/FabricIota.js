@@ -85,7 +85,7 @@ export class FabricIota extends BaseFabricValue {
 
   /**
    * @returns {?FabricString} The model method `get name`: the name, or
-   * `null`, which is to say no value, if there is none.
+   * `null`, which is to say `void`, if there is none.
    */
   ['_model_get name']() {
     return (this.#name === null) ? null : new FabricString(this.#name);

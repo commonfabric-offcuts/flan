@@ -81,9 +81,9 @@ export class CallExec {
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
-   *   no value.
+   *   `void`.
    * @throws {FabrivalRuntimeError} Thrown if the target or an argument fails,
-   *   the target produces no value, the receiver lacks the method, the count
+   *   the target produces `void`, the receiver lacks the method, the count
    *   is wrong, or the method fails.
    */
   evaluateElseNull(env) {

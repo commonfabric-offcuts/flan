@@ -52,7 +52,7 @@ export class IfExec {
 
   /**
    * @returns {?FlanSpan} The span an error about this `if` carries (that it
-   * produces no value where one is required), or `null` if it has none.
+   * produces `void` where one is required), or `null` if it has none.
    */
   get span() {
     return this.#span;
@@ -61,12 +61,12 @@ export class IfExec {
   /**
    * Evaluates the test in the given environment, then the branch it
    * chooses. An error in the test or the branch is that expression's own; a
-   * test which produces no value, or a value other than a `boolean`, is an
+   * test which produces `void`, or a value other than a `boolean`, is an
    * error located at the test.
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} What the chosen branch produces, or `null`
-   *   if it produces no value (or the test is `false` and there is no
+   *   if it produces `void` (or the test is `false` and there is no
    *   `else`).
    * @throws {FabrivalRuntimeError} Thrown if the test or the chosen branch
    *   fails, or the test is not a `boolean`.
@@ -100,7 +100,7 @@ export class IfExec {
   /** @type {string} The test's name, for a type error. */
   static #TEST_PART = 'if test';
 
-  /** @type {string} What the test's value is for, for a no-value error. */
+  /** @type {string} What the test's value is for, for the `void` error. */
   static #TEST_USE = 'an if test';
 
   static {

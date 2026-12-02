@@ -1,11 +1,11 @@
 #
 # `if`: an expression which evaluates its test, a `boolean`, and then the
 # block the test chooses, producing what that block produces. With no
-# `else`, a `false` test produces no value.
+# `else`, a `false` test produces `void`.
 #
 
 #
-# Each branch; a branch with no `=>` produces no value, as does a `false`
+# Each branch; a branch with no `=>` produces `void`, as does a `false`
 # test with no `else`.
 #
 

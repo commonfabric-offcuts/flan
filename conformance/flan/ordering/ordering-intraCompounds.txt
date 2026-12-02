@@ -4,7 +4,7 @@
 # the two are unordered if that pair is. Arrays go index by index, records
 # key by key in key order, and an instance as its payload. Each line is one
 # pair, as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with
-# `@unordered` where the quaternary compare produces no value.
+# `@unordered` where the quaternary compare produces `void`.
 #
 
 arrays.flan:

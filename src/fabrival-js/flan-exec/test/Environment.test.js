@@ -71,7 +71,7 @@ describe('Environment', () => {
     expect(ab.lookupElseNull('b')).toBe(two);
   });
 
-  test('`withVoid()` binds a name to no value', () => {
+  test('`withVoid()` binds a name to `void`', () => {
     const one = new FabricInt(1n);
     const env = Environment.EMPTY.with('a', one).withVoid('b');
 
@@ -99,7 +99,7 @@ describe('Environment', () => {
       .toThrow(FabrivalArgumentError);
   });
 
-  test('a reference to a name bound to no value produces no value', () => {
+  test('a reference to a name bound to `void` produces `void`', () => {
     const env = Environment.EMPTY.withVoid('a');
 
     expect(prepare('a').evaluateElseNull(env)).toBeNull();

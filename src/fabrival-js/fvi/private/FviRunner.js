@@ -171,8 +171,8 @@ export class FviRunner {
     const printer = this.#printer;
 
     try {
-      // A declaration yields nothing, and an expression which produces no
-      // value yields `null`: either way there is nothing to write.
+      // A declaration yields nothing, and an expression which produces
+      // `void` yields `null`: either way there is nothing to write.
       for (const result of this.#program.results(env)) {
         if (result !== null) {
           this.#results.printValue(ResultsOutput.RESULTS, printer, result);

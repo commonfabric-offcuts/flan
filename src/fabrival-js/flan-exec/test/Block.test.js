@@ -28,8 +28,8 @@ const makeSink = () => {
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`, giving the JS value of the result, or `null` for no
- * value.
+ * `x` bound to `7`, giving the JS value of the result, or `null` for
+ * `void`.
  *
  * @param {string} text The expression.
  * @param {*} [stdout] The vat's `stdout` sink, if any.
@@ -167,7 +167,7 @@ describe('Block', () => {
       expect(run('{ const a = x; => [a, a].length }')).toBe(2n);
     });
 
-    test('produces no value without a result', () => {
+    test('produces `void` without a result', () => {
       expect(run('{ x; }')).toBeNull();
     });
 
@@ -214,7 +214,7 @@ describe('Block', () => {
       expect(FlanParser.parseExpression(text).kind).toBe('block');
     });
 
-    test('produces no value', () => {
+    test('produces `void`', () => {
       expect(run('void')).toBeNull();
       expect(run('{ => void }')).toBeNull();
       expect(run('(void)')).toBeNull();

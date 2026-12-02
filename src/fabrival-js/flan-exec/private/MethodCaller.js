@@ -12,7 +12,7 @@ import { IdentifierUtil, StringUtil } from '@this/util';
  * declared arity. A method whose member the receiver lacks is a runtime
  * error, in the words of the form the method name is the sugar for (a getter
  * call, the bracket form, a call, or a method call), as are a wrong count and
- * a receiver which is no value. Shared by `CallExec` and `ApplyExec`.
+ * a receiver which is `void`. Shared by `CallExec` and `ApplyExec`.
  */
 export class MethodCaller {
   /** @type {string} The name of the method. */
@@ -111,12 +111,12 @@ export class MethodCaller {
    * @param {?BaseFabricValue} value The target's value, or `null` if it
    *   produced none.
    * @returns {BaseFabricValue} The receiver.
-   * @throws {FabrivalRuntimeError} Thrown if there is no value.
+   * @throws {FabrivalRuntimeError} Thrown if the target produced `void`.
    */
   receiverOf(value) {
     if (value === null) {
-      // The target produced no value, so there is no receiver.
-      throw FabrivalRuntimeError.noValueFor(
+      // The target produced `void`, so there is no receiver.
+      throw FabrivalRuntimeError.voidFor(
         `the receiver of a ${this.formName}`);
     }
 

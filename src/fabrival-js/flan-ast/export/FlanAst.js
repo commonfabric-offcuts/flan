@@ -41,7 +41,7 @@ export class FlanAst {
 
   /**
    * Tells whether something is an expression node: one which evaluates to a
-   * value (or, for some, to no value), of a kind
+   * value (or, for some, to `void`), of a kind
    * {@link FlanAst.EXPRESSION_KINDS} names.
    *
    * @param {*} node The thing.

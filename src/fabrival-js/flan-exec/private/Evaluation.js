@@ -42,8 +42,8 @@ export class Evaluation {
   //
 
   /**
-   * Evaluates an expression where a value is required: one which produces no
-   * value is a runtime error, saying what the value was for, with the
+   * Evaluates an expression where a value is required: one which produces
+   * `void` is a runtime error, saying what the value was for, with the
    * expression's span.
    *
    * @param {ExpressionExec} exec The expression, translated.
@@ -52,14 +52,14 @@ export class Evaluation {
    *   its article (`a method argument`, `the receiver of a call`).
    * @returns {BaseFabricValue} The value.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or
-   *   produces no value.
+   *   produces `void`.
    */
   static valueOf(exec, env, use) {
     const value = exec.evaluateElseNull(env);
 
     if (value === null) {
       throw FabrivalRuntimeError.withSpan(
-        FabrivalRuntimeError.noValueFor(use), exec.span);
+        FabrivalRuntimeError.voidFor(use), exec.span);
     }
 
     return value;

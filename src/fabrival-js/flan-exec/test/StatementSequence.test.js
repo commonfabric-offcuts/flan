@@ -47,7 +47,7 @@ const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
 
 /**
  * Evaluates a statement list, and gives each result as its JS value, or
- * `null` for no value.
+ * `null` for `void`.
  *
  * @param {string} text The statement list.
  * @returns {Array<*>} The results.

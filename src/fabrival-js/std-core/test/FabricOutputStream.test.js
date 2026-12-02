@@ -97,7 +97,7 @@ describe('FabricOutputStream', () => {
       .toThrow(FabrivalArgumentError);
   });
 
-  test('`printStr` passes the string\'s content on and produces no value', () => {
+  test('`printStr` passes the string\'s content on and produces `void`', () => {
     const { stream, calls } = recording();
 
     expect(stream._model_printStr(new FabricString('a "b"\n'))).toBeNull();

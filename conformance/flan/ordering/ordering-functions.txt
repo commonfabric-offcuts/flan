@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=compact --load-from=consistent.flan
 --
 
 #
-# The argument count, and an argument which produces no value.
+# The argument count, and an argument which produces `void`.
 #
 
 $ fvi --no-read 'intrinsics."infix :<:"(1)'

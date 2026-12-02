@@ -59,7 +59,7 @@ program:1:11: Cannot use `break` outside a loop.
 exit 2
 
 #
-# `continue` gives no value.
+# `continue` takes no value.
 #
 
 $ fvi --no-read 'while (true) { continue 1 }'

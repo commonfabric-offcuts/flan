@@ -61,7 +61,7 @@ describe('FabricFunction', () => {
     expect(second()._model_apply(new FabricArray([ONE, TWO]))).toBe(TWO);
   });
 
-  test('`apply` yields no value where the call produces none', () => {
+  test('`apply` yields `void` where the call does', () => {
     const func = new FabricFunction(new FabricIota(-6n, 'f'), 0, () => null);
 
     expect(func._model_apply(new FabricArray([]))).toBeNull();

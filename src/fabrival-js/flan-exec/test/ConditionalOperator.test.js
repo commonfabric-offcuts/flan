@@ -24,8 +24,8 @@ const makeSink = () => {
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`, giving the JS value of the result, or `null` for no
- * value.
+ * `x` bound to `7`, giving the JS value of the result, or `null` for
+ * `void`.
  *
  * @param {string} text The expression.
  * @param {*} [stdout] The vat's `stdout` sink, if any.
@@ -126,7 +126,7 @@ describe('conditional operator', () => {
       expect(run(text)).toBe(expected);
     });
 
-    test('gives a symbol or no value as its chosen part does', () => {
+    test('gives a symbol or `void` as its chosen part does', () => {
       expect(run('(true ? @yes : @no) == @yes')).toBe(true);
       expect(run('false ? 1 : void')).toBeNull();
     });

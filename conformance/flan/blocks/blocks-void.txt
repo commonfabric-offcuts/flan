@@ -1,5 +1,5 @@
 #
-# `void` as an expression produces no value: it is the empty block. Where
+# `void` as an expression produces `void`: it is the empty block. Where
 # the value syntax reads it first (an array element, a record entry's
 # value), it keeps its meaning there: a hole, or the entry's absence.
 #
@@ -71,7 +71,7 @@ program:1:7-10: Cannot use an expression which produces `void` as a method argum
 exit 1
 
 #
-# `flan --eval` prints nothing for a program with no value.
+# `flan --eval` prints nothing for a program which produces `void`.
 #
 
 $ flan --eval 'void'

@@ -149,7 +149,7 @@ program:1:1-17: Cannot call `."op :<:"()` on a value of type `array`.
 exit 1
 
 #
-# The argument count, and an argument which produces no value.
+# The argument count, and an argument which produces `void`.
 #
 
 $ fvi --no-read '(1)."op :<=>:"()'

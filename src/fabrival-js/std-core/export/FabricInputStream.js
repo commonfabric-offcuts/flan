@@ -35,7 +35,7 @@ import { ReadOptions } from '#p/ReadOptions';
  * `object`, of the class which has the methods `readByte`, `readBytes`,
  * `readAll`, and `readValue`. Where the bytes come from is its source, which
  * whatever made the stream supplied. Every read waits until its bytes are
- * there or the input has ended, and the end of the input is no value.
+ * there or the input has ended, and the end of the input is `void`.
  *
  * The stream reads from its source in blocks and keeps what it has read but
  * not yet handed out, so that every read starts where the last one stopped,
@@ -140,7 +140,7 @@ export class FabricInputStream extends FabricObject {
    * Applies the model method `close`: closes the stream, after which a read
    * of it is an error. Closing a closed stream does nothing.
    *
-   * @returns {null} No value.
+   * @returns {null} `void`.
    */
   _model_close() {
     this.close();
@@ -164,7 +164,7 @@ export class FabricInputStream extends FabricObject {
   /**
    * Applies the model method `readByte`: reads the next byte.
    *
-   * @returns {?FabricInt} The byte, or `null` (no value) at the end of the
+   * @returns {?FabricInt} The byte, or `null` (`void`) at the end of the
    *   input.
    */
   _model_readByte() {
@@ -186,7 +186,7 @@ export class FabricInputStream extends FabricObject {
    * `blob` without reading.
    *
    * @param {BaseFabricValue} count The count, an `int` at least `0`.
-   * @returns {?FabricBlob} The bytes, or `null` (no value) if the input has
+   * @returns {?FabricBlob} The bytes, or `null` (`void`) if the input has
    *   already ended.
    * @throws {FabrivalRuntimeError} Thrown if the count is not an `int`, or is
    *   negative.
@@ -234,7 +234,7 @@ export class FabricInputStream extends FabricObject {
    *
    * @param {?BaseFabricValue} [options] The options, a `record` value; an
    *   optional argument (see `_prot_optionalArguments()`).
-   * @returns {?BaseFabricValue} The value, or `null` (no value) if the input
+   * @returns {?BaseFabricValue} The value, or `null` (`void`) if the input
    *   has none left (never, with `toEnd`).
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
    *   described.

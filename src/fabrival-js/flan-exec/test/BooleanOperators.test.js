@@ -24,8 +24,8 @@ const makeSink = () => {
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`, giving the JS value of the result, or `null` for no
- * value.
+ * `x` bound to `7`, giving the JS value of the result, or `null` for
+ * `void`.
  *
  * @param {string} text The expression.
  * @param {*} [stdout] The vat's `stdout` sink, if any.

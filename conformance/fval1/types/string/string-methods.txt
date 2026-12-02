@@ -269,7 +269,7 @@ $ fvi --write-format=compact 'it[6].displayWidth' < value-9.fval
 #
 # The search methods: `startsWith`, `endsWith`, `indexOf`, `lastIndexOf`.
 # Indexes count code points, a surrogate pair being one; a match never
-# starts or ends inside a pair. Not found is no value (here defaulted with
+# starts or ends inside a pair. Not found is `void` (here defaulted with
 # `??`).
 #
 

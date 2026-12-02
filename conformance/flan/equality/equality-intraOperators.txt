@@ -301,7 +301,7 @@ program:1:1-8: Cannot compare values of different types: `array`, `int`.
 exit 1
 
 #
-# An operand which produces no value, and an error inside an operand.
+# An operand which produces `void`, and an error inside an operand.
 #
 
 $ fvi --no-read '1 == iota().name'

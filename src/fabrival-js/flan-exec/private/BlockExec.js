@@ -11,7 +11,7 @@ import { VarDefExec } from '#p/VarDefExec';
  * The executable form of a `Block`: what evaluating a block does, which is to
  * evaluate its statements in order in a scope of its own, each `const`
  * binding its name for what follows it in the block, discarding the
- * statements' values, and then to produce its result's value, or no value if
+ * statements' values, and then to produce its result's value, or `void` if
  * it has no result. One of the internal objects that `Translator` makes from
  * a parsed expression.
  */
@@ -47,7 +47,7 @@ export class BlockExec {
 
   /**
    * @returns {?FlanSpan} The span an error about this block carries (that it
-   * produces no value where one is required), or `null` if it has none.
+   * produces `void` where one is required), or `null` if it has none.
    */
   get span() {
     return this.#span;
@@ -62,7 +62,7 @@ export class BlockExec {
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result's value, or `null` if there is no
-   *   result or it produces no value.
+   *   result or it produces `void`.
    * @throws {FabrivalRuntimeError} Thrown if a statement or the result
    *   fails.
    */

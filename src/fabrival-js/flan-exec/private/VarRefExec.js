@@ -12,7 +12,7 @@ import { VarRef } from '@this/flan-ast';
 /**
  * The executable form of a `VarRef`: what evaluating a variable reference
  * does, which is to produce the value its name is bound to in the
- * environment, or no value for a name bound to none. One of the internal
+ * environment, or `void` for a name bound to none. One of the internal
  * objects that `Translator` makes from a parsed expression.
  */
 export class VarRefExec {
@@ -45,10 +45,10 @@ export class VarRefExec {
 
   /**
    * Evaluates the reference: the value its name is bound to, or `null` if
-   * it is bound to no value (as an omitted optional parameter is).
+   * it is bound to `void` (as an omitted optional parameter is).
    *
    * @param {Environment} env The environment.
-   * @returns {?BaseFabricValue} The value, or `null` for no value.
+   * @returns {?BaseFabricValue} The value, or `null` for `void`.
    * @throws {FabrivalRuntimeError} Thrown if the name is not bound.
    */
   evaluateElseNull(env) {

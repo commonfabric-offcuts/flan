@@ -6,8 +6,8 @@ import { FabricBoolean } from '@this/data-model';
 
 /**
  * The executable form of an `IsVoid`: what evaluating one does, which is to
- * evaluate its expression, fully, and produce `true` if that produced no
- * value, or `false` if it produced one, discarding the value. One of the
+ * evaluate its expression, fully, and produce `true` if that produced
+ * `void`, or `false` if it produced one, discarding the value. One of the
  * internal objects that `Translator` makes from a parsed expression.
  */
 export class IsVoidExec {
@@ -39,10 +39,10 @@ export class IsVoidExec {
   }
 
   /**
-   * Evaluates the expression, and tells whether it produced no value.
+   * Evaluates the expression, and tells whether it produced `void`.
    *
    * @param {Environment} env The environment.
-   * @returns {FabricBoolean} `true` if it produced no value, else `false`.
+   * @returns {FabricBoolean} `true` if it produced `void`, else `false`.
    */
   evaluateElseNull(env) {
     return (this.#expr.evaluateElseNull(env) === null)

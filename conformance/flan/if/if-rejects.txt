@@ -1,6 +1,6 @@
 #
-# `if`s that are errors: a test which is not a `boolean` or produces no
-# value (runtime errors), and the syntax errors: an `else` not on the line
+# `if`s that are errors: a test which is not a `boolean` or produces
+# `void` (runtime errors), and the syntax errors: an `else` not on the line
 # of its `}`, an `if` as an operand, and a missing `(` or block.
 #
 

@@ -138,7 +138,7 @@ $ fvi --no-read --write-format=compact --load-from=method.flan
 --
 
 #
-# The method's argument count, and an argument which is no value.
+# The method's argument count, and an argument which is `void`.
 #
 
 $ fvi --no-read '"a"."op :==:"()'

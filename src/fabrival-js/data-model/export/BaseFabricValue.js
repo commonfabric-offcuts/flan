@@ -24,7 +24,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   `['_model_get length']()`; the method `op []`, which the bracket form
  *   calls, is `['_model_op []'](key)`; and the method `hash` is
  *   `_model_hash(algorithm)`. Every one of them takes `FabricValue`s and
- *   yields a `FabricValue`, or `null` when the method produces no value.
+ *   yields a `FabricValue`, or `null` when the method produces `void`.
  *   There is deliberately no other list of the names
  *   anywhere: the language runtime finds a method by looking the like-named
  *   member up on the value, so each class's definitions _are_ the table of
@@ -293,7 +293,7 @@ export class BaseFabricValue {
    * values with parts, the first pair of corresponding parts which is not
    * equal decides, so that the two are unordered if that pair is. (The pairs
    * after it are still compared, for their shapes.) The method `op <=>`
-   * produces no value for an unordered pair, which this method gives as
+   * produces `void` for an unordered pair, which this method gives as
    * `NaN`: each of the tests a caller makes of the answer (`=== 0`, `< 0`,
    * `<= 0`, `> 0`, `>= 0`) is `false` for it.
    *
@@ -305,7 +305,7 @@ export class BaseFabricValue {
    *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.
    */
   compareIntraType(other) {
-    // The method yields one of the three symbols, or no value.
+    // The method yields one of the three symbols, or `void`.
     const result = /** @type {*} */ (this['_model_op <=>'](other));
 
     return (result === null)
@@ -528,7 +528,7 @@ export class BaseFabricValue {
    * and the argument, which must be of this value's shape, stand by the
    * intra-type rule, as the symbol `@"<"` (this value is before the
    * argument), `@"=="` (the two are equal), or `@">"` (this value is after
-   * it), or as no value if the two are unordered. For two of one type the
+   * it), or as `void` if the two are unordered. For two of one type the
    * answer is the type's own ({@link #_impl_compareIntraType}).
    * {@link #compareIntraType} calls this.
    *
@@ -538,7 +538,7 @@ export class BaseFabricValue {
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {?BaseFabricValue} A `symbol` value, `@"<"`, `@"=="`, or `@">"`;
-   *   or `null`, which is to say no value, if the two are unordered.
+   *   or `null`, which is to say `void`, if the two are unordered.
    * @throws {FabrivalRuntimeError} Thrown if the two are of different
    *   shapes, or if the comparison goes more than
    *   {@link BaseFabricValue.MAX_EQUALS_DEPTH} levels deep.

@@ -34,7 +34,7 @@ export class VoidWranglerExec {
 
   /**
    * @returns {?FlanSpan} The span an error about this wrangler carries (that
-   * it produces no value where one is required), or `null` if it has none.
+   * it produces `void` where one is required), or `null` if it has none.
    */
   get span() {
     return this.#span;

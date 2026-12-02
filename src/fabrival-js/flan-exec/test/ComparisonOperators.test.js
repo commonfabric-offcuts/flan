@@ -45,10 +45,10 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`. There, `iota().name` produces no value.
+ * `x` bound to `7`. There, `iota().name` produces `void`.
  *
  * @param {string} text The expression.
- * @returns {*} The result, or `null` for no value.
+ * @returns {*} The result, or `null` for `void`.
  */
 const run = (text) => prepare(text).evaluateElseNull(
   newVat().globalEnvironment.with('x', new FabricInt(7n)));
@@ -547,7 +547,7 @@ describe('the intra-type ordering operators', () => {
     expect(result?.string).toBe(expected);
   });
 
-  test('the quaternary compare of an unordered pair produces no value', () => {
+  test('the quaternary compare of an unordered pair produces `void`', () => {
     expect(run('nan <=> 1.')).toBeNull();
     expect(run('[nan, 1] <=> [nan, 2]')).toBeNull();
     expect(run('(nan <=> 1.) ?? @unordered')?.string).toBe('unordered');

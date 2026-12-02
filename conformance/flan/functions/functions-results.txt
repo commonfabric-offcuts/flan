@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3
 --
 
 #
-# A block with no `=>` produces no value, and so does the call.
+# A block with no `=>` produces `void`, and so does the call.
 #
 
 $ fvi --no-read --write-format=compact '(fn () { 1 })() ?? @nothing; (fn () {})() ?? @empty'
@@ -132,7 +132,7 @@ $ flan --eval 'while (true) { const v = stdin.readValue() ?? (break); const skip
 
 #
 # Optional parameters, `x?`, after the required ones: one the call does
-# not give is bound to no value, so `??` gives it a default and `?` tells
+# not give is bound to `void`, so `??` gives it a default and `?` tells
 # whether it was given.
 #
 
@@ -162,7 +162,7 @@ $ fvi --no-read --write-format=compact 'const sum = fn s(n, acc?) => n == 0 ? ac
 --
 
 #
-# A reference to an omitted optional parameter produces no value, even
+# A reference to an omitted optional parameter produces `void`, even
 # from a closure.
 #
 
@@ -213,7 +213,7 @@ $ fvi --no-read --write-format=compact '(fn () { const inner = fn () { return @i
 
 #
 # A `return`'s value is a whole expression, and a keyword form needs no
-# parentheses there; a line break ends a `return` with no value, so the next
+# parentheses there; a line break ends a `return` with `void`, so the next
 # line is a statement of its own.
 #
 
@@ -222,14 +222,14 @@ $ fvi --no-read --write-format=compact '(fn (x) { return x > 1 ? @big : @small }
 2
 --
 
-noValue.flan:
+returnsVoid.flan:
 (fn () {
   return
   stdout.printValue(@unreached)
 })() ?? stdout.printValue(@none)
 --
 
-$ flan noValue.flan
+$ flan returnsVoid.flan
 @none
 --
 

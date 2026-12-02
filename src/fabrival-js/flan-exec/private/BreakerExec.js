@@ -42,7 +42,7 @@ export class BreakerExec {
 
   /**
    * @returns {?FlanSpan} The span an error about this block carries (that
-   * it produces no value where one is required), or `null` if it has none.
+   * it produces `void` where one is required), or `null` if it has none.
    */
   get span() {
     return this.#span;
@@ -58,7 +58,7 @@ export class BreakerExec {
    * @param {Environment} env The environment, which must be of a vat.
    * @returns {?BaseFabricValue} What the escape gives, if the breaker's
    *   `break` is called; otherwise what the expression produces; `null` for
-   *   no value.
+   *   `void`.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails.
    */
   evaluateElseNull(env) {

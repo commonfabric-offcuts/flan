@@ -93,7 +93,7 @@ exit 1
 
 #
 # An error in the operand is an error of the whole expression, including
-# a no-value error inside it.
+# a `void` error inside it.
 #
 
 $ fvi --no-read '?[][5]'

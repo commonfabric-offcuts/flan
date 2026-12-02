@@ -1,6 +1,6 @@
 #
 # Blocks, `{ <statement>; ...; => <expression> }`: the value of the `=>`
-# statement's expression, or no value without one; a scope of their own;
+# statement's expression, or `void` without one; a scope of their own;
 # and which `{` begins a block and which a record.
 #
 

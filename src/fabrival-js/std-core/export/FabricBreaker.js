@@ -39,7 +39,7 @@ class BreakSignal {
  * `Breaker`, which a block with a breaker (`block <name> { ... }`, and the
  * blocks `while` and functions are made of) makes for its evaluation. Its
  * one method, `break`, ends that evaluation at once, the block producing
- * the value it is given, or no value if it is given none. Once the block
+ * the value it is given, or `void` if it is given none. Once the block
  * which made it has finished, a call of `break` is a runtime error. Each
  * breaker is new, with the next `iota` of its vat.
  */
@@ -77,7 +77,7 @@ export class FabricBreaker extends FabricObject {
    *
    * @param {*} thrown A value which was thrown.
    * @returns {?{ value: ?BaseFabricValue }} What the escape produces (`value`
-   *   is `null` for no value), or `null` if `thrown` is not an escape by this
+   *   is `null` for `void`), or `null` if `thrown` is not an escape by this
    *   breaker.
    */
   breakOf(thrown) {
@@ -96,11 +96,11 @@ export class FabricBreaker extends FabricObject {
 
   /**
    * The model method `break`: ends the evaluation of the block which
-   * made this breaker, which then produces the given value, or no value. It
+   * made this breaker, which then produces the given value, or `void`. It
    * never returns.
    *
    * @param {?BaseFabricValue} [value] The value to produce, or `null` (the
-   *   default, which is also what no argument is) for no value. An optional
+   *   default, which is also what no argument is) for `void`. An optional
    *   argument (see `_prot_optionalArguments()`).
    * @returns {never} Never returns.
    * @throws {FabrivalRuntimeError} Thrown if the block which made this

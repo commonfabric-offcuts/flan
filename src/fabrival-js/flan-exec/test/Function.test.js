@@ -10,7 +10,7 @@ import { FlanParser } from '@this/flan-parse';
 
 /**
  * Evaluates an expression in a new vat's standard global environment, giving
- * the result, or `null` for no value.
+ * the result, or `null` for `void`.
  *
  * @param {string} text The expression.
  * @returns {*} The result.
@@ -24,7 +24,7 @@ const evaluate = (text) => {
 
 /**
  * Evaluates a block's text in a new vat's standard global environment, giving
- * the JS value of the result, or `null` for no value.
+ * the JS value of the result, or `null` for `void`.
  *
  * @param {string} text The block's statements.
  * @returns {*} The result.
@@ -222,7 +222,7 @@ describe('Function', () => {
       expect(run('const f = fn (a, b?) => [a, b]; => f(1, 2)[1]')).toBe(2n);
     });
 
-    test('binds an omitted optional parameter to no value', () => {
+    test('binds an omitted optional parameter to `void`', () => {
       expect(evaluate('(fn (a?) => a)()')).toBeNull();
       expect(run('const f = fn (a?) => a ?? 5; => f()')).toBe(5n);
       expect(run('const f = fn (a?) => ?a; => f()')).toBe(false);
@@ -264,7 +264,7 @@ describe('Function', () => {
         + '=> f(10)')).toBe(3628800n);
     });
 
-    test('produces no value from a block without `=>`', () => {
+    test('produces `void` from a block without `=>`', () => {
       expect(evaluate('(fn () { 1 })()')).toBeNull();
     });
 
@@ -333,7 +333,7 @@ describe('Function', () => {
         expect(evaluate(text).string).toBe(name);
       });
 
-      test('with no value, gives no value', () => {
+      test('alone or with `void`, gives `void`', () => {
         expect(evaluate('(fn () { return })()')).toBeNull();
         expect(evaluate('(fn () { return void })()')).toBeNull();
         expect(evaluate('(fn () { return void ?? 5 })()').value).toBe(5n);

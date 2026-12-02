@@ -28,7 +28,7 @@ const makeSink = () => {
 
 /**
  * Evaluates an expression in a new vat's standard global environment, giving
- * the JS value of the result, or `null` for no value.
+ * the JS value of the result, or `null` for `void`.
  *
  * @param {string} text The expression.
  * @param {*} [stdout] The vat's `stdout` sink, if any.
@@ -177,7 +177,7 @@ describe('while', () => {
     expect(brk.args.length).toBe(1);
   });
 
-  test('produces no value when its condition ends it', () => {
+  test('produces `void` when its condition ends it', () => {
     expect(run('while (false) { 1 }')).toBeNull();
   });
 
@@ -185,7 +185,7 @@ describe('while', () => {
     expect(run('while (true) { break 3 }')).toBe(3n);
   });
 
-  test('produces no value from `break void`, which passes no argument', () => {
+  test('produces `void` from `break void`, which passes no argument', () => {
     expect(run('while (true) { break void }')).toBeNull();
     expect(run('while (true) { break void ?? 4 }')).toBe(4n);
 
@@ -242,7 +242,7 @@ describe('while', () => {
       .toBe('1:22: Cannot use a `=>` after `break`: write `break <value>`.');
   });
 
-  test('a line break after `break` ends it, with no value', () => {
+  test('a line break after `break` ends it, with `void`', () => {
     expect(run('while (true) {\n  break\n  5\n}')).toBe(null);
   });
 

@@ -3,7 +3,7 @@
 # `infix >`, and `infix >=`, and the quaternary compare `infix <=>`, each of
 # two arguments, which the operators `<`, `<=`, `>`, `>=`, and `<=>` call.
 # (The intrinsics object itself is in `intrinsics/`.) The quaternary compare
-# answers `@"<"`, `@"=="`, or `@">"`, or produces no value if the two are
+# answers `@"<"`, `@"=="`, or `@">"`, or produces `void` if the two are
 # unordered; the other four answer `true` or `false`, from the first
 # argument's method `op <=>`.
 #
@@ -25,7 +25,7 @@ $ fvi --no-read --write-format=compact --load-from=answers.flan
 --
 
 #
-# An unordered pair produces no value, which `??` gives an alternative for,
+# An unordered pair produces `void`, which `??` gives an alternative for,
 # and which is an error where a value is needed.
 #
 
@@ -60,7 +60,7 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1., 2.) ?? "unord
 --
 
 #
-# Arity, and arguments which produce no value.
+# Arity, and arguments which produce `void`.
 #
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <"(1)'

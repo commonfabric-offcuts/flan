@@ -54,7 +54,7 @@ export class StatementSequenceExec {
    *
    * @param {Environment} env The environment.
    * @yields {?BaseFabricValue} Each expression's result, or `null` for one
-   *   which produces no value.
+   *   which produces `void`.
    */
   *results(env) {
     let current = env;

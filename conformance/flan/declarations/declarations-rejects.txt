@@ -1,7 +1,7 @@
 #
 # `const` declarations that are errors: syntax errors of the declaration,
 # `const` where no statement begins, a name used where it is not in scope,
-# and an expression which produces no value.
+# and an expression which produces `void`.
 #
 
 record.fval:

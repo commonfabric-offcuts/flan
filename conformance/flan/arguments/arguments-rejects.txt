@@ -3,8 +3,8 @@
 # expression does, or, among a method's arguments, as a spread, so what can
 # begin neither is the error for the start of an expression: a missing argument,
 # a trailing comma, a spread with no expression. A bracket form holds one
-# expression, and a spread there is an error of its own. `void` produces no
-# value, so as an argument, a spread's operand, or a key it is the runtime
+# expression, and a spread there is an error of its own. `void` produces
+# `void`, so as an argument, a spread's operand, or a key it is the runtime
 # error for one which produces none.
 # After an argument, only more of its expression (`[`, `.`, `(`, or `??`), or what
 # ends it (a `,` or the `)` among a method call's arguments, the `]` in

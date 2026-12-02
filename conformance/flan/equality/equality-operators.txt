@@ -201,7 +201,7 @@ false
 --
 
 #
-# Runtime errors: an operand which produces no value, and an operand which
+# Runtime errors: an operand which produces `void`, and an operand which
 # fails. The call is named by the operator and the second operand.
 #
 

@@ -11,7 +11,7 @@ import { FabricObject } from '#x/FabricObject';
  * @typedef {(...args: Array<BaseFabricValue>) => ?BaseFabricValue}
  * FunctionBody The JS function which a function calls: it takes the
  * arguments, as many as the function's arity, and returns the result, or
- * `null` if the call produces no value.
+ * `null` if the call produces `void`.
  */
 
 /**
@@ -108,7 +108,7 @@ export class FabricFunction extends FabricObject {
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
    * @returns {?BaseFabricValue} The result, or `null` if the call produces
-   *   no value.
+   *   `void`.
    * @throws {FabrivalRuntimeError} Thrown if the arguments are not as many as
    *   the function takes, or by the call itself.
    */
@@ -142,7 +142,7 @@ export class FabricFunction extends FabricObject {
    * a matter of the function, which checks the count itself.
    *
    * @param {...BaseFabricValue} args The arguments.
-   * @returns {?BaseFabricValue} The result, or `null` for no value.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
   ['_model_op ()'](...args) {
     return this.call(args);
@@ -155,7 +155,7 @@ export class FabricFunction extends FabricObject {
    * argument; the count is then the function's to check, as for any call.
    *
    * @param {BaseFabricValue} args The arguments, as an array.
-   * @returns {?BaseFabricValue} The result, or `null` for no value.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
    * @throws {FabrivalRuntimeError} Thrown if `args` is not an array or has a
    *   hole, or by the call (see {@link #call}).
    */

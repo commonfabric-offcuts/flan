@@ -25,7 +25,7 @@ export class AstPayload {
 
   /**
    * @type {ReadonlyArray<string>} The kinds of node which are expressions:
-   * those which evaluate to a value (or, for some, to no value).
+   * those which evaluate to a value (or, for some, to `void`).
    */
   static EXPRESSION_KINDS = Object.freeze([
     'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics', 'block',

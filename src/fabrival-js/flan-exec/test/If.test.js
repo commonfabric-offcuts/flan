@@ -28,8 +28,8 @@ const makeSink = () => {
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`, giving the JS value of the result, or `null` for no
- * value.
+ * `x` bound to `7`, giving the JS value of the result, or `null` for
+ * `void`.
  *
  * @param {string} text The expression.
  * @param {*} [stdout] The vat's `stdout` sink, if any.
@@ -196,7 +196,7 @@ describe('If', () => {
       expect(run('if (x == 7) { => 3 }')).toBe(3n);
     });
 
-    test('produces no value for a `false` test with no `else`', () => {
+    test('produces `void` for a `false` test with no `else`', () => {
       expect(run('if (false) { => 1 }')).toBeNull();
       expect(run('if (true) {}')).toBeNull();
     });
@@ -226,7 +226,7 @@ describe('If', () => {
         'If test must be a value of type `boolean`; got `int`.');
     });
 
-    test('rejects a test which produces no value', () => {
+    test('rejects a test which produces `void`', () => {
       const message = messageOf(() => run('if (void) { => 2 }'),
         FabrivalRuntimeError);
 

@@ -3,7 +3,7 @@
 # program reads bytes from with `readByte()`, `readBytes(<count>)`, and
 # `readAll()`, and values from with `readValue(<options>?)`, each read
 # starting where the last stopped, whatever its kind. The end of the input is
-# no value.
+# `void`.
 #
 
 hey.txt:
@@ -37,7 +37,7 @@ $ flan --eval '[stdin.type, stdin.class.name, stdin.iota.sequence, stdin.iota.na
 --
 
 #
-# `readByte()` gives each byte as an `int` from 0 through 255, and no value
+# `readByte()` gives each byte as an `int` from 0 through 255, and `void`
 # at the end.
 #
 
@@ -57,7 +57,7 @@ $ flan --eval 'stdin.readByte() ?? @end' < empty.txt
 
 #
 # `readBytes(<count>)` gives a `blob` of up to `<count>` bytes, fewer only at
-# the end, and no value if the input has already ended. A count of `0` gives
+# the end, and `void` if the input has already ended. A count of `0` gives
 # an empty `blob`, at the end too.
 #
 
@@ -125,8 +125,8 @@ program:1:1-17: Method `.readByte()` takes 0 arguments; got 1.
 exit 1
 
 #
-# `readValue()` reads the next value, FVAL1 by default, one per call, and no
-# value at the end. Whitespace and comments before a value are skipped, and
+# `readValue()` reads the next value, FVAL1 by default, one per call, and
+# `void` at the end. Whitespace and comments before a value are skipped, and
 # values need no delimiting beyond what the syntax requires.
 #
 

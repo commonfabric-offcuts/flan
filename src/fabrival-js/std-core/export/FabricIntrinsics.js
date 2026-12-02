@@ -203,7 +203,7 @@ export class FabricIntrinsics extends FabricObject {
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
    * @returns {?FabricSymbol} The answer: `@less`, `@equal`, or `@more`, or
-   *   no value (`null`) if the two are unordered.
+   *   `void` (`null`) if the two are unordered.
    */
   ['_model_infix <=>'](a, b) {
     return FabricIntrinsics.#orderSymbolElseNull(a.compareIntraType(b));
@@ -546,7 +546,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {number} order `-1`, `0`, or `1` if the first value is before the
    *   second, equal to it, or after it, or `NaN` if the two are unordered.
-   * @returns {?FabricSymbol} The answer's symbol, or `null` (no value) for
+   * @returns {?FabricSymbol} The answer's symbol, or `null` (`void`) for
    *   an unordered pair.
    */
   static #orderSymbolElseNull(order) {

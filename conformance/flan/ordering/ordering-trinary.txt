@@ -112,7 +112,7 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 --
 
 #
-# The argument count; an argument which produces no value; and the operator
+# The argument count; an argument which produces `void`; and the operator
 # which calls the method has colons, without which it is a syntax error.
 #
 

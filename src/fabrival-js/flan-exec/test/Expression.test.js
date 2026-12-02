@@ -486,7 +486,7 @@ describe('variables', () => {
       .evaluate(Environment.EMPTY).string).toBe(typeName);
   });
 
-  test('`void` is reserved: an expression with no value, not a variable', () => {
+  test('`void` is reserved: an expression which produces `void`, not a variable', () => {
     const expression = FlanParser.parseExpression('void');
 
     expect(rootOf(expression).kind).toBe('block');

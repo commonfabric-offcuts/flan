@@ -15,11 +15,11 @@ const QUIET_SINK = Object.freeze({
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `n` bound to `5` and `v` bound to no value; a runtime error from it says,
+ * `n` bound to `5` and `v` bound to `void`; a runtime error from it says,
  * in its message, what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The expression.
- * @returns {*} The result's JS value, or `null` for no value.
+ * @returns {*} The result's JS value, or `null` for `void`.
  */
 const run = (text) => {
   const prepared = withSpanText(text,
@@ -71,7 +71,7 @@ describe('IsVoid', () => {
         .toEqual(['x']);
     });
 
-    test('evaluates to whether its expression produces no value', () => {
+    test('evaluates to whether its expression produces `void`', () => {
       const evaluate = (/** @type {*} */ expr) =>
         FlanRuntime.prepareExpression(IsVoid.of(expr))
           .evaluateElseNull(new Vat().globalEnvironment);

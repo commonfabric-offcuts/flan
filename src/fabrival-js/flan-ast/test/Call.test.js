@@ -264,7 +264,7 @@ describe('a call, evaluated', () => {
       .toThrow('Method `."op :==:"()` takes 1 argument; got 3.');
   });
 
-  test('an argument which produces no value is an error naming its place', () => {
+  test('an argument which produces `void` is an error naming its place', () => {
     const env = new Vat().globalEnvironment;
 
     expect(() => evaluate('[1][iota().name]', env))

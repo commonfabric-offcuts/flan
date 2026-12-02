@@ -49,7 +49,7 @@ export class PreparedStatementSequence {
    * @param {Environment} env The environment, which must bind every name
    *   which `FreeVariables.of()` gives for the program.
    * @yields {?BaseFabricValue} Each expression's result, or `null` for one
-   *   which produces no value.
+   *   which produces `void`.
    */
   *results(env) {
     if (!(env instanceof Environment)) {

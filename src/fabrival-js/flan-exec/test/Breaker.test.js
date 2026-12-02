@@ -11,7 +11,7 @@ import { FabricCore, FabricBreaker } from '@this/std-core';
 
 /**
  * Evaluates an expression in a new vat's standard global environment,
- * giving the JS value of the result, or `null` for no value.
+ * giving the JS value of the result, or `null` for `void`.
  *
  * @param {string} text The expression.
  * @returns {*} The result.
@@ -231,7 +231,7 @@ describe('a block with a breaker', () => {
       expect(run('block k {}')).toBeNull();
     });
 
-    test('produces the escaped value, or no value', () => {
+    test('produces the escaped value, or `void`', () => {
       expect(run('block k { break k => 2; => 3 }')).toBe(2n);
       expect(run('block k { break k => void; => 3 }')).toBeNull();
     });

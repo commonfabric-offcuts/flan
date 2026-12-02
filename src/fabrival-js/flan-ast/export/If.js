@@ -11,8 +11,8 @@ import { AstPayload } from '#p/AstPayload';
  * An `if`, per the manual's Flan page: an expression which evaluates its
  * test, which must produce a `boolean`, and then exactly one of its
  * branches, `then` if the test is `true`, and `else` if it is `false`. It
- * produces what the branch it evaluates produces, value or no value; with
- * no `else`, a `false` test produces no value. The syntax `if (<test>)
+ * produces what the branch it evaluates produces, value or `void`; with
+ * no `else`, a `false` test produces `void`. The syntax `if (<test>)
  * <block> else <block>` gives blocks as the branches (or an `if` as the
  * `else`, for `else if`), but either branch may be any expression. Make one
  * with {@link If.of}.

@@ -93,7 +93,7 @@ export class FabricClass extends FabricObject {
 
   /**
    * @returns {?FabricClass} The model method `get superclass`: the
-   * superclass, or no value for the root.
+   * superclass, or `void` for the root.
    */
   ['_model_get superclass']() {
     return this.#superclass;
