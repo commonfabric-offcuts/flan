@@ -134,8 +134,8 @@ describe('Function', () => {
       ['fn (if) => 1', 'Cannot declare `if`: it is a reserved word.'],
       ['fn (...a, b) => 1', 'Unexpected token `,`; expected `)`.'],
       ['fn () {}.x', 'Cannot use a `fn` as an operand without parentheses.'],
-      ['while (true) { (fn () { break })() }',
-        'Cannot use `break` outside a loop.']
+      ['fn () { break }', 'Cannot use `break` outside a loop.'],
+      ['fn () { continue }', 'Cannot use `continue` outside a loop.']
     ])('rejects `%s`', (text, message) => {
       expect(messageOf(() => FlanParser.parseExpression(text),
         FabrivalSyntaxError)).toContain(message);
@@ -182,6 +182,24 @@ describe('Function', () => {
 
     test('produces no value from a block without `=>`', () => {
       expect(evaluate('(fn () { 1 })()')).toBeNull();
+    });
+
+    test.each([
+      ['escape k { const f = fn () { escape k => @out }; f(); => @never }',
+        'out'],
+      ['while (true) { (fn () { break => @done })() }', 'done'],
+      ['{ const each = fn (f) => f(); '
+        + '=> while (true) { each(fn () { break => @passed }) } }', 'passed']
+    ])('escapes out of the function: `%s`', (text, name) => {
+      expect(evaluate(text).string).toBe(name);
+    });
+
+    test('ends an escape which has finished with an error', () => {
+      const text =
+        '{ const late = escape k { => fn () { escape k => 1 } }; => late() }';
+
+      expect(messageOf(() => evaluate(text), FabrivalRuntimeError))
+        .toContain('Cannot escape: its `escape` has finished.');
     });
 
     test.each([

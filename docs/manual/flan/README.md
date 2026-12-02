@@ -1384,9 +1384,10 @@ produces no value. Inside the block (and the condition), `break` ends the
 `while` at once, with no value, and `break => <expression>` ends it with the
 expression's value (which must be a value, as with `escape`); `continue`
 ends the current time round at once, and the condition is evaluated again.
-A `break` or `continue` refers to the innermost `while` around it, in the
-same [function](#functions) if it is in one; one with no such `while` is a
-syntax error, and so is a `=>` after `continue`.
+A `break` or `continue` refers to the innermost `while` around it in the
+text, even from inside a [function](#functions) defined within that
+`while`; one with no `while` around it is a syntax error, and so is a `=>`
+after `continue`.
 A `while` and these words are [keyword forms](#keyword-forms).
 
 A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
@@ -1464,6 +1465,21 @@ add(1)'
 3628800
 [1,[2,3],10]
 program:4:1-6: Function takes 2 arguments; got 1.
+```
+
+An escape reaches out of a function: a function made inside an `escape`
+can escape it with `escape <name>`, and one made inside a `while` can end
+the loop with `break`, or go round again with `continue`, wherever the
+function is called from, as long as the `escape` or `while` is still being
+evaluated. A call after that is the runtime error of a finished escape.
+
+```
+$ fvi --no-read --write-format=compact 'escape k { const f = fn () { escape k => @out }; f(); => @never }
+while (true) { const stop = fn () { break => @done }; stop() }
+const late = escape k { => fn () { escape k => 1 } }; late()'
+@out
+@done
+program:3:36-48: Cannot escape: its `escape` has finished.
 ```
 
 ### Examples
@@ -1888,8 +1904,8 @@ before them. Each keyword form (those four, an `escapeCall`, and a
 a `primary`. An `escapeExpr` and an
 `escapeCall` are told apart by a `{` after the `identifier` on its line; the
 `identifier` after `escape` or `escaper` is not a reserved word. A
-`loopCall` is inside a `whileExpr`'s condition or block, in the same
-`functionExpr` if any, and `continue` has no `=>`. A `functionExpr`'s
+`loopCall` is inside a `whileExpr`'s condition or block (a `functionExpr`
+in between included), and `continue` has no `=>`. A `functionExpr`'s
 `identifier`s (its name and parameters) are not reserved words, and no two
 of its parameters are the same.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,

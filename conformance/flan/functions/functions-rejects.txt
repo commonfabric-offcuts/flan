@@ -97,12 +97,32 @@ program:1:7: Cannot declare `fn`: it is a reserved word.
 exit 2
 
 #
-# A `break` in a function does not refer to a `while` around the function.
+# A `break` in a function with no `while` around it in the text is a syntax
+# error, even if a `while` is running when the function is called.
 #
 
-$ fvi --no-read 'while (true) { (fn () { break })() }'
+$ fvi --no-read 'const f = fn () { break }; while (true) { f() }'
 --
 stderr:
-program:1:25: Cannot use `break` outside a loop.
+program:1:19: Cannot use `break` outside a loop.
 --
 exit 2
+
+#
+# A function that escapes an `escape` or `while` which has finished is a
+# runtime error.
+#
+
+$ fvi --no-read 'const late = escape k { => fn () { escape k => 1 } }; late()'
+--
+stderr:
+program:1:36-48: Cannot escape: its `escape` has finished.
+--
+exit 1
+
+$ fvi --no-read 'const late = while (true) { break => fn () { break } }; late()'
+--
+stderr:
+program:1:46-50: Cannot escape: its `escape` has finished.
+--
+exit 1

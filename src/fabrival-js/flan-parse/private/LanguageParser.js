@@ -1156,24 +1156,16 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    const outerLoopDepth = this.#loopDepth;
+    const token = this._prot_next();
     let   expr;
 
-    this.#loopDepth = 0;
-
-    try {
-      const token = this._prot_next();
-
-      if (token.isPunctuation('{')) {
-        expr = this._impl_parseBlockRest(token);
-      } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-        expr = this.expressionOf(
-          this.parseExpression(inList, closer, commaEnds));
-      } else {
-        throw this._prot_mismatch(token, '`{` or `=>`');
-      }
-    } finally {
-      this.#loopDepth = outerLoopDepth;
+    if (token.isPunctuation('{')) {
+      expr = this._impl_parseBlockRest(token);
+    } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+      expr = this.expressionOf(
+        this.parseExpression(inList, closer, commaEnds));
+    } else {
+      throw this._prot_mismatch(token, '`{` or `=>`');
     }
 
     if (inList) {
