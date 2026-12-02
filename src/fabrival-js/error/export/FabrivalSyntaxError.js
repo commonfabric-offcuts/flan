@@ -397,14 +397,28 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A `continue` followed by `=>`: a `continue` gives no value.
+   * A `continue` followed by a value: a `continue` gives no value.
    *
-   * @param {object} location Where the `=>` is.
+   * @param {object} location Where the value begins.
    * @returns {FabrivalSyntaxError} The error.
    */
   static continueWithValue(location) {
     return new FabrivalSyntaxError(
-      'Cannot use a `=>` after `continue`, which gives no value.', location);
+      'Cannot give a value to `continue`.', location);
+  }
+
+  /**
+   * A `=>` after a `break` or an escape's invocation, where the value
+   * follows the keyword directly.
+   *
+   * @param {string} form The form as written, `break` or `escape <name>`.
+   * @param {object} location Where the `=>` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static escapeValueArrow(form, location) {
+    return new FabrivalSyntaxError(
+      `Cannot use a \`=>\` after \`${form}\`: write \`${form} <value>\`.`,
+      location);
   }
 
   /**

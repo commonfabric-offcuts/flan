@@ -103,7 +103,7 @@ describe('Loop', () => {
     });
 
     test('of a `while` exclude the escapers it binds', () => {
-      const node = FlanParser.parseExpression('while (a) { break => b }');
+      const node = FlanParser.parseExpression('while (a) { break b }');
 
       expect([...FreeVariables.of(node)].sort()).toEqual(['a', 'b']);
     });
@@ -163,7 +163,7 @@ describe('while', () => {
 
   test('`break` and `continue` are calls of `escape` on the escapers', () => {
     const node = FlanParser.parseExpression(
-      'while (c) { continue; break => 2 }');
+      'while (c) { continue; break 2 }');
     const body = /** @type {Block} */ (
       /** @type {If} */ (/** @type {Escape} */ (
         /** @type {Loop} */ (/** @type {Escape} */ (node).expr).expr).expr)
@@ -180,20 +180,20 @@ describe('while', () => {
     expect(run('while (false) { 1 }')).toBeNull();
   });
 
-  test('produces the value of `break => <expr>`', () => {
-    expect(run('while (true) { break => 3 }')).toBe(3n);
+  test('produces the value of `break <expr>`', () => {
+    expect(run('while (true) { break 3 }')).toBe(3n);
   });
 
   test('evaluates the block again after `continue`', () => {
     const { printed, sink } = makeSink();
 
-    run('escape done { while (true) { stdout.printStr("x"); '
+    run('block done { while (true) { stdout.printStr("x"); '
       + 'escape done; continue } }', sink);
     expect(printed).toEqual(['x']);
   });
 
   test('inner `break` ends only the inner `while`', () => {
-    expect(run('while (true) { while (true) { break => 1 }; break => 2 }'))
+    expect(run('while (true) { while (true) { break 1 }; break 2 }'))
       .toBe(2n);
   });
 
@@ -209,11 +209,30 @@ describe('while', () => {
       FabrivalSyntaxError)).toBe('1:1: Cannot use `continue` outside a loop.');
   });
 
-  test('`continue => <expr>` is a syntax error', () => {
+  test('`continue` with a value is a syntax error', () => {
+    expect(messageOf(
+      () => FlanParser.parseExpression('while (true) { continue 1 }'),
+      FabrivalSyntaxError))
+      .toBe('1:25: Cannot give a value to `continue`.');
     expect(messageOf(
       () => FlanParser.parseExpression('while (true) { continue => 1 }'),
       FabrivalSyntaxError))
-      .toBe('1:25: Cannot use a `=>` after `continue`, which gives no value.');
+      .toBe('1:25: Cannot give a value to `continue`.');
+  });
+
+  test('`break` takes its value directly, not after `=>`', () => {
+    expect(run('while (true) { break 2 + 3 }')).toBe(5n);
+    expect(run('while (true) { break -1 }')).toBe(-1n);
+    expect(run('while (true) { break if (true) { => 7 } else { => 8 } }'))
+      .toBe(7n);
+    expect(messageOf(
+      () => FlanParser.parseExpression('while (true) { break => 1 }'),
+      FabrivalSyntaxError))
+      .toBe('1:22: Cannot use a `=>` after `break`: write `break <value>`.');
+  });
+
+  test('a line break after `break` ends it, with no value', () => {
+    expect(run('while (true) {\n  break\n  5\n}')).toBe(null);
   });
 
   test('a `while` is an operand only in parentheses', () => {
@@ -221,7 +240,7 @@ describe('while', () => {
       () => FlanParser.parseExpression('while (false) {}.type'),
       FabrivalSyntaxError))
       .toBe('1:17: Cannot use a `while` as an operand without parentheses.');
-    expect(run('(while (true) { break => 4 }).type == @int')).toBe(true);
+    expect(run('(while (true) { break 4 }).type == @int')).toBe(true);
   });
 
   test('`while`, `break`, and `continue` are reserved', () => {

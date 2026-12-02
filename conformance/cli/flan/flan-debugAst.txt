@@ -365,12 +365,12 @@ $ flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}'
 # `VarRef` of `escape <name>`.
 #
 
-$ flan --debug-ast --eval 'escape k { escape k => 1 }'
+$ flan --debug-ast --eval 'block k { escape k 1 }'
 #core.flan.ast.Escape@1 {
   expr: #core.flan.ast.Block@1 {
     span: {
-      length: 17,
-      start: 9
+      length: 14,
+      start: 8
     },
     statements: [
       #core.flan.ast.Call@1 {
@@ -378,21 +378,21 @@ $ flan --debug-ast --eval 'escape k { escape k => 1 }'
           #core.flan.ast.Literal@1 {
             span: {
               length: 1,
-              start: 23
+              start: 19
             },
             value: 1
           }
         ],
         name: @escape,
         span: {
-          length: 13,
-          start: 11
+          length: 10,
+          start: 10
         },
         target: #core.flan.ast.VarRef@1 {
           name: @"escape k",
           span: {
             length: 8,
-            start: 11
+            start: 10
           }
         }
       }
@@ -400,7 +400,7 @@ $ flan --debug-ast --eval 'escape k { escape k => 1 }'
   },
   name: @"escape k",
   span: {
-    length: 26,
+    length: 22,
     path: "program",
     start: 0
   }
@@ -413,7 +413,7 @@ $ flan --debug-ast --eval 'escape k { escape k => 1 }'
 # of `escape break`; and a `break`, a `Call` of `escape` on its `VarRef`.
 #
 
-$ flan --debug-ast --eval 'while (a) { break => 1 }'
+$ flan --debug-ast --eval 'while (a) { break 1 }'
 #core.flan.ast.Escape@1 {
   expr: #core.flan.ast.Loop@1 {
     expr: #core.flan.ast.Escape@1 {
@@ -426,7 +426,7 @@ $ flan --debug-ast --eval 'while (a) { break => 1 }'
           }
         },
         span: {
-          length: 24,
+          length: 21,
           start: 0
         },
         test: #core.flan.ast.VarRef@1 {
@@ -438,7 +438,7 @@ $ flan --debug-ast --eval 'while (a) { break => 1 }'
         },
         then: #core.flan.ast.Block@1 {
           span: {
-            length: 14,
+            length: 11,
             start: 10
           },
           statements: [
@@ -447,14 +447,14 @@ $ flan --debug-ast --eval 'while (a) { break => 1 }'
                 #core.flan.ast.Literal@1 {
                   span: {
                     length: 1,
-                    start: 21
+                    start: 18
                   },
                   value: 1
                 }
               ],
               name: @escape,
               span: {
-                length: 10,
+                length: 7,
                 start: 12
               },
               target: #core.flan.ast.VarRef@1 {
@@ -470,18 +470,18 @@ $ flan --debug-ast --eval 'while (a) { break => 1 }'
       },
       name: @"escape continue",
       span: {
-        length: 24,
+        length: 21,
         start: 0
       }
     },
     span: {
-      length: 24,
+      length: 21,
       start: 0
     }
   },
   name: @"escape break",
   span: {
-    length: 24,
+    length: 21,
     path: "program",
     start: 0
   }

@@ -161,10 +161,10 @@ chapter specifies them. The additions:
   it produces, as the [`if`](#if) section describes:
   `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
   `else` are reserved.
-* **`escape`.** `escape <name> { ... }` is an expression which evaluates its
-  block, which `escape <name>` or `escape <name> => <expr>` inside it ends
-  at once, as the [`escape`](#escape) section describes. The words `escape`
-  and `escaper` are reserved.
+* **`block` and `escape`.** `block <name> { ... }` is an expression which
+  evaluates its block, which `escape <name>` or `escape <name> <expr>`
+  inside it ends at once, as the [`escape`](#escape) section describes. The
+  words `block`, `escape`, and `escaper` are reserved.
 * **`while`.** `while (<condition>) <block>` is an expression which
   evaluates its block again and again while its condition, a `boolean`, is
   `true`, which `break` and `continue` in it end early, as the
@@ -1253,12 +1253,12 @@ program:1:4: Cannot use a `=>` statement outside a block.
 
 ### Keyword forms
 
-The expressions which begin with a reserved word, `if` and `else`, `escape`,
+The expressions which begin with a reserved word, `if` and `else`, `block`,
 `while`, and `fn`, and the escapes that `escape <name>`, `break`, and
 `continue` make, follow three rules together:
 
 * **A `{` is a block.** A `{` after the word and what goes with it
-  (`if (<test>)`, `else`, `escape <name>`, `while (<condition>)`,
+  (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
   `fn <name>(<params>)`) always begins a block, never a record: `if (c) {}`
   is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
   block. A block is required there, but for `fn`, which takes `=>` and an
@@ -1319,46 +1319,55 @@ program:1:5: If test must be a value of type `boolean`; got `int`.
 
 ### `escape`
 
-An **`escape`** is an expression which evaluates a block that may end
-early, with a value or with none:
+A **`block`** is an expression which evaluates a block that may end early,
+with a value or with none; an **escape** ends it:
 
 ```
-escape <name> { ... }
+block <name> { ... }
 escape <name>
-escape <name> => <expression>
+escape <name> <expression>
 ```
 
-The first form makes a new escaper, an object of class `Escaper` (see
+A `block` makes a new escaper, an object of class `Escaper` (see
 [escapers](../runtime/escaper.md)), binds it for the block, and evaluates the
 block. While the block is being evaluated, `escape <name>` ends it at once,
-and the `escape` produces no value; `escape <name> => <expression>` ends it
+and the `block` produces no value; `escape <name> <expression>` ends it
 with the expression's value, which must be a value: an expression which
 produces none there is an error, as for any argument. If neither is
-evaluated, the `escape` produces what its block produces. An escape ends
+evaluated, the `block` produces what its block produces. An escape ends
 whatever is being evaluated inside the block, however deeply: the rest of an
-array, a call's other arguments, an `if`, an inner `escape` (an escape to an
-outer escaper ends the inner `escape` too, which produces nothing). A runtime
-error in the block is not caught: it goes on out of the `escape`.
+array, a call's other arguments, an `if`, an inner `block` (an escape to an
+outer escaper ends the inner `block` too, which produces nothing). A runtime
+error in the block is not caught: it goes on out of the `block`.
+
+An escape's value follows `escape <name>` directly, as a `break`'s follows
+`break` (see [`while`](#while)): a whole expression, a `?:` included, and a
+keyword form without parentheses. What ends the escape ends it with no
+value: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or, where
+a line break ends a statement, a line break. So, as in JS, an escape
+followed by a line break takes no value, and the next line is a statement of
+its own. A `{` after `escape <name>` begins its value, a record or a block
+expression: `escape k { a: 1 }` escapes with the record. A `=>` there is a
+syntax error.
 
 The escaper is bound under the name `escape <name>`, which is not an
 identifier, so the plain `<name>` is not bound: `escape <name>` is a call of
 the escaper's method `escape` (`#ident("escape <name>").escape()`), and
-`escape <name> => <expression>` passes it the expression's value. To have
+`escape <name> <expression>` passes it the expression's value. To have
 the escaper itself as a value, to pass it along, say, write
-`escaper <name>`. Once the `escape` which made an escaper has finished, a
+`escaper <name>`. Once the `block` which made an escaper has finished, a
 call of its `escape` is a runtime error. An escaper is an identity-bearing
-object, so each `escape` evaluated takes the next `iota` sequence number.
+object, so each `block` evaluated takes the next `iota` sequence number.
 
-An `escape` and an escape are [keyword forms](#keyword-forms): a `{` on the
-name's line makes the form an `escape`, and without one it is an escape.
-`<name>` is an identifier, not a reserved word.
+A `block` and an escape are [keyword forms](#keyword-forms). `<name>` is an
+identifier, not a reserved word.
 
 ```
 $ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
-escape found { if (items[1] == 1) { escape found => @one }; => @none }
-escape k { => [1, escape k => 9, 3] }
-escape a { => [escape b { escape a => 1 }, 2] }
-escape k { => (escaper k).class.name }'
+block found { if (items[1] == 1) { escape found @one }; => @none }
+block k { => [1, escape k 9, 3] }
+block a { => [block b { escape a 1 }, 2] }
+block k { => (escaper k).class.name }'
 @one
 9
 1
@@ -1373,7 +1382,7 @@ as long as a condition is `true`:
 ```
 while (<condition>) <block>
 break
-break => <expression>
+break <expression>
 continue
 ```
 
@@ -1381,36 +1390,38 @@ Before each time round, it evaluates the condition, which must produce a
 `boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
 and then the condition again; if it is `false`, the `while` ends, and
 produces no value. Inside the block (and the condition), `break` ends the
-`while` at once, with no value, and `break => <expression>` ends it with the
+`while` at once, with no value, and `break <expression>` ends it with the
 expression's value (which must be a value, as with `escape`); `continue`
 ends the current time round at once, and the condition is evaluated again.
 A `break` or `continue` refers to the innermost `while` around it in the
 text, even from inside a [function](#functions) defined within that
-`while`; one with no `while` around it is a syntax error, and so is a `=>`
-after `continue`.
+`while`; one with no `while` around it is a syntax error, and so is a
+value after `continue`. A `break`'s value follows the word as an escape's
+does (see [`escape`](#escape)), so a `break` followed by a line break takes
+no value.
 A `while` and these words are [keyword forms](#keyword-forms).
 
 A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
-forever, and two [`escape`](#escape)s, whose escapers `break` and `continue`
+forever, and two [`block`](#escape)s, whose escapers `break` and `continue`
 call:
 
 ```
 while (c) { body }   is defined as
-escape break { loop { escape continue {
+block break { loop { block continue {
   if (c) { body } else { escape break } } } }
 ```
 
-so `break` is `escape break` and `continue` is `escape continue`, where an
-`escape` named `break` or `continue` cannot be written directly, those words
-being reserved. Since each time round evaluates the inner `escape`, each
+so `break` is `escape break` and `continue` is `escape continue`, where a
+`block` named `break` or `continue` cannot be written directly, those words
+being reserved. Since each time round evaluates the inner `block`, each
 makes a new escaper, and takes the next `iota` sequence number. To end an
-outer `while` from an inner one, name an `escape` around it: there is no
+outer `while` from an inner one, name a `block` around it: there is no
 other syntax for it.
 
 ```
 $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
-escape done { while (true) { while (true) { escape done => @outer } } }
-[while (true) { break => @value }]'
+block done { while (true) { while (true) { escape done @outer } } }
+[while (true) { break @value }]'
 @outer
 [@value]
 
@@ -1467,19 +1478,19 @@ add(1)'
 program:4:1-6: Function takes 2 arguments; got 1.
 ```
 
-An escape reaches out of a function: a function made inside an `escape`
+An escape reaches out of a function: a function made inside a `block`
 can escape it with `escape <name>`, and one made inside a `while` can end
 the loop with `break`, or go round again with `continue`, wherever the
-function is called from, as long as the `escape` or `while` is still being
+function is called from, as long as the `block` or `while` is still being
 evaluated. A call after that is the runtime error of a finished escape.
 
 ```
-$ fvi --no-read --write-format=compact 'escape k { const f = fn () { escape k => @out }; f(); => @never }
-while (true) { const stop = fn () { break => @done }; stop() }
-const late = escape k { => fn () { escape k => 1 } }; late()'
+$ fvi --no-read --write-format=compact 'block k { const f = fn () { escape k @out }; f(); => @never }
+while (true) { const stop = fn () { break @done }; stop() }
+const late = block k { => fn () { escape k 1 } }; late()'
 @out
 @done
-program:3:36-48: Cannot escape: its `escape` has finished.
+program:3:35-44: Cannot escape: its `block` has finished.
 ```
 
 ### Examples
@@ -1782,10 +1793,10 @@ expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
-escapeExpr     ::= "escape" identifier block
-escapeCall     ::= "escape" identifier ("=>" expression)?
+escapeExpr     ::= "block" identifier block
+escapeCall     ::= "escape" identifier expression?
 whileExpr      ::= "while" "(" expression ")" block
-loopCall       ::= "break" ("=>" expression)? | "continue"
+loopCall       ::= "break" expression? | "continue"
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" expression)
 params         ::= identifier ("," identifier)* ("," "..." identifier)?
                  | "..." identifier
@@ -1901,16 +1912,18 @@ except in the [keyword forms](#keyword-forms) (an `ifExpr`, an
 `{`s, a `functionExpr`'s `=>`, and an `else` are on the line of what comes
 before them. Each keyword form (those four, an `escapeCall`, and a
 `loopCall`) is a whole `expression`, not an `operand`: in parentheses, it is
-a `primary`. An `escapeExpr` and an
-`escapeCall` are told apart by a `{` after the `identifier` on its line; the
-`identifier` after `escape` or `escaper` is not a reserved word. A
-`loopCall` is inside a `whileExpr`'s condition or block (a `functionExpr`
-in between included), and `continue` has no `=>`. A `functionExpr`'s
+a `primary`. An `escapeCall`'s and a `loopCall`'s `expression` follows the
+word (and name) directly; a line break that ends a statement, or a `;`,
+`}`, `)`, `]`, `,`, or `:` there, ends the form with none. The `identifier`
+after `block`, `escape`, or `escaper` is not a reserved word. A `loopCall`
+is inside a `whileExpr`'s condition or block (a `functionExpr` in between
+included), and `continue` has no `expression`. A `functionExpr`'s
 `identifier`s (its name and parameters) are not reserved words, and no two
 of its parameters are the same.
 A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
-`escape`, `escaper`, `while`, `break`, `continue`, or `fn`, nor a word the
-value syntax reserves, in an expression and as a `declaration`'s name alike.
+`block`, `escape`, `escaper`, `while`, `break`, `continue`, or `fn`, nor a
+word the value syntax reserves, in an expression and as a `declaration`'s
+name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
 
 ## References
@@ -1950,6 +1963,7 @@ method calls, and two of its operators, have precedents in other languages:
   the form and meaning of Flan's [`escape`](#escape), a body which an
   escape-hatch function bound for it exits with a value, and which otherwise
   completes normally, the one primitive from which exits such as `return`,
-  `break`, and `continue` are made. In E the hatch is the plain name, called
-  as a function; in Flan it is invoked as `escape <name>`, so that it does
-  not look like a call, and `escaper <name>` names it.
+  `break`, and `continue` are made. Flan's form is written `block <name> {
+  ... }`. In E the hatch is the plain name, called as a function; in Flan it
+  is invoked as `escape <name>`, so that it does not look like a call, and
+  `escaper <name>` names it.

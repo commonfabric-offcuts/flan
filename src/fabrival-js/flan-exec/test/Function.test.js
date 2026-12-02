@@ -185,21 +185,21 @@ describe('Function', () => {
     });
 
     test.each([
-      ['escape k { const f = fn () { escape k => @out }; f(); => @never }',
+      ['block k { const f = fn () { escape k @out }; f(); => @never }',
         'out'],
-      ['while (true) { (fn () { break => @done })() }', 'done'],
+      ['while (true) { (fn () { break @done })() }', 'done'],
       ['{ const each = fn (f) => f(); '
-        + '=> while (true) { each(fn () { break => @passed }) } }', 'passed']
+        + '=> while (true) { each(fn () { break @passed }) } }', 'passed']
     ])('escapes out of the function: `%s`', (text, name) => {
       expect(evaluate(text).string).toBe(name);
     });
 
     test('ends an escape which has finished with an error', () => {
       const text =
-        '{ const late = escape k { => fn () { escape k => 1 } }; => late() }';
+        '{ const late = block k { => fn () { escape k 1 } }; => late() }';
 
       expect(messageOf(() => evaluate(text), FabrivalRuntimeError))
-        .toContain('Cannot escape: its `escape` has finished.');
+        .toContain('Cannot escape: its `block` has finished.');
     });
 
     test.each([

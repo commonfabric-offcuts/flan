@@ -113,16 +113,16 @@ exit 2
 # runtime error.
 #
 
-$ fvi --no-read 'const late = escape k { => fn () { escape k => 1 } }; late()'
+$ fvi --no-read 'const late = block k { => fn () { escape k 1 } }; late()'
 --
 stderr:
-program:1:36-48: Cannot escape: its `escape` has finished.
+program:1:35-44: Cannot escape: its `block` has finished.
 --
 exit 1
 
-$ fvi --no-read 'const late = while (true) { break => fn () { break } }; late()'
+$ fvi --no-read 'const late = while (true) { break fn () { break } }; late()'
 --
 stderr:
-program:1:46-50: Cannot escape: its `escape` has finished.
+program:1:43-47: Cannot escape: its `block` has finished.
 --
 exit 1

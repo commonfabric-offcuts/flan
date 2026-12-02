@@ -90,10 +90,13 @@ export class Escape extends FabricInstance {
   //
 
   /**
-   * @type {string} The word which begins an `escape` and its invocation
-   * `escape <name>`, and the name of an escaper's one method.
+   * @type {string} The word which begins an escape's invocation `escape
+   * <name>`, and the name of an escaper's one method.
    */
   static KEYWORD = 'escape';
+
+  /** @type {string} The word which begins an `escape`: `block <name> {...}`. */
+  static BLOCK_KEYWORD = 'block';
 
   /** @type {string} The word which begins `escaper <name>`. */
   static ESCAPER_KEYWORD = 'escaper';

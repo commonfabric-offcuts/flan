@@ -51,10 +51,10 @@ program:1:1: Cannot use `continue` outside a loop.
 --
 exit 2
 
-$ fvi --no-read 'escape k { break => 1 }'
+$ fvi --no-read 'block k { break 1 }'
 --
 stderr:
-program:1:12: Cannot use `break` outside a loop.
+program:1:11: Cannot use `break` outside a loop.
 --
 exit 2
 
@@ -62,10 +62,24 @@ exit 2
 # `continue` gives no value.
 #
 
+$ fvi --no-read 'while (true) { continue 1 }'
+--
+stderr:
+program:1:25: Cannot give a value to `continue`.
+--
+exit 2
+
 $ fvi --no-read 'while (true) { continue => 1 }'
 --
 stderr:
-program:1:25: Cannot use a `=>` after `continue`, which gives no value.
+program:1:25: Cannot give a value to `continue`.
+--
+exit 2
+
+$ fvi --no-read 'while (true) { break => 1 }'
+--
+stderr:
+program:1:22: Cannot use a `=>` after `break`: write `break <value>`.
 --
 exit 2
 
@@ -152,9 +166,9 @@ program:1:7: Cannot declare `break`: it is a reserved word.
 --
 exit 2
 
-$ fvi --no-read 'escape continue {}'
+$ fvi --no-read 'block continue {}'
 --
 stderr:
-program:1:8: Unexpected token `continue`; expected an identifier.
+program:1:7: Unexpected token `continue`; expected an identifier.
 --
 exit 2

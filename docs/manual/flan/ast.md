@@ -311,8 +311,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   the block, its `expr` is the expression.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
-* `escape <name> { ... }` is an `Escape`, its `name` `escape <name>` and its
-  `expr` the block. `escape <name>` and `escape <name> => <expression>` are a
+* `block <name> { ... }` is an `Escape`, its `name` `escape <name>` and its
+  `expr` the block. `escape <name>` and `escape <name> <expression>` are a
   `Call` of `escape` on the `VarRef` of `escape <name>`, with no argument or
   with the expression as its one argument; `escaper <name>` is that
   `VarRef`.
@@ -329,8 +329,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
         name: @escape, args: [] } } } } }
   ```
 
-  `break`, `break => <expression>`, and `continue` are the `Call`s that
-  `escape break`, `escape break => <expression>`, and `escape continue`
+  `break`, `break <expression>`, and `continue` are the `Call`s that
+  `escape break`, `escape break <expression>`, and `escape continue`
   are.
 * `void` as an expression (anywhere but an array element or a record
   entry's value, where it is the literal's hole or absent entry) is the empty

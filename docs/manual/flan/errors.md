@@ -416,18 +416,23 @@ Each of these is located at the start of the offending token.
   it begins, and is an operand only in parentheses,
   `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
   operator before it, at the `if`.
-* ``Cannot use an `escape` as an operand without parentheses.`` -- The same,
-  for an [`escape`](./README.md#escape) and for an escape (`escape <name>`
-  and `escape <name> => <expression>`), which likewise end the expression
-  they begin.
+* ``Cannot use a `block` as an operand without parentheses.`` -- The same,
+  for a [`block`](./README.md#escape), which likewise ends the expression it
+  begins; and, with `escape` in place of `block`
+  (``Cannot use an `escape` ...``), for an escape (`escape <name>` and
+  `escape <name> <expression>`).
 * ``Cannot use a `while` as an operand without parentheses.`` -- The same,
   for a [`while`](./README.md#while), and, with `break` or `continue` in
   place of `while`, for those.
 * ``Cannot use `<word>` outside a loop.`` -- A `break` or `continue`
   (`<word>`) with no [`while`](./README.md#while) around it, in its
   condition or block. Located at the word.
-* ``Cannot use a `=>` after `continue`, which gives no value.`` -- A
-  `continue` followed by `=>`. Located at the `=>`.
+* ``Cannot give a value to `continue`.`` -- A `continue` followed by
+  anything but what ends it (see [`while`](./README.md#while)). Located at
+  what follows the word.
+* ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A `break`
+  or an escape (`<form>`, `break` or `escape <name>`) followed by `=>`: its
+  value follows it directly. Located at the `=>`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
@@ -866,8 +871,8 @@ unbound variable:
   `` Unknown write option: `<key>`. `` and
   `` Write option `append` must be a value of type `boolean`; got
   `<actual>`. `` Each is located at the method call.
-* ``Cannot escape: its `escape` has finished.`` -- A call of an
-  [escaper](../runtime/escaper.md)'s method `escape` once the `escape` which
+* ``Cannot escape: its `block` has finished.`` -- A call of an
+  [escaper](../runtime/escaper.md)'s method `escape` once the `block` which
   made it has finished. Located at the call.
 
 ### FVAL1 encoding errors

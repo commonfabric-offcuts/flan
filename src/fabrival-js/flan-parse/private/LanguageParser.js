@@ -1010,52 +1010,89 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of an `escape` or an escape's invocation, after the word
-   * `escape`, per the manual's Flan page: the name, then, if a `{` follows
-   * on the same line, a block, making an `escape` which binds the escaper
-   * under the name `escape <name>`; otherwise an invocation of that escaper,
-   * a call of its method `escape`, with the value of the expression after a
-   * `=>` if one follows, or with none. Either is marked as standing bare,
-   * which parentheses around it undo (see {@link #bareForms}).
+   * Parses the rest of a `block`, after the word `block`, per the manual's
+   * Flan page: the name, then a block on the same line (where a line break
+   * ends a statement), making an `escape` which binds the escaper under the
+   * name `escape <name>`. As for `if`, a `{` there begins a block, never a
+   * record. The `escape` is marked as standing bare, which parentheses
+   * around it undo (see {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `block`, just read.
+   * @param {boolean} inList Whether the form is in a list.
+   * @returns {Escape} The `escape`.
+   */
+  #parseEscapeBlockRest(keyword, inList) {
+    const name = this.#escapeNameAfter();
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const open = this._prot_expectPunctuation('{');
+    const node = Escape.of(name, this._impl_parseBlockRest(open),
+      this.#spanOf(keyword.position));
+
+    this.#bareForms.set(node,
+      { word: Escape.BLOCK_KEYWORD, location: keyword.location });
+
+    return node;
+  }
+
+  /**
+   * Parses the rest of an escape's invocation, after the word `escape`, per
+   * the manual's Flan page: the name, then the value it gives, if one
+   * follows (see {@link #escapeValueAfter}). The invocation is a call of
+   * the escaper's method `escape`, and is marked as standing bare, which
+   * parentheses around it undo (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `escape`, just read.
    * @param {boolean} inList Whether the form is in a list, where a line
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Escape|Call} The `escape`, or the invocation.
+   * @returns {Call} The invocation.
    */
   #parseEscapeRest(keyword, inList, closer, commaEnds) {
     const name       = this.#escapeNameAfter();
     const targetSpan = this.#spanOf(keyword.position);
-
-    if (inList) {
-      this._prot_endAtLineBreaks();
-    }
-
-    const next = this._prot_peek();
-    let   node;
-
-    if (next.isPunctuation('{')) {
-      node = Escape.of(name, this._impl_parseBlockRest(this._prot_next()),
-        this.#spanOf(keyword.position));
-    } else {
-      const args = [];
-
-      if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-        this._prot_next();
-        args.push(this.expressionOf(
-          this.parseExpression(inList, closer, commaEnds)));
-      }
-
-      node = Call.of(VarRef.of(name, targetSpan), Escape.KEYWORD, args,
-        this.#spanOf(keyword.position));
-    }
+    const value      = this.#escapeValueAfter(name, inList, closer, commaEnds);
+    const node       = Call.of(VarRef.of(name, targetSpan), Escape.KEYWORD,
+      (value === null) ? [] : [value], this.#spanOf(keyword.position));
 
     this.#bareForms.set(node,
       { word: Escape.KEYWORD, location: keyword.location });
 
     return node;
+  }
+
+  /**
+   * Parses the value an escaping form gives (`break <value>`, `escape
+   * <name> <value>`), if one follows: none if what follows ends the form
+   * (the end of the text, a line break where one ends a statement, or `;`,
+   * `}`, `)`, `]`, `,`, or `:`), and otherwise a whole expression. A `=>`
+   * there is a syntax error, the value following the keyword directly.
+   *
+   * @param {string} form The form as written, for the error.
+   * @param {boolean} inList Whether the form is in a list, where a line
+   *   break ends it.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {?FlanExpression} The value's expression, or `null` for none.
+   */
+  #escapeValueAfter(form, inList, closer, commaEnds) {
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+
+    if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+      throw FabrivalSyntaxError.escapeValueArrow(form, next.location);
+    } else if (LanguageParser.#endsEscapeForm(next)) {
+      return null;
+    }
+
+    return this.expressionOf(this.parseExpression(inList, closer, commaEnds));
   }
 
   /**
@@ -1265,7 +1302,7 @@ export class LanguageParser extends LanguageValueParser {
    * nodes:
    *
    * ```
-   * escape break { Loop { escape continue {
+   * block break { Loop { block continue {
    *   if (<cond>) <block> else { escape break } } } }
    * ```
    *
@@ -1341,22 +1378,24 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const targetSpan = this.#spanOf(keyword.position);
+    const args       = [];
 
-    if (inList) {
-      this._prot_endAtLineBreaks();
-    }
-
-    const next = this._prot_peek();
-    const args = [];
-
-    if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-      if (word === Loop.CONTINUE_KEYWORD) {
-        throw FabrivalSyntaxError.continueWithValue(next.location);
+    if (word === Loop.CONTINUE_KEYWORD) {
+      if (inList) {
+        this._prot_endAtLineBreaks();
       }
 
-      this._prot_next();
-      args.push(this.expressionOf(
-        this.parseExpression(inList, closer, commaEnds)));
+      const next = this._prot_peek();
+
+      if (!LanguageParser.#endsEscapeForm(next)) {
+        throw FabrivalSyntaxError.continueWithValue(next.location);
+      }
+    } else {
+      const value = this.#escapeValueAfter(word, inList, closer, commaEnds);
+
+      if (value !== null) {
+        args.push(value);
+      }
     }
 
     const node = Call.of(VarRef.of(Escape.bindingNameOf(word), targetSpan),
@@ -1490,6 +1529,8 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseIfRest(token, inList);
         } else if (token.text === If.ELSE_KEYWORD) {
           throw FabrivalSyntaxError.elseWithoutIf(token.location);
+        } else if (token.text === Escape.BLOCK_KEYWORD) {
+          return this.#parseEscapeBlockRest(token, inList);
         } else if (token.text === Escape.KEYWORD) {
           return this.#parseEscapeRest(token, inList, closer, commaEnds);
         } else if (token.text === Escape.ESCAPER_KEYWORD) {
@@ -1805,6 +1846,12 @@ export class LanguageParser extends LanguageValueParser {
   static #RESULT_ARROW = '=>';
 
   /**
+   * @type {ReadonlyArray<string>} The punctuation which, right after an
+   * escaping form's keyword (and name), ends it with no value.
+   */
+  static #VALUE_ENDERS = Object.freeze([';', '}', ')', ']', ',', ':']);
+
+  /**
    * @type {ReadonlyArray<string>} The punctuation tokens that open a
    * value.
    */
@@ -1835,6 +1882,25 @@ export class LanguageParser extends LanguageValueParser {
     return (token.kind === 'punctuation')
       ? LanguageParser.#PREFIX_OPERATORS.has(token.text)
       : ((token.kind === 'number') && /^[+-]/.test(token.text));
+  }
+
+  /**
+   * Indicates whether a token, right after an escaping form's keyword (and
+   * name), ends the form with no value: the end (of the text, or a line
+   * break which ends a statement), one of {@link #VALUE_ENDERS}, or what
+   * can only follow an operand (a `.`, a `?`, or a binary operator which is
+   * not also a prefix operator), so that the form's being no operand is the
+   * error there.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff so.
+   */
+  static #endsEscapeForm(token) {
+    return (token.kind === 'end')
+      || LanguageParser.#VALUE_ENDERS.some((p) => token.isPunctuation(p))
+      || token.isPunctuation('.') || token.isPunctuation('?')
+      || (LanguageParser.#isBinaryOperator(token)
+        && !LanguageParser.#PREFIX_OPERATORS.has(token.text));
   }
 
   /**
@@ -1885,6 +1951,7 @@ export class LanguageParser extends LanguageValueParser {
     return (word === VarDef.KEYWORD)
       || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
       || (word === Escape.KEYWORD) || (word === Escape.ESCAPER_KEYWORD)
+      || (word === Escape.BLOCK_KEYWORD)
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
       || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);

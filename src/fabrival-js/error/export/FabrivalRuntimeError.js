@@ -874,14 +874,14 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A call of an escaper's `escape` after the `escape` which made it has
+   * A call of an escaper's `escape` after the `block` which made it has
    * finished, so there is no evaluation left for it to end.
    *
    * @returns {FabrivalRuntimeError} The error.
    */
   static escaperFinished() {
     return new FabrivalRuntimeError(
-      'Cannot escape: its `escape` has finished.');
+      'Cannot escape: its `block` has finished.');
   }
 
   /**

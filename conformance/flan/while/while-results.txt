@@ -1,6 +1,6 @@
 #
 # `while`: an expression which evaluates its block again and again while its
-# condition is `true`. `break` ends it at once (`break => <expr>` with a
+# condition is `true`. `break` ends it at once (`break <expr>` with a
 # value), and `continue` ends the current time round, after which the
 # condition is evaluated again. A `while` which its condition ends produces
 # no value.
@@ -10,7 +10,7 @@
 # A loop that runs and stops, with a value.
 #
 
-$ fvi --no-read --write-format=compact 'escape done { const xs = [1, 2, 3]; while (true) { escape done => xs.length } }'
+$ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while (true) { escape done xs.length } }'
 3
 --
 
@@ -24,10 +24,10 @@ $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n
 --
 
 #
-# `break` with no value, and `break => <expr>` with one.
+# `break` with no value, and `break <expr>` with one.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { break }; while (true) { break => @value }; [while (true) { break => 1 }]'
+$ fvi --no-read --write-format=compact 'while (true) { break }; while (true) { break @value }; [while (true) { break 1 }]'
 @value
 [1]
 --
@@ -89,7 +89,7 @@ $ flan --eval 'while (true) { const v = stdin.readValue() ?? @end; if (v :==: @e
 # `while`, and ends only that one.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { while (true) { break => @inner }; break => @outer }; [while (true) { while (true) { break }; break => 2 }]'
+$ fvi --no-read --write-format=compact 'while (true) { while (true) { break @inner }; break @outer }; [while (true) { while (true) { break }; break 2 }]'
 @outer
 [2]
 --
@@ -98,7 +98,7 @@ $ fvi --no-read --write-format=compact 'while (true) { while (true) { break => @
 # To end an outer `while` from an inner one, name an `escape` around it.
 #
 
-$ fvi --no-read --write-format=compact 'escape outer { while (true) { while (true) { escape outer => @out } } }; escape outer { => [while (true) { while (true) { escape outer => 1 } }, 2] }'
+$ fvi --no-read --write-format=compact 'block outer { while (true) { while (true) { escape outer @out } } }; block outer { => [while (true) { while (true) { escape outer 1 } }, 2] }'
 @out
 1
 --
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact 'escape outer { while (true) { while (tru
 # argument, an `if`, an `escape`, and in the condition.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { [1, break => @array, 3] }; while (true) { [1].concat([2], break => @arg) }; while (true) { if (true) { break => @if } }; while (true) { escape k { break => @escape } }; while (break => @cond) { 1 }'
+$ fvi --no-read --write-format=compact 'while (true) { [1, break @array, 3] }; while (true) { [1].concat([2], break @arg) }; while (true) { if (true) { break @if } }; while (true) { block k { break @escape } }; while (break @cond) { 1 }'
 @array
 @arg
 @if
@@ -121,7 +121,7 @@ $ fvi --no-read --write-format=compact 'while (true) { [1, break => @array, 3] }
 # an argument, a `const` value, a block's result, or an array element.
 #
 
-$ fvi --no-read --write-format=compact '(while (true) { break => 5 }).type; const n = while (true) { break => 7 }; [n, { => while (true) { break => 8 } }, [1].concat([while (true) { break => 9 }])]'
+$ fvi --no-read --write-format=compact '(while (true) { break 5 }).type; const n = while (true) { break 7 }; [n, { => while (true) { break 8 } }, [1].concat([while (true) { break 9 }])]'
 @int
 [7,8,[1,9]]
 --
@@ -131,7 +131,7 @@ $ fvi --no-read --write-format=compact '(while (true) { break => 5 }).type; cons
 # new escaper and so takes the next `iota` sequence number.
 #
 
-$ fvi --no-read --write-format=compact 'iota().sequence; escape done { while (true) { escape done } }; iota().sequence'
+$ fvi --no-read --write-format=compact 'iota().sequence; block done { while (true) { escape done } }; iota().sequence'
 0
 4
 --
@@ -141,7 +141,7 @@ $ fvi --no-read --write-format=compact 'iota().sequence; escape done { while (tr
 # `escape continue`, which `#ident` can spell.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { #ident("escape break").escape(@spelled) }; while (true) { break => #ident("escape continue").class.name }'
+$ fvi --no-read --write-format=compact 'while (true) { #ident("escape break").escape(@spelled) }; while (true) { break #ident("escape continue").class.name }'
 @spelled
 @Escaper
 --
