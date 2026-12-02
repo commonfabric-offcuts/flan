@@ -167,6 +167,13 @@ describe('Environment', () => {
     ${'a@1'}         | ${'#ident("a@1")'}
     ${'x"y'}         | ${'#ident("x\\"y")'}
     ${'two\nlines'}  | ${'#ident("two\\nlines")'}
+    ${'break k'}      | ${'breaker k'}
+    ${'break return'} | ${'#ident("break return")'}
+    ${'break if'}     | ${'#ident("break if")'}
+    ${'escape'}       | ${'escape'}
+    ${'escaper'}      | ${'escaper'}
+    ${'breaker'}      | ${'#ident("breaker")'}
+    ${'escape k'}     | ${'#ident("escape k")'}
   `('writes a reference to the variable $name as $text', ({ name, text }) => {
     const evaluate = () =>
       prepare(text)

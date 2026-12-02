@@ -384,8 +384,9 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A `break` or `continue` with no `while` around it: those words escape
-   * the innermost `while` they are written in.
+   * A `break` (other than a named one) or `continue` with no `while` around
+   * it: those words end the innermost `while` they are written in, or its
+   * iteration.
    *
    * @param {string} word The word: `break` or `continue`.
    * @param {object} location Where the word is.
@@ -420,10 +421,10 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A `=>` after a `break` or an escape's invocation, where the value
-   * follows the keyword directly.
+   * A `=>` directly after a `break` or a `return`, where the value follows
+   * the keyword directly (a named `break`'s `=>` follows its name).
    *
-   * @param {string} form The form as written, `break` or `escape <name>`.
+   * @param {string} form The form as written, `break` or `return`.
    * @param {object} location Where the `=>` is.
    * @returns {FabrivalSyntaxError} The error.
    */
@@ -434,15 +435,13 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A form which ends the expression it begins (an `if`, an `escape`, a
-   * `while`, or the invocation of an escape, a `break`, a `continue`, or a
-   * `return`),
-   * used as the operand of an operator, or followed by an access, without
-   * parentheses around it: such a form stands as an operand only in
-   * parentheses.
+   * A form which ends the expression it begins (an `if`, a `block`, a
+   * `while`, a `fn`, a `break`, a `continue`, or a `return`), used as the
+   * operand of an operator, or followed by an access, without parentheses
+   * around it: such a form stands as an operand only in parentheses.
    *
-   * @param {string} word The word which begins the form: `if`, `escape`,
-   *   `while`, `break`, or `continue`.
+   * @param {string} word The word which begins the form: `if`, `block`,
+   *   `while`, `fn`, `break`, `continue`, or `return`.
    * @param {object} location Where the operator or access is, or, for an
    *   operator before the form, where the form is.
    * @returns {FabrivalSyntaxError} The error.

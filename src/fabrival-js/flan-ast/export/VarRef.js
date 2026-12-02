@@ -99,9 +99,10 @@ export class VarRef extends FabricInstance {
   /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
-   * identifier which is not a reserved word); for the name an `escape`
-   * binds its escaper under, `escape <name>`, the form `escaper <name>`;
-   * and otherwise the `#ident("<name>")` form.
+   * identifier which is not a reserved word); for the name a `block` binds
+   * its breaker under, `break <name>`, the form `breaker <name>`; and
+   * otherwise the `#ident("<name>")` form (as for the names loops and
+   * functions bind theirs under, `break break` and the like).
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -114,8 +115,7 @@ export class VarRef extends FabricInstance {
     const isBare = IdentifierUtil.isIdentifier(name)
       && (name !== VarDef.KEYWORD)
       && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
-      && (name !== Block.ESCAPE_KEYWORD) && (name !== Block.ESCAPER_KEYWORD)
-      && (name !== Block.KEYWORD)
+      && (name !== Block.BREAKER_KEYWORD) && (name !== Block.KEYWORD)
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
       && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
       && (name !== Function.RETURN_KEYWORD)
@@ -125,15 +125,15 @@ export class VarRef extends FabricInstance {
       return name;
     }
 
-    // The name an `escape` binds its escaper under, `escape <name>`, is
-    // referred to as `escaper <name>`.
-    const prefix = `${Block.ESCAPE_KEYWORD} `;
+    // The name a `block` binds its breaker under, `break <name>`, is
+    // referred to as `breaker <name>`.
+    const prefix = `${Block.BREAK_KEYWORD} `;
 
     if (name.startsWith(prefix)) {
       const rest = name.slice(prefix.length);
 
       if (VarRef.referenceTextOf(rest) === rest) {
-        return `${Block.ESCAPER_KEYWORD} ${rest}`;
+        return `${Block.BREAKER_KEYWORD} ${rest}`;
       }
     }
 

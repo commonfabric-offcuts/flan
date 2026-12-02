@@ -8,8 +8,8 @@ is a parsed statement list, each statement an expression or a `const`
 declaration (a `VarDef`, with a `name` and the `expression` whose value the
 name is bound to). An expression is a `Block` (statements in a scope of
 their own, an optional `result`, the expression of a final `=>`
-statement, and an optional `escaper`, a name bound to a new escaper for the
-block, which the escaper's `escape` ends early), a `VarRef` (a name the environment must bind, written
+statement, and an optional `breaker`, a name bound to a new breaker for the
+block, which the breaker's `break` ends early), a `VarRef` (a name the environment must bind, written
 as an identifier or as `#ident("<name>")`; its static `referenceTextOf()`
 gives that written form), a `Literal` (a value in Flan, which is FVAL1's plus
 the broad tag forms FVAL1 cannot carry, with no format prefix), a `Call` (a
@@ -23,7 +23,7 @@ one expression, an array: every method call or call with an argument spread
 among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
 next), an `If` (a test and one or two branches, of which the test chooses
 one to evaluate), a `Loop` (an expression evaluated forever, which only an
-escape ends: a `while` is one, between two blocks with escapers), a
+escape ends: a `while` is one, between two blocks with breakers), a
 `Function` (parameters and an expression, whose
 value is a new function closing over the environment), an `IsVoid` (whether
 an expression produces no value: the `?` operator is a call of `op !` on

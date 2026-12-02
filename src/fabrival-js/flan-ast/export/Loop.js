@@ -11,9 +11,9 @@ import { AstPayload } from '#p/AstPayload';
  * A `Loop`, per the manual's page on Flan AST types: an expression which
  * evaluates its expression again and again, forever, discarding what each
  * evaluation produces. Only an escape (or an error) ends it. The syntax
- * `while (<cond>) <block>` parses to a `Loop` inside `escape`s (see the
- * manual's Flan page); there is no syntax for a bare `Loop`. Make one with
- * {@link Loop.of}.
+ * `while (<cond>) <block>` parses to a `Loop` inside blocks with breakers
+ * (see the manual's Flan page); there is no syntax for a bare `Loop`. Make
+ * one with {@link Loop.of}.
  *
  * As a value, it is the instance `core.flan.ast.Loop@1 { expr }` (see the
  * manual's page on Flan AST types).

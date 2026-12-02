@@ -86,13 +86,13 @@ describe('FabrivalRuntimeError', () => {
   });
 
   test.each([
-    ['escape return', 'Cannot return: its function call has finished.'],
-    ['escape break', 'Cannot `break`: its loop has finished.'],
-    ['escape continue', 'Cannot `continue`: its loop has finished.'],
-    ['escape k', 'Cannot escape: its `block` has finished.'],
-    [null, 'Cannot escape: its `block` has finished.']
-  ])('`escaperFinished(%p)` words by the escaper\'s name', (name, message) => {
-    expect(FabrivalRuntimeError.escaperFinished(name).message).toBe(message);
+    ['break return', 'Cannot return: its function call has finished.'],
+    ['break break', 'Cannot `break`: its loop has finished.'],
+    ['break continue', 'Cannot `continue`: its loop has finished.'],
+    ['break k', 'Cannot `break`: its block has finished.'],
+    [null, 'Cannot `break`: its block has finished.']
+  ])('`breakerFinished(%p)` words by the breaker\'s name', (name, message) => {
+    expect(FabrivalRuntimeError.breakerFinished(name).message).toBe(message);
   });
 
   test('the runtime gives the error the span of where it arose', () => {

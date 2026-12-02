@@ -1,0 +1,173 @@
+#
+# Named `break`: `block <name> { ... }` makes a new breaker, binds it for
+# its block under the name `break <name>`, and evaluates the block.
+# `break <name> => <expr>` (or `break <name> => void`, for no value) ends
+# the block at once, the block producing that value or no value; otherwise
+# the block produces what it would anyway.
+#
+
+#
+# Breaking with a value, with no value, and not breaking.
+#
+
+$ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k { break k => void; => 2 }; block k { => 3 }; block k {}'
+1
+3
+--
+
+#
+# What comes after the `break` is not evaluated.
+#
+
+$ flan --eval 'block k { stdout.printStr("a\n"); break k => void; stdout.printStr("b\n") }'
+a
+--
+
+#
+# A `break` from inside nested forms: an array, a call's argument, an `if`.
+#
+
+$ fvi --no-read --write-format=compact 'block k { => [1, break k => 9, 3] }; block k { => [1].concat([2], break k => [8]) }; block k { => if (true) { break k => @yes } else { => @no } }'
+9
+[8]
+@yes
+--
+
+#
+# Nested blocks: a `break` of the inner one ends it alone, and a `break` of
+# the outer one ends both.
+#
+
+$ fvi --no-read --write-format=compact 'block a { => [block b { break b => 1 }, 2] }; block a { => [block b { break a => 1 }, 2] }'
+[1,2]
+1
+--
+
+#
+# The name may shadow an outer block's name.
+#
+
+$ fvi --no-read --write-format=compact 'block k { => [block k { break k => 1 }, 2] }'
+[1,2]
+--
+
+#
+# A named `break` needs no loop around it, and inside a loop it ends the
+# named block, not the loop.
+#
+
+$ fvi --no-read --write-format=compact 'block k { while (true) { break k => @block }; => @loop }'
+@block
+--
+
+#
+# `breaker <name>` is the breaker itself, a value like any other: an object
+# of class `Breaker`, passed and called with its method `break`.
+#
+
+$ fvi --no-read --write-format=compact 'block k { => [(breaker k).class == core.Breaker, breaker k.class.name, core.Breaker.superclass == core.Base] }'
+[true,@Breaker,true]
+--
+
+$ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@via); => @not }; block k { const b = breaker k; b.break(); => @not }; block k { #ident("break k").break(5) }'
+@via
+5
+--
+
+#
+# Each named block makes a new breaker, which takes the next sequence
+# number.
+#
+
+$ fvi --no-read --write-format=compact 'block k { => [iota().sequence, (breaker k).iota.sequence] }; iota().sequence; core.Breaker.iota.sequence'
+[1,0]
+2
+-12
+--
+
+#
+# A named block as a `const` value, and parenthesized as an operand.
+#
+
+$ fvi --no-read --write-format=compact 'const n = block k { break k => 4 }; n; (block k { => 1 }) == 1'
+4
+true
+--
+
+#
+# A braceless `flan --eval` block, and a program file.
+#
+
+$ flan --eval 'block done { break done => @early; => @late }'
+@early
+--
+
+find.flan:
+const items = [3, 1, 4, 1, 5]
+stdout.printValue(block found {
+  if (items[2] == 4) { break found => 2 }
+  => void
+})
+--
+
+$ flan find.flan
+2
+--
+
+#
+# The value follows the `=>`: a record, a block expression, a signed
+# number, a keyword form, a `?:`.
+#
+
+$ fvi --no-read --write-format=compact 'block k { break k => { a: 1 } }'
+{a:1}
+--
+
+$ fvi --no-read --write-format=compact 'block k { break k => { const x = 2; => x * 3 } }'
+6
+--
+
+$ fvi --no-read --write-format=compact 'block k { break k => -1 }'
+-1
+--
+
+$ fvi --no-read --write-format=compact 'block k { break k => if (true) { => @yes } }'
+@yes
+--
+
+$ fvi --no-read --write-format=compact 'block k { break k => false ? 1 : 2 }'
+2
+--
+
+#
+# `void` alone after the `=>` gives no value: followed by a `;`, a `,`, a
+# `)`, a line break. A `void` which begins a larger expression is part of
+# the value.
+#
+
+$ fvi --no-read --write-format=compact '[(block k { break k => void; => 1 }) ?? @none, (block k { [(break k => void), 1] }) ?? @none]'
+[@none,@none]
+--
+
+prog.flan:
+stdout.printValue((block k {
+  break k => void
+  5
+}) ?? @none)
+--
+
+$ flan prog.flan
+@none
+--
+
+$ fvi --no-read --write-format=compact 'block k { break k => void ?? @dflt }'
+@dflt
+--
+
+#
+# `block` is a keyword form: an operand only in parentheses.
+#
+
+$ fvi --no-read '(block k { break k => 1 }) + 1'
+2
+--

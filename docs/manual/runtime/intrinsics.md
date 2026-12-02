@@ -76,7 +76,7 @@ each argument must be a value. A call with another number of arguments is a
   winning over an earlier one of the same key: `intrinsics.record(@a, 1)` is
   `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
   [`.with()`](../data-model/record.md#methods) of an empty record.
-* `.Base`, `.Class`, `.Escaper`, `.FileSystem`, `.Function`,
+* `.Base`, `.Breaker`, `.Class`, `.FileSystem`, `.Function`,
   `.InputStream`, `.Intrinsics`, `.OutputStream` -- The
   [classes](./class.md) of those names, for the forms
   that parsing generates. A program reaches them through

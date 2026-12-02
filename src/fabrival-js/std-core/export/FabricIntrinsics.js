@@ -6,7 +6,7 @@ import {
 import { FabrivalRuntimeError } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
-import { FabricEscaper } from '#x/FabricEscaper';
+import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
@@ -425,19 +425,19 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * @returns {FabricClass} The model method `get Breaker`: the class of
+   * breakers.
+   */
+  ['_model_get Breaker']() {
+    return FabricBreaker.CLASS;
+  }
+
+  /**
    * @returns {FabricClass} The model method `get Class`: the class of
    * classes.
    */
   ['_model_get Class']() {
     return FabricClass.CLASS;
-  }
-
-  /**
-   * @returns {FabricClass} The model method `get Escaper`: the class of
-   * escapers.
-   */
-  ['_model_get Escaper']() {
-    return FabricEscaper.CLASS;
   }
 
   /**

@@ -2,7 +2,7 @@ import {
   FabricClass, FabricFunction, FabricInstance, FabricRecord, FabricSymbol
 } from '@this/data-model';
 
-import { FabricEscaper } from '#x/FabricEscaper';
+import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
@@ -27,8 +27,8 @@ export class FabricCore extends FabricInstance {
   constructor() {
     super(FabricCore.TAG, new FabricRecord([
       ['Base',         FabricClass.BASE],
+      ['Breaker',      FabricBreaker.CLASS],
       ['Class',        FabricClass.CLASS],
-      ['Escaper',      FabricEscaper.CLASS],
       ['FileSystem',   FabricFileSystem.CLASS],
       ['Function',     FabricFunction.CLASS],
       ['InputStream',  FabricInputStream.CLASS],
@@ -46,14 +46,14 @@ export class FabricCore extends FabricInstance {
     return FabricClass.BASE;
   }
 
+  /** @returns {FabricClass} The model method `get Breaker`. */
+  ['_model_get Breaker']() {
+    return FabricBreaker.CLASS;
+  }
+
   /** @returns {FabricClass} The model method `get Class`. */
   ['_model_get Class']() {
     return FabricClass.CLASS;
-  }
-
-  /** @returns {FabricClass} The model method `get Escaper`. */
-  ['_model_get Escaper']() {
-    return FabricEscaper.CLASS;
   }
 
   /** @returns {FabricClass} The model method `get FileSystem`. */

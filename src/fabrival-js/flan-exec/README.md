@@ -22,7 +22,7 @@ name becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values (or to
 no value, as an omitted optional parameter is bound), with nothing of
 Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
-any, which an `EscapeExec` makes its escaper's `iota` with, and a
+any, which an `BreakerExec` makes its breaker's `iota` with, and a
 `FunctionExec` its function's. `Vat` makes the
 standard global environment (the bindings of the built-in objects, from
 `@this/std-core`'s `BuiltIns`, the streams `stdout` and `stderr` among them

@@ -106,7 +106,7 @@ changes no existing number or case:
   (`-3`), `intrinsics` (`-4`), `stdin` (`-5`).
 * Then the built-in classes, shared by every vat as the intrinsics object
   is: `Base` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
-  (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Escaper` (`-12`),
+  (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
   `FileSystem` (`-13`).
 * Then the built-in object `fileSystem` (`-14`).
 

@@ -361,15 +361,15 @@ $ flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}'
 --
 
 #
-# A `block <name>`, a `Block` with an escaper, and the escape inside it: a
-# `Call` of `escape` on the `VarRef` of `escape <name>`.
+# A `block <name>`, a `Block` with a breaker, and the named `break` inside
+# it: a `Call` of `break` on the `VarRef` of `break <name>`.
 #
 
-$ flan --debug-ast --eval 'block k { escape k 1 }'
+$ flan --debug-ast --eval 'block k { break k => 1 }'
 #core.flan.ast.Block@1 {
-  escaper: @"escape k",
+  breaker: @"break k",
   span: {
-    length: 22,
+    length: 24,
     path: "program",
     start: 0
   },
@@ -379,20 +379,20 @@ $ flan --debug-ast --eval 'block k { escape k 1 }'
         #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 19
+            start: 21
           },
           value: 1
         }
       ],
-      name: @escape,
+      name: @break,
       span: {
-        length: 10,
+        length: 12,
         start: 10
       },
       target: #core.flan.ast.VarRef@1 {
-        name: @"escape k",
+        name: @"break k",
         span: {
-          length: 8,
+          length: 7,
           start: 10
         }
       }
@@ -402,24 +402,24 @@ $ flan --debug-ast --eval 'block k { escape k 1 }'
 --
 
 #
-# A `while`: a `Block` with the escaper `escape break` around a `Loop`
-# around a `Block` with the escaper `escape continue` around an `If`, whose
-# `else` is the call of `escape break`; and a `break`, a `Call` of `escape`
+# A `while`: a `Block` with the breaker `break break` around a `Loop`
+# around a `Block` with the breaker `break continue` around an `If`, whose
+# `else` is the call of `break break`; and a `break`, a `Call` of `break`
 # on its `VarRef`.
 #
 
 $ flan --debug-ast --eval 'while (a) { break 1 }'
 #core.flan.ast.Block@1 {
-  escaper: @"escape break",
+  breaker: @"break break",
   result: #core.flan.ast.Loop@1 {
     expr: #core.flan.ast.Block@1 {
-      escaper: @"escape continue",
+      breaker: @"break continue",
       result: #core.flan.ast.If@1 {
         else: #core.flan.ast.Call@1 {
           args: [],
-          name: @escape,
+          name: @break,
           target: #core.flan.ast.VarRef@1 {
-            name: @"escape break"
+            name: @"break break"
           }
         },
         span: {
@@ -449,13 +449,13 @@ $ flan --debug-ast --eval 'while (a) { break 1 }'
                   value: 1
                 }
               ],
-              name: @escape,
+              name: @break,
               span: {
                 length: 7,
                 start: 12
               },
               target: #core.flan.ast.VarRef@1 {
-                name: @"escape break",
+                name: @"break break",
                 span: {
                   length: 5,
                   start: 12
@@ -753,14 +753,14 @@ $ flan --debug-ast --eval '?x'
 
 #
 # A function whose body uses `return`: its `expr` is a `Block` with the
-# escaper `escape return` and the body as its `result`; `return x` is a `Call`
-# of `escape` on the `VarRef` of `escape return`.
+# breaker `break return` and the body as its `result`; `return x` is a `Call`
+# of `break` on the `VarRef` of `break return`.
 #
 
 $ flan --debug-ast --eval 'fn (x) { return x }'
 #core.flan.ast.Function@1 {
   expr: #core.flan.ast.Block@1 {
-    escaper: @"escape return",
+    breaker: @"break return",
     result: #core.flan.ast.Block@1 {
       span: {
         length: 12,
@@ -777,13 +777,13 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
               }
             }
           ],
-          name: @escape,
+          name: @break,
           span: {
             length: 8,
             start: 9
           },
           target: #core.flan.ast.VarRef@1 {
-            name: @"escape return",
+            name: @"break return",
             span: {
               length: 8,
               start: 9

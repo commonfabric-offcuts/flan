@@ -32,9 +32,9 @@ open files, through the file opener the host supplies (a tool's
 `openSource()` and `openOutput()`), as input and output streams, each with
 the next `iota` of the vat, named by its path; `closeAll()` closes those
 still open, as the host does when the program ends.
-`FabricEscaper` is the escaper a `block` makes, of class `Escaper`: its
-`escape()` throws what only the `block` which made it catches (its
-`escapeOf()` recognizes it), until that `block` finishes it.
+`FabricBreaker` is the breaker a `block` makes, of class `Breaker`: its
+`break()` throws what only the `block` which made it catches (its
+`breakOf()` recognizes it), until that `block` finishes it.
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
 arguments, and its environment variables. `FabricCore` is the standard

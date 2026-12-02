@@ -396,8 +396,8 @@ Each of these is located at the start of the offending token.
   earlier statement of the same list or block declares. Located at the second
   declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
-  name is `const`, `if`, `else`, `escape`, `escaper`, `while`, `break`,
-  `continue`, `void`, or a keyword value. Located at the word.
+  name is `const`, `if`, `else`, `block`, `breaker`, `while`, `break`,
+  `continue`, `fn`, `return`, `void`, or a keyword value. Located at the word.
 * ``Cannot put the required parameter `<name>` after an optional one.`` --
   A [function](./README.md#functions)'s required parameter after one of its
   optional parameters: the optional ones come after all the required ones.
@@ -421,16 +421,14 @@ Each of these is located at the start of the offending token.
   `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
   operator before it, at the `if`.
 * ``Cannot use a `block` as an operand without parentheses.`` -- The same,
-  for a [`block`](./README.md#escape), which likewise ends the expression it
-  begins; and, with `escape` in place of `block`
-  (``Cannot use an `escape` ...``), for an escape (`escape <name>` and
-  `escape <name> <expression>`).
+  for a [`block`](./README.md#named-blocks-and-break), which likewise ends
+  the expression it begins.
 * ``Cannot use a `while` as an operand without parentheses.`` -- The same,
   for a [`while`](./README.md#while), and, with `break`, `continue`, or
-  `return` in place of `while`, for those.
-* ``Cannot use `<word>` outside a loop.`` -- A `break` or `continue`
-  (`<word>`) with no [`while`](./README.md#while) around it, in its
-  condition or block. Located at the word.
+  `return` in place of `while`, for those (a named `break` included).
+* ``Cannot use `<word>` outside a loop.`` -- A `break` (not a named one) or
+  `continue` (`<word>`) with no [`while`](./README.md#while) around it, in
+  its condition or block. Located at the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](./README.md#functions) around it, in its body. Located at the
   word.
@@ -438,9 +436,9 @@ Each of these is located at the start of the offending token.
   anything but what ends it (see [`while`](./README.md#while)). Located at
   what follows the word.
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
-  `break`, a `return`, or an escape (`<form>`, `break`, `return`, or `escape
-  <name>`) followed by `=>`: its value follows it directly. Located at the
-  `=>`.
+  `break` or a `return` (`<form>`) followed directly by `=>`: its value
+  follows it directly (a named `break`'s `=>` follows its name). Located at
+  the `=>`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
@@ -883,10 +881,10 @@ unbound variable:
   `` Unknown write option: `<key>`. `` and
   `` Write option `append` must be a value of type `boolean`; got
   `<actual>`. `` Each is located at the method call.
-* ``Cannot escape: its `block` has finished.`` -- A call of an
-  [escaper](../runtime/escaper.md)'s method `escape` once the `block` which
+* ``Cannot `break`: its block has finished.`` -- A call of a
+  [breaker](../runtime/breaker.md)'s method `break` once the `block` which
   made it has finished. Located at the call. The wording follows only the
-  name the escaper is bound to: for `return`'s, ``Cannot return: its
+  name the breaker is bound to: for `return`'s, ``Cannot return: its
   function call has finished.``; for `break`'s and `continue`'s,
   ``Cannot `break`: its loop has finished.`` and ``Cannot `continue`: its
   loop has finished.`` (whatever loop form made them).

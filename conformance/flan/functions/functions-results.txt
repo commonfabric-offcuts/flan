@@ -100,12 +100,12 @@ $ fvi --no-read --write-format=compact '(fn () { => while (true) { break @inner 
 --
 
 #
-# An escape reaches out of a function made inside the `escape` or `while`:
-# `escape <name>`, `break`, and `continue` there end or repeat it, wherever
-# the function is called from, while it is still being evaluated.
+# A `break` reaches out of a function made inside the `block` or `while`:
+# `break <name> => ...`, `break`, and `continue` there end or repeat it,
+# wherever the function is called from, while it is still being evaluated.
 #
 
-$ fvi --no-read --write-format=compact 'block k { const f = fn () { escape k @out }; f(); => @never }'
+$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }'
 @out
 --
 
@@ -235,7 +235,7 @@ $ flan noValue.flan
 
 #
 # A function whose body does not use `return` takes no sequence number per
-# call; one whose body does takes one per call (for its escaper).
+# call; one whose body does takes one per call (for its breaker).
 #
 
 $ flan --eval 'const f = fn () => 1; const g = fn () { return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'

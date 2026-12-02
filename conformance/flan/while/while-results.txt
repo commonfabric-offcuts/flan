@@ -10,7 +10,7 @@
 # A loop that runs and stops, with a value.
 #
 
-$ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while (true) { escape done xs.length } }'
+$ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while (true) { break done => xs.length } }'
 3
 --
 
@@ -95,24 +95,24 @@ $ fvi --no-read --write-format=compact 'while (true) { while (true) { break @inn
 --
 
 #
-# To end an outer `while` from an inner one, name an `escape` around it.
+# To end an outer `while` from an inner one, name a `block` around it.
 #
 
-$ fvi --no-read --write-format=compact 'block outer { while (true) { while (true) { escape outer @out } } }; block outer { => [while (true) { while (true) { escape outer 1 } }, 2] }'
+$ fvi --no-read --write-format=compact 'block outer { while (true) { while (true) { break outer => @out } } }; block outer { => [while (true) { while (true) { break outer => 1 } }, 2] }'
 @out
 1
 --
 
 #
 # `break` and `continue` work from inside nested forms: an array, a call's
-# argument, an `if`, an `escape`, and in the condition.
+# argument, an `if`, a named `block`, and in the condition.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { [1, break @array, 3] }; while (true) { [1].concat([2], break @arg) }; while (true) { if (true) { break @if } }; while (true) { block k { break @escape } }; while (break @cond) { 1 }'
+$ fvi --no-read --write-format=compact 'while (true) { [1, break @array, 3] }; while (true) { [1].concat([2], break @arg) }; while (true) { if (true) { break @if } }; while (true) { block k { break @block } }; while (break @cond) { 1 }'
 @array
 @arg
 @if
-@escape
+@block
 @cond
 --
 
@@ -127,21 +127,21 @@ $ fvi --no-read --write-format=compact '(while (true) { break 5 }).type; const n
 --
 
 #
-# Each time round evaluates the `escape` that `continue` calls, which makes a
-# new escaper and so takes the next `iota` sequence number.
+# Each time round evaluates the block that `continue` breaks, which makes a
+# new breaker and so takes the next `iota` sequence number.
 #
 
-$ fvi --no-read --write-format=compact 'iota().sequence; block done { while (true) { escape done } }; iota().sequence'
+$ fvi --no-read --write-format=compact 'iota().sequence; block done { while (true) { break done => void } }; iota().sequence'
 0
 4
 --
 
 #
-# The `escape`s a `while` is made of are named `escape break` and
-# `escape continue`, which `#ident` can spell.
+# The breakers of the blocks a `while` is made of are named `break break`
+# and `break continue`, which `#ident` can spell.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { #ident("escape break").escape(@spelled) }; while (true) { break #ident("escape continue").class.name }'
+$ fvi --no-read --write-format=compact 'while (true) { #ident("break break").break(@spelled) }; while (true) { break #ident("break continue").class.name }'
 @spelled
-@Escaper
+@Breaker
 --

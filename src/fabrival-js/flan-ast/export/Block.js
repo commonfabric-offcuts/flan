@@ -21,27 +21,27 @@ import { AstPayload } from '#p/AstPayload';
  * the result included, and hides a binding of the same name outside the
  * block. A block declares a name at most once.
  *
- * A block may also have an escaper: then evaluating it makes a new escaper
- * (an object whose method `escape` ends the block's evaluation early), bound
- * under the block's `escaper` name for its statements and result, and the
- * block produces at once whatever a call of the escaper's `escape` gives it,
+ * A block may also have a breaker: then evaluating it makes a new breaker
+ * (an object whose method `break` ends the block's evaluation early), bound
+ * under the block's `breaker` name for its statements and result, and the
+ * block produces at once whatever a call of the breaker's `break` gives it,
  * if one is made while the block is being evaluated. The syntax `block
- * <name> { ... }` makes such a block, binding the escaper under the name
- * `escape <name>` (which the forms `escape <name>` and `escaper <name>` refer
- * to); the node itself binds whatever name it holds.
+ * <name> { ... }` makes such a block, binding the breaker under the name
+ * `break <name>` (which the forms `break <name> => ...` and `breaker <name>`
+ * refer to); the node itself binds whatever name it holds.
  *
  * As a value, it is the instance
- * `core.flan.ast.Block@1 { escaper, statements, result }`, `escaper` and
+ * `core.flan.ast.Block@1 { breaker, statements, result }`, `breaker` and
  * `result` only if there are such (see the manual's page on Flan AST types);
- * `escaper` is a `symbol`, which the getter {@link #escaper} gives as a
+ * `breaker` is a `symbol`, which the getter {@link #breaker} gives as a
  * string.
  */
 export class Block extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {?string} The name the escaper is bound to, or `null` for none. */
-  #escaper;
+  /** @type {?string} The name the breaker is bound to, or `null` for none. */
+  #breaker;
 
   /**
    * @type {ReadonlyArray<FlanExpression|VarDef>} The statements, in order.
@@ -60,10 +60,10 @@ export class Block extends FabricInstance {
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {?string} [escaper] The name the block's escaper is bound to, or
-   *   `null` (the default) for a block with no escaper.
+   * @param {?string} [breaker] The name the block's breaker is bound to, or
+   *   `null` (the default) for a block with no breaker.
    */
-  constructor(statements, result = null, span = null, escaper = null) {
+  constructor(statements, result = null, span = null, breaker = null) {
     if (!Array.isArray(statements)) {
       throw FabrivalArgumentError.mustBe('statements', Block.#STATEMENTS);
     }
@@ -84,8 +84,8 @@ export class Block extends FabricInstance {
 
     if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FabrivalArgumentError.mustBe('result', Block.#RESULT);
-    } else if ((escaper !== null) && (typeof escaper !== 'string')) {
-      throw FabrivalArgumentError.mustBe('escaper', 'string|null');
+    } else if ((breaker !== null) && (typeof breaker !== 'string')) {
+      throw FabrivalArgumentError.mustBe('breaker', 'string|null');
     }
 
     const theStatements = Object.freeze([...statements]);
@@ -94,8 +94,8 @@ export class Block extends FabricInstance {
     /** @type {Array<[string, *]>} */
     const fields = [['statements', AstPayload.array(theStatements)]];
 
-    if (escaper !== null) {
-      fields.unshift(['escaper', AstPayload.symbol(escaper)]);
+    if (breaker !== null) {
+      fields.unshift(['breaker', AstPayload.symbol(breaker)]);
     }
 
     if (result !== null) {
@@ -107,7 +107,7 @@ export class Block extends FabricInstance {
     this.#statements = theStatements;
     this.#result     = result;
     this.#span       = theSpan;
-    this.#escaper    = escaper;
+    this.#breaker    = breaker;
   }
 
   //
@@ -115,11 +115,11 @@ export class Block extends FabricInstance {
   //
 
   /**
-   * @returns {?string} The name the escaper is bound to, or `null` for a
-   * block with no escaper.
+   * @returns {?string} The name the breaker is bound to, or `null` for a
+   * block with no breaker.
    */
-  get escaper() {
-    return this.#escaper;
+  get breaker() {
+    return this.#breaker;
   }
 
   /** @returns {'block'} The kind of node this is. */
@@ -150,19 +150,22 @@ export class Block extends FabricInstance {
   //
 
   /**
-   * @type {string} The word which begins a block with an escaper: `block
+   * @type {string} The word which begins a block with a breaker: `block
    * <name> {...}`.
    */
   static KEYWORD = 'block';
 
   /**
-   * @type {string} The word which begins an escape's invocation `escape
-   * <name>`, and the name of an escaper's one method.
+   * @type {string} The word which begins the names the syntax binds breakers
+   * to (see {@link #breakerNameOf}), as it begins the forms which use them.
    */
-  static ESCAPE_KEYWORD = 'escape';
+  static BREAK_KEYWORD = 'break';
 
-  /** @type {string} The word which begins `escaper <name>`. */
-  static ESCAPER_KEYWORD = 'escaper';
+  /** @type {string} The name of a breaker's one method. */
+  static BREAK_METHOD = 'break';
+
+  /** @type {string} The word which begins `breaker <name>`. */
+  static BREAKER_KEYWORD = 'breaker';
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Block');
@@ -177,15 +180,17 @@ export class Block extends FabricInstance {
     + '|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef>';
 
   /**
-   * Gets the name the syntax binds an escaper to, for the name written after
-   * `block` (or `escape`): `escape <name>`, which is no identifier, so the
-   * plain name is not bound.
+   * Gets the name the syntax binds a breaker to, for the name written after
+   * `block` (or `break`, or `breaker`): `break <name>`, which is no
+   * identifier, so the plain name is not bound. The loop and function forms
+   * bind theirs the same way: `break break`, `break continue`, and `break
+   * return`.
    *
    * @param {string} name The name as written.
    * @returns {string} The bound name.
    */
-  static escaperNameOf(name) {
-    return `${Block.ESCAPE_KEYWORD} ${name}`;
+  static breakerNameOf(name) {
+    return `${Block.BREAK_KEYWORD} ${name}`;
   }
 
   /**
@@ -196,12 +201,12 @@ export class Block extends FabricInstance {
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {?string} [escaper] The name the block's escaper is bound to, or
-   *   `null` (the default) for a block with no escaper.
+   * @param {?string} [breaker] The name the block's breaker is bound to, or
+   *   `null` (the default) for a block with no breaker.
    * @returns {Block} The instance.
    */
-  static of(statements, result = null, span = null, escaper = null) {
-    return new Block(statements, result, span, escaper);
+  static of(statements, result = null, span = null, breaker = null) {
+    return new Block(statements, result, span, breaker);
   }
 
   static {

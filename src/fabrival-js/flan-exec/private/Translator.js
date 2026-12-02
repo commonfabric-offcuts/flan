@@ -3,8 +3,8 @@ import { FabricIntrinsics } from '@this/std-core';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { BlockExec } from '#p/BlockExec';
+import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
-import { EscapeExec } from '#p/EscapeExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
@@ -87,14 +87,14 @@ export class Translator {
           ? null
           : Translator.translateExpression(node.result, inner);
 
-        if (node.escaper === null) {
+        if (node.breaker === null) {
           return new BlockExec(
             Translator.#translateStatements(node.statements, inner),
             result, span);
         }
 
         // A block with no statements and a result is only its result, in
-        // the scope the escaper is bound in (the shape `while` and `return`
+        // the scope the breaker is bound in (the shape `while` and `return`
         // give).
         const body = ((node.statements.length === 0) && (result !== null))
           ? result
@@ -102,7 +102,7 @@ export class Translator {
             Translator.#translateStatements(node.statements, inner),
             result, span);
 
-        return new EscapeExec(node.escaper, body, span);
+        return new BreakerExec(node.breaker, body, span);
       }
 
       case 'call': {

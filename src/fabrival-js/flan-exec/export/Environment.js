@@ -52,7 +52,7 @@ export class Environment {
   /**
    * @returns {?IotaFactory} The maker of the `iota`s of the vat this
    * environment is of (which evaluation uses to make an object, such as an
-   * escaper), or `null` if it is of none. Every environment made from a
+   * breaker), or `null` if it is of none. Every environment made from a
    * vat's global environment is of that vat.
    */
   get iotaFactory() {

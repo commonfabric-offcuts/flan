@@ -22,7 +22,7 @@ namespace for general use:
 * `core.OutputStream` -- [Output streams](./streams.md).
 * `core.InputStream` -- [Input streams](./streams.md#input-streams).
 * `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
-* `core.Escaper` -- [Escapers](./escaper.md).
+* `core.Breaker` -- [Breakers](./breaker.md).
 * `core.FileSystem` -- The [file system](./file-system.md).
 
 The superclass of each class but `Base` is `Base`.

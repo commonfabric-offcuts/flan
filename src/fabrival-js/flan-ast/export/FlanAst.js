@@ -117,7 +117,7 @@ export class FlanAst {
       case 'block': {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
-          span, node.escaper);
+          span, node.breaker);
       }
 
       case 'call': {

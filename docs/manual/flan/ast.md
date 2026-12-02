@@ -135,19 +135,20 @@ statements are evaluated in order in a scope of its own, and which produces
 its result's value, or no value if it has none. A program that `flan` runs
 is one, without its braces.
 
-A block may have an **escaper**, as a
-[`block <name> { ... }`](./README.md#escape) does: then evaluating it first
-makes a new escaper (an [identity-bearing object](../runtime/escaper.md), so
-it takes the next `iota` sequence number), bound under the `escaper` name in the block's
-scope (its statements and its result). If the escaper's method `escape` is
+A block may have a **breaker**, as a
+[`block <name> { ... }`](./README.md#named-blocks-and-break) does: then
+evaluating it first makes a new breaker (an
+[identity-bearing object](../runtime/breaker.md), so it takes the next
+`iota` sequence number), bound under the `breaker` name in the block's
+scope (its statements and its result). If the breaker's method `break` is
 called while the block is being evaluated, the block produces at once what
 that call gives it, a value or no value; otherwise it produces what it
 otherwise would. A runtime error in the block is not caught. A block with
-no escaper makes none.
+no breaker makes none.
 
-* `escaper`: a `symbol`, the name the block's escaper is bound to, any
-  name. Not present if the block has no escaper. The syntax binds it under
-  the name `escape <name>`; the node itself binds whatever name it holds.
+* `breaker`: a `symbol`, the name the block's breaker is bound to, any
+  name. Not present if the block has no breaker. The syntax binds it under
+  the name `break <name>`; the node itself binds whatever name it holds.
 * `statements`: an `array` of expressions and `VarDef` nodes, in order,
   possibly none; no two `VarDef`s of one name.
 * `result`: an expression, the expression of the block's `=>` statement. Not
@@ -266,7 +267,7 @@ plain data: one of the field values described for the node's type, such as a
 `core.flan.ast.Loop@1`: a loop, which evaluates `expr` again and again,
 forever, and does nothing with what each evaluation produces. Only an
 escape ends it (or a runtime error, which it does not catch), so it is
-always inside a block with an escaper; on its own it never produces
+always inside a block with a breaker; on its own it never produces
 anything.
 
 * `expr`: an expression.
@@ -323,36 +324,38 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `optional` ones, and `...` the `rest` one), and its `expr` the block; with
   `=> <expression>` in place of the block, its `expr` is the expression. If
   the body uses `return` (not counting the bodies of functions inside it),
-  the `expr` is instead a `Block` whose `escaper` is `escape return`, with no
-  statements, and whose `result` is the block or expression; `return` and
-  `return <expression>` are the `Call`s that `escape return` and `escape
-  return <expression>` are. A body which does not use `return` has no such
+  the `expr` is instead a `Block` whose `breaker` is `break return`, with no
+  statements, and whose `result` is the block or expression; `return` (or
+  `return void`) and `return <expression>` are `Call`s of `break` on the
+  `VarRef` of `break return`, with no argument or with the expression as
+  its one argument. A body which does not use `return` has no such
   `Block`.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
-* `block <name> { ... }` is a `Block` whose `escaper` is `escape <name>`.
-  `escape <name>` and `escape <name> <expression>` are a
-  `Call` of `escape` on the `VarRef` of `escape <name>`, with no argument or
-  with the expression as its one argument; `escaper <name>` is that
-  `VarRef`.
+* `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.
+  `break <name> => void` and `break <name> => <expression>` are a `Call` of
+  `break` on the `VarRef` of `break <name>`, with no argument or with the
+  expression as its one argument; `breaker <name>` is that `VarRef`.
 * `while (<condition>) <block>` is a `Block` with no statements whose
-  `escaper` is `escape break` and whose `result` is a `Loop`, whose `expr`
-  is a `Block` with no statements whose `escaper` is `escape continue` and
+  `breaker` is `break break` and whose `result` is a `Loop`, whose `expr`
+  is a `Block` with no statements whose `breaker` is `break continue` and
   whose `result` is an `If` with the condition as its `test`, the block as
-  `then`, and as `else` a `Call` of `escape` on the `VarRef` of
-  `escape break` with no argument:
+  `then`, and as `else` a `Call` of `break` on the `VarRef` of
+  `break break` with no argument:
 
   ```
-  Block { escaper: @"escape break", statements: [], result: Loop { expr:
-    Block { escaper: @"escape continue", statements: [], result:
+  Block { breaker: @"break break", statements: [], result: Loop { expr:
+    Block { breaker: @"break continue", statements: [], result:
       If { test: <condition>, then: <block>,
-        else: Call { target: VarRef @"escape break", name: @escape,
+        else: Call { target: VarRef @"break break", name: @break,
           args: [] } } } } }
   ```
 
-  `break`, `break <expression>`, and `continue` are the `Call`s that
-  `escape break`, `escape break <expression>`, and `escape continue`
-  are.
+  `break` (or `break void`), `break <expression>`, and `continue` are the
+  `Call`s that `break break => void`, `break break => <expression>`, and
+  `break continue => void` would be, if `break` and `continue` were not
+  reserved: `Call`s of `break` on the `VarRef`s of `break break` and
+  `break continue`.
 * `void` as an expression (anywhere but an array element or a record
   entry's value, where it is the literal's hole or absent entry) is the empty
   `Block`: no statements and no `result`.

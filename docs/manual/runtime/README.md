@@ -22,7 +22,7 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
-* [Escapers](./escaper.md): the objects a `block` makes, whose `escape`
+* [Breakers](./breaker.md): the objects a `block` makes, whose `break`
   ends it early.
 * [The file system](./file-system.md): the object through which a program
   opens files, as streams.

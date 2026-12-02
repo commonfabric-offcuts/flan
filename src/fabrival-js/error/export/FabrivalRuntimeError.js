@@ -894,36 +894,37 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A call of an escaper's `escape` after the evaluation which made it has
+   * A call of a breaker's `break` after the evaluation which made it has
    * finished, so there is no evaluation left for it to end. The wording
-   * follows the name the escaper is bound to, and that alone: a `return`
+   * follows the name the breaker is bound to, and that alone: a `return`
    * names its function call, a `break` or `continue` its loop (whichever
-   * form made it), and any other escaper its `block`.
+   * form made it), and any other breaker its `block` (which a named `break`
+   * ends).
    *
-   * @param {?string} [name] The name the escaper is bound to (e.g. `escape
+   * @param {?string} [name] The name the breaker is bound to (e.g. `break
    *   return`), or `null` (the default) if unknown.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static escaperFinished(name = null) {
+  static breakerFinished(name = null) {
     switch (name) {
-      case 'escape return': {
+      case 'break return': {
         return new FabrivalRuntimeError(
           'Cannot return: its function call has finished.');
       }
 
-      case 'escape break': {
+      case 'break break': {
         return new FabrivalRuntimeError(
           'Cannot `break`: its loop has finished.');
       }
 
-      case 'escape continue': {
+      case 'break continue': {
         return new FabrivalRuntimeError(
           'Cannot `continue`: its loop has finished.');
       }
 
       default: {
         return new FabrivalRuntimeError(
-          'Cannot escape: its `block` has finished.');
+          'Cannot `break`: its block has finished.');
       }
     }
   }

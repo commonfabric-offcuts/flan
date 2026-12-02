@@ -132,8 +132,8 @@ export class Function extends FabricInstance {
 
   /**
    * @type {string} The word which escapes the innermost function around it:
-   * `return`, an invocation of the escaper a function whose body uses it
-   * binds under `escape return`.
+   * `return`, an invocation of the breaker a function whose body uses it
+   * binds under `break return`.
    */
   static RETURN_KEYWORD = 'return';
 

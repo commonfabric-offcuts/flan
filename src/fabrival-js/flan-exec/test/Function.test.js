@@ -269,7 +269,7 @@ describe('Function', () => {
     });
 
     test.each([
-      ['block k { const f = fn () { escape k @out }; f(); => @never }',
+      ['block k { const f = fn () { break k => @out }; f(); => @never }',
         'out'],
       ['while (true) { (fn () { break @done })() }', 'done'],
       ['{ const each = fn (f) => f(); '
@@ -278,16 +278,16 @@ describe('Function', () => {
       expect(evaluate(text).string).toBe(name);
     });
 
-    test('ends an escape which has finished with an error', () => {
+    test('ends a named `break` which has finished with an error', () => {
       const text =
-        '{ const late = block k { => fn () { escape k 1 } }; => late() }';
+        '{ const late = block k { => fn () { break k => 1 } }; => late() }';
 
       expect(messageOf(() => evaluate(text), FabrivalRuntimeError))
-        .toContain('Cannot escape: its `block` has finished.');
+        .toContain('Cannot `break`: its block has finished.');
     });
 
     const lateReturn = '{ const late = fn () { if (false) { return }; '
-      + '=> #ident("escape return") }; => late().escape(1) }';
+      + '=> #ident("break return") }; => late().break(1) }';
     const lateBreak =
       '{ const late = while (true) { break fn () { break } }; => late() }';
     const lateContinue =
@@ -335,21 +335,23 @@ describe('Function', () => {
 
       test('with no value, gives no value', () => {
         expect(evaluate('(fn () { return })()')).toBeNull();
+        expect(evaluate('(fn () { return void })()')).toBeNull();
+        expect(evaluate('(fn () { return void ?? 5 })()').value).toBe(5n);
       });
 
       test('wraps the body only when it uses `return`', () => {
-        const escaperOf = (/** @type {string} */ text) => {
+        const breakerOf = (/** @type {string} */ text) => {
           const fn = FlanParser.parseExpression(text);
 
           expect(fn).toBeInstanceOf(Function);
           return /** @type {Block} */ (
             /** @type {import('@this/flan-ast').Function} */ (fn).expr
-          ).escaper;
+          ).breaker;
         };
 
-        expect(escaperOf('fn () { 1 }')).toBeNull();
-        expect(escaperOf('fn () { return 1 }')).toBe('escape return');
-        expect(escaperOf('fn () { fn () { return 1 } }')).toBeNull();
+        expect(breakerOf('fn () { 1 }')).toBeNull();
+        expect(breakerOf('fn () { return 1 }')).toBe('break return');
+        expect(breakerOf('fn () { fn () { return 1 } }')).toBeNull();
       });
 
       test('takes a sequence number per call only when used', () => {

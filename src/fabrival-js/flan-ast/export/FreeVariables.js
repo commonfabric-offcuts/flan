@@ -66,16 +66,16 @@ export class FreeVariables {
       }
 
       case 'block': {
-        if (node.escaper === null) {
+        if (node.breaker === null) {
           this.#addScope(node.statements, node.result);
         } else {
-          // The escaper's name is bound in the block only.
+          // The breaker's name is bound in the block only.
           const inner = new FreeVariables();
 
           inner.#addScope(node.statements, node.result);
 
           for (const [name, variable] of inner.#variables) {
-            if ((name !== node.escaper) && !this.#variables.has(name)) {
+            if ((name !== node.breaker) && !this.#variables.has(name)) {
               this.#variables.set(name, variable);
             }
           }

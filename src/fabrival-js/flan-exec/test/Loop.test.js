@@ -102,7 +102,7 @@ describe('Loop', () => {
       expect([...FreeVariables.of(node)]).toEqual(['a']);
     });
 
-    test('of a `while` exclude the escapers it binds', () => {
+    test('of a `while` exclude the breakers it binds', () => {
       const node = FlanParser.parseExpression('while (a) { break b }');
 
       expect([...FreeVariables.of(node)].sort()).toEqual(['a', 'b']);
@@ -115,7 +115,7 @@ describe('Loop', () => {
       const body = Block.of([
         Call.of(VarRef.of('stdout'), 'printStr',
           [Literal.of(new FabricString('a'))]),
-        Call.of(VarRef.of('k'), 'escape', [Literal.of(new FabricInt(5n))])
+        Call.of(VarRef.of('k'), 'break', [Literal.of(new FabricInt(5n))])
       ]);
       const loop = Block.of([], Loop.of(body), null, 'k');
       const vat  = new Vat({ stdout: sink });
@@ -142,7 +142,7 @@ describe('while', () => {
       FlanParser.parseExpression('while (c) { 1 }'));
 
     expect(node).toBeInstanceOf(Block);
-    expect(node.escaper).toBe('escape break');
+    expect(node.breaker).toBe('break break');
     expect(node.statements).toEqual([]);
 
     const loop = /** @type {Loop} */ (node.result);
@@ -150,7 +150,7 @@ describe('while', () => {
 
     const inner = /** @type {Block} */ (loop.expr);
     expect(inner).toBeInstanceOf(Block);
-    expect(inner.escaper).toBe('escape continue');
+    expect(inner.breaker).toBe('break continue');
 
     const test1 = /** @type {If} */ (inner.result);
     expect(test1).toBeInstanceOf(If);
@@ -158,11 +158,11 @@ describe('while', () => {
 
     const exit = /** @type {Call} */ (test1.else);
     expect(exit).toBeInstanceOf(Call);
-    expect(exit.name).toBe('escape');
-    expect(/** @type {VarRef} */ (exit.target).name).toBe('escape break');
+    expect(exit.name).toBe('break');
+    expect(/** @type {VarRef} */ (exit.target).name).toBe('break break');
   });
 
-  test('`break` and `continue` are calls of `escape` on the escapers', () => {
+  test('`break` and `continue` are calls of `break` on the breakers', () => {
     const node = FlanParser.parseExpression(
       'while (c) { continue; break 2 }');
     const body = /** @type {Block} */ (
@@ -171,9 +171,9 @@ describe('while', () => {
         .then);
     const [cont, brk] = /** @type {Array<Call>} */ (body.statements);
 
-    expect(/** @type {VarRef} */ (cont.target).name).toBe('escape continue');
+    expect(/** @type {VarRef} */ (cont.target).name).toBe('break continue');
     expect(cont.args).toEqual([]);
-    expect(/** @type {VarRef} */ (brk.target).name).toBe('escape break');
+    expect(/** @type {VarRef} */ (brk.target).name).toBe('break break');
     expect(brk.args.length).toBe(1);
   });
 
@@ -185,11 +185,21 @@ describe('while', () => {
     expect(run('while (true) { break 3 }')).toBe(3n);
   });
 
+  test('produces no value from `break void`, which passes no argument', () => {
+    expect(run('while (true) { break void }')).toBeNull();
+    expect(run('while (true) { break void ?? 4 }')).toBe(4n);
+
+    const node = /** @type {*} */ (FlanParser.parseExpression(
+      'while (true) { break void }')).result.expr.result.then.statements[0];
+
+    expect(node.args).toEqual([]);
+  });
+
   test('evaluates the block again after `continue`', () => {
     const { printed, sink } = makeSink();
 
     run('block done { while (true) { stdout.printStr("x"); '
-      + 'escape done; continue } }', sink);
+      + 'break done => void; continue } }', sink);
     expect(printed).toEqual(['x']);
   });
 

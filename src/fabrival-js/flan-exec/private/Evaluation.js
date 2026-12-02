@@ -3,8 +3,8 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/ApplyExec').ApplyExec} ApplyExec */
 /** @typedef {import('#p/BlockExec').BlockExec} BlockExec */
+/** @typedef {import('#p/BreakerExec').BreakerExec} BreakerExec */
 /** @typedef {import('#p/CallExec').CallExec} CallExec */
-/** @typedef {import('#p/EscapeExec').EscapeExec} EscapeExec */
 /** @typedef {import('#p/IfExec').IfExec} IfExec */
 /** @typedef {import('#p/IsVoidExec').IsVoidExec} IsVoidExec */
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
@@ -23,7 +23,7 @@ import { FabrivalRuntimeError } from '@this/error';
 
 /**
  * @typedef {LiteralExec|VarRefExec|CallExec|ApplyExec|VoidWranglerExec
- *   |BlockExec|IfExec|EscapeExec|LoopExec|FunctionExec|IsVoidExec}
+ *   |BlockExec|IfExec|BreakerExec|LoopExec|FunctionExec|IsVoidExec}
  *   ExpressionExec
  * An expression node, translated: each has `evaluateElseNull(env)`, which
  * gives its value or `null` if it produces none, and `span`, the span an

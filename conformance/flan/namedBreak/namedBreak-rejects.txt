@@ -1,0 +1,130 @@
+#
+# Named `break`s that are errors: a `break` of a block which has finished,
+# errors which a named block does not catch, and the syntax errors.
+#
+
+#
+# A `break` of a block which has finished is an error. Located at the call.
+#
+
+$ fvi --no-read 'const b = block k { => breaker k }; b.break(1)'
+--
+stderr:
+program:1:37-46: Cannot `break`: its block has finished.
+--
+exit 1
+
+#
+# An error inside the block is not caught by it.
+#
+
+$ fvi --no-read 'block k { => [1][5] }'
+--
+stderr:
+program:1:14-19: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# A named `break` needs the breaker to be bound: outside its block, the
+# name is unbound.
+#
+
+$ fvi --no-read 'break k => 1'
+--
+stderr:
+program:1:1-7: Unbound variable: `breaker k`.
+--
+exit 2
+
+$ fvi --no-read 'breaker k'
+--
+stderr:
+program:1:1-9: Unbound variable: `breaker k`.
+--
+exit 2
+
+#
+# A name after `break` without a `=>` is a loop's `break` and its value.
+#
+
+$ fvi --no-read 'block k { break k }'
+--
+stderr:
+program:1:11: Cannot use `break` outside a loop.
+--
+exit 2
+
+#
+# A named `break` needs a value, or `void`, after its `=>`.
+#
+
+$ fvi --no-read 'block k { break k => }'
+--
+stderr:
+program:1:22: Unexpected token `}`; expected an expression.
+--
+exit 2
+
+#
+# `break` takes at most one value.
+#
+
+$ fvi --no-read 'block k { #ident("break k").break(1, 2) }'
+--
+stderr:
+program:1:11-39: Method `.break()` takes 0 or 1 arguments; got 2.
+--
+exit 1
+
+#
+# The name is an identifier, not a reserved word.
+#
+
+$ fvi --no-read 'block if {}'
+--
+stderr:
+program:1:7: Unexpected token `if`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'breaker 1'
+--
+stderr:
+program:1:9: Unexpected token `1`; expected an identifier.
+--
+exit 2
+
+#
+# Neither a named block nor a named `break` is an operand without
+# parentheses.
+#
+
+$ fvi --no-read 'block k {} == 1'
+--
+stderr:
+program:1:12: Cannot use a `block` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'block k { 1 + break k => 2 }'
+--
+stderr:
+program:1:15: Cannot use a `break` as an operand without parentheses.
+--
+exit 2
+
+#
+# `breaker` is reserved; `escape` and `escaper` are not.
+#
+
+$ fvi --no-read 'const breaker = 1'
+--
+stderr:
+program:1:7: Cannot declare `breaker`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'const escape = 1; const escaper = 2; escape + escaper'
+3
+--
