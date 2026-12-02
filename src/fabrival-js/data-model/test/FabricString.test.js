@@ -28,4 +28,54 @@ describe('FabricString', () => {
     expect(() => s['_model_op []'](FabricInt.from(codePoints.length)))
       .toThrow(FabrivalRuntimeError);
   });
+
+  // `null` is not found; an index counts code points.
+  test.each`
+    label                                | value                      | search          | first   | last
+    ${'ASCII'}                           | ${'abcabc'}                | ${'bc'}         | ${1}    | ${4}
+    ${'not found'}                       | ${'abc'}                   | ${'z'}          | ${null} | ${null}
+    ${'empty search'}                    | ${'a\u{1f600}b'}           | ${''}           | ${0}    | ${3}
+    ${'empty both'}                      | ${''}                      | ${''}           | ${0}    | ${0}
+    ${'after pairs'}                     | ${'\u{1f600}x\u{1f600}x'}  | ${'x'}          | ${1}    | ${3}
+    ${'half of a pair is no match'}      | ${'\u{1f600}'}             | ${'\ude00'}     | ${null} | ${null}
+    ${'a lone surrogate matches itself'} | ${'x\ud83dx\ud83d'}        | ${'\ud83d'}     | ${1}    | ${3}
+    ${'a pair across a lone high'}       | ${'\ud83d\u{1f600}'}       | ${'\u{1f600}'}  | ${1}    | ${1}
+    ${'lone surrogates around matches'}  | ${'\udc00b\ud800b\udc00'}  | ${'b'}          | ${1}    | ${3}
+    ${'a lone surrogate after a match'}  | ${'ab\ud800'}              | ${'b'}          | ${1}    | ${1}
+  `('indexOf and lastIndexOf: $label', ({ value, search, first, last }) => {
+    const s      = new FabricString(value);
+    const target = new FabricString(search);
+    const asInt  = (r) => (r === null) ? null : Number(r.value);
+
+    expect(asInt(s._model_indexOf(target))).toBe(first);
+    expect(asInt(s._model_lastIndexOf(target))).toBe(last);
+  });
+
+  test.each`
+    label                             | value            | search       | starts   | ends
+    ${'both'}                         | ${'abcab'}       | ${'ab'}      | ${true}  | ${true}
+    ${'neither'}                      | ${'abc'}         | ${'z'}       | ${false} | ${false}
+    ${'empty search'}                 | ${'abc'}         | ${''}        | ${true}  | ${true}
+    ${'half of a pair at the start'}  | ${'\u{1f600}'}   | ${'\ud83d'}  | ${false} | ${false}
+    ${'half of a pair at the end'}    | ${'\u{1f600}'}   | ${'\ude00'}  | ${false} | ${false}
+    ${'a lone surrogate at the end'}  | ${'a\ud83d'}     | ${'\ud83d'}  | ${false} | ${true}
+  `('startsWith and endsWith: $label', ({ value, search, starts, ends }) => {
+    const s      = new FabricString(value);
+    const target = new FabricString(search);
+
+    expect(s._model_startsWith(target).value).toBe(starts);
+    expect(s._model_endsWith(target).value).toBe(ends);
+  });
+
+  test.each`
+    method
+    ${'_model_startsWith'}
+    ${'_model_endsWith'}
+    ${'_model_indexOf'}
+    ${'_model_lastIndexOf'}
+  `('$method rejects a non-string argument', ({ method }) => {
+    const s = new FabricString('abc');
+
+    expect(() => s[method](FabricInt.from(1))).toThrow(FabrivalRuntimeError);
+  });
 });

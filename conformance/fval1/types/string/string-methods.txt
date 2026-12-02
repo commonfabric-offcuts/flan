@@ -265,3 +265,69 @@ $ fvi --write-format=compact 'it[5].displayWidth' < value-9.fval
 $ fvi --write-format=compact 'it[6].displayWidth' < value-9.fval
 2
 --
+
+#
+# The search methods: `startsWith`, `endsWith`, `indexOf`, `lastIndexOf`.
+# Indexes count code points, a surrogate pair being one; a match never
+# starts or ends inside a pair. Not found is no value (here defaulted with
+# `??`).
+#
+
+$ fvi --no-read --write-format=compact \
+  '["abcabc".indexOf("bc"), "abcabc".lastIndexOf("bc")]'
+[1,4]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["abcabc".indexOf("z") ?? -1, "abcabc".lastIndexOf("z") ?? -1]'
+[-1,-1]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["abc".indexOf(""), "abc".lastIndexOf(""), "".indexOf(""), "".indexOf("a") ?? -1]'
+[0,3,0,-1]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["\u{1f600}x\u{1f600}x".indexOf("x"), "\u{1f600}x\u{1f600}x".lastIndexOf("x")]'
+[1,3]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["\u{1f600}".indexOf("\u{de00}") ?? -1, "\u{d83d}x".indexOf("x"), "x\u{d83d}".lastIndexOf("\u{d83d}")]'
+[-1,1,1]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["\u{dc00}b\u{d800}b\u{dc00}".indexOf("b"), "\u{dc00}b\u{d800}b\u{dc00}".lastIndexOf("b"), "ab\u{d800}".lastIndexOf("b")]'
+[1,3,1]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["abc".startsWith("ab"), "abc".startsWith("bc"), "abc".startsWith("")]'
+[true,false,true]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["abc".endsWith("bc"), "abc".endsWith("ab"), "abc".endsWith("")]'
+[true,false,true]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["\u{1f600}".startsWith("\u{d83d}"), "\u{1f600}".endsWith("\u{de00}"), "a\u{d83d}".endsWith("\u{d83d}")]'
+[false,false,true]
+--
+
+$ fvi --no-read '"abc".indexOf(1)'
+--
+stderr:
+program:1:15: Argument 1 of `.indexOf()` must be a value of type `string`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '"abc".startsWith()'
+--
+stderr:
+program:1:1-18: Method `.startsWith()` takes 1 argument; got 0.
+--
+exit 1

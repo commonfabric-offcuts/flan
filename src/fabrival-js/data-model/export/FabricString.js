@@ -1,8 +1,9 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricInt } from '#x/FabricInt';
 
 /**
@@ -100,9 +101,83 @@ export class FabricString extends BaseFabricValue {
     return FabricInt.from(this.displayWidth);
   }
 
+  /**
+   * The method `endsWith`: whether this string ends with the given one, by
+   * code point (so a search string never matches half of a surrogate pair).
+   *
+   * @param {BaseFabricValue} other The string to look for.
+   * @returns {FabricBoolean} The answer.
+   */
+  _model_endsWith(other) {
+    const value  = this.#value;
+    const search = FabricString.#searchOf('endsWith', other);
+    const at     = value.length - search.length;
+
+    return FabricBoolean.from(value.endsWith(search)
+      && !FabricString.#splitsAt(value, at));
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);
+  }
+
+  /**
+   * The method `indexOf`: the code-point index of the first occurrence of
+   * the given string, or no value if there is none.
+   *
+   * @param {BaseFabricValue} other The string to look for.
+   * @returns {?FabricInt} The index, or `null` for no value.
+   */
+  _model_indexOf(other) {
+    const value  = this.#value;
+    const search = FabricString.#searchOf('indexOf', other);
+
+    for (let at = value.indexOf(search); at >= 0;
+      at = value.indexOf(search, at + 1)) {
+      if (FabricString.#isWholeMatch(value, at, search.length)) {
+        return FabricInt.from(FabricString.#codePointsBefore(value, at));
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `lastIndexOf`: the code-point index of the last occurrence of
+   * the given string, or no value if there is none.
+   *
+   * @param {BaseFabricValue} other The string to look for.
+   * @returns {?FabricInt} The index, or `null` for no value.
+   */
+  _model_lastIndexOf(other) {
+    const value  = this.#value;
+    const search = FabricString.#searchOf('lastIndexOf', other);
+
+    for (let at = value.lastIndexOf(search); at >= 0;
+      at = (at === 0) ? -1 : value.lastIndexOf(search, at - 1)) {
+      if (FabricString.#isWholeMatch(value, at, search.length)) {
+        return FabricInt.from(FabricString.#codePointsBefore(value, at));
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `startsWith`: whether this string starts with the given one,
+   * by code point (so a search string never matches half of a surrogate
+   * pair).
+   *
+   * @param {BaseFabricValue} other The string to look for.
+   * @returns {FabricBoolean} The answer.
+   */
+  _model_startsWith(other) {
+    const value  = this.#value;
+    const search = FabricString.#searchOf('startsWith', other);
+
+    return FabricBoolean.from(value.startsWith(search)
+      && !FabricString.#splitsAt(value, search.length));
   }
 
   /** @returns {FabricInt} The model method `get size`: the size. */
@@ -168,6 +243,47 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Counts the code points before a code-unit index, in place: the index
+   * itself when the string has no surrogates.
+   *
+   * @param {string} value The string.
+   * @param {number} at The code-unit index, not inside a surrogate pair.
+   * @returns {number} The count.
+   */
+  static #codePointsBefore(value, at) {
+    if (!FabricString.#SURROGATE_REGEX.test(value)) {
+      return at;
+    }
+
+    let result = 0;
+
+    for (let i = 0; i < at; i++) {
+      result++;
+
+      if (FabricString.#isPairAt(value, i)) {
+        i++;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Indicates whether a match found by code unit, at an index and of a
+   * length, is a match by code point: it neither starts nor ends inside a
+   * surrogate pair.
+   *
+   * @param {string} value The string searched.
+   * @param {number} at The match's code-unit index.
+   * @param {number} length The match's length, in code units.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isWholeMatch(value, at, length) {
+    return !FabricString.#splitsAt(value, at)
+      && !FabricString.#splitsAt(value, at + length);
+  }
+
+  /**
    * Indicates whether a surrogate pair (a high surrogate followed by a low
    * one, which together are one code point) starts at an index.
    *
@@ -185,6 +301,35 @@ export class FabricString extends BaseFabricValue {
     const next = value.charCodeAt(at + 1);
 
     return (next >= 0xdc00) && (next <= 0xdfff);
+  }
+
+  /**
+   * Gets the search string of a search method's argument.
+   *
+   * @param {string} name The method's name, for an error.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {string} The string to look for.
+   * @throws {FabrivalRuntimeError} Thrown if `arg` is not a `string`.
+   */
+  static #searchOf(name, arg) {
+    if (!(arg instanceof FabricString)) {
+      throw FabrivalRuntimeError.methodArgumentType(
+        name, 1, 'string', arg.typeName);
+    }
+
+    return arg.#value;
+  }
+
+  /**
+   * Indicates whether a code-unit index falls inside a surrogate pair,
+   * between its two halves.
+   *
+   * @param {string} value The string.
+   * @param {number} at The index.
+   * @returns {boolean} `true` iff so.
+   */
+  static #splitsAt(value, at) {
+    return (at > 0) && FabricString.#isPairAt(value, at - 1);
   }
 
   static {
