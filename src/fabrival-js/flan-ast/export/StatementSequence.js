@@ -5,19 +5,21 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
+/** @typedef {import('#x/Call').FlanStatement} FlanStatement */
 
 /**
  * A parsed statement list, per the manual's Flan page: one or more
- * statements, each an expression or a `const` declaration, to be evaluated in
- * order in one environment. `FlanParser.parseStatementSequence()` makes one
- * from text, and `FlanRuntime.prepareStatementSequence()` prepares one for
- * evaluation. Make one directly with {@link StatementSequence.of}.
+ * statements, each an expression, a `const` declaration, or a run of function
+ * definitions, to be evaluated in order in one environment.
+ * `FlanParser.parseStatementSequence()` makes one from text, and
+ * `FlanRuntime.prepareStatementSequence()` prepares one for evaluation. Make
+ * one directly with {@link StatementSequence.of}.
  *
  * Flan's scoping is lexical: a name refers to the binding in scope where the
  * name is written, which in a list is the nearest declaration of it before
- * the statement it is in, or else the environment's binding. A list is one
+ * the statement it is in (or the run of function definitions it is in), or
+ * else the environment's binding. A list is one
  * scope, whose statements are evaluated once each in order, so that the
  * environment as it stands when a statement is evaluated has exactly the
  * bindings in scope at that statement; evaluation relies on that, and
@@ -32,7 +34,7 @@ export class StatementSequence extends FabricInstance {
   #span;
 
   /**
-   * @type {ReadonlyArray<FlanExpression|VarDef>} The statements, in order.
+   * @type {ReadonlyArray<FlanStatement>} The statements, in order.
    */
   #statements;
 
@@ -40,7 +42,7 @@ export class StatementSequence extends FabricInstance {
    * Constructs an instance. Use {@link StatementSequence.of} (or
    * `FlanParser.parseStatementSequence()`) rather than calling this directly.
    *
-   * @param {Array<FlanExpression|VarDef>} statements The statements, in
+   * @param {Array<FlanStatement>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
@@ -52,12 +54,16 @@ export class StatementSequence extends FabricInstance {
     const declared = new Set();
 
     for (const statement of statements) {
-      if (statement?.kind === 'varDef') {
-        if (declared.has(statement.name)) {
-          throw FabrivalArgumentError.mustBe(
-            'statements', 'without two declarations of one name');
+      const names = AstPayload.declaredNamesOf(statement);
+
+      if (names !== null) {
+        for (const name of names) {
+          if (declared.has(name)) {
+            throw FabrivalArgumentError.mustBe(
+              'statements', 'without two declarations of one name');
+          }
+          declared.add(name);
         }
-        declared.add(statement.name);
       } else if (!AstPayload.isExpression(statement)) {
         throw FabrivalArgumentError.mustBe('statements', StatementSequence.#STATEMENTS);
       }
@@ -88,7 +94,7 @@ export class StatementSequence extends FabricInstance {
   }
 
   /**
-   * @returns {ReadonlyArray<FlanExpression|VarDef>} The statements, in
+   * @returns {ReadonlyArray<FlanStatement>} The statements, in
    * order.
    */
   get statements() {
@@ -103,13 +109,14 @@ export class StatementSequence extends FabricInstance {
   static TAG = AstPayload.tag('StatementSequence');
 
   /** @type {string} What the statements must be, for argument errors. */
-  static #STATEMENTS = 'non-empty Array<Literal|VarRef|Call'
-    + '|Apply|VoidWrangler|VarDef>';
+  static #STATEMENTS = 'non-empty Array<Literal|VarRef|Call|Apply'
+    + '|VoidWrangler|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef'
+    + '|FunctionDefs>';
 
   /**
    * Makes an instance.
    *
-   * @param {Array<FlanExpression|VarDef>} statements The statements, in
+   * @param {Array<FlanStatement>} statements The statements, in
    *   order, at least one, no two of them declarations of one name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {StatementSequence} The instance.

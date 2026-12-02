@@ -392,9 +392,10 @@ Each of these is located at the start of the offending token.
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
 * ``Cannot declare `<name>` twice.`` -- A
-  [`const` declaration](./README.md#const-declarations) of a name which an
-  earlier statement of the same list or block declares. Located at the second
-  declaration's name.
+  [`const` declaration](./README.md#const-declarations) or a
+  [function statement](./README.md#function-statements) of a name which an
+  earlier statement of the same list or block declares (by either), in a run
+  of function statements or not. Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
   name is `const`, `if`, `else`, `block`, `breaker`, `while`, `break`,
   `continue`, `fn`, `return`, `void`, or a keyword value. Located at the word.
@@ -614,7 +615,9 @@ unbound variable:
 
 * `Unbound variable: `<reference>`.` -- A variable with no binding in scope:
   no [declaration](./README.md#const-declarations) of the name in a statement
-  before the one it is in, and none in the environment. (`fvi` finds this
+  before the one it is in (or [function
+  statement](./README.md#function-statements) in the run it is in), and none
+  in the environment. (`fvi` finds this
   before evaluating anything and reports it as a usage error instead, located
   where the variable first appears.)
   `<reference>` is the variable as a program writes it: the name, or

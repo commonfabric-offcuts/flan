@@ -91,31 +91,38 @@ export class CallExec {
 
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
-      const args     = this.#argValues(env);
-      const method   = caller.methodFor(receiver, args.length);
+      let   args     = this.#literalValues;
+
+      if (args === null) {
+        // The arguments' values, evaluated left to right. This is written
+        // out here, rather than with a helper (`Evaluation.valueOf()`, as by
+        // `map()`), so that a call evaluated within an argument (as in `n *
+        // f(n - 1)`, or `return f(n - 1)`) takes no engine stack frames
+        // beyond this one: see the manual's limit on recursion depth.
+        const argExecs = this.#args;
+        const values   = [];
+
+        for (let i = 0; i < argExecs.length; i++) {
+          const arg   = argExecs[i];
+          const value = arg.evaluateElseNull(env);
+
+          if (value === null) {
+            throw FabrivalRuntimeError.withSpan(
+              FabrivalRuntimeError.noValueFor(this.#argumentUse), arg.span);
+          }
+
+          values.push(value);
+        }
+
+        args = values;
+      }
+
+      const method = caller.methodFor(receiver, args.length);
 
       return method.apply(receiver, args);
     } catch (e) {
       throw FabrivalRuntimeError.withSpan(e, this.#spanFor(e));
     }
-  }
-
-  /**
-   * Gets the values of the arguments, evaluated left to right.
-   *
-   * @param {Environment} env The environment.
-   * @returns {ReadonlyArray<BaseFabricValue>} The values.
-   */
-  #argValues(env) {
-    const literalValues = this.#literalValues;
-
-    if (literalValues !== null) {
-      return literalValues;
-    }
-
-    const use = this.#argumentUse;
-
-    return this.#args.map((arg) => Evaluation.valueOf(arg, env, use));
   }
 
   /**

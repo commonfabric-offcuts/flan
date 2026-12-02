@@ -23,7 +23,10 @@ An `Environment` is an immutable set of bindings of names to values (or to
 no value, as an omitted optional parameter is bound), with nothing of
 Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
 any, which an `BreakerExec` makes its breaker's `iota` with, and a
-`FunctionExec` its function's. `Vat` makes the
+`FunctionExec` its function's (a `FunctionDefsExec`, for a run of function
+statements, makes its functions with `FunctionExec`s and then binds them
+all, closing each over the environment which binds them: `letrec`). `Vat`
+makes the
 standard global environment (the bindings of the built-in objects, from
 `@this/std-core`'s `BuiltIns`, the streams `stdout` and `stderr` among them
 where its constructor is given their print sinks), of itself, and has the

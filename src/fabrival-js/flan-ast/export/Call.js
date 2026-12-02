@@ -8,11 +8,13 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/FunctionDefs').FunctionDefs} FunctionDefs */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
+/** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
@@ -22,6 +24,12 @@ import { AstPayload } from '#p/AstPayload';
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * no value).
+ */
+
+/**
+ * @typedef {FlanExpression|VarDef|FunctionDefs} FlanStatement
+ * A statement of a statement sequence or a block: an expression, a `const`
+ * declaration, or a run of function definitions.
  */
 
 /**

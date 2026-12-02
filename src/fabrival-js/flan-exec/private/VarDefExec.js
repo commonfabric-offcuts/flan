@@ -51,6 +51,20 @@ export class VarDefExec {
   }
 
   /**
+   * Evaluates the expression in the given environment, and binds the name to
+   * its value (see {@link #evaluate}).
+   *
+   * @param {Environment} env The environment.
+   * @returns {Environment} That environment with the name bound, for the
+   *   statements after the declaration.
+   * @throws {FabrivalRuntimeError} Thrown if the expression fails or produces
+   *   no value.
+   */
+  bind(env) {
+    return env.with(this.#name, this.evaluate(env));
+  }
+
+  /**
    * Evaluates the expression in the given environment, for the value the name
    * is to be bound to. An expression which produces no value is an error
    * located at the expression. A runtime error carries the declaration's

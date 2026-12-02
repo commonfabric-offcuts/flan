@@ -5,21 +5,23 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
+/** @typedef {import('#x/Call').FlanStatement} FlanStatement */
 
 /**
  * A block, per the manual's Flan page: an expression made of statements,
- * each an expression or a `const` declaration, evaluated in order in a scope
- * of its own, and optionally a result, the expression of a final `=>`
- * statement. The block produces its result's value, or no value if it has no
- * result (or its result produces none); the statements' own values are not
- * used. Make one directly with {@link Block.of}.
+ * each an expression, a `const` declaration, or a run of function
+ * definitions, evaluated in order in a scope of its own, and optionally a
+ * result, the expression of a final `=>` statement. The block produces its
+ * result's value, or no value if it has no result (or its result produces
+ * none); the statements' own values are not used. Make one directly with
+ * {@link Block.of}.
  *
  * A block is one scope, as a statement sequence is: a name it declares is in
  * scope from the statement after the declaration to the end of the block,
- * the result included, and hides a binding of the same name outside the
- * block. A block declares a name at most once.
+ * the result included (and, for a name a run of function definitions binds,
+ * in the run's functions too), and hides a binding of the same name outside
+ * the block. A block declares a name at most once.
  *
  * A block may also have a breaker: then evaluating it makes a new breaker
  * (an object whose method `break` ends the block's evaluation early), bound
@@ -44,7 +46,7 @@ export class Block extends FabricInstance {
   #breaker;
 
   /**
-   * @type {ReadonlyArray<FlanExpression|VarDef>} The statements, in order.
+   * @type {ReadonlyArray<FlanStatement>} The statements, in order.
    */
   #statements;
 
@@ -55,7 +57,7 @@ export class Block extends FabricInstance {
    * Constructs an instance. Use {@link Block.of} (or `FlanParser`) rather
    * than calling this directly.
    *
-   * @param {Array<FlanExpression|VarDef>} statements The statements, in
+   * @param {Array<FlanStatement>} statements The statements, in
    *   order, possibly none, no two of them declarations of one name.
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
@@ -71,12 +73,16 @@ export class Block extends FabricInstance {
     const declared = new Set();
 
     for (const statement of statements) {
-      if (statement?.kind === 'varDef') {
-        if (declared.has(statement.name)) {
-          throw FabrivalArgumentError.mustBe(
-            'statements', 'without two declarations of one name');
+      const names = AstPayload.declaredNamesOf(statement);
+
+      if (names !== null) {
+        for (const name of names) {
+          if (declared.has(name)) {
+            throw FabrivalArgumentError.mustBe(
+              'statements', 'without two declarations of one name');
+          }
+          declared.add(name);
         }
-        declared.add(statement.name);
       } else if (!AstPayload.isExpression(statement)) {
         throw FabrivalArgumentError.mustBe('statements', Block.#STATEMENTS);
       }
@@ -138,7 +144,7 @@ export class Block extends FabricInstance {
   }
 
   /**
-   * @returns {ReadonlyArray<FlanExpression|VarDef>} The statements, in
+   * @returns {ReadonlyArray<FlanStatement>} The statements, in
    * order.
    */
   get statements() {
@@ -177,7 +183,7 @@ export class Block extends FabricInstance {
 
   /** @type {string} What the statements must be, for argument errors. */
   static #STATEMENTS = 'Array<Literal|VarRef|Call|Apply|VoidWrangler'
-    + '|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef>';
+    + '|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef|FunctionDefs>';
 
   /**
    * Gets the name the syntax binds a breaker to, for the name written after
@@ -196,7 +202,7 @@ export class Block extends FabricInstance {
   /**
    * Makes an instance.
    *
-   * @param {Array<FlanExpression|VarDef>} statements The statements, in
+   * @param {Array<FlanStatement>} statements The statements, in
    *   order, possibly none, no two of them declarations of one name.
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.

@@ -149,8 +149,9 @@ no breaker makes none.
 * `breaker`: a `symbol`, the name the block's breaker is bound to, any
   name. Not present if the block has no breaker. The syntax binds it under
   the name `break <name>`; the node itself binds whatever name it holds.
-* `statements`: an `array` of expressions and `VarDef` nodes, in order,
-  possibly none; no two `VarDef`s of one name.
+* `statements`: an `array` of expressions and `VarDef` and `FunctionDefs`
+  nodes, in order, possibly none; no name declared twice among them (by a
+  `VarDef`, or by a `Function` of a `FunctionDefs`).
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
 
@@ -213,6 +214,21 @@ error.
   `required` ones first, then the `optional` ones, then at most one `rest`,
   last; no two with the same `name`.
 * `expr`: an expression.
+
+### FunctionDefs
+
+`core.flan.ast.FunctionDefs@1`: a run of
+[function statements](./README.md#function-statements), adjacent in a
+statement list or a block. It is not an expression: like a `VarDef`, it
+binds names for the statements after it in its scope. Evaluating it makes a
+new function from each `Function`, in order, as evaluating that `Function`
+would, and binds each function's `name` to it, all of them together: each
+function closes over the environment the node is evaluated in with all the
+run's names bound, so that each can call any of them, itself included
+(`letrec`).
+
+* `functions`: an `array` of `Function`s, in order, at least one, each with
+  a `name`; no two with the same `name`.
 
 ### If
 
@@ -283,8 +299,9 @@ statements are evaluated in order in one scope and each of whose expressions'
 values is used by what evaluates it, one by one. It is not an expression, and
 has no result.
 
-* `statements`: an `array` of expressions and `VarDef` nodes, in order, at
-  least one; no two `VarDef`s of one name.
+* `statements`: an `array` of expressions and `VarDef` and `FunctionDefs`
+  nodes, in order, at least one; no name declared twice among them (by a
+  `VarDef`, or by a `Function` of a `FunctionDefs`).
 
 ### VarDef
 
@@ -314,11 +331,15 @@ with `??` between each and the next.
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
 * A statement list is a `StatementSequence`, each statement in it an
-  expression or a `VarDef`. An expression parsed by itself, not as a
-  statement, is that expression's node.
-* A block is a `Block`, each of its statements but a `=>` one an expression
-  or a `VarDef`, and its `=>` statement's expression its `result`. A program
-  that `flan` runs is a `Block` too, whose text has no braces.
+  expression or a `VarDef`, except that each run of adjacent function
+  statements is one `FunctionDefs`, holding the run's `Function`s, with the
+  span from the start of the first through the end of the last. An
+  expression parsed by itself, not as a statement, is that expression's
+  node.
+* A block is a `Block`, each of its statements but a `=>` one an expression,
+  a `VarDef`, or (for a run of function statements) a `FunctionDefs`, as in
+  a statement list, and its `=>` statement's expression its `result`. A
+  program that `flan` runs is a `Block` too, whose text has no braces.
 * `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
   there is one, its `params` the parameters in order (`?` marking the
   `optional` ones, and `...` the `rest` one), and its `expr` the block; with
@@ -329,7 +350,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `return void`) and `return <expression>` are `Call`s of `break` on the
   `VarRef` of `break return`, with no argument or with the expression as
   its one argument. A body which does not use `return` has no such
-  `Block`.
+  `Block`. A function statement is the same `Function`, in a
+  `FunctionDefs`.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.
