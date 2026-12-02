@@ -885,7 +885,11 @@ unbound variable:
   `<actual>`. `` Each is located at the method call.
 * ``Cannot escape: its `block` has finished.`` -- A call of an
   [escaper](../runtime/escaper.md)'s method `escape` once the `block` which
-  made it has finished. Located at the call.
+  made it has finished. Located at the call. The wording follows only the
+  name the escaper is bound to: for `return`'s, ``Cannot return: its
+  function call has finished.``; for `break`'s and `continue`'s,
+  ``Cannot `break`: its loop has finished.`` and ``Cannot `continue`: its
+  loop has finished.`` (whatever loop form made them).
 
 ### FVAL1 encoding errors
 

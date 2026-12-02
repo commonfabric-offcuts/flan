@@ -109,8 +109,8 @@ program:1:19: Cannot use `break` outside a loop.
 exit 2
 
 #
-# A function that escapes an `escape` or `while` which has finished is a
-# runtime error.
+# A function that escapes a `block`, `while`, or function call which has
+# finished is a runtime error, worded by the escaper's name alone.
 #
 
 $ fvi --no-read 'const late = block k { => fn () { escape k 1 } }; late()'
@@ -123,7 +123,21 @@ exit 1
 $ fvi --no-read 'const late = while (true) { break fn () { break } }; late()'
 --
 stderr:
-program:1:43-47: Cannot escape: its `block` has finished.
+program:1:43-47: Cannot `break`: its loop has finished.
+--
+exit 1
+
+$ fvi --no-read 'const late = while (true) { break fn () { continue } }; late()'
+--
+stderr:
+program:1:43-50: Cannot `continue`: its loop has finished.
+--
+exit 1
+
+$ fvi --no-read 'const late = fn () { if (false) { return }; => #ident("escape return") }; late().escape(1)'
+--
+stderr:
+program:1:75-90: Cannot return: its function call has finished.
 --
 exit 1
 

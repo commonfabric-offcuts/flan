@@ -47,12 +47,22 @@ export class FabricEscaper extends FabricObject {
   #active = true;
 
   /**
+   * @type {?string} The name this escaper is bound to (e.g. `escape
+   * return`), or `null` if unknown; it chooses the wording of the error for
+   * an escape after this escaper is finished.
+   */
+  #bindingName;
+
+  /**
    * Constructs an instance, active until {@link #finish} is called.
    *
    * @param {FabricIota} iota The escaper's `iota`.
+   * @param {?string} [bindingName] The name the escaper is bound to, or
+   *   `null` (the default) if unknown.
    */
-  constructor(iota) {
+  constructor(iota, bindingName = null) {
     super(iota);
+    this.#bindingName = bindingName;
   }
 
   //
@@ -97,7 +107,7 @@ export class FabricEscaper extends FabricObject {
    */
   _model_escape(value = null) {
     if (!this.#active) {
-      throw FabrivalRuntimeError.escaperFinished();
+      throw FabrivalRuntimeError.escaperFinished(this.#bindingName);
     }
 
     throw new EscapeSignal(this, value);

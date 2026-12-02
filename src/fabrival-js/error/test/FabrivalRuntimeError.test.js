@@ -85,6 +85,16 @@ describe('FabrivalRuntimeError', () => {
       .toBe('Cannot open file.');
   });
 
+  test.each([
+    ['escape return', 'Cannot return: its function call has finished.'],
+    ['escape break', 'Cannot `break`: its loop has finished.'],
+    ['escape continue', 'Cannot `continue`: its loop has finished.'],
+    ['escape k', 'Cannot escape: its `block` has finished.'],
+    [null, 'Cannot escape: its `block` has finished.']
+  ])('`escaperFinished(%p)` words by the escaper\'s name', (name, message) => {
+    expect(FabrivalRuntimeError.escaperFinished(name).message).toBe(message);
+  });
+
   test('the runtime gives the error the span of where it arose', () => {
     let caught = null;
 

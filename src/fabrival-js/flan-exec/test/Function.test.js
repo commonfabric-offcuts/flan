@@ -286,6 +286,22 @@ describe('Function', () => {
         .toContain('Cannot escape: its `block` has finished.');
     });
 
+    const lateReturn = '{ const late = fn () { if (false) { return }; '
+      + '=> #ident("escape return") }; => late().escape(1) }';
+    const lateBreak =
+      '{ const late = while (true) { break fn () { break } }; => late() }';
+    const lateContinue =
+      '{ const late = while (true) { break fn () { continue } }; => late() }';
+
+    test.each([
+      [lateReturn, 'Cannot return: its function call has finished.'],
+      [lateBreak, 'Cannot `break`: its loop has finished.'],
+      [lateContinue, 'Cannot `continue`: its loop has finished.']
+    ])('words a finished escape by its keyword: `%s`', (text, message) => {
+      expect(messageOf(() => evaluate(text), FabrivalRuntimeError))
+        .toContain(message);
+    });
+
     test.each([
       ['(fn f(x) => x)(1, 2)', 'Function `f` takes 1 argument; got 2.'],
       ['(fn (x, y) => x)(1)', 'Function takes 2 arguments; got 1.'],

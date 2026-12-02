@@ -68,7 +68,7 @@ export class EscapeExec {
       throw FabrivalArgumentError.mustBe('env', 'an environment of a vat');
     }
 
-    const escaper = new FabricEscaper(iotaFactory.makeIota());
+    const escaper = new FabricEscaper(iotaFactory.makeIota(), this.#name);
 
     try {
       return this.#expr.evaluateElseNull(env.with(this.#name, escaper));

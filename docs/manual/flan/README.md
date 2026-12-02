@@ -1400,7 +1400,8 @@ the escaper's method `escape` (`#ident("escape <name>").escape()`), and
 `escape <name> <expression>` passes it the expression's value. To have
 the escaper itself as a value, to pass it along, say, write
 `escaper <name>`. Once the `block` which made an escaper has finished, a
-call of its `escape` is a runtime error. An escaper is an identity-bearing
+call of its `escape` is a runtime error (worded for a `return`, `break`, or
+`continue` by that keyword; see [errors](./errors.md)). An escaper is an identity-bearing
 object, so each `block` evaluated takes the next `iota` sequence number.
 
 A `block` and an escape are [keyword forms](#keyword-forms). `<name>` is an
