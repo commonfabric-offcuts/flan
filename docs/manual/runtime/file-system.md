@@ -49,7 +49,7 @@ $ flan --eval 'const out = fileSystem.openWrite("notes.txt")
 out.printStr("one\n")
 out.printValue([1, 2], { format: @fval1, layout: @compact })
 out.close()
-=> fileSystem.openRead("notes.txt").readValue({ format: @string, toEnd: true })'
+=> core.dataFormats.string.read(fileSystem.openRead("notes.txt"), { toEnd: true })'
 """
 one
 [1,2]

@@ -22,6 +22,8 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
+* [Data formats](./data-formats.md): `core.dataFormats`, the formats a
+  program reads values from a stream in.
 * [Breakers](./breaker.md): the objects a `block` makes, whose `break`
   ends it early.
 * [The file system](./file-system.md): the object through which a program
@@ -112,13 +114,14 @@ binding of the name does not change what they do.
 
 `core` is the system's namespace for general use: what a program reaches
 for by name, as opposed to the intrinsics object, which is for the calls
-that parsing generates. For now it holds the built-in
-[classes](./class.md), each by name: `core.Function`, `core.Class`, and so
-on. It may later hold more, including namespaces of its own.
+that parsing generates. It holds the built-in [classes](./class.md), each
+by name: `core.Function`, `core.Class`, and so on; and the
+[data formats](./data-formats.md), as `core.dataFormats`. It may later hold
+more.
 
 It is a [runtime value](#runtime-values), an instance tagged `core.Core`
-whose payload is a record of the classes by name, with a getter for each;
-being data, it has no `iota`. It is the same in every vat.
+whose payload is a record of those by name, with a getter for each; being
+data, it has no `iota`. It is the same in every vat.
 
 ```
 $ fvi --no-read --write-format=compact 'iota.class == core.Function; core.type'

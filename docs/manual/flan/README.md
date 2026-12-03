@@ -559,7 +559,7 @@ block done { while (true) { while (true) { break done => @outer } } }
 [@value]
 
 $ printf '3 1 4' | flan --eval 'while (true) {
-  const v = stdin.readValue() ?? (break)
+  const v = core.dataFormats.fval1.read(stdin) ?? (break)
   if (v == 1) { continue }
   stdout.printValue(v)
 }'

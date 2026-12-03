@@ -1,9 +1,9 @@
 #
 # `stdin`: the input stream `flan` binds to its standard input, which a
 # program reads bytes from with `readByte()`, `readBytes(<count>)`, and
-# `readAll()`, and values from with `readValue(<options>?)`, each read
-# starting where the last stopped, whatever its kind. The end of the input is
-# `void`.
+# `readAll()`, and values from with a data format's `read(stdin,
+# <options>?)`, each read starting where the last stopped, whatever its kind.
+# The end of the input is `void`.
 #
 
 hey.txt:
@@ -125,9 +125,9 @@ program:1:1-17: Method `.readByte()` takes 0 arguments; got 1.
 exit 1
 
 #
-# `readValue()` reads the next value, FVAL1 by default, one per call, and
-# `void` at the end. Whitespace and comments before a value are skipped, and
-# values need no delimiting beyond what the syntax requires.
+# `core.dataFormats.fval1.read(stdin)` reads the next value, one per call,
+# and `void` at the end. Whitespace and comments before a value are skipped,
+# and values need no delimiting beyond what the syntax requires.
 #
 
 series.fval:
@@ -154,7 +154,7 @@ mixed.txt:
 42
 --
 
-$ flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readValue(), stdin.readValue(), stdin.readValue(), stdin.readValue() ?? @end]' < series.fval
+$ flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin) ?? @end]' < series.fval
 [
   123,
   [
@@ -170,7 +170,7 @@ $ flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readValue(), stdin.r
 ]
 --
 
-$ flan --eval 'stdin.readValue() ?? @end' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin) ?? @end' < empty.txt
 @end
 --
 
@@ -179,14 +179,14 @@ $ flan --eval 'stdin.readValue() ?? @end' < empty.txt
 # a symbol: `@fval1` (the default), `@fvj1`, `@json`, `@jsonc`, or `@string`.
 #
 
-$ flan --eval '[stdin.readValue({ format: @fval1 }), stdin.readValue({ format: @fval1 }) ?? @end]' < mixed.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin) ?? @end]' < mixed.txt
 [
   42,
   @end
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @fvj1 }), stdin.readValue({ format: @fvj1 }), stdin.readValue({ format: @fvj1 }) ?? @end]' < series.fvj1
+$ flan --eval '[core.dataFormats.fvj1.read(stdin), core.dataFormats.fvj1.read(stdin), core.dataFormats.fvj1.read(stdin) ?? @end]' < series.fvj1
 [
   [
     1.,
@@ -197,7 +197,7 @@ $ flan --eval '[stdin.readValue({ format: @fvj1 }), stdin.readValue({ format: @f
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @json }), stdin.readValue({ format: @json }), stdin.readValue({ format: @json }) ?? @end]' < series.json
+$ flan --eval '[core.dataFormats.json.read(stdin), core.dataFormats.json.read(stdin), core.dataFormats.json.read(stdin) ?? @end]' < series.json
 [
   [
     1.,
@@ -210,7 +210,7 @@ $ flan --eval '[stdin.readValue({ format: @json }), stdin.readValue({ format: @j
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @jsonc }), stdin.readValue({ format: @jsonc }), stdin.readValue({ format: @jsonc }) ?? @end]' < series.jsonc
+$ flan --eval '[core.dataFormats.jsonc.read(stdin), core.dataFormats.jsonc.read(stdin), core.dataFormats.jsonc.read(stdin) ?? @end]' < series.jsonc
 [
   1.,
   2.,
@@ -236,7 +236,7 @@ nulls.txt: values
 "x\u{0}y\u{0}"
 --
 
-$ flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string }), stdin.readValue({ format: @string }), stdin.readValue({ format: @string }), stdin.readValue({ format: @string }) ?? @end]' < lines.txt
+$ flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin) ?? @end]' < lines.txt
 [
   "a",
   "b",
@@ -246,7 +246,7 @@ $ flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: 
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @string, split: @newlineTerminated }), stdin.readValue({ format: @string, split: @newlineTerminated }), stdin.readValue({ format: @string, split: @newlineTerminated }), stdin.readValue({ format: @string, split: @newlineTerminated }) ?? @end]' < lines.txt
+$ flan --eval '[core.dataFormats.string.read(stdin, { split: @newlineTerminated }), core.dataFormats.string.read(stdin, { split: @newlineTerminated }), core.dataFormats.string.read(stdin, { split: @newlineTerminated }), core.dataFormats.string.read(stdin, { split: @newlineTerminated }) ?? @end]' < lines.txt
 [
   """
     a
@@ -261,7 +261,7 @@ $ flan --eval '[stdin.readValue({ format: @string, split: @newlineTerminated }),
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @string, split: @nullSeparated }), stdin.readValue({ format: @string, split: @nullSeparated }), stdin.readValue({ format: @string, split: @nullSeparated }), stdin.readValue({ format: @string, split: @nullSeparated }) ?? @end]' < nulls.txt
+$ flan --eval '[core.dataFormats.string.read(stdin, { split: @nullSeparated }), core.dataFormats.string.read(stdin, { split: @nullSeparated }), core.dataFormats.string.read(stdin, { split: @nullSeparated }), core.dataFormats.string.read(stdin, { split: @nullSeparated }) ?? @end]' < nulls.txt
 [
   "x",
   "y",
@@ -270,7 +270,7 @@ $ flan --eval '[stdin.readValue({ format: @string, split: @nullSeparated }), std
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @string, split: @nullTerminated }), stdin.readValue({ format: @string, split: @nullTerminated }), stdin.readValue({ format: @string, split: @nullTerminated }) ?? @end]' < nulls.txt
+$ flan --eval '[core.dataFormats.string.read(stdin, { split: @nullTerminated }), core.dataFormats.string.read(stdin, { split: @nullTerminated }), core.dataFormats.string.read(stdin, { split: @nullTerminated }) ?? @end]' < nulls.txt
 [
   "x\u{0}",
   "y\u{0}",
@@ -278,14 +278,14 @@ $ flan --eval '[stdin.readValue({ format: @string, split: @nullTerminated }), st
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string }) ?? @end]' < empty.txt
+$ flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin) ?? @end]' < empty.txt
 [
   "",
   @end
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @string, split: @newlineTerminated }) ?? @end]' < empty.txt
+$ flan --eval '[core.dataFormats.string.read(stdin, { split: @newlineTerminated }) ?? @end]' < empty.txt
 [
   @end
 ]
@@ -313,7 +313,7 @@ one
 two
 --
 
-$ flan --eval '[stdin.readValue({ toEnd: true }), stdin.readValue() ?? @end, stdin.readByte() ?? @end]' < one.fval
+$ flan --eval '[core.dataFormats.fval1.read(stdin, { toEnd: true }), core.dataFormats.fval1.read(stdin) ?? @end, stdin.readByte() ?? @end]' < one.fval
 [
   {
     port: 8080
@@ -323,11 +323,11 @@ $ flan --eval '[stdin.readValue({ toEnd: true }), stdin.readValue() ?? @end, std
 ]
 --
 
-$ flan --eval 'stdin.readValue({ format: @fvj1, toEnd: true })' < one.fvj1
+$ flan --eval 'core.dataFormats.fvj1.read(stdin, { toEnd: true })' < one.fvj1
 @s
 --
 
-$ flan --eval '[stdin.readValue({ format: @json }), stdin.readValue({ format: @json, toEnd: true })]' < series.json
+$ flan --eval '[core.dataFormats.json.read(stdin), core.dataFormats.json.read(stdin, { toEnd: true })]' < series.json
 [
   [
     1.,
@@ -339,7 +339,7 @@ $ flan --eval '[stdin.readValue({ format: @json }), stdin.readValue({ format: @j
 ]
 --
 
-$ flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string, toEnd: true }), stdin.readValue({ format: @string, toEnd: true }), stdin.readValue({ format: @string }) ?? @end]' < two.txt
+$ flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, { toEnd: true }), core.dataFormats.string.read(stdin, { toEnd: true }), core.dataFormats.string.read(stdin) ?? @end]' < two.txt
 [
   "one",
   """
@@ -350,29 +350,29 @@ $ flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: 
 ]
 --
 
-$ flan --eval 'stdin.readValue({ format: @string, toEnd: true })' < empty.txt
+$ flan --eval 'core.dataFormats.string.read(stdin, { toEnd: true })' < empty.txt
 ""
 --
 
-$ flan --eval 'stdin.readValue({ toEnd: false })' < series.fval
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: false })' < series.fval
 123
 --
 
-$ flan --eval 'stdin.readValue({ toEnd: true })' < series.fval
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: true })' < series.fval
 --
 stderr:
 stdin:2:1: Unexpected token `[` after the value.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ toEnd: true })' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: true })' < empty.txt
 --
 stderr:
 stdin:1:1: Expected a value; found none.
 --
 exit 1
 
-$ flan --eval '[stdin.readValue({ format: @json }), stdin.readValue({ format: @json }), stdin.readValue({ format: @json, toEnd: true })]' < series.json
+$ flan --eval '[core.dataFormats.json.read(stdin), core.dataFormats.json.read(stdin), core.dataFormats.json.read(stdin, { toEnd: true })]' < series.json
 --
 stderr:
 stdin:2:1: Expected a value; found none.
@@ -389,7 +389,7 @@ binary.txt: values
 "\"ok\" " #0x[ff00]
 --
 
-$ flan --eval '[stdin.readValue(), stdin.readByte(), stdin.readByte() ?? @end]' < mixed.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), stdin.readByte(), stdin.readByte() ?? @end]' < mixed.txt
 [
   42,
   10,
@@ -397,7 +397,7 @@ $ flan --eval '[stdin.readValue(), stdin.readByte(), stdin.readByte() ?? @end]' 
 ]
 --
 
-$ flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readByte(), stdin.readValue({ format: @string }), stdin.readBytes(3)]' < series.fval
+$ flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), stdin.readByte(), core.dataFormats.string.read(stdin), stdin.readBytes(3)]' < series.fval
 [
   123,
   [
@@ -410,7 +410,7 @@ $ flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readByte(), stdin.re
 ]
 --
 
-$ flan --eval '[stdin.readByte(), stdin.readValue({ format: @json }), stdin.readValue({ format: @string })]' < series.json
+$ flan --eval '[stdin.readByte(), core.dataFormats.json.read(stdin), core.dataFormats.string.read(stdin)]' < series.json
 [
   91,
   1.,
@@ -418,7 +418,7 @@ $ flan --eval '[stdin.readByte(), stdin.readValue({ format: @json }), stdin.read
 ]
 --
 
-$ flan --eval '[stdin.readValue(), stdin.readAll()]' < binary.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), stdin.readAll()]' < binary.txt
 [
   "ok",
   #0x[20ff00]
@@ -440,35 +440,35 @@ badutf8.txt: values
 "1 " #0x[c3] "("
 --
 
-$ flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readValue()]' < bad.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]' < bad.txt
 --
 stderr:
 stdin:3:2: Unexpected word: `x`.
 --
 exit 1
 
-$ flan --eval '[stdin.readValue(), stdin.readByte(), stdin.readValue(), stdin.readByte(), stdin.readValue()]' < bad.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), stdin.readByte(), core.dataFormats.fval1.read(stdin), stdin.readByte(), core.dataFormats.fval1.read(stdin)]' < bad.txt
 --
 stderr:
 stdin:3:2: Unexpected word: `x`.
 --
 exit 1
 
-$ flan --eval '[stdin.readValue(), stdin.readValue()]' < badutf8.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]' < badutf8.txt
 --
 stderr:
 stdin:1:3: Invalid UTF-8 byte sequence at byte 2.
 --
 exit 1
 
-$ flan --eval '[stdin.readBytes(4), stdin.readValue({ format: @string })]' < binary.txt
+$ flan --eval '[stdin.readBytes(4), core.dataFormats.string.read(stdin)]' < binary.txt
 --
 stderr:
 stdin:1:6: Invalid UTF-8 byte sequence at byte 5.
 --
 exit 1
 
-$ flan --eval '[stdin.readValue(), stdin.readValue({ toEnd: true })]' < bad.txt
+$ flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin, { toEnd: true })]' < bad.txt
 --
 stderr:
 stdin:3:2: Unexpected token `x` after the value.
@@ -476,74 +476,75 @@ stdin:3:2: Unexpected token `x` after the value.
 exit 1
 
 #
-# The options must be a record, with only the keys above, `format` and
-# `split` each a symbol and `toEnd` a boolean, and `split` only with
-# `@string` and not with `toEnd: true`.
+# The options must be a record, with only the keys above, `split` a symbol
+# and `toEnd` a boolean, and `split` only with `string` and not with `toEnd:
+# true`. The format is the data format whose `read` is called, so `format`
+# is no option, and a format `core.dataFormats` lacks is no getter.
 #
 
-$ flan --eval 'stdin.readValue(1)' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, 1)' < empty.txt
 --
 stderr:
-program:1:17: Argument 1 of `.readValue()` must be a value of type `record`; got `int`.
+program:1:36: Argument 2 of `.read()` must be a value of type `record`; got `int`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ format: @xml })' < empty.txt
+$ flan --eval 'core.dataFormats.xml.read(stdin)' < empty.txt
 --
 stderr:
-program:1:1-33: Unknown read format: `xml`.
+program:1:1-20: Cannot get `.xml` of a value of type `instance`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ format: "json" })' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { format: "json" })' < empty.txt
 --
 stderr:
-program:1:1-35: Read option `format` must be a value of type `symbol`; got `string`.
+program:1:1-54: Unknown read option: `format`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ split: @nullSeparated })' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { split: @nullSeparated })' < empty.txt
 --
 stderr:
-program:1:1-42: Cannot use the read option `split` with the format `fval1`.
+program:1:1-61: Cannot use the read option `split` with the format `fval1`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ format: @string, split: @comma })' < empty.txt
+$ flan --eval 'core.dataFormats.string.read(stdin, { split: @comma })' < empty.txt
 --
 stderr:
-program:1:1-51: Unknown read split: `comma`.
+program:1:1-54: Unknown read split: `comma`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ toEnd: @yes })' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: @yes })' < empty.txt
 --
 stderr:
-program:1:1-32: Read option `toEnd` must be a value of type `boolean`; got `symbol`.
+program:1:1-51: Read option `toEnd` must be a value of type `boolean`; got `symbol`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ format: @string, split: @nullSeparated, toEnd: true })' < empty.txt
+$ flan --eval 'core.dataFormats.string.read(stdin, { split: @nullSeparated, toEnd: true })' < empty.txt
 --
 stderr:
-program:1:1-72: Cannot use the read option `split` with `toEnd: true`.
+program:1:1-75: Cannot use the read option `split` with `toEnd: true`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({ format: @string, split: @nullSeparated, toEnd: false })' < empty.txt
+$ flan --eval 'core.dataFormats.string.read(stdin, { split: @nullSeparated, toEnd: false })' < empty.txt
 ""
 --
 
-$ flan --eval 'stdin.readValue({ formats: @json })' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, { formats: @json })' < empty.txt
 --
 stderr:
-program:1:1-35: Unknown read option: `formats`.
+program:1:1-54: Unknown read option: `formats`.
 --
 exit 1
 
-$ flan --eval 'stdin.readValue({}, {})' < empty.txt
+$ flan --eval 'core.dataFormats.fval1.read(stdin, {}, {})' < empty.txt
 --
 stderr:
-program:1:1-23: Method `.readValue()` takes 0 or 1 arguments; got 2.
+program:1:1-42: Method `.read()` takes 1 or 2 arguments; got 3.
 --
 exit 1

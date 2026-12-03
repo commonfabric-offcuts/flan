@@ -53,8 +53,8 @@ instances.fval:
 --
 
 instances.flan:
-const one = stdin.readValue()
-const two = stdin.readValue()
+const one = core.dataFormats.fval1.read(stdin)
+const two = core.dataFormats.fval1.read(stdin)
 stdout.printValue([intrinsics."infix =="(one, one), intrinsics."infix =="(one, two), intrinsics."infix <"(one, two), intrinsics."infix <=>"(one, two), one."op <=>"(two), one."op =="(one)], { layout: @compact })
 const deep = #T@1(one); const deeper = #T@1(two)
 stdout.printValue("before", { layout: @compact })

@@ -170,9 +170,9 @@ instances.fval:
 --
 
 instances.flan:
-const one = stdin.readValue()
-const same = stdin.readValue()
-const two = stdin.readValue()
+const one = core.dataFormats.fval1.read(stdin)
+const same = core.dataFormats.fval1.read(stdin)
+const two = core.dataFormats.fval1.read(stdin)
 stdout.printValue([intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)], { layout: @compact })
 const deep = #T@1(one); const deepSame = #T@1(same)
 stdout.printValue([intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })], { layout: @compact })
@@ -204,8 +204,8 @@ instancesNe.fval:
 --
 
 instancesNe.flan:
-const one = stdin.readValue()
-const same = stdin.readValue()
+const one = core.dataFormats.fval1.read(stdin)
+const same = core.dataFormats.fval1.read(stdin)
 stdout.printValue(intrinsics."infix :!=:"(#T@1(one), #T@1(same)), { layout: @compact })
 --
 
@@ -215,8 +215,8 @@ instancesMethod.fval:
 --
 
 instancesMethod.flan:
-const one = stdin.readValue()
-const two = stdin.readValue()
+const one = core.dataFormats.fval1.read(stdin)
+const two = core.dataFormats.fval1.read(stdin)
 stdout.printValue(#T@1(one)."op :==:"(#T@1(two)), { layout: @compact })
 --
 
@@ -226,8 +226,8 @@ instancesInside.fval:
 --
 
 instancesInside.flan:
-const one = stdin.readValue()
-const same = stdin.readValue()
+const one = core.dataFormats.fval1.read(stdin)
+const same = core.dataFormats.fval1.read(stdin)
 stdout.printValue(intrinsics."infix :==:"([1, one], [1, same]), { layout: @compact })
 stdout.printValue(intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same], a: 1 }), { layout: @compact })
 --

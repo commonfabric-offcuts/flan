@@ -1,7 +1,5 @@
 import { Exit, TextInput } from '@this/cli-common';
-import {
-  FabricString, Fval1Parser, Fvj1Parser, JsonParser, JsoncParser
-} from '@this/fabrival';
+import { FabricDataFormats, FabricString } from '@this/fabrival';
 
 import { ReadFormat } from '#p/ReadFormat';
 import { StringSplitter } from '#p/StringSplitter';
@@ -25,31 +23,17 @@ export class InputReader {
   //
 
   /**
-   * Gets the parser class for a read format.
+   * Gets the parser for a read format: the parser of the data format of that
+   * name (`core.dataFormats`), so that `fvi` reads its input in the formats
+   * a program reads in.
    *
    * @param {string} format The read format, one of
    *   {@link ReadFormat.FORMATS} other than `string`.
-   * @returns {*} The parser class, which has `parseOne()` and
-   *   `parseStream()`.
+   * @returns {*} The parser, which has `parseOne()` and `parseStream()`, or
+   *   `null` if there is no such value format.
    */
   static parserFor(format) {
-    switch (format) {
-      case ReadFormat.FVJ1: {
-        return Fvj1Parser;
-      }
-
-      case ReadFormat.JSON: {
-        return JsonParser;
-      }
-
-      case ReadFormat.JSONC: {
-        return JsoncParser;
-      }
-
-      default: {
-        return Fval1Parser;
-      }
-    }
+    return FabricDataFormats.forNameElseNull(format)?.parser ?? null;
   }
 
   /**

@@ -934,12 +934,17 @@ evaluated:
   `` Cannot use a `border` palette entry without a print option `width` of a
   number of columns. `` A value which `printValue`'s format cannot write
   is that format's encoding error, below, located at the method call.
-* The messages of an [input stream](../runtime/streams.md#input-streams)'s
-  methods: for the options of `readValue`
-  ([the read options](../runtime/streams.md#the-read-options)),
-  `` Unknown read option: `<key>`. ``,
+* The messages of a [data format](../runtime/data-formats.md)'s `read` and
+  an [input stream](../runtime/streams.md#input-streams)'s methods: for a
+  first argument of `read` which is not an input stream, `` Argument 1 of
+  `.read()` must be an object of class `InputStream`; got <what>. `` (where
+  `<what>` is `` a value of type `<type>` `` or `` an object of class
+  `<class>` ``); for the options of `read`
+  ([the read options](../runtime/data-formats.md#the-read-options)),
+  `` Unknown read option: `<key>`. `` (`format` included, since the format
+  is the one whose `read` is called),
   `` Read option `<key>` must be a value of type `<expected>`; got
-  `<actual>`. ``, `` Unknown read format: `<name>`. ``,
+  `<actual>`. ``,
   `` Unknown read split: `<name>`. ``,
   `` Cannot use the read option `<key>` with the format `<format>`. ``, and
   `` Cannot use the read option `split` with `toEnd: true`. ``;
@@ -950,7 +955,7 @@ evaluated:
   error's code alone, such as `EIO` (the POSIX name of the error), so that
   the message is the same wherever the tool runs. Each is located at the
   method call. Input
-  which `readValue` cannot read in its format is the format's syntax error,
+  which `read` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
 * `` Cannot read from `<stream>`: it is closed. `` and

@@ -101,9 +101,9 @@ describe('run()', () => {
   });
 
   test('reads values from `stdin`, locating its syntax errors in stdin', () => {
-    expect(run(['--eval', '[stdin.readValue(), stdin.readByte()]'],
+    expect(run(['--eval', '[core.dataFormats.fval1.read(stdin), stdin.readByte()]'],
       { stdin: '[1]\n' }).stdout).toBe('[\n  [\n    1\n  ],\n  10\n]\n');
-    expect(run(['--eval', '[stdin.readValue(), stdin.readValue()]'],
+    expect(run(['--eval', '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]'],
       { stdin: '1\n ]' }))
       .toEqual({ status: 1, stdout: '', stderr: 'stdin:2:2: Unmatched `]`.\n' });
   });

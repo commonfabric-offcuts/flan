@@ -887,19 +887,8 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A read format, for an input stream's `readValue`, which is not one there
-   * is.
-   *
-   * @param {string} name The name given.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static unknownReadFormat(name) {
-    return new FabrivalRuntimeError(`Unknown read format: \`${name}\`.`);
-  }
-
-  /**
-   * A way for `string` input to split into strings, for an input stream's
-   * `readValue`, which is not one there is.
+   * A way for `string` input to split into strings, for the data format
+   * `string`'s `read`, which is not one there is.
    *
    * @param {string} name The name given.
    * @returns {FabrivalRuntimeError} The error.
@@ -942,6 +931,30 @@ export class FabrivalRuntimeError extends FabrivalError {
           'Cannot `break`: its block has finished.');
       }
     }
+  }
+
+  /**
+   * A method argument which is not an object of the class the method needs
+   * (as a data format's `read` and `write` need a stream).
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {string} className The name of the class it must be of.
+   * @param {string} actualTypeName The type the argument has.
+   * @param {?string} actualClassName The name of its class, if it is an
+   *   object, else `null`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentClass(
+      name, index, className, actualTypeName, actualClassName) {
+    const got = (actualClassName === null)
+      ? `a value of type \`${actualTypeName}\``
+      : `an object of class \`${actualClassName}\``;
+
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must be an object of class`
+      + ` \`${className}\`; got ${got}.`,
+      { argument: { method: name, index } });
   }
 
   /**
@@ -1192,8 +1205,8 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * Gets the start of a message about one option of an options record:
-   * `Print option` for a stream's print methods, `Read option` for an input
-   * stream's `readValue`; for another subject,
+   * `Print option` for a stream's print methods, `Read option` for a data
+   * format's `read`; for another subject,
    * `The <subject> option`, the subject being a name which is written as it
    * is.
    *

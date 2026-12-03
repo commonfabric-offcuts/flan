@@ -3,6 +3,7 @@ import {
 } from '@this/data-model';
 
 import { FabricBreaker } from '#x/FabricBreaker';
+import { FabricDataFormats } from '#x/FabricDataFormats';
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
@@ -11,11 +12,12 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
 /**
  * The runtime library's `core`: the system's namespace for general use, as
  * the standard global of that name. (The intrinsics object, by contrast, is
- * for the calls that parsing generates, not for general use.) For now it
- * holds the built-in classes, by name. It is an `instance` tagged
- * {@link FabricCore.TAG}, in the `core.` namespace, whose payload is a
- * record of those classes by name; the getter call of each name
- * (`core.Function` and so on) is a shortcut to that payload field. Like
+ * for the calls that parsing generates, not for general use.) It holds the
+ * built-in classes, by name, and the data formats, as `dataFormats` (see
+ * `FabricDataFormats`). It is an `instance` tagged {@link FabricCore.TAG},
+ * in the `core.` namespace, whose payload is a record of those by name; the
+ * getter call of each name (`core.Function`, `core.dataFormats`, and so on)
+ * is a shortcut to that payload field. Like
  * `FabricGlobals`, it is a runtime value, not a type of its own: data, with
  * no `iota`. The one instance, {@link FabricCore.INSTANCE}, is shared by
  * every vat.
@@ -33,7 +35,8 @@ export class FabricCore extends FabricInstance {
       ['Function',     FabricFunction.CLASS],
       ['InputStream',  FabricInputStream.CLASS],
       ['Intrinsics',   FabricIntrinsics.CLASS],
-      ['OutputStream', FabricOutputStream.CLASS]
+      ['OutputStream', FabricOutputStream.CLASS],
+      ['dataFormats',  FabricDataFormats.INSTANCE]
     ]));
   }
 
@@ -79,6 +82,14 @@ export class FabricCore extends FabricInstance {
   /** @returns {FabricClass} The model method `get OutputStream`. */
   ['_model_get OutputStream']() {
     return FabricOutputStream.CLASS;
+  }
+
+  /**
+   * @returns {FabricDataFormats} The model method `get dataFormats`: the
+   * data formats, by name.
+   */
+  ['_model_get dataFormats']() {
+    return FabricDataFormats.INSTANCE;
   }
 
   //

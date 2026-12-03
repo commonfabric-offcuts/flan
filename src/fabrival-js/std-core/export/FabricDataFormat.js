@@ -1,0 +1,162 @@
+import {
+  BaseFabricValue, FabricInstance, FabricObject, FabricRecord, FabricSymbol
+} from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+
+import { FabricInputStream } from '#x/FabricInputStream';
+import { FabricOutputStream } from '#x/FabricOutputStream';
+
+/** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
+
+/**
+ * A data format, per the manual's runtime chapter: one of the formats a
+ * program reads values from an input stream in, or writes them to an
+ * output stream in, as `core.dataFormats` has them by name. A format reads
+ * with its method `read`, which takes the stream as its argument, if it can
+ * be read, and writes with its method `write`, likewise, if it can be
+ * written; a format lacks the method for a direction it does not go. The
+ * streams know no format: a format reads and writes through their internal
+ * interfaces.
+ *
+ * Like `core`, a format is a runtime value, not a type of its own: an
+ * `instance` tagged {@link FabricDataFormat.TAG}, whose payload is the
+ * record `{ name: <its name> }`, with no `iota`. This class is the base of
+ * the formats' classes, which `FabricDataFormats` makes one instance of
+ * each of, shared by every vat.
+ */
+export class FabricDataFormat extends FabricInstance {
+  /** @type {string} The format's name. */
+  #name;
+
+  /**
+   * Constructs an instance. Only subclasses may be instantiated.
+   *
+   * @param {string} name The format's name, as a symbol's string.
+   */
+  constructor(name) {
+    if (new.target === FabricDataFormat) {
+      throw FabrivalArgumentError.mustBe('class', 'a subclass');
+    }
+
+    super(FabricDataFormat.TAG,
+      new FabricRecord([['name', new FabricSymbol(name)]]));
+
+    this.#name = name;
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {string} The format's name. */
+  get formatName() {
+    return this.#name;
+  }
+
+  /**
+   * @returns {?StreamParser} The parser of a value format, which reads its
+   * values, as tools that read outside a program (`fvi`'s input) use it;
+   * `null` for a format which is not one. This base class gives `null`.
+   */
+  get parser() {
+    return null;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {FabricSymbol} The tag, `@core.DataFormat`: in the `core.`
+   * namespace, with no version, since it is not for interchange.
+   */
+  static TAG = new FabricSymbol('core.DataFormat');
+
+  /**
+   * Checks that a method argument is an input stream, as a format's `read`
+   * needs.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricInputStream} The stream.
+   * @throws {FabrivalRuntimeError} Thrown if it is not one.
+   */
+  static inputStreamArgument(method, index, value) {
+    BaseFabricValue.mustBeValue(value);
+
+    if (!(value instanceof FabricInputStream)) {
+      throw FabricDataFormat.#wrongClass(
+        method, index, FabricInputStream.CLASS_NAME, value);
+    }
+
+    return value;
+  }
+
+  /**
+   * Checks that a method argument is an output stream, as a format's `write`
+   * needs.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricOutputStream} The stream.
+   * @throws {FabrivalRuntimeError} Thrown if it is not one.
+   */
+  static outputStreamArgument(method, index, value) {
+    BaseFabricValue.mustBeValue(value);
+
+    if (!(value instanceof FabricOutputStream)) {
+      throw FabricDataFormat.#wrongClass(
+        method, index, FabricOutputStream.CLASS_NAME, value);
+    }
+
+    return value;
+  }
+
+  /**
+   * Checks an optional options argument, as a format's `read` and `write`
+   * take one: absent (`null`), or a `record`.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {?BaseFabricValue} value The argument, or `null` if there is
+   *   none.
+   * @returns {?BaseFabricValue} The argument.
+   * @throws {FabrivalRuntimeError} Thrown if it is not a `record`.
+   */
+  static optionsArgument(method, index, value) {
+    if (value !== null) {
+      BaseFabricValue.mustBeValue(value);
+
+      if (value.typeName !== 'record') {
+        throw FabrivalRuntimeError.methodArgumentType(
+          method, index, 'record', value.typeName);
+      }
+    }
+
+    return value;
+  }
+
+  /**
+   * Makes the error for a method argument of the wrong class.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {string} className The name of the class it must be of.
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static #wrongClass(method, index, className, value) {
+    const actualClass =
+      (value instanceof FabricObject) ? value.className : null;
+
+    return FabrivalRuntimeError.methodArgumentClass(
+      method, index, className, value.typeName, actualClass);
+  }
+
+  static {
+    // Deliberately not registered: this is an `instance`, not a type.
+    Object.freeze(this);
+  }
+}

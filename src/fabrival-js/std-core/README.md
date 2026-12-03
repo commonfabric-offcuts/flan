@@ -21,11 +21,20 @@ writes to the print sink that whatever makes the stream supplies, and whose
 input stream object, of class `InputStream`, a place to read from (such as
 the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
 from the byte source that whatever makes the stream supplies, waiting for
-the bytes, with one position across them, and its `readValue()` reads the
-next value from the same bytes, in a format (the codecs', or text split into
-strings), taking only the bytes of the text it consumed, with each parser's
-`parseNext()` saying how much that was, and the line and column it has
-counted over the bytes before as the parser's `origin` read option.
+the bytes, with one position across them. It knows no format: its plain
+methods `readNext()`, `readWhole()`, `readSplit()`, and `readRestText()`,
+which no program reaches, are the internal reading interface through which
+a data format reads the next value from the same bytes, taking only the
+bytes of the text it consumed, with each parser's `parseNext()` saying how
+much that was, and the line and column the stream has counted over the
+bytes before as the parser's `origin` read option.
+`FabricDataFormats` is `core.dataFormats`, an `instance` tagged
+`core.DataFormats` (not a type of its own) holding the data formats by name,
+each a `FabricDataFormat`, an `instance` tagged `core.DataFormat` whose
+`read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments
+through the codecs' parsers, and `string`, text split into strings);
+`FabricDataFormats.forNameElseNull()` is how `fvi` finds the parser it reads
+its input with, so that the two read in the same formats.
 Both streams' `close()` makes later reads or writes errors.
 `FabricFileSystem` is the file system, of class `FileSystem`, a capability
 the host hands a program as `fileSystem`: its `openRead()` and `openWrite()`

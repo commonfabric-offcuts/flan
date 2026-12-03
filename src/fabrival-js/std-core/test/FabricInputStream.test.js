@@ -1,10 +1,10 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
-  FabricString
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { FabricInputStream } from '@this/std-core';
+import { FabricDataFormats, FabricInputStream } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
 /**
@@ -216,17 +216,40 @@ const streamOfText = (text, chunk = Infinity) =>
   streamOver(Utf8.encode(text), chunk);
 
 /**
- * Reads a value from a stream, as `readValue()`, with options written as
- * FVAL1, and gives it as compact FVAL1.
+ * Reads a value from a stream, as a data format's `read()` does, with options
+ * written as FVAL1, and gives it as compact FVAL1. The options' key `format`
+ * (a symbol), which is no read option, names the data format (FVAL1 with
+ * none), and is taken out of the options the format's `read()` gets.
  *
  * @param {FabricInputStream} stream The stream.
  * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
  * @returns {?string} The value, as compact FVAL1, or `null` for none.
  */
 const readValue = (stream, options = null) => {
-  const value = (options === null)
-    ? stream._model_readValue()
-    : stream._model_readValue(Fval1Parser.parseOne(options));
+  let   format  = 'fval1';
+  let   rest    = null;
+
+  if (options !== null) {
+    const parsed = Fval1Parser.parseOne(options);
+
+    if (parsed instanceof FabricRecord) {
+      const name = parsed.getElseNull('format');
+
+      if (name !== null) {
+        format = /** @type {*} */ (name).string;
+      }
+
+      rest = parsed._model_without(new FabricSymbol('format'));
+    } else {
+      rest = parsed;
+    }
+  }
+
+  const dataFormat =
+    /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
+  const value = (rest === null)
+    ? dataFormat._model_read(stream)
+    : dataFormat._model_read(stream, rest);
 
   return (value === null)
     ? null
@@ -234,7 +257,7 @@ const readValue = (stream, options = null) => {
 };
 
 /**
- * Reads values from a stream until it has none, as `readValue()`.
+ * Reads values from a stream until it has none, as {@link readValue} does.
  *
  * @param {FabricInputStream} stream The stream.
  * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
@@ -263,7 +286,7 @@ const readByte = (stream) => {
   return (got === null) ? null : Number(/** @type {FabricInt} */ (got).value);
 };
 
-describe('FabricInputStream.readValue()', () => {
+describe('reading values through a data format', () => {
   test('reads FVAL1 by default, a value per call, then `void`', () => {
     const stream = streamOfText('  123\n[1, 2]{a: 1} // c\n"x" @y\n');
 
@@ -402,10 +425,10 @@ describe('FabricInputStream.readValue()', () => {
 
   test('locates `string` input which is not UTF-8 in the input as a whole', () => {
     const stream = streamOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
-    const options = Fval1Parser.parseOne('{ format: @string }');
+    const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
 
-    expect(stream._model_readValue(options)).toStrictEqual(new FabricString('a'));
-    expect(() => stream._model_readValue(options))
+    expect(string._model_read(stream)).toStrictEqual(new FabricString('a'));
+    expect(() => string._model_read(stream))
       .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
   });
 
@@ -478,9 +501,7 @@ describe('FabricInputStream.readValue()', () => {
 
   test.each`
     options                                    | message
-    ${'1'}                                     | ${'Argument 1 of `.readValue()` must be a value of type `record`; got `int`.'}
-    ${'{ format: "json" }'}                    | ${'Read option `format` must be a value of type `symbol`; got `string`.'}
-    ${'{ format: @xml }'}                      | ${'Unknown read format: `xml`.'}
+    ${'1'}                                     | ${'Argument 2 of `.read()` must be a value of type `record`; got `int`.'}
     ${'{ format: @string, split: @comma }'}    | ${'Unknown read split: `comma`.'}
     ${'{ split: @nullSeparated }'}             | ${'Cannot use the read option `split` with the format `fval1`.'}
     ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the read option `split` with the format `json`.'}
@@ -495,9 +516,17 @@ describe('FabricInputStream.readValue()', () => {
     expect(readValue(stream)).toBe('1');
   });
 
-  test('takes at most one argument', () => {
-    expect(BaseFabricValue.optionalArgumentsOf(
-      FabricInputStream.prototype._model_readValue)).toBe(1);
+  test('`read` takes at most one argument after the stream', () => {
+    for (const name of ['fval1', 'string']) {
+      const format = /** @type {*} */ (FabricDataFormats.forNameElseNull(name));
+
+      expect(BaseFabricValue.optionalArgumentsOf(format._model_read)).toBe(1);
+    }
+  });
+
+  test('has no model method `readValue`', () => {
+    expect(/** @type {*} */ (FabricInputStream.prototype)._model_readValue)
+      .toBeUndefined();
   });
 });
 
@@ -533,7 +562,7 @@ describe('FabricInputStream reading from a failing source', () => {
     for (const read of [
       (s) => s._model_readAll(),
       (s) => readBytes(s, 2),
-      (s) => s._model_readValue(),
+      (s) => readValue(s),
       (s) => readValue(s, '{ format: @string }')
     ]) {
       const stream = failingStream(error);
@@ -579,7 +608,7 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(() => stream._model_readByte()).toThrow(closed);
     expect(() => stream._model_readBytes(new FabricInt(0n))).toThrow(closed);
     expect(() => stream._model_readAll()).toThrow(closed);
-    expect(() => stream._model_readValue()).toThrow(closed);
+    expect(() => readValue(stream)).toThrow(closed);
   });
 
   test('`close` of a stream with no name, or a source with no `close`, is fine', () => {

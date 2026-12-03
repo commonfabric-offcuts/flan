@@ -340,11 +340,6 @@ Besides [an object's](./object.md#methods):
   with `0`, the result is an empty `blob`, and nothing is read.
 * `.readAll()` -- The rest of the input, as a `blob`, empty if the input has
   already ended.
-* `.readValue()`, `.readValue(<options>)` -- The next value, read as text in
-  a format, or `void` if the input has none left. With no options, the
-  format is [FVAL1](../formats/fval1/README.md). The options are a record,
-  [below](#the-read-options). Each call reads one value; with `toEnd`, that
-  value is the whole rest of the input.
 * `.close()` -- Closes the stream: after it, reading from it is a
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
   call, and what was read but not yet handed out is let go of. Closing a
@@ -353,9 +348,11 @@ Besides [an object's](./object.md#methods):
   [file system](./file-system.md) opened which are still open when the
   program ends.
 
-The reads share one position in the input: each starts where the last one
-stopped, whichever method made it, so that a program can mix reads of bytes
-and of values (see [mixing reads](#mixing-reads)).
+The stream knows no format: a program reads a value from it with a
+[data format](./data-formats.md)'s `read`, which takes the stream as an
+argument. The reads share one position in the input: each starts where the
+last one stopped, whichever method or format made it, so that a program can
+mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
 
 ```
 $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
@@ -368,7 +365,7 @@ $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readA
 ```
 
 ```
-$ printf '[1, 2] "x"\nrest' | flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readByte(), stdin.readAll()]'
+$ printf '[1, 2] "x"\nrest' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
 [
   [
     1,
@@ -380,96 +377,11 @@ $ printf '[1, 2] "x"\nrest' | flan --eval '[stdin.readValue(), stdin.readValue()
 ]
 ```
 
-### The read options
-
-The options of `readValue` are a [`record`](../data-model/record.md) with any
-of these keys, which are those of `fvi`'s
-[`--read-format`](../fvi/README.md#the-read-format-and-its-variants) in the form of the
-[print options](#the-print-options):
-
-* `format`: A symbol: `@fval1`, `@fvj1`, `@json`, `@jsonc`, or `@string`. With
-  no such key: `@fval1`.
-* `split`: A symbol: `@newlineSeparated`, `@newlineTerminated`,
-  `@nullSeparated`, or `@nullTerminated`. With no such key:
-  `@newlineSeparated`. Only with the format `@string`, and not with `toEnd`.
-* `toEnd`: A boolean. With no such key: `false`.
-
-In detail:
-
-* **`format`** names the format: [FVAL1](../formats/fval1/README.md),
-  [FVJ1](../formats/fvj1.md), [JSON](../formats/json.md), JSON with comments,
-  or `string`, text read as [`string`](../data-model/string.md) values. A
-  value format reads the next value of a series, as `fvi` reads a series: the
-  whitespace (and the comments, where the format has them) before the value,
-  and the value. The value needs no delimiting from what follows it beyond
-  what the syntax requires, as in `fvi`'s series.
-* **`split`** says how `string` input splits into strings, as `fvi`'s
-  [`string` variants](../fvi/README.md#reading-strings) do, each read giving
-  the next string. A newline is `\n`, `\r`, or `\r\n`; a null is the byte
-  `0x00`.
-  * `@newlineSeparated` and `@nullSeparated`: a string is what lies before
-    the next separator (or the end of the input), and the separator is read
-    and is not part of it. So that the strings are those `fvi` reads, a read
-    at the end of the input gives an empty string when it is the input's
-    first read, or comes just after a read of this kind which read a
-    separator, with nothing read since: an empty input is one empty string,
-    and `a\nb\n` is three, the last empty.
-  * `@newlineTerminated` and `@nullTerminated`: a string is what lies before
-    the next terminator, and the terminator, which is part of it, or else
-    the rest of the input: so the strings, one after another, are the
-    input, and an empty input is no strings at all.
-* **`toEnd`**, when `true`, reads the whole rest of the input as one value,
-  as `fvi`'s [`whole-file` variant](../fvi/README.md#reading-exactly-one-value)
-  reads a whole input, and leaves the input at its end. In a value format,
-  the rest of the input must be exactly one value, with whitespace (and
-  comments, where the format has them) around it: none, or a second value
-  after it, is a syntax error. With `@string`, the rest of the input is one
-  string, which is empty if the input has already ended; there is no split.
-
-The input is decoded as UTF-8 (see [Text
-encoding](../formats/fval1/README.md#text-encoding)). Input which is not
-well-formed in the format, an invalid byte sequence included, is a [syntax
-error](../flan/errors.md#syntax-errors), whose location is in the input as a
-whole, counted across every read before it, and begins with the stream's
-name: `` stdin:2:5: Unmatched `]`. `` An option which is not as described is a
-[runtime error](../flan/errors.md#runtime-errors), as is a read which the
-source of the bytes fails, such as with an I/O error, reported by the host's
-error code alone: `` Cannot read from `stdin`: EIO. ``
-
-```
-$ printf 'one\ntwo\n' | flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string, split: @newlineTerminated })]'
-[
-  "one",
-  """
-    two
-    """
-]
-
-$ printf '1\n2 ]' | flan --eval '[stdin.readValue(), stdin.readValue(), stdin.readValue()]'
-stdin:2:3: Unmatched `]`.
-
-$ printf '// config\n{ port: 8080 }\n' | flan --eval 'stdin.readValue({ toEnd: true })'
-{
-  port: 8080
-}
-
-$ printf 'one\ntwo\n' | flan --eval '[stdin.readValue({ format: @string }), stdin.readValue({ format: @string, toEnd: true })]'
-[
-  "one",
-  """
-    two
-    """
-]
-
-$ printf '1 2' | flan --eval 'stdin.readValue({ toEnd: true })'
-stdin:1:3: Unexpected token `2` after the value.
-```
-
 ### Mixing reads
 
-A value read takes only the bytes of the text it consumed: for a value
-format, the whitespace and comments before the value, and the value, and
-nothing after it; for `string`, the string's text and its separator or
+A value read (a [data format](./data-formats.md)'s `read`) takes only the
+bytes of the text it consumed: for a value format, the whitespace and
+comments before the value, and the value, and nothing after it; for `string`, the string's text and its separator or
 terminator. The bytes after those are left for the next read of any kind,
 and need not be text. To see where a value ends, a value format may look at
 the character after it (as at the `\n` after a number), which must then be
@@ -487,7 +399,7 @@ it starts: a `\n` just after a `\r` which a byte read took is, for a
 `string` read, a newline of its own.
 
 ```
-$ printf '42\n#0x[ff]' | flan --eval '[stdin.readValue(), stdin.readByte(), stdin.readValue()]'
+$ printf '42\n#0x[ff]' | flan --eval '[core.dataFormats.fval1.read(stdin), stdin.readByte(), core.dataFormats.fval1.read(stdin)]'
 [
   42,
   10,
@@ -495,6 +407,3 @@ $ printf '42\n#0x[ff]' | flan --eval '[stdin.readValue(), stdin.readByte(), stdi
 ]
 ```
 
-Reading the values of an input to its end takes iteration, which Flan does
-not have yet: a program reads as many values as it names reads of. An
-input which is exactly one value is read with `toEnd`, in one read.

@@ -49,7 +49,7 @@ values.fval:
 1 2 3 4 5
 --
 
-$ flan --eval 'while (true) { const v = stdin.readValue() ?? (break); if (v == 3) { continue }; stdout.printValue(v) }' < values.fval
+$ flan --eval 'while (true) { const v = core.dataFormats.fval1.read(stdin) ?? (break); if (v == 3) { continue }; stdout.printValue(v) }' < values.fval
 1
 2
 4
@@ -61,7 +61,7 @@ $ flan --eval 'while (true) { const v = stdin.readValue() ?? (break); if (v == 3
 # the shape a program reading its input takes.
 #
 
-$ flan --eval 'while (true) { const v = stdin.readValue() ?? @end; if (v :==: @end) { break }; stdout.printValue([v, v]) }' < values.fval
+$ flan --eval 'while (true) { const v = core.dataFormats.fval1.read(stdin) ?? @end; if (v :==: @end) { break }; stdout.printValue([v, v]) }' < values.fval
 [
   1,
   1

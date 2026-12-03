@@ -1,6 +1,8 @@
 export { BuiltIns } from '#x/BuiltIns';
 export { FabricBreaker } from '#x/FabricBreaker';
 export { FabricCore } from '#x/FabricCore';
+export { FabricDataFormat } from '#x/FabricDataFormat';
+export { FabricDataFormats } from '#x/FabricDataFormats';
 export { FabricFileSystem } from '#x/FabricFileSystem';
 export { FabricGlobals } from '#x/FabricGlobals';
 export { FabricInputStream } from '#x/FabricInputStream';

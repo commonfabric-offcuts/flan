@@ -3,8 +3,9 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
 
 /**
- * How an input stream's `readValue` reads a value, as its options record
- * says: the format (the formats of `fvi`'s `--read-format`); whether the
+ * How a data format's `read` reads a value, as its options record says,
+ * with the format the data format is: the format (the formats of `fvi`'s
+ * `--read-format`); whether the
  * value is the whole rest of the input (`toEnd`, as `fvi`'s `whole-file`
  * variant reads a whole input); and for the format `string` read a string at
  * a time, how the input splits into strings (its split variants). Instances
@@ -145,9 +146,6 @@ export class ReadOptions {
     ReadOptions.NULL_SEPARATED, ReadOptions.NULL_TERMINATED
   ]);
 
-  /** @type {string} The key of the option `format`. */
-  static KEY_FORMAT = 'format';
-
   /** @type {string} The key of the option `split`. */
   static KEY_SPLIT = 'split';
 
@@ -161,19 +159,27 @@ export class ReadOptions {
   static DEFAULT = new ReadOptions(ReadOptions.FVAL1);
 
   /**
-   * Gets the instance an options record describes. Its keys, all optional,
-   * are `format` (a symbol naming one of {@link ReadOptions.FORMATS}; FVAL1
-   * with no such key); `toEnd` (a `boolean`; `false` with no such key);
-   * and, with the format `string` and not `toEnd` only, `split` (a symbol
-   * naming one of {@link ReadOptions.SPLITS}; `newlineSeparated` with no
-   * such key).
+   * Gets the instance an options record describes, for a read in a given
+   * format (which the data format whose `read` was called supplies; the
+   * options do not name it). Its keys, all optional, are `toEnd` (a
+   * `boolean`; `false` with no such key); and, with the format `string` and
+   * not `toEnd` only, `split` (a symbol naming one of
+   * {@link ReadOptions.SPLITS}; `newlineSeparated` with no such key).
    *
-   * @param {BaseFabricValue} options The options, a `record`.
+   * @param {?BaseFabricValue} options The options, a `record`, or `null`
+   *   for none.
+   * @param {string} format The format, one of {@link ReadOptions.FORMATS}.
    * @returns {ReadOptions} The instance.
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
    *   described.
    */
-  static fromOptions(options) {
+  static fromOptions(options, format) {
+    if (options === null) {
+      return (format === ReadOptions.FVAL1)
+        ? ReadOptions.DEFAULT
+        : new ReadOptions(format);
+    }
+
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
@@ -181,7 +187,6 @@ export class ReadOptions {
     }
 
     const subject = ReadOptions.#SUBJECT;
-    let   format  = ReadOptions.FVAL1;
     let   split   = null;
     let   toEnd   = false;
 
@@ -190,16 +195,6 @@ export class ReadOptions {
 
     for (const [key, value] of entries) {
       switch (key) {
-        case ReadOptions.KEY_FORMAT: {
-          format = PrintFormat.symbolOption(key, value, subject);
-
-          if (!ReadOptions.FORMATS.includes(format)) {
-            throw FabrivalRuntimeError.unknownReadFormat(format);
-          }
-
-          break;
-        }
-
         case ReadOptions.KEY_SPLIT: {
           split = PrintFormat.symbolOption(key, value, subject);
 

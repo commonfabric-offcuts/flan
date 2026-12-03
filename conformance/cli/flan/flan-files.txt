@@ -56,7 +56,7 @@ $ flan --eval 'fileSystem.openRead("notes.txt").readAll().length'
 8
 --
 
-$ flan --eval 'const s = fileSystem.openRead("values.fval"); => [s.readValue(), s.readValue(), s.readValue() ?? @end]'
+$ flan --eval 'const s = fileSystem.openRead("values.fval"); => [core.dataFormats.fval1.read(s), core.dataFormats.fval1.read(s), core.dataFormats.fval1.read(s) ?? @end]'
 [
   [
     1,

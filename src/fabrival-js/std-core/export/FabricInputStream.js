@@ -1,9 +1,5 @@
-import { Fval1Parser } from '@this/codec-fval1';
-import { Fvj1Parser } from '@this/codec-fvj1';
-import { JsonParser, JsoncParser } from '@this/codec-json';
 import {
-  BaseFabricValue, FabricBlob, FabricClass, FabricInt, FabricObject,
-  FabricString
+  FabricBlob, FabricClass, FabricInt, FabricObject, FabricString
 } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
@@ -12,10 +8,21 @@ import {
 import { StringUtil, Utf8Decoder } from '@this/util';
 
 import { ByteTally } from '#p/ByteTally';
-import { ReadOptions } from '#p/ReadOptions';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 
+/**
+ * @typedef {{ parseNext: (source: Iterator<string>, path?: ?string,
+ * options?: *) => { value: ?BaseFabricValue, length: number },
+ * parseOne: (source: Iterator<string>, path?: ?string, options?: *) =>
+ * BaseFabricValue }} StreamParser A parser of a value format, as the
+ * internal reading interface ({@link FabricInputStream#readNext},
+ * {@link FabricInputStream#readWhole}) takes one: a codec's parser class.
+ * `parseNext()` parses the next value of a series from text, given in
+ * chunks, and says how much of the text it consumed, in UTF-16 code units;
+ * `parseOne()` parses all of the text as exactly one value. Each locates a
+ * syntax error from the given `origin` option. */
 /**
  * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void }}
  * ByteSource Where an input stream's bytes come from, which whatever makes
@@ -33,16 +40,22 @@ import { ReadOptions } from '#p/ReadOptions';
  * An input stream, per the manual's runtime chapter: an object which is a
  * place to read from, such as the standard input. It is a value of type
  * `object`, of the class which has the methods `readByte`, `readBytes`,
- * `readAll`, and `readValue`. Where the bytes come from is its source, which
+ * `readAll`, and `close`. Where the bytes come from is its source, which
  * whatever made the stream supplied. Every read waits until its bytes are
- * there or the input has ended, and the end of the input is `void`.
+ * there or the input has ended, and the end of the input is `void`. The
+ * stream knows no format: reading a value is the business of a data format
+ * (see `FabricDataFormat`), whose `read` takes the stream as its argument
+ * and reads through the stream's internal reading interface: the plain
+ * methods {@link #readNext}, {@link #readWhole}, {@link #readSplit}, and
+ * {@link #readRestText}, which no program reaches.
  *
  * The stream reads from its source in blocks and keeps what it has read but
  * not yet handed out, so that every read starts where the last one stopped,
- * whichever method made it. `readValue` decodes the text of a value from
- * those bytes, and takes the bytes of what it consumed (the text before the
- * value which the format skips, and the value), counted from the length of
- * that text as UTF-8, leaving the rest for the next read.
+ * whichever method made it. A value read decodes the text of a value from
+ * those bytes, a piece at a time as its parser peeks ahead, and takes the
+ * bytes of what the parser consumed (the text before the value which the
+ * format skips, and the value), counted from the length of that text as
+ * UTF-8; the rest, which the parser peeked at, is left for the next read.
  *
  * The stream counts lines and columns over the bytes taken by every read,
  * so that a syntax error in a value read is located in the input as a whole
@@ -137,6 +150,111 @@ export class FabricInputStream extends FabricObject {
   }
 
   /**
+   * Reads the next value of a series in a value format, for a data format's
+   * `read`: the text the format skips before a value (whitespace, and
+   * comments where it has them) and the value, and nothing after it. This
+   * is part of the internal reading interface, not a model method.
+   *
+   * @param {StreamParser} parser The format's parser.
+   * @returns {?BaseFabricValue} The value, or `null` (`void`) if the input
+   *   has none left.
+   * @throws {FabrivalRuntimeError} Thrown if the stream is closed, or its
+   *   source fails to read.
+   * @throws {FabrivalSyntaxError} Thrown if the input is not well-formed in
+   *   the format, located in the input as a whole.
+   */
+  readNext(parser) {
+    this.#checkOpen();
+
+    const chunks = [];
+
+    this.#settle();
+
+    const { value, length } = parser.parseNext(
+      this.#textChunks(chunks), this.name, { origin: this.#tally.origin });
+
+    this.#consume(FabricInputStream.#utf8LengthOf(chunks, length));
+
+    return value;
+  }
+
+  /**
+   * Reads the rest of the input as text, for a data format's `read`: all of
+   * it, which may be empty. The input is then at its end. This is part of
+   * the internal reading interface, not a model method.
+   *
+   * @returns {string} The text.
+   * @throws {FabrivalRuntimeError} Thrown if the stream is closed, its
+   *   source fails to read, or the text is longer than a string can be.
+   * @throws {FabrivalSyntaxError} Thrown if the bytes are not well-formed
+   *   UTF-8, located in the input as a whole.
+   */
+  readRestText() {
+    this.#checkOpen();
+    this.#fillAll();
+
+    const rest = this.#available;
+    const text = this.#decodeText(rest);
+
+    this.#consume(rest);
+    this.#atStringStart = false;
+
+    return text;
+  }
+
+  /**
+   * Reads the next string of `string` input, for a data format's `read`:
+   * the text up to the next break (which is part of the string with a
+   * `-terminated` split) or the end of the input, and the break. A newline
+   * is `\n`, `\r`, or the pair `\r\n`; a null is the byte `0x00`. This is
+   * part of the internal reading interface, not a model method.
+   *
+   * @param {boolean} newline Whether the break is a newline (and not a
+   *   null).
+   * @param {boolean} terminated Whether each string ends with its break and
+   *   includes it (and is not what lies between breaks).
+   * @returns {?FabricString} The string, or `null` (`void`) if there is none
+   *   left.
+   * @throws {FabrivalRuntimeError} Thrown if the stream is closed, or its
+   *   source fails to read.
+   */
+  readSplit(newline, terminated) {
+    this.#checkOpen();
+
+    return this.#readString(newline, terminated);
+  }
+
+  /**
+   * Reads the whole rest of the input as exactly one value in a value
+   * format, for a data format's `read` (as `fvi`'s `whole-file` variant
+   * reads a whole input): none, or a second one, is an error. The input is
+   * then at its end. This is part of the internal reading interface, not a
+   * model method.
+   *
+   * @param {StreamParser} parser The format's parser.
+   * @returns {BaseFabricValue} The value.
+   * @throws {FabrivalRuntimeError} Thrown if the stream is closed, or its
+   *   source fails to read.
+   * @throws {FabrivalSyntaxError} Thrown if the input is not exactly one
+   *   well-formed value in the format, located in the input as a whole.
+   */
+  readWhole(parser) {
+    this.#checkOpen();
+    this.#fillAll();
+
+    const rest = this.#available;
+
+    this.#settle();
+
+    const value = parser.parseOne(
+      this.#textChunks([]), this.name, { origin: this.#tally.origin });
+
+    this.#consume(rest);
+
+    return value;
+  }
+
+  /**
    * Applies the model method `close`: closes the stream, after which a read
    * of it is an error. Closing a closed stream does nothing.
    *
@@ -154,9 +272,7 @@ export class FabricInputStream extends FabricObject {
    */
   _model_readAll() {
     this.#checkOpen();
-    while (this.#fill(this.#available + 1)) {
-      // Keep reading.
-    }
+    this.#fillAll();
 
     return this.#take(this.#available);
   }
@@ -221,49 +337,6 @@ export class FabricInputStream extends FabricObject {
     }
 
     return this.#take(Math.min(limit, this.#available));
-  }
-
-  /**
-   * Applies the model method `readValue`: reads the next value, in the
-   * format the options give ({@link ReadOptions.fromOptions}), or FVAL1 with
-   * none. For a value format, that is the text the format skips before a
-   * value (whitespace, and comments where it has them) and the value, and
-   * nothing after it; for `string`, the text up to the next separator or
-   * terminator (or the end), and that. With `toEnd`, it is the whole rest of
-   * the input, as one value.
-   *
-   * @param {?BaseFabricValue} [options] The options, a `record` value; an
-   *   optional argument (see `_prot_optionalArguments()`).
-   * @returns {?BaseFabricValue} The value, or `null` (`void`) if the input
-   *   has none left (never, with `toEnd`).
-   * @throws {FabrivalRuntimeError} Thrown if the options are not as
-   *   described.
-   * @throws {FabrivalSyntaxError} Thrown if the input is not well-formed in
-   *   the format, located in the input as a whole.
-   */
-  _model_readValue(options = null) {
-    let format = ReadOptions.DEFAULT;
-
-    if (options !== null) {
-      BaseFabricValue.mustBeValue(options);
-
-      if (options.typeName !== 'record') {
-        throw FabrivalRuntimeError.methodArgumentType(
-          'readValue', 1, 'record', options.typeName);
-      }
-
-      format = ReadOptions.fromOptions(options);
-    }
-
-    this.#checkOpen();
-
-    if (format.toEnd) {
-      return this.#readToEnd(format);
-    }
-
-    return format.isString
-      ? this.#readString(format)
-      : this.#readParsed(format);
   }
 
   /** @returns {number} How many bytes are read and not yet handed out. */
@@ -451,39 +524,18 @@ export class FabricInputStream extends FabricObject {
   }
 
   /**
-   * Reads a value in a value format: decodes the text from the bytes not
-   * yet handed out, a piece at a time as the parser asks for more, parses
-   * the next value, and takes the bytes of the text it consumed.
-   *
-   * @param {ReadOptions} options How to read: a value format.
-   * @returns {?BaseFabricValue} The value, or `null` if there is none left.
-   */
-  #readParsed(options) {
-    const parser = FabricInputStream.#parserFor(options.format);
-    const chunks = [];
-
-    this.#settle();
-
-    const { value, length } = parser.parseNext(
-      this.#textChunks(chunks), this.name, { origin: this.#tally.origin });
-
-    this.#consume(FabricInputStream.#utf8LengthOf(chunks, length));
-
-    return value;
-  }
-
-  /**
    * Reads a string of `string` input: the text up to the next break (which
    * is part of the string with a `-terminated` split) or the end of the
    * input, and the break. A newline is `\n`, `\r`, or the pair `\r\n`; a
    * null is the byte `0x00`.
    *
-   * @param {ReadOptions} options How to read: `string`, and a split.
+   * @param {boolean} newline Whether the break is a newline (and not a
+   *   null).
+   * @param {boolean} terminated Whether each string includes its break.
    * @returns {?FabricString} The string, or `null` if there is none left.
    */
-  #readString(options) {
-    const { newline, terminated } = options;
-    let   at = this.#indexOfBreak(newline, 0);
+  #readString(newline, terminated) {
+    let at = this.#indexOfBreak(newline, 0);
 
     // Read until there is a break, or the input ends, looking at each byte
     // once.
@@ -532,40 +584,14 @@ export class FabricInputStream extends FabricObject {
   }
 
   /**
-   * Reads the whole rest of the input as one value, as `fvi`'s `whole-file`
-   * variant reads a whole input: in a value format, exactly one value, with
-   * none or a second one an error; as `string`, all the text left, which may
-   * be empty. Either way, the input is then at its end.
+   * Reads from the source until the input ends.
    *
-   * @param {ReadOptions} options How to read: a format, and `toEnd`.
-   * @returns {BaseFabricValue} The value.
+   * @throws {FabrivalRuntimeError} Thrown if the source fails to read.
    */
-  #readToEnd(options) {
+  #fillAll() {
     while (this.#fill(this.#available + 1)) {
       // Keep reading.
     }
-
-    const rest = this.#available;
-
-    if (options.isString) {
-      const text = this.#decodeText(rest);
-
-      this.#consume(rest);
-      this.#atStringStart = false;
-
-      return new FabricString(text);
-    }
-
-    const parser = FabricInputStream.#parserFor(options.format);
-
-    this.#settle();
-
-    const value = parser.parseOne(
-      this.#textChunks([]), this.name, { origin: this.#tally.origin });
-
-    this.#consume(rest);
-
-    return value;
   }
 
   /**
@@ -702,33 +728,6 @@ export class FabricInputStream extends FabricObject {
   static #FIRST_PIECE_SIZE = 256;
 
   /**
-   * Gets the parser class for a value format.
-   *
-   * @param {string} format The format, one of `ReadOptions.FORMATS` other
-   *   than `string`.
-   * @returns {*} The parser class, which has `parseNext()`.
-   */
-  static #parserFor(format) {
-    switch (format) {
-      case ReadOptions.FVJ1: {
-        return Fvj1Parser;
-      }
-
-      case ReadOptions.JSON: {
-        return JsonParser;
-      }
-
-      case ReadOptions.JSONC: {
-        return JsoncParser;
-      }
-
-      default: {
-        return Fval1Parser;
-      }
-    }
-  }
-
-  /**
    * Gets the length, as UTF-8, of the start of some text.
    *
    * @param {ReadonlyArray<string>} chunks The text, in chunks, none of which
@@ -770,7 +769,6 @@ export class FabricInputStream extends FabricObject {
   }
 
   static {
-    this._prot_optionalArguments('readValue', 1);
     Object.freeze(this);
   }
 }

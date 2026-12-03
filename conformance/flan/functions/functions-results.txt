@@ -125,7 +125,7 @@ nums.fval:
 1 2 3
 --
 
-$ flan --eval 'while (true) { const v = stdin.readValue() ?? (break); const skip = fn () { continue }; if (v == 2) { skip() }; stdout.printValue(v) }' < nums.fval
+$ flan --eval 'while (true) { const v = core.dataFormats.fval1.read(stdin) ?? (break); const skip = fn () { continue }; if (v == 2) { skip() }; stdout.printValue(v) }' < nums.fval
 1
 3
 --
