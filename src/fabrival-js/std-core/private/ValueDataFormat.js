@@ -38,19 +38,19 @@ export class ValueDataFormat extends FabricDataFormat {
 
   /**
    * Applies the model method `read`: reads the next value of a series from
-   * an input stream, or with the option `toEnd`, the whole rest of the input
-   * as exactly one value.
+   * an input stream, or with the keyword argument `toEnd: true`, the whole
+   * rest of the input as exactly one value.
    *
    * @param {BaseFabricValue} stream The stream, an `InputStream`.
-   * @param {?BaseFabricValue} [options] The options, a `record` value; an
-   *   optional argument (see `_prot_optionalArguments()`).
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
    * @returns {?BaseFabricValue} The value, or `null` (`void`) if the input
    *   has none left (never, with `toEnd`).
    */
-  _model_read(stream, options = null) {
+  _model_read(stream, keywords = null) {
     const input = FabricDataFormat.inputStreamArgument('read', 1, stream);
     const read  = ReadOptions.fromOptions(
-      FabricDataFormat.optionsArgument('read', 2, options), this.formatName);
+      FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
 
     return read.toEnd
       ? input.readWhole(this.#parser)
@@ -59,21 +59,23 @@ export class ValueDataFormat extends FabricDataFormat {
 
   /**
    * Applies the model method `write`: writes a value to an output stream in
-   * the format, followed by a newline, with the print options given.
+   * the format, followed by a newline, with the print options given as
+   * keyword arguments.
    *
    * @param {BaseFabricValue} stream The stream, an `OutputStream`.
    * @param {BaseFabricValue} value The value.
-   * @param {?BaseFabricValue} [options] The options, a `record` value; an
-   *   optional argument (see `_prot_optionalArguments()`).
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
    * @returns {null} `void`.
    */
-  _model_write(stream, value, options = null) {
-    return FabricDataFormat.writeTo(this.formatName, stream, value, options);
+  _model_write(stream, value, keywords = null) {
+    return FabricDataFormat.writeTo(this.formatName, stream, value, keywords);
   }
 
   static {
-    this._prot_optionalArguments('read', 1);
-    this._prot_optionalArguments('write', 1);
+    this._prot_keywordArgs('read', ['toEnd']);
+    this._prot_keywordArgs('write',
+      ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);
     Object.freeze(this);
   }
 }

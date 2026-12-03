@@ -7,7 +7,7 @@
 prog.flan:
 // Prints its arguments, and how many there are.
 const args = globals.args;
-core.dataFormats.debug.write(stdout, args, { layout: @compact });
+core.dataFormats.debug.write(stdout, args, layout: @compact);
 stdout.printStr("count: ");
 core.dataFormats.debug.write(stdout, args.length);
 args.length
@@ -68,7 +68,7 @@ $ flan --eval 'core.dataFormats.debug.write(stdout, [1, 2].length)'
 2
 --
 
-$ flan --eval 'core.dataFormats.debug.write(stdout, globals.args, { layout: @compact })' x y
+$ flan --eval 'core.dataFormats.debug.write(stdout, globals.args, layout: @compact)' x y
 ["x","y"]
 --
 
@@ -155,14 +155,14 @@ $ flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote
 # as the program says.
 #
 
-$ flan --eval 'core.dataFormats.debug.write(stdout, [1, "x"], { layout: @compact })' | quote
+$ flan --eval 'core.dataFormats.debug.write(stdout, [1, "x"], layout: @compact)' | quote
 """
 [1,"x"]
 """
 --
 
 $ flan --tty='{ color: @ansi16 }' \
-  --eval 'core.dataFormats.debug.write(stdout, [1, "x"], { layout: @compact }); stdout.printStr("s\n")' \
+  --eval 'core.dataFormats.debug.write(stdout, [1, "x"], layout: @compact); stdout.printStr("s\n")' \
   | quote
 """
 [\e[34m1\e[0m,\e[32m"x"\e[0m]
@@ -171,14 +171,14 @@ s
 --
 
 $ flan --tty='{ color: @ansi16 }' \
-  --eval 'core.dataFormats.debug.write(stderr, [1, "x"], { layout: @compact })' 2>&1 | quote
+  --eval 'core.dataFormats.debug.write(stderr, [1, "x"], layout: @compact)' 2>&1 | quote
 """
 [\e[34m1\e[0m,\e[32m"x"\e[0m]
 """
 --
 
 $ flan --tty='{ color: @ansi16, width: 50 }' \
-  --eval 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: {} })' \
+  --eval 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", palette: {})' \
   | quote
 """
 "012345678901234567890123456789012345678901234567\\
@@ -187,7 +187,7 @@ $ flan --tty='{ color: @ansi16, width: 50 }' \
 --
 
 $ flan --tty='{ color: @ansi16, width: 50 }' \
-  --eval 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { width: @none })' \
+  --eval 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", width: @none)' \
   | quote
 """
 \e[32m\
@@ -195,6 +195,6 @@ $ flan --tty='{ color: @ansi16, width: 50 }' \
 """
 --
 
-$ flan --tty=none --eval 'core.dataFormats.debug.write(stdout, [1, "x"], { layout: @compact })'
+$ flan --tty=none --eval 'core.dataFormats.debug.write(stdout, [1, "x"], layout: @compact)'
 [1,"x"]
 --

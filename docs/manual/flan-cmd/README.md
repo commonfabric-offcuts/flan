@@ -75,7 +75,7 @@ The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
 always: as bytes, or as values in the formats `fvi` reads, a value per call
 of a [data format](../runtime/data-formats.md)'s `read` (or the whole rest
-of stdin as one value, with the read option `toEnd`, as `fvi`'s
+of stdin as one value, with the keyword argument `toEnd: true`, as `fvi`'s
 `whole-file` reads stdin), the two kinds of read mixed as the program
 likes. For a program given as `-`, stdin has been read to its end
 for the program's text, so `stdin` is at its end from the start.
@@ -111,7 +111,7 @@ $ printf '[1, 2]\n{ a: 3 }' | flan --eval '[core.dataFormats.fval1.read(stdin)[1
   2,
   3
 ]
-$ printf '{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: true })[@port]'
+$ printf '{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, toEnd: true)[@port]'
 8080
 ```
 
@@ -128,7 +128,7 @@ $ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 $ flan --eval 'const n = [1, 2, 3].length; [n, n]'
 $ flan --eval '{ const n = 2; => n }'
 2
-$ flan --eval 'core.dataFormats.debug.write(stdout, globals.args, { layout: @compact })' a --b
+$ flan --eval 'core.dataFormats.debug.write(stdout, globals.args, layout: @compact)' a --b
 ["a","--b"]
 ```
 
@@ -199,7 +199,7 @@ itself (the AST that `--debug-ast` writes), and what the program prints to
 `stdout` and `stderr` without saying how. A value printed with no `palette`
 or no `width` of its own takes them from `flan`'s settings for that stream,
 worked out as `fvi` works out its results' (see
-[the style options](../runtime/data-formats.md#the-style-options)): detection,
+[the style keyword arguments](../runtime/data-formats.md#the-style-keyword-arguments)): detection,
 under `--tty`'s `@auto`, goes by each stream separately, so one can be a
 terminal and the other not, while a `--tty` which sets a value sets it for
 both. What the program gives itself is used as given, and `printStr` is

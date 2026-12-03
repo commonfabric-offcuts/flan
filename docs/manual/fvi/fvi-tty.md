@@ -17,15 +17,17 @@ terminal](#whether-the-output-is-a-terminal)).
 `fvi` decides how the results are printed, and does none of the printing itself.
 It resolves the write format, the `--tty` option, the
 [`--incremental-writes`](./README.md#incremental-writing) option, and what it
-detects into a format and the options that its
-[`write`](../runtime/data-formats.md#the-print-options) takes: a layout, a
+detects into a format and the keyword arguments that its
+[`write`](../runtime/data-formats.md#the-print-keyword-arguments) takes: a layout, a
 prefix or none, a width or none, whether the text is written as it is made, and
 for color one whole palette, each of its colors [resolved](#colors) to exactly
-the color to write. Each result is then printed with those options, by what
-prints for a data format's `write`. So a program which calls that format's
-`write` with the same options writes exactly what `fvi` writes for a result, and
-everything here about color and layout holds for what a program prints, by the
-[style options](../runtime/data-formats.md#the-style-options) it gives.
+the color to write. Each result is then printed with those, by what prints
+for a data format's `write`. So a program which calls that format's `write`
+with the same keyword arguments writes exactly what `fvi` writes for a
+result, and everything here about color and layout holds for what a program
+prints, by the
+[style keyword arguments](../runtime/data-formats.md#the-style-keyword-arguments)
+it gives.
 
 The same settings reach what a program prints to `stdout` and `stderr`
 where it does not say how: a value it prints with no `palette` or no
@@ -407,7 +409,7 @@ Each of the first three is one color, in the form of one depth; the fourth
 gives the color at each depth it names. Before the results are printed, `fvi`
 resolves every color of the palette to the one color it is at the depth in
 force, so that what prints is given exactly the colors to write (a palette
-given to a data format's [`write`](../runtime/data-formats.md#the-style-options) is of that
+given to a data format's [`write`](../runtime/data-formats.md#the-style-keyword-arguments) is of that
 kind already: each of its colors is one of the first three forms, written as
 given, and the fourth is not accepted there). At a depth the color gives
 outright, that is the color. A depth it does not give is derived from the

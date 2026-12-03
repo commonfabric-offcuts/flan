@@ -793,8 +793,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static printOptionNotForFormat(key, format, subject = 'print') {
     return new FabrivalRuntimeError(
-      `Cannot use the ${subject} option \`${key}\` with the format`
-      + ` \`${format}\`.`);
+      `Cannot use the ${FabrivalRuntimeError.#optionNoun(subject)}`
+      + ` \`${key}\` with the format \`${format}\`.`);
   }
 
   /**
@@ -809,7 +809,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static printOptionWithOption(key, other, subject = 'print') {
     return new FabrivalRuntimeError(
-      `Cannot use the ${subject} option \`${key}\` with \`${other}\`.`);
+      `Cannot use the ${FabrivalRuntimeError.#optionNoun(subject)}`
+      + ` \`${key}\` with \`${other}\`.`);
   }
 
   /**
@@ -879,7 +880,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static unknownPrintColor(name, subject) {
     return new FabrivalRuntimeError(
-      `Unknown ${subject} color: \`${name}\`.`);
+      `Unknown ${FabrivalRuntimeError.#subjectWord(subject)}color:`
+      + ` \`${name}\`.`);
   }
 
   /**
@@ -892,7 +894,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static unknownPrintWidth(name, subject = 'print') {
     return new FabrivalRuntimeError(
-      `Unknown ${subject} width: \`${name}\`.`);
+      `Unknown ${FabrivalRuntimeError.#subjectWord(subject)}width:`
+      + ` \`${name}\`.`);
   }
 
   /**
@@ -925,7 +928,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static unknownPrintOption(key, subject = 'print') {
     return new FabrivalRuntimeError(
-      `Unknown ${subject} option: \`${key}\`.`);
+      `Unknown ${FabrivalRuntimeError.#optionNoun(subject)}: \`${key}\`.`);
   }
 
   /**
@@ -1281,6 +1284,10 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static #optionStart(subject) {
     switch (subject) {
+      case 'keyword': {
+        return 'Keyword argument';
+      }
+
       case 'print': {
         return 'Print option';
       }
@@ -1289,15 +1296,36 @@ export class FabrivalRuntimeError extends FabrivalError {
         return 'Read option';
       }
 
-      case 'write': {
-        return 'Write option';
-      }
-
       default: {
         return `The ${subject} option`;
       }
     }
   }
+
+  /**
+   * Gets what an option is called, after "the", for what the options are of
+   * (see {@link FabrivalRuntimeError.printOptionType}): `keyword argument` for
+   * a method's keyword arguments, and otherwise `<subject> option`.
+   *
+   * @param {string} subject What the options are of.
+   * @returns {string} The noun phrase.
+   */
+  static #optionNoun(subject) {
+    return (subject === 'keyword') ? 'keyword argument' : `${subject} option`;
+  }
+
+  /**
+   * Gets the word naming what the options are of, as it reads before a noun
+   * such as "color", with a space after it; or nothing for a method's keyword
+   * arguments, which are not named so.
+   *
+   * @param {string} subject What the options are of.
+   * @returns {string} The word and a space, or the empty string.
+   */
+  static #subjectWord(subject) {
+    return (subject === 'keyword') ? '' : `${subject} `;
+  }
+
 
   static {
     Object.freeze(this);

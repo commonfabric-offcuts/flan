@@ -817,7 +817,7 @@ export class BaseFabricValue {
 
   /**
    * Gets the keyword arguments a member of the model protocol takes, as its
-   * class said with {@link BaseFabricValue._prot_keywordArguments}: the
+   * class said with {@link BaseFabricValue._prot_keywordArgs}: the
    * names of the keywords, or `null` for a member which takes any and checks
    * them itself; or `undefined` for a member which takes none. The language
    * runtime calls this, to check a call's keywords and to know whether to pass
@@ -833,7 +833,7 @@ export class BaseFabricValue {
    * @returns {?ReadonlyArray<string>|undefined} The keywords' names, `null`,
    *   or `undefined`.
    */
-  static keywordArgumentsOf(method) {
+  static keywordArgsOf(method) {
     return BaseFabricValue.#keywordMethods.get(method);
   }
 
@@ -852,7 +852,7 @@ export class BaseFabricValue {
 
   /**
    * Declares that a method of the calling class (`this`) takes keyword
-   * arguments (see {@link BaseFabricValue.keywordArgumentsOf} for how they
+   * arguments (see {@link BaseFabricValue.keywordArgsOf} for how they
    * are passed), all of them optional: the ones named, of which the runtime
    * rejects any other; or, with `null`, any, which the member then checks
    * itself. The member declares the parameter which receives them with a
@@ -863,7 +863,7 @@ export class BaseFabricValue {
    * @param {?ReadonlyArray<string>} keywords The keywords' names, or `null`
    *   for any.
    */
-  static _prot_keywordArguments(name, keywords) {
+  static _prot_keywordArgs(name, keywords) {
     const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
     const method = /** @type {*} */ (this.prototype)[member];
 

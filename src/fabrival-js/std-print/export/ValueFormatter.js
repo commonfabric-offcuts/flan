@@ -26,10 +26,10 @@ import { PrintFormat } from '#x/PrintFormat';
  * and the JSONC prefix on a line of its own before a `jsonc` value (only
  * `jsonc` takes one of the two JSON formats).
  *
- * It is also where a `PrintFormat`'s style (a `PrintStyle`, which a
- * data format's `write()` makes from its style options) becomes a renderer:
- * {@link ValueFormatter.rendererFor} checks the style's palette and the
- * format's width, which `PrintFormat` leaves to it. `ValuePrinter`
+ * It is also where a `PrintFormat`'s style (a `PrintStyle`, which a data
+ * format's `write()` makes from its style keyword arguments) becomes a
+ * renderer: {@link ValueFormatter.rendererFor} checks the style's palette
+ * and the format's width, which `PrintFormat` leaves to it. `ValuePrinter`
  * holds a format's renderer and prints values by it, which is what a
  * stream's print sink does for a printed value.
  */

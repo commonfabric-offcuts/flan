@@ -27,7 +27,7 @@ input and writes its results with the same formats. A format a direction does no
 calling it is the usual error of a missing method.
 
 ```
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: [1, "x"] }, { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
 $ printf '[1, 2] {"a": 3}' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.json.read(stdin)]'
@@ -55,22 +55,23 @@ each is the same in every vat.
 
 Besides [an instance's](../data-model/instance.md#methods):
 
-* `.read(<stream>)`, `.read(<stream>, <options>)` -- Reads the next value
+* `.read(<stream>, <keyword>: <value>, ...)` -- Reads the next value
   from an input stream, in the format, or `void` if the input has none
-  left. `<stream>` must be an object of class `core.InputStream`. The
-  options are a record, [below](#the-read-options). Each call reads one
-  value; with `toEnd`, that value is the whole rest of the input. `flanCode`
-  takes no options, and always reads the whole rest of the input:
-  see [reading Flan code](#reading-flan-code).
-* `.write(<stream>, <value>)`, `.write(<stream>, <value>, <options>)` --
+  left. `<stream>` must be an object of class `core.InputStream`. It takes
+  the [keyword arguments](../flan/README.md#keyword-arguments)
+  [below](#the-read-keyword-arguments), all optional. Each call reads one
+  value; with `toEnd: true`, that value is the whole rest of the input.
+  `flanCode` takes no keyword arguments, and always reads the whole rest of
+  the input: see [reading Flan code](#reading-flan-code).
+* `.write(<stream>, <value>, <keyword>: <value>, ...)` --
   Prints a value to an output stream, in the format, and then a newline,
   producing `void`. `<stream>` must be an object of class
-  `core.OutputStream`. The options are a record,
-  [below](#the-print-options), which may also ask for the value to be
-  [styled](#the-style-options). A value which the format cannot write is
+  `core.OutputStream`. It takes the keyword arguments
+  [below](#the-print-keyword-arguments), all optional, which may also ask
+  for the value to be [styled](#the-style-keyword-arguments). A value which the format cannot write is
   the format's runtime error. The text of a value is made whole before any
   of it is written, so that none of such a value is printed, unless the
-  option `incrementalWrites` says to write it as it is made. The `debug`
+  keyword argument `incrementalWrites` says to write it as it is made. The `debug`
   form, indented, writes every value.
 
 A read starts where the stream's last read stopped, whichever method made
@@ -91,18 +92,18 @@ $ printf '[1, 2] "x"\nrest' | flan --eval '[core.dataFormats.fval1.read(stdin), 
 ]
 ```
 
-### The read options
+### The read keyword arguments
 
-The options of `read` are a [`record`](../data-model/record.md) with any of
-these keys, which are those of `fvi`'s
+The keyword arguments of `read`, each optional, are these, which are those
+of `fvi`'s
 [`--read-format`](../fvi/README.md#the-read-format-and-its-variants) variants
-in the form of the [print options](#the-print-options). The format is not
-among them: it is the format whose `read` is called.
+in the form of the [print keyword arguments](#the-print-keyword-arguments).
+The format is not among them: it is the format whose `read` is called.
 
 * `split`: A symbol: `@newlineSeparated`, `@newlineTerminated`,
-  `@nullSeparated`, or `@nullTerminated`. With no such key:
-  `@newlineSeparated`. Only with `string`, and not with `toEnd`.
-* `toEnd`: A boolean. With no such key: `false`.
+  `@nullSeparated`, or `@nullTerminated`. Without it: `@newlineSeparated`.
+  Only `string`'s `read` takes it, and not with `toEnd: true`.
+* `toEnd`: A boolean. Without it: `false`.
 
 In detail:
 
@@ -140,13 +141,13 @@ well-formed in the format, an invalid byte sequence included, is a [syntax
 error](../flan/errors.md#syntax-errors), whose location is in the input as a
 whole, counted across every read of the stream before it, and begins with
 the stream's name: `` stdin:2:5: Unmatched `]`. `` A first argument which is
-not an input stream, and an option which is not as described, are
+not an input stream, and a keyword argument which is not as described, are
 [runtime errors](../flan/errors.md#runtime-errors), as is a read which the
 source of the bytes fails, such as with an I/O error, reported by the host's
 error code alone: `` Cannot read from `stdin`: EIO. ``
 
 ```
-$ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, { split: @newlineTerminated })]'
+$ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, split: @newlineTerminated)]'
 [
   "one",
   """
@@ -157,12 +158,12 @@ $ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.
 $ printf '1\n2 ]' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]'
 stdin:2:3: Unmatched `]`.
 
-$ printf '// config\n{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: true })'
+$ printf '// config\n{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, toEnd: true)'
 {
   port: 8080
 }
 
-$ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, { toEnd: true })]'
+$ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, toEnd: true)]'
 [
   "one",
   """
@@ -170,7 +171,7 @@ $ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.
     """
 ]
 
-$ printf '1 2' | flan --eval 'core.dataFormats.fval1.read(stdin, { toEnd: true })'
+$ printf '1 2' | flan --eval 'core.dataFormats.fval1.read(stdin, toEnd: true)'
 stdin:1:3: Unexpected token `2` after the value.
 
 $ flan --eval 'core.dataFormats.fval1.read(stdout)'
@@ -206,7 +207,7 @@ a Flan program, a block without its braces as a
 [AST](../flan/ast.md): the `Block` node the text parses to, as a value,
 with the spans of its nodes counted from where the read starts and their
 `path` the stream's name. The input is then at its end. It takes no
-options: a program is never one of a series. Text which is not a
+keyword arguments: a program is never one of a series. Text which is not a
 well-formed program is a [syntax error](../flan/errors.md#syntax-errors),
 located in the input as a whole, as a value format's is.
 
@@ -219,18 +220,18 @@ x + ]' | flan --eval 'core.dataFormats.flanCode.read(stdin)'
 stdin:2:5: Unmatched `]`.
 ```
 
-### The print options
+### The print keyword arguments
 
-The options of `write` are a [`record`](../data-model/record.md) with any
-of these keys, and of the [style options](#the-style-options). The format
-is not among them: it is the format whose `write` is called.
+The keyword arguments of `write`, each optional, are these, and the
+[style keyword arguments](#the-style-keyword-arguments). The format is not
+among them: it is the format whose `write` is called.
 
-* `layout`: A symbol: `@compact` or `@simpleIndented`. With no such key:
+* `layout`: A symbol: `@compact` or `@simpleIndented`. Without it:
   `@simpleIndented`.
-* `prefixed`: A boolean: whether to write the format's prefix. With no such key:
+* `prefixed`: A boolean: whether to write the format's prefix. Without it:
   `false`.
-* `incrementalWrites`: A boolean: whether to write the text as it is made. With
-  no such key: `false`.
+* `incrementalWrites`: A boolean: whether to write the text as it is made.
+  Without it: `false`.
 
 In detail:
 
@@ -252,54 +253,54 @@ In detail:
   written before the error. Nothing else decides it: not the stream, and
   not the host's own options (`fvi`'s
   [`--incremental-writes`](../fvi/README.md#incremental-writing) is about
-  the results `fvi` writes, which it prints with this option).
+  the results `fvi` writes, which it prints with this keyword argument).
 
-An empty record is the same as no options. The defaults are these, and not
-those of `fvi`'s `--write-format` option, which concerns the results `fvi`
-writes and not what a program prints.
+The defaults are these, and not those of `fvi`'s `--write-format` option,
+which concerns the results `fvi` writes and not what a program prints.
 
-A key which is neither one of these three nor a
-[style option](#the-style-options) (`format` included), a value of the wrong
-type, or a symbol which names no layout is a
-[runtime error](../flan/errors.md#runtime-error-catalog).
+A keyword which is neither one of these three nor a
+[style keyword argument](#the-style-keyword-arguments) (`format` included)
+is the runtime error of a keyword the method does not take; a value of the
+wrong type, or a symbol which names no layout, is a
+[runtime error](../flan/errors.md#runtime-error-catalog) too.
 
-The format and the options say what `--write-format` says. A word of the
-option is the symbol of the same name, with a word that has a hyphen written
-in camel case: `simple-indented` is `@simpleIndented`.
+The format and the keyword arguments say what `--write-format` says. A word
+of the option is the symbol of the same name, with a word that has a hyphen
+written in camel case: `simple-indented` is `@simpleIndented`.
 
-| `--write-format=`            | Format   | Options                                |
-|:-----------------------------|:---------|:---------------------------------------|
-| `fval1`                      | `fval1`  | none                                   |
-| `fval1:compact`              | `fval1`  | `{ layout: @compact }`                 |
-| `fval1:prefixed`             | `fval1`  | `{ prefixed: true }`                   |
-| `fval1:compact,prefixed`     | `fval1`  | `{ layout: @compact, prefixed: true }` |
-| `fvj1`                       | `fvj1`   | none                                   |
-| `json`                       | `json`   | none                                   |
-| `json:compact`               | `json`   | `{ layout: @compact }`                 |
-| `jsonc:compact,prefixed`     | `jsonc`  | `{ layout: @compact, prefixed: true }` |
-| `debug`                      | `debug`  | none                                   |
-| `debug:compact`              | `debug`  | `{ layout: @compact }`                 |
+| `--write-format=`            | Format   | Keyword arguments                    |
+|:-----------------------------|:---------|:-------------------------------------|
+| `fval1`                      | `fval1`  | none                                 |
+| `fval1:compact`              | `fval1`  | `layout: @compact`                   |
+| `fval1:prefixed`             | `fval1`  | `prefixed: true`                     |
+| `fval1:compact,prefixed`     | `fval1`  | `layout: @compact, prefixed: true`   |
+| `fvj1`                       | `fvj1`   | none                                 |
+| `json`                       | `json`   | none                                 |
+| `json:compact`               | `json`   | `layout: @compact`                   |
+| `jsonc:compact,prefixed`     | `jsonc`  | `layout: @compact, prefixed: true`   |
+| `debug`                      | `debug`  | none                                 |
+| `debug:compact`              | `debug`  | `layout: @compact`                   |
 
 ```
-$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, "x"], { layout: @compact, prefixed: true })'
+$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
 // -*- jsonc -*-
 [1.5,"x"]
 
-$ fvi --no-read 'core.dataFormats.fvj1.write(stdout, 1, { layout: @compact })'
-program:1:1-60: Cannot use the print option `layout` with the format `fvj1`.
+$ fvi --no-read 'core.dataFormats.fvj1.write(stdout, 1, layout: @compact)'
+program:1:1-56: Cannot use the keyword argument `layout` with the format `fvj1`.
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact })' 2>&1
-program:1:1-67: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
+program:1:1-63: Cannot write a value of type `int` as JSON.
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact, incrementalWrites: true })' 2>&1
-[1.5,program:1:1-92: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
+[1.5,program:1:1-88: Cannot write a value of type `int` as JSON.
 ```
 
-### The style options
+### The style keyword arguments
 
 A printed value is laid out to a width, and styled, which is to say colored
 with ANSI escape sequences as `fvi` styles its results for a terminal, as
-the options say. Where the options do not say, the host decides: a value
+the keyword arguments say. Where they do not say, the host decides: a value
 the program prints to `stdout` or `stderr` without a `palette` or a `width`
 takes them from the host's settings for that stream. `fvi` and
 [`flan`](../flan-cmd/README.md) work these out for each stream as `fvi`
@@ -309,16 +310,16 @@ terminal is plain, and not laid out, unless `--tty` says otherwise); a host
 with no such settings prints such a value plain, and not laid out, and so
 does a stream a [file system](./file-system.md) opens, which is never a
 terminal and has no settings. What the
-options give is used as given: the program gives the palette to style by,
+keyword arguments give is used as given: the program gives the palette to style by,
 each of its colors exactly the color to write, and no color is worked out
 from another.
 
-The style options are two more keys of the options record:
+The style keyword arguments are two more of `write`'s:
 
-* `palette`: A record: the palette. With no such key, the host's palette
-  for the stream, if it has one; else the output is plain.
-* `width`: An `int`, 50 through 10000; or the symbol `@none`. With no such
-  key, the host's width for the stream, if it has one; else `@none`.
+* `palette`: A record: the palette. Without it, the host's palette for the
+  stream, if it has one; else the output is plain.
+* `width`: An `int`, 50 through 10000; or the symbol `@none`. Without it,
+  the host's width for the stream, if it has one; else `@none`.
 
 In detail:
 
@@ -357,7 +358,8 @@ exactly one color, and its form is how it is written:
 escape sequence of each. Colors of different forms may be in one palette and
 in one style, and each is written as given: nothing is changed to suit a
 terminal, so it is for the program to give colors which the terminal it
-writes to can show. There is no option for a color depth, and the record
+writes to can show. There is no keyword argument for a color depth, and the
+record
 which gives a color per depth, which `fvi`'s own palettes may hold, is not a
 color here.
 
@@ -370,40 +372,40 @@ between `fvi`'s own default palettes, and its `paletteOverrides` are laid
 over the one chosen, all of which is `fvi` deciding what to print with;
 `write` takes a palette whole and has no depths, defaults, or modes.
 
-These options are what `fvi` itself prints its results with: it resolves
-its write format, its `--tty` option, and what it detects about the output
-into a record of the options on this page, its palette's colors each
+These keyword arguments are what `fvi` itself prints its results with: it
+resolves its write format, its `--tty` option, and what it detects about the
+output into the keyword arguments on this page, its palette's colors each
 [resolved](../fvi/fvi-tty.md#colors) to one color of the depth in force, and
-each result is printed as its format's `write` would print it with that
-record.
+each result is printed as its format's `write` would print it with them.
 
 Every format is styled, as every write format of `fvi` is. Each styled span
 ends reset, so that what is printed does not change the style of what
 follows it.
 
 ```
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x", true] }, { layout: @compact, palette: { key: { bold: true }, int: { color: "blue" }, string: { color: "green" } } })' | cat -v
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { key: { bold: true }, int: { color: "blue" }, string: { color: "green" } })' | cat -v
 {^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: { key: { color: "red" }, int: { color: "xterm28" }, string: { color: "#a6e22e", background: "brightBlack" } } })' | cat -v
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { key: { color: "red" }, int: { color: "xterm28" }, string: { color: "#a6e22e", background: "brightBlack" } })' | cat -v
 {^[[31ma^[[0m:[^[[38;5;28m1^[[0m,^[[38;2;166;226;46;100m"x"^[[0m]}
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: 1 }, { width: 50, palette: { key: { color: "red" }, border: { background: "white" } } })' | cat -v
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: 1 }, width: 50, palette: { key: { color: "red" }, border: { background: "white" } })' | cat -v
 ^[[47m                                                  ^[[0m
 ^[[47m ^[[0m{                                               ^[[47m ^[[0m
 ^[[47m ^[[0m  ^[[31ma^[[0m: 1                                          ^[[47m ^[[0m
 ^[[47m ^[[0m}                                               ^[[47m ^[[0m
 ^[[47m                                                  ^[[0m
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], { layout: @compact, width: 50 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], layout: @compact, width: 50)'
 [1000000,2000000,3000000,4000000,5000000,6000000,\
 7000000,8000000]
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } } })'
-program:1:1-108: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
+program:1:1-104: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 ```
 
-A style option of the wrong type, a symbol which names no width, a width
+A style keyword argument of the wrong type, a symbol which names no width,
+a width
 outside the range, a record which is not a well-formed palette record (a
 per-mode record of `fvi`'s among them, and a palette with a color which is
 not one color), or a `border` with no width of a number of columns is a

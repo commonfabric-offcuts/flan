@@ -32,12 +32,13 @@ a stream it gives none for is not bound. A stream a
 
 Besides [an object's](./object.md#methods):
 
-* `.printStr(<string>)`, `.printStr(<string>, <options>)` -- Prints a
+* `.printStr(<string>)`, `.printStr(<string>, style: <style>)` -- Prints a
   [`string`](../data-model/string.md)'s content as it is: no quotes, no
   escapes, and nothing added, so no newline but one the string has. The
   first argument must be a string, and one with an unpaired surrogate is an
-  error, since text is written as UTF-8. The options are a record which
-  asks for the text to be [in a style](#the-style-of-a-printed-string).
+  error, since text is written as UTF-8. The optional
+  [keyword argument](../flan/README.md#keyword-arguments) `style` asks for
+  the text to be [in a style](#the-style-of-a-printed-string).
 * `.writeBytes(<blob>)` -- Writes a [`blob`](../data-model/blob.md)'s
   bytes as they are: nothing added, and in no style. (Where the evaluating
   context has no way to write bytes to the stream, they go to it as text,
@@ -56,7 +57,7 @@ Every method produces
 The stream knows no format: a program prints a value to it with a
 [data format](./data-formats.md)'s `write`, which takes the stream as an
 argument and prints the value in its format, and then a newline, laid out
-and styled as the [print options](./data-formats.md#the-print-options) and
+and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-arguments) and
 the stream's host settings say.
 
 ```
@@ -68,7 +69,7 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] })'
   ]
 }
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: [1, "x"] }, { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
 $ fvi --no-read 'stderr.printStr("to the standard error\n")' 2>&1
@@ -77,10 +78,9 @@ to the standard error
 
 ## The style of a printed string
 
-The options of `printStr` are a [`record`](../data-model/record.md) with one
-key, or none:
+The keyword argument of `printStr`, which it may be given or not, is:
 
-* `style`: A record: the style. With no such key, the output is plain.
+* `style`: A record: the style. Without it, the output is plain.
 
 In detail:
 
@@ -88,9 +88,7 @@ In detail:
   [palette](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes) is:
   any of `bold` and `dim` (booleans), `color` (the foreground), and
   `background`, each color exactly one color, written in its own form, as
-  [in a palette given to a data format's `write`](./data-formats.md#the-style-options).
-
-An empty record is the same as no options.
+  [in a palette given to a data format's `write`](./data-formats.md#the-style-keyword-arguments).
 
 The whole string is printed in the style: each line of it begins with the
 style's escape sequence and ends reset, with the newline between two lines
@@ -104,16 +102,16 @@ with no `style`, the string is plain, whatever the stream and the `--tty`
 option.
 
 ```
-$ fvi --no-read 'stdout.printStr("warning: ", { style: { bold: true, color: "red" } }); stdout.printStr("two\nlines\n", { style: { dim: true, color: "#888" } })' | cat -v
+$ fvi --no-read 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { dim: true, color: "#888" })' | cat -v
 ^[[1;31mwarning: ^[[0m^[[2;38;2;136;136;136mtwo^[[0m
 ^[[2;38;2;136;136;136mlines^[[0m
 
-$ fvi --no-read 'stdout.printStr("x", { color: @ansi16, style: { bold: true } })'
-program:1:1-63: Unknown print option: `color`.
+$ fvi --no-read 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
+program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
 ```
 
-A key other than `style`, a value of the wrong type, or a record which is not
-a well-formed style record is a
+A keyword other than `style`, a value of the wrong type, or a record which
+is not a well-formed style record is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
 string is printed.
 

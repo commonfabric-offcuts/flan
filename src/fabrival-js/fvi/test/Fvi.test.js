@@ -2,7 +2,7 @@
 
 import { PaletteOverride, TtyOptions, WriteFormat } from '@this/cli-common';
 import {
-  FabricBoolean, FabricSymbol, Fabrival, Fval1Parser, Fval1Stringifier,
+  FabricBoolean, Fabrival, Fval1Parser, Fval1Stringifier,
   StringUtil
 } from '@this/fabrival';
 import { Fvi } from '@this/fvi';
@@ -1069,7 +1069,7 @@ describe('the output width', () => {
  * Gets the text of a program's call which writes a value to a stream with
  * resolved print options, as `fvi` writes a result: the call of the
  * `write()` of the data format the options name, with the rest of the
- * options.
+ * options as its keyword arguments.
  *
  * @param {string} stream The stream's name.
  * @param {string} value The value's text.
@@ -1077,11 +1077,14 @@ describe('the output width', () => {
  * @returns {string} The program text.
  */
 const writeCall = (stream, value, record) => {
-  const format = /** @type {*} */ (record.getElseNull('format')).string;
-  const rest   = record._model_without(new FabricSymbol('format'));
+  const format   = /** @type {*} */ (record.getElseNull('format')).string;
+  const keywords = [...record.entries()]
+    .filter(([key]) => (key !== 'format'))
+    .map(([key, v]) =>
+      `, ${key}: ${Fval1Stringifier.stringify(v, Fval1Stringifier.COMPACT)}`)
+    .join('');
 
-  return `core.dataFormats.${format}.write(${stream}, ${value}, `
-    + `${Fval1Stringifier.stringify(rest, Fval1Stringifier.COMPACT)})`;
+  return `core.dataFormats.${format}.write(${stream}, ${value}${keywords})`;
 };
 
 describe('results and a data format\'s `write()`', () => {
@@ -1237,7 +1240,7 @@ describe('results and a data format\'s `write()`', () => {
       const result  = run([...args, `--incremental-writes=${mode}`, '[1, iota]']);
       const printed = run([...args, `--incremental-writes=${otherMode(mode)}`,
         'core.dataFormats.fval1.write(stdout, [1, iota], '
-        + `{ incrementalWrites: ${mode === 'on'} })`]);
+        + `incrementalWrites: ${mode === 'on'})`]);
 
       expect(result.status).toBe(1);
       expect(printed.status).toBe(1);
@@ -1253,7 +1256,7 @@ describe('results and a data format\'s `write()`', () => {
     for (const incremental of [false, true]) {
       const printed = run([...args,
         'core.dataFormats.fval1.write(stderr, [1, iota], '
-        + `{ incrementalWrites: ${incremental} })`]);
+        + `incrementalWrites: ${incremental})`]);
 
       expect(printed.stderr.startsWith('[\n  1,\n  ')).toBe(incremental);
     }
@@ -2090,9 +2093,9 @@ describe('the streams `stdout` and `stderr`', () => {
     const args = ['--no-read', '--write-format=compact',
       '--tty={ color: @ansi16 }'];
     const result = run([...args,
-      'core.dataFormats.debug.write(stdout, "x", { layout: @compact }); '
+      'core.dataFormats.debug.write(stdout, "x", layout: @compact); '
         + 'stdout.printStr("y\\n"); '
-        + 'core.dataFormats.debug.write(stderr, "z", { layout: @compact }); "r"']);
+        + 'core.dataFormats.debug.write(stderr, "z", layout: @compact); "r"']);
 
     expect(result.status).toBe(0);
     // A string is styled; `printStr` is never.
@@ -2108,8 +2111,8 @@ describe('the streams `stdout` and `stderr`', () => {
       '--tty={ color: @ansi16, width: 50 }'];
     const long = `[${Array(20).fill('1000').join(', ')}]`;
     const result = run([...args,
-      `core.dataFormats.debug.write(stdout, ${long}, { layout: @compact, palette: {} }); `
-        + `core.dataFormats.debug.write(stderr, ${long}, { layout: @compact, width: @none })`]);
+      `core.dataFormats.debug.write(stdout, ${long}, layout: @compact, palette: {}); `
+        + `core.dataFormats.debug.write(stderr, ${long}, layout: @compact, width: @none)`]);
 
     expect(result.status).toBe(0);
     // An empty palette styles nothing; the width is still `--tty`'s.
@@ -2121,8 +2124,8 @@ describe('the streams `stdout` and `stderr`', () => {
   });
 
   test('detect each stream on its own', () => {
-    const program = 'core.dataFormats.debug.write(stdout, 1, { layout: @compact }); '
-      + 'core.dataFormats.debug.write(stderr, 2, { layout: @compact })';
+    const program = 'core.dataFormats.debug.write(stdout, 1, layout: @compact); '
+      + 'core.dataFormats.debug.write(stderr, 2, layout: @compact)';
     const onlyStdout = run(['--no-read', program], {}, {},
       { isTTY: true, columns: 80, stderrIsTTY: false });
     const onlyStderr = run(['--no-read', program],
@@ -2136,8 +2139,8 @@ describe('the streams `stdout` and `stderr`', () => {
 
   test('style neither stream with `--tty=none`, terminals or not', () => {
     const result = run(['--no-read', '--tty=none',
-      'core.dataFormats.debug.write(stdout, 1, { layout: @compact }); '
-        + 'core.dataFormats.debug.write(stderr, 2, { layout: @compact })'], {}, {},
+      'core.dataFormats.debug.write(stdout, 1, layout: @compact); '
+        + 'core.dataFormats.debug.write(stderr, 2, layout: @compact)'], {}, {},
     { isTTY: true, columns: 80, stderrIsTTY: true, stderrColumns: 80 });
 
     expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '2\n' });
@@ -2176,7 +2179,7 @@ describe('the streams `stdout` and `stderr`', () => {
   test('leave out a `border` a stream has no width to draw', () => {
     const result = run(['--no-read',
       '--tty={ color: @ansi16, paletteOverrides: { border: { background: "white" } } }',
-      'core.dataFormats.debug.write(stderr, 1, { layout: @compact })'], {}, {},
+      'core.dataFormats.debug.write(stderr, 1, layout: @compact)'], {}, {},
     { isTTY: true, columns: 60, stderrIsTTY: false });
 
     expect(result.status).toBe(0);

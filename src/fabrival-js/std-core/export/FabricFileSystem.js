@@ -119,23 +119,24 @@ export class FabricFileSystem extends FabricObject {
 
   /**
    * Applies the model method `openWrite`: opens a file to write, emptying it
-   * first or, with the option `append`, adding to its end; creating it if it
+   * first or, with the keyword argument `append: true`, adding to its end;
+   * creating it if it
    * is not there. What is written goes to the file as it is printed. It is
    * never a terminal, so a stream opened here has no terminal settings:
    * what it prints is styled or laid out only as a program's options ask.
    *
    * @param {BaseFabricValue} path The path, a `string` value.
-   * @param {?BaseFabricValue} [options] The options, a `record` value whose
-   *   one key, optional, is `append` (a `boolean`; `false` with no such
-   *   key). An optional argument (see `_prot_optionalArguments()`).
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none: the
+   *   one keyword, optional, is `append` (a `boolean`; `false` without it).
    * @returns {FabricOutputStream} The stream.
    * @throws {FabrivalRuntimeError} Thrown if the path is not a string, if
-   *   the options are not as described, or if the file cannot be opened
+   *   `append` is not a `boolean`, or if the file cannot be opened
    *   (``Cannot open file: <code>.``).
    */
-  _model_openWrite(path, options = null) {
+  _model_openWrite(path, keywords = null) {
     const name   = FabricFileSystem.#pathOf('openWrite', path);
-    const append = FabricFileSystem.#appendOf(options);
+    const append = FabricFileSystem.#appendOf(keywords);
     const output = FabricFileSystem.#opening(
       () => this.#opener.openOutput(name, append));
     const text   = new TextPrintSink((t) => output.write(t));
@@ -169,48 +170,27 @@ export class FabricFileSystem extends FabricObject {
   /** @type {string} The key of the option `append`. */
   static #KEY_APPEND = 'append';
 
-  /** @type {string} What `openWrite`'s options are of, for their errors. */
-  static #SUBJECT = 'write';
-
   /**
-   * Gets whether `openWrite`'s options ask to append.
+   * Gets whether `openWrite` is to append, from its keyword arguments: the
+   * keyword `append`, a `boolean`, `false` without it.
    *
-   * @param {?BaseFabricValue} options The options, a `record` value, or
-   *   `null` for none.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none (the runtime has checked that `append`
+   *   is the only keyword).
    * @returns {boolean} Whether to append.
-   * @throws {FabrivalRuntimeError} Thrown if the options are not as
-   *   described.
+   * @throws {FabrivalRuntimeError} Thrown if `append` is not a `boolean`.
    */
-  static #appendOf(options) {
-    if (options === null) {
+  static #appendOf(keywords) {
+    const value = keywords?.get(FabricFileSystem.#KEY_APPEND);
+
+    if (value === undefined) {
       return false;
+    } else if (value.typeName !== 'boolean') {
+      throw FabrivalRuntimeError.printOptionType(
+        FabricFileSystem.#KEY_APPEND, ['boolean'], value.typeName, 'keyword');
     }
 
-    BaseFabricValue.mustBeValue(options);
-
-    if (options.typeName !== 'record') {
-      throw FabrivalRuntimeError.methodArgumentType(
-        'openWrite', 2, 'record', options.typeName);
-    }
-
-    const subject = FabricFileSystem.#SUBJECT;
-    let   append  = false;
-
-    const entries = /** @type {Iterable<[string, *]>} */ (
-      /** @type {*} */ (options).entries());
-
-    for (const [key, value] of entries) {
-      if (key !== FabricFileSystem.#KEY_APPEND) {
-        throw FabrivalRuntimeError.unknownPrintOption(key, subject);
-      } else if (value.typeName !== 'boolean') {
-        throw FabrivalRuntimeError.printOptionType(
-          key, ['boolean'], value.typeName, subject);
-      }
-
-      append = value.value;
-    }
-
-    return append;
+    return /** @type {*} */ (value).value;
   }
 
   /**
@@ -260,7 +240,7 @@ export class FabricFileSystem extends FabricObject {
   }
 
   static {
-    this._prot_optionalArguments('openWrite', 1);
+    this._prot_keywordArgs('openWrite', ['append']);
     Object.freeze(this);
   }
 }

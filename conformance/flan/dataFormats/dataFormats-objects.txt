@@ -86,17 +86,17 @@ exit 1
 # `format` key.
 #
 
-$ flan --eval 'core.dataFormats.fval1.read(stdin, { format: @json })' < /dev/null
+$ flan --eval 'core.dataFormats.fval1.read(stdin, format: @json)' < /dev/null
 --
 stderr:
-program:1:1-53: Unknown read option: `format`.
+program:1:1-49: Method `.read()` takes no keyword argument `format`.
 --
 exit 1
 
-$ flan --eval 'core.dataFormats.fval1.write(stdout, 1, { format: @json })'
+$ flan --eval 'core.dataFormats.fval1.write(stdout, 1, format: @json)'
 --
 stderr:
-program:1:1-58: Unknown print option: `format`.
+program:1:1-54: Method `.write()` takes no keyword argument `format`.
 --
 exit 1
 
@@ -104,7 +104,7 @@ exit 1
 # Every format which reads, reading what every format which writes wrote.
 #
 
-$ printf '[1, "x"]' | flan --eval 'core.dataFormats.debug.write(stdout, core.dataFormats.fval1.read(stdin, { toEnd: true }))'
+$ printf '[1, "x"]' | flan --eval 'core.dataFormats.debug.write(stdout, core.dataFormats.fval1.read(stdin, toEnd: true))'
 [
   1,
   "x"
@@ -136,7 +136,7 @@ $ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval '[core.dataFormats.fvj1.r
 ]
 --
 
-$ flan --eval 'core.dataFormats.fval1.write(stdout, [1, @s], { prefixed: true }); core.dataFormats.fvj1.write(stdout, [1, @s]); core.dataFormats.json.write(stdout, [1.5], { layout: @compact }); core.dataFormats.jsonc.write(stdout, [1.5], { layout: @compact, prefixed: true }); core.dataFormats.debug.write(stdout, [1, iota], { layout: @compact })'
+$ flan --eval 'core.dataFormats.fval1.write(stdout, [1, @s], prefixed: true); core.dataFormats.fvj1.write(stdout, [1, @s]); core.dataFormats.json.write(stdout, [1.5], layout: @compact); core.dataFormats.jsonc.write(stdout, [1.5], layout: @compact, prefixed: true); core.dataFormats.debug.write(stdout, [1, iota], layout: @compact)'
 fval1: [
   1,
   @s

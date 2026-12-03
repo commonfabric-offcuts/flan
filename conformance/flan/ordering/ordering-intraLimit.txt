@@ -55,11 +55,11 @@ instances.fval:
 instances.flan:
 const one = core.dataFormats.fval1.read(stdin)
 const two = core.dataFormats.fval1.read(stdin)
-core.dataFormats.debug.write(stdout, [intrinsics."infix =="(one, one), intrinsics."infix =="(one, two), intrinsics."infix <"(one, two), intrinsics."infix <=>"(one, two), one."op <=>"(two), one."op =="(one)], { layout: @compact })
+core.dataFormats.debug.write(stdout, [intrinsics."infix =="(one, one), intrinsics."infix =="(one, two), intrinsics."infix <"(one, two), intrinsics."infix <=>"(one, two), one."op <=>"(two), one."op =="(one)], layout: @compact)
 const deep = #T@1(one); const deeper = #T@1(two)
-core.dataFormats.debug.write(stdout, "before", { layout: @compact })
-core.dataFormats.debug.write(stdout, intrinsics."infix =="(deep, deep), { layout: @compact })
-core.dataFormats.debug.write(stdout, "after", { layout: @compact })
+core.dataFormats.debug.write(stdout, "before", layout: @compact)
+core.dataFormats.debug.write(stdout, intrinsics."infix =="(deep, deep), layout: @compact)
+core.dataFormats.debug.write(stdout, "after", layout: @compact)
 --
 
 $ flan instances.flan < instances.fval

@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricBlob, FabricClass, FabricObject
+  BaseFabricValue, FabricBlob, FabricClass, FabricObject, FabricRecord
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
@@ -111,18 +111,18 @@ export class FabricOutputStream extends FabricObject {
 
   /**
    * Applies the model method `printStr`: writes a string's content to the
-   * stream, as it is, with nothing added; in a style, if the options ask
-   * for one ({@link PrintTextStyle.fromOptions}).
+   * stream, as it is, with nothing added; in a style, if the keyword
+   * argument `style` asks for one ({@link PrintTextStyle.fromOptions}).
    *
    * @param {BaseFabricValue} string The string, a `string` value.
-   * @param {?BaseFabricValue} [options] The options, a `record` value; an
-   *   optional argument (see `_prot_optionalArguments()`).
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
    * @returns {null} `void`.
-   * @throws {FabrivalRuntimeError} Thrown if the first argument is not a
-   *   string or has an unpaired surrogate, if the options are not as
-   *   described, or if the stream is closed.
+   * @throws {FabrivalRuntimeError} Thrown if the argument is not a string or
+   *   has an unpaired surrogate, if the style is not as described, or if the
+   *   stream is closed.
    */
-  _model_printStr(string, options = null) {
+  _model_printStr(string, keywords = null) {
     BaseFabricValue.mustBeValue(string);
     this.#checkOpen();
 
@@ -137,18 +137,9 @@ export class FabricOutputStream extends FabricObject {
       throw FabrivalRuntimeError.cannotPrintUnpairedSurrogate();
     }
 
-    let style = null;
-
-    if (options !== null) {
-      BaseFabricValue.mustBeValue(options);
-
-      if (options.typeName !== 'record') {
-        throw FabrivalRuntimeError.methodArgumentType(
-          'printStr', 2, 'record', options.typeName);
-      }
-
-      style = PrintTextStyle.fromOptions(options);
-    }
+    const style = ((keywords === null) || (keywords.size === 0))
+      ? null
+      : PrintTextStyle.fromOptions(new FabricRecord([...keywords]), 'keyword');
 
     this.#sink.printStr(text, style);
 
@@ -221,7 +212,7 @@ export class FabricOutputStream extends FabricObject {
   }
 
   static {
-    this._prot_optionalArguments('printStr', 1);
+    this._prot_keywordArgs('printStr', ['style']);
     Object.freeze(this);
   }
 }

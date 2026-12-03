@@ -18,20 +18,22 @@ export class DebugDataFormat extends FabricDataFormat {
 
   /**
    * Applies the model method `write`: writes a value to an output stream in
-   * the `debug` form, followed by a newline, with the print options given.
+   * the `debug` form, followed by a newline, with the print options given as
+   * keyword arguments.
    *
    * @param {BaseFabricValue} stream The stream, an `OutputStream`.
    * @param {BaseFabricValue} value The value.
-   * @param {?BaseFabricValue} [options] The options, a `record` value; an
-   *   optional argument (see `_prot_optionalArguments()`).
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
    * @returns {null} `void`.
    */
-  _model_write(stream, value, options = null) {
-    return FabricDataFormat.writeTo(this.formatName, stream, value, options);
+  _model_write(stream, value, keywords = null) {
+    return FabricDataFormat.writeTo(this.formatName, stream, value, keywords);
   }
 
   static {
-    this._prot_optionalArguments('write', 1);
+    this._prot_keywordArgs('write',
+      ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);
     Object.freeze(this);
   }
 }

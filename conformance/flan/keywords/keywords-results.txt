@@ -180,7 +180,7 @@ $ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
             },
             {
               key: @c,
-              kind: @optionalKeyword,
+              kind: @optKeyword,
               name: @c
             }
           ],

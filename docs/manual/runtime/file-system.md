@@ -23,11 +23,12 @@ Besides [an object's](./object.md#methods):
 
 * `.openRead(<path>)` -- Opens the file at a path to read, as an
   [input stream](./streams.md#input-streams).
-* `.openWrite(<path>)`, `.openWrite(<path>, <options>)` -- Opens the file at
-  a path to write, as an [output stream](./streams.md): emptying it first,
-  or, with the option `append`, adding to its end. A file which is not there
-  is created. The options are a record whose one key, optional, is `append`,
-  a `boolean` (`false` with no such key); another key, or another type, is a
+* `.openWrite(<path>)`, `.openWrite(<path>, append: <boolean>)` -- Opens
+  the file at a path to write, as an [output stream](./streams.md): emptying
+  it first, or, with the [keyword argument](../flan/README.md#keyword-arguments)
+  `append: true`, adding to its end. A file which is not there is created.
+  `append`, which may be left out (as `false`), must be a `boolean`;
+  another type, or another keyword, is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
 
 A path is a `string`, which the evaluating context resolves, as relative to
@@ -40,16 +41,16 @@ error, located at the call: `Cannot open file: <code>.`, with the code the
 host gives for why, such as `ENOENT` for a file which is not there.
 
 A stream opened to write is never a terminal, so what is printed to it is
-styled or laid out only as the program's options say. Close a stream with
+styled or laid out only as the program's keyword arguments say. Close a stream with
 its `.close()`; the evaluating context closes the ones still open when the
 program ends.
 
 ```
 $ flan --eval 'const out = fileSystem.openWrite("notes.txt")
 out.printStr("one\n")
-core.dataFormats.fval1.write(out, [1, 2], { layout: @compact })
+core.dataFormats.fval1.write(out, [1, 2], layout: @compact)
 out.close()
-=> core.dataFormats.string.read(fileSystem.openRead("notes.txt"), { toEnd: true })'
+=> core.dataFormats.string.read(fileSystem.openRead("notes.txt"), toEnd: true)'
 """
 one
 [1,2]

@@ -169,11 +169,14 @@ export class ReadOptions {
    * @param {?BaseFabricValue} options The options, a `record`, or `null`
    *   for none.
    * @param {string} format The format, one of {@link ReadOptions.FORMATS}.
+   * @param {string} [subject] What the options are of, for errors (see
+   *   `FabrivalRuntimeError.printOptionType()`): `read` (the default), or
+   *   `keyword` for a data format's `read()`'s keyword arguments.
    * @returns {ReadOptions} The instance.
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
    *   described.
    */
-  static fromOptions(options, format) {
+  static fromOptions(options, format, subject = ReadOptions.#SUBJECT) {
     if (options === null) {
       return (format === ReadOptions.FVAL1)
         ? ReadOptions.DEFAULT
@@ -186,7 +189,6 @@ export class ReadOptions {
       throw FabrivalArgumentError.mustBe('options', 'record value');
     }
 
-    const subject = ReadOptions.#SUBJECT;
     let   split   = null;
     let   toEnd   = false;
 

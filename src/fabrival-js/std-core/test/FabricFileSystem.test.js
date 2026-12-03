@@ -1,6 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricBlob, FabricIota, FabricObject, FabricString, IotaFactory
+  BaseFabricValue, FabricBlob, FabricIota, FabricObject, FabricString,
+  IotaFactory
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import {
@@ -152,11 +153,13 @@ describe('FabricFileSystem', () => {
   test('`openWrite()` with `append: true` adds to the file\'s end; `false` empties it', () => {
     const { fs, files } = fileSystemOver({ 'c.txt': 'old\n' });
 
-    fs._model_openWrite(new FabricString('c.txt'), valueOf('{ append: true }'))
+    fs._model_openWrite(new FabricString('c.txt'),
+      new Map([['append', valueOf('true')]]))
       ._model_printStr(new FabricString('new\n'));
     expect(files.get('c.txt')).toBe('old\nnew\n');
 
-    fs._model_openWrite(new FabricString('c.txt'), valueOf('{ append: false }'))
+    fs._model_openWrite(new FabricString('c.txt'),
+      new Map([['append', valueOf('false')]]))
       ._model_printStr(new FabricString('x'));
     expect(files.get('c.txt')).toBe('x');
   });
@@ -174,19 +177,16 @@ describe('FabricFileSystem', () => {
         + ' got `int`.'));
   });
 
-  test('`openWrite()`\'s options are checked', () => {
+  test('`openWrite()`\'s keyword argument `append` is checked', () => {
     const { fs } = fileSystemOver();
     const path   = new FabricString('d.txt');
 
-    expect(() => fs._model_openWrite(path, valueOf('[]')))
+    expect(() => fs._model_openWrite(path, new Map([['append', valueOf('1')]])))
       .toThrow(new FabrivalRuntimeError(
-        'Argument 2 of `.openWrite()` must be a value of type `record`;'
-        + ' got `array`.'));
-    expect(() => fs._model_openWrite(path, valueOf('{ append: 1 }')))
-      .toThrow(new FabrivalRuntimeError(
-        'Write option `append` must be a value of type `boolean`; got `int`.'));
-    expect(() => fs._model_openWrite(path, valueOf('{ q: true }')))
-      .toThrow(new FabrivalRuntimeError('Unknown write option: `q`.'));
+        'Keyword argument `append` must be a value of type `boolean`;'
+        + ' got `int`.'));
+    expect(BaseFabricValue.keywordArgsOf(
+      /** @type {*} */ (fs)._model_openWrite)).toStrictEqual(['append']);
   });
 
   test('a file which cannot be opened is a runtime error with the host\'s code', () => {

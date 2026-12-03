@@ -134,7 +134,7 @@ describe('keyword parameters and arguments', () => {
     const fn = Function.of(null, [
       { name: 'a', kind: 'required' },
       { name: 'v', kind: 'keyword', key: 'k' },
-      { name: 'w', kind: 'optionalKeyword', key: 'j' }
+      { name: 'w', kind: 'optKeyword', key: 'j' }
     ], VarRef.of('a'));
 
     expect(fn.params[1]).toStrictEqual({ name: 'v', kind: 'keyword', key: 'k' });
@@ -193,6 +193,6 @@ describe('`FabricFunction` keyword parameters', () => {
   test('declares that its `op ()` takes any keywords', () => {
     const member = FabricFunction.prototype['_model_op ()'];
 
-    expect(BaseFabricValue.keywordArgumentsOf(member)).toBe(null);
+    expect(BaseFabricValue.keywordArgsOf(member)).toBe(null);
   });
 });

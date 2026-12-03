@@ -1866,7 +1866,7 @@ export class LanguageParser extends LanguageValueParser {
 
     /**
      * @type {Array<{ name: string,
-     *   kind: 'required'|'optional'|'rest'|'keyword'|'optionalKeyword',
+     *   kind: 'required'|'optional'|'rest'|'keyword'|'optKeyword',
      *   key?: string }>}
      */
     const params      = [];
@@ -1896,7 +1896,7 @@ export class LanguageParser extends LanguageValueParser {
         keys.add(key);
         names.add(binding);
         params.push({
-          name: binding, kind: optional ? 'optionalKeyword' : 'keyword', key
+          name: binding, kind: optional ? 'optKeyword' : 'keyword', key
         });
 
         const after = this._prot_next();
@@ -2562,7 +2562,7 @@ export class LanguageParser extends LanguageValueParser {
       // The operand ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
     } else if (commaEnds) {
-      const item = this.#keywordArgumentFrom(token, closer);
+      const item = this.#keywordArgFrom(token, closer);
 
       if (item !== null) {
         const { keyStart, valueEnd } = item.positions;
@@ -2624,7 +2624,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {?KeywordItem} The keyword argument, or `null` if the token
    *   begins none.
    */
-  #keywordArgumentFrom(token, closer) {
+  #keywordArgFrom(token, closer) {
     const keyStart = token.position;
 
     if (token.isPunctuation(':')) {
@@ -2793,7 +2793,7 @@ export class LanguageParser extends LanguageValueParser {
 
         if (arg instanceof KeywordItem) {
           if (keys.has(arg.key)) {
-            throw FabrivalSyntaxError.keywordArgumentTwice(
+            throw FabrivalSyntaxError.keywordArgTwice(
               arg.key, arg.location);
           }
 

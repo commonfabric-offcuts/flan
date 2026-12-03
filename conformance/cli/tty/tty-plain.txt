@@ -214,8 +214,8 @@ $ fvi --write-format=compact --tty='{ color: @none, width: 50 }' \
 78901234567890123456789"
 --
 
-$ fvi --tty=none --write-format=fvj1 "core.dataFormats.fval1.write(stdout, it, { \
-    layout: @compact, prefixed: false, width: 50 })" < digits-120.fval
+$ fvi --tty=none --write-format=fvj1 "core.dataFormats.fval1.write(stdout, it, \
+    layout: @compact, prefixed: false, width: 50)" < digits-120.fval
 "012345678901234567890123456789012345678901234567\
 8901234567890123456789012345678901234567890123456\
 78901234567890123456789"
@@ -239,8 +239,8 @@ fval1: {
 }
 --
 
-$ fvi --tty=none --write-format=fvj1 "core.dataFormats.fval1.write(stdout, it, { \
-    layout: @simpleIndented, prefixed: true, width: 60 })" < record.fval
+$ fvi --tty=none --write-format=fvj1 "core.dataFormats.fval1.write(stdout, it, \
+    layout: @simpleIndented, prefixed: true, width: 60)" < record.fval
 fval1: {
   deep: {
     deeper: {
@@ -262,7 +262,7 @@ $ fvi --tty='{ color: @none }' --write-format=debug:compact < record.fval
 {deep:{deeper:{deepest:"0123456789 0123456789 0123456789 0123456789"}},list:[1,2,"0123456789 0123456789 0123456789 0123456789 0123456789 0123"],name:"a record with one long line in it, which is wrapped"}
 --
 
-$ fvi --tty=none --write-format=fvj1 "core.dataFormats.debug.write(stdout, it, { \
-    layout: @compact, prefixed: false, width: @none })" < record.fval
+$ fvi --tty=none --write-format=fvj1 "core.dataFormats.debug.write(stdout, it, \
+    layout: @compact, prefixed: false, width: @none)" < record.fval
 {deep:{deeper:{deepest:"0123456789 0123456789 0123456789 0123456789"}},list:[1,2,"0123456789 0123456789 0123456789 0123456789 0123456789 0123"],name:"a record with one long line in it, which is wrapped"}
 --

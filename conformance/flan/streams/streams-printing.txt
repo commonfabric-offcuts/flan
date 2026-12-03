@@ -96,7 +96,7 @@ stderr:
 # The options: `format`, `layout`, and `prefixed`.
 #
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], {})'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -105,11 +105,11 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], {})'
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @compact)'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], { layout: @simpleIndented })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @simpleIndented)'
 [
   1,
   {
@@ -127,15 +127,15 @@ $ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], layout: @compact)'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], { layout: @compact, prefixed: true })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], layout: @compact, prefixed: true)'
 fval1:[1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], { prefixed: true })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], prefixed: true)'
 fval1: [
   1,
   {
@@ -157,20 +157,20 @@ $ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }], { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }], layout: @compact)'
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], layout: @compact)'
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], { layout: @compact, prefixed: true })'
+$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], layout: @compact, prefixed: true)'
 // -*- jsonc -*-
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], { layout: @compact, prefixed: false })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], layout: @compact, prefixed: false)'
 [1,#object(iota)]
 --
 
@@ -179,8 +179,11 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], { layout: @comp
 #
 
 $ fvi --read-value='{ layout: @compact }' 'core.dataFormats.fval1.write(stdout, [1, "x"], it)'
-[1,"x"]
 --
+stderr:
+--read-value #1: program:1:1-50: Method `.write()` takes 2 arguments; got 3.
+--
+exit 1
 
 #
 # What is printed and the results come out in the order they are produced,
@@ -213,7 +216,7 @@ $ fvi --write-format=compact --incremental-writes=on 'stdout.printStr("<"); it; 
 >
 --
 
-$ fvi --write-format=compact 'core.dataFormats.fval1.write(stdout, it, { layout: @compact }); it.type' < series.fval
+$ fvi --write-format=compact 'core.dataFormats.fval1.write(stdout, it, layout: @compact); it.type' < series.fval
 1
 @int
 "two"

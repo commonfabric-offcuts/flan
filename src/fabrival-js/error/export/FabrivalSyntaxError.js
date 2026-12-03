@@ -778,7 +778,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where the second one is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static keywordArgumentTwice(key, location) {
+  static keywordArgTwice(key, location) {
     return new FabrivalSyntaxError(
       `Cannot give the keyword argument \`${key}\` twice.`, location);
   }

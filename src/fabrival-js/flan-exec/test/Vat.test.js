@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricFunction, FabricIota } from '@this/data-model';
+import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -272,24 +272,22 @@ describe('an expression which produces `void`', () => {
 });
 
 describe('a method with an optional argument', () => {
-  const sink = { printStr: () => null, printValue: () => null };
-  const run  = (text) => prepare(text)
-    .evaluateElseNull(new Vat({ stdout: sink }).globalEnvironment);
+  const run = (text) => prepare(text)
+    .evaluateElseNull(new Vat({ stdout: QUIET_SINK }).globalEnvironment);
 
   test('takes the required arguments alone, or with the optional one', () => {
-    expect(run('core.dataFormats.debug.write(stdout, 1)')).toBeNull();
-    expect(run('core.dataFormats.debug.write(stdout, 1, {})')).toBeNull();
-    expect(run('core.dataFormats.debug.write(stdout, ...[1, {}])')).toBeNull();
+    expect(run('(5)."op -"()')).toStrictEqual(new FabricInt(-5n));
+    expect(run('(5)."op -"(2)')).toStrictEqual(new FabricInt(3n));
+    expect(run('(5)."op -"(...[2])')).toStrictEqual(new FabricInt(3n));
   });
 
   test.each`
-    text                               | count
-    ${'core.dataFormats.debug.write(stdout)'}                   | ${1}
-    ${'core.dataFormats.debug.write(stdout, 1, {}, 3)'}         | ${4}
-    ${'core.dataFormats.debug.write(stdout, ...[1, {}, 3, 4])'} | ${5}
+    text                         | count
+    ${'(5)."op -"(1, 2)'}        | ${2}
+    ${'(5)."op -"(...[1, 2, 3])'} | ${3}
   `('refuses $count arguments', ({ text, count }) => {
     expect(() => run(text)).toThrow(
-      `Method \`.write()\` takes 2 or 3 arguments; got ${count}.`);
+      `Method \`."op -"()\` takes 0 or 1 arguments; got ${count}.`);
   });
 });
 

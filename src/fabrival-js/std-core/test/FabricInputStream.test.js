@@ -247,9 +247,11 @@ const readValue = (stream, options = null) => {
 
   const dataFormat =
     /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
+  // The rest of the options are the keyword arguments of `read()`.
   const value = (rest === null)
     ? dataFormat._model_read(stream)
-    : dataFormat._model_read(stream, rest);
+    : dataFormat._model_read(stream,
+      new Map(/** @type {*} */ (rest).entries()));
 
   return (value === null)
     ? null
@@ -499,16 +501,18 @@ describe('reading values through a data format', () => {
       .toBe('" 2"');
   });
 
+  // These call `read()` directly, as the runtime does once it has checked the
+  // keywords against those `read()` declares (a call from Flan with an
+  // undeclared keyword gets the runtime's "takes no keyword argument").
   test.each`
     options                                    | message
-    ${'1'}                                     | ${'Argument 2 of `.read()` must be a value of type `record`; got `int`.'}
     ${'{ format: @string, split: @comma }'}    | ${'Unknown read split: `comma`.'}
-    ${'{ split: @nullSeparated }'}             | ${'Cannot use the read option `split` with the format `fval1`.'}
-    ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the read option `split` with the format `json`.'}
-    ${'{ formats: @json }'}                    | ${'Unknown read option: `formats`.'}
-    ${'{ toEnd: @yes }'}                       | ${'Read option `toEnd` must be a value of type `boolean`; got `symbol`.'}
-    ${'{ format: @string, split: @nullTerminated, toEnd: true }'} | ${'Cannot use the read option `split` with `toEnd: true`.'}
-  `('checks its options: $options', ({ options, message }) => {
+    ${'{ split: @nullSeparated }'}             | ${'Cannot use the keyword argument `split` with the format `fval1`.'}
+    ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the keyword argument `split` with the format `json`.'}
+    ${'{ formats: @json }'}                    | ${'Unknown keyword argument: `formats`.'}
+    ${'{ toEnd: @yes }'}                       | ${'Keyword argument `toEnd` must be a value of type `boolean`; got `symbol`.'}
+    ${'{ format: @string, split: @nullTerminated, toEnd: true }'} | ${'Cannot use the keyword argument `split` with `toEnd: true`.'}
+  `('checks its keyword arguments: $options', ({ options, message }) => {
     const stream = streamOfText('1');
 
     expect(() => readValue(stream, options)).toThrow(FabrivalRuntimeError);
@@ -516,12 +520,12 @@ describe('reading values through a data format', () => {
     expect(readValue(stream)).toBe('1');
   });
 
-  test('`read` takes at most one argument after the stream', () => {
-    for (const name of ['fval1', 'string']) {
-      const format = /** @type {*} */ (FabricDataFormats.forNameElseNull(name));
+  test('`read` declares the keyword arguments it takes', () => {
+    const keywordsOf = (name) => BaseFabricValue.keywordArgsOf(
+      /** @type {*} */ (FabricDataFormats.forNameElseNull(name))._model_read);
 
-      expect(BaseFabricValue.optionalArgumentsOf(format._model_read)).toBe(1);
-    }
+    expect(keywordsOf('fval1')).toStrictEqual(['toEnd']);
+    expect(keywordsOf('string')).toStrictEqual(['split', 'toEnd']);
   });
 
   test('has no model method `readValue`', () => {

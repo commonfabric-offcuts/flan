@@ -146,7 +146,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '[1, 2][iota().name ?? 1]; "abc".hash(iota().name ?? @flan).tag; core.dataFormats.debug.write(stdout, iota().name ?? 4, { layout: @compact })'
+  '[1, 2][iota().name ?? 1]; "abc".hash(iota().name ?? @flan).tag; core.dataFormats.debug.write(stdout, iota().name ?? 4, layout: @compact)'
 2
 @flan
 4

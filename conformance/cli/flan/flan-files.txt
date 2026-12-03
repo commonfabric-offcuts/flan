@@ -80,7 +80,7 @@ $ flan --eval 'const o = fileSystem.openWrite("emptied.txt"); o.printStr("new\n"
 new
 --
 
-$ flan --eval 'const o = fileSystem.openWrite("appended.txt", { append: true }); o.printStr("more\n"); o.close()' \
+$ flan --eval 'const o = fileSystem.openWrite("appended.txt", append: true); o.printStr("more\n"); o.close()' \
   && cat appended.txt
 earlier text
 more
@@ -159,17 +159,17 @@ program:1:21-26: Argument 1 of `.openRead()` must be a value of type `string`; g
 --
 exit 1
 
-$ flan --eval 'fileSystem.openWrite("w.txt", { append: 1 })'
+$ flan --eval 'fileSystem.openWrite("w.txt", append: 1)'
 --
 stderr:
-program:1:1-44: Write option `append` must be a value of type `boolean`; got `int`.
+program:1:1-40: Keyword argument `append` must be a value of type `boolean`; got `int`.
 --
 exit 1
 
-$ flan --eval 'fileSystem.openWrite("w.txt", { truncate: true })'
+$ flan --eval 'fileSystem.openWrite("w.txt", truncate: true)'
 --
 stderr:
-program:1:1-49: Unknown write option: `truncate`.
+program:1:1-45: Method `.openWrite()` takes no keyword argument `truncate`.
 --
 exit 1
 

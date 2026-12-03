@@ -145,22 +145,23 @@ export class FabricDataFormat extends FabricInstance {
    * @param {string} name The format's name, one of `PrintFormat.FORMATS`.
    * @param {BaseFabricValue} stream The stream, an `OutputStream`.
    * @param {BaseFabricValue} value The value.
-   * @param {?BaseFabricValue} options The options, a `record` value, or
-   *   `null` for none.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments (see `BaseFabricValue.keywordArgsOf()`), or `null` for
+   *   none.
    * @returns {null} `void`.
    * @throws {FabrivalRuntimeError} Thrown if an argument is not as needed,
    *   the stream is closed, or the value cannot be written in the format.
    */
-  static writeTo(name, stream, value, options) {
+  static writeTo(name, stream, value, keywords) {
     const output = FabricDataFormat.outputStreamArgument('write', 1, stream);
 
     BaseFabricValue.mustBeValue(value);
-    FabricDataFormat.optionsArgument('write', 3, options);
 
-    const format = ((options === null) && (name === PrintFormat.DEBUG))
+    const options = FabricDataFormat.keywordsRecord(keywords);
+    const format  = ((options === null) && (name === PrintFormat.DEBUG))
       ? PrintFormat.DEFAULT
       : PrintFormat.fromOptions(
-        options ?? FabricDataFormat.#NO_OPTIONS, name);
+        options ?? FabricDataFormat.#NO_OPTIONS, name, 'keyword');
 
     output.writeValue(value, format);
 
@@ -168,27 +169,20 @@ export class FabricDataFormat extends FabricInstance {
   }
 
   /**
-   * Checks an optional options argument, as a format's `read` and `write`
-   * take one: absent (`null`), or a `record`.
+   * Gets a method's keyword arguments as the record of options the option
+   * readers (`ReadOptions`, `PrintFormat`, `PrintTextStyle`) take, each key
+   * a keyword, with its value; or `null` for none. The runtime has already
+   * checked the keywords against those the method declares (see
+   * `BaseFabricValue._prot_keywordArgs()`).
    *
-   * @param {string} method The method name, without the dot.
-   * @param {number} index Which argument (1-based).
-   * @param {?BaseFabricValue} value The argument, or `null` if there is
-   *   none.
-   * @returns {?BaseFabricValue} The argument.
-   * @throws {FabrivalRuntimeError} Thrown if it is not a `record`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricRecord} The record, or `null` if there are none.
    */
-  static optionsArgument(method, index, value) {
-    if (value !== null) {
-      BaseFabricValue.mustBeValue(value);
-
-      if (value.typeName !== 'record') {
-        throw FabrivalRuntimeError.methodArgumentType(
-          method, index, 'record', value.typeName);
-      }
-    }
-
-    return value;
+  static keywordsRecord(keywords) {
+    return ((keywords === null) || (keywords.size === 0))
+      ? null
+      : new FabricRecord([...keywords]);
   }
 
   /**

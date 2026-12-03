@@ -14,7 +14,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {{ name: string,
- *   kind: 'required'|'optional'|'rest'|'keyword'|'optionalKeyword',
+ *   kind: 'required'|'optional'|'rest'|'keyword'|'optKeyword',
  *   key?: string }}
  *   FunctionParam
  * A function's parameter: the name it binds, its kind, and, for a keyword
@@ -23,7 +23,7 @@ import { AstPayload } from '#p/AstPayload';
  * and otherwise binds its name to `void`; a `rest` one, the last positional
  * one if there is one, binds an array of the positional arguments after
  * those the others take. A `keyword` parameter binds the keyword argument
- * of its keyword, which the call must give; an `optionalKeyword` one binds
+ * of its keyword, which the call must give; an `optKeyword` one binds
  * it if the call gives it, and otherwise binds its name to `void`. Keyword
  * parameters come after all the positional ones.
  */
@@ -42,7 +42,7 @@ import { AstPayload } from '#p/AstPayload';
  * expr }`, whose `name` is a `symbol` and whose `params` is an array of
  * records `{ name, kind, key? }`, each `name` a `symbol`, each `kind` the
  * symbol `@required`, `@optional`, `@rest`, `@keyword`, or
- * `@optionalKeyword`, and each `key` (a keyword parameter's only) a `symbol`
+ * `@optKeyword`, and each `key` (a keyword parameter's only) a `symbol`
  * (see the manual's page on Flan AST types); the getters give the names as
  * strings.
  */
@@ -66,7 +66,7 @@ export class Function extends FabricInstance {
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order:
    *   the `required` ones, then the `optional` ones, then at most one
-   *   `rest`, then the `keyword` and `optionalKeyword` ones in any order; no
+   *   `rest`, then the `keyword` and `optKeyword` ones in any order; no
    *   two with the same name, and no two keyword ones with the same key.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
@@ -163,7 +163,7 @@ export class Function extends FabricInstance {
    * come in (the two keyword kinds being of one rank).
    */
   static #KINDS = Object.freeze(
-    ['required', 'optional', 'rest', 'keyword', 'optionalKeyword']);
+    ['required', 'optional', 'rest', 'keyword', 'optKeyword']);
 
   /**
    * Makes an instance.
@@ -188,7 +188,7 @@ export class Function extends FabricInstance {
   static #checkParams(params) {
     const what = 'array of `{ name: string, kind: '
       + '\'required\'|\'optional\'|\'rest\'|\'keyword\''
-      + '|\'optionalKeyword\', key?: string }`, in that order of kind '
+      + '|\'optKeyword\', key?: string }`, in that order of kind '
       + '(keyword kinds mixed), at most one `rest`, `key` for exactly the '
       + 'keyword kinds, no name or key twice';
 

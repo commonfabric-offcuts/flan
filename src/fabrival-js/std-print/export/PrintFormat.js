@@ -293,12 +293,15 @@ export class PrintFormat {
    * @param {?string} [format] The format, one of {@link PrintFormat.FORMATS},
    *   which the options then may not name; or `null` (the default) for the
    *   options to name it.
+   * @param {string} [subject] What the options are of, for errors (see
+   *   `FabrivalRuntimeError.printOptionType()`): `print` (the default), or
+   *   `keyword` for a data format's `write()`'s keyword arguments.
    * @returns {PrintFormat} The format.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
    *   not an option, an option of the wrong type, a name which is not a
    *   format or a layout, or an option the format does not take.
    */
-  static fromOptions(options, format = null) {
+  static fromOptions(options, format = null, subject = 'print') {
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
@@ -325,10 +328,10 @@ export class PrintFormat {
         case PrintFormat.KEY_FORMAT: {
           if (fixed) {
             // The format is the data format whose `write()` was called.
-            throw FabrivalRuntimeError.unknownPrintOption(key);
+            throw FabrivalRuntimeError.unknownPrintOption(key, subject);
           }
 
-          name = PrintFormat.symbolOption(key, value);
+          name = PrintFormat.symbolOption(key, value, subject);
 
           if (!PrintFormat.FORMATS.includes(name)) {
             throw FabrivalRuntimeError.unknownPrintFormat(name);
@@ -338,7 +341,7 @@ export class PrintFormat {
         }
 
         case PrintFormat.KEY_LAYOUT: {
-          layout = PrintFormat.symbolOption(key, value);
+          layout = PrintFormat.symbolOption(key, value, subject);
 
           if (!PrintFormat.LAYOUTS.includes(layout)) {
             throw FabrivalRuntimeError.unknownPrintLayout(layout);
@@ -350,7 +353,7 @@ export class PrintFormat {
         case PrintFormat.KEY_PREFIXED: {
           if (value.typeName !== 'boolean') {
             throw FabrivalRuntimeError.printOptionType(
-              key, ['boolean'], value.typeName);
+              key, ['boolean'], value.typeName, subject);
           }
 
           prefixed = value.value;
@@ -360,7 +363,7 @@ export class PrintFormat {
         case PrintFormat.KEY_INCREMENTAL_WRITES: {
           if (value.typeName !== 'boolean') {
             throw FabrivalRuntimeError.printOptionType(
-              key, ['boolean'], value.typeName);
+              key, ['boolean'], value.typeName, subject);
           }
 
           incrementalWrites = value.value;
@@ -370,7 +373,7 @@ export class PrintFormat {
         case PrintStyle.KEY_PALETTE: {
           if (value.typeName !== 'record') {
             throw FabrivalRuntimeError.printOptionType(
-              key, ['record'], value.typeName);
+              key, ['record'], value.typeName, subject);
           }
 
           palette = value;
@@ -378,22 +381,22 @@ export class PrintFormat {
         }
 
         case PrintFormat.KEY_WIDTH: {
-          width = PrintFormat.widthOption(key, value);
+          width = PrintFormat.widthOption(key, value, subject);
           break;
         }
 
         default: {
-          throw FabrivalRuntimeError.unknownPrintOption(key);
+          throw FabrivalRuntimeError.unknownPrintOption(key, subject);
         }
       }
     }
 
     if ((name === PrintFormat.FVJ1) && (layout !== null)) {
       throw FabrivalRuntimeError.printOptionNotForFormat(
-        PrintFormat.KEY_LAYOUT, name);
+        PrintFormat.KEY_LAYOUT, name, subject);
     } else if (prefixed && !PrintFormat.#takesPrefix(name)) {
       throw FabrivalRuntimeError.printOptionNotForFormat(
-        PrintFormat.KEY_PREFIXED, name);
+        PrintFormat.KEY_PREFIXED, name, subject);
     }
 
     const indented = (name !== PrintFormat.FVJ1)

@@ -139,16 +139,16 @@ describe('FabricOutputStream', () => {
     expect(calls[1][2].indented).toBe(true);
   });
 
-  test('a data format\'s `write` reads its options', () => {
+  test('a data format\'s `write` reads its keyword arguments', () => {
     const { stream, calls } = recording();
     const value             = new FabricInt(1n);
-    const options           = Fval1Parser.parseOne('{ layout: @compact }');
+    const keywords          = new Map([['layout', new FabricSymbol('compact')]]);
 
-    expect(dataFormat('json')._model_write(stream, value, options)).toBeNull();
+    expect(dataFormat('json')._model_write(stream, value, keywords)).toBeNull();
     expect(calls[0][2].format).toBe('json');
     expect(calls[0][2].indented).toBe(false);
     expect(dataFormat('debug')._model_write(
-      stream, value, Fval1Parser.parseOne('{}'))).toBeNull();
+      stream, value, new Map())).toBeNull();
     expect(calls[1][2].format).toBe('debug');
     expect(calls[1][2].indented).toBe(true);
   });
@@ -158,12 +158,10 @@ describe('FabricOutputStream', () => {
     const value             = new FabricInt(1n);
     const debug             = dataFormat('debug');
 
-    expect(() => debug._model_write(stream, value, new FabricSymbol('json')))
-      .toThrow('Argument 3 of `.write()` must be a value of type '
-        + '`record`; got `symbol`.');
     expect(() => debug._model_write(
-      stream, value, Fval1Parser.parseOne('{ format: @json }')))
-      .toThrow('Unknown print option: `format`.');
+      stream, value, new Map([['layout', new FabricInt(1n)]])))
+      .toThrow('Keyword argument `layout` must be a value of type '
+        + '`symbol`; got `int`.');
     expect(() => debug._model_write(value, value))
       .toThrow('Argument 1 of `.write()` must be an object of class '
         + '`OutputStream`; got a value of type `int`.');
@@ -175,15 +173,18 @@ describe('FabricOutputStream', () => {
       .toBeUndefined();
   });
 
-  test('each method declares one optional argument', () => {
+  test('each method declares the keyword arguments it takes', () => {
     const { stream } = recording();
 
     expect(dataFormat('debug')._model_write).toHaveLength(2);
     expect(BaseFabricValue.optionalArgumentsOf(dataFormat('debug')._model_write))
-      .toBe(1);
+      .toBe(0);
+    expect(BaseFabricValue.keywordArgsOf(dataFormat('debug')._model_write))
+      .toStrictEqual(
+        ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);
     expect(stream._model_printStr).toHaveLength(1);
-    expect(BaseFabricValue.optionalArgumentsOf(stream._model_printStr))
-      .toBe(1);
+    expect(BaseFabricValue.keywordArgsOf(stream._model_printStr))
+      .toStrictEqual(['style']);
   });
 
   test('`printStr` passes a style on, or `null` for none', () => {
@@ -195,20 +196,17 @@ describe('FabricOutputStream', () => {
     const parse  = (text) => Fval1Parser.parseOne(text);
 
     stream._model_printStr(new FabricString('a'));
-    stream._model_printStr(new FabricString('b'), parse('{}'));
+    stream._model_printStr(new FabricString('b'), new Map());
     stream._model_printStr(new FabricString('c'),
-      parse('{ style: { bold: true } }'));
+      new Map([['style', parse('{ bold: true }')]]));
 
     expect(calls.slice(0, 2)).toStrictEqual([['a', null], ['b', null]]);
     expect(calls[2][0]).toBe('c');
     expect(calls[2][1]).toBeInstanceOf(PrintTextStyle);
     expect(calls[2][1].style.typeName).toBe('record');
     expect(() => stream._model_printStr(new FabricString('e'),
-      new FabricInt(1n))).toThrow(
-      'Argument 2 of `.printStr()` must be a value of type `record`; got `int`.');
-    expect(() => stream._model_printStr(new FabricString('e'),
-      parse('{ color: @rgb }')))
-      .toThrow('Unknown print option: `color`.');
+      new Map([['style', new FabricInt(1n)]]))).toThrow(
+      'Keyword argument `style` must be a value of type `record`; got `int`.');
     expect(calls).toHaveLength(3);
   });
 

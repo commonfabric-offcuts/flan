@@ -159,7 +159,7 @@ export class FabricFunction extends FabricObject {
    * this function with the arguments. It takes any number of arguments
    * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
    * a matter of the function, which checks the count itself; and any keyword
-   * arguments (see `BaseFabricValue._prot_keywordArguments()`), which the
+   * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the
    * runtime passes, if the call gives any, as a `Map` after the positional
    * ones, and which the function checks itself too. It does what
    * {@link #call} does, written out rather than calling it, so that a call
@@ -342,7 +342,7 @@ export class FabricFunction extends FabricObject {
 
   static {
     this._prot_variadic('op ()');
-    this._prot_keywordArguments('op ()', null);
+    this._prot_keywordArgs('op ()', null);
     Object.freeze(this);
   }
 }

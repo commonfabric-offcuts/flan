@@ -835,15 +835,15 @@ either `--incremental-writes` setting: text printed while an expression is
 evaluated is written before that expression's result, and everything printed or
 written before an error is written before its message. A value printed with a
 data format's `write` is written whole, or as it is made, as the
-[`incrementalWrites`](../runtime/data-formats.md#the-print-options) option of
-that call says, wherever it is printed to; `--incremental-writes` is about the
+[`incrementalWrites`](../runtime/data-formats.md#the-print-keyword-arguments) keyword
+argument of that call says, wherever it is printed to; `--incremental-writes` is about the
 results, and has no part in it.
 
 What a program prints is not [colored](#terminal-output) or laid out for a
 terminal by `fvi`, whatever the stream is and whatever the `--tty` option is: it
 is plain text as it stands, unless the program asks for more with the options of
 a data format's `write` and a stream's methods: a width or a
-[style](../runtime/data-formats.md#the-style-options) for a value, or a
+[style](../runtime/data-formats.md#the-style-keyword-arguments) for a value, or a
 [style](../runtime/streams.md#the-style-of-a-printed-string) for a string. The
 results themselves are printed as a data format's `write` prints, with the
 options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).

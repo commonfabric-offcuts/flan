@@ -402,8 +402,11 @@ outside could tell, and the code does neither.
   named `_model_` and then the method's name, and declaring exactly the
   parameters Flan's method takes, since the runtime takes the arity from the
   function's `length`. An optional argument is a parameter with a default of
-  `null`, declared to the base class with `_prot_optionalArguments()`; and a
-  member returns `null` when its method produces `void`. The kinds of
+  `null`, declared to the base class with `_prot_optionalArguments()`;
+  keyword arguments, which the member receives as a `Map` after its
+  positional parameters, are declared with `_prot_keywordArgs()` and taken by
+  a last parameter with a default of `null`; and a member returns `null` when
+  its method produces `void`. The kinds of
   `object` are subclasses of `FabricObject`, each defining its kind's
   methods, and all of the one type. A method's name is any text, so most of these members
   have computed names: the method `get length`, which the getter call

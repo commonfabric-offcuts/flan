@@ -32,9 +32,9 @@ describe('TextPrintSink', () => {
 
     run('stdout.printStr("a")');
     run('core.dataFormats.debug.write(stdout, [1, "x"])');
-    run('core.dataFormats.json.write(stderr, [1.5, "x"], { layout: @compact })');
+    run('core.dataFormats.json.write(stderr, [1.5, "x"], layout: @compact)');
     run('core.dataFormats.debug.write(stdout, iota)');
-    run('core.dataFormats.jsonc.write(stdout, 1.5, { prefixed: true })');
+    run('core.dataFormats.jsonc.write(stdout, 1.5, prefixed: true)');
 
     expect(out.join('')).toBe(
       'a[\n  1,\n  "x"\n]\n#object(iota)\n// -*- jsonc -*-\n1.5\n');
@@ -58,16 +58,16 @@ describe('TextPrintSink', () => {
     const run = (text) =>
       prepare(text).evaluateElseNull(vat.globalEnvironment);
 
-    run('core.dataFormats.fval1.write(stdout, [1, "x"], { layout: @compact, incrementalWrites: true })');
+    run('core.dataFormats.fval1.write(stdout, [1, "x"], layout: @compact, incrementalWrites: true)');
     expect(out.join('')).toBe('[1,"x"]\n');
 
     out.length = 0;
-    expect(() => run('core.dataFormats.fval1.write(stdout, [1, iota], { layout: @compact, incrementalWrites: true })'))
+    expect(() => run('core.dataFormats.fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: true)'))
       .toThrow('Cannot write a value of type `object` as FVAL1.');
     expect(out.join('')).toBe('[1,');
 
     out.length = 0;
-    expect(() => run('core.dataFormats.fval1.write(stdout, [1, iota], { layout: @compact, incrementalWrites: false })'))
+    expect(() => run('core.dataFormats.fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: false)'))
       .toThrow('Cannot write a value of type `object` as FVAL1.');
     expect(out).toStrictEqual([]);
   });

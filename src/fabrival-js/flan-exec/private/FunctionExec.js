@@ -4,7 +4,7 @@ import { FabrivalArgumentError } from '@this/error';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
  * @typedef {{ name: string,
- *   kind: 'required'|'optional'|'rest'|'keyword'|'optionalKeyword',
+ *   kind: 'required'|'optional'|'rest'|'keyword'|'optKeyword',
  *   key?: string }}
  *   FunctionParam A function's parameter, as the `Function` node holds it.
  */
@@ -83,7 +83,7 @@ export class FunctionExec {
       .map((p) => Object.freeze({
         key:      /** @type {string} */ (p.key),
         name:     p.name,
-        optional: (p.kind === 'optionalKeyword')
+        optional: (p.kind === 'optKeyword')
       })));
     this.#expr     = expr;
     this.#span     = span;

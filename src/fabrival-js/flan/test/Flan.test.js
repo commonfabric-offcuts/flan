@@ -81,7 +81,7 @@ function run(args, opts = {}) {
 describe('run()', () => {
   test('runs a program from a file, with its arguments as strings', () => {
     const files = {
-      'p.flan': 'core.dataFormats.debug.write(stdout, globals.args, { layout: @compact })'
+      'p.flan': 'core.dataFormats.debug.write(stdout, globals.args, layout: @compact)'
     };
 
     expect(run(['p.flan', 'a', '--b'], { files }))
@@ -189,7 +189,7 @@ describe('run()', () => {
   });
 
   test('passes `argv` and `env` in `globals`', () => {
-    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.env, { layout: @compact })'])
+    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.env, layout: @compact)'])
       .stdout).toBe('{HOME:"/h"}\n');
     expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.argv.length)', 'x'])
       .stdout).toBe('4\n');

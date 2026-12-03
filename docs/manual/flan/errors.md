@@ -804,7 +804,7 @@ evaluated:
   are plain decimal. A getter takes none, so `."get length"(1)` is
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
   optional argument says `takes <least> or <most> arguments`, as
-  `` Method `.write()` takes 2 or 3 arguments; got 4. ``
+  `` Method `.break()` takes 0 or 1 arguments; got 2. ``
 * `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
   call of a method which takes its arguments in pairs, the intrinsics
   object's `.record()`, with an odd number of them: `intrinsics.record(@a)`
@@ -966,25 +966,28 @@ evaluated:
 * The messages of a [stream](../runtime/streams.md)'s methods and a
   [data format](../runtime/data-formats.md)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
-  `` Unknown print option: `<key>`. ``,
-  `` Print option `<key>` must be a value of type `<expected>`; got
+  for their [keyword arguments](./README.md#keyword-arguments), besides
+  the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
+  for one they do not take (`format` included, since the format is the one
+  whose `write` is called, and an unknown format is no getter of
+  `core.dataFormats`),
+  `` Keyword argument `<key>` must be a value of type `<expected>`; got
   `<actual>`. `` (`<expected>` is one type, or two joined by "or"),
   `` Unknown print layout: `<name>`. ``, and
-  `` Cannot use the print option `<key>` with the format `<format>`. `` (the
-  options of `write`, where `format` is an unknown option, since the format
-  is the one whose `write` is called, and an unknown format is no getter of
-  `core.dataFormats`); and for its
-  [style options](../runtime/data-formats.md#the-style-options),
-  `` Unknown print width: `<name>`. ``,
-  `` Print option `width` must be an integer from 50 through 10000, or
-  `@none`; got <width>. ``,
+  `` Cannot use the keyword argument `<key>` with the format `<format>`. ``;
+  and for the
+  [style keyword arguments](../runtime/data-formats.md#the-style-keyword-arguments),
+  `` Unknown width: `<name>`. ``; and, checked as the value is printed (and
+  so worded as the print options they are, which is also how they read for
+  `fvi`'s own results), `` Print option `width` must be an integer from 50
+  through 10000, or `@none`; got <width>. ``,
   `` Print option `palette` must be a palette record: <problem> `` and
   `` Print option `style` must be a style record: <problem> ``
   (`<problem>` is what is wrong with the record; for a color which is not
   one color, such as a record giving one per depth, `` Invalid color: must
   be one color, as a string; got a value of type `<type>`. ``), and
-  `` Cannot use a `border` palette entry without a print option `width` of a
-  number of columns. `` A first argument of `write` which is not an output
+  `` Cannot use a `border` palette entry without a print option `width` of
+  a number of columns. `` A first argument of `write` which is not an output
   stream is `` Argument 1 of `.write()` must be an object of class
   `OutputStream`; got <what>. `` A value which the format cannot write is
   that format's encoding error, below, located at the method call.
@@ -993,15 +996,16 @@ evaluated:
   first argument of `read` which is not an input stream, `` Argument 1 of
   `.read()` must be an object of class `InputStream`; got <what>. `` (where
   `<what>` is `` a value of type `<type>` `` or `` an object of class
-  `<class>` ``); for the options of `read`
-  ([the read options](../runtime/data-formats.md#the-read-options)),
-  `` Unknown read option: `<key>`. `` (`format` included, since the format
-  is the one whose `read` is called),
-  `` Read option `<key>` must be a value of type `<expected>`; got
+  `<class>` ``); for the keyword arguments of `read`
+  ([the read keyword arguments](../runtime/data-formats.md#the-read-keyword-arguments)),
+  besides the runtime's `` Method `.read()` takes no keyword argument
+  `<key>`. `` for one it does not take (`format` included, since the
+  format is the one whose `read` is called, and `split` for any format but
+  `string`),
+  `` Keyword argument `<key>` must be a value of type `<expected>`; got
   `<actual>`. ``,
-  `` Unknown read split: `<name>`. ``,
-  `` Cannot use the read option `<key>` with the format `<format>`. ``, and
-  `` Cannot use the read option `split` with `toEnd: true`. ``;
+  `` Unknown read split: `<name>`. ``, and
+  `` Cannot use the keyword argument `split` with `toEnd: true`. ``;
   and for a read which the stream's source of bytes fails, as a host's
   input does with an I/O error, `` Cannot read from `<stream>`: <problem>. ``
   (or `Cannot read from an input stream: <problem>.` for a stream with no
@@ -1021,9 +1025,10 @@ evaluated:
 * The messages of the [file system](../runtime/file-system.md)'s methods:
   `Cannot open file: <code>.` for a file which cannot be opened, with the
   host's error code alone, such as `ENOENT` (or `Cannot open file.` if the
-  host gives none); and for the options of `openWrite`,
-  `` Unknown write option: `<key>`. `` and
-  `` Write option `append` must be a value of type `boolean`; got
+  host gives none); and for the keyword argument of `openWrite`, besides
+  the runtime's `` Method `.openWrite()` takes no keyword argument
+  `<key>`. `` for any other,
+  `` Keyword argument `append` must be a value of type `boolean`; got
   `<actual>`. `` Each is located at the method call.
 * ``Cannot `break`: its block has finished.`` -- A call of a
   [breaker](../runtime/breaker.md)'s method `break` once the `block` which

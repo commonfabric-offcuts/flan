@@ -109,7 +109,7 @@ export class MethodCaller {
    * Calls the method on the receiver with positional and keyword arguments:
    * gets the member and checks the positional arguments' count (see
    * {@link #methodFor}), checks that the member takes keyword arguments and
-   * each keyword given (see `BaseFabricValue.keywordArgumentsOf()`, which
+   * each keyword given (see `BaseFabricValue.keywordArgsOf()`, which
    * also describes how they are passed), and calls it. A call with no
    * keyword arguments (an empty map counting as none) is a plain call.
    *
@@ -129,7 +129,7 @@ export class MethodCaller {
       return method.apply(receiver, args);
     }
 
-    const accepted = BaseFabricValue.keywordArgumentsOf(method);
+    const accepted = BaseFabricValue.keywordArgsOf(method);
 
     if (accepted === undefined) {
       throw this.#noKeyword(receiver,

@@ -237,7 +237,7 @@ environment the node is evaluated in. A call of the function evaluates
 one to the positional argument in its place if the call gives one, and
 otherwise to `void`, so that a `VarRef` of it produces `void`; a `rest` one
 to an array of the positional arguments after those; a `keyword` one to
-the keyword argument of its `key`; and an `optionalKeyword` one to that if
+the keyword argument of its `key`; and an `optKeyword` one to that if
 the call gives it, and otherwise to `void`) and, if there is a `name`, so
 is the function itself under it; it produces what `expr` produces, a value
 or `void`. A call with too few positional arguments, or with too many and
@@ -248,7 +248,7 @@ parameter takes.
 * `name`: optional; a `symbol`, the function's name.
 * `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
   the parameter binds; `kind`, `@required`, `@optional`, `@rest`,
-  `@keyword`, or `@optionalKeyword`; and, for the last two kinds only,
+  `@keyword`, or `@optKeyword`; and, for the last two kinds only,
   `key`, a `symbol`, the keyword. The `required` ones come first, then the
   `optional` ones, then at most one `rest`, then the keyword ones in any
   order; no two with the same `name`, and no two with the same `key`.
