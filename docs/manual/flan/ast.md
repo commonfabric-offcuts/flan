@@ -123,16 +123,16 @@ from its `(` through its `)`:
 
 An [optional argument](./README.md#expressions), `?` and an operand, is,
 as an item, the spread of an array of the operand's value, or of no
-elements, which is a `Block` that binds the
-operand's value with an optional [`VarDef`](#vardef) of the name
-`optional argument` (which no identifier can write) and produces, by an
-`If` on an `IsVoid` of it, an empty array or an array of it. So `f(a, ?b)`
-is `f` with `args`
+elements, which is a `Block` that binds the operand's value with an
+optional [`VarDef`](#vardef) of the name `optional value` (which no
+identifier can write) and produces, by an `If` on an `IsVoid` of it, an
+empty array or an array of it. So `f(a, ?b)` is `f` with `args`
 `intrinsics.array(a).concat(Block { statements: [VarDef { name:
-@"optional argument", expr: b, optional: true }], result: If { test: IsVoid
-{ expr: VarRef @"optional argument" }, then: [], else:
-intrinsics.array(VarRef @"optional argument") } })`, each node of the
-`Block` with the span of `?b`. The operand is evaluated once.
+@"optional value", expr: b, optional: true }], result: If { test: IsVoid {
+expr: VarRef @"optional value" }, then: [], else: intrinsics.array(VarRef
+@"optional value") } })`, each node of the `Block` with the span of `?b`.
+The operand is evaluated once. An optional array element is the same
+spread (see [Arrays](#arrays)).
 
 The target is evaluated, then `args`, then the method is looked up and its
 argument count checked against the array's length, as for a `Call`. An
@@ -451,6 +451,7 @@ pieces, each standing for a stretch of the literal's text:
 | literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
 | other elements, `e1, e2`                             | the elements                               |
 | a spread, `...e`                                     | `e`                                        |
+| an optional element, `?e`                            | the `Block` of an [optional argument](#apply) of `e` |
 | a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
 
 Each stretch is as long as it can be. The chain starts with the first piece
@@ -467,7 +468,9 @@ from its first piece's text through its last's. So
 with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `intrinsics.array(x, y)`; `[...y, (x)]` is
 `intrinsics.array().concat(y).append(x)`; and `[...y]` is
-`intrinsics.array().concat(y)`. The pieces are evaluated left to right,
+`intrinsics.array().concat(y)`. An optional element is a spread of an
+array of its operand's value or of none, as an optional argument is: so
+`[a, ?b]` is `intrinsics.array(a).concat(<the Block>)`. The pieces are evaluated left to right,
 which is the order of the text, each call being made before the pieces after
 it are evaluated. A literal whose elements in parentheses are all literals,
 such as `[(1)]`, is a `Literal` itself.
@@ -486,7 +489,7 @@ text:
 | entries with a literal key and a literal value    | a `Literal` of the record they make     |
 | other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
 | `void` entries, `k1: void, (k2): void`            | the keys, `@k1, k2`                     |
-| spreads, `...e1, ...e2`                           | `e1, e2`                                |
+| spreads and optional entries, `...e1, k: ?e2`     | `e1`, and a record of the entry (below) |
 
 A literal key is a `Literal` of the `symbol` of its name, and a computed key
 the expression in its parentheses. Each stretch is as long as it can be. The
@@ -507,6 +510,19 @@ earlier one's value, a `void` entry removes its key, and a spread's
 properties replace those of the same keys before it. A literal whose values
 in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
 itself.
+
+An optional entry, `k: ?e`, is overlaid as a spread is, as the record of
+that one entry, or of none where `e` produces `void`: a `Block` which binds
+`e`'s value with an optional [`VarDef`](#vardef) of the name
+`optional value` and produces, by an `If` on an `IsVoid` of it, `{}` or
+`intrinsics.record(@k, <the value>)`. A computed key is bound first, to the
+name `optional key`, so that the key is evaluated before the value, as in
+any entry. So `{ a: 1, b: ?x }` is `{ a: 1 }.overlay(Block { statements:
+[VarDef { name: @"optional value", expr: x, optional: true }], result: If {
+test: IsVoid { expr: VarRef @"optional value" }, then: {}, else:
+intrinsics.record(@b, VarRef @"optional value") } })`, each node of the
+`Block` with the span of the entry. An omitted entry removes nothing: an
+earlier entry or spread's property of the same key stays.
 
 ## The intrinsics object
 

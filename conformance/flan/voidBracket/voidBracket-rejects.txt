@@ -50,18 +50,6 @@ program:1:19: Unexpected token `]`; expected an expression.
 exit 2
 
 #
-# At the start of an expression, a `[` begins an array, where `?` begins no
-# element.
-#
-
-$ fvi --no-read '[?1]'
---
-stderr:
-program:1:2: Unexpected token `?`; expected a value.
---
-exit 2
-
-#
 # A key of the wrong type is `x[k]`'s error; a target with no bracket form,
 # or which produces `void`, is an error too.
 #

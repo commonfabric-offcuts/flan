@@ -109,10 +109,12 @@ $ fvi --write-format=compact <<<'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'
 In Flan, a property's value is a [value
 position](../flan/README.md#expressions), holding an expression, and its key
 is a key position, holding a literal key or a part; a value may also be
-`void`, and an entry may be a [spread entry](../flan/README.md#expressions):
+`void`, or optional, and an entry may be a
+[spread entry](../flan/README.md#expressions):
 
 ```
-property ::= (recordKey | part) ":" (expression | "void") | spread
+property ::= (recordKey | part) ":" (expression | "void" | "?" operand)
+           | spread
 spread   ::= "..." expression
 ```
 
@@ -136,6 +138,11 @@ spread   ::= "..." expression
   none, and `{ a: void * 2 }` is a syntax error. The `void` entry is Flan's
   alone: in FVAL1, a record either has a property or does not, and `void`
   where a property's value is expected is a syntax error.
+* A value may be `?` and one operand, `{ a: ?x }`, an
+  [**optional entry**](../flan/README.md#expressions): the property where
+  the operand produces a value, and no entry at all where it produces
+  `void`, which removes nothing (unlike a `void` entry): `{ a: 1, a: ?void }`
+  is `{ a: 1 }`.
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. Any other result, an instance with a record payload

@@ -1,0 +1,87 @@
+#
+# Optional elements and entries: `?` and one operand, as an array element
+# or a record entry's value, is the element or the entry where the operand
+# produces a value, and nothing at all where it produces `void`. The operand
+# is evaluated once.
+#
+
+$ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; [[1, ?n, ?y, 3], [?n], [?y], [?void, ...[4], ?y], [?n, void, ?y]]'
+[[1,2,3],[],[2],[4,2],[void,2]]
+--
+
+$ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; const k = @c; [{ a: 1, b: ?n, c: ?y }, { b: ?n }, { (k): ?y }, { (k): ?n }]'
+[{a:1,c:2},{},{c:2},{}]
+--
+
+#
+# An omitted entry removes nothing; a given one wins as any later entry
+# does.
+#
+
+$ fvi --no-read --write-format=compact '[{ a: 1, a: ?void }, { a: 1, a: ?2 }, { ...{ a: 1 }, a: ?void }]'
+[{a:1},{a:2},{a:1}]
+--
+
+#
+# Lookups which may find nothing, and payloads written directly.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [{ x: ?r[?@a], y: ?r[?@z] }, [?r[?@z], ?r[?@a]], #T@1 [?void, 1], #T@1 { a: ?void }]'
+[{x:1},[1],#T@1[1],#T@1{}]
+--
+
+#
+# The operand is evaluated once, side effects and all, and a computed key
+# before it.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn (s, ?v) { stdout.printStr(s); => v }; [?f("a\n", 1)]; { (f("k\n", @k)): ?f("v\n") }'
+a
+[1]
+k
+v
+{}
+--
+
+#
+# A binary operator or a conditional in the operand needs parentheses.
+#
+
+$ fvi --no-read '[?1 + 1]'
+--
+stderr:
+program:1:5: Cannot use `+` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '{ a: ?void ?? 1 }'
+--
+stderr:
+program:1:12: Cannot use `??` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+#
+# A `?` marks no key, nor a spread, nor a hole count.
+#
+
+$ fvi --no-read '{ ?a: 1 }'
+--
+stderr:
+program:1:3: Unexpected token `?`; expected an expression.
+--
+exit 2
+
+$ fvi --no-read '[...?x]'
+--
+stderr:
+program:1:5: Unexpected token `?`; expected an expression.
+--
+exit 2
+
+$ fvi --no-read '[void * ?2]'
+--
+stderr:
+program:1:9: Unexpected token `?`; expected a number.
+--
+exit 2

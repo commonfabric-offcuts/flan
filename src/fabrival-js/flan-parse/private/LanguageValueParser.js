@@ -7,6 +7,7 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
 import { NodeBox } from '#p/NodeBox';
+import { OptionalItem } from '#p/OptionalItem';
 import { SourceText } from '#p/SourceText';
 import { SpreadItem } from '#p/SpreadItem';
 import { StatementTokenizer } from '#p/StatementTokenizer';
@@ -138,6 +139,21 @@ export class LanguageValueParser extends BaseValueParser {
   _impl_parseEntryExpression(closer_unused, primary_unused = null,
       start_unused = null) {
     throw FabrivalInternalError.abstractMethod('_impl_parseEntryExpression');
+  }
+
+  /**
+   * Makes the expression an optional record entry desugars to, a record of
+   * the one entry or of none, for the record literal to overlay (see
+   * {@link #recordNodeOf}).
+   *
+   * @abstract
+   * @param {FlanExpression} key_unused The entry's key.
+   * @param {OptionalItem} item_unused The entry's value, `?` and an operand.
+   * @param {?TextSpan} span_unused The entry's span.
+   * @returns {FlanExpression} The expression.
+   */
+  _impl_optionalEntryOf(key_unused, item_unused, span_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_optionalEntryOf');
   }
 
   /**
@@ -330,8 +346,10 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?NodeBox} The expression or the call, in a box, or `null` if
-   *   the token begins no expression there.
+   * @returns {?(NodeBox|OptionalItem)} The expression or the call, in a
+   *   box, or `null` if the token begins no expression there. (A subclass
+   *   may also give an optional record entry's value, as an
+   *   {@link OptionalItem}.)
    */
   _impl_parseAtValuePosition(token, position) {
     if (!LanguageValueParser.#beginsExpressionAt(token, position)) {
@@ -423,8 +441,10 @@ export class LanguageValueParser extends BaseValueParser {
    *   value.
    */
   _impl_parseHashFormAt(token, position) {
+    // A `#` begins no optional entry, so what it parses is a box.
     return this._prot_wordFormAhead(VarRef.FORM_WORD)
-      ? this._impl_parseAtValuePosition(token, position)
+      ? /** @type {?NodeBox} */ (
+        this._impl_parseAtValuePosition(token, position))
       : null;
   }
 
@@ -860,6 +880,14 @@ export class LanguageValueParser extends BaseValueParser {
         const piece = pieceOf('removals');
 
         piece.args.push(keyNode);
+        piece.spans.push(entrySpan);
+        continue;
+      } else if (value instanceof OptionalItem) {
+        // An optional entry, `k: ?v`, is the record of that entry, or of
+        // none, overlaid as a spread is.
+        const piece = pieceOf('records');
+
+        piece.args.push(this._impl_optionalEntryOf(keyNode, value, entrySpan));
         piece.spans.push(entrySpan);
         continue;
       }

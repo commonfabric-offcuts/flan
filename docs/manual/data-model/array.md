@@ -94,10 +94,11 @@ $ fvi <<<'[void * 1, 2, void * 0x2, void]'
 In Flan, an element and the count of a hole run are
 [value positions](../flan/README.md#expressions), each holding an
 expression, and an element may also be a
-[spread entry](../flan/README.md#expressions):
+[spread entry](../flan/README.md#expressions) or an
+[optional element](../flan/README.md#expressions):
 
 ```
-element ::= expression | hole | spread
+element ::= expression | hole | spread | "?" operand
 hole    ::= "void" | "void" "*" expression
 spread  ::= "..." expression
 ```
@@ -119,6 +120,9 @@ spread  ::= "..." expression
   is `[void * 3]`. Any other result is a runtime error, that of arrays'
   `.concat()` (see below): `` Argument 1 of `.concat()` must be a value of
   type `array`; got `string`. ``
+* An element may be an optional element, `[1, ?x]`, which is the element
+  where its operand produces a value, and no element at all, not a hole,
+  where it produces `void`: `[1, ?void, 2]` is `[1, 2]`.
 * An element that is itself an array, a record, or an instance may hold
   expressions of its own, at any depth: `[[it]]`.
 * Outside an array, `void` has one other use in Flan: a record's

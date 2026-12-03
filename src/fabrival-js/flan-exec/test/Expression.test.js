@@ -1324,51 +1324,85 @@ describe('`.hash`', () => {
     expect(() => evaluate('value.hash()', '[1]'))
       .toThrow('`value.hash()`: Method `.hash()` takes 1 argument; got 0.');
   });
+});
 
-  describe('the bracket form `x[?k]`', () => {
-    test('parses to a `Call` of `op [?]` with the key', () => {
-      const node = /** @type {*} */ (FlanParser.parseExpression('value[?k]'));
+describe('the bracket form `x[?k]`', () => {
+  test('parses to a `Call` of `op [?]` with the key', () => {
+    const node = /** @type {*} */ (FlanParser.parseExpression('value[?k]'));
 
-      expect(node.kind).toBe('call');
-      expect(node.name).toBe('op [?]');
-      expect(node.args.length).toBe(1);
-      expect(node.args[0].name).toBe('k');
-      expect(node.span).toEqual({ start: 0, length: 9 });
-    });
+    expect(node.kind).toBe('call');
+    expect(node.name).toBe('op [?]');
+    expect(node.args.length).toBe(1);
+    expect(node.args[0].name).toBe('k');
+    expect(node.span).toEqual({ start: 0, length: 9 });
+  });
 
-    test.each`
-      expr                         | value               | expected
-      ${'value[?@a]'}              | ${'{ a: 1 }'}       | ${1n}
-      ${'value[?@b] ?? 0'}         | ${'{ a: 1 }'}       | ${0n}
-      ${'value[ ? "a"]'}           | ${'{ a: 1 }'}       | ${1n}
-      ${'value[?1] ?? 9'}          | ${'[1, void]'}      | ${9n}
-      ${'value[?-1] ?? 9'}         | ${'[1]'}            | ${9n}
-      ${'value[?(0 + 1)] ?? 9'}    | ${'[1]'}            | ${9n}
-      ${'value[?value.length] ?? 9'} | ${'[1]'}          | ${9n}
-      ${'value[?0][?0]'}           | ${'[[5]]'}          | ${5n}
-      ${'value."op [?]"(0)'}       | ${'[5]'}            | ${5n}
-    `('evaluates $expr on $value to $expected', ({ expr, value, expected }) => {
-      expect(/** @type {*} */ (evaluate(expr, value)).value).toBe(expected);
-    });
+  test.each`
+    expr                         | value               | expected
+    ${'value[?@a]'}              | ${'{ a: 1 }'}       | ${1n}
+    ${'value[?@b] ?? 0'}         | ${'{ a: 1 }'}       | ${0n}
+    ${'value[ ? "a"]'}           | ${'{ a: 1 }'}       | ${1n}
+    ${'value[?1] ?? 9'}          | ${'[1, void]'}      | ${9n}
+    ${'value[?-1] ?? 9'}         | ${'[1]'}            | ${9n}
+    ${'value[?(0 + 1)] ?? 9'}    | ${'[1]'}            | ${9n}
+    ${'value[?value.length] ?? 9'} | ${'[1]'}          | ${9n}
+    ${'value[?0][?0]'}           | ${'[[5]]'}          | ${5n}
+    ${'value."op [?]"(0)'}       | ${'[5]'}            | ${5n}
+  `('evaluates $expr on $value to $expected', ({ expr, value, expected }) => {
+    expect(/** @type {*} */ (evaluate(expr, value)).value).toBe(expected);
+  });
 
-    test.each`
-      text                    | message
-      ${'value[?a ?? b]'}     | ${'1:10: Cannot use `??` in an operand marked with `?` without parentheses.'}
-      ${'value[?a + 1]'}      | ${'1:10: Cannot use `+` in an operand marked with `?` without parentheses.'}
-      ${'value[?a ? 1 : 2]'}  | ${'1:10: Cannot use `?` in an operand marked with `?` without parentheses.'}
-      ${'value[?...a]'}       | ${'1:8: Unexpected token `...`; expected an expression.'}
-      ${'value[?]'}           | ${'1:8: Unexpected token `]`; expected an expression.'}
-      ${'value[?a'}           | ${'1:9: Expected `]`.'}
-    `('reports $message for $text', ({ text, message }) => {
-      const parse = () => FlanParser.parseExpression(text);
+  test.each`
+    text                    | message
+    ${'value[?a ?? b]'}     | ${'1:10: Cannot use `??` in an operand marked with `?` without parentheses.'}
+    ${'value[?a + 1]'}      | ${'1:10: Cannot use `+` in an operand marked with `?` without parentheses.'}
+    ${'value[?a ? 1 : 2]'}  | ${'1:10: Cannot use `?` in an operand marked with `?` without parentheses.'}
+    ${'value[?...a]'}       | ${'1:8: Unexpected token `...`; expected an expression.'}
+    ${'value[?]'}           | ${'1:8: Unexpected token `]`; expected an expression.'}
+    ${'value[?a'}           | ${'1:9: Expected `]`.'}
+  `('reports $message for $text', ({ text, message }) => {
+    const parse = () => FlanParser.parseExpression(text);
 
-      expect(parse).toThrow(FabrivalSyntaxError);
-      expect(parse).toThrow(message);
-    });
+    expect(parse).toThrow(FabrivalSyntaxError);
+    expect(parse).toThrow(message);
+  });
 
-    test('keeps `[k]`\'s error for a key of the wrong type', () => {
-      expect(() => evaluate('value[?1]', '{ a: 1 }')).toThrow(
-        '`value[?1]`: Record key must be a `symbol` or `string`; got a value of type `int`.');
-    });
+  test('keeps `[k]`\'s error for a key of the wrong type', () => {
+    expect(() => evaluate('value[?1]', '{ a: 1 }')).toThrow(
+      '`value[?1]`: Record key must be a `symbol` or `string`; got a value of type `int`.');
+  });
+});
+
+describe('optional elements and entries', () => {
+  /**
+   * Evaluates an expression with `value` bound, giving its FVAL1 text.
+   *
+   * @param {string} expr The expression.
+   * @returns {string} The result's text.
+   */
+  const textOf = (expr) => Fval1Stringifier.stringify(
+    evaluate(expr, '{ a: 1 }'), Fval1Stringifier.COMPACT);
+
+  test.each`
+    expr                                       | expected
+    ${'[1, ?value[?@a], ?value[?@z], 2]'}      | ${'[1,1,2]'}
+    ${'[?value[?@z]]'}                         | ${'[]'}
+    ${'{ x: ?value[?@a], y: ?value[?@z] }'}    | ${'{x:1}'}
+    ${'{ a: 2, a: ?value[?@z] }'}              | ${'{a:2}'}
+    ${'{ (@q): ?value[?@a] }'}                 | ${'{q:1}'}
+  `('evaluates `$expr` to $expected', ({ expr, expected }) => {
+    expect(textOf(expr)).toBe(expected);
+  });
+
+  test.each`
+    text                 | message
+    ${'[?a + 1]'}        | ${'1:5: Cannot use `+` in an operand marked with `?` without parentheses.'}
+    ${'{ k: ?a ?? b }'}  | ${'1:9: Cannot use `??` in an operand marked with `?` without parentheses.'}
+    ${'[...?a]'}         | ${'1:5: Unexpected token `?`; expected an expression.'}
+  `('reports $message for $text', ({ text, message }) => {
+    const parse = () => FlanParser.parseExpression(text);
+
+    expect(parse).toThrow(FabrivalSyntaxError);
+    expect(parse).toThrow(message);
   });
 });

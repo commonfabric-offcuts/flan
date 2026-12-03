@@ -44,3 +44,12 @@ v
 $ fvi --no-read --load-from=multiline.flan
 1
 --
+
+#
+# At the start of an expression, a `[` begins an array literal, where `?`
+# begins an optional element.
+#
+
+$ fvi --no-read --write-format=compact '[[?1], [?void]]'
+[[1],[]]
+--

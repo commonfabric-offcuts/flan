@@ -729,7 +729,8 @@ page.
   `@value`), so an expression there is written in parentheses, as a
   **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
 * The **arguments** of a method call or a call, and the key of a bracket
-  form, each hold an expression (or, among arguments, a spread entry, below),
+  form, each hold an expression (or, among arguments, a spread entry or an
+  optional argument, below),
   written as it stands, which ends at the `,` or the `)` after it among
   arguments, and at the `]` in brackets: `it.hash(it["algorithm"])`,
   `it[it["k"]]`,
@@ -787,6 +788,18 @@ page.
   operator or a conditional there is a syntax error, and is written in
   parentheses (`f(?(a ?? b))`). Whitespace may stand between the `?` and its
   operand.
+* In an array literal, `?` and one operand is an **optional element**,
+  anywhere among the elements, and in a record literal, a key, `:`, `?`, and
+  one operand is an **optional entry**: the element, or the entry, where
+  the operand produces a value, and nothing at all where it produces `void`,
+  as for an optional argument (with the same rules for the operand). So
+  `[a, ?b, c]` has two elements or three, and `{ a: 1, b: ?x }` has the
+  key `b` only where `x` has a value. An omitted element leaves no hole (the
+  elements after it moving up), and an omitted entry removes nothing (an
+  earlier entry or spread's property of the same key stays). A `?` marks no
+  key, nor a spread (`{ ?a: 1 }` and `[...?x]` are syntax errors), and at
+  the start of an expression, `[?x]` is an array literal with one optional
+  element.
 * Nothing else in a literal holds an expression: not the digits of a `blob`
   or `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
   number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
@@ -2004,8 +2017,9 @@ else, as does a [block](#blocks) without a result. A reference to a
   be `void` marks each place that takes one, an
   [optional parameter](#functions) (`fn (?x)`), an
   [optional argument](#expressions) (`f(?x)`), a lookup which may find
-  nothing (`it[?k]`), and an
-  [optional declaration](#const-declarations) (`const ?x = ...`). So
+  nothing (`it[?k]`), an
+  [optional declaration](#const-declarations) (`const ?x = ...`), and an
+  [optional element or entry](#expressions) (`[?x]`, `{ k: ?x }`). So
   `{ a: 1 }[?@b]` needs no companion that fails, as `[@b]` does:
   `{ a: 1 }[?@b] ?? 5` says what to do in the same expression.
 
@@ -2146,9 +2160,10 @@ argument       ::= expression | spread | "?" operand
 
 part           ::= "(" expression ")"
 spread         ::= "..." expression
-element        ::= expression | hole | spread
+element        ::= expression | hole | spread | "?" operand
 hole           ::= "void" | "void" "*" expression
-property       ::= (recordKey | part) ":" (expression | "void") | spread
+property       ::= (recordKey | part) ":" (expression | "void" | "?" operand)
+                 | spread
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
@@ -2195,9 +2210,9 @@ form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of
 `postfixed "?"`; `??` is one token, so a test of a test is written with a
 space or parentheses (`a? ?`, `(a?)?`). In `postfixed "[" "?" operand
-"]"`, the `[` and the `?` are separate tokens; there, and in an `argument`
-`"?" operand`, the `operand` stands alone, so that a binary operator or a
-conditional there needs parentheses.
+"]"`, the `[` and the `?` are separate tokens; there, and in an `argument`,
+`element`, or `property` `"?" operand`, the `operand` stands alone, so that
+a binary operator or a conditional there needs parentheses.
 A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the

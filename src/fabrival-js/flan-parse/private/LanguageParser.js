@@ -1,4 +1,6 @@
-import { BaseFabricValue, FabricArray, FabricBoolean } from '@this/data-model';
+import {
+  BaseFabricValue, FabricArray, FabricBoolean, FabricRecord
+} from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, FlanAst, Function as FunctionNode, FunctionDefs, If,
@@ -485,6 +487,87 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses an optional element, after its `?`, as a spread entry of the
+   * array of its operand's value or of none (see {@link #optionalArrayOf});
+   * and otherwise a spread entry as the base class does.
+   *
+   * @override
+   * @param {Token} token The token.
+   * @param {string} type The type of the literal: `array` or `record`.
+   * @returns {?SpreadItem} The spread entry, or `null` if the token begins
+   *   none.
+   */
+  _impl_parseSpread(token, type) {
+    if ((type === 'array') && token.isPunctuation('?')) {
+      const item = this.#parseOptionalItem(token, ']');
+
+      return new SpreadItem(this.#optionalArrayOf(item), item.span);
+    }
+
+    return super._impl_parseSpread(token, type);
+  }
+
+  /**
+   * Parses an optional record entry's value, `?` and one operand, as an
+   * {@link OptionalItem}, which the record's desugaring turns into the
+   * record of the entry or of none (see {@link #_impl_optionalEntryOf}); and
+   * otherwise what the base class parses at a value position.
+   *
+   * @override
+   * @param {Token} token The token.
+   * @param {string} position The position: `element`, `recordValue`, or
+   *   `holeCount`.
+   * @returns {?(NodeBox|OptionalItem)} What is there, or `null` if the
+   *   token begins nothing there.
+   */
+  _impl_parseAtValuePosition(token, position) {
+    if ((position === 'recordValue') && token.isPunctuation('?')) {
+      return this.#parseOptionalItem(token, '}');
+    }
+
+    return super._impl_parseAtValuePosition(token, position);
+  }
+
+  /**
+   * Makes the expression an optional record entry desugars to: a block
+   * which binds the key's value (if the key is not a literal), then the
+   * value's, which may be `void`, with an optional declaration (see
+   * `VarDef`), and produces, by an `If` on an `IsVoid` of the value, the
+   * empty record or the record of the one entry (see
+   * {@link #optionalArrayOf}, its array counterpart). The key is evaluated
+   * before the value, as a key always is.
+   *
+   * @override
+   * @param {FlanExpression} key The entry's key.
+   * @param {OptionalItem} item The entry's value, `?` and an operand.
+   * @param {?TextSpan} span The entry's span.
+   * @returns {FlanExpression} The expression.
+   */
+  _impl_optionalEntryOf(key, item, span) {
+    const valueName  = LanguageParser.#OPTIONAL_VALUE_NAME;
+    const keyName    = LanguageParser.#OPTIONAL_KEY_NAME;
+    const statements = [];
+    let   keyNode    = key;
+
+    if (!(key instanceof Literal)) {
+      statements.push(VarDef.of(keyName, key, span));
+      keyNode = VarRef.of(keyName, span);
+    }
+
+    statements.push(
+      VarDef.of(valueName, /** @type {*} */ (item.expression), span, true));
+
+    return Block.of(statements,
+      If.of(
+        IsVoid.of(VarRef.of(valueName, span), span),
+        Literal.of(new FabricRecord([]), span),
+        Call.of(Intrinsics.of(), LanguageParser.#RECORD_METHOD,
+          [keyNode, VarRef.of(valueName, span)], span),
+        span),
+      span);
+  }
+
+  /**
    * Gets the statement an expression parsed as one is: a function statement,
    * if the expression is a named `fn` and nothing else (not in parentheses),
    * which defines the function's name in the list or block (so that its name
@@ -671,7 +754,8 @@ export class LanguageParser extends LanguageValueParser {
           // `x[?k]`, the bracket form which produces `void` where `x[k]`
           // fails for a missing key.
           name = Call.VOID_BRACKET_METHOD;
-          args = [this.#parseMarkedOperand(']', false).node];
+          args = [this.#parseMarkedOperand(']', false)];
+          this._prot_expectPunctuation(']');
         }
       } else if (token.isPunctuation('.')) {
         const written = this.#parseName();
@@ -2122,14 +2206,13 @@ export class LanguageParser extends LanguageValueParser {
       // The expression ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
     } else if (commaEnds && token.isPunctuation('?')) {
-      const { node, closed } = this.#parseMarkedOperand(closer, true);
-      const optionalSpan     = this.#spanOf(token.position,
-        this._prot_stream.position - 1);
+      const item = this.#parseOptionalItem(token, closer);
 
-      args.push(new OptionalItem(node, optionalSpan));
-      spans.push(optionalSpan);
+      args.push(item);
+      spans.push(item.span);
 
-      return closed;
+      // The operand ended at a `,` or the closing delimiter.
+      return this._prot_next().isPunctuation(closer);
     }
 
     const primary = this.#primaryFrom(token, closer, false, commaEnds);
@@ -2199,28 +2282,28 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets the expression an optional argument desugars to: an array of its
-   * operand's value, or an empty array if the operand produces `void`,
-   * evaluating the operand once. That is a block which binds the operand's
-   * value, which may be `void`, with an optional declaration (see `VarDef`)
-   * of a name no identifier can write, and produces `[]` or `[<name>]` by an
-   * `If` on an `IsVoid` of it:
+   * Gets the expression an optional argument or array element desugars to:
+   * an array of its operand's value, or an empty array if the operand
+   * produces `void`, evaluating the operand once. That is a block which binds
+   * the operand's value, which may be `void`, with an optional declaration
+   * (see `VarDef`) of a name no identifier can write, and produces `[]` or
+   * `[<name>]` by an `If` on an `IsVoid` of it:
    *
    * ```
-   * Block { statements: [VarDef { name: "optional argument", expr: <operand>,
+   * Block { statements: [VarDef { name: "optional value", expr: <operand>,
    *   optional: true }], result: If { test: IsVoid { expr: VarRef { name:
-   *   "optional argument" } }, then: Literal [], else: <array of the VarRef>
+   *   "optional value" } }, then: Literal [], else: <array of the VarRef>
    *   } }
    * ```
    *
-   * Each node has the span of the optional argument, from its `?`.
+   * Each node has the span of the item, from its `?`.
    *
-   * @param {OptionalItem} item The optional argument.
+   * @param {OptionalItem} item The optional argument or element.
    * @returns {FlanExpression} The expression.
    */
   #optionalArrayOf(item) {
     const { span } = item;
-    const name     = LanguageParser.#OPTIONAL_ARGUMENT_NAME;
+    const name     = LanguageParser.#OPTIONAL_VALUE_NAME;
 
     return Block.of(
       [VarDef.of(name, /** @type {*} */ (item.expression), span, true)],
@@ -2256,16 +2339,14 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an operand marked with a prefix `?` (that the operand may be
-   * `void`), after the `?`, through the delimiter which ends it, which is
-   * consumed: the operand must be one, with no binary operator or
+   * `void`), after the `?`, up to the delimiter which ends it, which is left
+   * unconsumed: the operand must be one, with no binary operator or
    * conditional of its own (`x[?(a ?? b)]`, not `x[?a ?? b]`), so that what
    * the mark applies to is plain.
    *
-   * @param {string} closer The closing delimiter: `)` or `]`.
+   * @param {string} closer The closing delimiter: `)`, `]`, or `}`.
    * @param {boolean} commaEnds Whether a `,` ends the operand too.
-   * @returns {{ node: FlanExpression, closed: boolean, start: ?number }}
-   *   The operand's node, whether the closing delimiter ended it (rather than
-   *   a `,`), and where its text starts, if known.
+   * @returns {FlanExpression} The operand's node.
    */
   #parseMarkedOperand(closer, commaEnds) {
     this._prot_skipWhitespace();
@@ -2274,11 +2355,10 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#checkNotBare(operand.node);
 
-    const next   = this._prot_next();
-    const closed = next.isPunctuation(closer);
+    const next = this._prot_peek();
 
-    if (closed || (commaEnds && next.isPunctuation(','))) {
-      return { node: this.expressionOf(operand), closed, start: operand.start };
+    if (next.isPunctuation(closer) || (commaEnds && next.isPunctuation(','))) {
+      return this.expressionOf(operand);
     } else if ((operand.operator !== null) || next.isPunctuation('?')) {
       throw FabrivalSyntaxError.compoundMarkedOperand(
         next.text, next.location);
@@ -2286,6 +2366,21 @@ export class LanguageParser extends LanguageValueParser {
 
     throw this._prot_mismatch(next,
       commaEnds ? `\`,\` or \`${closer}\`` : `\`${closer}\``);
+  }
+
+  /**
+   * Parses an optional item, after its `?`: one operand (see
+   * {@link #parseMarkedOperand}), up to the `,` or the closing delimiter
+   * which ends it, which is left unconsumed.
+   *
+   * @param {Token} token The `?`.
+   * @param {string} closer The closing delimiter.
+   * @returns {OptionalItem} The item, with the span from its `?`.
+   */
+  #parseOptionalItem(token, closer) {
+    const node = this.#parseMarkedOperand(closer, true);
+
+    return new OptionalItem(node, this.#spanOf(token.position));
   }
 
   /**
@@ -2401,11 +2496,25 @@ export class LanguageParser extends LanguageValueParser {
   static #PRESENCE_METHOD = 'op !';
 
   /**
-   * @type {string} The name an optional argument's value is bound to in the
-   * block it desugars to (see {@link #optionalArrayOf}): not an identifier,
-   * so no variable written as one is shadowed.
+   * @type {string} The name a computed key of an optional record entry is
+   * bound to in the block it desugars to (see {@link #_impl_optionalEntryOf}):
+   * not an identifier, so no variable written as one is shadowed.
    */
-  static #OPTIONAL_ARGUMENT_NAME = 'optional argument';
+  static #OPTIONAL_KEY_NAME = 'optional key';
+
+  /**
+   * @type {string} The name an optional argument's, element's, or record
+   * entry's value is bound to in the block it desugars to (see
+   * {@link #optionalArrayOf}): not an identifier, so no variable written as
+   * one is shadowed.
+   */
+  static #OPTIONAL_VALUE_NAME = 'optional value';
+
+  /**
+   * @type {string} The name of the intrinsics object's method that makes a
+   * record of keys and values.
+   */
+  static #RECORD_METHOD = 'record';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';
