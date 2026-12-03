@@ -39,6 +39,11 @@ class cannot import `FabricSymbol` without a file-level import cycle (which
 the dependency check forbids), so each concrete class registers itself with
 the base in its static block, and the base looks up the symbol class by type
 name the first time it needs one. The `type` values are cached and shared.
+The same registry keeps `FabricString` free to import what it needs (such as
+`FabricFunction` and `FabricArray`, for `forEach` and `keys`): `FabricSymbol`
+and `FabricIota`, which `FabricFunction` reaches through `FabricClass`, make
+the strings their `.string` and `.name` produce through the base
+(`_prot_newString()`) rather than importing `FabricString`.
 
 Where the project defines data of its own (AST payloads, runtime values,
 options records), a `symbol` holds names and other things meant for programs,

@@ -154,16 +154,18 @@ describe('FabricBlob._unsafe_adoptBuffer()', () => {
 });
 
 describe('string-taking constructors', () => {
-  test('accept a `FabricString` as well as a `string`', () => {
-    const tag = new FabricString('Abc@1');
-
-    expect(new FabricSymbol(tag).string).toBe('Abc@1');
-    expect(new FabricSymbol('Abc@1').equals(new FabricSymbol(tag))).toBe(true);
+  test('take a JS `string`', () => {
+    expect(new FabricSymbol('Abc@1').string).toBe('Abc@1');
+    expect(new FabricSymbol('Abc@1').equals(new FabricSymbol('Abc@1')))
+      .toBe(true);
   });
 
   test('throws an argument error for other things', () => {
     // @ts-expect-error: a number for a symbol's name, on purpose
     expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a `FabricString` for a symbol's name, on purpose
+    expect(() => new FabricSymbol(new FabricString('Abc@1')))
+      .toThrow(FabrivalArgumentError);
   });
 });
 

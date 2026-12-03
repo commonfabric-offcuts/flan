@@ -3,15 +3,10 @@ import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
+import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
-
-// Type-only: importing these would make a cycle (`FabricFunction` reaches
-// this module through `FabricClass` and `FabricSymbol`, and `FabricArray`
-// imports `FabricFunction`), so their classes are found by type name or
-// checked by name where needed.
-/** @typedef {import('#x/FabricArray').FabricArray} FabricArray */
-/** @typedef {import('#x/FabricFunction').FabricFunction} FabricFunction */
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
@@ -154,7 +149,7 @@ export class FabricString extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const func  = FabricString.#functionArgument('forEach', 1, fn);
+    const func  = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
     const value = this.#value;
     let   index = 0;
 
@@ -205,9 +200,6 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricArray} The indices.
    */
   _model_keys() {
-    const FabricArray =
-      /** @type {typeof import('#x/FabricArray').FabricArray} */
-      (BaseFabricValue.classForTypeName('array'));
     const length  = this.length;
     const indices = [];
 
@@ -324,32 +316,6 @@ export class FabricString extends BaseFabricValue {
     }
 
     throw FabrivalArgumentError.mustBeOneOf('value', ['string', 'FabricString']);
-  }
-
-  /**
-   * Checks a method argument which must be a function, as
-   * `FabricFunction.mustBeFunctionArgument()` does, but by the value's type
-   * and class name, since this module cannot import `FabricFunction` (see
-   * the type-only imports at the top).
-   *
-   * @param {string} method The method's name.
-   * @param {number} index The argument's position, counting from 1.
-   * @param {BaseFabricValue} value The argument.
-   * @returns {FabricFunction} `value`, as a function.
-   * @throws {FabrivalRuntimeError} Thrown if `value` is not a function.
-   */
-  static #functionArgument(method, index, value) {
-    // A program's value, so checked: what it is is not known by construction.
-    const className = (value.typeName === 'object')
-      ? /** @type {*} */ (value).className
-      : null;
-
-    if (className === 'Function') {
-      return /** @type {FabricFunction} */ (/** @type {*} */ (value));
-    }
-
-    throw FabrivalRuntimeError.methodArgumentClass(
-      method, index, 'Function', value.typeName, className);
   }
 
   /**

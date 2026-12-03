@@ -617,6 +617,23 @@ export class BaseFabricValue {
     return ((index < 0n) || (index >= BigInt(length))) ? null : Number(index);
   }
 
+  /**
+   * Makes a `string` value of the given text, from the class registered for
+   * the type. This is for the classes which `FabricString` itself depends on
+   * (through `FabricFunction` and `FabricClass`), namely `FabricSymbol` and
+   * `FabricIota`, whose model methods produce strings: they make them here
+   * rather than importing `FabricString`, which would make a file-level
+   * import cycle (which the dependency check forbids).
+   *
+   * @param {string} text The text.
+   * @returns {BaseFabricValue} The corresponding `string` value.
+   */
+  _prot_newString(text) {
+    const FabricString = BaseFabricValue.classForTypeName('string');
+
+    return new FabricString(text);
+  }
+
   //
   // Static members
   //

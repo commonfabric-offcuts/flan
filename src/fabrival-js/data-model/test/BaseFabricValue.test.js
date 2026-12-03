@@ -584,7 +584,7 @@ describe('singletons and constructors', () => {
     expect(parse('@s')['_model_get string']().value).toBe('s');
     expect(sym('s')['_model_get string']()).toBeInstanceOf(FabricString);
     expect(parse('@s').string).toBe('s');
-    expect(new FabricSymbol(str('t')).string).toBe('t');
+    expect(new FabricSymbol('t').string).toBe('t');
     expect(parse('[void, 1]')['_model_get length']().value).toBe(2n);
     expect(parse('[void, 1]').length).toBe(2);
     expect(parse('[void, 1]')['_model_get size']().value).toBe(1n);

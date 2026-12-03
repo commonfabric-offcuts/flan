@@ -2,7 +2,8 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInt } from '#x/FabricInt';
-import { FabricString } from '#x/FabricString';
+
+/** @typedef {import('#x/FabricString').FabricString} FabricString */
 
 /**
  * A value of type `iota`: the least thing that has identity, per the
@@ -85,10 +86,15 @@ export class FabricIota extends BaseFabricValue {
 
   /**
    * @returns {?FabricString} The model method `get name`: the name, or
-   * `null`, which is to say `void`, if there is none.
+   * `null`, which is to say `void`, if there is none. It is made through the
+   * base class, since `FabricString` depends (through `FabricFunction`,
+   * `FabricClass`, and `FabricObject`) on this module.
    */
   ['_model_get name']() {
-    return (this.#name === null) ? null : new FabricString(this.#name);
+    return (this.#name === null)
+      ? null
+      : /** @type {FabricString} */ (
+        this._prot_newString(this.#name));
   }
 
   /** @returns {FabricInt} The model method `get sequence`: the number. */

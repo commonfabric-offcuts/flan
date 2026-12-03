@@ -2,7 +2,8 @@ import { FabrivalArgumentError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricString } from '#x/FabricString';
+
+/** @typedef {import('#x/FabricString').FabricString} FabricString */
 
 /**
  * A `FabricValue` of type `symbol`: a name used as a value, like a Lisp symbol
@@ -15,19 +16,16 @@ export class FabricSymbol extends BaseFabricValue {
   /**
    * Constructs an instance.
    *
-   * @param {string|FabricString} string The symbol's string.
+   * @param {string} string The symbol's string.
    */
   constructor(string) {
     super();
 
-    if (string instanceof FabricString) {
-      this.#string = string.value;
-    } else if (typeof string === 'string') {
-      this.#string = string;
-    } else {
-      throw FabrivalArgumentError.mustBeOneOf(
-        'value', ['string', 'FabricString']);
+    if (typeof string !== 'string') {
+      throw FabrivalArgumentError.mustBe('string', 'string');
     }
+
+    this.#string = string;
   }
 
   //
@@ -55,9 +53,14 @@ export class FabricSymbol extends BaseFabricValue {
     return StringUtil.compareStrings(this.string, string);
   }
 
-  /** @returns {FabricString} The model method `get string`: the string. */
+  /**
+   * @returns {FabricString} The model method `get string`: the string. It is
+   * made through the base class, since `FabricString` depends (through
+   * `FabricFunction` and `FabricClass`) on this module.
+   */
   ['_model_get string']() {
-    return new FabricString(this.#string);
+    return /** @type {FabricString} */ (
+      this._prot_newString(this.#string));
   }
 
   //
