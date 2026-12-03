@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricNull, FabricRecord
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { SpanKind } from '@this/output';
 
 import { Color } from '#x/Color';
@@ -35,9 +35,9 @@ export class Palette {
   constructor(entries) {
     for (const [name, style] of entries) {
       if (typeof name !== 'string') {
-        throw FabrivalArgumentError.mustBe('name', 'string');
+        throw FabrivalArgError.mustBe('name', 'string');
       } else if ((style !== null) && !(style instanceof Style)) {
-        throw FabrivalArgumentError.mustBeOneOf('style', ['Style', 'null']);
+        throw FabrivalArgError.mustBeOneOf('style', ['Style', 'null']);
       } else if (name !== Palette.DEFAULT_KEY) {
         SpanKind.forName(name);
       }
@@ -70,7 +70,7 @@ export class Palette {
    */
   has(name) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     }
 
     return (this.#styles.get(name) ?? null) !== null;
@@ -86,7 +86,7 @@ export class Palette {
    */
   styleFor(kind) {
     if (!(kind instanceof SpanKind)) {
-      throw FabrivalArgumentError.mustBe('kind', 'SpanKind');
+      throw FabrivalArgError.mustBe('kind', 'SpanKind');
     }
 
     const own      = this.#styles.get(kind.name) ?? Style.EMPTY;
@@ -126,7 +126,7 @@ export class Palette {
    */
   withOverrides(overrides) {
     if (!(overrides instanceof Palette)) {
-      throw FabrivalArgumentError.mustBe('overrides', 'Palette');
+      throw FabrivalArgError.mustBe('overrides', 'Palette');
     }
 
     const entries = new Map(this.#styles);
@@ -165,14 +165,14 @@ export class Palette {
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Palette} The palette.
-   * @throws {FabrivalArgumentError} Thrown if the value is not a well-formed
+   * @throws {FabrivalArgError} Thrown if the value is not a well-formed
    *   palette record.
    */
   static fromValue(value) {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBe('palette', 'record');
+      throw FabrivalArgError.mustBe('palette', 'record');
     }
 
     const entries = new Map();
@@ -194,14 +194,14 @@ export class Palette {
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Style} The style.
-   * @throws {FabrivalArgumentError} Thrown if the value is not a well-formed
+   * @throws {FabrivalArgError} Thrown if the value is not a well-formed
    *   style record.
    */
   static styleFromValue(value) {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBeOneOf('style', ['record', 'null']);
+      throw FabrivalArgError.mustBeOneOf('style', ['record', 'null']);
     }
 
     const parts = {};
@@ -213,7 +213,7 @@ export class Palette {
           if (member.typeName === 'null') {
             parts[key] = null;
           } else if (member.typeName !== 'boolean') {
-            throw FabrivalArgumentError.mustBeOneOf(key, ['boolean', 'null']);
+            throw FabrivalArgError.mustBeOneOf(key, ['boolean', 'null']);
           } else {
             parts[key] = member.value;
           }
@@ -229,7 +229,7 @@ export class Palette {
         }
 
         default: {
-          throw FabrivalArgumentError.unknownOption('style', key);
+          throw FabrivalArgError.unknownOption('style', key);
         }
       }
     }

@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
 
 /**
@@ -39,19 +39,19 @@ export class ReadOptions {
    */
   constructor(format, split = null, toEnd = false) {
     if (!ReadOptions.FORMATS.includes(format)) {
-      throw FabrivalArgumentError.mustBeOneOf('format', ReadOptions.FORMATS);
+      throw FabrivalArgError.mustBeOneOf('format', ReadOptions.FORMATS);
     } else if (typeof toEnd !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('toEnd', 'boolean');
+      throw FabrivalArgError.mustBe('toEnd', 'boolean');
     }
 
     if ((format === ReadOptions.STRING) && !toEnd) {
       split ??= ReadOptions.NEWLINE_SEPARATED;
 
       if (!ReadOptions.SPLITS.includes(split)) {
-        throw FabrivalArgumentError.mustBeOneOf('split', ReadOptions.SPLITS);
+        throw FabrivalArgError.mustBeOneOf('split', ReadOptions.SPLITS);
       }
     } else if (split !== null) {
-      throw FabrivalArgumentError.mustBe('split', 'null');
+      throw FabrivalArgError.mustBe('split', 'null');
     }
 
     this.#format = format;
@@ -186,7 +186,7 @@ export class ReadOptions {
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBe('options', 'record value');
+      throw FabrivalArgError.mustBe('options', 'record value');
     }
 
     let   split   = null;

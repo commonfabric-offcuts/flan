@@ -8,7 +8,7 @@ import { FabrivalError } from '#x/FabrivalError';
  * part of the specification. Construct instances with the static factories, one
  * per situation.
  */
-export class FabrivalArgumentError extends FabrivalError {
+export class FabrivalArgError extends FabrivalError {
   // @defaultConstructor
 
   //
@@ -16,7 +16,7 @@ export class FabrivalArgumentError extends FabrivalError {
   //
 
   /** @override */
-  static NAME = 'FabrivalArgumentError';
+  static NAME = 'FabrivalArgError';
 
   /** @type {ReadonlyArray<string>} Words for small counts, indexed by count. */
   static #COUNT_WORDS = Object.freeze(['zero', 'one', 'two', 'three', 'four']);
@@ -26,29 +26,29 @@ export class FabrivalArgumentError extends FabrivalError {
    *
    * @param {string} what What the stream must be positioned at, e.g.
    *   `` an opening `"` ``.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static streamNotAt(what) {
-    return new FabrivalArgumentError(`The stream must be positioned at ${what}.`);
+    return new FabrivalArgError(`The stream must be positioned at ${what}.`);
   }
 
   /**
    * A stream mark which has already been used or released.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static markNotLive() {
-    return new FabrivalArgumentError('The mark has already been used or released.');
+    return new FabrivalArgError('The mark has already been used or released.');
   }
 
   /**
    * A stream mark used while a mark taken after it is still live: marks nest,
    * so each is used before any mark taken before it.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static markOutOfOrder() {
-    return new FabrivalArgumentError('A mark taken later is still live; marks are used in the reverse of the order they were taken.');
+    return new FabrivalArgError('A mark taken later is still live; marks are used in the reverse of the order they were taken.');
   }
 
   /**
@@ -56,58 +56,58 @@ export class FabrivalArgumentError extends FabrivalError {
    * has already been let go (it is before the start of the current value).
    *
    * @param {number} position The position.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static positionNotRetained(position) {
-    return new FabrivalArgumentError(`The text at position ${position} is no longer retained, so it cannot be located.`);
+    return new FabrivalArgError(`The text at position ${position} is no longer retained, so it cannot be located.`);
   }
 
   /**
    * An attempt to instantiate an abstract class directly.
    *
    * @param {string} className The class.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static abstractClass(className) {
-    return new FabrivalArgumentError(`\`${className}\` is abstract and cannot be instantiated directly.`);
+    return new FabrivalArgError(`\`${className}\` is abstract and cannot be instantiated directly.`);
   }
 
   /**
    * Base64url text with a character outside the alphabet.
    *
    * @param {string} char The character.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static base64urlBadCharacter(char) {
-    return new FabrivalArgumentError(`Invalid base64url character: \`${char}\`.`);
+    return new FabrivalArgError(`Invalid base64url character: \`${char}\`.`);
   }
 
   /**
    * Base64url text whose length is 1 more than a multiple of 4, which no
    * byte sequence encodes to.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static base64urlBadLength() {
-    return new FabrivalArgumentError('Invalid base64url length.');
+    return new FabrivalArgError('Invalid base64url length.');
   }
 
   /**
    * A base64url string with padding that standard base64 would not write.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static base64urlBadPadding() {
-    return new FabrivalArgumentError('Invalid base64url padding.');
+    return new FabrivalArgError('Invalid base64url padding.');
   }
 
   /**
    * Base64url text whose final character carries non-zero leftover bits.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static base64urlNonCanonical() {
-    return new FabrivalArgumentError('Non-canonical base64url: leftover bits are not zero.');
+    return new FabrivalArgError('Non-canonical base64url: leftover bits are not zero.');
   }
 
   /**
@@ -116,29 +116,29 @@ export class FabrivalArgumentError extends FabrivalError {
    * @param {number} count How many bytes were to be copied.
    * @param {number} offset Where in the target the copy was to start.
    * @param {number} targetLength The target's length.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static copyOverrunsTarget(count, offset, targetLength) {
-    return new FabrivalArgumentError(
+    return new FabrivalArgError(
       `Copy of ${count} byte(s) at offset ${offset} overruns target (length ${targetLength}).`);
   }
 
   /**
    * A decoder given input after a call that ended its input.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static decoderFinished() {
-    return new FabrivalArgumentError('The decoder is finished; it takes no more input.');
+    return new FabrivalArgError('The decoder is finished; it takes no more input.');
   }
 
   /**
    * A digest context used after its digest was taken.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static digestAlreadyTaken() {
-    return new FabrivalArgumentError('The digest has already been taken.');
+    return new FabrivalArgError('The digest has already been taken.');
   }
 
   /**
@@ -148,86 +148,86 @@ export class FabrivalArgumentError extends FabrivalError {
    * @param {string} className The class.
    * @param {string} access How to get an instance, e.g. `FabricNull.INSTANCE`.
    * @param {number} count How many instances exist.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static limitedInstances(className, access, count) {
-    const countText = FabrivalArgumentError.#COUNT_WORDS[count] ?? `${count}`;
+    const countText = FabrivalArgError.#COUNT_WORDS[count] ?? `${count}`;
     const noun      = (count === 1) ? 'instance' : 'instances';
 
-    return new FabrivalArgumentError(`Use \`${access}\`; \`${className}\` has exactly ${countText} ${noun}.`);
+    return new FabrivalArgError(`Use \`${access}\`; \`${className}\` has exactly ${countText} ${noun}.`);
   }
 
   /**
    * An argument which is not of the one type it must be.
    *
-   * @param {string} argumentName The argument.
+   * @param {string} argName The argument.
    * @param {string} typeName The required type, as a JS or library type name.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
-  static mustBe(argumentName, typeName) {
-    return new FabrivalArgumentError(`\`${argumentName}\` must be of type \`${typeName}\`.`);
+  static mustBe(argName, typeName) {
+    return new FabrivalArgError(`\`${argName}\` must be of type \`${typeName}\`.`);
   }
 
   /**
    * An argument which must be non-empty but is empty.
    *
-   * @param {string} argumentName The argument.
-   * @returns {FabrivalArgumentError} The error.
+   * @param {string} argName The argument.
+   * @returns {FabrivalArgError} The error.
    */
-  static mustBeNonEmpty(argumentName) {
-    return new FabrivalArgumentError(`\`${argumentName}\` must be non-empty.`);
+  static mustBeNonEmpty(argName) {
+    return new FabrivalArgError(`\`${argName}\` must be non-empty.`);
   }
 
   /**
    * An argument above its maximum.
    *
-   * @param {string} argumentName The argument.
+   * @param {string} argName The argument.
    * @param {number} max The maximum allowed.
    * @param {*} actual What was passed.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
-  static mustBeAtMost(argumentName, max, actual) {
-    return new FabrivalArgumentError(`\`${argumentName}\` must be at most ${max}; got ${FabrivalArgumentError.#describe(actual)}.`);
+  static mustBeAtMost(argName, max, actual) {
+    return new FabrivalArgError(`\`${argName}\` must be at most ${max}; got ${FabrivalArgError.#describe(actual)}.`);
   }
 
   /**
    * An argument which must be a non-negative integer but is not.
    *
-   * @param {string} argumentName The argument.
+   * @param {string} argName The argument.
    * @param {*} actual What was passed.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
-  static mustBeNonNegativeInteger(argumentName, actual) {
-    return new FabrivalArgumentError(
-      `\`${argumentName}\` must be a non-negative integer; got \`${FabrivalArgumentError.#describe(actual)}\`.`);
+  static mustBeNonNegativeInteger(argName, actual) {
+    return new FabrivalArgError(
+      `\`${argName}\` must be a non-negative integer; got \`${FabrivalArgError.#describe(actual)}\`.`);
   }
 
   /**
    * An argument which is of none of the types it may be.
    *
-   * @param {string} argumentName The argument.
+   * @param {string} argName The argument.
    * @param {ReadonlyArray<string>} typeNames The allowed types, as JS or
    *   library type names.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
-  static mustBeOneOf(argumentName, typeNames) {
+  static mustBeOneOf(argName, typeNames) {
     const quoted = typeNames.map((t) => `\`${t}\``);
     const list   = (quoted.length <= 2)
       ? quoted.join(' or ')
       : `${quoted.slice(0, -1).join(', ')}, or ${quoted.at(-1)}`;
 
-    return new FabrivalArgumentError(`\`${argumentName}\` must be of type ${list}.`);
+    return new FabrivalArgError(`\`${argName}\` must be of type ${list}.`);
   }
 
   /**
    * Something which had to be a `FabricValue` but is not.
    *
    * @param {*} actual What was passed.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static notFabricValue(actual) {
-    return new FabrivalArgumentError(
-      `Expected a \`FabricValue\`; got \`${FabrivalArgumentError.#describe(actual)}\`.`);
+    return new FabrivalArgError(
+      `Expected a \`FabricValue\`; got \`${FabrivalArgError.#describe(actual)}\`.`);
   }
 
   /**
@@ -236,10 +236,10 @@ export class FabrivalArgumentError extends FabrivalError {
    * implementation is loaded on demand.
    *
    * @param {string} what The thing used, e.g. `Sha256`.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static notInitialized(what) {
-    return new FabrivalArgumentError(
+    return new FabrivalArgError(
       `\`${what}\` is not initialized; await \`Fabrival.init()\` first.`);
   }
 
@@ -249,10 +249,10 @@ export class FabrivalArgumentError extends FabrivalError {
    * @param {number} start Inclusive start of the slice.
    * @param {number} end Exclusive end of the slice.
    * @param {number} length Length of the thing being sliced.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static sliceOutOfRange(start, end, length) {
-    return new FabrivalArgumentError(`Slice [${start}, ${end}) out of range (length ${length}).`);
+    return new FabrivalArgError(`Slice [${start}, ${end}) out of range (length ${length}).`);
   }
 
   /**
@@ -260,43 +260,43 @@ export class FabrivalArgumentError extends FabrivalError {
    * message to report as given (the CLI's option parser composes it).
    *
    * @param {string} message The message.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static badFormatOption(message) {
-    return new FabrivalArgumentError(message);
+    return new FabrivalArgError(message);
   }
 
   /**
    * An output format name which is not one of the defined formats.
    *
    * @param {*} format The name as given.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static unknownFormat(format) {
-    return new FabrivalArgumentError(`Unknown format: \`${FabrivalArgumentError.#describe(format)}\`.`);
+    return new FabrivalArgError(`Unknown format: \`${FabrivalArgError.#describe(format)}\`.`);
   }
 
   /**
    * A type name which names no `FabricValue` type.
    *
    * @param {*} typeName The name as given.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static unknownTypeName(typeName) {
-    return new FabrivalArgumentError(`No such type: \`${FabrivalArgumentError.#describe(typeName)}\`.`);
+    return new FabrivalArgError(`No such type: \`${FabrivalArgError.#describe(typeName)}\`.`);
   }
 
   /**
    * An argument lacking a required property, or having it with the wrong
    * type.
    *
-   * @param {string} argumentName The argument name.
+   * @param {string} argName The argument name.
    * @param {string} propertyName The property name.
    * @param {string} typeName The required type.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
-  static mustHaveProperty(argumentName, propertyName, typeName) {
-    return new FabrivalArgumentError(`\`${argumentName}\` must have a \`${propertyName}\` of type \`${typeName}\`.`);
+  static mustHaveProperty(argName, propertyName, typeName) {
+    return new FabrivalArgError(`\`${argName}\` must have a \`${propertyName}\` of type \`${typeName}\`.`);
   }
 
   /**
@@ -305,33 +305,33 @@ export class FabrivalArgumentError extends FabrivalError {
    * @param {string} optionName The option name.
    * @param {ReadonlyArray<string>} values The values it takes.
    * @param {*} actual The value given.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static mustBeOptionValue(optionName, values, actual) {
     const quoted = values.map((v) => `\`${v}\``).join(' or ');
 
-    return new FabrivalArgumentError(`Option \`${optionName}\` must be ${quoted}; got \`${FabrivalArgumentError.#describe(actual)}\`.`);
+    return new FabrivalArgError(`Option \`${optionName}\` must be ${quoted}; got \`${FabrivalArgError.#describe(actual)}\`.`);
   }
 
   /**
    * A name looked up in an environment which does not bind it.
    *
    * @param {string} name The name.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static unboundName(name) {
-    return new FabrivalArgumentError(`No binding for the name \`${name}\`.`);
+    return new FabrivalArgError(`No binding for the name \`${name}\`.`);
   }
 
   /**
    * An options object with a key the callee does not define.
    *
-   * @param {string} argumentName The argument name.
+   * @param {string} argName The argument name.
    * @param {string} key The unrecognized key.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
-  static unknownOption(argumentName, key) {
-    return new FabrivalArgumentError(`\`${argumentName}\` has unrecognized option \`${key}\`.`);
+  static unknownOption(argName, key) {
+    return new FabrivalArgError(`\`${argName}\` has unrecognized option \`${key}\`.`);
   }
 
   /**
@@ -339,10 +339,10 @@ export class FabrivalArgumentError extends FabrivalError {
    * other keys.
    *
    * @param {string} key The stray key.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static mixedPaletteRecord(key) {
-    return new FabrivalArgumentError(`A per-mode palette record may only have the keys \`light\` and \`dark\`; got \`${key}\`.`);
+    return new FabrivalArgError(`A per-mode palette record may only have the keys \`light\` and \`dark\`; got \`${key}\`.`);
   }
 
   /**
@@ -350,10 +350,10 @@ export class FabrivalArgumentError extends FabrivalError {
    *
    * @param {string} mode The mode key, `light` or `dark`.
    * @param {Error} cause The problem.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static inPaletteMode(mode, cause) {
-    return new FabrivalArgumentError(`In \`${mode}\`: ${cause.message}`, { cause });
+    return new FabrivalArgError(`In \`${mode}\`: ${cause.message}`, { cause });
   }
 
   /**
@@ -361,69 +361,69 @@ export class FabrivalArgumentError extends FabrivalError {
    * different class.
    *
    * @param {string} name The algorithm name.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static hashAlgorithmTaken(name) {
-    return new FabrivalArgumentError(`Hash algorithm \`${name}\` is already registered to a different class.`);
+    return new FabrivalArgError(`Hash algorithm \`${name}\` is already registered to a different class.`);
   }
 
   /**
    * A color specification which is not one.
    *
    * @param {string} reason What is wrong with it.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static invalidColor(reason) {
-    return new FabrivalArgumentError(`Invalid color: ${reason}.`);
+    return new FabrivalArgError(`Invalid color: ${reason}.`);
   }
 
   /**
    * A renderer of unlimited width whose palette has a `border` entry: a
    * border is drawn at the output width.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static borderNeedsWidth() {
-    return new FabrivalArgumentError('A palette with a `border` entry needs a limited width.');
+    return new FabrivalArgError('A palette with a `border` entry needs a limited width.');
   }
 
   /**
    * A span of a kind other than whitespace whose text holds a newline.
    *
    * @param {string} kindName The kind's name.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static newlineInSpan(kindName) {
-    return new FabrivalArgumentError(`A span of kind \`${kindName}\` cannot hold a newline.`);
+    return new FabrivalArgError(`A span of kind \`${kindName}\` cannot hold a newline.`);
   }
 
   /**
    * A whitespace span holding a newline along with other text.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static newlineNotAlone() {
-    return new FabrivalArgumentError('A newline must be a whitespace span of its own.');
+    return new FabrivalArgError('A newline must be a whitespace span of its own.');
   }
 
   /**
    * A color name which is not one of the sixteen standard ones.
    *
    * @param {*} name The name.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static unknownColorName(name) {
-    return new FabrivalArgumentError(`Unknown color name: \`${name}\`.`);
+    return new FabrivalArgError(`Unknown color name: \`${name}\`.`);
   }
 
   /**
    * A span kind name which is not one of the defined kinds.
    *
    * @param {*} name The name.
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static unknownSpanKind(name) {
-    return new FabrivalArgumentError(`Unknown span kind: \`${name}\`.`);
+    return new FabrivalArgError(`Unknown span kind: \`${name}\`.`);
   }
 
   /**

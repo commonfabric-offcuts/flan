@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, TextBuilder } from '@this/lexer';
 
 /**
@@ -29,7 +29,7 @@ export class StringTokenizer extends BaseTokenizer {
    * run of quotes, and returns the decoded string.
    *
    * @returns {string} The string's value.
-   * @throws {FabrivalArgumentError} Thrown if the stream is not at a `"`.
+   * @throws {FabrivalArgError} Thrown if the stream is not at a `"`.
    * @throws {FabrivalSyntaxError} Thrown if the text ends before the string
    *   closes, an escape is invalid, or a multi-line string is not laid out
    *   as one must be.
@@ -38,7 +38,7 @@ export class StringTokenizer extends BaseTokenizer {
     const stream = this._prot_stream;
 
     if (stream.peek() !== '"') {
-      throw FabrivalArgumentError.streamNotAt('an opening `"`');
+      throw FabrivalArgError.streamNotAt('an opening `"`');
     }
 
     stream.advance();

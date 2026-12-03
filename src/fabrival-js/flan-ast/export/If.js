@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -45,11 +45,11 @@ export class If extends FabricInstance {
    */
   constructor(test, thenBranch, elseBranch = null, span = null) {
     if (!AstPayload.isExpression(test)) {
-      throw FabrivalArgumentError.mustBe('test', If.#EXPRESSION);
+      throw FabrivalArgError.mustBe('test', If.#EXPRESSION);
     } else if (!AstPayload.isExpression(thenBranch)) {
-      throw FabrivalArgumentError.mustBe('then', If.#EXPRESSION);
+      throw FabrivalArgError.mustBe('then', If.#EXPRESSION);
     } else if ((elseBranch !== null) && !AstPayload.isExpression(elseBranch)) {
-      throw FabrivalArgumentError.mustBe('else', If.#EXPRESSION);
+      throw FabrivalArgError.mustBe('else', If.#EXPRESSION);
     }
 
     const theSpan = AstPayload.spanOf(span);

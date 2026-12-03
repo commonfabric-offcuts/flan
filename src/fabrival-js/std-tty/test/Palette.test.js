@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { SpanKind } from '@this/output';
 import { Color, Palette, Style } from '@this/std-tty';
 
@@ -47,16 +47,16 @@ describe('Palette', () => {
       .toThrow('Unknown span kind: `florp`.');
     // @ts-expect-error: a `SpanKind` for a kind name, on purpose
     expect(() => new Palette([[SpanKind.KEY, bold]]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a style, on purpose
     expect(() => new Palette([['key', 'bold']]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `undefined` for a style, on purpose
     expect(() => new Palette([['key', undefined]]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a `SpanKind`, on purpose
     expect(() => new Palette([]).styleFor('key'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('lays overrides over a base, name by name and property by property', () => {
@@ -77,7 +77,7 @@ describe('Palette', () => {
     expect(mixed.entries.map(([name]) => name))
       .toStrictEqual(['key', 'string', 'type']);
     // @ts-expect-error: `null` for a `Palette`, on purpose
-    expect(() => base.withOverrides(null)).toThrow(FabrivalArgumentError);
+    expect(() => base.withOverrides(null)).toThrow(FabrivalArgError);
   });
 
   test('takes `null` for a name as its removal', () => {
@@ -156,7 +156,7 @@ describe('Palette', () => {
     expect(Palette.fromValue(parse('{ default: {} }')).entries)
       .toStrictEqual([['default', Style.EMPTY]]);
     expect(() => Palette.fromValue(parse('{ default: 1 }')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('reads a palette record, `null` unsetting a property', () => {

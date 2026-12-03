@@ -2,7 +2,7 @@ import {
   FabricBlob, FabricFunction, FabricHash, FabricInstance, FabricInt,
   FabricIota, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -29,7 +29,7 @@ describe('FabricBlob.copyInto()', () => {
 
   test('throws an argument error for a non-array target', () => {
     // @ts-expect-error: an empty array for a `Uint8Array`, on purpose
-    expect(() => blob.copyInto([])).toThrow(FabrivalArgumentError);
+    expect(() => blob.copyInto([])).toThrow(FabrivalArgError);
   });
 
   test.each`
@@ -42,7 +42,7 @@ describe('FabricBlob.copyInto()', () => {
     ${[new Uint8Array(5), 0.5]}
   `('throws an argument error for out-of-range arguments $args', ({ args }) => {
     // @ts-expect-error: argument lists of wrong lengths and values, on purpose
-    expect(() => blob.copyInto(...args)).toThrow(FabrivalArgumentError);
+    expect(() => blob.copyInto(...args)).toThrow(FabrivalArgError);
   });
 
   test('does not expose the internal array', () => {
@@ -151,7 +151,7 @@ describe('FabricBlob._unsafe_adoptBuffer()', () => {
   test('throws an argument error for a non-array', () => {
     // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
     expect(() => FabricBlob._unsafe_adoptBuffer([1, 2]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -164,10 +164,10 @@ describe('string-taking constructors', () => {
 
   test('throws an argument error for other things', () => {
     // @ts-expect-error: a number for a symbol's name, on purpose
-    expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricSymbol(123)).toThrow(FabrivalArgError);
     // @ts-expect-error: a `FabricString` for a symbol's name, on purpose
     expect(() => new FabricSymbol(new FabricString('Abc@1')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -186,9 +186,9 @@ describe('tag-taking constructors', () => {
     for (const tag of [null, undefined, 'Abc@1', new FabricString('Abc@1')]) {
       // @ts-expect-error: tags which are not symbols, on purpose
       expect(() => new FabricInstance(tag, FabricString.from('x')))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       // @ts-expect-error: tags which are not symbols, on purpose
-      expect(() => new FabricHash(tag, blob)).toThrow(FabrivalArgumentError);
+      expect(() => new FabricHash(tag, blob)).toThrow(FabrivalArgError);
     }
   });
 
@@ -197,7 +197,7 @@ describe('tag-taking constructors', () => {
     expect(FabricString.from(s)).toBe(s);
     expect(FabricString.from('q').equals(s)).toBe(true);
     // @ts-expect-error: a bigint for a string, on purpose
-    expect(() => FabricString.from(1n)).toThrow(FabrivalArgumentError);
+    expect(() => FabricString.from(1n)).toThrow(FabrivalArgError);
   });
 });
 

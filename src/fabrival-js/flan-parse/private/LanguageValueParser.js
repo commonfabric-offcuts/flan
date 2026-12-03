@@ -8,7 +8,7 @@ import { TagSyntax } from '@this/util';
 
 import { IndexedItem } from '#p/IndexedItem';
 import { NodeBox } from '#p/NodeBox';
-import { OptionalItem } from '#p/OptionalItem';
+import { OptItem } from '#p/OptItem';
 import { SourceText } from '#p/SourceText';
 import { SpreadItem } from '#p/SpreadItem';
 import { StatementTokenizer } from '#p/StatementTokenizer';
@@ -32,7 +32,7 @@ import { VoidItem } from '#p/VoidItem';
  */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {{ kind: 'literal'|'pairs'|'removals'|'records'|'optional',
+ * @typedef {{ kind: 'literal'|'pairs'|'removals'|'records'|'opt',
  *   args: Array<*>, entries: Array<Array<*>>, spans: Array<?TextSpan> }}
  *   RecordPiece
  * A piece of a record literal, as {@link LanguageValueParser#recordNodeOf}
@@ -164,14 +164,14 @@ export class LanguageValueParser extends BaseValueParser {
    * @abstract
    * @param {FlanExpression} target_unused The call's target.
    * @param {string} name_unused The method's name.
-   * @param {Array<FlanExpression|OptionalItem>} args_unused The arguments.
+   * @param {Array<FlanExpression|OptItem>} args_unused The arguments.
    * @param {?TextSpan} argsSpan_unused The arguments' span: the entry's.
    * @param {?TextSpan} span_unused The call's span.
    * @returns {FlanExpression} The call.
    */
-  _impl_optionalCallOf(target_unused, name_unused, args_unused,
+  _impl_optCallOf(target_unused, name_unused, args_unused,
       argsSpan_unused, span_unused) {
-    throw FabrivalInternalError.abstractMethod('_impl_optionalCallOf');
+    throw FabrivalInternalError.abstractMethod('_impl_optCallOf');
   }
 
   /**
@@ -180,7 +180,7 @@ export class LanguageValueParser extends BaseValueParser {
    * alone, for a hole at the index, or an expression. A subclass may admit
    * more, such as an optional value.
    *
-   * @returns {FlanExpression|OptionalItem|VoidItem} The value.
+   * @returns {FlanExpression|OptItem|VoidItem} The value.
    */
   _impl_parseIndexedValue() {
     const mark = this._prot_mark();
@@ -410,10 +410,10 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?(NodeBox|OptionalItem)} The expression or the call, in a
+   * @returns {?(NodeBox|OptItem)} The expression or the call, in a
    *   box, or `null` if the token begins no expression there. (A subclass
    *   may also give an optional record entry's value, as an
-   *   {@link OptionalItem}.)
+   *   {@link OptItem}.)
    */
   _impl_parseAtValuePosition(token, position) {
     if (!LanguageValueParser.#beginsExpressionAt(token, position)) {
@@ -622,7 +622,7 @@ export class LanguageValueParser extends BaseValueParser {
    *
    * @param {Array<[string, *]>} parts The entries: each a key, and its
    *   value as the base class would hand it (a node in a {@link NodeBox},
-   *   or an {@link OptionalItem}).
+   *   or an {@link OptItem}).
    * @param {{ items: Array<number>, keys: Array<number> }} positions The
    *   positions of the entries' values and keys: for each entry, where it
    *   starts and where it ends.
@@ -719,7 +719,7 @@ export class LanguageValueParser extends BaseValueParser {
    * them, a list of indices and values a call of `with`, a list of indices a
    * call of `without`, and an indexed entry with an optional value a call of
    * `with` whose arguments omit the value where it produces `void` (see
-   * {@link #_impl_optionalCallOf}). One piece which is neither a spread nor
+   * {@link #_impl_optCallOf}). One piece which is neither a spread nor
    * an indexed entry is just that array. The last call (or the one piece)
    * has the literal's span, and each call before it the span from its first
    * piece through its last.
@@ -733,7 +733,7 @@ export class LanguageValueParser extends BaseValueParser {
   _prot_arrayNodeOf(parts, spans, span) {
     /**
      * @type {Array<{ kind: 'array'|'elements'|'spread'|'pairs'|'holes'
-     *   |'optional', node: *, elements: Array<*>, span: ?TextSpan }>}
+     *   |'opt', node: *, elements: Array<*>, span: ?TextSpan }>}
      */
     const pieces = [];
 
@@ -861,7 +861,7 @@ export class LanguageValueParser extends BaseValueParser {
       const kind  = piece.kind;
 
       if ((kind === 'elements') || (kind === 'pairs') || (kind === 'holes')
-          || (kind === 'optional')) {
+          || (kind === 'opt')) {
         chainSpans.push(piece.span);
         at++;
 
@@ -869,8 +869,8 @@ export class LanguageValueParser extends BaseValueParser {
           ? span
           : LanguageValueParser.#spanOver(chainSpans);
 
-        if (kind === 'optional') {
-          chain = this._impl_optionalCallOf(chain,
+        if (kind === 'opt') {
+          chain = this._impl_optCallOf(chain,
             LanguageValueParser.#WITH_METHOD, piece.elements, piece.span,
             callSpan);
         } else {
@@ -995,11 +995,11 @@ export class LanguageValueParser extends BaseValueParser {
         piece.args.push(keyNode);
         piece.spans.push(entrySpan);
         continue;
-      } else if (value instanceof OptionalItem) {
+      } else if (value instanceof OptItem) {
         // An optional entry, `k: ?v`, is a call of `with` of its own, whose
         // optional value the arguments omit where it produces `void`.
         pieces.push({
-          kind: 'optional', args: [keyNode, value], entries: [],
+          kind: 'opt', args: [keyNode, value], entries: [],
           spans: [entrySpan]
         });
         continue;
@@ -1060,10 +1060,10 @@ export class LanguageValueParser extends BaseValueParser {
       let   name;
       let   args;
 
-      if (piece.kind === 'optional') {
+      if (piece.kind === 'opt') {
         chainSpans.push(...piece.spans);
         next++;
-        chain = this._impl_optionalCallOf(chain,
+        chain = this._impl_optCallOf(chain,
           LanguageValueParser.#WITH_METHOD, piece.args, piece.spans[0],
           (next === pieces.length)
             ? span
@@ -1284,9 +1284,9 @@ export class LanguageValueParser extends BaseValueParser {
   static #addIndexedPiece(pieces, item, itemSpan) {
     const { index, value } = item;
 
-    if (value instanceof OptionalItem) {
+    if (value instanceof OptItem) {
       pieces.push({
-        kind: 'optional', node: null, elements: [index, value], span: itemSpan
+        kind: 'opt', node: null, elements: [index, value], span: itemSpan
       });
       return;
     }

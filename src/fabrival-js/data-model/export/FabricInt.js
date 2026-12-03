@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -19,7 +19,7 @@ export class FabricInt extends BaseFabricValue {
     super();
 
     if (typeof value !== 'bigint') {
-      throw FabrivalArgumentError.mustBe('value', 'bigint');
+      throw FabrivalArgError.mustBe('value', 'bigint');
     }
 
     this.#value = value;
@@ -521,8 +521,8 @@ export class FabricInt extends BaseFabricValue {
 
   static {
     this._prot_register();
-    this._prot_optionalArguments('op +', 1);
-    this._prot_optionalArguments('op -', 1);
+    this._prot_optArgs('op +', 1);
+    this._prot_optArgs('op -', 1);
     Object.freeze(this);
   }
 }

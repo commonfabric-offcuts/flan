@@ -4,7 +4,7 @@ import {
   FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInstance,
   FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
@@ -191,7 +191,7 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test('requires a value', () => {
     // @ts-expect-error: a string for a value, on purpose
-    expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+    expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgError);
   });
 
   test('throws a runtime error writing a `globals`, by its tag, alone or inside a value', () => {

@@ -24,7 +24,7 @@ export class VarSetExec {
   #expr;
 
   /** @type {boolean} Whether the assignment may give the variable `void`. */
-  #optional;
+  #opt;
 
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
@@ -36,14 +36,14 @@ export class VarSetExec {
    * @param {ExpressionExec} expr The assignment's expression, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
-   * @param {boolean} [optional] Whether the assignment may give the variable
+   * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
    */
-  constructor(name, expr, span, optional = false) {
-    this.#name     = name;
-    this.#expr     = expr;
-    this.#span     = span;
-    this.#optional = optional;
+  constructor(name, expr, span, opt = false) {
+    this.#name = name;
+    this.#expr = expr;
+    this.#span = span;
+    this.#opt  = opt;
     Object.freeze(this);
   }
 
@@ -71,11 +71,11 @@ export class VarSetExec {
           VarRef.referenceTextOf(this.#name));
       }
 
-      if (this.#optional && variable.optional) {
+      if (this.#opt && variable.opt) {
         variable.value = this.#expr.evaluateElseNull(env);
       } else {
-        const use = this.#optional
-          ? VarSetExec.#NOT_OPTIONAL_USE
+        const use = this.#opt
+          ? VarSetExec.#NOT_OPT_USE
           : VarSetExec.#VALUE_USE;
 
         variable.value = Evaluation.valueOf(this.#expr, env, use);
@@ -101,7 +101,7 @@ export class VarSetExec {
    * produces none. (A parsed program never makes such an assignment: the
    * parser rejects it.)
    */
-  static #NOT_OPTIONAL_USE =
+  static #NOT_OPT_USE =
     'the value of a variable not declared with `?`';
 
   static {

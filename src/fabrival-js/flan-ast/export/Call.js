@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -84,12 +84,12 @@ export class Call extends FabricInstance {
    */
   constructor(target, name, args, span = null) {
     if (!AstPayload.isExpression(target)) {
-      throw FabrivalArgumentError.mustBe('target', Call.#EXPRESSION_TYPES);
+      throw FabrivalArgError.mustBe('target', Call.#EXPRESSION_TYPES);
     } else if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     } else if (!Array.isArray(args)
         || !args.every((arg) => AstPayload.isExpression(arg))) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'args', `Array<${Call.#EXPRESSION_TYPES}>`);
     }
 

@@ -1,5 +1,5 @@
 import { FormatSpec } from '@this/cli-common';
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { ReadFormat } from '#p/ReadFormat';
 
@@ -33,14 +33,14 @@ export class ArgFormat {
    *
    * @param {string} text The option value.
    * @returns {string} The format, one of {@link ArgFormat.FORMATS}.
-   * @throws {FabrivalArgumentError} Thrown if the value is malformed, with
+   * @throws {FabrivalArgError} Thrown if the value is malformed, with
    *   the message to report.
    */
   static parse(text) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     } else if (text.includes(':')) {
-      throw FabrivalArgumentError.badFormatOption(
+      throw FabrivalArgError.badFormatOption(
         `\`--arg-format\` takes no variants: \`${text}\`.`);
     }
 

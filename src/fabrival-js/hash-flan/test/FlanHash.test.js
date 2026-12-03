@@ -3,7 +3,7 @@ import {
   FabricArray, FabricFunction, FabricInstance, FabricInt, FabricIota,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Fid1, Fid1Stream } from '@this/hash-fid1';
 import { FlanHash } from '@this/hash-flan';
 import { Sha256 } from '@this/sha256';
@@ -116,9 +116,9 @@ describe('FlanHash', () => {
 
   test('throws an argument error for something other than a value', () => {
     expect(() => FlanHash.hash(/** @type {*} */ (1)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => FlanHash.streamOf(/** @type {*} */ (null)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -154,9 +154,9 @@ describe('Fid1Stream', () => {
     const value = new FabricInt(1n);
 
     expect(() => Fid1Stream.digestOf(value, /** @type {*} */ ('flan:'), true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => Fid1Stream.streamOf(
       value, new Uint8Array(0), /** @type {*} */ (1)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

@@ -4,7 +4,7 @@ import {
   FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInstance,
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
@@ -54,9 +54,9 @@ describe('DebugStringifier', () => {
 
     for (const format of ['compact:prefixed', 'simple-indented:prefixed', 'x']) {
       expect(() => DebugStringifier.stringify(one, format))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       expect(() => DebugStringifier.spans(one, format))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     }
   });
 
@@ -173,9 +173,9 @@ describe('DebugStringifier', () => {
 
   test('throws an argument error for a non-value', () => {
     // @ts-expect-error: a bigint for a value, on purpose
-    expect(() => DebugStringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    expect(() => DebugStringifier.stringify(1n)).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a value, on purpose
-    expect(() => DebugStringifier.spans('x')).toThrow(FabrivalArgumentError);
+    expect(() => DebugStringifier.spans('x')).toThrow(FabrivalArgError);
   });
 });
 
@@ -234,7 +234,7 @@ describe('DebugStringifier.write()', () => {
     const value = program('1');
 
     expect(() => DebugStringifier.write(value, 'florp', new TextSink()))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('writes an `iota` by its sequence number and a function by its name', () => {

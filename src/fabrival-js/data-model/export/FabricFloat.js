@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -19,7 +19,7 @@ export class FabricFloat extends BaseFabricValue {
     super();
 
     if (typeof value !== 'number') {
-      throw FabrivalArgumentError.mustBe('value', 'number');
+      throw FabrivalArgError.mustBe('value', 'number');
     }
 
     this.#value = value;
@@ -270,8 +270,8 @@ export class FabricFloat extends BaseFabricValue {
 
   static {
     this._prot_register();
-    this._prot_optionalArguments('op +', 1);
-    this._prot_optionalArguments('op -', 1);
+    this._prot_optArgs('op +', 1);
+    this._prot_optArgs('op -', 1);
     Object.freeze(this);
   }
 }

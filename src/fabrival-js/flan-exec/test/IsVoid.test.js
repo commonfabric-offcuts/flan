@@ -1,5 +1,5 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, IsVoid, Literal, VarRef
 } from '@this/flan-ast';
@@ -53,7 +53,7 @@ describe('IsVoid', () => {
 
     test('takes only an expression', () => {
       expect(() => IsVoid.of(/** @type {*} */ ('x')))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
 
     test('survives `withoutSpans()`', () => {

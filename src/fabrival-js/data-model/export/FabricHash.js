@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBlob } from '#x/FabricBlob';
@@ -25,9 +25,9 @@ export class FabricHash extends BaseFabricValue {
     super();
 
     if (!(tag instanceof FabricSymbol)) {
-      throw FabrivalArgumentError.mustBe('tag', 'FabricSymbol');
+      throw FabrivalArgError.mustBe('tag', 'FabricSymbol');
     } else if (!(blob instanceof FabricBlob)) {
-      throw FabrivalArgumentError.mustBe('blob', 'FabricBlob');
+      throw FabrivalArgError.mustBe('blob', 'FabricBlob');
     }
 
     this.#tag  = tag;

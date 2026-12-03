@@ -366,14 +366,14 @@ export class FabricIntrinsics extends FabricObject {
   _model_emptyArray(length) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(length instanceof FabricInt)) {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         'emptyArray', 1, 'int', length.typeName);
     }
 
     const count = length.value;
 
     if (count < 0n) {
-      throw FabrivalRuntimeError.methodArgumentNegative('emptyArray', 1, count);
+      throw FabrivalRuntimeError.methodArgNegative('emptyArray', 1, count);
     } else if (count > BigInt(FabricArray.MAX_LENGTH)) {
       throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
     }
@@ -531,10 +531,10 @@ export class FabricIntrinsics extends FabricObject {
       throw FabrivalRuntimeError.unsupportedMethod(nameText, target.typeName);
     }
 
-    const most = method.length + BaseFabricValue.optionalArgumentsOf(method);
+    const most = method.length + BaseFabricValue.optArgsOf(method);
 
     if (most < 1) {
-      throw FabrivalRuntimeError.methodArgumentCount(nameText, most, 1);
+      throw FabrivalRuntimeError.methodArgCount(nameText, most, 1);
     }
 
     return method.call(target, arg);

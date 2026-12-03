@@ -2,7 +2,7 @@
  * @typedef {import('@this/data-model').BaseFabricValue} FlanExpression An
  * expression node (any value, as far as this class is concerned).
  */
-/** @typedef {import('#p/OptionalItem').OptionalItem} OptionalItem */
+/** @typedef {import('#p/OptItem').OptItem} OptItem */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /** @typedef {import('#p/VoidItem').VoidItem} VoidItem */
 
@@ -19,7 +19,7 @@ export class IndexedItem {
   /** @type {FlanExpression} The index's expression. */
   #index;
 
-  /** @type {FlanExpression|OptionalItem|VoidItem} The value. */
+  /** @type {FlanExpression|OptItem|VoidItem} The value. */
   #value;
 
   /** @type {?TextSpan} The span, from the index, or `null` for none. */
@@ -29,7 +29,7 @@ export class IndexedItem {
    * Constructs an instance.
    *
    * @param {FlanExpression} index The index's expression.
-   * @param {FlanExpression|OptionalItem|VoidItem} value The value: an
+   * @param {FlanExpression|OptItem|VoidItem} value The value: an
    *   expression, an optional value, or `void`.
    * @param {?TextSpan} span The span, from the index, or `null` for none.
    */
@@ -51,7 +51,7 @@ export class IndexedItem {
   }
 
   /**
-   * @returns {FlanExpression|OptionalItem|VoidItem} The value: an
+   * @returns {FlanExpression|OptItem|VoidItem} The value: an
    * expression, an optional value, or `void`.
    */
   get value() {

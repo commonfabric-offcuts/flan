@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, StringUtil } from '@this/fabrival';
+import { FabrivalArgError, StringUtil } from '@this/fabrival';
 
 /**
  * Output text held so that it is written in batches rather than piece by piece:
@@ -48,9 +48,9 @@ export class OutputBuffer {
    */
   constructor(sink, limit) {
     if (typeof sink !== 'function') {
-      throw FabrivalArgumentError.mustBe('sink', 'function');
+      throw FabrivalArgError.mustBe('sink', 'function');
     } else if (!Number.isSafeInteger(limit) || (limit < 1)) {
-      throw FabrivalArgumentError.mustBe('limit', 'positive integer');
+      throw FabrivalArgError.mustBe('limit', 'positive integer');
     }
 
     this.#sink  = sink;
@@ -88,7 +88,7 @@ export class OutputBuffer {
    */
   write(text) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     } else if (text === '') {
       return;
     } else if (text.length > (this.#maxLength - this.#length)) {

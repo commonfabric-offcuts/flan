@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { ColorMode } from '#x/ColorMode';
 
@@ -42,12 +42,12 @@ describe('ColorMode', () => {
 
   test('checks its arguments', () => {
     // @ts-expect-error: `null` for a string, on purpose
-    expect(() => ColorMode.parseOscReply(null)).toThrow(FabrivalArgumentError);
+    expect(() => ColorMode.parseOscReply(null)).toThrow(FabrivalArgError);
     expect(() => ColorMode.modeOf({ r: -1, g: 0, b: 0 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => ColorMode.modeOf({ r: 0, g: 256, b: 0 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => ColorMode.modeOf({ r: 0, g: 0, b: 1.5 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

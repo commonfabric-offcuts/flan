@@ -1,6 +1,6 @@
 import { FabricInt } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Literal, StatementSequence, VarDef, VarRef,
@@ -73,28 +73,28 @@ describe('Variable', () => {
     const v   = new Variable(one);
 
     expect(v.value).toBe(one);
-    expect(v.optional).toBe(false);
+    expect(v.opt).toBe(false);
     v.value = two;
     expect(v.value).toBe(two);
   });
 
   test('holds `void` only if it is optional', () => {
-    expect(() => new Variable(null)).toThrow(FabrivalArgumentError);
+    expect(() => new Variable(null)).toThrow(FabrivalArgError);
     expect(() => {
       new Variable(new FabricInt(1n)).value = null;
-    }).toThrow(FabrivalArgumentError);
+    }).toThrow(FabrivalArgError);
 
     const v = new Variable(null, true);
 
     expect(v.value).toBeNull();
-    expect(v.optional).toBe(true);
+    expect(v.opt).toBe(true);
     v.value = new FabricInt(3n);
     expect(textOf(v.value)).toBe('3');
   });
 
   test('rejects what is no value', () => {
     // @ts-expect-error: a number for a value, on purpose
-    expect(() => new Variable(1)).toThrow(FabrivalArgumentError);
+    expect(() => new Variable(1)).toThrow(FabrivalArgError);
   });
 });
 
@@ -128,7 +128,7 @@ describe('Environment and variables', () => {
   test('`withVariable()` rejects what is no variable', () => {
     // @ts-expect-error: a value for a variable, on purpose
     expect(() => Environment.EMPTY.withVariable('x', new FabricInt(1n)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -139,14 +139,14 @@ describe('the AST', () => {
 
     expect(letX).toBeInstanceOf(VarDef);
     expect(letX.mutable).toBe(true);
-    expect(letX.optional).toBe(false);
+    expect(letX.opt).toBe(false);
     expect(setX).toBeInstanceOf(VarSet);
     expect(setX.name).toBe('x');
-    expect(setX.optional).toBe(false);
+    expect(setX.opt).toBe(false);
     expect(letY.mutable).toBe(true);
-    expect(letY.optional).toBe(true);
+    expect(letY.opt).toBe(true);
     expect(letY.expr).toBeInstanceOf(Block);
-    expect(setY.optional).toBe(true);
+    expect(setY.opt).toBe(true);
   });
 
   test('`const` is not mutable', () => {
@@ -160,8 +160,8 @@ describe('the AST', () => {
     const set = VarSet.of('x', Literal.of(new FabricInt(2n)), null, true);
     const fields = (node) => [...node.payload.keys()].sort();
 
-    expect(fields(def)).toStrictEqual(['expr', 'mutable', 'name', 'optional']);
-    expect(fields(set)).toStrictEqual(['expr', 'name', 'optional']);
+    expect(fields(def)).toStrictEqual(['expr', 'mutable', 'name', 'opt']);
+    expect(fields(set)).toStrictEqual(['expr', 'name', 'opt']);
     expect(fields(VarSet.of('x', Literal.of(new FabricInt(2n)))))
       .toStrictEqual(['expr', 'name']);
     expect(set.kind).toBe('varSet');
@@ -171,15 +171,15 @@ describe('the AST', () => {
     const lit = Literal.of(new FabricInt(1n));
 
     // @ts-expect-error: a number for a name, on purpose
-    expect(() => VarSet.of(1, lit)).toThrow(FabrivalArgumentError);
+    expect(() => VarSet.of(1, lit)).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for an expression, on purpose
-    expect(() => VarSet.of('x', 'e')).toThrow(FabrivalArgumentError);
+    expect(() => VarSet.of('x', 'e')).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a flag, on purpose
     expect(() => VarSet.of('x', lit, null, 'yes'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a flag, on purpose
     expect(() => VarDef.of('x', lit, null, false, 'yes'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('a `VarSet` is a statement of a block and a statement sequence', () => {
@@ -188,7 +188,7 @@ describe('the AST', () => {
     expect(Block.of([set]).statements).toStrictEqual([set]);
     expect(StatementSequence.of([set]).statements).toStrictEqual([set]);
     expect(() => Block.of([], /** @type {*} */ (set)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('`FlanAst.withoutSpans()` keeps `mutable` and `VarSet`', () => {
@@ -197,7 +197,7 @@ describe('the AST', () => {
 
     expect(bare.statements[0].mutable).toBe(true);
     expect(bare.statements[1]).toBeInstanceOf(VarSet);
-    expect(bare.statements[1].optional).toBe(true);
+    expect(bare.statements[1].opt).toBe(true);
   });
 
   test('an assignment refers to its variable, for `FreeVariables`', () => {

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { SpanKind } from '@this/output';
 
 describe('SpanKind', () => {
@@ -18,12 +18,12 @@ describe('SpanKind', () => {
   test('finds a kind by name, and throws an argument error for an unknown one', () => {
     expect(SpanKind.forName('string')).toBe(SpanKind.STRING);
     expect(SpanKind.forName('whitespace')).toBe(SpanKind.WHITESPACE);
-    expect(() => SpanKind.forName('florp')).toThrow(FabrivalArgumentError);
+    expect(() => SpanKind.forName('florp')).toThrow(FabrivalArgError);
     expect(() => SpanKind.forName('florp'))
       .toThrow('Unknown span kind: `florp`.');
   });
 
   test('cannot be constructed outside the class', () => {
-    expect(() => new SpanKind('extra')).toThrow(FabrivalArgumentError);
+    expect(() => new SpanKind('extra')).toThrow(FabrivalArgError);
   });
 });

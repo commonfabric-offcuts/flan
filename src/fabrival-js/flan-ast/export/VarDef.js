@@ -1,5 +1,5 @@
 import { FabricBoolean, FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -38,7 +38,7 @@ export class VarDef extends FabricInstance {
   #expr;
 
   /** @type {boolean} Whether the name may be bound to `void`. */
-  #optional;
+  #opt;
 
   /** @type {boolean} Whether the declaration is mutable (`let`). */
   #mutable;
@@ -50,20 +50,20 @@ export class VarDef extends FabricInstance {
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {boolean} [optional] Whether the name may be bound to `void`
+   * @param {boolean} [opt] Whether the name may be bound to `void`
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default, a `const`).
    */
-  constructor(name, expr, span = null, optional = false, mutable = false) {
+  constructor(name, expr, span = null, opt = false, mutable = false) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expr)) {
-      throw FabrivalArgumentError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
-    } else if (typeof optional !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('optional', 'boolean');
+      throw FabrivalArgError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
+    } else if (typeof opt !== 'boolean') {
+      throw FabrivalArgError.mustBe('opt', 'boolean');
     } else if (typeof mutable !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('mutable', 'boolean');
+      throw FabrivalArgError.mustBe('mutable', 'boolean');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -74,17 +74,17 @@ export class VarDef extends FabricInstance {
       fields.push(['mutable', FabricBoolean.TRUE]);
     }
 
-    if (optional) {
-      fields.push(['optional', FabricBoolean.TRUE]);
+    if (opt) {
+      fields.push(['opt', FabricBoolean.TRUE]);
     }
 
     super(VarDef.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name = name;
-    this.#expr     = expr;
-    this.#optional = optional;
-    this.#mutable  = mutable;
-    this.#span     = theSpan;
+    this.#name    = name;
+    this.#expr    = expr;
+    this.#opt     = opt;
+    this.#mutable = mutable;
+    this.#span    = theSpan;
   }
 
   //
@@ -118,8 +118,8 @@ export class VarDef extends FabricInstance {
    * @returns {boolean} Whether the name may be bound to `void`, where the
    * expression produces `void`.
    */
-  get optional() {
-    return this.#optional;
+  get opt() {
+    return this.#opt;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -146,14 +146,14 @@ export class VarDef extends FabricInstance {
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {boolean} [optional] Whether the name may be bound to `void`
+   * @param {boolean} [opt] Whether the name may be bound to `void`
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default, a `const`).
    * @returns {VarDef} The instance.
    */
-  static of(name, expr, span = null, optional = false, mutable = false) {
-    return new VarDef(name, expr, span, optional, mutable);
+  static of(name, expr, span = null, opt = false, mutable = false) {
+    return new VarDef(name, expr, span, opt, mutable);
   }
 
   static {

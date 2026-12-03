@@ -1,5 +1,5 @@
 import { BaseFabricValue, FabricString } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * A color for styled output: exactly one color, in one of the three forms a
@@ -32,15 +32,15 @@ export class Color {
       [name, index, rgb].filter((part) => part !== null).length;
 
     if ((name !== null) && !Color.NAMES.includes(name)) {
-      throw FabrivalArgumentError.unknownColorName(name);
+      throw FabrivalArgError.unknownColorName(name);
     } else if ((index !== null)
         && (!Number.isInteger(index) || (index < 0) || (index > 255))) {
-      throw FabrivalArgumentError.invalidColor('a 256-color index is an integer 0 through 255');
+      throw FabrivalArgError.invalidColor('a 256-color index is an integer 0 through 255');
     } else if ((rgb !== null)
         && ((typeof rgb !== 'string') || !/^[0-9a-fA-F]{6}$/.test(rgb))) {
-      throw FabrivalArgumentError.invalidColor('an RGB value is six hex digits');
+      throw FabrivalArgError.invalidColor('an RGB value is six hex digits');
     } else if (count !== 1) {
-      throw FabrivalArgumentError.invalidColor(
+      throw FabrivalArgError.invalidColor(
         'a color is exactly one of a name, an index, and an RGB value');
     }
 
@@ -214,13 +214,13 @@ export class Color {
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Color} The color.
-   * @throws {FabrivalArgumentError} Thrown if the value is not a color.
+   * @throws {FabrivalArgError} Thrown if the value is not a color.
    */
   static fromValue(value) {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'string') {
-      throw FabrivalArgumentError.invalidColor(
+      throw FabrivalArgError.invalidColor(
         `must be one color, as a string; got a value of type`
         + ` \`${value.typeName}\``);
     }
@@ -237,7 +237,7 @@ export class Color {
       return new Color({ rgb });
     }
 
-    throw FabrivalArgumentError.invalidColor(
+    throw FabrivalArgError.invalidColor(
       `\`"${text}"\` is not a standard color name, an \`xterm<N>\` index,`
       + ' or an RGB value (`#` and three or six hex digits)');
   }

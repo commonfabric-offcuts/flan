@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { HostByteCodec } from '#p/HostByteCodec';
 import { PortableByteCodec } from '#p/PortableByteCodec';
@@ -48,7 +48,7 @@ export class Base64Url {
    *
    * @param {string} text The text to decode.
    * @returns {Uint8Array} The decoded bytes.
-   * @throws {FabrivalArgumentError} Thrown if `text` is not valid canonical
+   * @throws {FabrivalArgError} Thrown if `text` is not valid canonical
    *   unpadded base64url. Use {@link #problemOf} to find out why without
    *   throwing.
    */
@@ -57,7 +57,7 @@ export class Base64Url {
 
     if (result === null) {
       throw /** @type {Base64UrlProblem} */ (Base64Url.problemOf(text))
-        .toArgumentError();
+        .toArgError();
     }
 
     return result;

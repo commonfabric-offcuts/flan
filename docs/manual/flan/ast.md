@@ -132,13 +132,13 @@ from its `(` through its `)`:
 An [optional argument](./README.md#expressions), `?` and an operand, is,
 as an item, the spread of an array of the operand's value, or of no
 elements, which is a `Block` that binds the operand's value with an
-optional [`VarDef`](#vardef) of the name `optional value` (which no
+optional [`VarDef`](#vardef) of the name `opt value` (which no
 identifier can write) and produces, by an `If` on an `IsVoid` of it, an
 empty array or an array of it. So `f(a, ?b)` is `f` with `args`
 `intrinsics.array(a).concat(Block { statements: [VarDef { name:
-@"optional value", expr: b, optional: true }], result: If { test: IsVoid {
-expr: VarRef @"optional value" }, then: [], else: intrinsics.array(VarRef
-@"optional value") } })`, each node of the `Block` with the span of `?b`.
+@"opt value", expr: b, opt: true }], result: If { test: IsVoid {
+expr: VarRef @"opt value" }, then: [], else: intrinsics.array(VarRef
+@"opt value") } })`, each node of the `Block` with the span of `?b`.
 The operand is evaluated once. An optional array element is the same
 spread (see [Arrays](#arrays)).
 
@@ -233,7 +233,7 @@ whose value is a new function (an
 `iota` sequence number, named after `name` if there is one) closing over the
 environment the node is evaluated in. A call of the function evaluates
 `expr` in a scope inside that environment, in which each parameter is bound
-(a `required` one to the positional argument in its place; an `optional`
+(a `required` one to the positional argument in its place; an `opt`
 one to the positional argument in its place if the call gives one, and
 otherwise to `void`, so that a `VarRef` of it produces `void`; a `rest` one
 to an array of the positional arguments after those; a `keyword` one to
@@ -247,10 +247,10 @@ parameter takes.
 
 * `name`: optional; a `symbol`, the function's name.
 * `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
-  the parameter binds; `kind`, `@required`, `@optional`, `@rest`,
+  the parameter binds; `kind`, `@required`, `@opt`, `@rest`,
   `@keyword`, or `@optKeyword`; and, for the last two kinds only,
   `key`, a `symbol`, the keyword. The `required` ones come first, then the
-  `optional` ones, then at most one `rest`, then the keyword ones in any
+  `opt` ones, then at most one `rest`, then the keyword ones in any
   order; no two with the same `name`, and no two with the same `key`.
 * `expr`: an expression.
 
@@ -356,7 +356,7 @@ has no result.
   the variable another value, which every reference to the name in its
   scope then produces, a function's included. Without it (a `const`), the
   binding never changes.
-* `optional`: absent, or the `boolean` `true` for an **optional**
+* `opt`: absent, or the `boolean` `true` for an **optional**
   declaration, where `expr` may produce `void`, which binds the name to
   `void`, as an omitted [optional parameter](./README.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
@@ -386,7 +386,7 @@ sequence or a block, and has no value.
   is a [runtime error](./errors.md#runtime-errors). (The parser makes no
   such assignment.)
 * `expr`: an expression, whose value the variable is given.
-* `optional`: absent, or the `boolean` `true` for an **optional**
+* `opt`: absent, or the `boolean` `true` for an **optional**
   assignment, `<name> = ?<operand>`, where `expr` may produce `void`, which
   the variable is then given; the variable must be one declared optional.
   Without it, an `expr` which produces `void` is a runtime error.
@@ -417,12 +417,12 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   whose text has no braces.
 * `const <name> = <expression>` is a `VarDef`, and `let <name> =
   <expression>` one with `mutable`; `?` before the name gives it
-  `optional`. `let ?<name>` alone is a mutable, optional `VarDef` whose
+  `opt`. `let ?<name>` alone is a mutable, optional `VarDef` whose
   `expr` is the empty `Block` (what `void` is). `<name> = <expression>` is
-  a `VarSet`, and `<name> = ?<operand>` one with `optional`.
+  a `VarSet`, and `<name> = ?<operand>` one with `opt`.
 * `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
   there is one, its `params` the parameters in order (`?` marking the
-  `optional` ones, and `...` the `rest` one), and its `expr` the block; with
+  `opt` ones, and `...` the `rest` one), and its `expr` the block; with
   `=> <expression>` in place of the block, its `expr` is the expression. If
   the body uses `return` (not counting the bodies of functions inside it),
   the `expr` is instead a `Block` whose `breaker` is `break return`, with no

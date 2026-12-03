@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 /**
  * The shared grammar of the `--read-format` and `--write-format` option
@@ -77,15 +77,15 @@ export class FormatSpec {
    * @param {boolean} config.variantsAlone Whether a variant list with no
    *   format means the default format and that list.
    * @returns {FormatSpec} The parsed value.
-   * @throws {FabrivalArgumentError} Thrown if the value is malformed, with
+   * @throws {FabrivalArgError} Thrown if the value is malformed, with
    *   the message to report.
    */
   static parse(text, { option, kind, formats, variants, variantsAlone }) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     }
 
-    const problem = (message) => FabrivalArgumentError.badFormatOption(message);
+    const problem = (message) => FabrivalArgError.badFormatOption(message);
     const unknownFormat = (name) => problem(`Unknown ${kind} format: \`${name}\`.`);
     const colonAt = text.indexOf(':');
     let   format;

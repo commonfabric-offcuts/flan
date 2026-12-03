@@ -156,12 +156,12 @@ export class FlanAst {
 
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
-          span, node.optional, node.mutable);
+          span, node.opt, node.mutable);
       }
 
       case 'varSet': {
         return VarSet.of(node.name, /** @type {*} */ (map(node.expr)),
-          span, node.optional);
+          span, node.opt);
       }
 
       case 'intrinsics': {

@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricClass, FabricObject, FabricString
 } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalError, FabrivalRuntimeError
+  FabrivalArgError, FabrivalError, FabrivalRuntimeError
 } from '@this/error';
 import { TextPrintSink } from '@this/std-print';
 
@@ -72,7 +72,7 @@ export class FabricFileSystem extends FabricObject {
 
     if ((typeof opener?.openSource !== 'function')
         || (typeof opener?.openOutput !== 'function')) {
-      throw FabrivalArgumentError.mustBe('opener', 'FileOpener');
+      throw FabrivalArgError.mustBe('opener', 'FileOpener');
     }
 
     this.#iotaFactory = iotaFactory;
@@ -232,7 +232,7 @@ export class FabricFileSystem extends FabricObject {
 
     // A program's value, so checked: what it is is not known by construction.
     if (!(path instanceof FabricString)) {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         methodName, 1, 'string', path.typeName);
     }
 

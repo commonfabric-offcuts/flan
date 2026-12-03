@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { TextPassSink } from '@this/output';
 import { AnsiPassSink } from '@this/std-tty';
 import { StringUtil } from '@this/util';
@@ -54,7 +54,7 @@ export class ValuePrinter {
    */
   constructor(format) {
     if (!(format instanceof PrintFormat)) {
-      throw FabrivalArgumentError.mustBe('format', 'PrintFormat');
+      throw FabrivalArgError.mustBe('format', 'PrintFormat');
     }
 
     this.#format   = format;
@@ -81,7 +81,7 @@ export class ValuePrinter {
    */
   print(value, write) {
     if (typeof write !== 'function') {
-      throw FabrivalArgumentError.mustBe('write', 'function');
+      throw FabrivalArgError.mustBe('write', 'function');
     } else if (this.#format.incrementalWrites) {
       this.writeTo(value, write);
       return;
@@ -136,7 +136,7 @@ export class ValuePrinter {
    */
   writeTo(value, write) {
     if (typeof write !== 'function') {
-      throw FabrivalArgumentError.mustBe('write', 'function');
+      throw FabrivalArgError.mustBe('write', 'function');
     }
 
     const format   = this.#format;

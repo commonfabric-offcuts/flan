@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -26,7 +26,7 @@ export class FabricString extends BaseFabricValue {
     super();
 
     if (typeof value !== 'string') {
-      throw FabrivalArgumentError.mustBe('value', 'string');
+      throw FabrivalArgError.mustBe('value', 'string');
     }
 
     this.#value = value;
@@ -149,7 +149,7 @@ export class FabricString extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const func  = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+    const func  = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
     const value = this.#value;
     let   index = 0;
 
@@ -190,7 +190,7 @@ export class FabricString extends BaseFabricValue {
    *   result is not a one-code-point `string`, or by a call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
     const value   = this.#value;
     const parts   = [];
     let   changed = false;
@@ -345,7 +345,7 @@ export class FabricString extends BaseFabricValue {
    *
    * @param {string|FabricString} value The value.
    * @returns {FabricString} The corresponding instance.
-   * @throws {FabrivalArgumentError} Thrown if `value` is neither.
+   * @throws {FabrivalArgError} Thrown if `value` is neither.
    */
   static from(value) {
     if (value instanceof FabricString) {
@@ -354,7 +354,7 @@ export class FabricString extends BaseFabricValue {
       return new FabricString(value);
     }
 
-    throw FabrivalArgumentError.mustBeOneOf('value', ['string', 'FabricString']);
+    throw FabrivalArgError.mustBeOneOf('value', ['string', 'FabricString']);
   }
 
   /**
@@ -461,7 +461,7 @@ export class FabricString extends BaseFabricValue {
    */
   static #searchOf(name, arg) {
     if (!(arg instanceof FabricString)) {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         name, 1, 'string', arg.typeName);
     }
 

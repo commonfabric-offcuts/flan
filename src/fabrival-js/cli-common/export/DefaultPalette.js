@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, Fval1Parser, Palette } from '@this/fabrival';
+import { FabrivalArgError, Fval1Parser, Palette } from '@this/fabrival';
 
 import { DepthColor } from '#x/DepthColor';
 
@@ -94,7 +94,7 @@ export class DefaultPalette {
       }
 
       default: {
-        throw FabrivalArgumentError.mustBeOneOf('mode', ['light', 'dark']);
+        throw FabrivalArgError.mustBeOneOf('mode', ['light', 'dark']);
       }
     }
   }

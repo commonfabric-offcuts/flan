@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricFunction, FabricInt, FabricIota
 } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Apply, FlanAst, FreeVariables, Function, Literal, VarRef
@@ -127,7 +127,7 @@ describe('keyword parameters and arguments', () => {
   test('an `Apply` checks that its keywords are an expression', () => {
     // @ts-expect-error: a string for the keywords, on purpose
     expect(() => Apply.of(VarRef.of('f'), 'm', VarRef.of('xs'), null, 'k'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('a `Function` node holds keyword parameters with their keys', () => {
@@ -149,7 +149,7 @@ describe('keyword parameters and arguments', () => {
     [[{ name: 'r', kind: 'rest' }, { name: 's', kind: 'rest' }]]
   ])('a `Function` node rejects parameters %j', (params) => {
     expect(() => Function.of(null, /** @type {*} */ (params), VarRef.of('a')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -162,12 +162,12 @@ describe('`FabricFunction` keyword parameters', () => {
     const f = new FabricFunction(iota, 1, (...args) => {
       got = args;
       return new FabricInt(0n);
-    }, false, 0, [{ key: 'k', optional: true }]);
+    }, false, 0, [{ key: 'k', opt: true }]);
 
     f.call([new FabricInt(1n)], new Map([['k', new FabricInt(2n)]]));
     expect(got.length).toBe(2);
     expect(got[1]).toBeInstanceOf(Map);
-    expect(f.keywords).toStrictEqual([{ key: 'k', optional: true }]);
+    expect(f.keywords).toStrictEqual([{ key: 'k', opt: true }]);
 
     f.call([new FabricInt(1n)]);
     expect(got[1].size).toBe(0);
@@ -184,10 +184,10 @@ describe('`FabricFunction` keyword parameters', () => {
 
   test('rejects bad keyword parameters', () => {
     expect(() => new FabricFunction(iota, 0, () => null, false, 0,
-      /** @type {*} */ ([{ key: 'k' }]))).toThrow(FabrivalArgumentError);
+      /** @type {*} */ ([{ key: 'k' }]))).toThrow(FabrivalArgError);
     expect(() => new FabricFunction(iota, 0, () => null, false, 0,
-      [{ key: 'k', optional: true }, { key: 'k', optional: false }]))
-      .toThrow(FabrivalArgumentError);
+      [{ key: 'k', opt: true }, { key: 'k', opt: false }]))
+      .toThrow(FabrivalArgError);
   });
 
   test('declares that its `op ()` takes any keywords', () => {

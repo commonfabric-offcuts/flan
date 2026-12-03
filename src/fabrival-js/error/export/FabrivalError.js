@@ -1,7 +1,7 @@
 /**
  * Base class for the errors this library reports on purpose: problems with
  * the text being parsed, problems evaluating an expression against a value,
- * a caller's misuse of the library's API (`FabrivalArgumentError`), and a
+ * a caller's misuse of the library's API (`FabrivalArgError`), and a
  * violation of the library's own invariants (`FabrivalInternalError`, which
  * is a bug). Anything else thrown from the library is a bug.
  *

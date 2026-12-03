@@ -1,6 +1,6 @@
 /* global TextEncoder */
 
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { Utf8, Utf8Decoder } from '@this/util';
 
 const bytes  = (...values) => new Uint8Array(values);
@@ -132,7 +132,7 @@ describe('Utf8Decoder', () => {
   test('throws an argument error for a non-array chunk', () => {
     // @ts-expect-error: a string for bytes, on purpose
     expect(() => new Utf8Decoder().decode('abc'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('takes nothing more once finished', () => {
@@ -140,13 +140,13 @@ describe('Utf8Decoder', () => {
 
     decoder.finish();
 
-    expect(() => decoder.decode(bytes(0x61))).toThrow(FabrivalArgumentError);
-    expect(() => decoder.finish()).toThrow(FabrivalArgumentError);
+    expect(() => decoder.decode(bytes(0x61))).toThrow(FabrivalArgError);
+    expect(() => decoder.finish()).toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for a non-string path', () => {
     // @ts-expect-error: a number for a string, on purpose
-    expect(() => new Utf8Decoder(5)).toThrow(FabrivalArgumentError);
+    expect(() => new Utf8Decoder(5)).toThrow(FabrivalArgError);
   });
 });
 

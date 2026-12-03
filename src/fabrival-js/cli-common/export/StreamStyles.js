@@ -1,5 +1,5 @@
 import {
-  FabrivalArgumentError, Palette, PrintFormat, PrintStyle, SpanKind
+  FabrivalArgError, Palette, PrintFormat, PrintStyle, SpanKind
 } from '@this/fabrival';
 
 import { TtyOptions } from '#x/TtyOptions';
@@ -57,7 +57,7 @@ export class StreamStyles {
    */
   constructor(tty, facts) {
     if (!(tty instanceof TtyOptions)) {
-      throw FabrivalArgumentError.mustBe('tty', 'TtyOptions');
+      throw FabrivalArgError.mustBe('tty', 'TtyOptions');
     }
 
     const { env, stdout, stderr, queryBackground } = facts;
@@ -129,7 +129,7 @@ export class StreamStyles {
       const facts = this.#facts.get(fd);
 
       if (facts === undefined) {
-        throw FabrivalArgumentError.mustBeOneOf('fd', ['1', '2']);
+        throw FabrivalArgError.mustBeOneOf('fd', ['1', '2']);
       }
 
       settings = this.#tty.stylingFor({

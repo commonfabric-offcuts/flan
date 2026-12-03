@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -67,7 +67,7 @@ export class Block extends FabricInstance {
    */
   constructor(statements, result = null, span = null, breaker = null) {
     if (!Array.isArray(statements)) {
-      throw FabrivalArgumentError.mustBe('statements', Block.#STATEMENTS);
+      throw FabrivalArgError.mustBe('statements', Block.#STATEMENTS);
     }
 
     const declared = new Set();
@@ -78,20 +78,20 @@ export class Block extends FabricInstance {
       if (names !== null) {
         for (const name of names) {
           if (declared.has(name)) {
-            throw FabrivalArgumentError.mustBe(
+            throw FabrivalArgError.mustBe(
               'statements', 'without two declarations of one name');
           }
           declared.add(name);
         }
       } else if (!AstPayload.isStatement(statement)) {
-        throw FabrivalArgumentError.mustBe('statements', Block.#STATEMENTS);
+        throw FabrivalArgError.mustBe('statements', Block.#STATEMENTS);
       }
     }
 
     if ((result !== null) && !AstPayload.isExpression(result)) {
-      throw FabrivalArgumentError.mustBe('result', Block.#RESULT);
+      throw FabrivalArgError.mustBe('result', Block.#RESULT);
     } else if ((breaker !== null) && (typeof breaker !== 'string')) {
-      throw FabrivalArgumentError.mustBe('breaker', 'string|null');
+      throw FabrivalArgError.mustBe('breaker', 'string|null');
     }
 
     const theStatements = Object.freeze([...statements]);

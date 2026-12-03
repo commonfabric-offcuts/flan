@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
@@ -32,11 +32,11 @@ export class FabricObject extends BaseFabricValue {
     super();
 
     if (new.target === FabricObject) {
-      throw FabrivalArgumentError.abstractClass('FabricObject');
+      throw FabrivalArgError.abstractClass('FabricObject');
     } else if (typeof new.target.CLASS_NAME !== 'string') {
-      throw FabrivalArgumentError.mustBe('CLASS_NAME', 'string');
+      throw FabrivalArgError.mustBe('CLASS_NAME', 'string');
     } else if (!(iota instanceof FabricIota)) {
-      throw FabrivalArgumentError.mustBe('iota', 'FabricIota');
+      throw FabrivalArgError.mustBe('iota', 'FabricIota');
     }
 
     this.#iota = iota;

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricIota } from '#x/FabricIota';
@@ -145,9 +145,9 @@ export class FabricClass extends FabricObject {
    */
   static define(className, sequence) {
     if (typeof className !== 'string') {
-      throw FabrivalArgumentError.mustBe('className', 'string');
+      throw FabrivalArgError.mustBe('className', 'string');
     } else if ((typeof sequence !== 'bigint') || (sequence >= 0n)) {
-      throw FabrivalArgumentError.mustBe('sequence', 'negative bigint');
+      throw FabrivalArgError.mustBe('sequence', 'negative bigint');
     }
 
     return new FabricClass(

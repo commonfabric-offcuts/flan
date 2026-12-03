@@ -23,7 +23,7 @@ order, each depending only on those before it:
 * `error/` (`@this/error`): the error classes, `FabrivalError` and its
   subclasses `FabrivalSyntaxError` and `FabrivalRuntimeError` (the
   language-level errors, whose texts the manual specifies),
-  `FabrivalArgumentError` (misuse of this library's API), and
+  `FabrivalArgError` (misuse of this library's API), and
   `FabrivalInternalError` (a bug in this library).
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
   `Base64Url`, `Hex`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the

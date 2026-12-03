@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricInstance, FabricObject, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
 
 import { FabricInputStream } from '#x/FabricInputStream';
@@ -36,7 +36,7 @@ export class FabricDataFormat extends FabricInstance {
    */
   constructor(name) {
     if (new.target === FabricDataFormat) {
-      throw FabrivalArgumentError.mustBe('class', 'a subclass');
+      throw FabrivalArgError.mustBe('class', 'a subclass');
     }
 
     super(FabricDataFormat.TAG,
@@ -75,10 +75,10 @@ export class FabricDataFormat extends FabricInstance {
    *   locations; `null` if it has none.
    * @abstract
    * @returns {BaseFabricValue} The value.
-   * @throws {FabrivalArgumentError} Thrown here, always.
+   * @throws {FabrivalArgError} Thrown here, always.
    */
   parseWhole(source_unused, path_unused) {
-    throw FabrivalArgumentError.mustBe('format', 'a format which parses text');
+    throw FabrivalArgError.mustBe('format', 'a format which parses text');
   }
 
   //
@@ -104,7 +104,7 @@ export class FabricDataFormat extends FabricInstance {
    * @returns {FabricInputStream} The stream.
    * @throws {FabrivalRuntimeError} Thrown if it is not one.
    */
-  static inputStreamArgument(method, index, value) {
+  static inputStreamArg(method, index, value) {
     BaseFabricValue.mustBeValue(value);
 
     if (!(value instanceof FabricInputStream)) {
@@ -125,7 +125,7 @@ export class FabricDataFormat extends FabricInstance {
    * @returns {FabricOutputStream} The stream.
    * @throws {FabrivalRuntimeError} Thrown if it is not one.
    */
-  static outputStreamArgument(method, index, value) {
+  static outputStreamArg(method, index, value) {
     BaseFabricValue.mustBeValue(value);
 
     if (!(value instanceof FabricOutputStream)) {
@@ -153,7 +153,7 @@ export class FabricDataFormat extends FabricInstance {
    *   the stream is closed, or the value cannot be written in the format.
    */
   static writeTo(name, stream, value, keywords) {
-    const output = FabricDataFormat.outputStreamArgument('write', 1, stream);
+    const output = FabricDataFormat.outputStreamArg('write', 1, stream);
 
     BaseFabricValue.mustBeValue(value);
 
@@ -198,7 +198,7 @@ export class FabricDataFormat extends FabricInstance {
     const actualClass =
       (value instanceof FabricObject) ? value.className : null;
 
-    return FabrivalRuntimeError.methodArgumentClass(
+    return FabrivalRuntimeError.methodArgClass(
       method, index, className, value.typeName, actualClass);
   }
 

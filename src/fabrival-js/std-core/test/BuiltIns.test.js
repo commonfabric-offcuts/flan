@@ -1,5 +1,5 @@
 import { FabricFunction, IotaFactory } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
@@ -100,13 +100,13 @@ describe('BuiltIns', () => {
   test('`make()` checks its streams', () => {
     const factory = new IotaFactory();
 
-    expect(() => BuiltIns.make(factory, null)).toThrow(FabrivalArgumentError);
+    expect(() => BuiltIns.make(factory, null)).toThrow(FabrivalArgError);
     expect(() => BuiltIns.make(factory, { stdio: null }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => BuiltIns.make(factory, { stdout: {} }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => BuiltIns.make(factory, { stdin: {} }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('the function `iota` makes its `iota`s with the factory it was made with', () => {

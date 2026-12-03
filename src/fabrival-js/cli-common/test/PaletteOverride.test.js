@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, Fval1Parser, Palette, SpanKind }
+import { FabrivalArgError, Fval1Parser, Palette, SpanKind }
   from '@this/fabrival';
 
 import { PaletteOverride } from '#x/PaletteOverride';
@@ -69,7 +69,7 @@ describe('PaletteOverride', () => {
     expect(() => read('{ light: {}, string: { color: "red" } }'))
       .toThrow('A per-mode palette record may only have the keys `light` and `dark`; got `string`.');
     expect(() => read('{ string: { color: "red" }, dark: {} }'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('refuses a malformed palette when it is read, by message', () => {
@@ -85,23 +85,23 @@ describe('PaletteOverride', () => {
   test('names the mode in an error within its palette', () => {
     expect(() => read('{ dark: { string: 1 } }'))
       .toThrow(/^In `dark`: /);
-    expect(() => read('{ light: 1 }')).toThrow(FabrivalArgumentError);
+    expect(() => read('{ light: 1 }')).toThrow(FabrivalArgError);
     expect(() => read('[1]')).toThrow('`palette` must be of type `record`.');
   });
 
   test('checks its arguments', () => {
     // @ts-expect-error: a string for a value, on purpose
     expect(() => new PaletteOverride('x', null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new PaletteOverride(parse('{ florp: {} }'), null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => read('{}').forMode('auto', 'rgb'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => read('{}').recordForMode('auto'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
     expect(() => PaletteOverride.fromValue(null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(new PaletteOverride(null, null).forMode('dark', 'rgb')).toBeNull();
   });
 });

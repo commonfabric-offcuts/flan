@@ -1,6 +1,6 @@
 import { FabricInt } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef
@@ -56,19 +56,19 @@ describe('Block', () => {
     test('rejects two declarations of one name', () => {
       const def = VarDef.of('a', Literal.of(new FabricInt(1n)));
 
-      expect(() => Block.of([def, def])).toThrow(FabrivalArgumentError);
+      expect(() => Block.of([def, def])).toThrow(FabrivalArgError);
     });
 
     test('rejects a result which is not an expression', () => {
       const def = VarDef.of('a', Literal.of(new FabricInt(1n)));
 
       // @ts-expect-error: a declaration for a result, on purpose
-      expect(() => Block.of([], def)).toThrow(FabrivalArgumentError);
+      expect(() => Block.of([], def)).toThrow(FabrivalArgError);
     });
 
     test('rejects a non-array of statements', () => {
       // @ts-expect-error: not an array, on purpose
-      expect(() => Block.of(null)).toThrow(FabrivalArgumentError);
+      expect(() => Block.of(null)).toThrow(FabrivalArgError);
     });
 
     test('has `result` in its payload only if it has one', () => {
@@ -286,8 +286,8 @@ describe('Block', () => {
       const block = /** @type {*} */ (
         FlanParser.parseExpression('{ const ?a = 1; const b = 2 }'));
 
-      expect(block.statements[0].optional).toBe(true);
-      expect(block.statements[1].optional).toBe(false);
+      expect(block.statements[0].opt).toBe(true);
+      expect(block.statements[1].opt).toBe(false);
     });
 
     test.each`

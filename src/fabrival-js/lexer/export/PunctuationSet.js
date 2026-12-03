@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { CharStream } from '#x/CharStream';
 
@@ -29,7 +29,7 @@ export class PunctuationSet {
     if (!Array.isArray(texts) || (texts.length === 0)
         || !texts.every((t) => (typeof t === 'string') && (t !== '')
           && (t.length <= CharStream.MAX_LOOKAHEAD))) {
-      throw FabrivalArgumentError.mustBe('texts', 'non-empty Array<string>');
+      throw FabrivalArgError.mustBe('texts', 'non-empty Array<string>');
     }
 
     const alternatives =

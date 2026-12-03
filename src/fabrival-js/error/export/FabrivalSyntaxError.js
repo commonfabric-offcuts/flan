@@ -828,7 +828,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where it is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static requiredAfterOptional(name, location) {
+  static requiredAfterOpt(name, location) {
     return new FabrivalSyntaxError(
       `Cannot put the required parameter \`${name}\` after an optional one.`,
       location);
@@ -875,7 +875,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where the `?` is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static notOptionalVariable(name, location) {
+  static notOptVariable(name, location) {
     return new FabrivalSyntaxError(
       `Cannot assign with \`?\` to \`${name}\`: it is declared without `
         + `\`?\`, so it may not hold \`void\`.`,

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
@@ -22,7 +22,7 @@ export class FabricSymbol extends BaseFabricValue {
     super();
 
     if (typeof string !== 'string') {
-      throw FabrivalArgumentError.mustBe('string', 'string');
+      throw FabrivalArgError.mustBe('string', 'string');
     }
 
     this.#string = string;

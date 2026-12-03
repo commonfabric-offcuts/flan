@@ -4,7 +4,7 @@ import {
   BaseFabricValue, FabricArray, FabricInstance, FabricInt, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
@@ -52,7 +52,7 @@ describe('FabricGlobals', () => {
     expect(FabricGlobals.TAG).toBeInstanceOf(FabricSymbol);
     expect(FabricGlobals.TAG.string).toBe('core.Globals');
     expect(BaseFabricValue.typeNames).not.toContain('globals');
-    expect(() => BaseFabricValue.classForTypeName('globals')).toThrow(FabrivalArgumentError);
+    expect(() => BaseFabricValue.classForTypeName('globals')).toThrow(FabrivalArgError);
   });
 
   test('has a payload record of `args`, `argv`, and `env`', () => {
@@ -105,7 +105,7 @@ describe('FabricGlobals', () => {
     const builder = new FabricArray.Builder();
     builder.addHoles(1);
     const holey = builder.build();
-    const bad   = (fn) => expect(fn).toThrow(FabrivalArgumentError);
+    const bad   = (fn) => expect(fn).toThrow(FabrivalArgError);
 
     expect(new FabricGlobals(env, argv, args).args).toBe(args);
     bad(() => new FabricGlobals(parse('{ A: 1 }'), argv, args));

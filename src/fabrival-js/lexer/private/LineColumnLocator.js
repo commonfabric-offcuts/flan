@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { IntfLocator } from '#p/IntfLocator';
 import { LineTally } from '#p/LineTally';
@@ -79,7 +79,7 @@ export class LineColumnLocator {
    */
   lineColumnAt(position, pieces) {
     if (position < this.#countedPosition) {
-      throw FabrivalArgumentError.positionNotRetained(position);
+      throw FabrivalArgError.positionNotRetained(position);
     }
 
     const tally = this.#tally.copy();
@@ -114,7 +114,7 @@ export class LineColumnLocator {
    */
   textFrom(position, pieces) {
     if (position < this.#countedPosition) {
-      throw FabrivalArgumentError.positionNotRetained(position);
+      throw FabrivalArgError.positionNotRetained(position);
     }
 
     // The stream's pieces start where the discarded ones end. Only the text

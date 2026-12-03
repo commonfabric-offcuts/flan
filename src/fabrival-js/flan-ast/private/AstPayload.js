@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan
@@ -206,10 +206,10 @@ export class AstPayload {
   /**
    * Makes the error for a span which is not one.
    *
-   * @returns {FabrivalArgumentError} The error.
+   * @returns {FabrivalArgError} The error.
    */
   static #badSpan() {
-    return FabrivalArgumentError.mustBe('span',
+    return FabrivalArgError.mustBe('span',
       '`{ path?: string, start?: number, length?: number }`, counts whole '
       + 'and not negative');
   }

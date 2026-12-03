@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { IntfOutputSink, SpanKind, TextBatcher } from '@this/output';
 
 import { AnsiRendering } from '#p/AnsiRendering';
@@ -44,7 +44,7 @@ export class AnsiPassSink {
    */
   constructor(renderer, write, options = {}) {
     if (!(renderer instanceof AnsiRenderer)) {
-      throw FabrivalArgumentError.mustBe('renderer', 'AnsiRenderer');
+      throw FabrivalArgError.mustBe('renderer', 'AnsiRenderer');
     }
 
     const batcher = new TextBatcher(write, options);

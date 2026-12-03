@@ -2,7 +2,7 @@ import {
   FabricBoolean, FabricClass, FabricFunction, FabricInt, FabricIota,
   FabricObject, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 const aFunction =
   new FabricFunction(new FabricIota(-1n, 'f'), 0, () => null);
@@ -51,7 +51,7 @@ describe('FabricClass', () => {
   ${'Thing'}   | ${-1}
   `('`define($className, $sequence)` is an argument error', ({ className, sequence }) => {
     expect(() => FabricClass.define(className, sequence))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('`isInstance()` follows the superclass chain', () => {

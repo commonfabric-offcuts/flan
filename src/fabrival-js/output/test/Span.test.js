@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 
 describe('Span', () => {
@@ -22,9 +22,9 @@ describe('Span', () => {
 
   test('throws an argument error for a bad kind or text', () => {
     // @ts-expect-error: a string for a `SpanKind`, on purpose
-    expect(() => new Span('string', 'x')).toThrow(FabrivalArgumentError);
+    expect(() => new Span('string', 'x')).toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a string, on purpose
-    expect(() => new Span(SpanKind.STRING, 1)).toThrow(FabrivalArgumentError);
+    expect(() => new Span(SpanKind.STRING, 1)).toThrow(FabrivalArgError);
   });
 
   test('joins text', () => {

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { SpanKind } from '#x/SpanKind';
 
@@ -24,14 +24,14 @@ export class Span {
    */
   constructor(kind, text) {
     if (!(kind instanceof SpanKind)) {
-      throw FabrivalArgumentError.mustBe('kind', 'SpanKind');
+      throw FabrivalArgError.mustBe('kind', 'SpanKind');
     } else if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     } else if (text.includes('\n')) {
       if (kind !== SpanKind.WHITESPACE) {
-        throw FabrivalArgumentError.newlineInSpan(kind.name);
+        throw FabrivalArgError.newlineInSpan(kind.name);
       } else if (text !== '\n') {
-        throw FabrivalArgumentError.newlineNotAlone();
+        throw FabrivalArgError.newlineNotAlone();
       }
     }
 

@@ -1,5 +1,5 @@
 import { FabricArray, FabricInt } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -50,17 +50,17 @@ describe('Apply', () => {
   test('throws an argument error for a bad target, name, or arguments', () => {
     // @ts-expect-error: a `VarDef` for a target, on purpose
     expect(() => Apply.of(VarDef.of('v', VarRef.of('a')), 'f', VarRef.of('xs')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a name, on purpose
     expect(() => Apply.of(VarRef.of('f'), 1, VarRef.of('xs')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: an array of nodes for the arguments, on purpose
     expect(() => Apply.of(VarRef.of('f'), 'm', [VarRef.of('xs')]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => Apply.of(VarRef.of('f'), 'm',
       // @ts-expect-error: a `VarDef` for the arguments, on purpose
       VarDef.of('s', VarRef.of('xs'))))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   describe('is what a call with a spread among its arguments parses to', () => {

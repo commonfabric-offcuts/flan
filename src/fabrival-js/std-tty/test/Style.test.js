@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Color, Style } from '@this/std-tty';
 
 /**
@@ -73,7 +73,7 @@ describe('Style', () => {
     expect(filled.unsets('dim')).toBe(false);
     expect(Style.EMPTY.withDefaults(Style.EMPTY).isEmpty).toBe(true);
     // @ts-expect-error: `null` for a `Style`, on purpose
-    expect(() => own.withDefaults(null)).toThrow(FabrivalArgumentError);
+    expect(() => own.withDefaults(null)).toThrow(FabrivalArgError);
   });
 
   test('layers another style over itself, an unset removing a value', () => {
@@ -90,17 +90,17 @@ describe('Style', () => {
     expect(Style.EMPTY.layer(over).background).toBe(Color.WHITE);
     expect(Style.EMPTY.layer(new Style({ color: null })).isEmpty).toBe(true);
     // @ts-expect-error: `null` for a `Style`, on purpose
-    expect(() => base.layer(null)).toThrow(FabrivalArgumentError);
+    expect(() => base.layer(null)).toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for malformed parts', () => {
-    expect(() => new Style(null)).toThrow(FabrivalArgumentError);
-    expect(() => new Style({ bold: 1 })).toThrow(FabrivalArgumentError);
-    expect(() => new Style({ dim: 'yes' })).toThrow(FabrivalArgumentError);
-    expect(() => new Style({ color: 'red' })).toThrow(FabrivalArgumentError);
+    expect(() => new Style(null)).toThrow(FabrivalArgError);
+    expect(() => new Style({ bold: 1 })).toThrow(FabrivalArgError);
+    expect(() => new Style({ dim: 'yes' })).toThrow(FabrivalArgError);
+    expect(() => new Style({ color: 'red' })).toThrow(FabrivalArgError);
     expect(() => new Style({ background: 'red' }))
-      .toThrow(FabrivalArgumentError);
-    expect(() => Style.EMPTY.gives('florp')).toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
+    expect(() => Style.EMPTY.gives('florp')).toThrow(FabrivalArgError);
   });
 
   test('converts to a style record: what it gives, and `null` for what it unsets', () => {

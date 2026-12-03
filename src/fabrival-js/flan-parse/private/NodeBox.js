@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * A Flan AST node, held so that `@this/fval-syntax`'s `BaseValueParser` does
@@ -45,7 +45,7 @@ export class NodeBox {
    */
   static nodeOf(box) {
     if (!(box instanceof NodeBox)) {
-      throw FabrivalArgumentError.mustBe('box', 'NodeBox');
+      throw FabrivalArgError.mustBe('box', 'NodeBox');
     }
 
     return box.node;

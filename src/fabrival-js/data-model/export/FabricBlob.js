@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
@@ -31,7 +31,7 @@ export class FabricBlob extends BaseFabricValue {
     super();
 
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     }
 
     this.#bytes = (bytes.length === 0)
@@ -71,8 +71,8 @@ export class FabricBlob extends BaseFabricValue {
    * @param {number} [sliceEnd] Index just past the last byte to copy. Default
    *   is the length of this instance.
    * @returns {number} The number of bytes copied.
-   * @throws {FabrivalArgumentError} Thrown if `target` is not a `Uint8Array`.
-   * @throws {FabrivalArgumentError} Thrown if the slice or the target range is
+   * @throws {FabrivalArgError} Thrown if `target` is not a `Uint8Array`.
+   * @throws {FabrivalArgError} Thrown if the slice or the target range is
    *   out of bounds.
    */
   copyInto(
@@ -81,7 +81,7 @@ export class FabricBlob extends BaseFabricValue {
     const length = this.#bytes.length;
 
     if (!(target instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('target', 'Uint8Array');
+      throw FabrivalArgError.mustBe('target', 'Uint8Array');
     }
 
     /** @type {Array<[string, number]>} */
@@ -92,18 +92,18 @@ export class FabricBlob extends BaseFabricValue {
 
     for (const [name, n] of counts) {
       if (!Number.isInteger(n) || (n < 0)) {
-        throw FabrivalArgumentError.mustBeNonNegativeInteger(name, n);
+        throw FabrivalArgError.mustBeNonNegativeInteger(name, n);
       }
     }
 
     if ((sliceStart > sliceEnd) || (sliceEnd > length)) {
-      throw FabrivalArgumentError.sliceOutOfRange(sliceStart, sliceEnd, length);
+      throw FabrivalArgError.sliceOutOfRange(sliceStart, sliceEnd, length);
     }
 
     const count = sliceEnd - sliceStart;
 
     if ((targetOffset + count) > target.length) {
-      throw FabrivalArgumentError.copyOverrunsTarget(
+      throw FabrivalArgError.copyOverrunsTarget(
         count, targetOffset, target.length);
     }
 
@@ -179,7 +179,7 @@ export class FabricBlob extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const func  = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+    const func  = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
     const bytes = this.#bytes;
 
     for (let i = 0; i < bytes.length; i++) {
@@ -221,7 +221,7 @@ export class FabricBlob extends BaseFabricValue {
    *   result is not an `int` from 0 to 255, or by a call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
     const bytes   = this.#bytes;
     const result  = new Uint8Array(bytes.length);
     let   changed = false;
@@ -352,7 +352,7 @@ export class FabricBlob extends BaseFabricValue {
    */
   static _unsafe_adoptBuffer(buffer) {
     if (!(buffer instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('buffer', 'Uint8Array');
+      throw FabrivalArgError.mustBe('buffer', 'Uint8Array');
     }
 
     // The length first: getting a small array's `buffer` costs more than

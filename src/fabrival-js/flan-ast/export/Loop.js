@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -35,7 +35,7 @@ export class Loop extends FabricInstance {
    */
   constructor(expr, span = null) {
     if (!AstPayload.isExpression(expr)) {
-      throw FabrivalArgumentError.mustBe('expr', Loop.#EXPRESSION);
+      throw FabrivalArgError.mustBe('expr', Loop.#EXPRESSION);
     }
 
     const theSpan = AstPayload.spanOf(span);

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream, Token } from '@this/lexer';
 
@@ -16,9 +16,9 @@ const locationOf = (path, line, column) =>
 describe('Token', () => {
   test('requires a kind', () => {
     const stream = new CharStream('x');
-    expect(() => new Token('', 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
+    expect(() => new Token('', 'x', null, 0, stream)).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a string, on purpose
-    expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
+    expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgError);
     expect(new Token('word', 'x', null, 0, stream).isIdentifier).toBe(false);
     expect(new Token('word', 'x', null, 0, stream, true).isIdentifier).toBe(true);
     expect(ValueTokenizer.PUNCTUATION).toContain('#');

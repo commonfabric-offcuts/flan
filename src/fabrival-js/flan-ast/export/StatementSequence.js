@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -48,7 +48,7 @@ export class StatementSequence extends FabricInstance {
    */
   constructor(statements, span = null) {
     if (!Array.isArray(statements) || (statements.length === 0)) {
-      throw FabrivalArgumentError.mustBe('statements', StatementSequence.#STATEMENTS);
+      throw FabrivalArgError.mustBe('statements', StatementSequence.#STATEMENTS);
     }
 
     const declared = new Set();
@@ -59,13 +59,13 @@ export class StatementSequence extends FabricInstance {
       if (names !== null) {
         for (const name of names) {
           if (declared.has(name)) {
-            throw FabrivalArgumentError.mustBe(
+            throw FabrivalArgError.mustBe(
               'statements', 'without two declarations of one name');
           }
           declared.add(name);
         }
       } else if (!AstPayload.isStatement(statement)) {
-        throw FabrivalArgumentError.mustBe('statements', StatementSequence.#STATEMENTS);
+        throw FabrivalArgError.mustBe('statements', StatementSequence.#STATEMENTS);
       }
     }
 

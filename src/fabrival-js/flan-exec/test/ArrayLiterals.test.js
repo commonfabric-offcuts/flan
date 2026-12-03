@@ -113,12 +113,12 @@ describe('array literals with expressions in them', () => {
 
 describe('errors about a method argument', () => {
   test('say which argument they are about', () => {
-    const error = FabrivalRuntimeError.methodArgumentType(
+    const error = FabrivalRuntimeError.methodArgType(
       'concat', 2, 'array', 'int');
 
-    expect(error.argument).toStrictEqual({ method: 'concat', index: 2 });
-    expect(Object.isFrozen(error.argument)).toBe(true);
-    expect(FabrivalRuntimeError.noSuchKey('k').argument).toBe(null);
+    expect(error.arg).toStrictEqual({ method: 'concat', index: 2 });
+    expect(Object.isFrozen(error.arg)).toBe(true);
+    expect(FabrivalRuntimeError.noSuchKey('k').arg).toBe(null);
   });
 
   test('are located at the argument, inside any parentheses', () => {

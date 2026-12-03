@@ -1,6 +1,6 @@
 import { FabricInt, FabricSymbol } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, Call, FlanAst, FreeVariables, Literal, VarRef
@@ -67,7 +67,7 @@ describe('a block with a breaker', () => {
 
     test('rejects a non-string breaker name', () => {
       expect(() => Block.of([], null, null, /** @type {*} */ (1)))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
 
     test('gives the name the syntax binds', () => {
@@ -277,7 +277,7 @@ describe('a block with a breaker', () => {
         FlanParser.parseExpression('block k {}'));
 
       expect(() => prepared.evaluateElseNull(Environment.EMPTY))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
   });
 

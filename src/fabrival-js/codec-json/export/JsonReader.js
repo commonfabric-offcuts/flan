@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { Token } from '@this/lexer';
 import { FormatLimits } from '@this/util';
 
@@ -48,9 +48,9 @@ export class JsonReader {
    */
   constructor(tokenizer, maxDepth = FormatLimits.MAX_DEPTH) {
     if (!(tokenizer instanceof BaseJsonTokenizer)) {
-      throw FabrivalArgumentError.mustBe('tokenizer', 'BaseJsonTokenizer');
+      throw FabrivalArgError.mustBe('tokenizer', 'BaseJsonTokenizer');
     } else if (!(Number.isSafeInteger(maxDepth) && (maxDepth >= 0))) {
-      throw FabrivalArgumentError.mustBe('maxDepth', 'non-negative integer');
+      throw FabrivalArgError.mustBe('maxDepth', 'non-negative integer');
     }
 
     this.#tokenizer = tokenizer;

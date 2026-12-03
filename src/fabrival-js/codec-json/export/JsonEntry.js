@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Token } from '@this/lexer';
 
 import { JsonNode } from '#x/JsonNode';
@@ -26,11 +26,11 @@ export class JsonEntry {
    */
   constructor(key, keyToken, value) {
     if (typeof key !== 'string') {
-      throw FabrivalArgumentError.mustBe('key', 'string');
+      throw FabrivalArgError.mustBe('key', 'string');
     } else if (!(keyToken instanceof Token)) {
-      throw FabrivalArgumentError.mustBe('keyToken', 'Token');
+      throw FabrivalArgError.mustBe('keyToken', 'Token');
     } else if (!(value instanceof JsonNode)) {
-      throw FabrivalArgumentError.mustBe('value', 'JsonNode');
+      throw FabrivalArgError.mustBe('value', 'JsonNode');
     }
 
     this.#key      = key;

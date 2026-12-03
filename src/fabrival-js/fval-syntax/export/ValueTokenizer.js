@@ -1,5 +1,5 @@
 import { FabricInt } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
 
@@ -94,7 +94,7 @@ export class ValueTokenizer extends BaseTokenizer {
     super(stream, fallback);
 
     if (!(punctuationSet instanceof PunctuationSet)) {
-      throw FabrivalArgumentError.mustBe('punctuationSet', 'PunctuationSet');
+      throw FabrivalArgError.mustBe('punctuationSet', 'PunctuationSet');
     }
 
     this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);

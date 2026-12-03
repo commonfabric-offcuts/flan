@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBoolean } from '#x/FabricBoolean';
@@ -58,7 +58,7 @@ export class FabricArray extends BaseFabricValue {
       this.#size           = FabricArray.#adoptedSize;
       return;
     } else if (!Array.isArray(elements)) {
-      throw FabrivalArgumentError.mustBe('elements', 'Array');
+      throw FabrivalArgError.mustBe('elements', 'Array');
     } else if (elements.length === 0) {
       this.#elements = FabricArray.#EMPTY;
       this.#size     = 0;
@@ -93,9 +93,9 @@ export class FabricArray extends BaseFabricValue {
    */
   getElseNull(index) {
     if (!Number.isSafeInteger(index) || (index < 0)) {
-      throw FabrivalArgumentError.mustBeNonNegativeInteger('index', index);
+      throw FabrivalArgError.mustBeNonNegativeInteger('index', index);
     } else if (index >= this.#elements.length) {
-      throw FabrivalArgumentError.mustBeAtMost(
+      throw FabrivalArgError.mustBeAtMost(
         'index', this.#elements.length - 1, index);
     }
 
@@ -380,7 +380,7 @@ export class FabricArray extends BaseFabricValue {
       const array = arrays[i];
 
       if (!(array instanceof FabricArray)) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           'concat', i + 1, 'array', array.typeName);
       } else if (array.length !== 0) {
         nonEmpty = array;
@@ -428,7 +428,7 @@ export class FabricArray extends BaseFabricValue {
    *   result is not a `boolean`, or by a call of it.
    */
   _model_filter(fn) {
-    const func    = FabricFunction.mustBeFunctionArgument('filter', 1, fn);
+    const func    = FabricFunction.mustBeFunctionArg('filter', 1, fn);
     const items   = this.items();
     const kept    = [];
     let   changed = false;
@@ -466,7 +466,7 @@ export class FabricArray extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const func  = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+    const func  = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
     const items = this.items();
 
     while (items.next()) {
@@ -515,7 +515,7 @@ export class FabricArray extends BaseFabricValue {
    *   call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
     const items   = this.items();
     const builder = new FabricArray.Builder();
     let   changed = false;
@@ -570,7 +570,7 @@ export class FabricArray extends BaseFabricValue {
       const array = arrays[i];
 
       if (!(array instanceof FabricArray)) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           'overlay', i + 1, 'array', array.typeName);
       } else if (array.size !== 0) {
         only = array;
@@ -631,7 +631,7 @@ export class FabricArray extends BaseFabricValue {
     if (args.length === 1) {
       return this._model_without(args[0]);
     } else if ((args.length % 2) !== 0) {
-      throw FabrivalRuntimeError.methodArgumentsUnpaired(
+      throw FabrivalRuntimeError.methodArgsUnpaired(
         'with', args.length, true);
     }
 
@@ -639,7 +639,7 @@ export class FabricArray extends BaseFabricValue {
     let   length  = this.length;
 
     for (let i = 0; i < args.length; i += 2) {
-      const index = FabricArray.#indexArgument('with', i + 1, args[i]);
+      const index = FabricArray.#indexArg('with', i + 1, args[i]);
 
       changes.set(index, BaseFabricValue.mustBeValue(args[i + 1]));
       length = Math.max(length, index + 1);
@@ -668,7 +668,7 @@ export class FabricArray extends BaseFabricValue {
     let   length  = this.length;
 
     for (let i = 0; i < indices.length; i++) {
-      const index = FabricArray.#indexArgument('without', i + 1, indices[i]);
+      const index = FabricArray.#indexArg('without', i + 1, indices[i]);
 
       changes.set(index, null);
       length = Math.max(length, index + 1);
@@ -915,18 +915,18 @@ export class FabricArray extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`, is
    *   negative, or would make the array longer than it may be.
    */
-  static #indexArgument(name, position, key) {
+  static #indexArg(name, position, key) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'int') {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         name, position, 'int', key.typeName);
     }
 
     const index = /** @type {bigint} */ (/** @type {*} */ (key).value);
 
     if (index < 0n) {
-      throw FabrivalRuntimeError.methodArgumentNegative(name, position, index);
+      throw FabrivalRuntimeError.methodArgNegative(name, position, index);
     } else if (index >= BigInt(FabricArray.MAX_LENGTH)) {
       throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
     }
@@ -942,7 +942,7 @@ export class FabricArray extends BaseFabricValue {
    */
   static #checkElement(element) {
     if (!(element instanceof BaseFabricValue)) {
-      throw FabrivalArgumentError.mustBe('element', 'FabricValue');
+      throw FabrivalArgError.mustBe('element', 'FabricValue');
     }
 
     return element;
@@ -1099,9 +1099,9 @@ export class FabricArray extends BaseFabricValue {
      */
     addArray(array) {
       if (!(array instanceof FabricArray)) {
-        throw FabrivalArgumentError.mustBe('array', 'FabricArray');
+        throw FabrivalArgError.mustBe('array', 'FabricArray');
       } else if (array.length > (FabricArray.MAX_LENGTH - this.#length)) {
-        throw FabrivalArgumentError.mustBeAtMost(
+        throw FabrivalArgError.mustBeAtMost(
           'length', FabricArray.MAX_LENGTH, this.#length + array.length);
       }
 
@@ -1131,13 +1131,13 @@ export class FabricArray extends BaseFabricValue {
      */
     addElement(element) {
       if (!(element instanceof BaseFabricValue)) {
-        throw FabrivalArgumentError.mustBe('element', 'FabricValue');
+        throw FabrivalArgError.mustBe('element', 'FabricValue');
       }
 
       const length = this.#length;
 
       if (length === FabricArray.MAX_LENGTH) {
-        throw FabrivalArgumentError.mustBeAtMost(
+        throw FabrivalArgError.mustBeAtMost(
           'length', FabricArray.MAX_LENGTH, length + 1);
       }
 
@@ -1154,9 +1154,9 @@ export class FabricArray extends BaseFabricValue {
      */
     addHoles(count) {
       if (!Number.isSafeInteger(count) || (count < 0)) {
-        throw FabrivalArgumentError.mustBeNonNegativeInteger('count', count);
+        throw FabrivalArgError.mustBeNonNegativeInteger('count', count);
       } else if (count > (FabricArray.MAX_LENGTH - this.#length)) {
-        throw FabrivalArgumentError.mustBeAtMost(
+        throw FabrivalArgError.mustBeAtMost(
           'length', FabricArray.MAX_LENGTH, this.#length + count);
       }
 

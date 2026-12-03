@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 
 import { JsonWriter } from '#p/JsonWriter';
@@ -113,7 +113,7 @@ export class JsonStringifier {
    */
   static write(value, form, out) {
     if (typeof out?.emit !== 'function') {
-      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+      throw FabrivalArgError.mustBe('out', 'IntfOutputSink');
     }
 
     JsonStringifier.#write(value, form, out);
@@ -142,7 +142,7 @@ export class JsonStringifier {
       }
     }
 
-    throw FabrivalArgumentError.unknownFormat(form);
+    throw FabrivalArgError.unknownFormat(form);
   }
 
   static {

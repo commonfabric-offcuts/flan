@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * What is wrong with a string that is not valid base64url: its kind, and for
@@ -19,9 +19,9 @@ export class Base64UrlProblem {
    */
   constructor(kind, char = null) {
     if (!Base64UrlProblem.KINDS.includes(kind)) {
-      throw FabrivalArgumentError.mustBeOneOf('kind', Base64UrlProblem.KINDS);
+      throw FabrivalArgError.mustBeOneOf('kind', Base64UrlProblem.KINDS);
     } else if ((kind === 'badCharacter') !== (typeof char === 'string')) {
-      throw FabrivalArgumentError.mustBe('char', 'string for `badCharacter`');
+      throw FabrivalArgError.mustBe('char', 'string for `badCharacter`');
     }
 
     this.#kind = kind;
@@ -35,12 +35,12 @@ export class Base64UrlProblem {
 
   /**
    * @returns {string} For `badCharacter`, the offending character.
-   * @throws {FabrivalArgumentError} Thrown if this is not a `badCharacter`
+   * @throws {FabrivalArgError} Thrown if this is not a `badCharacter`
    *   problem.
    */
   get char() {
     if (this.#kind !== 'badCharacter') {
-      throw FabrivalArgumentError.mustBe('problem', '`badCharacter` problem');
+      throw FabrivalArgError.mustBe('problem', '`badCharacter` problem');
     }
 
     return this.#char;
@@ -55,24 +55,24 @@ export class Base64UrlProblem {
    * Gets the argument error which reports this problem, for a caller that
    * was handed invalid base64url directly.
    *
-   * @returns {FabrivalArgumentError} The error, ready to throw.
+   * @returns {FabrivalArgError} The error, ready to throw.
    */
-  toArgumentError() {
+  toArgError() {
     switch (this.#kind) {
       case 'badLength': {
-        return FabrivalArgumentError.base64urlBadLength();
+        return FabrivalArgError.base64urlBadLength();
       }
 
       case 'badCharacter': {
-        return FabrivalArgumentError.base64urlBadCharacter(this.#char);
+        return FabrivalArgError.base64urlBadCharacter(this.#char);
       }
 
       case 'nonCanonical': {
-        return FabrivalArgumentError.base64urlNonCanonical();
+        return FabrivalArgError.base64urlNonCanonical();
       }
 
       default: {
-        return FabrivalArgumentError.base64urlBadPadding();
+        return FabrivalArgError.base64urlBadPadding();
       }
     }
   }

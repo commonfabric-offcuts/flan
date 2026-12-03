@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
 
 const parse = (text) => Fval1Parser.parseOne(text);
@@ -20,18 +20,18 @@ describe('PrintTextStyle', () => {
 
   test('checks its arguments', () => {
     expect(() => new PrintTextStyle(parse('[1]')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
-    expect(() => new PrintTextStyle(null)).toThrow(FabrivalArgumentError);
+    expect(() => new PrintTextStyle(null)).toThrow(FabrivalArgError);
     // @ts-expect-error: a JS object for a value, on purpose
-    expect(() => new PrintTextStyle({})).toThrow(FabrivalArgumentError);
+    expect(() => new PrintTextStyle({})).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a value, on purpose
-    expect(() => new PrintTextStyle('rgb')).toThrow(FabrivalArgumentError);
+    expect(() => new PrintTextStyle('rgb')).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
     expect(() => PrintTextStyle.fromOptions(null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => PrintTextStyle.fromOptions(parse('[1]')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test.each`

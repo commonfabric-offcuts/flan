@@ -85,12 +85,12 @@ describe('FabrivalRuntimeError', () => {
       .toBe('Cannot open file.');
   });
 
-  test('`methodArgumentRange()` says the range and locates the argument', () => {
-    const error = FabrivalRuntimeError.methodArgumentRange('break', 1, 0n, 255n, 256n);
+  test('`methodArgRange()` says the range and locates the argument', () => {
+    const error = FabrivalRuntimeError.methodArgRange('break', 1, 0n, 255n, 256n);
 
     expect(error.message)
       .toBe('Argument 1 of `.break()` must be from 0 to 255; got `256`.');
-    expect(error.argument).toStrictEqual({ method: 'break', index: 1 });
+    expect(error.arg).toStrictEqual({ method: 'break', index: 1 });
   });
 
   test.each([

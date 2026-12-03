@@ -1,5 +1,5 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
@@ -99,10 +99,10 @@ describe('CharStream', () => {
     expect(stream.peek(CharStream.MAX_LOOKAHEAD - 1))
       .toBe(text[CharStream.MAX_LOOKAHEAD - 1]);
     expect(() => stream.peek(CharStream.MAX_LOOKAHEAD))
-      .toThrow(FabrivalArgumentError);
-    expect(() => stream.peek(-1)).toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
+    expect(() => stream.peek(-1)).toThrow(FabrivalArgError);
     expect(stream.startsWith('abc')).toBe(true);
-    expect(() => stream.startsWith('abcdefghijkl')).toThrow(FabrivalArgumentError);
+    expect(() => stream.startsWith('abcdefghijkl')).toThrow(FabrivalArgError);
   });
 
   test('marks rewind or read back consumed text, and are used once', () => {
@@ -112,7 +112,7 @@ describe('CharStream', () => {
     const mark = stream.mark();
     stream.advance(6);
     expect(mark.textSince()).toBe('llo\nwo');
-    expect(() => mark.textSince()).toThrow(FabrivalArgumentError); // Released.
+    expect(() => mark.textSince()).toThrow(FabrivalArgError); // Released.
     expect(stream.location.line).toBe(2);
 
     const mark2 = stream.mark();
@@ -120,12 +120,12 @@ describe('CharStream', () => {
     mark2.reset();
     expect(stream.location).toStrictEqual(locationOf(null, 2, 3));
     expect(stream.peek()).toBe('r');
-    expect(() => mark2.reset()).toThrow(FabrivalArgumentError); // Released.
+    expect(() => mark2.reset()).toThrow(FabrivalArgError); // Released.
 
     const mark3 = stream.mark();
     mark3.release();
-    expect(() => mark3.release()).toThrow(FabrivalArgumentError);
-    expect(() => mark3.textSince()).toThrow(FabrivalArgumentError);
+    expect(() => mark3.release()).toThrow(FabrivalArgError);
+    expect(() => mark3.textSince()).toThrow(FabrivalArgError);
   });
 
   test('marks nest: one is used before any taken before it', () => {
@@ -184,16 +184,16 @@ describe('CharStream', () => {
 
   test('takes a string or an iterator of chunks, and throws an argument error for anything else', () => {
     // @ts-expect-error: a number for the text, on purpose
-    expect(() => new CharStream(123)).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream(123)).toThrow(FabrivalArgError);
     // @ts-expect-error: a function for the text, on purpose
-    expect(() => new CharStream(() => 'x')).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream(() => 'x')).toThrow(FabrivalArgError);
     // An iterable is not an iterator.
     // @ts-expect-error: an iterable which is not an iterator, on purpose
-    expect(() => new CharStream(['a', 'b'])).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream(['a', 'b'])).toThrow(FabrivalArgError);
     // @ts-expect-error: an iterator of numbers, on purpose
     expect(() => new CharStream([5][Symbol.iterator]()).peek())
-      .toThrow(FabrivalArgumentError);
-    expect(() => new CharStream(['', 'x'][Symbol.iterator]()).peek()).toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
+    expect(() => new CharStream(['', 'x'][Symbol.iterator]()).peek()).toThrow(FabrivalArgError);
     expect(new CharStream('').atEnd).toBe(true);
     expect(new CharStream([][Symbol.iterator]()).atEnd).toBe(true);
 
@@ -215,7 +215,7 @@ describe('CharStream', () => {
       .toThrow('`options` has unrecognized option `error`.');
     const notOptions = /** @type {*} */ (null);
     expect(() => new CharStream('x', null, notOptions))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('takes the `origin` read option, and throws an argument error for a bad one', () => {
@@ -235,7 +235,7 @@ describe('CharStream', () => {
 
     for (const origin of bad) {
       expect(() => CharStream.optionsFrom({ origin }))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     }
   });
 

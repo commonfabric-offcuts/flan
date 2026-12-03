@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBlob, FabricHash, FabricInt,
   FabricNull, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { HashSha256 } from '@this/hash-sha256';
 import { Sha256 } from '@this/sha256';
 import { Base64Url, Utf8 } from '@this/util';
@@ -59,9 +59,9 @@ describe('HashSha256', () => {
 
   test('throws an argument error for a non-value', () => {
     // @ts-expect-error: `null` for a value, on purpose
-    expect(() => HashSha256.hash(null)).toThrow(FabrivalArgumentError);
+    expect(() => HashSha256.hash(null)).toThrow(FabrivalArgError);
     // @ts-expect-error: a `Uint8Array` for a value, on purpose
     expect(() => HashSha256.hash(new Uint8Array(1)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

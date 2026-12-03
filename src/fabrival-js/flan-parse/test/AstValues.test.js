@@ -1,6 +1,6 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import {
   Call, FlanAst, Literal, StatementSequence, VarDef, VarRef
 } from '@this/flan-ast';
@@ -25,12 +25,12 @@ describe('Flan AST nodes as values', () => {
     const I   = `#${T}.Intrinsics@1(null)`;
 
     // The block an optional argument, element, or value of `x` is.
-    const opt           = `#${T}.VarRef@1{name:@"optional value"}`;
-    const optionalBlock = `#${T}.Block@1{result:#${T}.If@1{`
+    const opt      = `#${T}.VarRef@1{name:@"opt value"}`;
+    const optBlock = `#${T}.Block@1{result:#${T}.If@1{`
       + `else:#${T}.Call@1{args:[${opt}],name:@array,target:${I}},`
       + `test:#${T}.IsVoid@1{expr:${opt}},then:#${T}.Literal@1{value:[]}},`
-      + `statements:[#${T}.VarDef@1{expr:${x},name:@"optional value",`
-      + 'optional:true}]}';
+      + `statements:[#${T}.VarDef@1{expr:${x},name:@"opt value",`
+      + 'opt:true}]}';
 
     test.each([
       ['a variable', 'x', x],
@@ -75,11 +75,11 @@ describe('Flan AST nodes as values', () => {
         + `${x}],name:@with,target:#${T}.Literal@1{value:[1]}}}`],
       ['an indexed entry with an optional value: an `Apply` of `with`',
         '[0: ?x]',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optionalBlock}],`
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optBlock}],`
         + `name:@concat,target:#${T}.Literal@1{value:[0]}},name:@with,`
         + `target:#${T}.Literal@1{value:[]}}`],
       ['a record with an optional entry: an `Apply` of `with`', '{ a: ?x }',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optionalBlock}],`
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optBlock}],`
         + `name:@concat,target:#${T}.Literal@1{value:[@a]}},name:@with,`
         + `target:#${T}.Literal@1{value:{}}}`],
       ['an array beginning with a spread', '[...x, (x)]',
@@ -176,22 +176,22 @@ describe('Flan AST nodes as values', () => {
     expect(fval1(ref)).toBe(`#${T}.VarRef@1{name:@"two words"}`);
   });
 
-  test('gives an optional `VarDef` `optional: true`, and others none', () => {
-    const plain    = VarDef.of('n', VarRef.of('x'));
-    const optional = VarDef.of('n', VarRef.of('x'), null, true);
+  test('gives an optional `VarDef` `opt: true`, and others none', () => {
+    const plain = VarDef.of('n', VarRef.of('x'));
+    const opt   = VarDef.of('n', VarRef.of('x'), null, true);
 
-    expect(plain.optional).toBe(false);
-    expect(optional.optional).toBe(true);
+    expect(plain.opt).toBe(false);
+    expect(opt.opt).toBe(true);
     expect(fval1(plain))
       .toBe(`#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n}`);
-    expect(fval1(optional)).toBe(
-      `#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n,optional:true}`);
+    expect(fval1(opt)).toBe(
+      `#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n,opt:true}`);
     expect(/** @type {*} */ (FlanAst.withoutSpans(
-      VarDef.of('n', VarRef.of('x'), { start: 0 }, true))).optional)
+      VarDef.of('n', VarRef.of('x'), { start: 0 }, true))).opt)
       .toBe(true);
     // @ts-expect-error: not a `boolean`, on purpose
     expect(() => VarDef.of('n', VarRef.of('x'), null, 1))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('is equal to a plain instance with its tag and payload', () => {
@@ -251,7 +251,7 @@ describe('Flan AST nodes as values', () => {
       'p:0:1'
     ]) {
       expect(() => VarRef.of('x', /** @type {*} */ (span)))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     }
 
     const span = VarRef.of('x', { path: 'p', start: 2, length: 1 }).span;

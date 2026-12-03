@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricFloat } from '#x/FabricFloat';
@@ -29,10 +29,10 @@ export class FabricQuant extends BaseFabricValue {
     super();
 
     if (!(unit instanceof FabricSymbol)) {
-      throw FabrivalArgumentError.mustBe('unit', 'FabricSymbol');
+      throw FabrivalArgError.mustBe('unit', 'FabricSymbol');
     } else if (!((value instanceof FabricInt)
         || (value instanceof FabricFloat))) {
-      throw FabrivalArgumentError.mustBeOneOf(
+      throw FabrivalArgError.mustBeOneOf(
         'value', ['FabricInt', 'FabricFloat']);
     }
 

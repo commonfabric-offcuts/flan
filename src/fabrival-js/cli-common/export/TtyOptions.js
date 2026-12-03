@@ -1,6 +1,6 @@
 import {
   AnsiRenderer, BaseFabricValue, FabricBoolean, FabricInt, FabricRecord,
-  FabricSymbol, FabrivalArgumentError, FabrivalRuntimeError, Palette,
+  FabricSymbol, FabrivalArgError, FabrivalRuntimeError, Palette,
   PrintFormat, PrintStyle, SpanKind
 } from '@this/fabrival';
 
@@ -70,23 +70,23 @@ export class TtyOptions {
     } = parts;
 
     if (!TtyOptions.COLORS.includes(color)) {
-      throw FabrivalArgumentError.mustBeOneOf('color', TtyOptions.COLORS);
+      throw FabrivalArgError.mustBeOneOf('color', TtyOptions.COLORS);
     } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
-      throw FabrivalArgumentError.mustBeOneOf(
+      throw FabrivalArgError.mustBeOneOf(
         'colorMode', ColorMode.OPTION_VALUES);
     } else if ((width !== null) && (width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
-      throw FabrivalArgumentError.mustBeOneOf('width', [
+      throw FabrivalArgError.mustBeOneOf('width', [
         `integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}`,
         'Infinity', 'null'
       ]);
     } else if ((paletteOverrides !== null)
         && !(paletteOverrides instanceof PaletteOverride)) {
-      throw FabrivalArgumentError.mustBeOneOf(
+      throw FabrivalArgError.mustBeOneOf(
         'paletteOverrides', ['PaletteOverride', 'null']);
     } else if (typeof notTerminal !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('notTerminal', 'boolean');
+      throw FabrivalArgError.mustBe('notTerminal', 'boolean');
     }
 
     this.#color            = color;
@@ -245,7 +245,7 @@ export class TtyOptions {
    */
   printOptions(writeFormat, facts) {
     if (!(writeFormat instanceof WriteFormat)) {
-      throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
+      throw FabrivalArgError.mustBe('writeFormat', 'WriteFormat');
     }
 
     this.checkStyling(facts);
@@ -483,7 +483,7 @@ export class TtyOptions {
           try {
             parts.paletteOverrides = PaletteOverride.fromValue(member);
           } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
+            if (e instanceof FabrivalArgError) {
               throw FabrivalRuntimeError.printOptionValue(
                 key, 'a palette record or a per-mode record', e.message, ':',
                 subject);

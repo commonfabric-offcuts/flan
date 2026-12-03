@@ -1,6 +1,6 @@
 import { FabricInt, FabricIota } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   FlanAst, FreeVariables, StatementSequence, VarDef
@@ -61,12 +61,12 @@ describe('StatementSequence', () => {
     const decl = new VarDef('a', one);
     const bad  = (/** @type {*} */ thing) => thing;
 
-    expect(() => new StatementSequence([])).toThrow(FabrivalArgumentError);
-    expect(() => new StatementSequence(bad('1'))).toThrow(FabrivalArgumentError);
+    expect(() => new StatementSequence([])).toThrow(FabrivalArgError);
+    expect(() => new StatementSequence(bad('1'))).toThrow(FabrivalArgError);
     expect(() => new StatementSequence([bad(new FabricInt(1n))]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new StatementSequence([decl, new VarDef('a', one)]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
 
     const program = new StatementSequence([decl, one]);
 
@@ -76,7 +76,7 @@ describe('StatementSequence', () => {
     const prepared = FlanRuntime.prepareStatementSequence(program);
 
     expect(() => [...prepared.results(bad({}))])
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('parses expressions and declarations, in order', () => {
@@ -278,11 +278,11 @@ describe('VarDef', () => {
     expect(new VarDef('1a', one).name).toBe('1a');
     expect(new VarDef('', one).name).toBe('');
     expect(() => new VarDef(bad(1), one))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new VarDef('a', one, bad('p:0')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new VarDef('a', bad(new FabricInt(1n))))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
 
     const declaration = new VarDef('a_1', one);
 

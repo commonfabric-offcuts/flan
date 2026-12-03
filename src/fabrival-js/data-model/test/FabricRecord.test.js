@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInt,
   FabricIota, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 const int = (n) => new FabricInt(BigInt(n));
 const str = (s) => new FabricString(s);
@@ -103,14 +103,14 @@ describe('constructor', () => {
 
   test('throws an argument error for a key that is not a string', () => {
     expect(() => new FabricRecord([['a', int(1)], [1, int(2)]]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for a value that is not a value', () => {
     expect(() => new FabricRecord([['a', int(1)], ['b', 2n]]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new FabricRecord([['b', int(1)], ['a', 2n]]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -272,7 +272,7 @@ describe('`with`', () => {
 
     expect(error?.message).toBe('Argument 3 of `.with()` must be a value of'
       + ' type `symbol` or `string`; got `int`.');
-    expect(error?.argument).toStrictEqual({ method: 'with', index: 3 });
+    expect(error?.arg).toStrictEqual({ method: 'with', index: 3 });
   });
 });
 

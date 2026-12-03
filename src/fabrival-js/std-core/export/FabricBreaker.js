@@ -136,7 +136,7 @@ export class FabricBreaker extends FabricObject {
    *
    * @param {?BaseFabricValue} [value] The value to produce, or `null` (the
    *   default, which is also what no argument is) for `void`. An optional
-   *   argument (see `_prot_optionalArguments()`).
+   *   argument (see `_prot_optArgs()`).
    * @returns {never} Never returns.
    * @throws {FabrivalRuntimeError} Thrown if the block which made this
    *   breaker has finished.
@@ -148,14 +148,14 @@ export class FabricBreaker extends FabricObject {
 
     if (this.#exit && (value !== null)) {
       if (!(value instanceof FabricInt)) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           'break', 1, 'int', value.typeName);
       }
 
       const status = value.value;
 
       if ((status < 0n) || (status > FabricBreaker.MAX_EXIT_STATUS)) {
-        throw FabrivalRuntimeError.methodArgumentRange(
+        throw FabrivalRuntimeError.methodArgRange(
           'break', 1, 0n, FabricBreaker.MAX_EXIT_STATUS, status);
       }
     }
@@ -193,7 +193,7 @@ export class FabricBreaker extends FabricObject {
   }
 
   static {
-    this._prot_optionalArguments('break', 1);
+    this._prot_optArgs('break', 1);
     Object.freeze(this);
   }
 }

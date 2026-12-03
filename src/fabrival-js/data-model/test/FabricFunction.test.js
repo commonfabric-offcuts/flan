@@ -1,7 +1,7 @@
 import {
   FabricFunction, FabricInt, FabricIota, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 const ONE = new FabricInt(1n);
 const TWO = new FabricInt(2n);
@@ -94,7 +94,7 @@ describe('FabricFunction', () => {
     const func = new FabricFunction(new FabricIota(0n, 'o'), 1,
       (...args) => ((args.length === 1) ? ONE : TWO), false, 1);
 
-    expect(func.optionalCount).toBe(1);
+    expect(func.optCount).toBe(1);
     expect(func.call([ONE])).toBe(ONE);
     expect(func.call([ONE, ONE])).toBe(TWO);
     expect(() => func.call([]))
@@ -122,14 +122,14 @@ describe('FabricFunction', () => {
       .toThrow('Function `r` takes at least 1 argument; got 0.');
   });
 
-  test('without optional arguments, has `optionalCount` zero', () => {
-    expect(second().optionalCount).toBe(0);
+  test('without optional arguments, has `optCount` zero', () => {
+    expect(second().optCount).toBe(0);
   });
 
   test('a body which returns something other than a value is an argument error', () => {
     const func = new FabricFunction(new FabricIota(0n, 'bad'), 0, /** @type {*} */ (() => 1));
 
-    expect(() => func.call([])).toThrow(FabrivalArgumentError);
+    expect(() => func.call([])).toThrow(FabrivalArgError);
   });
 
   test('is equal only to itself', () => {
@@ -148,13 +148,13 @@ describe('FabricFunction', () => {
     const make = (/** @type {Array<*>} */ ...args) =>
       () => Reflect.construct(FabricFunction, args);
 
-    expect(make(1, iota, 0, body)).toThrow(FabrivalArgumentError);
-    expect(make('f', 0n, 0, body)).toThrow(FabrivalArgumentError);
-    expect(make('f', iota, -1, body)).toThrow(FabrivalArgumentError);
-    expect(make('f', iota, 1.5, body)).toThrow(FabrivalArgumentError);
-    expect(make('f', iota, 0, null)).toThrow(FabrivalArgumentError);
-    expect(make(iota, 0, body, 'yes')).toThrow(FabrivalArgumentError);
-    expect(make(iota, 0, body, false, -1)).toThrow(FabrivalArgumentError);
-    expect(make(iota, 0, body, false, 0.5)).toThrow(FabrivalArgumentError);
+    expect(make(1, iota, 0, body)).toThrow(FabrivalArgError);
+    expect(make('f', 0n, 0, body)).toThrow(FabrivalArgError);
+    expect(make('f', iota, -1, body)).toThrow(FabrivalArgError);
+    expect(make('f', iota, 1.5, body)).toThrow(FabrivalArgError);
+    expect(make('f', iota, 0, null)).toThrow(FabrivalArgError);
+    expect(make(iota, 0, body, 'yes')).toThrow(FabrivalArgError);
+    expect(make(iota, 0, body, false, -1)).toThrow(FabrivalArgError);
+    expect(make(iota, 0, body, false, 0.5)).toThrow(FabrivalArgError);
   });
 });

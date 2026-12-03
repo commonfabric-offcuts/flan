@@ -1,7 +1,7 @@
 /* global TextEncoder */
 
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { Utf8, Utf8Problem } from '@this/util';
 
 import { HostUtf8Encoder } from '#p/HostUtf8Encoder';
@@ -35,9 +35,9 @@ describe('Utf8.decode()', () => {
 
   test('throws an argument error for a non-array', () => {
     // @ts-expect-error: a string for a `Uint8Array`, on purpose
-    expect(() => Utf8.decode('abc')).toThrow(FabrivalArgumentError);
+    expect(() => Utf8.decode('abc')).toThrow(FabrivalArgError);
     // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
-    expect(() => Utf8.problemOf([0x61])).toThrow(FabrivalArgumentError);
+    expect(() => Utf8.problemOf([0x61])).toThrow(FabrivalArgError);
   });
 });
 
@@ -92,10 +92,10 @@ describe('invalid UTF-8', () => {
 
 describe('Utf8Problem', () => {
   test('throws an argument error for a negative or non-integer part', () => {
-    expect(() => new Utf8Problem(-1, 1, 1)).toThrow(FabrivalArgumentError);
-    expect(() => new Utf8Problem(0, 1.5, 1)).toThrow(FabrivalArgumentError);
+    expect(() => new Utf8Problem(-1, 1, 1)).toThrow(FabrivalArgError);
+    expect(() => new Utf8Problem(0, 1.5, 1)).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a number, on purpose
-    expect(() => new Utf8Problem(0, 1, 'x')).toThrow(FabrivalArgumentError);
+    expect(() => new Utf8Problem(0, 1, 'x')).toThrow(FabrivalArgError);
   });
 });
 
@@ -148,7 +148,7 @@ describe('Utf8.encode()', () => {
 
   test('throws an argument error for a non-string', () => {
     // @ts-expect-error: bytes for a string, on purpose
-    expect(() => Utf8.encode(bytes(0x61))).toThrow(FabrivalArgumentError);
+    expect(() => Utf8.encode(bytes(0x61))).toThrow(FabrivalArgError);
   });
 });
 
@@ -328,6 +328,6 @@ describe('Utf8.encodeInto()', () => {
     ${'non-array target'} | ${'a'}         | ${[0, 0, 0, 0]}
   `('throws an argument error for a $label', ({ text, target }) => {
     expect(() => Utf8.encodeInto(text, target, 0, 4))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

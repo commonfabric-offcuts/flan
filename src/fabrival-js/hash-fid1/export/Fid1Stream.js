@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 
 import { ByteSink } from '#p/ByteSink';
@@ -67,9 +67,9 @@ export class Fid1Stream {
     BaseFabricValue.mustBeValue(value);
 
     if (!(prefix instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('prefix', 'Uint8Array');
+      throw FabrivalArgError.mustBe('prefix', 'Uint8Array');
     } else if (typeof identity !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('identity', 'boolean');
+      throw FabrivalArgError.mustBe('identity', 'boolean');
     }
 
     sink.appendBytes(prefix);

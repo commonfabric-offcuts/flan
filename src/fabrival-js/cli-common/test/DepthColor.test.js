@@ -1,5 +1,5 @@
 import {
-  Color, FabrivalArgumentError, Fval1Parser, Palette, SpanKind
+  Color, FabrivalArgError, Fval1Parser, Palette, SpanKind
 } from '@this/fabrival';
 
 import { DepthColor } from '#x/DepthColor';
@@ -34,7 +34,7 @@ describe('DepthColor', () => {
     expect(color.atDepth('ansi16').form).toBe('ansi16');
     expect(color.atDepth('xterm256').form).toBe('xterm256');
     expect(color.atDepth('rgb').form).toBe('rgb');
-    expect(() => color.atDepth('24')).toThrow(FabrivalArgumentError);
+    expect(() => color.atDepth('24')).toThrow(FabrivalArgError);
   });
 
   test('knows the sixteen standard colors at their xterm values', () => {
@@ -88,11 +88,11 @@ describe('DepthColor', () => {
     expect(() => new DepthColor({})).toThrow('Invalid color: no depth given.');
     expect(() => new DepthColor({ name: 'florp' }))
       .toThrow('Unknown color name: `florp`.');
-    expect(() => new DepthColor({ index: 256 })).toThrow(FabrivalArgumentError);
-    expect(() => new DepthColor({ index: 1.5 })).toThrow(FabrivalArgumentError);
-    expect(() => new DepthColor({ rgb: 'abc' })).toThrow(FabrivalArgumentError);
+    expect(() => new DepthColor({ index: 256 })).toThrow(FabrivalArgError);
+    expect(() => new DepthColor({ index: 1.5 })).toThrow(FabrivalArgError);
+    expect(() => new DepthColor({ rgb: 'abc' })).toThrow(FabrivalArgError);
     expect(() => new DepthColor({ rgb: 'gggggg' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('reads each value form', () => {
@@ -176,7 +176,7 @@ describe('DepthColor', () => {
       expect(() => DepthColor.resolvePalette(parse('{ key: { color: { rgb: 1 } } }'), 'rgb'))
         .toThrow('Invalid color: `rgb` must be an RGB value');
       expect(() => DepthColor.resolvePalette(record, 'auto'))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -38,7 +38,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * @returns {BaseFabricValue} The AST: a `Block` node.
    */
   _model_read(stream) {
-    const input = FabricDataFormat.inputStreamArgument('read', 1, stream);
+    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
 
     return input.readWhole(FlanCodeDataFormat.#PARSER);
   }
@@ -57,7 +57,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    */
   static #PARSER = Object.freeze({
     parseNext: () => {
-      throw FabrivalArgumentError.mustBe('format', 'a format of series');
+      throw FabrivalArgError.mustBe('format', 'a format of series');
     },
     parseOne:  (source, path, options) =>
       FlanParser.parseBlock(source, path, options)

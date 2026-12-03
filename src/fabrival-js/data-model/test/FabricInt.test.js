@@ -44,7 +44,7 @@ describe('FabricInt', () => {
       const method = FabricInt.prototype['_model_op +'];
 
       expect(method.length).toBe(0);
-      expect(BaseFabricValue.optionalArgumentsOf(method)).toBe(1);
+      expect(BaseFabricValue.optArgsOf(method)).toBe(1);
     });
   });
 
@@ -67,7 +67,7 @@ describe('FabricInt', () => {
       const method = FabricInt.prototype['_model_op -'];
 
       expect(method.length).toBe(0);
-      expect(BaseFabricValue.optionalArgumentsOf(method)).toBe(1);
+      expect(BaseFabricValue.optArgsOf(method)).toBe(1);
     });
   });
 

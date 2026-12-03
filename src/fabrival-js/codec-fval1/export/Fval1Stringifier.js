@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 
 import { Fval1Writer } from '#x/Fval1Writer';
@@ -102,7 +102,7 @@ export class Fval1Stringifier {
    */
   static write(value, format, out) {
     if (typeof out?.emit !== 'function') {
-      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+      throw FabrivalArgError.mustBe('out', 'IntfOutputSink');
     }
 
     Fval1Stringifier.#write(value, format, out);
@@ -114,7 +114,7 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
-   * @throws {FabrivalArgumentError} Thrown if the format is not one of
+   * @throws {FabrivalArgError} Thrown if the format is not one of
    *   {@link #FORMATS}, after checking that the value is one, as the writer
    *   does for every format.
    */
@@ -145,7 +145,7 @@ export class Fval1Stringifier {
     }
 
     BaseFabricValue.mustBeValue(value);
-    throw FabrivalArgumentError.unknownFormat(format);
+    throw FabrivalArgError.unknownFormat(format);
   }
 
   static {

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
 import { Evaluation } from '#p/Evaluation';
@@ -43,7 +43,7 @@ export class PreparedExpression {
    */
   constructor(expression) {
     if (!FlanAst.isExpression(expression)) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'expression',
         'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
         + '|Function|IsVoid');
@@ -98,7 +98,7 @@ export class PreparedExpression {
    */
   static #checkEnv(env) {
     if (!(env instanceof Environment)) {
-      throw FabrivalArgumentError.mustBe('env', 'Environment');
+      throw FabrivalArgError.mustBe('env', 'Environment');
     }
 
     return env;

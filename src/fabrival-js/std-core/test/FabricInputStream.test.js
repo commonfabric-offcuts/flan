@@ -3,7 +3,7 @@ import {
   BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FabricDataFormats, FabricInputStream } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
@@ -91,9 +91,9 @@ describe('FabricInputStream', () => {
     const iota = new FabricIota(-5n);
 
     expect(() => new FabricInputStream(iota, /** @type {*} */ (null)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new FabricInputStream(iota, /** @type {*} */ ({})))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('reads nothing until a method asks', () => {

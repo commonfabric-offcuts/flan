@@ -1,6 +1,6 @@
 import { FabricArray, FabricFunction, FabricInt } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Function, Literal, VarRef
@@ -92,26 +92,26 @@ describe('Function', () => {
       ['a rest parameter not last', [
         { name: 'a', kind: 'rest' }, { name: 'b', kind: 'required' }]],
       ['a required parameter after an optional one', [
-        { name: 'a', kind: 'optional' }, { name: 'b', kind: 'required' }]],
+        { name: 'a', kind: 'opt' }, { name: 'b', kind: 'required' }]],
       ['an optional parameter after a rest one', [
-        { name: 'a', kind: 'rest' }, { name: 'b', kind: 'optional' }]],
+        { name: 'a', kind: 'rest' }, { name: 'b', kind: 'opt' }]],
       ['an unknown kind', [{ name: 'a', kind: 'maybe' }]]
     ])('rejects parameters that are %s', (label_unused, params) => {
       expect(() => Function.of(null, /** @type {*} */ (params),
-        Literal.of(new FabricInt(1n)))).toThrow(FabrivalArgumentError);
+        Literal.of(new FabricInt(1n)))).toThrow(FabrivalArgError);
     });
 
     test('takes required, then optional, then rest parameters', () => {
       const params = /** @type {*} */ ([
-        { name: 'a', kind: 'required' }, { name: 'b', kind: 'optional' },
-        { name: 'c', kind: 'optional' }, { name: 'd', kind: 'rest' }]);
+        { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
+        { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }]);
       const node   = Function.of(null, params, VarRef.of('a'));
       const array  = /** @type {*} */ (node.payload).getElseNull('params');
       const kinds  = [0, 1, 2, 3].map((i) =>
         array.getElseNull(i).getElseNull('kind').string);
 
       expect(node.params).toEqual(params);
-      expect(kinds).toEqual(['required', 'optional', 'optional', 'rest']);
+      expect(kinds).toEqual(['required', 'opt', 'opt', 'rest']);
     });
 
     test('survives `withoutSpans()`', () => {
@@ -157,8 +157,8 @@ describe('Function', () => {
         FlanParser.parseExpression('fn (a, ?b, ? c, ...d) => a'));
 
       expect(node.params).toEqual([
-        { name: 'a', kind: 'required' }, { name: 'b', kind: 'optional' },
-        { name: 'c', kind: 'optional' }, { name: 'd', kind: 'rest' }
+        { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
+        { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }
       ]);
     });
 
@@ -216,7 +216,7 @@ describe('Function', () => {
       const fn = evaluate('fn (a, ?b, ?c) => a');
 
       expect(fn.arity).toBe(1);
-      expect(fn.optionalCount).toBe(2);
+      expect(fn.optCount).toBe(2);
       expect(fn.hasRest).toBe(false);
     });
 

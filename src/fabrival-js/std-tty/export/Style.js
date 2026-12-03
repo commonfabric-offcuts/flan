@@ -1,7 +1,7 @@
 import {
   FabricBoolean, FabricNull, FabricRecord
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { Color } from '#x/Color';
 
@@ -54,20 +54,20 @@ export class Style {
    */
   constructor(parts = {}) {
     if ((parts === null) || (typeof parts !== 'object')) {
-      throw FabrivalArgumentError.mustBe('parts', 'object');
+      throw FabrivalArgError.mustBe('parts', 'object');
     }
 
     const { bold, dim, color, background } = parts;
 
     if (!Style.#isAbsent(bold) && (typeof bold !== 'boolean')) {
-      throw FabrivalArgumentError.mustBe('bold', 'boolean');
+      throw FabrivalArgError.mustBe('bold', 'boolean');
     } else if (!Style.#isAbsent(dim) && (typeof dim !== 'boolean')) {
-      throw FabrivalArgumentError.mustBe('dim', 'boolean');
+      throw FabrivalArgError.mustBe('dim', 'boolean');
     } else if (!Style.#isAbsent(color) && !(color instanceof Color)) {
-      throw FabrivalArgumentError.mustBeOneOf('color', ['Color', 'null']);
+      throw FabrivalArgError.mustBeOneOf('color', ['Color', 'null']);
     } else if (!Style.#isAbsent(background)
         && !(background instanceof Color)) {
-      throw FabrivalArgumentError.mustBeOneOf(
+      throw FabrivalArgError.mustBeOneOf(
         'background', ['Color', 'null']);
     }
 
@@ -133,7 +133,7 @@ export class Style {
    */
   layer(over) {
     if (!(over instanceof Style)) {
-      throw FabrivalArgumentError.mustBe('over', 'Style');
+      throw FabrivalArgError.mustBe('over', 'Style');
     }
 
     const parts = {};
@@ -199,7 +199,7 @@ export class Style {
    */
   withDefaults(defaults) {
     if (!(defaults instanceof Style)) {
-      throw FabrivalArgumentError.mustBe('defaults', 'Style');
+      throw FabrivalArgError.mustBe('defaults', 'Style');
     }
 
     const parts = {};
@@ -241,7 +241,7 @@ export class Style {
       }
 
       default: {
-        throw FabrivalArgumentError.unknownOption('style', name);
+        throw FabrivalArgError.unknownOption('style', name);
       }
     }
   }

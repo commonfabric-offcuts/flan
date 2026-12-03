@@ -2,7 +2,7 @@ import {
   CliTool, Exit, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
-  AnsiRenderer, FabricString, FabrivalArgumentError, FabrivalError,
+  AnsiRenderer, FabricString, FabrivalArgError, FabrivalError,
   FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/fabrival';
 
@@ -213,7 +213,7 @@ evaluated; 2 for a usage error.`;
           try {
             readFormat = ReadFormat.parse(value);
           } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
+            if (e instanceof FabrivalArgError) {
               CommandLine.TOOL.usageError(io, e.message);
             }
             throw e;
@@ -228,7 +228,7 @@ evaluated; 2 for a usage error.`;
           try {
             writeFormat = WriteFormat.parse(value);
           } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
+            if (e instanceof FabrivalArgError) {
               CommandLine.TOOL.usageError(io, e.message);
             }
             throw e;
@@ -283,7 +283,7 @@ evaluated; 2 for a usage error.`;
           try {
             argFormat = ArgFormat.parse(value);
           } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
+            if (e instanceof FabrivalArgError) {
               CommandLine.TOOL.usageError(io, e.message);
             }
             throw e;

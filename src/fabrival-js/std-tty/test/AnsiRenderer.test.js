@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 import { AnsiRenderer, Color, Palette, Style } from '@this/std-tty';
 
@@ -31,13 +31,13 @@ describe('AnsiRenderer', () => {
 
   test('checks its arguments', () => {
     // @ts-expect-error: `null` for a `Palette`, on purpose
-    expect(() => new AnsiRenderer(null)).toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer(null)).toThrow(FabrivalArgError);
     // @ts-expect-error: strings for spans, on purpose
     expect(() => new AnsiRenderer(palette).render(['x']))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a `Style`, on purpose
     expect(() => new AnsiRenderer(palette).sequenceFor(null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('renders unstyled spans bare, and adjacent spans apart', () => {
@@ -405,7 +405,7 @@ describe('AnsiRenderer', () => {
       const bordered = new Palette([['border', style]]);
 
       expect(() => new AnsiRenderer(bordered, { width }))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       expect(() => new AnsiRenderer(bordered, { width }))
         .toThrow('A palette with a `border` entry needs a limited width.');
     }
@@ -422,7 +422,7 @@ describe('AnsiRenderer', () => {
 
     for (const width of [49, 1, 0, -50, 50.5, 10001, 2 ** 60]) {
       expect(() => new AnsiRenderer(palette, { width }))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       expect(() => new AnsiRenderer(palette, { width })).toThrow(
         '`options.width` must be of type `integer from 50 through 10000` or `Infinity`.');
     }
@@ -448,17 +448,17 @@ describe('AnsiRenderer', () => {
 
   test('checks its width option', () => {
     expect(() => new AnsiRenderer(palette, { width: 0 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new AnsiRenderer(palette, { width: -Infinity }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new AnsiRenderer(palette, { width: NaN }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new AnsiRenderer(palette, { width: '80' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new AnsiRenderer(palette, { florp: 1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new AnsiRenderer(palette, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 

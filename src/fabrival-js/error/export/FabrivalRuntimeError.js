@@ -14,7 +14,7 @@ import { FabrivalError } from '#x/FabrivalError';
  */
 
 /**
- * @typedef {{ method: string, index: number }} ErrorArgument Which method
+ * @typedef {{ method: string, index: number }} ErrorArg Which method
  * argument a problem is about: the method's name and the argument's position,
  * 1-based.
  */
@@ -30,7 +30,7 @@ import { FabrivalError } from '#x/FabrivalError';
  * {@link #catalogMessage} is the message without it. A host with the
  * program's source can say where the span is by lines and columns instead
  * (see the manual's errors page). An error about one of a method's arguments
- * says which ({@link #argument}), so that the call can give it the
+ * says which ({@link #arg}), so that the call can give it the
  * argument's span rather than its own.
  */
 export class FabrivalRuntimeError extends FabrivalError {
@@ -41,23 +41,23 @@ export class FabrivalRuntimeError extends FabrivalError {
   #span;
 
   /**
-   * @type {?ErrorArgument} The method argument the problem is about, or
+   * @type {?ErrorArg} The method argument the problem is about, or
    * `null` if it is about none.
    */
-  #argument;
+  #arg;
 
   /**
    * Constructs an instance. Use the static factories rather than calling
    * this directly.
    *
    * @param {string} message The message, without any location.
-   * @param {{ cause?: *, span?: ?ErrorSpan, argument?: ?ErrorArgument }}
+   * @param {{ cause?: *, span?: ?ErrorSpan, arg?: ?ErrorArg }}
    *   [options] Options: the error's `cause`, if any; its `span`, or `null`
    *   (the default) for none; and the method `argument` it is about, or
    *   `null` (the default) for none.
    */
   constructor(message, options = {}) {
-    const { span = null, argument = null, ...rest } = options;
+    const { span = null, arg = null, ...rest } = options;
     const location = (span === null)
       ? null
       : FabrivalRuntimeError.#locationOf(span);
@@ -66,8 +66,8 @@ export class FabrivalRuntimeError extends FabrivalError {
 
     this.#catalogMessage = message;
     this.#span           = (span === null) ? null : Object.freeze({ ...span });
-    this.#argument       =
-      (argument === null) ? null : Object.freeze({ ...argument });
+    this.#arg            =
+      (arg === null) ? null : Object.freeze({ ...arg });
   }
 
   //
@@ -75,11 +75,11 @@ export class FabrivalRuntimeError extends FabrivalError {
   //
 
   /**
-   * @returns {?ErrorArgument} The method argument the problem is about, or
+   * @returns {?ErrorArg} The method argument the problem is about, or
    * `null` if it is about none.
    */
-  get argument() {
-    return this.#argument;
+  get arg() {
+    return this.#arg;
   }
 
   /**
@@ -320,7 +320,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {number} index The index of the array's first hole.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static argumentsHaveHole(index) {
+  static argsHaveHole(index) {
     return new FabrivalRuntimeError(
       `Arguments must not have holes; index ${index} is a hole.`);
   }
@@ -562,7 +562,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {number} actual How many it was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static functionArgumentCount(name, expected, actual) {
+  static functionArgCount(name, expected, actual) {
     const noun    = (expected === 1) ? 'argument' : 'arguments';
     const subject = (name === null) ? 'Function' : `Function \`${name}\``;
 
@@ -609,7 +609,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {number} actual How many it was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static functionArgumentCountAtLeast(name, least, actual) {
+  static functionArgCountAtLeast(name, least, actual) {
     const noun    = (least === 1) ? 'argument' : 'arguments';
     const subject = (name === null) ? 'Function' : `Function \`${name}\``;
 
@@ -627,7 +627,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {number} actual How many it was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static functionArgumentCountRange(name, least, most, actual) {
+  static functionArgCountRange(name, least, most, actual) {
     const range   = (most === (least + 1))
       ? `${least} or ${most}`
       : `${least} through ${most}`;
@@ -657,7 +657,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {number} actual How many it was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentCount(name, expected, actual) {
+  static methodArgCount(name, expected, actual) {
     const noun = (expected === 1) ? 'argument' : 'arguments';
 
     return new FabrivalRuntimeError(
@@ -701,7 +701,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {number} actual How many it was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentCountRange(name, least, most, actual) {
+  static methodArgCountRange(name, least, most, actual) {
     const range = (most === (least + 1))
       ? `${least} or ${most}`
       : `${least} through ${most}`;
@@ -995,7 +995,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    *   object, else `null`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentClass(
+  static methodArgClass(
       name, index, className, actualTypeName, actualClassName) {
     const got = (actualClassName === null)
       ? `a value of type \`${actualTypeName}\``
@@ -1004,7 +1004,7 @@ export class FabrivalRuntimeError extends FabrivalError {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must be an object of class`
       + ` \`${className}\`; got ${got}.`,
-      { argument: { method: name, index } });
+      { arg: { method: name, index } });
   }
 
   /**
@@ -1033,11 +1033,11 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {bigint} value The argument's value.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentNegative(name, index, value) {
+  static methodArgNegative(name, index, value) {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must not be negative; got`
       + ` \`${value}\`.`,
-      { argument: { method: name, index } });
+      { arg: { method: name, index } });
   }
 
   /**
@@ -1051,11 +1051,11 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {bigint} value The argument's value.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentRange(name, index, least, most, value) {
+  static methodArgRange(name, index, least, most, value) {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must be from ${least} to ${most};`
       + ` got \`${value}\`.`,
-      { argument: { method: name, index } });
+      { arg: { method: name, index } });
   }
 
   /**
@@ -1068,7 +1068,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @param {string} actualTypeName The type it has.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentType(name, index, expectedTypeNames, actualTypeName) {
+  static methodArgType(name, index, expectedTypeNames, actualTypeName) {
     const expected = (typeof expectedTypeNames === 'string')
       ? [expectedTypeNames]
       : expectedTypeNames;
@@ -1077,7 +1077,7 @@ export class FabrivalRuntimeError extends FabrivalError {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must be a value of type ${types};`
       + ` got \`${actualTypeName}\`.`,
-      { argument: { method: name, index } });
+      { arg: { method: name, index } });
   }
 
   /**
@@ -1090,7 +1090,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    *   alone. Default `false`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentsUnpaired(name, actual, single = false) {
+  static methodArgsUnpaired(name, actual, single = false) {
     const takes = single
       ? 'one argument or an even number of them'
       : 'an even number of arguments';

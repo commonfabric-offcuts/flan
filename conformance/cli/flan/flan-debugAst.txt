@@ -685,7 +685,7 @@ $ flan --debug-ast --eval 'c ? a : b'
 
 #
 # A function: a `Function` with its name, its parameters (each a record of
-# `name` and `kind`, `@required`, `@optional`, or `@rest`), and its
+# `name` and `kind`, `@required`, `@opt`, or `@rest`), and its
 # expression. In parentheses, since a named `fn` alone would be a function
 # statement.
 #
@@ -706,7 +706,7 @@ $ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
       name: @a
     },
     {
-      kind: @optional,
+      kind: @opt,
       name: @b
     },
     {
@@ -1001,7 +1001,7 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
       },
       mutable: true,
       name: @x,
-      optional: true,
+      opt: true,
       span: {
         length: 6,
         start: 0
@@ -1016,7 +1016,7 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
         value: 1
       },
       name: @x,
-      optional: true,
+      opt: true,
       span: {
         length: 6,
         start: 8
@@ -1071,7 +1071,7 @@ $ flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]'
           else: #core.flan.ast.Call@1 {
             args: [
               #core.flan.ast.VarRef@1 {
-                name: @"optional value",
+                name: @"opt value",
                 span: {
                   length: 2,
                   start: 21
@@ -1091,7 +1091,7 @@ $ flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]'
           },
           test: #core.flan.ast.IsVoid@1 {
             expr: #core.flan.ast.VarRef@1 {
-              name: @"optional value",
+              name: @"opt value",
               span: {
                 length: 2,
                 start: 21
@@ -1123,8 +1123,8 @@ $ flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]'
                 start: 22
               }
             },
-            name: @"optional value",
-            optional: true,
+            name: @"opt value",
+            opt: true,
             span: {
               length: 2,
               start: 21
@@ -1221,7 +1221,7 @@ $ flan --debug-ast --eval '{ ...r, k: ?v }'
           else: #core.flan.ast.Call@1 {
             args: [
               #core.flan.ast.VarRef@1 {
-                name: @"optional value",
+                name: @"opt value",
                 span: {
                   length: 2,
                   start: 11
@@ -1241,7 +1241,7 @@ $ flan --debug-ast --eval '{ ...r, k: ?v }'
           },
           test: #core.flan.ast.IsVoid@1 {
             expr: #core.flan.ast.VarRef@1 {
-              name: @"optional value",
+              name: @"opt value",
               span: {
                 length: 2,
                 start: 11
@@ -1273,8 +1273,8 @@ $ flan --debug-ast --eval '{ ...r, k: ?v }'
                 start: 12
               }
             },
-            name: @"optional value",
-            optional: true,
+            name: @"opt value",
+            opt: true,
             span: {
               length: 2,
               start: 11

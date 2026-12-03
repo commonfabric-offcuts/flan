@@ -1,5 +1,5 @@
 import { FabricArray, FabricInt } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -97,10 +97,10 @@ describe('Call', () => {
 
     // @ts-expect-error: a `VarDef` for an argument, on purpose
     expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [int(1n), def]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a `VarDef` for the only argument, on purpose
     expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [def]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(FlanParser.parseExpression('f(1, ...a)').kind).toBe('apply');
   });
 
@@ -115,20 +115,20 @@ describe('Call', () => {
   test('throws an argument error for a target which is not an expression', () => {
     // @ts-expect-error: a `VarDef` for a target, on purpose
     expect(() => Call.of(VarDef.of('v', VarRef.of('a')), 'f', []))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a value, not a `Literal`, for a target, on purpose
     expect(() => Call.of(new FabricInt(1n), 'f', []))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a `StatementSequence` for a target, on purpose
     expect(() => Call.of(FlanParser.parseStatementSequence('a'), 'f', []))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for a name which is not a string', () => {
     // @ts-expect-error: a number for a name, on purpose
-    expect(() => Call.of(int(1n), 5, [])).toThrow(FabrivalArgumentError);
+    expect(() => Call.of(int(1n), 5, [])).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a name, on purpose
-    expect(() => Call.of(int(1n), null, [])).toThrow(FabrivalArgumentError);
+    expect(() => Call.of(int(1n), null, [])).toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for arguments which are not nodes', () => {
@@ -136,15 +136,15 @@ describe('Call', () => {
 
     // @ts-expect-error: bigints for arguments, on purpose
     expect(() => Call.of(int(1n), 'f', notValues))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a value, not a `Literal`, for an argument, on purpose
     expect(() => Call.of(int(1n), 'f', [new FabricInt(1n)]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for the arguments, on purpose
-    expect(() => Call.of(int(1n), 'f', null)).toThrow(FabrivalArgumentError);
+    expect(() => Call.of(int(1n), 'f', null)).toThrow(FabrivalArgError);
     // @ts-expect-error: a `VarDef` for an argument, on purpose
     expect(() => Call.of(int(1n), 'f', [VarDef.of('v', VarRef.of('a'))]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 

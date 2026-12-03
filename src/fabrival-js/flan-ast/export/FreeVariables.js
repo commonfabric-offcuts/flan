@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
+import { FabrivalArgError, FabrivalInternalError } from '@this/error';
 
 import { VarRef } from '#x/VarRef';
 
@@ -286,7 +286,7 @@ export class FreeVariables {
    */
   static #gather(node) {
     if (typeof node?.kind !== 'string') {
-      throw FabrivalArgumentError.mustBe('node', 'a node of a parsed program');
+      throw FabrivalArgError.mustBe('node', 'a node of a parsed program');
     }
 
     const result = new FreeVariables();

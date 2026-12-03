@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 
 import { CharStream } from '#x/CharStream';
 import { PunctuationSet } from '#x/PunctuationSet';
@@ -35,9 +35,9 @@ export class BaseTokenizer {
    */
   constructor(stream, fallback = null) {
     if (!(stream instanceof CharStream)) {
-      throw FabrivalArgumentError.mustBe('stream', 'CharStream');
+      throw FabrivalArgError.mustBe('stream', 'CharStream');
     } else if ((fallback !== null) && !(fallback instanceof BaseTokenizer)) {
-      throw FabrivalArgumentError.mustBeOneOf('fallback', ['BaseTokenizer', 'null']);
+      throw FabrivalArgError.mustBeOneOf('fallback', ['BaseTokenizer', 'null']);
     }
 
     this.#stream   = stream;

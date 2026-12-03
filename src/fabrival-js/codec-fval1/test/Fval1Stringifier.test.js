@@ -4,7 +4,7 @@ import {
   FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInstance, FabricInt,
   FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
@@ -450,14 +450,14 @@ describe('stringify()', () => {
   });
 
   test('throws an argument error for an unknown format', () => {
-    expect(() => Fval1Stringifier.stringify(new FabricInt(1n), 'pretty')).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify(new FabricInt(1n), 'pretty')).toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for a non-value', () => {
     // @ts-expect-error: a bigint for a value, on purpose
-    expect(() => Fval1Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify(1n)).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a value, on purpose
-    expect(() => Fval1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify('x')).toThrow(FabrivalArgError);
   });
 
   test.each`
@@ -730,7 +730,7 @@ describe('spans()', () => {
 
   test('throws an argument error for an unknown format', () => {
     expect(() => Fval1Stringifier.spans(Fval1Parser.parseOne('1'), 'florp'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -912,7 +912,7 @@ describe('write()', () => {
 
   test('checks its format', () => {
     expect(() => Fval1Stringifier.write(new FabricInt(1n), 'florp', new TextSink()))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('has written the text before the point of failure, through a sink that passes it on', () => {

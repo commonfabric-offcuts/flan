@@ -1,5 +1,5 @@
 import { FabricBoolean, FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -35,7 +35,7 @@ export class VarSet extends FabricInstance {
   #expr;
 
   /** @type {boolean} Whether the assignment may give the variable `void`. */
-  #optional;
+  #opt;
 
   /**
    * Constructs an instance. Use {@link VarSet.of} rather than calling
@@ -44,32 +44,32 @@ export class VarSet extends FabricInstance {
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {boolean} [optional] Whether the assignment may give the variable
+   * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
    */
-  constructor(name, expr, span = null, optional = false) {
+  constructor(name, expr, span = null, opt = false) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expr)) {
-      throw FabrivalArgumentError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
-    } else if (typeof optional !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('optional', 'boolean');
+      throw FabrivalArgError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
+    } else if (typeof opt !== 'boolean') {
+      throw FabrivalArgError.mustBe('opt', 'boolean');
     }
 
     const theSpan = AstPayload.spanOf(span);
     /** @type {Array<[string, *]>} */
     const fields  = [['expr', expr], ['name', AstPayload.symbol(name)]];
 
-    if (optional) {
-      fields.push(['optional', FabricBoolean.TRUE]);
+    if (opt) {
+      fields.push(['opt', FabricBoolean.TRUE]);
     }
 
     super(VarSet.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name     = name;
-    this.#expr     = expr;
-    this.#optional = optional;
-    this.#span     = theSpan;
+    this.#name = name;
+    this.#expr = expr;
+    this.#opt  = opt;
+    this.#span = theSpan;
   }
 
   //
@@ -95,8 +95,8 @@ export class VarSet extends FabricInstance {
    * @returns {boolean} Whether the assignment may give the variable `void`,
    * where the expression produces `void`.
    */
-  get optional() {
-    return this.#optional;
+  get opt() {
+    return this.#opt;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -117,12 +117,12 @@ export class VarSet extends FabricInstance {
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {boolean} [optional] Whether the assignment may give the variable
+   * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
    * @returns {VarSet} The instance.
    */
-  static of(name, expr, span = null, optional = false) {
-    return new VarSet(name, expr, span, optional);
+  static of(name, expr, span = null, opt = false) {
+    return new VarSet(name, expr, span, opt);
   }
 
   static {

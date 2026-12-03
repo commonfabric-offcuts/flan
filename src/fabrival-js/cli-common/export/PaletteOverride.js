@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabrivalArgumentError, Palette
+  BaseFabricValue, FabrivalArgError, Palette
 } from '@this/fabrival';
 
 import { DepthColor } from '#x/DepthColor';
@@ -35,7 +35,7 @@ export class PaletteOverride {
    * @param {?BaseFabricValue} light The override for `light`, a palette
    *   record, or `null` for none.
    * @param {?BaseFabricValue} dark The override for `dark`, likewise.
-   * @throws {FabrivalArgumentError} Thrown if either is not a well-formed
+   * @throws {FabrivalArgError} Thrown if either is not a well-formed
    *   palette record.
    */
   constructor(light, dark) {
@@ -102,7 +102,7 @@ export class PaletteOverride {
       }
 
       default: {
-        throw FabrivalArgumentError.mustBeOneOf(
+        throw FabrivalArgError.mustBeOneOf(
           'mode', [...PaletteOverride.MODE_KEYS]);
       }
     }
@@ -121,14 +121,14 @@ export class PaletteOverride {
    *
    * @param {BaseFabricValue} value The record.
    * @returns {PaletteOverride} The override.
-   * @throws {FabrivalArgumentError} Thrown if the value is not a well-formed
+   * @throws {FabrivalArgError} Thrown if the value is not a well-formed
    *   palette record or per-mode record.
    */
   static fromValue(value) {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBe('palette', 'record');
+      throw FabrivalArgError.mustBe('palette', 'record');
     }
 
     const keys    = [...value.entries()].map(([key]) => key);
@@ -142,7 +142,7 @@ export class PaletteOverride {
     const stray = keys.find((key) => !PaletteOverride.MODE_KEYS.includes(key));
 
     if (stray !== undefined) {
-      throw FabrivalArgumentError.mixedPaletteRecord(stray);
+      throw FabrivalArgError.mixedPaletteRecord(stray);
     }
 
     const palettes = { light: null, dark: null };
@@ -152,8 +152,8 @@ export class PaletteOverride {
         PaletteOverride.#paletteOf(member, DepthColor.DEPTH_RGB);
         palettes[key] = member;
       } catch (e) {
-        if (e instanceof FabrivalArgumentError) {
-          throw FabrivalArgumentError.inPaletteMode(key, e);
+        if (e instanceof FabrivalArgError) {
+          throw FabrivalArgError.inPaletteMode(key, e);
         }
         throw e;
       }
@@ -168,7 +168,7 @@ export class PaletteOverride {
    * @param {BaseFabricValue} record The palette record.
    * @param {string} depth The depth, one of `DepthColor.DEPTHS`.
    * @returns {Palette} The palette.
-   * @throws {FabrivalArgumentError} Thrown if the record is not a
+   * @throws {FabrivalArgError} Thrown if the record is not a
    *   well-formed palette record.
    */
   static #paletteOf(record, depth) {

@@ -63,7 +63,7 @@ export class StandardInstanceTag {
     this.#fields       = Object.freeze([...fields]);
     this.#fieldsByKey  = new Map(fields.map((f) => [f.key, f]));
     this.#requiredKeys = Object.freeze(fields
-      .filter((f) => !f.optional).map((f) => f.key).sort());
+      .filter((f) => !f.opt).map((f) => f.key).sort());
 
     Object.freeze(this);
   }
@@ -121,7 +121,7 @@ export class StandardInstanceTag {
           tag, key, field.typeName, value.typeName);
       }
 
-      if (!field.optional) {
+      if (!field.opt) {
         required++;
       }
 
@@ -195,8 +195,8 @@ export class StandardInstanceTag {
     ]),
     new StandardInstanceTag('Unavailable@1', [
       new StandardInstanceField('reason', 'string'),
-      new StandardInstanceField('errorKind', 'string', { optional: true }),
-      new StandardInstanceField('message', 'string', { optional: true })
+      new StandardInstanceField('errorKind', 'string', { opt: true }),
+      new StandardInstanceField('message', 'string', { opt: true })
     ], (tag, values) => StandardInstanceTag.#unavailableProblemOf(tag, values))
   ].map((d) => [d.tag, d]));
 

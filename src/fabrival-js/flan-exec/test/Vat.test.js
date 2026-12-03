@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
@@ -68,11 +68,11 @@ describe('Vat', () => {
   });
 
   test('checks its options', () => {
-    expect(() => new Vat({ exit: 1 })).toThrow(FabrivalArgumentError);
-    expect(() => new Vat(null)).toThrow(FabrivalArgumentError);
-    expect(() => new Vat({ stdio: null })).toThrow(FabrivalArgumentError);
-    expect(() => new Vat({ stdout: {} })).toThrow(FabrivalArgumentError);
-    expect(() => new Vat({ stdin: {} })).toThrow(FabrivalArgumentError);
+    expect(() => new Vat({ exit: 1 })).toThrow(FabrivalArgError);
+    expect(() => new Vat(null)).toThrow(FabrivalArgError);
+    expect(() => new Vat({ stdio: null })).toThrow(FabrivalArgError);
+    expect(() => new Vat({ stdout: {} })).toThrow(FabrivalArgError);
+    expect(() => new Vat({ stdin: {} })).toThrow(FabrivalArgError);
   });
 
   test('`makeIota()` counts up from 0', () => {

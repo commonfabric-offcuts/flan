@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
 
 import { Fvj1Writer } from '#p/Fvj1Writer';
@@ -70,7 +70,7 @@ export class Fvj1Stringifier {
    */
   static write(value, out) {
     if (typeof out?.emit !== 'function') {
-      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+      throw FabrivalArgError.mustBe('out', 'IntfOutputSink');
     }
 
     new Fvj1Writer(out).write(value);

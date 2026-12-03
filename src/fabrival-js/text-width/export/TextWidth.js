@@ -1,6 +1,6 @@
 import stringWidth from 'string-width';
 
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { TextCell } from '#x/TextCell';
 
@@ -41,7 +41,7 @@ export class TextWidth {
    */
   static cells(text) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     }
 
     const result   = [];
@@ -76,7 +76,7 @@ export class TextWidth {
    */
   static of(text) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     }
 
     // We sum the cells as `cells()` finds them rather than keeping them, so

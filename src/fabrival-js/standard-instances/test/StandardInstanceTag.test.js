@@ -32,7 +32,7 @@ describe('StandardInstanceTag', () => {
   test('describes each tag by the fields of its record payload', () => {
     const keyPair = described('KeyPair@1');
     const unavail = described('Unavailable@1');
-    const shapeOf = (f) => [f.key, f.typeName, f.optional, f.nonEmpty];
+    const shapeOf = (f) => [f.key, f.typeName, f.opt, f.nonEmpty];
 
     expect(keyPair.fields.map(shapeOf))
       .toStrictEqual([

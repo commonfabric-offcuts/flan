@@ -1,7 +1,7 @@
 import {
   FabricInt, FabricIota, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 describe('FabricIota', () => {
   test('holds its sequence number', () => {
@@ -42,7 +42,7 @@ describe('FabricIota', () => {
         expect(new FabricIota(0n, name).name).toBeNull();
       } else {
         expect(() => new FabricIota(0n, /** @type {*} */ (name)))
-          .toThrow(FabrivalArgumentError);
+          .toThrow(FabrivalArgError);
       }
     });
 
@@ -63,6 +63,6 @@ describe('FabricIota', () => {
   test.each([[0], ['0'], [null], [undefined]])(
     'throws an argument error for the sequence number %p', (sequence) => {
       expect(() => new FabricIota(/** @type {*} */ (sequence)))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
 });

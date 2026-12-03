@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 /**
  * The color mode, `light` or `dark`: which of the two default palettes `fvi`
@@ -76,7 +76,7 @@ export class ColorMode {
    */
   static parseOscReply(text) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     }
 
     const match = ColorMode.REPLY_REGEX.exec(text);
@@ -124,7 +124,7 @@ export class ColorMode {
    */
   static #checkComponent(name, value) {
     if (!Number.isInteger(value) || (value < 0) || (value > 255)) {
-      throw FabrivalArgumentError.mustBe(`color.${name}`, 'integer 0..255');
+      throw FabrivalArgError.mustBe(`color.${name}`, 'integer 0..255');
     }
 
     return value;

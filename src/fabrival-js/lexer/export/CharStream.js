@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { IntfLocator } from '#p/IntfLocator';
@@ -141,11 +141,11 @@ export class CharStream {
     } else if ((typeof source?.next) === 'function') {
       this.#source = source;
     } else {
-      throw FabrivalArgumentError.mustBeOneOf('source', ['string', 'Iterator<string>']);
+      throw FabrivalArgError.mustBeOneOf('source', ['string', 'Iterator<string>']);
     }
 
     if ((path !== null) && (typeof path !== 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('path', ['string', 'null']);
+      throw FabrivalArgError.mustBeOneOf('path', ['string', 'null']);
     }
 
     const { errors, origin } = CharStream.optionsFrom(options);
@@ -578,7 +578,7 @@ export class CharStream {
       this.#exhausted = true;
       return false;
     } else if ((typeof chunk !== 'string') || (chunk === '')) {
-      throw FabrivalArgumentError.mustBe('chunk', 'non-empty string');
+      throw FabrivalArgError.mustBe('chunk', 'non-empty string');
     }
 
     this.#buffer += chunk;
@@ -595,7 +595,7 @@ export class CharStream {
    */
   #retire(depth) {
     if (depth !== this.#markDepth) {
-      throw FabrivalArgumentError.markOutOfOrder();
+      throw FabrivalArgError.markOutOfOrder();
     }
 
     this.#markDepth--;
@@ -799,24 +799,24 @@ export class CharStream {
    * @param {{ errors?: string, origin?: ?object }} options The options.
    * @returns {{ errors: string, origin: ?{ line: number, column: number,
    *   afterCR: boolean } }} The options, defaults filled in, frozen.
-   * @throws {FabrivalArgumentError} Thrown if an option is unknown or has a
+   * @throws {FabrivalArgError} Thrown if an option is unknown or has a
    *   bad value.
    */
   static optionsFrom(options) {
     if ((typeof options !== 'object') || (options === null)) {
-      throw FabrivalArgumentError.mustBe('options', 'object');
+      throw FabrivalArgError.mustBe('options', 'object');
     }
 
     for (const key of Object.keys(options)) {
       if ((key !== 'errors') && (key !== 'origin')) {
-        throw FabrivalArgumentError.unknownOption('options', key);
+        throw FabrivalArgError.unknownOption('options', key);
       }
     }
 
     const { errors = 'located', origin = null } = options;
 
     if (!CharStream.ERRORS_VALUES.includes(errors)) {
-      throw FabrivalArgumentError.mustBeOptionValue(
+      throw FabrivalArgError.mustBeOptionValue(
         'errors', CharStream.ERRORS_VALUES, errors);
     }
 
@@ -829,7 +829,7 @@ export class CharStream {
    * @param {*} origin The option's value.
    * @returns {?{ line: number, column: number, afterCR: boolean }} The
    *   origin, frozen, or `null` for none.
-   * @throws {FabrivalArgumentError} Thrown if it is neither `null` nor an
+   * @throws {FabrivalArgError} Thrown if it is neither `null` nor an
    *   origin.
    */
   static #originFrom(origin) {
@@ -841,7 +841,7 @@ export class CharStream {
     const isCount = (n) => Number.isSafeInteger(n) && (n >= 1);
 
     if (!(isCount(line) && isCount(column) && (typeof afterCR === 'boolean'))) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'origin', '{ line: number, column: number, afterCR?: boolean }');
     }
 
@@ -856,9 +856,9 @@ export class CharStream {
    */
   static #checkLookahead(count) {
     if (!Number.isInteger(count) || (count < 1)) {
-      throw FabrivalArgumentError.mustBeNonNegativeInteger('offset', count - 1);
+      throw FabrivalArgError.mustBeNonNegativeInteger('offset', count - 1);
     } else if (count > CharStream.MAX_LOOKAHEAD) {
-      throw FabrivalArgumentError.mustBeAtMost('offset', CharStream.MAX_LOOKAHEAD - 1, count - 1);
+      throw FabrivalArgError.mustBeAtMost('offset', CharStream.MAX_LOOKAHEAD - 1, count - 1);
     }
   }
 
@@ -941,7 +941,7 @@ export class CharStream {
      */
     #use() {
       if (this.#depth === 0) {
-        throw FabrivalArgumentError.markNotLive();
+        throw FabrivalArgError.markNotLive();
       }
 
       this.#stream.#retire(this.#depth);

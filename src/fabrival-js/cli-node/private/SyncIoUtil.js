@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 /**
  * Synchronous reading and writing through a descriptor that may be
@@ -86,7 +86,7 @@ export class SyncIoUtil {
    */
   static writeAll(bytes, writeOnce, pause) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     }
 
     SyncIoUtil.#checkFunctions(writeOnce, 'writeOnce', pause);
@@ -128,9 +128,9 @@ export class SyncIoUtil {
    */
   static #checkFunctions(operation, operationName, pause) {
     if (typeof operation !== 'function') {
-      throw FabrivalArgumentError.mustBe(operationName, 'function');
+      throw FabrivalArgError.mustBe(operationName, 'function');
     } else if (typeof pause !== 'function') {
-      throw FabrivalArgumentError.mustBe('pause', 'function');
+      throw FabrivalArgError.mustBe('pause', 'function');
     }
   }
 

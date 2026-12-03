@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { WriteFormat } from '#x/WriteFormat';
 
@@ -14,21 +14,21 @@ describe('WriteFormat', () => {
     expect(Object.isFrozen(wf)).toBe(true);
 
     expect(() => new WriteFormat('fval', true, false))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new WriteFormat('fval1', 'yes', false))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a boolean, on purpose
     expect(() => new WriteFormat('fval1', true, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new WriteFormat('fvj1', true, false))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new WriteFormat('fvj1', false, true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new WriteFormat('json', true, true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new WriteFormat('debug', false, true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('has the default `fval1:simple-indented`', () => {
@@ -91,19 +91,19 @@ describe('WriteFormat', () => {
     ${'debug:prefixed'}               | ${'`debug` does not take the `prefixed` variant.'}
     ${'debug:compact,prefixed'}       | ${'`debug` does not take the `prefixed` variant.'}
   `('throws an argument error for `$text`', ({ text, message }) => {
-    expect(() => WriteFormat.parse(text)).toThrow(FabrivalArgumentError);
+    expect(() => WriteFormat.parse(text)).toThrow(FabrivalArgError);
     expect(() => WriteFormat.parse(text)).toThrow(message);
   });
 
   test('takes a variant\'s name before a colon as an unknown format', () => {
     expect(() => WriteFormat.parse('compact:prefixed'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => WriteFormat.parse('compact:prefixed'))
       .toThrow('Unknown write format: `compact`.');
   });
 
   test('requires a string', () => {
     // @ts-expect-error: `null` for a string, on purpose
-    expect(() => WriteFormat.parse(null)).toThrow(FabrivalArgumentError);
+    expect(() => WriteFormat.parse(null)).toThrow(FabrivalArgError);
   });
 });

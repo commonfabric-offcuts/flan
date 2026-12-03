@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 /**
@@ -38,18 +38,18 @@ export class TextBatcher {
    */
   constructor(write, options) {
     if (typeof write !== 'function') {
-      throw FabrivalArgumentError.mustBe('write', 'function');
+      throw FabrivalArgError.mustBe('write', 'function');
     } else if ((options === null) || (typeof options !== 'object')) {
-      throw FabrivalArgumentError.mustBe('options', 'object');
+      throw FabrivalArgError.mustBe('options', 'object');
     }
 
     const { batchLength = TextBatcher.DEFAULT_LENGTH, ...rest } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FabrivalArgumentError.unknownOption('options', unknown[0]);
+      throw FabrivalArgError.unknownOption('options', unknown[0]);
     } else if (!Number.isSafeInteger(batchLength) || (batchLength < 1)) {
-      throw FabrivalArgumentError.mustBe('options.batchLength',
+      throw FabrivalArgError.mustBe('options.batchLength',
         'positive integer');
     }
 

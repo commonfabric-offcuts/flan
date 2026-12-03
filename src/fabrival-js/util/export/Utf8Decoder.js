@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 
 import { Utf8Problem } from '#x/Utf8Problem';
 
@@ -65,7 +65,7 @@ export class Utf8Decoder {
    */
   constructor(path = null) {
     if ((path !== null) && (typeof path !== 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('path', ['string', 'null']);
+      throw FabrivalArgError.mustBeOneOf('path', ['string', 'null']);
     }
 
     this.#path = path;
@@ -101,14 +101,14 @@ export class Utf8Decoder {
    *   possibly empty.
    * @throws {FabrivalSyntaxError} Thrown if the bytes so far hold a
    *   sequence that is not well-formed UTF-8.
-   * @throws {FabrivalArgumentError} Thrown if `chunk` is not a `Uint8Array`,
+   * @throws {FabrivalArgError} Thrown if `chunk` is not a `Uint8Array`,
    *   or the decoder is finished.
    */
   decode(chunk) {
     if (!(chunk instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('chunk', 'Uint8Array');
+      throw FabrivalArgError.mustBe('chunk', 'Uint8Array');
     } else if (this.#finished) {
-      throw FabrivalArgumentError.decoderFinished();
+      throw FabrivalArgError.decoderFinished();
     }
 
     return this.#decodeElseThrow(chunk, false);
@@ -122,12 +122,12 @@ export class Utf8Decoder {
    *   the results of every call.
    * @throws {FabrivalSyntaxError} Thrown if the input ended in the middle of
    *   a sequence.
-   * @throws {FabrivalArgumentError} Thrown if the decoder is already
+   * @throws {FabrivalArgError} Thrown if the decoder is already
    *   finished.
    */
   finish() {
     if (this.#finished) {
-      throw FabrivalArgumentError.decoderFinished();
+      throw FabrivalArgError.decoderFinished();
     }
 
     this.#finished = true;
@@ -358,7 +358,7 @@ export class Utf8Decoder {
    */
   static problemOf(bytes) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     }
 
     const result = new Utf8Decoder().#scan(bytes, true, false);

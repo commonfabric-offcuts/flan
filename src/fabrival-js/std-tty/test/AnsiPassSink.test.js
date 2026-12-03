@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { SpanKind, SpanSink } from '@this/output';
 import {
   AnsiPassSink, AnsiRenderer, Color, Palette, Style
@@ -87,7 +87,7 @@ describe('AnsiPassSink', () => {
     const renderer = new AnsiRenderer(PLAIN);
 
     expect(() => new AnsiPassSink(renderer, () => null, { batchLength: -1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test.each`

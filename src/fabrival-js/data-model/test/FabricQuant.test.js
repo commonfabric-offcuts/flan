@@ -3,7 +3,7 @@ import {
   FabricFloat, FabricInstance, FabricInt, FabricQuant, FabricString,
   FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 const sym   = (s) => new FabricSymbol(s);
 const int   = (n) => new FabricInt(BigInt(n));
@@ -48,7 +48,7 @@ describe('FabricQuant', () => {
     ${parse('#quant[y: 1]')}
   `('throws an argument error for a value that is not an `int` or a `float`: $value', ({ value }) => {
     expect(() => new FabricQuant(sym('x'), value))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new FabricQuant(sym('x'), value))
       .toThrow('`value` must be of type `FabricInt` or `FabricFloat`.');
   });
@@ -59,7 +59,7 @@ describe('FabricQuant', () => {
     ${null}
     ${new FabricString('x')}
   `('throws an argument error for a unit that is not a symbol: $unit', ({ unit }) => {
-    expect(() => new FabricQuant(unit, int(1))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricQuant(unit, int(1))).toThrow(FabrivalArgError);
     expect(() => new FabricQuant(unit, int(1)))
       .toThrow('`unit` must be of type `FabricSymbol`.');
   });

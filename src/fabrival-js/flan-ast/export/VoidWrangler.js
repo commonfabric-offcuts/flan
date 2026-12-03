@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -40,7 +40,7 @@ export class VoidWrangler extends FabricInstance {
   constructor(operands, span = null) {
     if (!Array.isArray(operands) || (operands.length < 2)
         || !operands.every((o) => AstPayload.isExpression(o))) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'operands',
         `Array<${AstPayload.EXPRESSION_TYPES}> of two or more`);
     }

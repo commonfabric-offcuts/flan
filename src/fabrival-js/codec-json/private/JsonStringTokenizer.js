@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, TextBuilder } from '@this/lexer';
 
 /**
@@ -26,7 +26,7 @@ export class JsonStringTokenizer extends BaseTokenizer {
    * `"`, through its closing `"`, and returns the decoded string.
    *
    * @returns {string} The string's value.
-   * @throws {FabrivalArgumentError} Thrown if the stream is not at a `"`.
+   * @throws {FabrivalArgError} Thrown if the stream is not at a `"`.
    * @throws {FabrivalSyntaxError} Thrown if the text ends before the closing
    *   `"`, an escape is invalid, or a control character is present.
    */
@@ -34,7 +34,7 @@ export class JsonStringTokenizer extends BaseTokenizer {
     const stream = this._prot_stream;
 
     if (stream.peek() !== '"') {
-      throw FabrivalArgumentError.streamNotAt('an opening `"`');
+      throw FabrivalArgError.streamNotAt('an opening `"`');
     }
 
     stream.advance();

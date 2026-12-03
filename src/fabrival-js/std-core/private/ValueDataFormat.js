@@ -48,7 +48,7 @@ export class ValueDataFormat extends FabricDataFormat {
    *   has none left (never, with `toEnd`).
    */
   _model_read(stream, keywords = null) {
-    const input = FabricDataFormat.inputStreamArgument('read', 1, stream);
+    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
     const read  = ReadOptions.fromOptions(
       FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
 

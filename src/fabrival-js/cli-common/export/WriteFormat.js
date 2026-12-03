@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { FormatSpec } from '#x/FormatSpec';
 
@@ -37,19 +37,19 @@ export class WriteFormat {
    */
   constructor(format, indented, prefixed) {
     if (!WriteFormat.FORMATS.includes(format)) {
-      throw FabrivalArgumentError.mustBeOneOf('format', WriteFormat.FORMATS);
+      throw FabrivalArgError.mustBeOneOf('format', WriteFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('indented', 'boolean');
+      throw FabrivalArgError.mustBe('indented', 'boolean');
     } else if (typeof prefixed !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('prefixed', 'boolean');
+      throw FabrivalArgError.mustBe('prefixed', 'boolean');
     } else if ((format === WriteFormat.FVJ1) && (indented || prefixed)) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'indented and prefixed', 'false, for format `fvj1`');
     } else if ((format === WriteFormat.JSON) && prefixed) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'prefixed', 'false, for format `json`');
     } else if ((format === WriteFormat.DEBUG) && prefixed) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'prefixed', 'false, for format `debug`');
     }
 
@@ -127,7 +127,7 @@ export class WriteFormat {
    *
    * @param {string} text The option value.
    * @returns {WriteFormat} The parsed format.
-   * @throws {FabrivalArgumentError} Thrown if the value is malformed, with
+   * @throws {FabrivalArgError} Thrown if the value is malformed, with
    *   the message to report.
    */
   static parse(text) {
@@ -139,7 +139,7 @@ export class WriteFormat {
       variantsAlone: true
     });
 
-    const problem = (message) => FabrivalArgumentError.badFormatOption(message);
+    const problem = (message) => FabrivalArgError.badFormatOption(message);
     const format  = spec.format;
     let   indented = (format !== WriteFormat.FVJ1);
     let   prefixed = false;

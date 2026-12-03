@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricFunction, FabricIota
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { FlanAst, FreeVariables, Literal } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -406,10 +406,10 @@ describe('literals', () => {
     expect(prepare('[1].length').evaluate(Environment.EMPTY).value).toBe(1n);
     // @ts-expect-error: `null` for an `Environment`, on purpose
     expect(() => prepare('[1]').evaluate(null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a value for an `Environment`, on purpose
     expect(() => prepare('[1]').evaluate(Fval1Parser.parseOne('1')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => prepare('value').evaluate(Environment.EMPTY))
       .toThrow(FabrivalRuntimeError);
   });
@@ -681,7 +681,7 @@ describe('evaluate()', () => {
 
   test('throws an argument error for a non-value', () => {
     // @ts-expect-error: a bigint for an `Environment`, on purpose
-    expect(() => prepare('value').evaluate(1n)).toThrow(FabrivalArgumentError);
+    expect(() => prepare('value').evaluate(1n)).toThrow(FabrivalArgError);
   });
 
   test.each([

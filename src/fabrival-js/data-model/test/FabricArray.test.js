@@ -4,7 +4,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInt,
   FabricIota, FabricString
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 
@@ -268,9 +268,9 @@ describe('getters', () => {
   test('`getElseNull()` throws an argument error for an index out of range', () => {
     const array = build(int(1), { holes: 1 });
 
-    expect(() => array.getElseNull(2)).toThrow(FabrivalArgumentError);
-    expect(() => array.getElseNull(-1)).toThrow(FabrivalArgumentError);
-    expect(() => array.getElseNull(0.5)).toThrow(FabrivalArgumentError);
+    expect(() => array.getElseNull(2)).toThrow(FabrivalArgError);
+    expect(() => array.getElseNull(-1)).toThrow(FabrivalArgError);
+    expect(() => array.getElseNull(0.5)).toThrow(FabrivalArgError);
   });
 });
 
@@ -600,24 +600,24 @@ describe('construction', () => {
     sparse.length = 10_000;
     sparse[9000]  = 1n;
 
-    expect(() => new FabricArray([int(1), 1n])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricArray([int(1), 1n])).toThrow(FabrivalArgError);
     expect(() => new FabricArray([int(1), undefined]))
-      .toThrow(FabrivalArgumentError);
-    expect(() => new FabricArray(sparse)).toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
+    expect(() => new FabricArray(sparse)).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for an array, on purpose
-    expect(() => new FabricArray('abc')).toThrow(FabrivalArgumentError);
+    expect(() => new FabricArray('abc')).toThrow(FabrivalArgError);
   });
 
   test('the builder throws an argument error for what is not an element or a count', () => {
     const builder = new FabricArray.Builder();
 
     // @ts-expect-error: a bigint for a value, on purpose
-    expect(() => builder.addElement(1n)).toThrow(FabrivalArgumentError);
-    expect(() => builder.addHoles(-1)).toThrow(FabrivalArgumentError);
-    expect(() => builder.addHoles(1.5)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addElement(1n)).toThrow(FabrivalArgError);
+    expect(() => builder.addHoles(-1)).toThrow(FabrivalArgError);
+    expect(() => builder.addHoles(1.5)).toThrow(FabrivalArgError);
     // @ts-expect-error: a bigint for a number, on purpose
-    expect(() => builder.addHoles(1n)).toThrow(FabrivalArgumentError);
-    expect(() => builder.addHoles(2 ** 53)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(1n)).toThrow(FabrivalArgError);
+    expect(() => builder.addHoles(2 ** 53)).toThrow(FabrivalArgError);
     expect(builder.length).toBe(0);
   });
 
@@ -645,10 +645,10 @@ describe('construction', () => {
     const builder = new FabricArray.Builder();
 
     // @ts-expect-error: a JS array for a `FabricArray`, on purpose
-    expect(() => builder.addArray([int(1)])).toThrow(FabrivalArgumentError);
+    expect(() => builder.addArray([int(1)])).toThrow(FabrivalArgError);
     builder.addHoles(MAX - 1);
     expect(() => builder.addArray(build(int(1), int(2))))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(builder.length).toBe(MAX - 1);
     builder.addArray(build(int(1)));
     expect(builder.length).toBe(MAX);
@@ -681,22 +681,22 @@ describe('the length bound', () => {
     builder.addHoles(MAX - 1);
     builder.addElement(int(1));
     expect(builder.length).toBe(MAX);
-    expect(() => builder.addElement(int(2))).toThrow(FabrivalArgumentError);
-    expect(() => builder.addHoles(1)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addElement(int(2))).toThrow(FabrivalArgError);
+    expect(() => builder.addHoles(1)).toThrow(FabrivalArgError);
     builder.addHoles(0);
 
     const array = builder.build();
     expect(array.length).toBe(MAX);
     expect(textOf(array.getElseNull(MAX - 1))).toBe('1');
     expect(array.getElseNull(MAX - 2)).toBeNull();
-    expect(() => array.getElseNull(MAX)).toThrow(FabrivalArgumentError);
+    expect(() => array.getElseNull(MAX)).toThrow(FabrivalArgError);
   });
 
   test('runs whose sum passes the bound are an argument error', () => {
     const builder = new FabricArray.Builder();
 
     builder.addHoles(2 ** 31);
-    expect(() => builder.addHoles(2 ** 31)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(2 ** 31)).toThrow(FabrivalArgError);
     builder.addHoles((2 ** 31) - 1);
     expect(builder.length).toBe(MAX);
   });

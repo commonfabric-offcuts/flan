@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -39,7 +39,7 @@ export class FunctionDefs extends FabricInstance {
    */
   constructor(functions, span = null) {
     if (!Array.isArray(functions) || (functions.length === 0)) {
-      throw FabrivalArgumentError.mustBe('functions', FunctionDefs.#FUNCTIONS);
+      throw FabrivalArgError.mustBe('functions', FunctionDefs.#FUNCTIONS);
     }
 
     const names = new Set();
@@ -47,7 +47,7 @@ export class FunctionDefs extends FabricInstance {
     for (const f of functions) {
       if ((f?.kind !== 'function') || (f.name === null)
           || names.has(f.name)) {
-        throw FabrivalArgumentError.mustBe(
+        throw FabrivalArgError.mustBe(
           'functions', FunctionDefs.#FUNCTIONS);
       }
 

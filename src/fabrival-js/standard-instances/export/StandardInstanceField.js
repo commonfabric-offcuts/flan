@@ -11,7 +11,7 @@ export class StandardInstanceField {
   #typeName;
 
   /** @type {boolean} Whether the property may be absent. */
-  #optional;
+  #opt;
 
   /** @type {boolean} Whether a `string` value must be non-empty. */
   #nonEmpty;
@@ -21,14 +21,14 @@ export class StandardInstanceField {
    *
    * @param {string} key The key.
    * @param {string} typeName The type of the value: `string` or `blob`.
-   * @param {{ optional?: boolean, nonEmpty?: boolean }} [options] Whether the
+   * @param {{ opt?: boolean, nonEmpty?: boolean }} [options] Whether the
    *   property may be absent, and whether a `string` value must be non-empty;
    *   neither, by default.
    */
-  constructor(key, typeName, { optional = false, nonEmpty = false } = {}) {
+  constructor(key, typeName, { opt = false, nonEmpty = false } = {}) {
     this.#key      = key;
     this.#typeName = typeName;
-    this.#optional = optional;
+    this.#opt      = opt;
     this.#nonEmpty = nonEmpty;
     Object.freeze(this);
   }
@@ -44,8 +44,8 @@ export class StandardInstanceField {
   }
 
   /** @returns {boolean} Whether the property may be absent. */
-  get optional() {
-    return this.#optional;
+  get opt() {
+    return this.#opt;
   }
 
   /** @returns {string} The type of the value: `string` or `blob`. */

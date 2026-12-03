@@ -1,5 +1,5 @@
 import { BaseFabricValue, FabricInt } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Call, FlanAst, FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -67,19 +67,19 @@ describe('VoidWrangler', () => {
     const bad = (/** @type {*} */ thing) => thing;
 
     expect(() => new VoidWrangler([one]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new VoidWrangler([one, bad(new FabricInt(2n))]))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new VoidWrangler(bad('12')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new VoidWrangler([one, two], bad('p:0')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() =>
       new VoidWrangler([one, two], bad({ path: 'p', start: -1, length: 0 })))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() =>
       new VoidWrangler([one, two], bad({ path: 1, start: 0, length: 0 })))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
 
     const wrangler = new VoidWrangler([one, two]);
 

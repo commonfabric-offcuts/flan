@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -14,7 +14,7 @@ export class FabricNull extends BaseFabricValue {
     super();
 
     if (FabricNull.INSTANCE !== undefined) {
-      throw FabrivalArgumentError.limitedInstances('FabricNull', 'FabricNull.INSTANCE', 1);
+      throw FabrivalArgError.limitedInstances('FabricNull', 'FabricNull.INSTANCE', 1);
     }
   }
 

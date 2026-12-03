@@ -1,5 +1,5 @@
 import {
-  Color, Fabrival, FabrivalArgumentError, FabrivalRuntimeError, Fval1Parser,
+  Color, Fabrival, FabrivalArgError, FabrivalRuntimeError, Fval1Parser,
   Fval1Stringifier, Palette, PrintFormat
 } from '@this/fabrival';
 
@@ -68,18 +68,18 @@ describe('TtyOptions', () => {
   });
 
   test('checks constructor arguments', () => {
-    expect(() => new TtyOptions({ color: 'on' })).toThrow(FabrivalArgumentError);
+    expect(() => new TtyOptions({ color: 'on' })).toThrow(FabrivalArgError);
     expect(() => new TtyOptions({ color: 'off' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new TtyOptions({ colorMode: 'dim' }))
-      .toThrow(FabrivalArgumentError);
-    expect(() => new TtyOptions({ width: 49 })).toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
+    expect(() => new TtyOptions({ width: 49 })).toThrow(FabrivalArgError);
     expect(() => new TtyOptions({ width: 80.5 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new TtyOptions({ paletteOverrides: {} }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new TtyOptions({ notTerminal: 1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(new TtyOptions({ width: 50 }).width).toBe(50);
     expect(new TtyOptions({ width: Infinity }).width).toBe(Infinity);
   });
@@ -340,7 +340,7 @@ describe('TtyOptions', () => {
     test('checks its argument', () => {
       // @ts-expect-error: a string for a `WriteFormat`, on purpose
       expect(() => new TtyOptions().printOptions('fval1', facts(false)))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
   });
 

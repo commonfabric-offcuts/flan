@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 /**
  * One input for `fvi` to process: either text given on the command line, or
@@ -28,11 +28,11 @@ export class Source {
    */
   constructor(name, text, path, oneValue) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     } else if ((typeof text === 'string') === (typeof path === 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('text or path', ['string']);
+      throw FabrivalArgError.mustBeOneOf('text or path', ['string']);
     } else if (typeof oneValue !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('oneValue', 'boolean');
+      throw FabrivalArgError.mustBe('oneValue', 'boolean');
     }
 
     this.#name     = name;
@@ -63,11 +63,11 @@ export class Source {
 
   /**
    * @returns {string} The path to read, for a file or stdin source.
-   * @throws {FabrivalArgumentError} Thrown if the text was given directly.
+   * @throws {FabrivalArgError} Thrown if the text was given directly.
    */
   get path() {
     if (this.#path === null) {
-      throw FabrivalArgumentError.mustBe('source', 'file source');
+      throw FabrivalArgError.mustBe('source', 'file source');
     }
 
     return this.#path;
@@ -75,11 +75,11 @@ export class Source {
 
   /**
    * @returns {string} The text, for a command-line source.
-   * @throws {FabrivalArgumentError} Thrown if the source is a file.
+   * @throws {FabrivalArgError} Thrown if the source is a file.
    */
   get text() {
     if (this.#text === null) {
-      throw FabrivalArgumentError.mustBe('source', 'command-line source');
+      throw FabrivalArgError.mustBe('source', 'command-line source');
     }
 
     return this.#text;

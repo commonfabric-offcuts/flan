@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInt } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -20,7 +20,7 @@ describe('Environment', () => {
     expect(Environment.EMPTY.names).toStrictEqual([]);
     expect(Environment.EMPTY.has('value')).toBe(false);
     expect(() => Environment.EMPTY.lookup('value'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => Environment.EMPTY.lookup('value'))
       .toThrow('No binding for the name `value`.');
     expect(Environment.EMPTY.lookupElseNull('value')).toBeNull();
@@ -47,10 +47,10 @@ describe('Environment', () => {
 
     // @ts-expect-error: a number for a name, on purpose
     expect(() => Environment.fromBindings(badName))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a value, on purpose
     expect(() => Environment.fromBindings(badValue))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('`with()` makes a new environment and leaves the old one alone', () => {
@@ -78,7 +78,7 @@ describe('Environment', () => {
     expect(env.names).toStrictEqual(['a', 'b']);
     expect(env.has('b')).toBe(true);
     expect(env.lookupElseNull('b')).toBeNull();
-    expect(() => env.lookup('b')).toThrow(FabrivalArgumentError);
+    expect(() => env.lookup('b')).toThrow(FabrivalArgError);
     expect(env.lookup('a')).toBe(one);
     expect(Object.isFrozen(env)).toBe(true);
   });
@@ -96,7 +96,7 @@ describe('Environment', () => {
   test('`withVoid()` checks its name', () => {
     // @ts-expect-error: a number for a name, on purpose
     expect(() => Environment.EMPTY.withVoid(1))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('a reference to a name bound to `void` produces `void`', () => {
@@ -188,21 +188,21 @@ describe('Environment', () => {
     for (const name of [7, null]) {
       // @ts-expect-error: a number for a name, on purpose
       expect(() => Environment.EMPTY.with(name, new FabricInt(1n)))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       // @ts-expect-error: a number for a name, on purpose
-      expect(() => Environment.EMPTY.has(name)).toThrow(FabrivalArgumentError);
+      expect(() => Environment.EMPTY.has(name)).toThrow(FabrivalArgError);
       // @ts-expect-error: a number for a name, on purpose
       expect(() => Environment.EMPTY.lookup(name))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     }
     for (const name of /** @type {Array<*>} */ ([7, null, undefined, ['a']])) {
       expect(() => VarRef.referenceTextOf(name))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     }
     // @ts-expect-error: a bigint for a value, on purpose
-    expect(() => Environment.EMPTY.with('a', 1n)).toThrow(FabrivalArgumentError);
+    expect(() => Environment.EMPTY.with('a', 1n)).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
     expect(() => Environment.EMPTY.with('a', null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

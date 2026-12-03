@@ -2,7 +2,7 @@
  * @typedef {import('@this/data-model').BaseFabricValue} FlanExpression An
  * expression node (any value, as far as this class is concerned).
  */
-/** @typedef {import('#p/OptionalItem').OptionalItem} OptionalItem */
+/** @typedef {import('#p/OptItem').OptItem} OptItem */
 
 /**
  * A keyword argument as the parser reads it, among a call's arguments:
@@ -18,7 +18,7 @@ export class KeywordItem {
   #key;
 
   /**
-   * @type {FlanExpression|OptionalItem} The value's expression, or, for an
+   * @type {FlanExpression|OptItem} The value's expression, or, for an
    * optional keyword argument, its operand as an optional item.
    */
   #value;
@@ -33,7 +33,7 @@ export class KeywordItem {
    * Constructs an instance.
    *
    * @param {string} key The keyword.
-   * @param {FlanExpression|OptionalItem} value The value's expression, or
+   * @param {FlanExpression|OptItem} value The value's expression, or
    *   an optional item.
    * @param {{ keyStart: number, keyEnd: number, valueStart: number,
    *   valueEnd: number }} positions Where the keyword and the value are
@@ -60,7 +60,7 @@ export class KeywordItem {
   }
 
   /**
-   * @returns {FlanExpression|OptionalItem} The value's expression, or an
+   * @returns {FlanExpression|OptItem} The value's expression, or an
    * optional item.
    */
   get value() {

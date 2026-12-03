@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * The kinds of span a stringifier emits: what role a piece of output text
@@ -17,7 +17,7 @@ export class SpanKind {
    */
   constructor(name) {
     if (SpanKind.ALL !== undefined) {
-      throw FabrivalArgumentError.limitedInstances(
+      throw FabrivalArgError.limitedInstances(
         'SpanKind', 'SpanKind.ALL', SpanKind.ALL.length);
     }
 
@@ -151,13 +151,13 @@ export class SpanKind {
    *
    * @param {string} name The name.
    * @returns {SpanKind} The kind.
-   * @throws {FabrivalArgumentError} Thrown if there is no such kind.
+   * @throws {FabrivalArgError} Thrown if there is no such kind.
    */
   static forName(name) {
     const result = SpanKind.ALL.find((k) => k.name === name);
 
     if (result === undefined) {
-      throw FabrivalArgumentError.unknownSpanKind(name);
+      throw FabrivalArgError.unknownSpanKind(name);
     }
 
     return result;

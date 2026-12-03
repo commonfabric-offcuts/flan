@@ -13,7 +13,7 @@
  * either, so that `@this/fval-syntax`'s `BaseValueParser` does not take it
  * for one.
  */
-export class OptionalItem {
+export class OptItem {
   /** @type {FlanExpression} The expression. */
   #expression;
 

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
@@ -56,7 +56,7 @@ export class FabricRecord extends BaseFabricValue {
       const key = list[i][0];
 
       if (typeof key !== 'string') {
-        throw FabrivalArgumentError.mustBe('key', 'string');
+        throw FabrivalArgError.mustBe('key', 'string');
       }
 
       if (sorted && (i !== 0)
@@ -149,7 +149,7 @@ export class FabricRecord extends BaseFabricValue {
     // A program's values, so checked: what they are is not known by
     // construction.
     if ((args.length % 2) !== 0) {
-      throw FabrivalRuntimeError.methodArgumentsUnpaired(
+      throw FabrivalRuntimeError.methodArgsUnpaired(
         methodName, args.length);
     }
 
@@ -161,7 +161,7 @@ export class FabricRecord extends BaseFabricValue {
       const name = FabricRecord.keyNameElseNull(key);
 
       if (name === null) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           methodName, i + 1, ['symbol', 'string'], key.typeName);
       }
 
@@ -367,7 +367,7 @@ export class FabricRecord extends BaseFabricValue {
    *   result is not a `boolean`, or by a call of it.
    */
   _model_filter(fn) {
-    const func    = FabricFunction.mustBeFunctionArgument('filter', 1, fn);
+    const func    = FabricFunction.mustBeFunctionArg('filter', 1, fn);
     const entries = [];
     let   changed = false;
 
@@ -400,7 +400,7 @@ export class FabricRecord extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const func = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+    const func = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
 
     for (const [key, value] of this.#properties) {
       func.call([new FabricSymbol(key), value]);
@@ -440,7 +440,7 @@ export class FabricRecord extends BaseFabricValue {
    *   call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
     const entries = [];
     let   changed = false;
 
@@ -484,7 +484,7 @@ export class FabricRecord extends BaseFabricValue {
       const record = records[i];
 
       if (!(record instanceof FabricRecord)) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           'overlay', i + 1, 'record', record.typeName);
       } else if (record.size !== 0) {
         nonEmpty = record;
@@ -529,13 +529,13 @@ export class FabricRecord extends BaseFabricValue {
       const [key] = args;
 
       if (FabricRecord.keyNameElseNull(key) === null) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           'with', 1, ['symbol', 'string'], key.typeName);
       }
 
       return this;
     } else if ((args.length % 2) !== 0) {
-      throw FabrivalRuntimeError.methodArgumentsUnpaired(
+      throw FabrivalRuntimeError.methodArgsUnpaired(
         'with', args.length, true);
     }
 
@@ -565,7 +565,7 @@ export class FabricRecord extends BaseFabricValue {
       const name = FabricRecord.keyNameElseNull(key);
 
       if (name === null) {
-        throw FabrivalRuntimeError.methodArgumentType(
+        throw FabrivalRuntimeError.methodArgType(
           'without', i + 1, ['symbol', 'string'], key.typeName);
       } else if (this.#properties.has(name)) {
         names.add(name);

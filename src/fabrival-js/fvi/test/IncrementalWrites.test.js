@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 
@@ -16,7 +16,7 @@ describe('IncrementalWrites', () => {
   });
 
   test('checks its constructor argument', () => {
-    expect(() => new IncrementalWrites('always')).toThrow(FabrivalArgumentError);
+    expect(() => new IncrementalWrites('always')).toThrow(FabrivalArgError);
   });
 
   test.each`

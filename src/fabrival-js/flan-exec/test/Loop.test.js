@@ -1,6 +1,6 @@
 import { FabricInt, FabricString } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
@@ -83,7 +83,7 @@ describe('Loop', () => {
 
     test('rejects an expression that is not an expression node', () => {
       // @ts-expect-error: Deliberately not an expression.
-      expect(() => Loop.of(123)).toThrow(FabrivalArgumentError);
+      expect(() => Loop.of(123)).toThrow(FabrivalArgError);
     });
 
     test('survives `withoutSpans()`', () => {

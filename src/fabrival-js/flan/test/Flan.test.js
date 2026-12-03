@@ -1,4 +1,4 @@
-import { Fabrival, FabrivalArgumentError, Utf8 } from '@this/fabrival';
+import { Fabrival, FabrivalArgError, Utf8 } from '@this/fabrival';
 
 import { Flan } from '#x/Flan';
 
@@ -304,8 +304,8 @@ describe('run()', () => {
 
   test('rejects malformed arguments', () => {
     // @ts-expect-error: a string for the arguments, on purpose
-    expect(() => Flan.run('x', {})).toThrow(FabrivalArgumentError);
-    expect(() => Flan.run([], null)).toThrow(FabrivalArgumentError);
-    expect(() => Flan.run([], { argv: 'x' })).toThrow(FabrivalArgumentError);
+    expect(() => Flan.run('x', {})).toThrow(FabrivalArgError);
+    expect(() => Flan.run([], null)).toThrow(FabrivalArgError);
+    expect(() => Flan.run([], { argv: 'x' })).toThrow(FabrivalArgError);
   });
 });

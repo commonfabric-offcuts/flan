@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { NodeHasher } from '#p/NodeHasher';
 
@@ -48,7 +48,7 @@ export class Sha256 {
 
   /**
    * @returns {string} Name of the implementation in use: `node` or `noble`.
-   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
+   * @throws {FabrivalArgError} Thrown if not yet initialized.
    */
   static get implementationName() {
     return Sha256.#readyHasher().IMPLEMENTATION_NAME;
@@ -58,7 +58,7 @@ export class Sha256 {
    * Makes a new incremental hasher.
    *
    * @returns {InstanceType<NodeHasherClass|NobleHasherClass>} The hasher.
-   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
+   * @throws {FabrivalArgError} Thrown if not yet initialized.
    */
   static create() {
     const Hasher = Sha256.#readyHasher();
@@ -72,7 +72,7 @@ export class Sha256 {
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {Uint8Array} The 32-byte digest.
-   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
+   * @throws {FabrivalArgError} Thrown if not yet initialized.
    */
   static digest(bytes) {
     return Sha256.#readyHasher().digestOf(bytes);
@@ -110,13 +110,13 @@ export class Sha256 {
    * Gets the implementation in use, which must be loaded.
    *
    * @returns {NodeHasherClass|NobleHasherClass} The implementation.
-   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
+   * @throws {FabrivalArgError} Thrown if not yet initialized.
    */
   static #readyHasher() {
     const Hasher = Sha256.#Hasher;
 
     if (Hasher === null) {
-      throw FabrivalArgumentError.notInitialized('Sha256');
+      throw FabrivalArgError.notInitialized('Sha256');
     }
 
     return Hasher;

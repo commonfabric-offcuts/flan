@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 /**
  * How printed text is styled, per the manual's page on streams: one style
@@ -24,7 +24,7 @@ export class PrintTextStyle {
   constructor(style) {
     if (!((style instanceof BaseFabricValue)
         && (style.typeName === 'record'))) {
-      throw FabrivalArgumentError.mustBe('style', 'record value');
+      throw FabrivalArgError.mustBe('style', 'record value');
     }
 
     this.#style = style;
@@ -64,7 +64,7 @@ export class PrintTextStyle {
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBe('options', 'record value');
+      throw FabrivalArgError.mustBe('options', 'record value');
     }
 
     /** @type {?BaseFabricValue} */

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -20,10 +20,10 @@ export class FabricBoolean extends BaseFabricValue {
     super();
 
     if (typeof value !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('value', 'boolean');
+      throw FabrivalArgError.mustBe('value', 'boolean');
     } else if ((FabricBoolean.TRUE !== undefined)
         && (FabricBoolean.FALSE !== undefined)) {
-      throw FabrivalArgumentError.limitedInstances('FabricBoolean', 'FabricBoolean.from()', 2);
+      throw FabrivalArgError.limitedInstances('FabricBoolean', 'FabricBoolean.from()', 2);
     }
 
     this.#value = value;
@@ -83,7 +83,7 @@ export class FabricBoolean extends BaseFabricValue {
    */
   static from(value) {
     if (typeof value !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('value', 'boolean');
+      throw FabrivalArgError.mustBe('value', 'boolean');
     }
 
     return value ? FabricBoolean.TRUE : FabricBoolean.FALSE;

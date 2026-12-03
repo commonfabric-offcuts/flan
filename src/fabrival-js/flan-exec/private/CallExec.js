@@ -36,7 +36,7 @@ export class CallExec {
   #literalValues;
 
   /** @type {string} What an argument's value is for, as an error says. */
-  #argumentUse;
+  #argUse;
 
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
@@ -59,7 +59,7 @@ export class CallExec {
     this.#literalValues = args.every((arg) => arg instanceof LiteralExec)
       ? Object.freeze(args.map((arg) => /** @type {LiteralExec} */ (arg).value))
       : null;
-    this.#argumentUse   = Evaluation.withArticle(caller.argumentName);
+    this.#argUse        = Evaluation.withArticle(caller.argName);
     this.#span          = span;
     Object.freeze(this);
   }
@@ -77,7 +77,7 @@ export class CallExec {
    * span of the innermost node which has one (see
    * `FabrivalRuntimeError.withSpan()`): of the target or an argument if one of
    * those failed; of the argument the method rejected, if the method's error
-   * says which (`FabrivalRuntimeError#argument`); and otherwise this call's.
+   * says which (`FabrivalRuntimeError#arg`); and otherwise this call's.
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
@@ -108,7 +108,7 @@ export class CallExec {
 
           if (value === null) {
             throw FabrivalRuntimeError.withSpan(
-              FabrivalRuntimeError.voidFor(this.#argumentUse), arg.span);
+              FabrivalRuntimeError.voidFor(this.#argUse), arg.span);
           }
 
           values.push(value);
@@ -135,15 +135,15 @@ export class CallExec {
    * @returns {?FlanSpan} The span.
    */
   #spanFor(error) {
-    const argument = (error instanceof FabrivalRuntimeError)
-      ? error.argument
+    const errorArg = (error instanceof FabrivalRuntimeError)
+      ? error.arg
       : null;
 
-    if ((argument === null) || (argument.method !== this.#caller.name)) {
+    if ((errorArg === null) || (errorArg.method !== this.#caller.name)) {
       return this.#span;
     }
 
-    const arg = this.#args[argument.index - 1];
+    const arg = this.#args[errorArg.index - 1];
 
     return arg?.span ?? this.#span;
   }

@@ -11,7 +11,7 @@ import { IdentifierUtil } from '@this/util';
 import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
-import { OptionalItem } from '#p/OptionalItem';
+import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
 
 /** @typedef {import('@this/lexer').Token} Token */
@@ -526,7 +526,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an optional element, after its `?`, as a spread entry of the
-   * array of its operand's value or of none (see {@link #optionalArrayOf});
+   * array of its operand's value or of none (see {@link #optArrayOf});
    * and otherwise a spread entry as the base class does.
    *
    * @override
@@ -537,9 +537,9 @@ export class LanguageParser extends LanguageValueParser {
    */
   _impl_parseSpread(token, type) {
     if ((type === 'array') && token.isPunctuation('?')) {
-      const item = this.#parseOptionalItem(token, ']');
+      const item = this.#parseOptItem(token, ']');
 
-      return new SpreadItem(this.#optionalArrayOf(item), item.span);
+      return new SpreadItem(this.#optArrayOf(item), item.span);
     }
 
     return super._impl_parseSpread(token, type);
@@ -547,20 +547,20 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an optional record entry's value, `?` and one operand, as an
-   * {@link OptionalItem}, which the record's desugaring turns into a call of
-   * `with` of its own (see {@link #_impl_optionalCallOf}); and
+   * {@link OptItem}, which the record's desugaring turns into a call of
+   * `with` of its own (see {@link #_impl_optCallOf}); and
    * otherwise what the base class parses at a value position.
    *
    * @override
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
    *   `holeCount`.
-   * @returns {?(NodeBox|OptionalItem)} What is there, or `null` if the
+   * @returns {?(NodeBox|OptItem)} What is there, or `null` if the
    *   token begins nothing there.
    */
   _impl_parseAtValuePosition(token, position) {
     if ((position === 'recordValue') && token.isPunctuation('?')) {
-      return this.#parseOptionalItem(token, '}');
+      return this.#parseOptItem(token, '}');
     }
 
     return super._impl_parseAtValuePosition(token, position);
@@ -570,7 +570,7 @@ export class LanguageParser extends LanguageValueParser {
    * Makes the call of a method with arguments among which is an optional one,
    * `?` and an operand: an `Apply` whose arguments' expression omits each
    * optional argument whose operand produces `void`, as a call written with
-   * such arguments is (see {@link #argumentsNodeOf}). An optional entry of a
+   * such arguments is (see {@link #argsNodeOf}). An optional entry of a
    * record or an array literal is such a call of `with`, with the entry's key
    * or index and its value; so the key is evaluated before the value, as in
    * any entry.
@@ -578,18 +578,18 @@ export class LanguageParser extends LanguageValueParser {
    * @override
    * @param {FlanExpression} target The call's target.
    * @param {string} name The method's name.
-   * @param {Array<FlanExpression|OptionalItem>} args The arguments.
+   * @param {Array<FlanExpression|OptItem>} args The arguments.
    * @param {?TextSpan} argsSpan The arguments' span: the entry's.
    * @param {?TextSpan} span The call's span.
    * @returns {FlanExpression} The call.
    */
-  _impl_optionalCallOf(target, name, args, argsSpan, span) {
+  _impl_optCallOf(target, name, args, argsSpan, span) {
     /** @type {Array<?TextSpan>} */
     const spans = args.map((arg) =>
       /** @type {?TextSpan} */ (arg.span ?? argsSpan));
 
     return Apply.of(target, name,
-      this.#argumentsNodeOf(args, spans, argsSpan), span);
+      this.#argsNodeOf(args, spans, argsSpan), span);
   }
 
   /**
@@ -598,14 +598,14 @@ export class LanguageParser extends LanguageValueParser {
    * what the base class parses there.
    *
    * @override
-   * @returns {FlanExpression|OptionalItem|VoidItem} The value.
+   * @returns {FlanExpression|OptItem|VoidItem} The value.
    */
   _impl_parseIndexedValue() {
     const token = this._prot_peek();
 
     if (token.isPunctuation('?')) {
       this._prot_next();
-      return this.#parseOptionalItem(token, ']');
+      return this.#parseOptItem(token, ']');
     }
 
     return super._impl_parseIndexedValue();
@@ -667,7 +667,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_endAtLineBreaks();
 
-    const optional  = this._prot_consumePunctuation('?') !== null;
+    const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
     let   name      = nameToken.text;
 
@@ -693,13 +693,13 @@ export class LanguageParser extends LanguageValueParser {
     let kind = VarDef.KEYWORD;
 
     if (mutable) {
-      kind = optional
-        ? LanguageParser.#LET_OPTIONAL_DECLARATION
+      kind = opt
+        ? LanguageParser.#LET_OPT_DECLARATION
         : VarDef.LET_KEYWORD;
     }
 
     if (mutable && !this._prot_peek().isPunctuation('=')) {
-      if (!optional) {
+      if (!opt) {
         throw FabrivalSyntaxError.letWithoutValue(
           VarRef.referenceTextOf(name), nameToken.location);
       }
@@ -728,8 +728,8 @@ export class LanguageParser extends LanguageValueParser {
 
     const expr = this.expressionOf(parsed);
 
-    return VarDef.of(name, optional ? this.#acceptVoid(expr) : expr,
-      this.#spanOf(keyword.position), optional, mutable);
+    return VarDef.of(name, opt ? this.#acceptVoid(expr) : expr,
+      this.#spanOf(keyword.position), opt, mutable);
   }
 
   /**
@@ -783,7 +783,7 @@ export class LanguageParser extends LanguageValueParser {
     const text = VarRef.referenceTextOf(name);
 
     if ((kind !== VarDef.LET_KEYWORD)
-        && (kind !== LanguageParser.#LET_OPTIONAL_DECLARATION)) {
+        && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
       throw FabrivalSyntaxError.notAssignable(text,
         /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(kind)),
         first.location);
@@ -801,8 +801,8 @@ export class LanguageParser extends LanguageValueParser {
 
     if (mark === null) {
       expr = this.expressionOf(this.parseExpression(true, closer));
-    } else if (kind !== LanguageParser.#LET_OPTIONAL_DECLARATION) {
-      throw FabrivalSyntaxError.notOptionalVariable(text, mark.location);
+    } else if (kind !== LanguageParser.#LET_OPT_DECLARATION) {
+      throw FabrivalSyntaxError.notOptVariable(text, mark.location);
     } else {
       expr = this.#parseMarkedResult(true, closer, false);
     }
@@ -936,7 +936,7 @@ export class LanguageParser extends LanguageValueParser {
         if (open !== null) {
           name      = written;
           argsStart = open.position;
-          ({ args, spans: argSpans } = this.#parseArguments());
+          ({ args, spans: argSpans } = this.#parseArgs());
         } else {
           name = `${Call.GETTER_PREFIX}${written}`;
           args = [];
@@ -944,7 +944,7 @@ export class LanguageParser extends LanguageValueParser {
       } else if (token.isPunctuation('(')) {
         name      = Call.CALL_METHOD;
         argsStart = token.position;
-        ({ args, spans: argSpans } = this.#parseArguments());
+        ({ args, spans: argSpans } = this.#parseArgs());
       } else if (LanguageParser.#isBinaryOperator(token)) {
         this._prot_stream.resetToken();
 
@@ -991,16 +991,16 @@ export class LanguageParser extends LanguageValueParser {
         node = Apply.of(node, name,
           (count === 0)
             ? Literal.of(new FabricArray([]), span)
-            : this.#argumentsNodeOf(args.slice(0, count),
+            : this.#argsNodeOf(args.slice(0, count),
               argSpans.slice(0, count), span),
           this.#spanOf(start),
           this.#keywordsNodeOf(
             /** @type {Array<KeywordItem>} */ (keywords), span));
       } else {
         node = args.some((arg) =>
-          (arg instanceof SpreadItem) || (arg instanceof OptionalItem))
+          (arg instanceof SpreadItem) || (arg instanceof OptItem))
           ? Apply.of(node, name,
-            this.#argumentsNodeOf(args, argSpans, this.#spanOf(argsStart)),
+            this.#argsNodeOf(args, argSpans, this.#spanOf(argsStart)),
             this.#spanOf(start))
           : Call.of(node, name, args, this.#spanOf(start));
       }
@@ -1591,7 +1591,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    /** @type {?(FlanExpression|OptionalItem)} */
+    /** @type {?(FlanExpression|OptItem)} */
     let value;
 
     if (this.#voidAhead()) {
@@ -1741,7 +1741,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {?(FlanExpression|OptionalItem)} The value's expression, the
+   * @returns {?(FlanExpression|OptItem)} The value's expression, the
    *   marked one as an optional item, or `null` for none.
    */
   #breakValueAfter(form, inList, closer, commaEnds) {
@@ -1769,32 +1769,32 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} inList Whether the form is in a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {OptionalItem} The item, with the span from its `?`.
+   * @returns {OptItem} The item, with the span from its `?`.
    */
   #parseMarkedValue(inList, closer, commaEnds) {
     const mark = this._prot_next();
     const node = this.#parseMarkedResult(inList, closer, commaEnds);
 
-    return new OptionalItem(node, this.#spanOf(mark.position));
+    return new OptItem(node, this.#spanOf(mark.position));
   }
 
   /**
    * Makes the invocation of a breaker by an escaping form: a call of its
    * method `break` with the value as its argument, or with none; or, for a
    * value marked with `?`, an `Apply` whose arguments are those of an
-   * optional argument (see {@link #argumentsNodeOf}), so that the breaker
+   * optional argument (see {@link #argsNodeOf}), so that the breaker
    * gets the value, or no argument where it produces `void`.
    *
    * @param {VarRef} target The reference to the breaker.
-   * @param {?(FlanExpression|OptionalItem)} value The value, or `null` for
+   * @param {?(FlanExpression|OptItem)} value The value, or `null` for
    *   none.
    * @param {?TextSpan} span The form's span.
    * @returns {Call|Apply} The invocation.
    */
   #breakerInvocation(target, value, span) {
-    if (value instanceof OptionalItem) {
+    if (value instanceof OptItem) {
       return Apply.of(target, Block.BREAK_METHOD,
-        this.#argumentsNodeOf([value], [value.span], value.span), span);
+        this.#argsNodeOf([value], [value.span], value.span), span);
     }
 
     return Call.of(target, Block.BREAK_METHOD,
@@ -1866,13 +1866,13 @@ export class LanguageParser extends LanguageValueParser {
 
     /**
      * @type {Array<{ name: string,
-     *   kind: 'required'|'optional'|'rest'|'keyword'|'optKeyword',
+     *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword',
      *   key?: string }>}
      */
     const params      = [];
     const names       = new Set();
     const keys        = new Set();
-    let   hadOptional = false;
+    let   hadOpt = false;
     let   hadRest     = false;
 
     for (;;) {
@@ -1885,7 +1885,7 @@ export class LanguageParser extends LanguageValueParser {
       const keywordParam = this.#keywordParameterFrom(token);
 
       if (keywordParam !== null) {
-        const { key, name: binding, optional, namePosition } = keywordParam;
+        const { key, name: binding, opt, namePosition } = keywordParam;
 
         if (keys.has(key)) {
           throw FabrivalSyntaxError.keywordParameterTwice(key,
@@ -1898,7 +1898,7 @@ export class LanguageParser extends LanguageValueParser {
         keys.add(key);
         names.add(binding);
         params.push({
-          name: binding, kind: optional ? 'optKeyword' : 'keyword', key
+          name: binding, kind: opt ? 'optKeyword' : 'keyword', key
         });
 
         const after = this._prot_next();
@@ -1918,9 +1918,9 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const isRest     = token.isPunctuation('...');
-      const isOptional = !isRest && token.isPunctuation('?');
+      const isOpt = !isRest && token.isPunctuation('?');
 
-      if (isRest || isOptional) {
+      if (isRest || isOpt) {
         token = this._prot_next();
       }
 
@@ -1936,17 +1936,17 @@ export class LanguageParser extends LanguageValueParser {
       names.add(paramName);
 
       const after = this._prot_next();
-      /** @type {'required'|'optional'|'rest'} */
+      /** @type {'required'|'opt'|'rest'} */
       let   kind  = 'required';
 
       if (isRest) {
         kind    = 'rest';
         hadRest = true;
-      } else if (isOptional) {
-        kind        = 'optional';
-        hadOptional = true;
-      } else if (hadOptional) {
-        throw FabrivalSyntaxError.requiredAfterOptional(
+      } else if (isOpt) {
+        kind        = 'opt';
+        hadOpt = true;
+      } else if (hadOpt) {
+        throw FabrivalSyntaxError.requiredAfterOpt(
           paramName, token.location);
       }
 
@@ -2039,7 +2039,7 @@ export class LanguageParser extends LanguageValueParser {
    * nothing more is read.
    *
    * @param {Token} token The parameter's first token, just read.
-   * @returns {?{ key: string, name: string, optional: boolean,
+   * @returns {?{ key: string, name: string, opt: boolean,
    *   namePosition: number }} The keyword parameter (with where its name
    *   is), or `null` if the token begins none.
    */
@@ -2060,12 +2060,12 @@ export class LanguageParser extends LanguageValueParser {
       key = this.#parameterNameOf(token);
     }
 
-    const optional  = this._prot_consumePunctuation('?') !== null;
+    const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
     const name      = this.#parameterNameOf(nameToken);
 
     return {
-      key: key ?? name, name, optional, namePosition: nameToken.position
+      key: key ?? name, name, opt, namePosition: nameToken.position
     };
   }
 
@@ -2238,7 +2238,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const targetSpan = this.#spanOf(keyword.position);
-    /** @type {?(FlanExpression|OptionalItem)} */
+    /** @type {?(FlanExpression|OptItem)} */
     let   value      = null;
 
     if (word === Loop.CONTINUE_KEYWORD) {
@@ -2522,11 +2522,11 @@ export class LanguageParser extends LanguageValueParser {
    * or the closing delimiter after it, which is consumed. Among a method
    * call's or a call's arguments (where a `,` ends one), an argument may also
    * be a spread ({@link SpreadItem}), `...` and an expression, or an optional
-   * argument ({@link OptionalItem}), `?` and one operand (see
+   * argument ({@link OptItem}), `?` and one operand (see
    * {@link #parseMarkedOperand}); in a bracket form, a `...` is a syntax error
    * of its own.
    *
-   * @param {Array<FlanExpression|SpreadItem|OptionalItem|KeywordItem>} args
+   * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} args
    *   The arguments so far, to which this one is added.
    * @param {Array<?TextSpan>} spans The arguments' spans so far, as written
    *   (a parenthesized expression's with its parentheses), to which this
@@ -2537,7 +2537,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} Whether the closing delimiter ended it (rather than
    *   a `,`).
    */
-  #parseArgumentInto(args, spans, closer, commaEnds) {
+  #parseArgInto(args, spans, closer, commaEnds) {
     this._prot_skipWhitespace();
 
     const token = this._prot_next();
@@ -2558,7 +2558,7 @@ export class LanguageParser extends LanguageValueParser {
       // The expression ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
     } else if (commaEnds && token.isPunctuation('?')) {
-      const item = this.#parseOptionalItem(token, closer);
+      const item = this.#parseOptItem(token, closer);
 
       args.push(item);
       spans.push(item.span);
@@ -2633,13 +2633,13 @@ export class LanguageParser extends LanguageValueParser {
 
     if (token.isPunctuation(':')) {
       // A shorthand, `:<name>` or `:?<name>`.
-      const optional  = this._prot_consumePunctuation('?') !== null;
+      const opt       = this._prot_consumePunctuation('?') !== null;
       const nameToken = this._prot_next();
       const name      = this.#parameterNameOf(nameToken);
       const keyEnd    = this._prot_stream.position;
       const varRef    = VarRef.of(name, this.#spanOf(nameToken.position));
-      const value     = optional
-        ? new OptionalItem(varRef, this.#spanOf(keyStart + 1))
+      const value     = opt
+        ? new OptItem(varRef, this.#spanOf(keyStart + 1))
         : varRef;
 
       return new KeywordItem(name, value,
@@ -2667,7 +2667,7 @@ export class LanguageParser extends LanguageValueParser {
     let   value;
 
     if (marker !== null) {
-      value = this.#parseOptionalItem(marker, closer);
+      value = this.#parseOptItem(marker, closer);
     } else {
       value = this.expressionOf(this.parseExpression(false, closer, true));
     }
@@ -2697,7 +2697,7 @@ export class LanguageParser extends LanguageValueParser {
       const { value } = item;
 
       parts.push([item.key,
-        (value instanceof OptionalItem) ? value : new NodeBox(value)]);
+        (value instanceof OptItem) ? value : new NodeBox(value)]);
       keys.push(keyStart, keyEnd);
       values.push(valueStart, valueEnd);
     }
@@ -2712,19 +2712,19 @@ export class LanguageParser extends LanguageValueParser {
    * expression an array literal with the same items desugars to (see
    * `_prot_arrayNodeOf()`), with the argument list's span. An optional
    * argument is, as an item, the spread of an array of its operand's value,
-   * or of none (see {@link #optionalArrayOf}).
+   * or of none (see {@link #optArrayOf}).
    *
-   * @param {Array<FlanExpression|SpreadItem|OptionalItem>} args The
+   * @param {Array<FlanExpression|SpreadItem|OptItem>} args The
    *   arguments.
    * @param {Array<?TextSpan>} spans The arguments' spans, as written.
    * @param {?TextSpan} span The argument list's span, from its `(` through
    *   its `)`.
    * @returns {FlanExpression} The arguments' expression.
    */
-  #argumentsNodeOf(args, spans, span) {
+  #argsNodeOf(args, spans, span) {
     const items = args.map((arg) => {
-      if (arg instanceof OptionalItem) {
-        return new SpreadItem(this.#optionalArrayOf(arg), arg.span);
+      if (arg instanceof OptItem) {
+        return new SpreadItem(this.#optArrayOf(arg), arg.span);
       }
 
       return (arg instanceof SpreadItem) ? arg : new NodeBox(arg);
@@ -2746,20 +2746,20 @@ export class LanguageParser extends LanguageValueParser {
    * `[<name>]` by an `If` on an `IsVoid` of it:
    *
    * ```
-   * Block { statements: [VarDef { name: "optional value", expr: <operand>,
-   *   optional: true }], result: If { test: IsVoid { expr: VarRef { name:
-   *   "optional value" } }, then: Literal [], else: <array of the VarRef>
+   * Block { statements: [VarDef { name: "opt value", expr: <operand>,
+   *   opt: true }], result: If { test: IsVoid { expr: VarRef { name:
+   *   "opt value" } }, then: Literal [], else: <array of the VarRef>
    *   } }
    * ```
    *
    * Each node has the span of the item, from its `?`.
    *
-   * @param {OptionalItem} item The optional argument or element.
+   * @param {OptItem} item The optional argument or element.
    * @returns {FlanExpression} The expression.
    */
-  #optionalArrayOf(item) {
+  #optArrayOf(item) {
     const { span } = item;
-    const name     = LanguageParser.#OPTIONAL_VALUE_NAME;
+    const name     = LanguageParser.#OPT_VALUE_NAME;
 
     return Block.of(
       [VarDef.of(name, /** @type {*} */ (item.expression), span, true)],
@@ -2775,19 +2775,19 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses a method call's or a call's argument list, after the `(`, through
    * the `)`. Each argument is an expression or a spread (see
-   * {@link #parseArgumentInto}), which a `,` or the `)` ends.
+   * {@link #parseArgInto}), which a `,` or the `)` ends.
    *
    * @returns {{ args: Array<FlanExpression|SpreadItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
-  #parseArguments() {
+  #parseArgs() {
     const args  = [];
     const spans = [];
     const keys  = new Set();
 
     if (this._prot_consumePunctuation(')') === null) {
       for (;;) {
-        const ended = this.#parseArgumentInto(args, spans, ')', true);
+        const ended = this.#parseArgInto(args, spans, ')', true);
         const arg   = args[args.length - 1];
 
         if (arg instanceof KeywordItem) {
@@ -2955,25 +2955,25 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Token} token The `?`.
    * @param {string} closer The closing delimiter.
-   * @returns {OptionalItem} The item, with the span from its `?`.
+   * @returns {OptItem} The item, with the span from its `?`.
    */
-  #parseOptionalItem(token, closer) {
+  #parseOptItem(token, closer) {
     const node = this.#parseMarkedOperand(closer, true);
 
-    return new OptionalItem(node, this.#spanOf(token.position));
+    return new OptItem(node, this.#spanOf(token.position));
   }
 
   /**
    * Parses a bracket form's key, after the `[`, through the `]`: the one
    * argument of the method `op []`, which the bracket form calls, read as a
-   * method's argument is (see {@link #parseArgumentInto}).
+   * method's argument is (see {@link #parseArgInto}).
    *
    * @returns {FlanExpression} The key.
    */
   #parseKey() {
     const args = [];
 
-    this.#parseArgumentInto(args, [], ']', false);
+    this.#parseArgInto(args, [], ']', false);
 
     // A bracket form's key is never a spread.
     return /** @type {FlanExpression} */ (args[0]);
@@ -3067,7 +3067,7 @@ export class LanguageParser extends LanguageValueParser {
    * @type {string} What declares a name, as {@link #declared} notes it, for
    * a `let ?`, whose variable may hold `void`.
    */
-  static #LET_OPTIONAL_DECLARATION = 'let?';
+  static #LET_OPT_DECLARATION = 'let?';
 
   /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
@@ -3107,11 +3107,11 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {string} The name an optional argument's or element's value is
-   * bound to in the block it desugars to (see {@link #optionalArrayOf}): not
+   * bound to in the block it desugars to (see {@link #optArrayOf}): not
    * an identifier, so no variable written as one is shadowed. (An optional
    * entry of a literal is an optional argument of a call of `with`.)
    */
-  static #OPTIONAL_VALUE_NAME = 'optional value';
+  static #OPT_VALUE_NAME = 'opt value';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';

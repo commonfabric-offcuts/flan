@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * One cell of text as a terminal lays it out: a grapheme cluster and the
@@ -21,9 +21,9 @@ export class TextCell {
    */
   constructor(text, width) {
     if ((typeof text !== 'string') || (text === '')) {
-      throw FabrivalArgumentError.mustBeNonEmpty('text');
+      throw FabrivalArgError.mustBeNonEmpty('text');
     } else if (![0, 1, 2].includes(width)) {
-      throw FabrivalArgumentError.mustBeOneOf('width', ['0', '1', '2']);
+      throw FabrivalArgError.mustBeOneOf('width', ['0', '1', '2']);
     }
 
     this.#text  = text;

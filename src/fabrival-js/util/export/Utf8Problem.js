@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * Where a byte sequence stops being well-formed UTF-8: the offset of the
@@ -65,7 +65,7 @@ export class Utf8Problem {
    */
   static #requireCount(name, value) {
     if (!Number.isInteger(value) || (value < 0)) {
-      throw FabrivalArgumentError.mustBeNonNegativeInteger(name, value);
+      throw FabrivalArgError.mustBeNonNegativeInteger(name, value);
     }
   }
 

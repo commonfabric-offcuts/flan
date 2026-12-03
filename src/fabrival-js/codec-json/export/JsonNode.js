@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Token } from '@this/lexer';
 
 /**
@@ -41,15 +41,15 @@ export class JsonNode {
     // Most nodes are scalars, with no items and no entries, so we check
     // those only where there are some, which spares a scalar the cost.
     if (!JsonNode.KINDS.includes(kind)) {
-      throw FabrivalArgumentError.mustBeOneOf('kind', JsonNode.KINDS);
+      throw FabrivalArgError.mustBeOneOf('kind', JsonNode.KINDS);
     } else if (!(token instanceof Token)) {
-      throw FabrivalArgumentError.mustBe('token', 'Token');
+      throw FabrivalArgError.mustBe('token', 'Token');
     } else if ((items.length !== 0)
         && !items.every((item) => item instanceof JsonNode)) {
-      throw FabrivalArgumentError.mustBe('items', 'Array<JsonNode>');
+      throw FabrivalArgError.mustBe('items', 'Array<JsonNode>');
     } else if ((entries.length !== 0)
         && !entries.every((e) => JsonNode.#isEntry(e))) {
-      throw FabrivalArgumentError.mustBe('entries', 'Array<JsonEntry>');
+      throw FabrivalArgError.mustBe('entries', 'Array<JsonEntry>');
     }
 
     this.#kind    = kind;

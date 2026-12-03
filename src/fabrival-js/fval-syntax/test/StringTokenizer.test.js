@@ -1,6 +1,6 @@
 import { Fval1Stringifier } from '@this/codec-fval1';
 import { FabricString } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { CharStream } from '@this/lexer';
 
 import { StringTokenizer } from '#p/StringTokenizer';
@@ -251,8 +251,8 @@ describe('StringTokenizer', () => {
   });
 
   test('`readString()` requires the stream to be at an opening quote', () => {
-    expect(() => literalOf('x"y"').readString()).toThrow(FabrivalArgumentError);
-    expect(() => contentsOf('"abc"').readString()).toThrow(FabrivalArgumentError);
+    expect(() => literalOf('x"y"').readString()).toThrow(FabrivalArgError);
+    expect(() => contentsOf('"abc"').readString()).toThrow(FabrivalArgError);
   });
 
   test('locates a problem at its token', () => {

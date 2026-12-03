@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { PrintStyle } from '#x/PrintStyle';
 
@@ -70,27 +70,27 @@ export class PrintFormat {
       width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false,
       unspecified = []) {
     if (!PrintFormat.FORMATS.includes(format)) {
-      throw FabrivalArgumentError.mustBeOneOf('format', PrintFormat.FORMATS);
+      throw FabrivalArgError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('indented', 'boolean');
+      throw FabrivalArgError.mustBe('indented', 'boolean');
     } else if (typeof prefixed !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('prefixed', 'boolean');
+      throw FabrivalArgError.mustBe('prefixed', 'boolean');
     } else if ((format === PrintFormat.FVJ1) && indented) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'indented', 'false, for format `fvj1`');
     } else if (prefixed && !PrintFormat.#takesPrefix(format)) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'prefixed', `false, for format \`${format}\``);
     } else if ((style !== null) && !(style instanceof PrintStyle)) {
-      throw FabrivalArgumentError.mustBeOneOf('style', ['PrintStyle', 'null']);
+      throw FabrivalArgError.mustBeOneOf('style', ['PrintStyle', 'null']);
     } else if ((width !== PrintFormat.UNLIMITED_WIDTH)
         && !Number.isInteger(width)) {
-      throw FabrivalArgumentError.mustBeOneOf('width', ['integer', 'Infinity']);
+      throw FabrivalArgError.mustBeOneOf('width', ['integer', 'Infinity']);
     } else if (typeof incrementalWrites !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('incrementalWrites', 'boolean');
+      throw FabrivalArgError.mustBe('incrementalWrites', 'boolean');
     } else if (!Array.isArray(unspecified)
         || !unspecified.every((k) => PrintFormat.#STYLE_KEYS.includes(k))) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'unspecified', 'array of style option keys');
     }
 
@@ -305,7 +305,7 @@ export class PrintFormat {
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBe('options', 'record value');
+      throw FabrivalArgError.mustBe('options', 'record value');
     }
 
     const fixed  = format !== null;

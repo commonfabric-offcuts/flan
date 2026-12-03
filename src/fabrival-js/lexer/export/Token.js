@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * One token of source text, as a tokenizer produces it: its kind, its source
@@ -58,7 +58,7 @@ export class Token {
    */
   constructor(kind, text, value, position, locator, isIdentifier = false) {
     if ((typeof kind !== 'string') || (kind === '')) {
-      throw FabrivalArgumentError.mustBe('kind', 'non-empty string');
+      throw FabrivalArgError.mustBe('kind', 'non-empty string');
     }
 
     this.#kind         = kind;

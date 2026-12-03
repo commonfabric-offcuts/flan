@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
+import { FabrivalArgError, FabrivalInternalError } from '@this/error';
 
 /**
  * Base class of the incremental SHA-256 hashers, which does the argument
@@ -18,7 +18,7 @@ export class BaseHasher {
    */
   constructor() {
     if (new.target === BaseHasher) {
-      throw FabrivalArgumentError.abstractClass('BaseHasher');
+      throw FabrivalArgError.abstractClass('BaseHasher');
     }
   }
 
@@ -57,14 +57,14 @@ export class BaseHasher {
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {BaseHasher} `this`, for chaining.
-   * @throws {FabrivalArgumentError} Thrown if the digest has already been
+   * @throws {FabrivalArgError} Thrown if the digest has already been
    *   taken.
    */
   update(bytes) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     } else if (this.#done) {
-      throw FabrivalArgumentError.digestAlreadyTaken();
+      throw FabrivalArgError.digestAlreadyTaken();
     }
 
     this._impl_update(bytes);
@@ -77,12 +77,12 @@ export class BaseHasher {
    * once.
    *
    * @returns {Uint8Array} The 32-byte digest.
-   * @throws {FabrivalArgumentError} Thrown if the digest has already been
+   * @throws {FabrivalArgError} Thrown if the digest has already been
    *   taken.
    */
   digest() {
     if (this.#done) {
-      throw FabrivalArgumentError.digestAlreadyTaken();
+      throw FabrivalArgError.digestAlreadyTaken();
     }
 
     this.#done = true;
@@ -110,7 +110,7 @@ export class BaseHasher {
    */
   static digestOf(bytes) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     }
 
     return this._impl_digestOf(bytes);

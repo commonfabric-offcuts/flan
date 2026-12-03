@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricInstance, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * The runtime library's `globals`: what the host of an evaluation makes
@@ -36,16 +36,16 @@ export class FabricGlobals extends FabricInstance {
    */
   constructor(env, argv, args) {
     if (!(env instanceof FabricRecord)) {
-      throw FabrivalArgumentError.mustBe('env', 'FabricRecord');
+      throw FabrivalArgError.mustBe('env', 'FabricRecord');
     } else if (!(argv instanceof FabricArray)) {
-      throw FabrivalArgumentError.mustBe('argv', 'FabricArray');
+      throw FabrivalArgError.mustBe('argv', 'FabricArray');
     } else if (!(args instanceof FabricArray)) {
-      throw FabrivalArgumentError.mustBe('args', 'FabricArray');
+      throw FabrivalArgError.mustBe('args', 'FabricArray');
     }
 
     for (const [key_unused, value] of env.entries()) {
       if (value.typeName !== 'string') {
-        throw FabrivalArgumentError.mustBe('env', 'FabricRecord of strings');
+        throw FabrivalArgError.mustBe('env', 'FabricRecord of strings');
       }
     }
 
@@ -55,12 +55,12 @@ export class FabricGlobals extends FabricInstance {
       const element = argvItems.element;
 
       if ((element === null) || (element.typeName !== 'string')) {
-        throw FabrivalArgumentError.mustBe('argv', 'FabricArray of strings');
+        throw FabrivalArgError.mustBe('argv', 'FabricArray of strings');
       }
     }
 
     if (args.size !== args.length) {
-      throw FabrivalArgumentError.mustBe('args', 'FabricArray without holes');
+      throw FabrivalArgError.mustBe('args', 'FabricArray without holes');
     }
 
     super(FabricGlobals.TAG,
@@ -148,9 +148,9 @@ export class FabricGlobals extends FabricInstance {
    */
   static from({ env, argv, args }) {
     if ((env === null) || (typeof env !== 'object')) {
-      throw FabrivalArgumentError.mustBeOneOf('env', ['object', 'Map']);
+      throw FabrivalArgError.mustBeOneOf('env', ['object', 'Map']);
     } else if (!Array.isArray(argv)) {
-      throw FabrivalArgumentError.mustBe('argv', 'Array<string>');
+      throw FabrivalArgError.mustBe('argv', 'Array<string>');
     }
 
     // We visit each array by index, and stop at its first hole, which is
@@ -163,21 +163,21 @@ export class FabricGlobals extends FabricInstance {
       const arg = argv[i];
 
       if (typeof arg !== 'string') {
-        throw FabrivalArgumentError.mustBe('argv', 'Array<string>');
+        throw FabrivalArgError.mustBe('argv', 'Array<string>');
       }
 
       argvBuilder.addElement(new FabricString(arg));
     }
 
     if (!Array.isArray(args)) {
-      throw FabrivalArgumentError.mustBe('args', 'Array<FabricValue>');
+      throw FabrivalArgError.mustBe('args', 'Array<FabricValue>');
     }
 
     const argsBuilder = new FabricArray.Builder();
 
     for (let i = 0; i < args.length; i++) {
       if (!(i in args)) {
-        throw FabrivalArgumentError.mustBe('args', 'Array<FabricValue>');
+        throw FabrivalArgError.mustBe('args', 'Array<FabricValue>');
       }
 
       argsBuilder.addElement(BaseFabricValue.mustBeValue(args[i]));

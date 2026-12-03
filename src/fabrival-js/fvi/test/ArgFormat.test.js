@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
 
@@ -22,12 +22,12 @@ describe('ArgFormat', () => {
     ${'fval1:compact'} | ${'`--arg-format` takes no variants: `fval1:compact`.'}
     ${'string:multi'}  | ${'`--arg-format` takes no variants: `string:multi`.'}
   `('throws an argument error for `$text`', ({ text, message }) => {
-    expect(() => ArgFormat.parse(text)).toThrow(FabrivalArgumentError);
+    expect(() => ArgFormat.parse(text)).toThrow(FabrivalArgError);
     expect(() => ArgFormat.parse(text)).toThrow(message);
   });
 
   test('throws an argument error for a non-string', () => {
     // @ts-expect-error: `null` for a string, on purpose
-    expect(() => ArgFormat.parse(null)).toThrow(FabrivalArgumentError);
+    expect(() => ArgFormat.parse(null)).toThrow(FabrivalArgError);
   });
 });

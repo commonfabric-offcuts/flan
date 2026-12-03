@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { ColorMode } from '#x/ColorMode';
 
@@ -131,7 +131,7 @@ export class TerminalReply {
    */
   static scan(bytes) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     }
 
     // One code unit per byte, so that string indexes are byte indexes.

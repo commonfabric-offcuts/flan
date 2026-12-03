@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 
 import { AnsiRendering } from '#p/AnsiRendering';
@@ -50,31 +50,31 @@ export class AnsiRenderer {
    *   an integer from {@link AnsiRenderer.MIN_WIDTH} through
    *   {@link AnsiRenderer.MAX_WIDTH}, or {@link AnsiRenderer.UNLIMITED_WIDTH};
    *   {@link AnsiRenderer.DEFAULT_WIDTH} when absent.
-   * @throws {FabrivalArgumentError} Thrown if an argument is not as
+   * @throws {FabrivalArgError} Thrown if an argument is not as
    *   described, or if the width is unlimited and the palette names
    *   {@link SpanKind.BORDER}.
    */
   constructor(palette, options = {}) {
     if (!(palette instanceof Palette)) {
-      throw FabrivalArgumentError.mustBe('palette', 'Palette');
+      throw FabrivalArgError.mustBe('palette', 'Palette');
     } else if ((options === null) || (typeof options !== 'object')) {
-      throw FabrivalArgumentError.mustBe('options', 'object');
+      throw FabrivalArgError.mustBe('options', 'object');
     }
 
     const { width = AnsiRenderer.DEFAULT_WIDTH, ...rest } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FabrivalArgumentError.unknownOption('options', unknown[0]);
+      throw FabrivalArgError.unknownOption('options', unknown[0]);
     } else if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
-      throw FabrivalArgumentError.mustBeOneOf('options.width', [
+      throw FabrivalArgError.mustBeOneOf('options.width', [
         `integer from ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}`,
         'Infinity'
       ]);
     } else if ((width === AnsiRenderer.UNLIMITED_WIDTH)
         && palette.has(SpanKind.BORDER.name)) {
-      throw FabrivalArgumentError.borderNeedsWidth();
+      throw FabrivalArgError.borderNeedsWidth();
     }
 
     this.#palette = palette;
@@ -112,7 +112,7 @@ export class AnsiRenderer {
 
     for (const span of spans) {
       if (!(span instanceof Span)) {
-        throw FabrivalArgumentError.mustBe('spans', 'Iterable<Span>');
+        throw FabrivalArgError.mustBe('spans', 'Iterable<Span>');
       }
 
       if (span.text === AnsiRenderer.#NEWLINE) {
@@ -135,7 +135,7 @@ export class AnsiRenderer {
    */
   sequenceFor(style) {
     if (!(style instanceof Style)) {
-      throw FabrivalArgumentError.mustBe('style', 'Style');
+      throw FabrivalArgError.mustBe('style', 'Style');
     }
 
     const params = [];

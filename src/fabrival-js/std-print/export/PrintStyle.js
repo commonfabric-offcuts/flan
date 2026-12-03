@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * How a printed value is styled, per the manual's page on streams: the
@@ -24,7 +24,7 @@ export class PrintStyle {
   constructor(palette) {
     if (!((palette instanceof BaseFabricValue)
         && (palette.typeName === 'record'))) {
-      throw FabrivalArgumentError.mustBe('palette', 'record value');
+      throw FabrivalArgError.mustBe('palette', 'record value');
     }
 
     this.#palette = palette;

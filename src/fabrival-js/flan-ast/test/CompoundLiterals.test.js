@@ -3,7 +3,7 @@ import {
   BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString
 } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
@@ -906,7 +906,7 @@ describe('a record literal\'s desugaring', () => {
     expect(/** @type {Call} */ (node.target).name).toBe('overlay');
     expect(/** @type {Call} */ (node.target).target).toBeInstanceOf(Call);
     expect(() => Call.of(Intrinsics.of(), 'record', [Literal.of(
-      new FabricInt(1n))], null)).not.toThrow(FabrivalArgumentError);
+      new FabricInt(1n))], null)).not.toThrow(FabrivalArgError);
   });
 
   test('is a value, and is frozen', () => {

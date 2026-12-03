@@ -1,10 +1,10 @@
 import { FabricArray, FabricFunction } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
  * @typedef {{ name: string,
- *   kind: 'required'|'optional'|'rest'|'keyword'|'optKeyword',
+ *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword',
  *   key?: string }}
  *   FunctionParam A function's parameter, as the `Function` node holds it.
  */
@@ -39,13 +39,13 @@ export class FunctionExec {
   #required;
 
   /** @type {ReadonlyArray<string>} The optional parameters' names. */
-  #optional;
+  #opt;
 
   /** @type {?string} The rest parameter's name, or `null` for none. */
   #rest;
 
   /**
-   * @type {ReadonlyArray<{ key: string, name: string, optional: boolean }>}
+   * @type {ReadonlyArray<{ key: string, name: string, opt: boolean }>}
    * The keyword parameters: each one's keyword, the name it binds, and
    * whether a call may leave it out.
    */
@@ -75,15 +75,15 @@ export class FunctionExec {
     this.#name     = name;
     this.#required = Object.freeze(
       params.filter((p) => (p.kind === 'required')).map((p) => p.name));
-    this.#optional = Object.freeze(
-      params.filter((p) => (p.kind === 'optional')).map((p) => p.name));
+    this.#opt = Object.freeze(
+      params.filter((p) => (p.kind === 'opt')).map((p) => p.name));
     this.#rest     = restParam?.name ?? null;
     this.#keywords = Object.freeze(params
       .filter((p) => (p.key !== undefined))
       .map((p) => Object.freeze({
         key:      /** @type {string} */ (p.key),
         name:     p.name,
-        optional: (p.kind === 'optKeyword')
+        opt: (p.kind === 'optKeyword')
       })));
     this.#expr     = expr;
     this.#span     = span;
@@ -138,11 +138,11 @@ export class FunctionExec {
     const iotaFactory = env.iotaFactory;
 
     if (iotaFactory === null) {
-      throw FabrivalArgumentError.mustBe('env', 'an environment of a vat');
+      throw FabrivalArgError.mustBe('env', 'an environment of a vat');
     }
 
     const required = this.#required;
-    const optional = this.#optional;
+    const opt      = this.#opt;
     const rest     = this.#rest;
     const keywords = this.#keywords;
     const expr     = this.#expr;
@@ -169,25 +169,25 @@ export class FunctionExec {
         callEnv = callEnv.with(required[i], args[i]);
       }
 
-      for (let i = 0; i < optional.length; i++) {
+      for (let i = 0; i < opt.length; i++) {
         const at = required.length + i;
 
         callEnv = (at < args.length)
-          ? callEnv.with(optional[i], args[at])
-          : callEnv.withVoid(optional[i]);
+          ? callEnv.with(opt[i], args[at])
+          : callEnv.withVoid(opt[i]);
       }
 
       if (rest !== null) {
         callEnv = callEnv.with(rest,
-          new FabricArray(args.slice(required.length + optional.length)));
+          new FabricArray(args.slice(required.length + opt.length)));
       }
 
       return expr.evaluateElseNull(callEnv);
     };
 
     return new FabricFunction(iotaFactory.makeIota(this.#name), required.length,
-      body, rest !== null, optional.length,
-      keywords.map(({ key, optional: opt }) => ({ key, optional: opt })));
+      body, rest !== null, opt.length,
+      keywords.map(({ key, opt: isOpt }) => ({ key, opt: isOpt })));
   }
 
   static {

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
 import { FreeVariables } from '#x/FreeVariables';
@@ -25,7 +25,7 @@ describe('of()', () => {
 
   test('rejects what is not a node', () => {
     // @ts-expect-error: a string for a node, on purpose
-    expect(() => FreeVariables.of('x')).toThrow(FabrivalArgumentError);
+    expect(() => FreeVariables.of('x')).toThrow(FabrivalArgError);
   });
 });
 
@@ -66,6 +66,6 @@ describe('occurrencesOf()', () => {
   test('rejects what is not a node', () => {
     // @ts-expect-error: `null` for a node, on purpose
     expect(() => FreeVariables.occurrencesOf(null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

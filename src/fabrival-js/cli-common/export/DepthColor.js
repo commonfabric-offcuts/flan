@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, Color, FabricRecord, FabrivalArgumentError
+  BaseFabricValue, Color, FabricRecord, FabrivalArgError
 } from '@this/fabrival';
 
 /**
@@ -47,7 +47,7 @@ export class DepthColor {
     }
 
     if ((name === null) && (index === null) && (rgb === null)) {
-      throw FabrivalArgumentError.invalidColor('no depth given');
+      throw FabrivalArgError.invalidColor('no depth given');
     }
 
     let finalRgb = rgb?.toLowerCase() ?? null;
@@ -95,7 +95,7 @@ export class DepthColor {
       }
 
       default: {
-        throw FabrivalArgumentError.mustBeOneOf(
+        throw FabrivalArgError.mustBeOneOf(
           'depth', [...DepthColor.DEPTHS]);
       }
     }
@@ -175,7 +175,7 @@ export class DepthColor {
    *
    * @param {BaseFabricValue} value The value.
    * @returns {DepthColor} The color.
-   * @throws {FabrivalArgumentError} Thrown if the value is not a color.
+   * @throws {FabrivalArgError} Thrown if the value is not a color.
    */
   static fromValue(value) {
     BaseFabricValue.mustBeValue(value);
@@ -196,7 +196,7 @@ export class DepthColor {
           switch (key) {
             case DepthColor.DEPTH_ANSI16: {
               if (color?.form !== Color.FORM_ANSI16) {
-                throw FabrivalArgumentError.invalidColor(
+                throw FabrivalArgError.invalidColor(
                   '`ansi16` must be a standard color name');
               }
               parts.name = color.name;
@@ -205,7 +205,7 @@ export class DepthColor {
 
             case DepthColor.DEPTH_XTERM256: {
               if (color?.form !== Color.FORM_XTERM256) {
-                throw FabrivalArgumentError.invalidColor(
+                throw FabrivalArgError.invalidColor(
                   '`xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`');
               }
               parts.index = color.index;
@@ -214,7 +214,7 @@ export class DepthColor {
 
             case DepthColor.DEPTH_RGB: {
               if (color?.form !== Color.FORM_RGB) {
-                throw FabrivalArgumentError.invalidColor(
+                throw FabrivalArgError.invalidColor(
                   '`rgb` must be an RGB value (`#` and three or six hex digits)');
               }
               parts.rgb = color.rgb;
@@ -222,21 +222,21 @@ export class DepthColor {
             }
 
             default: {
-              throw FabrivalArgumentError.invalidColor(
+              throw FabrivalArgError.invalidColor(
                 `unknown depth \`${key}\``);
             }
           }
         }
 
         if (Object.keys(parts).length === 0) {
-          throw FabrivalArgumentError.invalidColor('no depth given');
+          throw FabrivalArgError.invalidColor('no depth given');
         }
 
         return new DepthColor(parts);
       }
 
       default: {
-        throw FabrivalArgumentError.invalidColor(
+        throw FabrivalArgError.invalidColor(
           `a value of type \`${value.typeName}\` is not a color`);
       }
     }
@@ -255,14 +255,14 @@ export class DepthColor {
    * @param {string} depth The depth, one of {@link DepthColor.DEPTHS}.
    * @returns {BaseFabricValue} The resolved record, or the value itself if
    *   it is not a record.
-   * @throws {FabrivalArgumentError} Thrown if a color in the record is not a
+   * @throws {FabrivalArgError} Thrown if a color in the record is not a
    *   color.
    */
   static resolvePalette(value, depth) {
     BaseFabricValue.mustBeValue(value);
 
     if (!DepthColor.DEPTHS.includes(depth)) {
-      throw FabrivalArgumentError.mustBeOneOf('depth', [...DepthColor.DEPTHS]);
+      throw FabrivalArgError.mustBeOneOf('depth', [...DepthColor.DEPTHS]);
     } else if (value.typeName !== 'record') {
       return value;
     }
@@ -330,7 +330,7 @@ export class DepthColor {
     try {
       return Color.fromValue(value);
     } catch (e) {
-      if (e instanceof FabrivalArgumentError) {
+      if (e instanceof FabrivalArgError) {
         return null;
       }
       throw e;

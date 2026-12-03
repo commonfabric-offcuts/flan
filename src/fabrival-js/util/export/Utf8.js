@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { HostUtf8Encoder } from '#p/HostUtf8Encoder';
 import { PortableUtf8Encoder } from '#p/PortableUtf8Encoder';
@@ -53,7 +53,7 @@ export class Utf8 {
    */
   static encode(text) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     }
 
     return Utf8.#ENCODER.encode(text);
@@ -78,9 +78,9 @@ export class Utf8 {
    */
   static encodeInto(text, target, start, end) {
     if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
+      throw FabrivalArgError.mustBe('text', 'string');
     } else if (!(target instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('target', 'Uint8Array');
+      throw FabrivalArgError.mustBe('target', 'Uint8Array');
     }
 
     return PortableUtf8Encoder.encodeInto(text, target, start, end);

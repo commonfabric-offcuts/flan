@@ -1,6 +1,6 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
 import {
-  FabricBoolean, FabricRecord, FabrivalArgumentError, PrintFormat
+  FabricBoolean, FabricRecord, FabrivalArgError, PrintFormat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -102,32 +102,32 @@ export class Options {
     } = parts;
 
     if (typeof expression !== 'string') {
-      throw FabrivalArgumentError.mustBe('expression', 'string');
+      throw FabrivalArgError.mustBe('expression', 'string');
     } else if ((loadFrom !== null) && (typeof loadFrom !== 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('loadFrom', ['string', 'null']);
+      throw FabrivalArgError.mustBeOneOf('loadFrom', ['string', 'null']);
     } else if (!(readFormat instanceof ReadFormat)) {
-      throw FabrivalArgumentError.mustBe('readFormat', 'ReadFormat');
+      throw FabrivalArgError.mustBe('readFormat', 'ReadFormat');
     } else if (!(writeFormat instanceof WriteFormat)) {
-      throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
+      throw FabrivalArgError.mustBe('writeFormat', 'WriteFormat');
     } else if (!Options.#isStringArray(args)) {
-      throw FabrivalArgumentError.mustBe('args', 'Array<string>');
+      throw FabrivalArgError.mustBe('args', 'Array<string>');
     } else if (!ArgFormat.FORMATS.includes(argFormat)) {
-      throw FabrivalArgumentError.mustBeOneOf('argFormat', ArgFormat.FORMATS);
+      throw FabrivalArgError.mustBeOneOf('argFormat', ArgFormat.FORMATS);
     } else if (typeof noRead !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('noRead', 'boolean');
+      throw FabrivalArgError.mustBe('noRead', 'boolean');
     } else if (!Options.#isStringArray(readFrom)) {
-      throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
+      throw FabrivalArgError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
-      throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
+      throw FabrivalArgError.mustBeOneOf('values', ['Array<string>', 'null']);
     } else if (!(incrementalWrites instanceof IncrementalWrites)) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'incrementalWrites', 'IncrementalWrites');
     } else if (typeof outputPath !== 'string') {
-      throw FabrivalArgumentError.mustBe('outputPath', 'string');
+      throw FabrivalArgError.mustBe('outputPath', 'string');
     } else if (typeof appendOutput !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('appendOutput', 'boolean');
+      throw FabrivalArgError.mustBe('appendOutput', 'boolean');
     } else if (!(tty instanceof TtyOptions)) {
-      throw FabrivalArgumentError.mustBe('tty', 'TtyOptions');
+      throw FabrivalArgError.mustBe('tty', 'TtyOptions');
     }
 
     this.#readFormat   = readFormat;

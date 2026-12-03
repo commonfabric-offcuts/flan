@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, Fval1Parser, Palette, SpanKind, Style }
+import { FabrivalArgError, Fval1Parser, Palette, SpanKind, Style }
   from '@this/fabrival';
 
 import { DefaultPalette } from '#x/DefaultPalette';
@@ -89,12 +89,12 @@ describe('DefaultPalette', () => {
 
   test('throws an argument error for an unknown mode or depth', () => {
     expect(() => DefaultPalette.forMode('auto', 'rgb'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => DefaultPalette.forMode('', 'rgb'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => DefaultPalette.forMode('light', 'auto'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => DefaultPalette.recordForMode('auto'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

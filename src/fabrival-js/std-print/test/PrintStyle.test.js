@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { PrintStyle } from '@this/std-print';
 
 describe('PrintStyle', () => {
@@ -25,12 +25,12 @@ describe('PrintStyle', () => {
   test('checks its arguments', () => {
     const array = Fval1Parser.parseOne('[1]');
 
-    expect(() => new PrintStyle(array)).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle(array)).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
-    expect(() => new PrintStyle(null)).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle(null)).toThrow(FabrivalArgError);
     // @ts-expect-error: a JS object for a value, on purpose
-    expect(() => new PrintStyle({})).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle({})).toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a value, on purpose
-    expect(() => new PrintStyle('rgb')).toThrow(FabrivalArgumentError);
+    expect(() => new PrintStyle('rgb')).toThrow(FabrivalArgError);
   });
 });

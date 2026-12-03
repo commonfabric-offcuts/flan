@@ -3,7 +3,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInstance,
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FabricOutputStream } from '@this/std-core';
 
 const parse = (text) => Fval1Parser.parseOne(text);
@@ -253,7 +253,7 @@ describe('compareIntraType()', () => {
       const method = /** @type {*} */ (one)[`_model_op ${name}`];
 
       expect(method).toHaveLength(1);
-      expect(() => method.call(one, 1n)).toThrow(FabrivalArgumentError);
+      expect(() => method.call(one, 1n)).toThrow(FabrivalArgError);
     }
   });
 

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricSymbol } from '#x/FabricSymbol';
@@ -25,7 +25,7 @@ export class FabricInstance extends BaseFabricValue {
     super();
 
     if (!(tag instanceof FabricSymbol)) {
-      throw FabrivalArgumentError.mustBe('tag', 'FabricSymbol');
+      throw FabrivalArgError.mustBe('tag', 'FabricSymbol');
     }
 
     this.#tag     = tag;

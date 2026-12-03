@@ -64,7 +64,7 @@ const PROPERTY_REGEX =
   /^Property '([^']+)' does not exist on type '(.*)'\.( Did you mean .*)?$/;
 
 /** @type {RegExp} Matcher for an argument-type message: actual, expected. */
-const ARGUMENT_REGEX =
+const ARG_REGEX =
   /^Argument of type '(.*)' is not assignable to parameter of type '([A-Za-z]+)'\.$/;
 
 /**
@@ -167,7 +167,7 @@ function categoryOf(d, valueClasses) {
   }
 
   if (d.code === 'TS2345') {
-    const match = ARGUMENT_REGEX.exec(d.message);
+    const match = ARG_REGEX.exec(d.message);
 
     if (match
         && /\bBaseFabricValue\b/.test(match[1])

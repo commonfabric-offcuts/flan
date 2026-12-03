@@ -3,7 +3,7 @@ import {
   BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
   FabricString, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FabricDataFormats, FabricOutputStream } from '@this/std-core';
 import { PrintFormat, PrintTextStyle } from '@this/std-print';
 
@@ -73,7 +73,7 @@ describe('FabricOutputStream', () => {
 
     expect(FabricObject.CLASS_NAME).toBeNull();
     expect(() => new Nameless(new FabricIota(1n)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('is equal only to itself', () => {
@@ -91,18 +91,18 @@ describe('FabricOutputStream', () => {
 
     // @ts-expect-error: a bigint for an `iota`, on purpose
     expect(() => new FabricOutputStream(-7n, QUIET_SINK))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a print sink, on purpose
     expect(() => new FabricOutputStream(iota, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: an empty object for a print sink, on purpose
     expect(() => new FabricOutputStream(iota, {}))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a print sink with no `printValue`, on purpose
     expect(() => new FabricOutputStream(iota, { printStr: () => null }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new FabricObject(iota))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('`printStr` passes the string\'s content on and produces `void`', () => {
@@ -177,7 +177,7 @@ describe('FabricOutputStream', () => {
     const { stream } = recording();
 
     expect(dataFormat('debug')._model_write).toHaveLength(2);
-    expect(BaseFabricValue.optionalArgumentsOf(dataFormat('debug')._model_write))
+    expect(BaseFabricValue.optArgsOf(dataFormat('debug')._model_write))
       .toBe(0);
     expect(BaseFabricValue.keywordArgsOf(dataFormat('debug')._model_write))
       .toStrictEqual(

@@ -2,7 +2,7 @@ import {
   FabricBlob, FabricClass, FabricInt, FabricObject, FabricString
 } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
+  FabrivalArgError, FabrivalError, FabrivalRuntimeError,
   FabrivalSyntaxError
 } from '@this/error';
 import { StringUtil, Utf8Decoder } from '@this/util';
@@ -120,7 +120,7 @@ export class FabricInputStream extends FabricObject {
     super(iota);
 
     if (typeof source?.read !== 'function') {
-      throw FabrivalArgumentError.mustBe('source', 'ByteSource');
+      throw FabrivalArgError.mustBe('source', 'ByteSource');
     }
 
     this.#source = source;
@@ -312,7 +312,7 @@ export class FabricInputStream extends FabricObject {
   _model_readBytes(count) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(count instanceof FabricInt)) {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         'readBytes', 1, 'int', count.typeName);
     }
 
@@ -321,7 +321,7 @@ export class FabricInputStream extends FabricObject {
     const wanted = count.value;
 
     if (wanted < 0n) {
-      throw FabrivalRuntimeError.methodArgumentNegative('readBytes', 1, wanted);
+      throw FabrivalRuntimeError.methodArgNegative('readBytes', 1, wanted);
     } else if (wanted === 0n) {
       return new FabricBlob(new Uint8Array(0));
     }

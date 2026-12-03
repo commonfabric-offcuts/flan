@@ -1,5 +1,5 @@
 import { FormatSpec } from '@this/cli-common';
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 /**
  * The `--read-format` option, parsed: `<format>[:<variants>]`, where
@@ -45,21 +45,21 @@ export class ReadFormat {
    */
   constructor(format, multi, separator, hasVariants = false) {
     if (!ReadFormat.FORMATS.includes(format)) {
-      throw FabrivalArgumentError.mustBeOneOf('format', ReadFormat.FORMATS);
+      throw FabrivalArgError.mustBeOneOf('format', ReadFormat.FORMATS);
     } else if (typeof multi !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('multi', 'boolean');
+      throw FabrivalArgError.mustBe('multi', 'boolean');
     } else if (typeof hasVariants !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('hasVariants', 'boolean');
+      throw FabrivalArgError.mustBe('hasVariants', 'boolean');
     }
 
     if ((format === ReadFormat.STRING) && multi) {
       if ((separator === null)
           || !ReadFormat.SPLIT_VARIANTS.includes(separator)) {
-        throw FabrivalArgumentError.mustBeOneOf(
+        throw FabrivalArgError.mustBeOneOf(
           'separator', ReadFormat.SPLIT_VARIANTS);
       }
     } else if (separator !== null) {
-      throw FabrivalArgumentError.mustBe(
+      throw FabrivalArgError.mustBe(
         'separator', 'null, except for `string` with `multi`');
     }
 
@@ -201,7 +201,7 @@ export class ReadFormat {
    *
    * @param {string} text The option value.
    * @returns {ReadFormat} The parsed format.
-   * @throws {FabrivalArgumentError} Thrown if the value is malformed, with
+   * @throws {FabrivalArgError} Thrown if the value is malformed, with
    *   the message to report.
    */
   static parse(text) {
@@ -213,7 +213,7 @@ export class ReadFormat {
       variantsAlone: false
     });
 
-    const problem = (message) => FabrivalArgumentError.badFormatOption(message);
+    const problem = (message) => FabrivalArgError.badFormatOption(message);
     const format  = spec.format;
     const splits  =
       spec.variants.filter((v) => ReadFormat.SPLIT_VARIANTS.includes(v));

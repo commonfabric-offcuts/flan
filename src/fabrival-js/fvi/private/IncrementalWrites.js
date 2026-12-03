@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 /**
  * The `--incremental-writes` option: its parsing, and the decision it leads
@@ -17,7 +17,7 @@ export class IncrementalWrites {
    */
   constructor(mode) {
     if (!IncrementalWrites.MODES.includes(mode)) {
-      throw FabrivalArgumentError.mustBeOneOf('mode', IncrementalWrites.MODES);
+      throw FabrivalArgError.mustBeOneOf('mode', IncrementalWrites.MODES);
     }
 
     this.#mode = mode;

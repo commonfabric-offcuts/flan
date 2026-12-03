@@ -2,7 +2,7 @@ import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 import { AnsiRenderer, Palette } from '@this/std-tty';
 
@@ -69,7 +69,7 @@ export class ValueFormatter {
     try {
       spanStyle = Palette.styleFromValue(style.style);
     } catch (e) {
-      if (e instanceof FabrivalArgumentError) {
+      if (e instanceof FabrivalArgError) {
         throw FabrivalRuntimeError.printOptionValue(
           'style', 'a style record', e.message, ':');
       }
@@ -138,7 +138,7 @@ export class ValueFormatter {
     try {
       palette = Palette.fromValue(style.palette);
     } catch (e) {
-      if (e instanceof FabrivalArgumentError) {
+      if (e instanceof FabrivalArgError) {
         throw FabrivalRuntimeError.printOptionValue(
           'palette', 'a palette record', e.message, ':');
       }

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, StringUtil } from '@this/fabrival';
+import { FabrivalArgError, StringUtil } from '@this/fabrival';
 
 import { OutputBuffer } from '#x/OutputBuffer';
 
@@ -27,7 +27,7 @@ describe('constructor', () => {
       const [anySink, anyLimit] = /** @type {*} */ ([badSink, badLimit]);
 
       expect(() => new OutputBuffer(anySink, anyLimit))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     }
   });
 
@@ -68,7 +68,7 @@ describe('write()', () => {
     buffer.write('');
     expect(flushed).toStrictEqual([]);
     expect(() => buffer.write(/** @type {*} */ (5)))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('flushes the held text first when a text would make it longer than a string can be', () => {

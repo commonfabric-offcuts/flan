@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { HostByteCodec } from '#p/HostByteCodec';
 import { Hex } from '#x/Hex';
@@ -50,7 +50,7 @@ export class TwosComplement {
    */
   static fromBigint(n) {
     if (typeof n !== 'bigint') {
-      throw FabrivalArgumentError.mustBe('n', 'bigint');
+      throw FabrivalArgError.mustBe('n', 'bigint');
     }
 
     if ((n >= -0x8000_0000n) && (n <= 0x7fff_ffffn)) {
@@ -92,9 +92,9 @@ export class TwosComplement {
    */
   static toBigint(bytes) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     } else if (bytes.length === 0) {
-      throw FabrivalArgumentError.mustBeNonEmpty('bytes');
+      throw FabrivalArgError.mustBeNonEmpty('bytes');
     }
 
     const length   = bytes.length;
@@ -129,7 +129,7 @@ export class TwosComplement {
    */
   static isMinimal(bytes) {
     if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+      throw FabrivalArgError.mustBe('bytes', 'Uint8Array');
     } else if (bytes.length === 0) {
       return false;
     } else if (bytes.length === 1) {

@@ -3,7 +3,7 @@ import { JsonParser, JsonStringifier } from '@this/codec-json';
 import {
   FabricArray, FabricFloat, FabricRecord, FabricString
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
@@ -92,9 +92,9 @@ describe('JsonStringifier.stringify()', () => {
 
   test('requires a value', () => {
     // @ts-expect-error: a number for a value, on purpose
-    expect(() => JsonStringifier.stringify(1)).toThrow(FabrivalArgumentError);
+    expect(() => JsonStringifier.stringify(1)).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
-    expect(() => JsonStringifier.spans(null)).toThrow(FabrivalArgumentError);
+    expect(() => JsonStringifier.spans(null)).toThrow(FabrivalArgError);
   });
 });
 
@@ -185,7 +185,7 @@ describe('compact form', () => {
 
   test('throws an argument error for an unknown form', () => {
     expect(() => JsonStringifier.spans(Fval1Parser.parseOne('1.'), 'tight'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(JsonStringifier.FORMS).toStrictEqual(['simple-indented', 'compact']);
   });
 });
@@ -324,7 +324,7 @@ describe('JsonStringifier.write()', () => {
     const value = Fval1Parser.parseOne('1.');
 
     expect(() => JsonStringifier.write(value, 'florp', new TextSink()))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('has written the text before the point of failure, through a sink that passes it on', () => {

@@ -1,6 +1,6 @@
 import { FabricFunction, FabricInt } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Function, FunctionDefs, Literal,
@@ -129,7 +129,7 @@ describe('FunctionDefs', () => {
       ['two functions of one name', [fnNode('f'), fnNode('f')]]
     ])('rejects functions that are %s', (label_unused, functions) => {
       expect(() => FunctionDefs.of(/** @type {*} */ (functions)))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
 
     test('survives `withoutSpans()`', () => {
@@ -146,11 +146,11 @@ describe('FunctionDefs', () => {
       const defs = FunctionDefs.of([fnNode('f')]);
 
       expect(() => StatementSequence.of([VarDef.of('f', one), defs]))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       expect(() => Block.of([defs, VarDef.of('f', one)]))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       expect(() => Block.of([defs, FunctionDefs.of([fnNode('f')])]))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
       expect(() => Block.of([defs, VarDef.of('g', one)])).not.toThrow();
     });
   });

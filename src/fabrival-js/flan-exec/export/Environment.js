@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { Variable } from '#x/Variable';
 
@@ -95,14 +95,14 @@ export class Environment {
    *
    * @param {string} name The name.
    * @returns {BaseFabricValue} Its value.
-   * @throws {FabrivalArgumentError} Thrown if the name is not bound, or is
+   * @throws {FabrivalArgError} Thrown if the name is not bound, or is
    *   bound to `void`.
    */
   lookup(name) {
     const result = this.lookupElseNull(name);
 
     if (result === null) {
-      throw FabrivalArgumentError.unboundName(name);
+      throw FabrivalArgError.unboundName(name);
     }
 
     return result;
@@ -173,7 +173,7 @@ export class Environment {
     Environment.#checkName(name);
 
     if (!(variable instanceof Variable)) {
-      throw FabrivalArgumentError.mustBe('variable', 'Variable');
+      throw FabrivalArgError.mustBe('variable', 'Variable');
     }
 
     const bindings = new Map(this.#bindings);
@@ -238,7 +238,7 @@ export class Environment {
    */
   static #checkName(name) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     }
 
     return name;

@@ -1,5 +1,5 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
-import { FabricBoolean, FabrivalArgumentError } from '@this/fabrival';
+import { FabricBoolean, FabrivalArgError } from '@this/fabrival';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
@@ -19,9 +19,9 @@ describe('Options', () => {
     expect(new Options({ ...base, tty }).tty).toBe(tty);
     expect(new Options(base).tty).toBe(TtyOptions.DEFAULT);
     expect(() => new Options({ ...base, tty: {} }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...base, tty: null }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('holds the arguments and their format, and checks them', () => {
@@ -40,11 +40,11 @@ describe('Options', () => {
     expect(Object.isFrozen(new Options({ ...base, args: ['a'] }).args)).toBe(true);
     expect(new Options({ ...base, argFormat: 'json' }).argFormat).toBe('json');
     expect(() => new Options({ ...base, args: 'a' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...base, args: [1] }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...base, argFormat: 'fval1:compact' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('holds its parts, frozen', () => {
@@ -94,7 +94,7 @@ describe('Options', () => {
     expect(new Options({ ...parts, noRead: true }).noRead).toBe(true);
     expect(new Options({ ...parts, noRead: false }).noRead).toBe(false);
     expect(() => new Options({ ...parts, noRead: 'yes' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('holds `incrementalWrites`, `auto` by default, and checks it', () => {
@@ -112,7 +112,7 @@ describe('Options', () => {
     expect(new Options({ ...parts, incrementalWrites: off }).incrementalWrites)
       .toBe(off);
     expect(() => new Options({ ...parts, incrementalWrites: 'off' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('throws an argument error for a bad part', () => {
@@ -122,17 +122,17 @@ describe('Options', () => {
     };
 
     expect(() => new Options({ ...good, readFormat: 'fvj1' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...good, expression: null }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...good, loadFrom: 1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...good, readFrom: 'a' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...good, values: [1] }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new Options({ ...good, writeFormat: 'compact' }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   describe('printOptions()', () => {

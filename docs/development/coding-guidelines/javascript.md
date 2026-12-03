@@ -402,7 +402,7 @@ outside could tell, and the code does neither.
   named `_model_` and then the method's name, and declaring exactly the
   parameters Flan's method takes, since the runtime takes the arity from the
   function's `length`. An optional argument is a parameter with a default of
-  `null`, declared to the base class with `_prot_optionalArguments()`;
+  `null`, declared to the base class with `_prot_optArgs()`;
   keyword arguments, which the member receives as a `Map` after its
   positional parameters, are declared with `_prot_keywordArgs()` and taken by
   a last parameter with a default of `null`; and a member returns `null` when
@@ -485,7 +485,7 @@ subclasses of `FabrivalError`, each with a `static NAME`:
 * `FabrivalSyntaxError`: text does not parse. Carries a location.
 * `FabrivalRuntimeError`: a program cannot be evaluated, or a value cannot be
   written.
-* `FabrivalArgumentError`: a caller misused the library's own API (an argument
+* `FabrivalArgError`: a caller misused the library's own API (an argument
   of the wrong type or out of range, or an attempt to construct a value the
   API hands out only as a fixed instance).
 * `FabrivalInternalError`: a library invariant was violated, which is a bug in
@@ -501,7 +501,7 @@ Each class composes its message text in `static` factory methods, one per
 distinct situation, named for the situation:
 `FabrivalRuntimeError.indexOutOfRange(index, length)`,
 `FabrivalSyntaxError.expected(what, location)`,
-`FabrivalArgumentError.mustBe(argumentName, typeName)`, and so on. Code that
+`FabrivalArgError.mustBe(argName, typeName)`, and so on. Code that
 detects a problem calls the factory with the facts and never writes message
 text itself, so the prose is collated on the error class and stays out of the
 main logic. A syntax-error factory takes the facts followed by a `location`,

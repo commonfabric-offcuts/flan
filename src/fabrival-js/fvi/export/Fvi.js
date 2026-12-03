@@ -1,5 +1,5 @@
 import { Exit } from '@this/cli-common';
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { FviRunner } from '#p/FviRunner';
 
@@ -62,12 +62,12 @@ export class Fvi {
    */
   static run(args, io) {
     if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
-      throw FabrivalArgumentError.mustBe('args', 'Array<string>');
+      throw FabrivalArgError.mustBe('args', 'Array<string>');
     } else if ((io === null) || (typeof io !== 'object')) {
-      throw FabrivalArgumentError.mustBe('io', 'object');
+      throw FabrivalArgError.mustBe('io', 'object');
     } else if (!Array.isArray(io.argv)
         || !io.argv.every((a) => typeof a === 'string')) {
-      throw FabrivalArgumentError.mustBe('io.argv', 'Array<string>');
+      throw FabrivalArgError.mustBe('io.argv', 'Array<string>');
     }
 
     let runner = null;

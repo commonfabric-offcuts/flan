@@ -3,7 +3,7 @@ import {
   FabricFunction, FabricHash, FabricInstance, FabricInt, FabricIota, FabricNull,
   FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricGlobals } from '@this/std-core';
@@ -175,9 +175,9 @@ describe('Fid1', () => {
 
   test('throws an argument error for a non-value', () => {
     // @ts-expect-error: a string for a value, on purpose
-    expect(() => Fid1.streamOf('hello')).toThrow(FabrivalArgumentError);
+    expect(() => Fid1.streamOf('hello')).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
-    expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
+    expect(() => Fid1.hash(null)).toThrow(FabrivalArgError);
   });
 
   test('hashes a `quant` under a standard quant unit with an `int` value in its unit\'s form', () => {
@@ -267,7 +267,7 @@ describe('Fid1', () => {
     expect(() => str('x').hash('md5')).toThrow(FabrivalRuntimeError);
     expect(() => str('x').hash('md5')).toThrow('Unknown hash algorithm: `md5`.');
     // @ts-expect-error: a number for a string, on purpose
-    expect(() => str('x').hash(1)).toThrow(FabrivalArgumentError);
+    expect(() => str('x').hash(1)).toThrow(FabrivalArgError);
   });
 });
 

@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
@@ -41,7 +41,7 @@ export class VarRef extends FabricInstance {
    */
   constructor(name, span = null) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -109,7 +109,7 @@ export class VarRef extends FabricInstance {
    */
   static referenceTextOf(name) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     }
 
     const isBare = IdentifierUtil.isIdentifier(name)

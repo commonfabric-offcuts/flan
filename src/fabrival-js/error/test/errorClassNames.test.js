@@ -4,18 +4,18 @@
  */
 
 import {
-  FabrivalArgumentError, FabrivalError, FabrivalInternalError,
+  FabrivalArgError, FabrivalError, FabrivalInternalError,
   FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 
 describe('error class names', () => {
   test('are stable literals, not derived from the class bindings', () => {
     expect(FabrivalError.NAME).toBe('FabrivalError');
-    expect(FabrivalArgumentError.NAME).toBe('FabrivalArgumentError');
+    expect(FabrivalArgError.NAME).toBe('FabrivalArgError');
     expect(FabrivalInternalError.NAME).toBe('FabrivalInternalError');
     expect(FabrivalRuntimeError.NAME).toBe('FabrivalRuntimeError');
     expect(FabrivalSyntaxError.NAME).toBe('FabrivalSyntaxError');
-    expect(FabrivalArgumentError.mustBe('x', 'string').name).toBe('FabrivalArgumentError');
+    expect(FabrivalArgError.mustBe('x', 'string').name).toBe('FabrivalArgError');
     expect(FabrivalInternalError.abstractMethod('x').name).toBe('FabrivalInternalError');
     expect(new FabrivalError('x').name).toBe('FabrivalError');
     expect(FabrivalRuntimeError.unsupportedGetter('x', 'null').name).toBe('FabrivalRuntimeError');

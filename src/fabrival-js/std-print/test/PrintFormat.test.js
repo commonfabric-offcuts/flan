@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintFormat, PrintStyle } from '@this/std-print';
 
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
@@ -44,23 +44,23 @@ describe('PrintFormat', () => {
 
   test('checks its arguments', () => {
     expect(() => new PrintFormat('florp', true, false))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a boolean, on purpose
     expect(() => new PrintFormat('json', 1, false))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a boolean, on purpose
     expect(() => new PrintFormat('json', true, 1))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new PrintFormat('fvj1', true, false))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new PrintFormat('fvj1', false, true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new PrintFormat('json', true, true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new PrintFormat('debug', true, true))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => PrintFormat.fromOptions(Fval1Parser.parseOne('[1]')))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('the default is the `debug` form, indented', () => {
@@ -115,7 +115,7 @@ describe('PrintFormat', () => {
     expect(PrintFormat.DEFAULT.style).toBeNull();
     // @ts-expect-error: an empty object for a `PrintStyle`, on purpose
     expect(() => new PrintFormat('fval1', true, false, {}))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('holds a width, or none', () => {
@@ -127,12 +127,12 @@ describe('PrintFormat', () => {
     expect(PrintFormat.NO_WIDTH_NAME).toBe('none');
     expect(PrintFormat.KEY_WIDTH).toBe('width');
     expect(() => new PrintFormat('fval1', true, false, null, 80.5))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new PrintFormat('fval1', true, false, null, -Infinity))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a number, on purpose
     expect(() => new PrintFormat('fval1', true, false, null, '80'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test.each`

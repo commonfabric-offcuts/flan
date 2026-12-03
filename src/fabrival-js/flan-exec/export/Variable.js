@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 /**
  * A variable: the mutable cell a mutable declaration (`let`) binds its name
@@ -13,19 +13,19 @@ export class Variable {
   #value;
 
   /** @type {boolean} Whether the variable may hold `void`. */
-  #optional;
+  #opt;
 
   /**
    * Constructs an instance.
    *
    * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
    *   which only an optional variable may hold.
-   * @param {boolean} [optional] Whether the variable may hold `void`
+   * @param {boolean} [opt] Whether the variable may hold `void`
    *   (`false` by default).
    */
-  constructor(value, optional = false) {
-    this.#optional = optional;
-    this.#value    = Variable.#checkValue(value, optional);
+  constructor(value, opt = false) {
+    this.#opt   = opt;
+    this.#value = Variable.#checkValue(value, opt);
   }
 
   //
@@ -36,8 +36,8 @@ export class Variable {
    * @returns {boolean} Whether the variable may hold `void` (whether it was
    * declared `let ?<name>`).
    */
-  get optional() {
-    return this.#optional;
+  get opt() {
+    return this.#opt;
   }
 
   /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
@@ -52,7 +52,7 @@ export class Variable {
    *   only an optional variable may hold.
    */
   set value(value) {
-    this.#value = Variable.#checkValue(value, this.#optional);
+    this.#value = Variable.#checkValue(value, this.#opt);
   }
 
   //
@@ -64,13 +64,13 @@ export class Variable {
    * variable may hold it.
    *
    * @param {?BaseFabricValue} value The value, or `null` for `void`.
-   * @param {boolean} optional Whether the variable may hold `void`.
+   * @param {boolean} opt Whether the variable may hold `void`.
    * @returns {?BaseFabricValue} `value`.
    */
-  static #checkValue(value, optional) {
+  static #checkValue(value, opt) {
     if (value === null) {
-      if (!optional) {
-        throw FabrivalArgumentError.mustBe('value', 'a value');
+      if (!opt) {
+        throw FabrivalArgError.mustBe('value', 'a value');
       }
     } else {
       BaseFabricValue.mustBeValue(value);

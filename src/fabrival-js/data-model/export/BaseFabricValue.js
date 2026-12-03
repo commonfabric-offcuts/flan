@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 
 /**
  * @typedef {new (...args: any[]) => BaseFabricValue} ValueClass A concrete
@@ -33,7 +33,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   exactly the parameters Flan's method takes (no rest parameters), since
  *   the runtime takes the method's arity from the function's own `length`; a
  *   method with optional arguments declares each with a default of `null`
- *   and says how many there are with `_prot_optionalArguments()`. A method
+ *   and says how many there are with `_prot_optArgs()`. A method
  *   which takes any number of arguments (a **variadic** method) takes them
  *   as rest parameters, checks their count itself if it cares, and says so
  *   with `_prot_variadic()`: the method `op ()` (the member
@@ -64,7 +64,7 @@ export class BaseFabricValue {
    */
   constructor() {
     if (new.target === BaseFabricValue) {
-      throw FabrivalArgumentError.abstractClass('BaseFabricValue');
+      throw FabrivalArgError.abstractClass('BaseFabricValue');
     }
 
     Object.freeze(this);
@@ -327,7 +327,7 @@ export class BaseFabricValue {
    */
   hash(name) {
     if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
+      throw FabrivalArgError.mustBe('name', 'string');
     }
 
     const hasher = BaseFabricValue.#hashers.get(name);
@@ -364,7 +364,7 @@ export class BaseFabricValue {
     BaseFabricValue.mustBeValue(algorithm);
 
     if (algorithm.typeName !== 'symbol') {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         'hash', 1, 'symbol', algorithm.typeName);
     }
 
@@ -696,7 +696,7 @@ export class BaseFabricValue {
    * @type {WeakMap<Function, number>} How many optional arguments each
    * member of the model protocol that has any takes.
    */
-  static #optionalCounts = new WeakMap();
+  static #optCounts = new WeakMap();
 
   /**
    * @type {WeakSet<Function>} The members of the model protocol which take
@@ -743,13 +743,13 @@ export class BaseFabricValue {
    *
    * @param {string} typeName The type name.
    * @returns {ValueClass} The class.
-   * @throws {FabrivalArgumentError} Thrown if there is no such type.
+   * @throws {FabrivalArgError} Thrown if there is no such type.
    */
   static classForTypeName(typeName) {
     const result = BaseFabricValue.#classes.get(typeName);
 
     if (result === undefined) {
-      throw FabrivalArgumentError.unknownTypeName(typeName);
+      throw FabrivalArgError.unknownTypeName(typeName);
     }
 
     return result;
@@ -760,11 +760,11 @@ export class BaseFabricValue {
    *
    * @param {*} value The thing in question.
    * @returns {BaseFabricValue} `value`.
-   * @throws {FabrivalArgumentError} Thrown if `value` is not a `FabricValue`.
+   * @throws {FabrivalArgError} Thrown if `value` is not a `FabricValue`.
    */
   static mustBeValue(value) {
     if (!(value instanceof BaseFabricValue)) {
-      throw FabrivalArgumentError.notFabricValue(value);
+      throw FabrivalArgError.notFabricValue(value);
     }
 
     return value;
@@ -780,7 +780,7 @@ export class BaseFabricValue {
    *
    * @param {{ NAME: string, hash: (value: BaseFabricValue) => BaseFabricValue
    *   }} hasher The implementation class.
-   * @throws {FabrivalArgumentError} Thrown if `hasher` lacks a non-empty
+   * @throws {FabrivalArgError} Thrown if `hasher` lacks a non-empty
    *   string `NAME` or a `hash` function, or if its name is already
    *   registered to a different class.
    */
@@ -788,9 +788,9 @@ export class BaseFabricValue {
     const name = hasher?.NAME;
 
     if ((typeof name !== 'string') || (name === '')) {
-      throw FabrivalArgumentError.mustHaveProperty('hasher', 'NAME', 'string');
+      throw FabrivalArgError.mustHaveProperty('hasher', 'NAME', 'string');
     } else if (typeof hasher.hash !== 'function') {
-      throw FabrivalArgumentError.mustHaveProperty('hasher', 'hash', 'function');
+      throw FabrivalArgError.mustHaveProperty('hasher', 'hash', 'function');
     }
 
     const registered = BaseFabricValue.#hashers.get(name);
@@ -798,21 +798,21 @@ export class BaseFabricValue {
     if (registered === undefined) {
       BaseFabricValue.#hashers.set(name, hasher);
     } else if (registered !== hasher) {
-      throw FabrivalArgumentError.hashAlgorithmTaken(name);
+      throw FabrivalArgError.hashAlgorithmTaken(name);
     }
   }
 
   /**
    * Gets how many optional arguments a member of the model protocol takes,
    * after the ones its function declares: `0` unless its class said
-   * otherwise with {@link BaseFabricValue._prot_optionalArguments}. The
+   * otherwise with {@link BaseFabricValue._prot_optArgs}. The
    * language runtime calls this, to check a method call's argument count.
    *
    * @param {Function} method The member, a function.
    * @returns {number} The count.
    */
-  static optionalArgumentsOf(method) {
-    return BaseFabricValue.#optionalCounts.get(method) ?? 0;
+  static optArgsOf(method) {
+    return BaseFabricValue.#optCounts.get(method) ?? 0;
   }
 
   /**
@@ -868,11 +868,11 @@ export class BaseFabricValue {
     const method = /** @type {*} */ (this.prototype)[member];
 
     if (typeof method !== 'function') {
-      throw FabrivalArgumentError.mustBe('name', 'name of a model method');
+      throw FabrivalArgError.mustBe('name', 'name of a model method');
     } else if ((keywords !== null)
         && !(Array.isArray(keywords)
           && keywords.every((k) => (typeof k === 'string')))) {
-      throw FabrivalArgumentError.mustBe('keywords',
+      throw FabrivalArgError.mustBe('keywords',
         'array of strings, or null');
     }
 
@@ -892,17 +892,17 @@ export class BaseFabricValue {
    * @param {number} count How many optional arguments it takes, a positive
    *   integer.
    */
-  static _prot_optionalArguments(name, count) {
+  static _prot_optArgs(name, count) {
     const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
     const method = /** @type {*} */ (this.prototype)[member];
 
     if (typeof method !== 'function') {
-      throw FabrivalArgumentError.mustBe('name', 'name of a model method');
+      throw FabrivalArgError.mustBe('name', 'name of a model method');
     } else if (!Number.isInteger(count) || (count < 1)) {
-      throw FabrivalArgumentError.mustBe('count', 'positive integer');
+      throw FabrivalArgError.mustBe('count', 'positive integer');
     }
 
-    BaseFabricValue.#optionalCounts.set(method, count);
+    BaseFabricValue.#optCounts.set(method, count);
   }
 
   /**
@@ -918,7 +918,7 @@ export class BaseFabricValue {
     const method = /** @type {*} */ (this.prototype)[member];
 
     if (typeof method !== 'function') {
-      throw FabrivalArgumentError.mustBe('name', 'name of a model method');
+      throw FabrivalArgError.mustBe('name', 'name of a model method');
     }
 
     BaseFabricValue.#variadicMethods.add(method);

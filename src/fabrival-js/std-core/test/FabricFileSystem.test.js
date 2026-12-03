@@ -3,7 +3,7 @@ import {
   BaseFabricValue, FabricBlob, FabricIota, FabricObject, FabricString,
   IotaFactory
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import {
   FabricFileSystem, FabricInputStream, FabricOutputStream
 } from '@this/std-core';
@@ -114,11 +114,11 @@ describe('FabricFileSystem', () => {
 
     // @ts-expect-error: no opener, on purpose
     expect(() => new FabricFileSystem(iota, new IotaFactory(), null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new FabricFileSystem(iota, new IotaFactory(),
       // @ts-expect-error: an opener without `openOutput`, on purpose
       { openSource: () => null }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('`openRead()` opens an input stream over the file, named by its path, with the next `iota`', () => {

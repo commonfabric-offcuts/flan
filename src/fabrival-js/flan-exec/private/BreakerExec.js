@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FabricBreaker } from '@this/std-core';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -65,7 +65,7 @@ export class BreakerExec {
     const iotaFactory = env.iotaFactory;
 
     if (iotaFactory === null) {
-      throw FabrivalArgumentError.mustBe('env', 'an environment of a vat');
+      throw FabrivalArgError.mustBe('env', 'an environment of a vat');
     }
 
     const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);

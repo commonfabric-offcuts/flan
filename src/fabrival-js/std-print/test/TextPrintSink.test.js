@@ -1,5 +1,5 @@
 import {
-  FabrivalArgumentError, FlanParser, FlanRuntime, Fval1Parser, PrintFormat,
+  FabrivalArgError, FlanParser, FlanRuntime, Fval1Parser, PrintFormat,
   TextPrintSink, ValueFormatter, Vat
 } from '@this/fabrival';
 
@@ -16,7 +16,7 @@ const prepare = (text) =>
 describe('TextPrintSink', () => {
   test('checks its argument', () => {
     // @ts-expect-error: `null` for a function, on purpose
-    expect(() => new TextPrintSink(null)).toThrow(FabrivalArgumentError);
+    expect(() => new TextPrintSink(null)).toThrow(FabrivalArgError);
   });
 
   test('writes what a program prints, in order', () => {

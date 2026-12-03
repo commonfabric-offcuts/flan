@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { CharStream } from '@this/lexer';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
@@ -39,6 +39,6 @@ describe('WhitespaceTokenizer', () => {
 
   test('requires a stream', () => {
     // @ts-expect-error: a string for a `CharStream`, on purpose
-    expect(() => new WhitespaceTokenizer('x')).toThrow(FabrivalArgumentError);
+    expect(() => new WhitespaceTokenizer('x')).toThrow(FabrivalArgError);
   });
 });

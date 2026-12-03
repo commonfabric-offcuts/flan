@@ -1,5 +1,5 @@
 import { FabricInstance } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -34,7 +34,7 @@ export class IsVoid extends FabricInstance {
    */
   constructor(expr, span = null) {
     if (!AstPayload.isExpression(expr)) {
-      throw FabrivalArgumentError.mustBe('expr', IsVoid.#EXPRESSION);
+      throw FabrivalArgError.mustBe('expr', IsVoid.#EXPRESSION);
     }
 
     const theSpan = AstPayload.spanOf(span);

@@ -1,5 +1,5 @@
 import { JsonEntry, JsonNode } from '@this/codec-json';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { CharStream, Token } from '@this/lexer';
 
 const stream = new CharStream('{"a": 1}', 'f');
@@ -32,21 +32,21 @@ describe('JsonNode and JsonEntry', () => {
     const notEntry = [{ key: 'a' }];
 
     expect(() => new JsonNode('float', 1, at))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a `Token`, on purpose
     expect(() => new JsonNode('number', 1, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     const location = /** @type {*} */ ({ line: 1, column: 1 });
     expect(() => new JsonNode('number', 1, location))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: numbers for child nodes, on purpose
     expect(() => new JsonNode('array', null, at, notNodes))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new JsonNode('object', null, at, [], notEntry))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a string, on purpose
-    expect(() => new JsonEntry(1, at, one)).toThrow(FabrivalArgumentError);
+    expect(() => new JsonEntry(1, at, one)).toThrow(FabrivalArgError);
     // @ts-expect-error: a number for a child node, on purpose
-    expect(() => new JsonEntry('a', at, 1)).toThrow(FabrivalArgumentError);
+    expect(() => new JsonEntry('a', at, 1)).toThrow(FabrivalArgError);
   });
 });

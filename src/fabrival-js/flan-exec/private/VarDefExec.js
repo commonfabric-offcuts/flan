@@ -30,7 +30,7 @@ export class VarDefExec {
   #expression;
 
   /** @type {boolean} Whether the name may be bound to `void`. */
-  #optional;
+  #opt;
 
   /** @type {boolean} Whether the declaration is mutable (`let`). */
   #mutable;
@@ -43,16 +43,16 @@ export class VarDefExec {
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
-   * @param {boolean} [optional] Whether the name may be bound to `void`
+   * @param {boolean} [opt] Whether the name may be bound to `void`
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default).
    */
-  constructor(name, expression, span, optional = false, mutable = false) {
+  constructor(name, expression, span, opt = false, mutable = false) {
     this.#name       = name;
     this.#span       = span;
     this.#expression = expression;
-    this.#optional   = optional;
+    this.#opt        = opt;
     this.#mutable    = mutable;
     Object.freeze(this);
   }
@@ -77,7 +77,7 @@ export class VarDefExec {
    *   the declaration is optional, produces `void`.
    */
   bind(env) {
-    if (this.#optional) {
+    if (this.#opt) {
       let value;
 
       try {

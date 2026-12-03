@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { SpanKind, TextPassSink, TextSink } from '@this/output';
 import { StringUtil } from '@this/util';
 
@@ -44,13 +44,13 @@ function writeSample(out) {
 describe('TextPassSink', () => {
   test('checks its arguments', () => {
     expect(() => new TextPassSink(() => null, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new TextPassSink(() => null, { batchLength: 0 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new TextPassSink(() => null, { batchLength: 1.5 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new TextPassSink(() => null, { florp: 1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(TextPassSink.BATCH_LENGTH).toBe(65536);
   });
 

@@ -1,6 +1,6 @@
 import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
 import { StringUtil, TagSyntax } from '@this/util';
 
@@ -82,7 +82,7 @@ export class DebugStringifier {
    */
   static write(value, format, out) {
     if (typeof out?.emit !== 'function') {
-      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+      throw FabrivalArgError.mustBe('out', 'IntfOutputSink');
     }
 
     DebugStringifier.#write(value, format, out);
@@ -94,12 +94,12 @@ export class DebugStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
-   * @throws {FabrivalArgumentError} Thrown if the format is not one of
+   * @throws {FabrivalArgError} Thrown if the format is not one of
    *   {@link #FORMATS}.
    */
   static #write(value, format, out) {
     if (!DebugStringifier.FORMATS.includes(format)) {
-      throw FabrivalArgumentError.unknownFormat(format);
+      throw FabrivalArgError.unknownFormat(format);
     }
 
     const writer =

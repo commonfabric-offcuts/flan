@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricClass } from '#x/FabricClass';
@@ -16,7 +16,7 @@ import { FabricObject } from '#x/FabricObject';
  */
 
 /**
- * @typedef {{ key: string, optional: boolean }} KeywordParam
+ * @typedef {{ key: string, opt: boolean }} KeywordParam
  * A keyword parameter of a function: the keyword's name, and whether a call
  * may leave it out.
  */
@@ -47,7 +47,7 @@ export class FabricFunction extends FabricObject {
    * @type {number} How many more arguments than the arity a call may give,
    * for a function with optional parameters (and no rest parameter).
    */
-  #optionalCount;
+  #optCount;
 
   /**
    * @type {?ReadonlyArray<KeywordParam>} The keyword parameters, or `null`
@@ -64,25 +64,25 @@ export class FabricFunction extends FabricObject {
    * @param {FunctionBody} body Function that a call runs.
    * @param {boolean} [hasRest] Whether a call may give more arguments than
    *   `arity`, which is then the fewest it may give; default `false`.
-   * @param {number} [optionalCount] How many more arguments than `arity` a
+   * @param {number} [optCount] How many more arguments than `arity` a
    *   call may give, for a function with that many optional parameters, a
    *   non-negative integer; default `0`. Of no effect with `hasRest`.
    * @param {?ReadonlyArray<KeywordParam>} [keywords] The keyword parameters,
    *   with no keyword twice; or `null` (the default) for none, as for an
    *   empty array.
    */
-  constructor(iota, arity, body, hasRest = false, optionalCount = 0,
+  constructor(iota, arity, body, hasRest = false, optCount = 0,
       keywords = null) {
     super(iota);
 
     if (!Number.isInteger(arity) || (arity < 0)) {
-      throw FabrivalArgumentError.mustBe('arity', 'non-negative integer');
+      throw FabrivalArgError.mustBe('arity', 'non-negative integer');
     } else if (typeof body !== 'function') {
-      throw FabrivalArgumentError.mustBe('body', 'function');
+      throw FabrivalArgError.mustBe('body', 'function');
     } else if (typeof hasRest !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('hasRest', 'boolean');
-    } else if (!Number.isInteger(optionalCount) || (optionalCount < 0)) {
-      throw FabrivalArgumentError.mustBe('optionalCount',
+      throw FabrivalArgError.mustBe('hasRest', 'boolean');
+    } else if (!Number.isInteger(optCount) || (optCount < 0)) {
+      throw FabrivalArgError.mustBe('optCount',
         'non-negative integer');
     }
 
@@ -91,7 +91,7 @@ export class FabricFunction extends FabricObject {
     this.#arity         = arity;
     this.#body          = body;
     this.#hasRest       = hasRest;
-    this.#optionalCount = optionalCount;
+    this.#optCount = optCount;
     this.#keywords      = theKeywords;
   }
 
@@ -127,8 +127,8 @@ export class FabricFunction extends FabricObject {
    * @returns {number} How many more arguments than {@link #arity} a call may
    * give, for a function with optional parameters: `0` if it has none.
    */
-  get optionalCount() {
-    return this.#optionalCount;
+  get optCount() {
+    return this.#optCount;
   }
 
   /**
@@ -226,7 +226,7 @@ export class FabricFunction extends FabricObject {
     }
 
     for (const p of params) {
-      if (!p.optional && !given.has(p.key)) {
+      if (!p.opt && !given.has(p.key)) {
         throw FabrivalRuntimeError.functionMissingKeyword(this.name, p.key);
       }
     }
@@ -244,18 +244,18 @@ export class FabricFunction extends FabricObject {
   #checkCount(count) {
     if (this.#hasRest) {
       if (count < this.#arity) {
-        throw FabrivalRuntimeError.functionArgumentCountAtLeast(
+        throw FabrivalRuntimeError.functionArgCountAtLeast(
           this.name, this.#arity, count);
       }
-    } else if (this.#optionalCount !== 0) {
-      const most = this.#arity + this.#optionalCount;
+    } else if (this.#optCount !== 0) {
+      const most = this.#arity + this.#optCount;
 
       if ((count < this.#arity) || (count > most)) {
-        throw FabrivalRuntimeError.functionArgumentCountRange(
+        throw FabrivalRuntimeError.functionArgCountRange(
           this.name, this.#arity, most, count);
       }
     } else if (count !== this.#arity) {
-      throw FabrivalRuntimeError.functionArgumentCount(
+      throw FabrivalRuntimeError.functionArgCount(
         this.name, this.#arity, count);
     }
   }
@@ -291,7 +291,7 @@ export class FabricFunction extends FabricObject {
    * @returns {FabricFunction} The argument, as a function.
    * @throws {FabrivalRuntimeError} Thrown if it is not a function.
    */
-  static mustBeFunctionArgument(method, index, value) {
+  static mustBeFunctionArg(method, index, value) {
     // A program's value, so checked: what it is is not known by construction.
     if (value instanceof FabricFunction) {
       return value;
@@ -300,7 +300,7 @@ export class FabricFunction extends FabricObject {
     const actualClass =
       (value instanceof FabricObject) ? value.className : null;
 
-    throw FabrivalRuntimeError.methodArgumentClass(
+    throw FabrivalRuntimeError.methodArgClass(
       method, index, 'Function', value.typeName, actualClass);
   }
 
@@ -317,26 +317,26 @@ export class FabricFunction extends FabricObject {
       return null;
     }
 
-    const what = 'array of `{ key: string, optional: boolean }`, '
+    const what = 'array of `{ key: string, opt: boolean }`, '
       + 'no key twice, or null';
 
     if (!Array.isArray(keywords)) {
-      throw FabrivalArgumentError.mustBe('keywords', what);
+      throw FabrivalArgError.mustBe('keywords', what);
     }
 
     const keys = new Set();
 
     return Object.freeze(keywords.map((k) => {
-      const { key, optional } = k ?? {};
+      const { key, opt } = k ?? {};
 
-      if ((typeof key !== 'string') || (typeof optional !== 'boolean')
+      if ((typeof key !== 'string') || (typeof opt !== 'boolean')
           || keys.has(key)) {
-        throw FabrivalArgumentError.mustBe('keywords', what);
+        throw FabrivalArgError.mustBe('keywords', what);
       }
 
       keys.add(key);
 
-      return Object.freeze({ key, optional });
+      return Object.freeze({ key, opt });
     }));
   }
 

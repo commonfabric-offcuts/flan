@@ -7,9 +7,9 @@ or expression is a tree of nodes which are data and do nothing, each with a
 is a parsed statement sequence, each statement an expression, a
 declaration (a `VarDef`, with a `name` and the `expr` whose value the name
 is bound to, `mutable` for a `let`, whose variable an assignment may change,
-and `optional` for one which may bind it to `void`, which an optional
+and `opt` for one which may bind it to `void`, which an optional
 argument desugars to), an assignment (a `VarSet`, with the `name` of a
-`let`'s variable, the `expr` whose value it is given, and `optional` for one
+`let`'s variable, the `expr` whose value it is given, and `opt` for one
 which may give it `void`), or a run of function statements (a
 `FunctionDefs`, whose named `functions` are bound together, `letrec`). An expression is one of:
 

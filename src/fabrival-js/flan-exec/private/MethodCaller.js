@@ -50,8 +50,8 @@ export class MethodCaller {
    * @returns {string} What one of the method's arguments is called in an
    * error message (`call argument`, `bracket key`, `method argument`).
    */
-  get argumentName() {
-    return MethodCaller.#ARGUMENT_NAMES[this.#form];
+  get argName() {
+    return MethodCaller.#ARG_NAMES[this.#form];
   }
 
   /**
@@ -89,16 +89,16 @@ export class MethodCaller {
     }
 
     if (!BaseFabricValue.isVariadic(method)) {
-      const arity    = method.length;
-      const optional = BaseFabricValue.optionalArgumentsOf(method);
+      const arity = method.length;
+      const opt   = BaseFabricValue.optArgsOf(method);
 
-      if ((count < arity) || (count > (arity + optional))) {
+      if ((count < arity) || (count > (arity + opt))) {
         const name = MethodCaller.#nameText(this.#name);
 
-        throw (optional === 0)
-          ? FabrivalRuntimeError.methodArgumentCount(name, arity, count)
-          : FabrivalRuntimeError.methodArgumentCountRange(
-            name, arity, arity + optional, count);
+        throw (opt === 0)
+          ? FabrivalRuntimeError.methodArgCount(name, arity, count)
+          : FabrivalRuntimeError.methodArgCountRange(
+            name, arity, arity + opt, count);
       }
     }
 
@@ -148,7 +148,7 @@ export class MethodCaller {
     if (!BaseFabricValue.isVariadic(method)) {
       // The keyword arguments come right after the last positional
       // parameter, with `undefined` for each optional one left out.
-      const slots = method.length + BaseFabricValue.optionalArgumentsOf(method);
+      const slots = method.length + BaseFabricValue.optArgsOf(method);
 
       while (full.length < slots) {
         full.push(undefined);
@@ -253,7 +253,7 @@ export class MethodCaller {
    * @type {Readonly<Record<string, string>>} For each form, what one of its
    * arguments is called in an error message.
    */
-  static #ARGUMENT_NAMES = Object.freeze({
+  static #ARG_NAMES = Object.freeze({
     getter:  'method argument',
     bracket: 'bracket key',
     call:    'call argument',

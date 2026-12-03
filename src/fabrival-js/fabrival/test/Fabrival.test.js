@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricBlob, FabricHash, FabricInt, FabricSymbol
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
 import { FlanHash } from '@this/hash-flan';
@@ -54,18 +54,18 @@ describe('Fabrival.init()', () => {
 
   test('throws an argument error for malformed options', () => {
     // @ts-expect-error: `null` for the options, on purpose
-    expect(() => Fabrival.init(null)).toThrow(FabrivalArgumentError);
+    expect(() => Fabrival.init(null)).toThrow(FabrivalArgError);
     // @ts-expect-error: a misspelled option, on purpose
     expect(() => Fabrival.init({ hashAlgorithm: [Fid1] }))
       .toThrow('`options` has unrecognized option `hashAlgorithm`.');
     // @ts-expect-error: an unknown option, on purpose
     expect(() => Fabrival.init({ hashAlgorithms: [Fid1], florp: 1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: one algorithm, not an array, on purpose
     expect(() => Fabrival.init({ hashAlgorithms: Fid1 }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: an empty object for an algorithm, on purpose
     expect(() => Fabrival.init({ hashAlgorithms: [{}] }))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

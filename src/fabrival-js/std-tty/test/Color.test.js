@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Color } from '@this/std-tty';
 
 const parse = (text) => Fval1Parser.parseOne(text);
@@ -60,10 +60,10 @@ describe('Color', () => {
     expect(() => new Color({ index: 1, rgb: '00cd00' })).toThrow(several);
     expect(() => new Color({ name: 'florp' }))
       .toThrow('Unknown color name: `florp`.');
-    expect(() => new Color({ index: 256 })).toThrow(FabrivalArgumentError);
-    expect(() => new Color({ index: 1.5 })).toThrow(FabrivalArgumentError);
-    expect(() => new Color({ rgb: 'abc' })).toThrow(FabrivalArgumentError);
-    expect(() => new Color({ rgb: 'gggggg' })).toThrow(FabrivalArgumentError);
+    expect(() => new Color({ index: 256 })).toThrow(FabrivalArgError);
+    expect(() => new Color({ index: 1.5 })).toThrow(FabrivalArgError);
+    expect(() => new Color({ rgb: 'abc' })).toThrow(FabrivalArgError);
+    expect(() => new Color({ rgb: 'gggggg' })).toThrow(FabrivalArgError);
   });
 
   test('reads each value form as the color of that form', () => {

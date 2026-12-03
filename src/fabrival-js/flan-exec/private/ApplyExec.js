@@ -81,7 +81,7 @@ export class ApplyExec {
    * `FabrivalRuntimeError.withSpan()`): of the target or the arguments'
    * expression if one of those failed, or the arguments were not an array
    * with no holes, or the method rejected one of them (which the method's
-   * error says, `FabrivalRuntimeError#argument`); and otherwise this call's.
+   * error says, `FabrivalRuntimeError#arg`); and otherwise this call's.
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
@@ -148,7 +148,7 @@ export class ApplyExec {
       while (items.next()) {
         if (items.holeCount !== 0) {
           throw FabrivalRuntimeError.withSpan(
-            FabrivalRuntimeError.argumentsHaveHole(index), exec.span);
+            FabrivalRuntimeError.argsHaveHole(index), exec.span);
         }
 
         index++;
@@ -198,11 +198,11 @@ export class ApplyExec {
    * @returns {?FlanSpan} The span.
    */
   #spanFor(error) {
-    const argument = (error instanceof FabrivalRuntimeError)
-      ? error.argument
+    const errorArg = (error instanceof FabrivalRuntimeError)
+      ? error.arg
       : null;
 
-    return ((argument !== null) && (argument.method === this.#caller.name))
+    return ((errorArg !== null) && (errorArg.method === this.#caller.name))
       ? (this.#args.span ?? this.#span)
       : this.#span;
   }

@@ -1,5 +1,5 @@
 import { FabricFunction, FabricIota } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricCore } from '#x/FabricCore';
@@ -172,7 +172,7 @@ export class BuiltIns {
    */
   static make(iotaFactory, streams = {}) {
     if ((streams === null) || (typeof streams !== 'object')) {
-      throw FabrivalArgumentError.mustBe('streams', 'object');
+      throw FabrivalArgError.mustBe('streams', 'object');
     }
 
     const {
@@ -182,9 +182,9 @@ export class BuiltIns {
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FabrivalArgumentError.unknownOption('streams', unknown[0]);
+      throw FabrivalArgError.unknownOption('streams', unknown[0]);
     } else if (typeof exit !== 'boolean') {
-      throw FabrivalArgumentError.mustBe('streams.exit', 'boolean');
+      throw FabrivalArgError.mustBe('streams.exit', 'boolean');
     }
 
     const allStreams =

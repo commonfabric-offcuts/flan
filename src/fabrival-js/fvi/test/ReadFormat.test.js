@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { ReadFormat } from '#p/ReadFormat';
 
@@ -22,23 +22,23 @@ describe('ReadFormat', () => {
     expect(Object.isFrozen(rf)).toBe(true);
 
     expect(() => new ReadFormat('fval', true, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new ReadFormat('fval1', 'yes', null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: a string for a boolean, on purpose
     expect(() => new ReadFormat('fval1', true, null, 'no'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // A separator belongs to `string` with `multi` only, and is required
     // there.
     expect(() => new ReadFormat('fval1', true, 'newline-separated'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new ReadFormat('string', false, 'newline-separated'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new ReadFormat('string', true, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     expect(() => new ReadFormat('string', true, 'spaces'))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 
   test('has the default `fval1:multi`', () => {
@@ -101,12 +101,12 @@ describe('ReadFormat', () => {
     ${'string:newline-separated,null-separated'} | ${'`--read-format` cannot combine `newline-separated` with `null-separated`.'}
     ${'string:null-terminated,newline-terminated,null-separated'} | ${'`--read-format` cannot combine `null-terminated` with `newline-terminated`.'}
   `('throws an argument error for `$text`', ({ text, message }) => {
-    expect(() => ReadFormat.parse(text)).toThrow(FabrivalArgumentError);
+    expect(() => ReadFormat.parse(text)).toThrow(FabrivalArgError);
     expect(() => ReadFormat.parse(text)).toThrow(message);
   });
 
   test('throws an argument error for a non-string', () => {
     // @ts-expect-error: `null` for a string, on purpose
-    expect(() => ReadFormat.parse(null)).toThrow(FabrivalArgumentError);
+    expect(() => ReadFormat.parse(null)).toThrow(FabrivalArgError);
   });
 });

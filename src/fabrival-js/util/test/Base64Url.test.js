@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { Base64Url, StringUtil } from '@this/util';
 
 import { HostByteCodec } from '#p/HostByteCodec';
@@ -181,7 +181,7 @@ describe('Base64Url', () => {
       expect(problem?.char).toBe(char);
     }
     expect(Base64Url.decodeElseNull(text)).toBeNull();
-    expect(() => Base64Url.decode(text)).toThrow(FabrivalArgumentError);
+    expect(() => Base64Url.decode(text)).toThrow(FabrivalArgError);
   });
 
   test('reports a bad length before a bad character, and a bad character before a non-canonical end', () => {

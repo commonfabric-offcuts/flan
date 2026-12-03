@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 
 import { NobleHasher } from '#p/NobleHasher';
@@ -83,10 +83,10 @@ describe('Sha256', () => {
 
     test('throws an argument error for a non-byte-array', () => {
       // @ts-expect-error: a string for a `Uint8Array`, on purpose
-      expect(() => Sha256.digest('abc')).toThrow(FabrivalArgumentError);
+      expect(() => Sha256.digest('abc')).toThrow(FabrivalArgError);
       // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
       expect(() => Sha256.create().update([1, 2]))
-        .toThrow(FabrivalArgumentError);
+        .toThrow(FabrivalArgError);
     });
   });
 });
@@ -147,8 +147,8 @@ describe.each(IMPLEMENTATIONS)('$name implementation', ({ name, Hasher }) => {
 
     expect(Object.getPrototypeOf(digest)).toBe(Uint8Array.prototype);
     expect(hex(digest)).toBe(VECTORS[1][1]);
-    expect(() => hasher.digest()).toThrow(FabrivalArgumentError);
-    expect(() => hasher.update(ascii('x'))).toThrow(FabrivalArgumentError);
+    expect(() => hasher.digest()).toThrow(FabrivalArgError);
+    expect(() => hasher.update(ascii('x'))).toThrow(FabrivalArgError);
     expect(Object.isFrozen(hasher)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { FabricInstance, FabricRecord } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -14,7 +14,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {{ name: string,
- *   kind: 'required'|'optional'|'rest'|'keyword'|'optKeyword',
+ *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword',
  *   key?: string }}
  *   FunctionParam
  * A function's parameter: the name it binds, its kind, and, for a keyword
@@ -41,7 +41,7 @@ import { AstPayload } from '#p/AstPayload';
  * As a value, it is the instance `core.flan.ast.Function@1 { name?, params,
  * expr }`, whose `name` is a `symbol` and whose `params` is an array of
  * records `{ name, kind, key? }`, each `name` a `symbol`, each `kind` the
- * symbol `@required`, `@optional`, `@rest`, `@keyword`, or
+ * symbol `@required`, `@opt`, `@rest`, `@keyword`, or
  * `@optKeyword`, and each `key` (a keyword parameter's only) a `symbol`
  * (see the manual's page on Flan AST types); the getters give the names as
  * strings.
@@ -73,9 +73,9 @@ export class Function extends FabricInstance {
    */
   constructor(name, params, expr, span = null) {
     if ((name !== null) && (typeof name !== 'string')) {
-      throw FabrivalArgumentError.mustBe('name', 'string or null');
+      throw FabrivalArgError.mustBe('name', 'string or null');
     } else if (!AstPayload.isExpression(expr)) {
-      throw FabrivalArgumentError.mustBe('expr', Function.#EXPRESSION);
+      throw FabrivalArgError.mustBe('expr', Function.#EXPRESSION);
     }
 
     const theParams = Function.#checkParams(params);
@@ -163,7 +163,7 @@ export class Function extends FabricInstance {
    * come in (the two keyword kinds being of one rank).
    */
   static #KINDS = Object.freeze(
-    ['required', 'optional', 'rest', 'keyword', 'optKeyword']);
+    ['required', 'opt', 'rest', 'keyword', 'optKeyword']);
 
   /**
    * Makes an instance.
@@ -193,7 +193,7 @@ export class Function extends FabricInstance {
       + 'keyword kinds, no name or key twice';
 
     if (!Array.isArray(params)) {
-      throw FabrivalArgumentError.mustBe('params', what);
+      throw FabrivalArgError.mustBe('params', what);
     }
 
     const names  = new Set();
@@ -210,7 +210,7 @@ export class Function extends FabricInstance {
           || (isKeyword
             ? ((typeof key !== 'string') || keys.has(key))
             : (key !== undefined))) {
-        throw FabrivalArgumentError.mustBe('params', what);
+        throw FabrivalArgError.mustBe('params', what);
       }
 
       names.add(name);

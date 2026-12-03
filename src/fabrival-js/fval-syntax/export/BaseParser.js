@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { CharStream, Token } from '@this/lexer';
 
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
@@ -164,7 +164,7 @@ export class BaseParser {
    */
   _prot_mismatch(token, what) {
     if (!(token instanceof Token)) {
-      throw FabrivalArgumentError.mustBe('token', 'Token');
+      throw FabrivalArgError.mustBe('token', 'Token');
     }
 
     return (token.kind === 'end')

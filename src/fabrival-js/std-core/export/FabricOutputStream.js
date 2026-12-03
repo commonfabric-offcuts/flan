@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricBlob, FabricClass, FabricObject, FabricRecord
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
 import { Utf8 } from '@this/util';
 
@@ -55,7 +55,7 @@ export class FabricOutputStream extends FabricObject {
 
     if ((typeof sink?.printStr !== 'function')
         || (typeof sink?.printValue !== 'function')) {
-      throw FabrivalArgumentError.mustBe('sink', 'PrintSink');
+      throw FabrivalArgError.mustBe('sink', 'PrintSink');
     }
 
     this.#sink = sink;
@@ -127,7 +127,7 @@ export class FabricOutputStream extends FabricObject {
     this.#checkOpen();
 
     if (string.typeName !== 'string') {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         'printStr', 1, 'string', string.typeName);
     }
 
@@ -162,7 +162,7 @@ export class FabricOutputStream extends FabricObject {
 
     // A program's value, so checked: what it is is not known by construction.
     if (!(blob instanceof FabricBlob)) {
-      throw FabrivalRuntimeError.methodArgumentType(
+      throw FabrivalRuntimeError.methodArgType(
         'writeBytes', 1, 'blob', blob.typeName);
     }
 

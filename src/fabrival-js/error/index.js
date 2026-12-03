@@ -1,4 +1,4 @@
-export { FabrivalArgumentError } from '#x/FabrivalArgumentError';
+export { FabrivalArgError } from '#x/FabrivalArgError';
 export { FabrivalError } from '#x/FabrivalError';
 export { FabrivalInternalError } from '#x/FabrivalInternalError';
 export { FabrivalRuntimeError } from '#x/FabrivalRuntimeError';

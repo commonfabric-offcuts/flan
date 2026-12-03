@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgError, FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
 
 /**
@@ -20,7 +20,7 @@ export class WhitespaceTokenizer {
    */
   constructor(stream) {
     if (!(stream instanceof CharStream)) {
-      throw FabrivalArgumentError.mustBe('stream', 'CharStream');
+      throw FabrivalArgError.mustBe('stream', 'CharStream');
     }
 
     this.#stream = stream;

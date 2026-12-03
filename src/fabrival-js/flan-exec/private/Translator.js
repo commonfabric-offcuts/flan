@@ -208,14 +208,14 @@ export class Translator {
         return new VarDefExec(statement.name,
           Translator.translateExpression(
             statement.expr, defSpan?.path ?? path),
-          defSpan, statement.optional, statement.mutable);
+          defSpan, statement.opt, statement.mutable);
       } else if (statement.kind === 'varSet') {
         const setSpan = Translator.#spanOf(statement, path);
 
         return new VarSetExec(statement.name,
           Translator.translateExpression(
             statement.expr, setSpan?.path ?? path),
-          setSpan, statement.optional);
+          setSpan, statement.opt);
       } else if (statement.kind === 'functionDefs') {
         const defSpan = Translator.#spanOf(statement, path);
         const inner   = defSpan?.path ?? path;

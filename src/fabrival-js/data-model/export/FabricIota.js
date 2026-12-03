@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInt } from '#x/FabricInt';
@@ -34,9 +34,9 @@ export class FabricIota extends BaseFabricValue {
     super();
 
     if (typeof sequence !== 'bigint') {
-      throw FabrivalArgumentError.mustBe('sequence', 'bigint');
+      throw FabrivalArgError.mustBe('sequence', 'bigint');
     } else if ((name !== null) && (typeof name !== 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('name', ['string', 'null']);
+      throw FabrivalArgError.mustBeOneOf('name', ['string', 'null']);
     }
 
     this.#sequence = sequence;

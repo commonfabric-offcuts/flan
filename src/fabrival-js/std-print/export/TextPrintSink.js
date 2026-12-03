@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { ValueFormatter } from '#x/ValueFormatter';
 import { ValuePrinter } from '#x/ValuePrinter';
@@ -27,7 +27,7 @@ export class TextPrintSink {
    */
   constructor(write) {
     if (typeof write !== 'function') {
-      throw FabrivalArgumentError.mustBe('write', 'function');
+      throw FabrivalArgError.mustBe('write', 'function');
     }
 
     this.#write = write;

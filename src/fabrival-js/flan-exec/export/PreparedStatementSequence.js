@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { Translator } from '#p/Translator';
 import { Environment } from '#x/Environment';
@@ -28,7 +28,7 @@ export class PreparedStatementSequence {
    */
   constructor(program) {
     if (program?.kind !== 'statementSequence') {
-      throw FabrivalArgumentError.mustBe('program', 'StatementSequence');
+      throw FabrivalArgError.mustBe('program', 'StatementSequence');
     }
 
     this.#exec = Translator.translateStatementSequence(program);
@@ -53,7 +53,7 @@ export class PreparedStatementSequence {
    */
   *results(env) {
     if (!(env instanceof Environment)) {
-      throw FabrivalArgumentError.mustBe('env', 'Environment');
+      throw FabrivalArgError.mustBe('env', 'Environment');
     }
 
     yield* this.#exec.results(env);

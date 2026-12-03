@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgError } from '@this/fabrival';
 
 import { SyncIoUtil } from '#p/SyncIoUtil';
 
@@ -193,13 +193,13 @@ describe('SyncIoUtil.writeAll()', () => {
 
     // @ts-expect-error: a string for a `Uint8Array`, on purpose
     expect(() => SyncIoUtil.writeAll('x', noop, noop))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.writeAll(new Uint8Array(1), null, noop))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.writeAll(new Uint8Array(1), noop, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });
 
@@ -241,9 +241,9 @@ describe('SyncIoUtil.readSome()', () => {
   test('throws an argument error for bad arguments', () => {
     // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.readSome(null, () => 0))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a function, on purpose
     expect(() => SyncIoUtil.readSome(() => 0, null))
-      .toThrow(FabrivalArgumentError);
+      .toThrow(FabrivalArgError);
   });
 });

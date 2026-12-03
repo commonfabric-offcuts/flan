@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, If, Literal, VarRef
@@ -94,11 +94,11 @@ describe('If', () => {
 
     test('rejects a non-expression in any position', () => {
       // @ts-expect-error: Deliberately not an expression.
-      expect(() => If.of(null, v)).toThrow(FabrivalArgumentError);
+      expect(() => If.of(null, v)).toThrow(FabrivalArgError);
       // @ts-expect-error: Deliberately not an expression.
-      expect(() => If.of(t, 'x')).toThrow(FabrivalArgumentError);
+      expect(() => If.of(t, 'x')).toThrow(FabrivalArgError);
       // @ts-expect-error: Deliberately not an expression.
-      expect(() => If.of(t, v, 1)).toThrow(FabrivalArgumentError);
+      expect(() => If.of(t, v, 1)).toThrow(FabrivalArgError);
     });
 
     test('survives `FlanAst.withoutSpans()`', () => {
