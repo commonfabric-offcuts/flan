@@ -502,8 +502,8 @@ pieces, each standing for a stretch of the literal's text:
 
 Each stretch is as long as it can be. The chain starts with the first piece
 as an array: a `Literal` or a call of `emptyArray` as it is, elements as a
-call of `array` with them, and a spread as a call of `array` with no
-arguments, which the spread then follows. Each later stretch of elements is
+call of `array` with them, and a spread as the empty array, a `Literal`
+`[]`, which the spread then follows. Each later stretch of elements is
 then a `Call` of `append` with them, and each later stretch of the other
 pieces a `Call` of `concat` with them, on the chain so far, left to right.
 One piece which is not a spread is the literal's node itself. The last call
@@ -513,8 +513,7 @@ from its first piece's text through its last's. So
 `[1].append(x).concat(y, intrinsics.emptyArray(n)).append(z)`, written here
 with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `intrinsics.array(x, y)`; `[...y, (x)]` is
-`intrinsics.array().concat(y).append(x)`; and `[...y]` is
-`intrinsics.array().concat(y)`. An optional element is a spread of an
+`[].concat(y).append(x)`; and `[...y]` is `[].concat(y)`. An optional element is a spread of an
 array of its operand's value or of none, as an optional argument is: so
 `[a, ?b]` is `intrinsics.array(a).concat(<the Block>)`. The pieces are evaluated left to right,
 which is the order of the text, each call being made before the pieces after
@@ -540,8 +539,8 @@ text:
 A literal key is a `Literal` of the `symbol` of its name, and a computed key
 the expression in its parentheses. Each stretch is as long as it can be. The
 chain starts with the first piece as a record: a `Literal` as it is, keys
-and values as a call of `record` with them, and anything else as a call of
-`record` with no arguments, which that piece then follows. Each later
+and values as a call of `record` with them, and anything else as the empty
+record, a `Literal` `{}`, which that piece then follows. Each later
 stretch of keys and values is then a `Call` of `with` with them, each later
 stretch of `void` entries a `Call` of `without` with their keys, and each
 later stretch of spreads and `Literal` pieces a `Call` of `overlay` with
@@ -550,7 +549,7 @@ keys and values is the literal's node itself. Spans are as for arrays. So
 `{ a: 1, b: (x), ...r, c: void }` is
 `{ a: 1 }.with(@b, x).overlay(r).without(@c)`; `{ (k): v }` is
 `intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
-`intrinsics.record().overlay(r, { a: 1 })`. Each piece wins over the ones
+`{}.overlay(r, { a: 1 })`. Each piece wins over the ones
 before it, as the literal's entries do: a later entry with a key replaces an
 earlier one's value, a `void` entry removes its key, and a spread's
 properties replace those of the same keys before it. A literal whose values

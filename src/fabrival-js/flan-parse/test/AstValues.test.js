@@ -63,7 +63,7 @@ describe('Flan AST nodes as values', () => {
       ['an array beginning with a spread', '[...x, (x)]',
         `#${T}.Call@1{args:[${x}],name:@append,`
         + `target:#${T}.Call@1{args:[${x}],name:@concat,`
-        + `target:#${T}.Call@1{args:[],name:@array,target:${I}}}}`],
+        + `target:#${T}.Literal@1{value:[]}}}`],
       ['a call with a spread among arguments: `concat` and `append`',
         'x.f(1, ...x, (x))',
         `#${T}.Apply@1{args:#${T}.Call@1{args:[${x}],name:@append,`
@@ -86,7 +86,7 @@ describe('Flan AST nodes as values', () => {
       ['a record beginning with a spread', '{ ...x, a: void }',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:@a}],name:@without,`
         + `target:#${T}.Call@1{args:[${x}],name:@overlay,`
-        + `target:#${T}.Call@1{args:[],name:@record,target:${I}}}}`],
+        + `target:#${T}.Literal@1{value:{}}}}`],
       ['a record of computed pairs only: a call of `record`', '{ (x): (x) }',
         `#${T}.Call@1{args:[${x},${x}],name:@record,target:${I}}`],
       ['a record whose expressions are all literals: a literal',
@@ -210,13 +210,13 @@ describe('Flan AST nodes as values', () => {
     expect(key.span).toStrictEqual({ start: 2, length: 1 });
     expect(value.kind).toBe('varRef');
 
-    // A record starting with a spread or a `void` entry starts from a call of
-    // `record` with no arguments, which has no text of its own.
+    // A record starting with a spread or a `void` entry starts from the empty
+    // record, a `Literal`, which has no text of its own.
     const start = /** @type {Call} */ (/** @type {Call} */ (
       FlanParser.parseExpression('{ ...x, b: void }')).target).target;
 
-    expect(start.kind).toBe('call');
-    expect(/** @type {Call} */ (start).args.length).toBe(0);
+    expect(start.kind).toBe('literal');
+    expect(/** @type {*} */ (start).value.size).toBe(0);
     expect(start.span).toBe(null);
   });
 
@@ -318,7 +318,7 @@ describe('Flan AST nodes as values', () => {
         'call: [1, (it), void * 2, { a: void, b: it.c }]',
         'call: 1, (it), void * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
         'literal: void * 2',
-        'call: { a: void, b: it.c }', 'call: a: void', 'call', 'intrinsics',
+        'call: { a: void, b: it.c }', 'call: a: void', 'literal',
         'literal: a', 'literal: b', 'call: it.c', 'varRef: it',
         'call: x.length', 'varRef: x'
       ]],

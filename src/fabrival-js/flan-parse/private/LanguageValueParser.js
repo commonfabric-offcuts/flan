@@ -625,8 +625,8 @@ export class LanguageValueParser extends BaseValueParser {
    * expression is a call of the intrinsics object's method `emptyArray` with
    * it. The node is then a chain of method calls, left to right: it starts
    * with the first piece as an array (a list of elements as a call of the
-   * intrinsics object's method `array` with them, and a spread as a call of
-   * `array` with no arguments, which the spread then follows); a list of
+   * intrinsics object's method `array` with them, and a spread as the empty
+   * array, a {@link Literal}, which the spread then follows); a list of
    * elements after it is a call of `append` with them, and each maximal
    * stretch of other pieces after it a call of `concat` with them. One piece
    * which is not a spread is just that array. The last call (or the one
@@ -748,7 +748,7 @@ export class LanguageValueParser extends BaseValueParser {
     let   at         = 0;
 
     if (pieces[0].kind === 'spread') {
-      chain = arrayCall([], null);
+      chain = Literal.of(new FabricArray([]), null);
     } else {
       chain = (pieces[0].kind === 'elements')
         ? arrayCall(pieces[0].elements, pieces[0].span)
@@ -799,7 +799,7 @@ export class LanguageValueParser extends BaseValueParser {
    * The node is then a chain of method calls, left to right: it starts with
    * the first piece as a record (a literal record as it is, a list of keys
    * and values as a call of the intrinsics object's method `record` with
-   * them, and anything else as a call of `record` with no arguments, which
+   * them, and anything else as the empty record, a {@link Literal}, which
    * that piece then follows); a list of keys and values after it is a call
    * of `with`, a list of keys a call of `without`, and each maximal stretch
    * of spreads and literal records a call of `overlay` with them (the
@@ -939,7 +939,7 @@ export class LanguageValueParser extends BaseValueParser {
       chainSpans.push(...pieces[0].spans);
       next = 1;
     } else {
-      chain = recordCall([], null);
+      chain = Literal.of(new FabricRecord([]), null);
     }
 
     while (next < pieces.length) {
@@ -1039,8 +1039,7 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * @type {string} The name of the intrinsics object's method a record
-   * desugars to a call of, for its first stretch of key-value pairs or, with
-   * no arguments, as the empty record its chain starts from.
+   * desugars to a call of, for its first stretch of key-value pairs.
    */
   static #RECORD_METHOD = 'record';
 
