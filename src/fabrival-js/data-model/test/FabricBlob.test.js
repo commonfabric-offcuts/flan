@@ -1,5 +1,8 @@
-import { FabricBlob, FabricHash, FabricInstance, FabricString, FabricSymbol } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import {
+  FabricBlob, FabricHash, FabricInstance, FabricInt, FabricString,
+  FabricSymbol
+} from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 describe('FabricBlob.copyInto()', () => {
   const blob = new FabricBlob(new Uint8Array([10, 20, 30, 40, 50]));
@@ -191,5 +194,32 @@ describe('tag-taking constructors', () => {
     expect(FabricString.from('q').equals(s)).toBe(true);
     // @ts-expect-error: a bigint for a string, on purpose
     expect(() => FabricString.from(1n)).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('the model method `get`', () => {
+  const blob = new FabricBlob(new Uint8Array([0, 255, 16]));
+
+  test.each`
+    label                  | index   | expected
+    ${'the first byte'}    | ${0}    | ${0n}
+    ${'a middle byte'}     | ${1}    | ${255n}
+    ${'the last byte'}     | ${2}    | ${16n}
+    ${'the length'}        | ${3}    | ${null}
+    ${'a negative index'}  | ${-1}   | ${null}
+  `('gets the byte, or `null` (for `void`) for $label', ({ index, expected }) => {
+    const got = blob._model_get(FabricInt.from(index));
+
+    if (expected === null) {
+      expect(got).toBeNull();
+    } else {
+      expect(/** @type {FabricInt} */ (got).value).toBe(expected);
+    }
+  });
+
+  test('throws a method-argument error for a key that is not an `int`', () => {
+    expect(() => blob._model_get(new FabricSymbol('a')))
+      .toThrow(new FabrivalRuntimeError(
+        'Argument 1 of `.get()` must be a value of type `int`; got `symbol`.'));
   });
 });

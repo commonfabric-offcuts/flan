@@ -129,12 +129,19 @@ its `.type` is `@blob`, a `blob` has:
 * `[index]` -- Gets the byte at the given zero-based index, as an `int` in
   the range 0 through 255. An index that is negative or at or beyond the length
   is an error, and so is a key that is not an `int`.
+* `.get(index)` -- Gets the byte at the given index, as `[index]` does, or,
+  where the index is negative or at or beyond the length,
+  [produces `void`](../flan/README.md#producing-void) rather than failing, so
+  that `??` gives a default. A key that is not an `int` is still an error.
 * `.length` -- Gets the length in bytes.
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 
 ```
 $ fvi 'it[1]' <<<'#0x[00ff10]'
 255
+
+$ fvi 'it.get(3) ?? -1' <<<'#0x[00ff10]'
+-1
 
 $ fvi 'it.length' <<<'#0x[00ff10]'
 3

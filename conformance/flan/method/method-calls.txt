@@ -253,10 +253,10 @@ stdin: program:1:1-14: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
-$ fvi 'it.get(0)' < value-9.fval
+$ fvi 'it.getElseNull(0)' < value-9.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot call `.get()` on a value of type `array`.
+stdin: program:1:1-17: Cannot call `.getElseNull()` on a value of type `array`.
 --
 exit 1
 

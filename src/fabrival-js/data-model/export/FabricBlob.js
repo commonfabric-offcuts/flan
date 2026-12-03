@@ -4,6 +4,10 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInt } from '#x/FabricInt';
 
 /**
+ * @typedef {import('@this/error').FabrivalRuntimeError} FabrivalRuntimeError
+ */
+
+/**
  * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
  * constructor copies the contents in, and {@link #value} and
  * {@link #copyInto} copy them out, so an instance is immutable no matter what
@@ -144,6 +148,23 @@ export class FabricBlob extends BaseFabricValue {
     }
 
     return a.length - b.length;
+  }
+
+  /**
+   * The method `get`: the byte at the given index, or `void` if the index is
+   * out of range (negative included). The bracket form's lookup, with `void`
+   * in place of that error.
+   *
+   * @param {BaseFabricValue} key The index, an `int`.
+   * @returns {?FabricInt} The byte, in the range 0 through 255, or `null` for
+   *   `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
+   */
+  _model_get(key) {
+    const bytes = this.#bytes;
+    const index = this._prot_getIndexElseNull(key, bytes.length);
+
+    return (index === null) ? null : FabricInt.from(bytes[index]);
   }
 
   /** @returns {FabricInt} The model method `get length`: the length. */

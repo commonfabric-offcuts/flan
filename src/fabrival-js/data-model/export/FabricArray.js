@@ -408,6 +408,22 @@ export class FabricArray extends BaseFabricValue {
     return builder.build();
   }
 
+  /**
+   * The method `get`: the element at the given index, or `void` if there is
+   * none: if the index is out of range (negative included) or at a hole. The
+   * bracket form's lookup, with `void` in place of those errors.
+   *
+   * @param {BaseFabricValue} key The index, an `int`.
+   * @returns {?BaseFabricValue} The element, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
+   */
+  _model_get(key) {
+    const elements = this.#elements;
+    const index    = this._prot_getIndexElseNull(key, elements.length);
+
+    return (index === null) ? null : (elements[index] ?? null);
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);

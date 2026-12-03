@@ -283,6 +283,10 @@ a string's `.type` is `@string`, a string has:
 * `[index]` -- Gets the code point at the given zero-based index, as a
   single-character string. An index that is negative or at or beyond the length
   is an error, and so is a key that is not an `int`.
+* `.get(index)` -- Gets the code point at the given index, as `[index]` does,
+  or, where the index is negative or at or beyond the length,
+  [produces `void`](../flan/README.md#producing-void) rather than failing, so
+  that `??` gives a default. A key that is not an `int` is still an error.
 * `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
   length).
 * `.size` -- Also gets the length in code points (the same as `.length`).
@@ -322,6 +326,9 @@ string that is not a `string` is an error.
 ```
 $ fvi 'it[1]' <<<'"aé🎉"'
 "é"
+
+$ fvi 'it.get(3) ?? ""' <<<'"aé🎉"'
+""
 
 $ fvi 'it.length' <<<'"aé🎉"'
 3

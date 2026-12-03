@@ -117,6 +117,21 @@ export class FabricString extends BaseFabricValue {
       && !FabricString.#splitsAt(value, at));
   }
 
+  /**
+   * The method `get`: the code point at the given code-point index, as a
+   * string, or `void` if the index is out of range (negative included). The
+   * bracket form's lookup, with `void` in place of that error.
+   *
+   * @param {BaseFabricValue} key The index, an `int`.
+   * @returns {?FabricString} The code point, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
+   */
+  _model_get(key) {
+    const index = this._prot_getIndexElseNull(key, this.length);
+
+    return (index === null) ? null : this.#codePointAt(index);
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);
@@ -192,8 +207,17 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricString} The code point.
    */
   ['_model_op []'](key) {
+    return this.#codePointAt(this._prot_indexFromKey(key, this.length));
+  }
+
+  /**
+   * Gets the code point at the given code-point index, as a string.
+   *
+   * @param {number} index The index, in `0 <= index < length`.
+   * @returns {FabricString} The code point.
+   */
+  #codePointAt(index) {
     const value = this.#value;
-    const index = this._prot_indexFromKey(key, this.length);
 
     if (!FabricString.#SURROGATE_REGEX.test(value)) {
       return new FabricString(value[index]);

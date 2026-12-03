@@ -220,3 +220,74 @@ stderr:
 program:1:22-24: Argument 2 of `.overlay()` must be a value of type `record`; got `array`.
 --
 exit 1
+
+#
+# `get`: the bracket form's lookup, producing `void` where the key isn't
+# present (so that `??` gives a default). A key of the wrong type is still an
+# error.
+#
+
+record-get.flan:
+{ a: 1 }.get(@a);
+{ a: 1 }.get("a");
+{ a: 1 }.get(@b);
+{ a: 1 }.get(@b) ?? @none;
+{ a: 1 }.get("b") ?? @none;
+{}.get(@a) ?? @none;
+?{ a: 1 }.get(@a);
+?{ a: 1 }.get(@b);
+{ a: { b: 2 } }.get(@a)[@b]
+--
+
+$ fvi --no-read --write-format=compact --load-from=record-get.flan
+1
+1
+@none
+@none
+@none
+true
+false
+2
+--
+
+$ fvi --no-read '{ a: 1 }.get(1)'
+--
+stderr:
+program:1:14: Argument 1 of `.get()` must be a value of type `symbol` or `string`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.get()'
+--
+stderr:
+program:1:1-14: Method `.get()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.get(@a, @b)'
+--
+stderr:
+program:1:1-20: Method `.get()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '[{ a: 1 }.get(@b)]'
+--
+stderr:
+program:1:2-17: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.get(@b).size'
+--
+stderr:
+program:1:1-21: Cannot use an expression which produces `void` as the receiver of a getter call.
+--
+exit 1
+
+$ flan --eval 'const v = { a: 1 }.get(@b); => v'
+--
+stderr:
+program:1:11-26: Cannot use an expression which produces `void` as the value of a `const`.
+--
+exit 1

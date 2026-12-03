@@ -100,3 +100,43 @@ $ fvi --write-format=compact 'it[0]; it[0].length; it[1]; it[2]' < value-4.fval
 #0x[010203]
 #0x[]
 --
+
+#
+# `get`: the bracket form's lookup, producing `void` where the index is
+# negative or at or beyond the length, so that `??` gives a default. A key
+# that is not an `int` is still an error.
+#
+
+blob-get.flan:
+#0x[00ff10].get(0);
+#0x[00ff10].get(1);
+#0x[00ff10].get(3) ?? @out;
+#0x[00ff10].get(-1) ?? @negative;
+#0x[].get(0) ?? @empty;
+?#0x[00ff10].get(2);
+?#0x[00ff10].get(3)
+--
+
+$ fvi --no-read --write-format=compact --load-from=blob-get.flan
+0
+255
+@out
+@negative
+@empty
+true
+false
+--
+
+$ fvi --no-read '#0x[00ff10].get(@a)'
+--
+stderr:
+program:1:17-18: Argument 1 of `.get()` must be a value of type `int`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '#0x[00ff10].get()'
+--
+stderr:
+program:1:1-17: Method `.get()` takes 1 argument; got 0.
+--
+exit 1

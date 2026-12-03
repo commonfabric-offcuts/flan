@@ -273,6 +273,42 @@ describe('getters', () => {
   });
 });
 
+describe('the model method `get`', () => {
+  const array = build(str('a'), { holes: 1 }, str('c'));
+
+  test.each`
+    label                       | index                       | expected
+    ${'an element'}             | ${0}                        | ${'a'}
+    ${'the last element'}       | ${2}                        | ${'c'}
+    ${'a hole'}                 | ${1}                        | ${null}
+    ${'the length'}             | ${3}                        | ${null}
+    ${'past the length'}        | ${10}                       | ${null}
+    ${'a negative index'}       | ${-1}                       | ${null}
+    ${'a huge index'}           | ${2n ** 70n}                | ${null}
+  `('gets the element, or `null` (for `void`) for $label', ({ index, expected }) => {
+    const got = array._model_get(int(index));
+
+    if (expected === null) {
+      expect(got).toBeNull();
+    } else {
+      expect(/** @type {FabricString} */ (got).value).toBe(expected);
+    }
+  });
+
+  test('gets the element itself, not a copy', () => {
+    expect(array._model_get(int(0))).toBe(array.getElseNull(0));
+  });
+
+  test('gives `null` for any index of an empty array', () => {
+    expect(build()._model_get(int(0))).toBeNull();
+  });
+
+  test('throws a method-argument error for a key that is not an `int`', () => {
+    expect(() => array._model_get(str('0'))).toThrow(new FabrivalRuntimeError(
+      'Argument 1 of `.get()` must be a value of type `int`; got `string`.'));
+  });
+});
+
 describe('`append`', () => {
   test('is variadic', () => {
     expect(BaseFabricValue.isVariadic(

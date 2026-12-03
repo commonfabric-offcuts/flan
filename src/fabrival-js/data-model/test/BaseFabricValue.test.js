@@ -151,7 +151,7 @@ describe('BaseFabricValue', () => {
       expect(() => prepare(`value.${name}`).evaluate(env(value)))
         .toThrow(`Cannot get \`.${name}\` of a value of type \`array\`.`);
     }
-    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals', 'bracket']) {
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'getElseNull', 'equals', 'bracket']) {
       expect(() => prepare(`value.${name}()`).evaluate(env(value)))
         .toThrow(`Cannot call \`.${name}()\` on a value of type \`array\`.`);
     }

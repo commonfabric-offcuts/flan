@@ -338,3 +338,56 @@ stderr:
 program:1:1-29: Array too long: more than 4294967295 elements.
 --
 exit 1
+
+#
+# `get`: the bracket form's lookup, producing `void` where there is no element
+# (the index is negative, at or beyond the length, or at a hole), so that `??`
+# gives a default. A key that is not an `int` is still an error.
+#
+
+array-get.flan:
+[10, 20, 30].get(0);
+[10, 20, 30].get(2);
+[10, 20, 30].get(3) ?? @out;
+[10, 20, 30].get(-1) ?? @negative;
+[10, void, 30].get(1) ?? @hole;
+[void * 3].get(2) ?? @hole;
+[].get(0) ?? @empty;
+[1].get(100000000000000000000) ?? @huge;
+?[10, void].get(0);
+?[10, void].get(1)
+--
+
+$ fvi --no-read --write-format=compact --load-from=array-get.flan
+10
+30
+@out
+@negative
+@hole
+@hole
+@empty
+@huge
+true
+false
+--
+
+$ fvi --no-read '[1, 2].get(@a)'
+--
+stderr:
+program:1:12-13: Argument 1 of `.get()` must be a value of type `int`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '[1, 2].get("0")'
+--
+stderr:
+program:1:12-14: Argument 1 of `.get()` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[1, 2].get()'
+--
+stderr:
+program:1:1-12: Method `.get()` takes 1 argument; got 0.
+--
+exit 1

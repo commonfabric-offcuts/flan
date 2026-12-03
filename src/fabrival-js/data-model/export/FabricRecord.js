@@ -296,6 +296,28 @@ export class FabricRecord extends BaseFabricValue {
     return mine.size - theirs.size;
   }
 
+  /**
+   * The method `get`: the property with the given key, or `void` if there is
+   * none. The bracket form's lookup, with `void` in place of its error for a
+   * missing key.
+   *
+   * @param {BaseFabricValue} key The key: a `symbol`, or a `string` naming
+   *   the same key.
+   * @returns {?BaseFabricValue} The property's value, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is neither a `symbol` nor a
+   *   `string`.
+   */
+  _model_get(key) {
+    const name = FabricRecord.keyNameElseNull(key);
+
+    if (name === null) {
+      throw FabrivalRuntimeError.methodArgumentType(
+        'get', 1, ['symbol', 'string'], key.typeName);
+    }
+
+    return this.getElseNull(name);
+  }
+
   /** @returns {FabricInt} The model method `get size`: the size. */
   ['_model_get size']() {
     return FabricInt.from(this.#properties.size);

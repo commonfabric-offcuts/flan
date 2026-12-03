@@ -1910,7 +1910,10 @@ at all: it is applied for what it does, as a [stream](../runtime/streams.md)'s
 method call, bracket form, or call produces `void` produces `void` itself, and
 so does that expression in parentheses. A getter may produce `void` too, where
 what it gets is not there, as the `.name` of an [`iota`](../runtime/iota.md)
-which has no name does. The expression `void` produces `void` and does nothing
+which has no name does, and so may a method which looks something up, where
+what it looks for is not there: `.get()` for a key or index that does not
+exist (where the bracket form fails), and a string's `.indexOf()` for a
+string it does not hold. The expression `void` produces `void` and does nothing
 else, as does a [block](#blocks) without a result. A reference to a
 [function](#functions)'s optional parameter which the call did not give produces
 `void` too.
@@ -1932,6 +1935,13 @@ else, as does a [block](#blocks) without a result. A reference to a
   what `b` does. It is how a program has a value either way.
 * The [`?` operator](#the--operator) tells whether an expression produces a
   value: `?a` is `true` or `false`.
+* Since `void` is not a value, a lookup that produces it can be lenient
+  without the absence going anywhere unnoticed: unlike JavaScript's
+  `undefined`, `void` cannot be kept in a variable or an array element to
+  surface somewhere else later. Choosing to accept a possible `void` is
+  always an explicit act, made where it is produced. So `{ a: 1 }.get(@b)`
+  needs no companion that fails, as `[@b]` does: `{ a: 1 }.get(@b) ?? 5` says
+  what to do in the same expression.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -1944,6 +1954,9 @@ program:1:5-23: Cannot use an expression which produces `void` as a method argum
 
 $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
+
+$ fvi --no-read --write-format=compact '[{ a: 1 }.get(@b) ?? 5, [1, void, 3].get(1) ?? @hole]'
+[5,@hole]
 ```
 
 ## Errors
@@ -1958,8 +1971,9 @@ to:
   for this before evaluating anything, as `fvi` does, reporting it as its own
   kind of error; the runtime error is what the library itself reports.)
 * An attempt to access a key or index that doesn't exist on a value
-  (including if the value has no keys or indices). Negative indices and
-  array holes count as nonexistent. A key of the wrong type is an error too:
+  (including if the value has no keys or indices), with the bracket form;
+  `.get()` produces `void` for it instead. Negative indices and array holes
+  count as nonexistent. A key of the wrong type is an error too:
   a record's key is a `symbol`, or a `string` naming one, so `it[1]` on a
   record is an error, and an index is an `int`, so `it["1"]` on an array is
   an error.

@@ -331,3 +331,45 @@ stderr:
 program:1:1-18: Method `.startsWith()` takes 1 argument; got 0.
 --
 exit 1
+
+#
+# `get`: the bracket form's lookup, producing `void` where the index is
+# negative or at or beyond the length, so that `??` gives a default. It counts
+# code points, as `[index]` does. A key that is not an `int` is still an error.
+#
+
+string-get.flan:
+"abc".get(0);
+"a😀b".get(1);
+"a😀b".get(2);
+"a😀b".get(3) ?? @out;
+"abc".get(-1) ?? @negative;
+"".get(0) ?? @empty;
+?"abc".get(2);
+?"abc".get(3)
+--
+
+$ fvi --no-read --write-format=compact --load-from=string-get.flan
+"a"
+"😀"
+"b"
+@out
+@negative
+@empty
+true
+false
+--
+
+$ fvi --no-read '"abc".get("a")'
+--
+stderr:
+program:1:11-13: Argument 1 of `.get()` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '"abc".get(1, 2)'
+--
+stderr:
+program:1:1-15: Method `.get()` takes 1 argument; got 2.
+--
+exit 1

@@ -27,6 +27,20 @@ describe('FabricString', () => {
 
     expect(() => s['_model_op []'](FabricInt.from(codePoints.length)))
       .toThrow(FabrivalRuntimeError);
+
+    // `get` gets the same, and `null` (for `void`) out of range.
+    for (let i = 0; i < codePoints.length; i++) {
+      expect(s._model_get(FabricInt.from(i))?.value).toBe(codePoints[i]);
+    }
+
+    expect(s._model_get(FabricInt.from(codePoints.length))).toBeNull();
+    expect(s._model_get(FabricInt.from(-1))).toBeNull();
+  });
+
+  test('`get` throws a method-argument error for a key that is not an `int`', () => {
+    expect(() => new FabricString('abc')._model_get(new FabricString('a')))
+      .toThrow(new FabrivalRuntimeError(
+        'Argument 1 of `.get()` must be a value of type `int`; got `string`.'));
   });
 
   // `null` is not found; an index counts code points.

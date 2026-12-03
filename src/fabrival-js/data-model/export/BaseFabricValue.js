@@ -587,19 +587,35 @@ export class BaseFabricValue {
    *   of range (including negative).
    */
   _prot_indexFromKey(key, length) {
-    BaseFabricValue.mustBeValue(key);
-
-    if (key.typeName !== 'int') {
-      throw FabrivalRuntimeError.indexNotInt(key.typeName);
-    }
-
-    const index = key.value;
+    const index = BaseFabricValue.#intKeyValueOf(key,
+      () => FabrivalRuntimeError.indexNotInt(key.typeName));
 
     if ((index < 0n) || (index >= BigInt(length))) {
       throw FabrivalRuntimeError.indexOutOfRange(index, length);
     }
 
     return Number(index);
+  }
+
+  /**
+   * Converts the key given to the method `get` to a JS array index, for the
+   * indexable types (array, bytes, string), or `null` if there is no such
+   * index (the key is negative or not less than the length), for which `get`
+   * produces `void`. A key which is not an `int` is an error, as it is in the
+   * bracket form.
+   *
+   * @param {BaseFabricValue} key The key.
+   * @param {number} length The length of the thing being indexed.
+   * @returns {?number} The index, in `0 <= index < length`, or `null` if
+   *   there is none.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
+   */
+  _prot_getIndexElseNull(key, length) {
+    const index = BaseFabricValue.#intKeyValueOf(key,
+      () => FabrivalRuntimeError.methodArgumentType(
+        'get', 1, 'int', key.typeName));
+
+    return ((index < 0n) || (index >= BigInt(length))) ? null : Number(index);
   }
 
   //
@@ -861,6 +877,26 @@ export class BaseFabricValue {
       /** @type {*} */ (BaseFabricValue.classForTypeName('boolean'));
 
     return flag ? FabricBoolean.TRUE : FabricBoolean.FALSE;
+  }
+
+  /**
+   * Gets the value of an index key, for the bracket form and the method
+   * `get`, or throws the error the caller gives if the key is not an `int`.
+   *
+   * @param {BaseFabricValue} key The key.
+   * @param {() => FabrivalRuntimeError} wrongType Makes the error for a key
+   *   that is not an `int`.
+   * @returns {bigint} The key's value.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
+   */
+  static #intKeyValueOf(key, wrongType) {
+    BaseFabricValue.mustBeValue(key);
+
+    if (key.typeName !== 'int') {
+      throw wrongType();
+    }
+
+    return key.value;
   }
 
   /**
