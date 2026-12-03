@@ -35,6 +35,13 @@ export class Environment {
   #iotaFactory;
 
   /**
+   * @type {boolean} Whether any binding may be to a variable, so that a
+   * lookup must check (with none, as in a program with no `let`, a lookup
+   * takes the bound value as it is).
+   */
+  #hasVariables;
+
+  /**
    * Constructs an instance. Use {@link Environment.EMPTY},
    * {@link Environment.fromBindings}, and {@link #with} rather than calling
    * this directly.
@@ -44,10 +51,13 @@ export class Environment {
    *   ownership of.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
    *   this environment is of, or `null` (the default) if it is of none.
+   * @param {boolean} [hasVariables] Whether any binding may be to a
+   *   variable (`false` by default).
    */
-  constructor(bindings, iotaFactory = null) {
-    this.#bindings    = bindings;
-    this.#iotaFactory = iotaFactory;
+  constructor(bindings, iotaFactory = null, hasVariables = false) {
+    this.#bindings     = bindings;
+    this.#iotaFactory  = iotaFactory;
+    this.#hasVariables = hasVariables;
     Object.freeze(this);
   }
 
@@ -109,7 +119,12 @@ export class Environment {
   lookupElseNull(name) {
     const bound = this.#bindings.get(Environment.#checkName(name)) ?? null;
 
-    return (bound instanceof Variable) ? bound.value : bound;
+    if (this.#hasVariables && (bound instanceof Variable)) {
+      return bound.value;
+    }
+
+    // Otherwise, what is bound is a value, or `null` for `void`.
+    return /** @type {?BaseFabricValue} */ (bound);
   }
 
   /**
@@ -141,7 +156,7 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, value);
-    return new Environment(bindings, this.#iotaFactory);
+    return new Environment(bindings, this.#iotaFactory, this.#hasVariables);
   }
 
   /**
@@ -164,7 +179,7 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, variable);
-    return new Environment(bindings, this.#iotaFactory);
+    return new Environment(bindings, this.#iotaFactory, true);
   }
 
   /**
@@ -181,7 +196,7 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, null);
-    return new Environment(bindings, this.#iotaFactory);
+    return new Environment(bindings, this.#iotaFactory, this.#hasVariables);
   }
 
   //
