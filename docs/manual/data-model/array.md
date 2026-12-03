@@ -95,12 +95,16 @@ In Flan, an element and the count of a hole run are
 [value positions](../flan/README.md#expressions), each holding an
 expression, and an element may also be a
 [spread entry](../flan/README.md#expressions) or an
-[optional element](../flan/README.md#expressions):
+[optional element](../flan/README.md#expressions); and the literal may end
+with [indexed entries](../flan/README.md#expressions):
 
 ```
+array   ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
+          | "[" indexed ("," indexed)* "]"
 element ::= expression | hole | spread | "?" operand
 hole    ::= "void" | "void" "*" expression
 spread  ::= "..." expression
+indexed ::= (int | part) ":" (expression | "void" | "?" operand)
 ```
 
 * An element may be any expression, `[1, it, it.length]`, which takes
@@ -123,6 +127,14 @@ spread  ::= "..." expression
 * An element may be an optional element, `[1, ?x]`, which is the element
   where its operand produces a value, and no element at all, not a hole,
   where it produces `void`: `[1, ?void, 2]` is `[1, 2]`.
+* The literal may end with indexed entries, each an index (an `int`
+  literal, not negative, or an expression in parentheses) and the value to
+  set there, after everything else: `[...xs, 0: @first, (n): @last]`. An
+  index at or beyond the length lengthens the array with holes; the later of
+  two entries of the same index wins; and `<index>: void`, or an optional
+  value `(i): ?x` whose operand produces `void`, puts a hole at the index.
+  They are calls of `.with()` and `.without()` (see below), so a computed
+  index of the wrong type, or a negative one, is their runtime error.
 * An element that is itself an array, a record, or an instance may hold
   expressions of its own, at any depth: `[[it]]`.
 * Outside an array, `void` has one other use in Flan: a record's
@@ -137,7 +149,10 @@ spread  ::= "..." expression
   each stretch of other elements is added by `.append()` (or, first, makes a
   call of `intrinsics.array()`), and the spreads' operands and the hole runs
   counted by an expression (calls of `intrinsics.emptyArray()`) between them
-  are added by `.concat()`. So `[1, it, ...xs, void * n, it]` is
+  are added by `.concat()`; and then the indexed entries are set by
+  `.with()` (a stretch of them with values) and `.without()` (a stretch of
+  them with `void`), an optional value being a call of `.with()` of its own.
+  So `[1, it, ...xs, void * n, it]` is
   `[1].append(it).concat(xs, intrinsics.emptyArray(n)).append(it)`, and its
   runtime errors are those methods', located at the element, spread operand,
   or count at fault. [Flan AST types](../flan/ast.md#arrays) gives the
@@ -149,6 +164,9 @@ $ fvi --no-read --write-format=compact '[1 .type, void * [1, 2].length, "x"]'
 
 $ fvi --write-format=compact '[...it, ...it, void]' <<<'[void, 1, void]'
 [void,1,void*2,1,void*2]
+
+$ fvi --write-format=compact '[...it, 0: @first, (it.length + 1): @after]' <<<'[1, 2, 3]'
+[@first,2,3,void,@after]
 ```
 
 ## Methods

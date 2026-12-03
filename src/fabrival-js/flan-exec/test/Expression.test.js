@@ -1512,3 +1512,51 @@ describe('optional elements and entries', () => {
     expect(parse).toThrow(message);
   });
 });
+
+describe('indexed entries of an array literal', () => {
+  /**
+   * Evaluates an expression with `value` bound, giving its FVAL1 text.
+   *
+   * @param {string} expr The expression.
+   * @returns {string} The result's text.
+   */
+  const textOf = (expr) => Fval1Stringifier.stringify(
+    evaluate(expr, '{ a: 1 }'), Fval1Stringifier.COMPACT);
+
+  test.each`
+    expr                                       | expected
+    ${'[0: @a]'}                               | ${'[@a]'}
+    ${'[1, 2, 0: @x, 4: @y]'}                  | ${'[@x,2,void*2,@y]'}
+    ${'[1, 2, 0: @x, 0: @y]'}                  | ${'[@y,2]'}
+    ${'[1, 2, 1: void]'}                       | ${'[1,void]'}
+    ${'[1, 3: void]'}                          | ${'[1,void*3]'}
+    ${'[...[1, 2], (value[@a]): @m]'}          | ${'[1,@m]'}
+    ${'[1, 2, 0: ?value[@a]]'}                 | ${'[1,2]'}
+    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[void,2]'}
+    ${'[1, 3: ?value[@z]]'}                    | ${'[1,void*3]'}
+    ${'[0: [1, 1: 2]]'}                        | ${'[[1,2]]'}
+    ${'[true ? 1 : 2]'}                        | ${'[1]'}
+  `('evaluates `$expr` to $expected', ({ expr, expected }) => {
+    expect(textOf(expr)).toBe(expected);
+  });
+
+  test.each`
+    text                 | message
+    ${'[@a: 1]'}         | ${"1:2: An indexed entry's index must be an `int` literal or in parentheses."}
+    ${'[1.5: 1]'}        | ${"1:2: An indexed entry's index must be an `int` literal or in parentheses."}
+    ${'[x: 1]'}          | ${"1:2: An indexed entry's index must be an `int` literal or in parentheses."}
+    ${'[x : 1]'}         | ${"1:4: An indexed entry's index must be an `int` literal or in parentheses."}
+    ${'[n + 1: 1]'}      | ${"1:7: An indexed entry's index must be an `int` literal or in parentheses."}
+    ${'[[1]: 1]'}        | ${"1:2: An indexed entry's index must be an `int` literal or in parentheses."}
+    ${'[-1: 1]'}         | ${"1:2: An indexed entry's index must not be negative; got `-1`."}
+    ${'[0: 1, 2]'}       | ${'1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.'}
+    ${'[0: 1, ...a]'}    | ${'1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.'}
+    ${'[0: 1, void]'}    | ${'1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.'}
+    ${'[0: ?a ?? b]'}    | ${'1:8: Cannot use `??` in an operand marked with `?` without parentheses.'}
+  `('reports $message for $text', ({ text, message }) => {
+    const parse = () => FlanParser.parseExpression(text);
+
+    expect(parse).toThrow(FabrivalSyntaxError);
+    expect(parse).toThrow(message);
+  });
+});

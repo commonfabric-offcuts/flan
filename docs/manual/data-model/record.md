@@ -166,9 +166,10 @@ spread   ::= "..." expression
   entry.
 * Such a literal means a chain of method calls, left to right: of the
   [intrinsics object](../runtime/intrinsics.md)'s method `record`, and of
-  records' methods `with` (for entries with a computed key or value),
-  `without` (for `void` entries), and `overlay` (for spread entries, and
-  stretches of literal entries after the first piece). So
+  records' methods `with` (for entries with a computed key or value, and,
+  one call of its own each, optional entries), `without` (for `void`
+  entries), and `overlay` (for spread entries, and stretches of literal
+  entries after the first piece). So
   `{ a: 1, b: (x), ...r, c: void }` is
   `{ a: 1 }.with(@b, x).overlay(r).without(@c)`, and `{ (k): v }` is
   `intrinsics.record(k, v)`. Its errors are those methods' own, located at
@@ -229,7 +230,9 @@ a record's `.type` is `@record`, a record has:
   a later pair wins over an earlier one of the same key. Exactly one
   argument, a key alone, is that key paired with no value, which lays
   nothing: the result is this record (the key must still be a `symbol` or a
-  `string`). Any other odd number of arguments is an error.
+  `string`). Any other odd number of arguments is an error. (An optional
+  entry of a record literal, `k: ?v`, is a call of `.with(@k, ?v)`, so where
+  `v` produces `void` it is `.with(@k)`.)
 * `.without(key, ...)` -- Makes a record of this one's properties but those
   of the given keys (each a `symbol`, or a `string` naming the key). It takes
   any number of arguments, none included; a key the record lacks is no

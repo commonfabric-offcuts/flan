@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricRecord
+  BaseFabricValue, FabricArray, FabricBoolean
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
@@ -15,6 +15,7 @@ import { SpreadItem } from '#p/SpreadItem';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
+/** @typedef {import('#p/VoidItem').VoidItem} VoidItem */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 
 /**
@@ -545,8 +546,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an optional record entry's value, `?` and one operand, as an
-   * {@link OptionalItem}, which the record's desugaring turns into the
-   * record of the entry or of none (see {@link #_impl_optionalEntryOf}); and
+   * {@link OptionalItem}, which the record's desugaring turns into a call of
+   * `with` of its own (see {@link #_impl_optionalCallOf}); and
    * otherwise what the base class parses at a value position.
    *
    * @override
@@ -565,42 +566,48 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Makes the expression an optional record entry desugars to: a block
-   * which binds the key's value (if the key is not a literal), then the
-   * value's, which may be `void`, with an optional declaration (see
-   * `VarDef`), and produces, by an `If` on an `IsVoid` of the value, the
-   * empty record or the record of the one entry (see
-   * {@link #optionalArrayOf}, its array counterpart). The key is evaluated
-   * before the value, as a key always is.
+   * Makes the call of a method with arguments among which is an optional one,
+   * `?` and an operand: an `Apply` whose arguments' expression omits each
+   * optional argument whose operand produces `void`, as a call written with
+   * such arguments is (see {@link #argumentsNodeOf}). An optional entry of a
+   * record or an array literal is such a call of `with`, with the entry's key
+   * or index and its value; so the key is evaluated before the value, as in
+   * any entry.
    *
    * @override
-   * @param {FlanExpression} key The entry's key.
-   * @param {OptionalItem} item The entry's value, `?` and an operand.
-   * @param {?TextSpan} span The entry's span.
-   * @returns {FlanExpression} The expression.
+   * @param {FlanExpression} target The call's target.
+   * @param {string} name The method's name.
+   * @param {Array<FlanExpression|OptionalItem>} args The arguments.
+   * @param {?TextSpan} argsSpan The arguments' span: the entry's.
+   * @param {?TextSpan} span The call's span.
+   * @returns {FlanExpression} The call.
    */
-  _impl_optionalEntryOf(key, item, span) {
-    const valueName  = LanguageParser.#OPTIONAL_VALUE_NAME;
-    const keyName    = LanguageParser.#OPTIONAL_KEY_NAME;
-    const statements = [];
-    let   keyNode    = key;
+  _impl_optionalCallOf(target, name, args, argsSpan, span) {
+    /** @type {Array<?TextSpan>} */
+    const spans = args.map((arg) =>
+      /** @type {?TextSpan} */ (arg.span ?? argsSpan));
 
-    if (!(key instanceof Literal)) {
-      statements.push(VarDef.of(keyName, key, span));
-      keyNode = VarRef.of(keyName, span);
+    return Apply.of(target, name,
+      this.#argumentsNodeOf(args, spans, argsSpan), span);
+  }
+
+  /**
+   * Parses the value of an array literal's indexed entry, after its `:`: an
+   * optional value, `?` and one operand (see {@link #parseMarkedOperand}), or
+   * what the base class parses there.
+   *
+   * @override
+   * @returns {FlanExpression|OptionalItem|VoidItem} The value.
+   */
+  _impl_parseIndexedValue() {
+    const token = this._prot_peek();
+
+    if (token.isPunctuation('?')) {
+      this._prot_next();
+      return this.#parseOptionalItem(token, ']');
     }
 
-    statements.push(
-      VarDef.of(valueName, /** @type {*} */ (item.expression), span, true));
-
-    return Block.of(statements,
-      If.of(
-        IsVoid.of(VarRef.of(valueName, span), span),
-        Literal.of(new FabricRecord([]), span),
-        Call.of(Intrinsics.of(), LanguageParser.#RECORD_METHOD,
-          [keyNode, VarRef.of(valueName, span)], span),
-        span),
-      span);
+    return super._impl_parseIndexedValue();
   }
 
   /**
@@ -2308,7 +2315,11 @@ export class LanguageParser extends LanguageValueParser {
       case 'word': {
         const prefix = this._prot_consumeFormatPrefix(token);
 
-        if (prefix !== null) {
+        if ((prefix !== null) && (closer === ']') && commaEnds) {
+          // In an array literal, `<word>:` (which tokenizes as a format
+          // prefix) is an indexed entry with an identifier for its index.
+          throw FabrivalSyntaxError.indexedEntryIndex(token.location);
+        } else if (prefix !== null) {
           throw FabrivalSyntaxError.formatPrefixInExpression(
             prefix, token.location);
         } else if ((token.text === VarDef.KEYWORD)
@@ -2871,25 +2882,12 @@ export class LanguageParser extends LanguageValueParser {
   static #PRESENCE_METHOD = 'op !';
 
   /**
-   * @type {string} The name a computed key of an optional record entry is
-   * bound to in the block it desugars to (see {@link #_impl_optionalEntryOf}):
-   * not an identifier, so no variable written as one is shadowed.
-   */
-  static #OPTIONAL_KEY_NAME = 'optional key';
-
-  /**
-   * @type {string} The name an optional argument's, element's, or record
-   * entry's value is bound to in the block it desugars to (see
-   * {@link #optionalArrayOf}): not an identifier, so no variable written as
-   * one is shadowed.
+   * @type {string} The name an optional argument's or element's value is
+   * bound to in the block it desugars to (see {@link #optionalArrayOf}): not
+   * an identifier, so no variable written as one is shadowed. (An optional
+   * entry of a literal is an optional argument of a call of `with`.)
    */
   static #OPTIONAL_VALUE_NAME = 'optional value';
-
-  /**
-   * @type {string} The name of the intrinsics object's method that makes a
-   * record of keys and values.
-   */
-  static #RECORD_METHOD = 'record';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';
@@ -3067,6 +3065,10 @@ export class LanguageParser extends LanguageValueParser {
 
     if (token.isPunctuation('=')) {
       return FabrivalSyntaxError.assignmentNotStatement(location);
+    } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
+      // An array literal's element followed by a `:`: an indexed entry whose
+      // index is neither an `int` literal nor in parentheses.
+      return FabrivalSyntaxError.indexedEntryIndex(location);
     } else if ((closer !== null) && inList) {
       return FabrivalSyntaxError.unexpectedToken(
         text, `an expression operator, end of statement, or \`${closer}\``,

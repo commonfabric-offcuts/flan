@@ -322,6 +322,48 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An element, a spread, or a run of holes after an indexed entry in an
+   * array literal, where the indexed entries come last.
+   *
+   * @param {string} what What follows the indexed entry: `an element`,
+   *   `a spread`, or `a run of holes`.
+   * @param {object} location Where: the start of what follows.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static afterIndexedEntry(what, location) {
+    return new FabrivalSyntaxError(
+      `Cannot use ${what} after an indexed entry; indexed entries come last`
+      + ' in an array literal.', location);
+  }
+
+  /**
+   * An indexed entry of an array literal whose index is neither an `int`
+   * literal nor an expression in parentheses.
+   *
+   * @param {object} location Where: the index, or the `:` after it.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static indexedEntryIndex(location) {
+    return new FabrivalSyntaxError(
+      'An indexed entry\'s index must be an `int` literal or in parentheses.',
+      location);
+  }
+
+  /**
+   * An indexed entry of an array literal whose index is a negative `int`
+   * literal.
+   *
+   * @param {string} index The index, as text.
+   * @param {object} location Where: the index.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static indexedEntryNegative(index, location) {
+    return new FabrivalSyntaxError(
+      `An indexed entry's index must not be negative; got \`${index}\`.`,
+      location);
+  }
+
+  /**
    * A spread in a bracket form, which holds one expression; a spread argument
    * is written in a method call of `op []` instead.
    *

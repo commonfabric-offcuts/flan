@@ -6,6 +6,7 @@ import { Call, FlanAst, Intrinsics, Literal, VarRef } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
+import { IndexedItem } from '#p/IndexedItem';
 import { NodeBox } from '#p/NodeBox';
 import { OptionalItem } from '#p/OptionalItem';
 import { SourceText } from '#p/SourceText';
@@ -31,8 +32,9 @@ import { VoidItem } from '#p/VoidItem';
  */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {{ kind: 'literal'|'pairs'|'removals'|'records', args: Array<*>,
- *   entries: Array<Array<*>>, spans: Array<?TextSpan> }} RecordPiece
+ * @typedef {{ kind: 'literal'|'pairs'|'removals'|'records'|'optional',
+ *   args: Array<*>, entries: Array<Array<*>>, spans: Array<?TextSpan> }}
+ *   RecordPiece
  * A piece of a record literal, as {@link LanguageValueParser#recordNodeOf}
  * splits one: a stretch of its entries of one kind.
  */
@@ -96,6 +98,13 @@ export class LanguageValueParser extends BaseValueParser {
   #holeRuns = new WeakSet();
 
   /**
+   * @type {WeakSet<object>} The expressions read in parentheses at an array
+   * element, any of which may be an indexed entry's index (see
+   * {@link #indexedEntryOf}).
+   */
+  #parenthesized = new WeakSet();
+
+  /**
    * Constructs an instance.
    *
    * @param {string|Iterator<string>} source The text to parse, or an iterator
@@ -142,18 +151,56 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Makes the expression an optional record entry desugars to, a record of
-   * the one entry or of none, for the record literal to overlay (see
-   * {@link #recordNodeOf}).
+   * Makes the call of a method with arguments among which is an optional one
+   * (`?` and an operand), which the arguments' expression omits if the
+   * operand produces `void`: what an optional entry of a record or an array
+   * literal desugars to, a call of `with` with the entry's key or index and
+   * its optional value (see {@link #recordNodeOf} and
+   * {@link #_prot_arrayNodeOf}).
    *
    * @abstract
-   * @param {FlanExpression} key_unused The entry's key.
-   * @param {OptionalItem} item_unused The entry's value, `?` and an operand.
-   * @param {?TextSpan} span_unused The entry's span.
-   * @returns {FlanExpression} The expression.
+   * @param {FlanExpression} target_unused The call's target.
+   * @param {string} name_unused The method's name.
+   * @param {Array<FlanExpression|OptionalItem>} args_unused The arguments.
+   * @param {?TextSpan} argsSpan_unused The arguments' span: the entry's.
+   * @param {?TextSpan} span_unused The call's span.
+   * @returns {FlanExpression} The call.
    */
-  _impl_optionalEntryOf(key_unused, item_unused, span_unused) {
-    throw FabrivalInternalError.abstractMethod('_impl_optionalEntryOf');
+  _impl_optionalCallOf(target_unused, name_unused, args_unused,
+      argsSpan_unused, span_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_optionalCallOf');
+  }
+
+  /**
+   * Parses the value of an array literal's indexed entry, after its `:`, up
+   * to the `,` or the `]` that ends it, which is left unconsumed: `void`
+   * alone, for a hole at the index, or an expression. A subclass may admit
+   * more, such as an optional value.
+   *
+   * @returns {FlanExpression|OptionalItem|VoidItem} The value.
+   */
+  _impl_parseIndexedValue() {
+    const mark = this._prot_mark();
+    let   hole = false;
+
+    try {
+      const first = this._prot_next();
+
+      if ((first.kind === 'word') && (first.text === 'void')) {
+        const next = this._prot_next();
+
+        hole = next.isPunctuation(',') || next.isPunctuation(']');
+      }
+    } finally {
+      mark.reset();
+    }
+
+    if (hole) {
+      this._prot_next();
+      return VoidItem.INSTANCE;
+    }
+
+    return this._impl_parseEntryExpression(']');
   }
 
   /**
@@ -255,6 +302,8 @@ export class LanguageValueParser extends BaseValueParser {
 
     switch (type) {
       case 'array': {
+        this.#checkIndexedLast(parts, items);
+
         // Every item of an array has a position.
         const spans = parts.map(() => nextSpan());
 
@@ -282,17 +331,29 @@ export class LanguageValueParser extends BaseValueParser {
    * forms, and calls that follow it, which make it an expression beginning
    * with that value or expression. The token after it (which the base class
    * has read) must begin one of those; anything else is the syntax error for
-   * what may follow an expression.
+   * what may follow an expression. At an array element, a `:` after it makes
+   * it an indexed entry's index instead (see {@link #indexedEntryOf}).
    *
    * @override
    * @param {BaseFabricValue|object} value The value: a literal value, a
    *   construction, or a parenthesized expression.
    * @param {number} start The position of the value's first token.
    * @param {string} position The position: `element` or `recordValue`.
-   * @returns {?NodeBox} The expression, in a box, or `null` if the value is
-   *   none of those.
+   * @returns {?(NodeBox|IndexedItem)} The expression, in a box, or the
+   *   indexed entry; or `null` if the value is none of those.
    */
   _impl_continueValue(value, start, position) {
+    if (position === 'element') {
+      this._prot_stream.resetToken();
+
+      const colon = this._prot_peek();
+
+      if (colon.isPunctuation(':')) {
+        this._prot_next();
+        return this.#indexedEntryOf(value, start, colon.position);
+      }
+    }
+
     const node = LanguageValueParser.#nodeOf(value, null);
 
     if (!FlanAst.isExpression(node)) {
@@ -367,6 +428,7 @@ export class LanguageValueParser extends BaseValueParser {
       const expression = this._impl_parseExpression();
 
       this._prot_expectPunctuation(')');
+      this.#parenthesized.add(expression);
 
       return new NodeBox(expression);
     }
@@ -623,15 +685,23 @@ export class LanguageValueParser extends BaseValueParser {
    * maximal stretch of other elements is a list of elements; each spread is
    * the expression it spreads; and each run of holes counted by an
    * expression is a call of the intrinsics object's method `emptyArray` with
-   * it. The node is then a chain of method calls, left to right: it starts
-   * with the first piece as an array (a list of elements as a call of the
-   * intrinsics object's method `array` with them, and a spread as the empty
-   * array, a {@link Literal}, which the spread then follows); a list of
-   * elements after it is a call of `append` with them, and each maximal
-   * stretch of other pieces after it a call of `concat` with them. One piece
-   * which is not a spread is just that array. The last call (or the one
-   * piece) has the literal's span, and each call before it the span from its
-   * first piece through its last.
+   * it; and at the end, each maximal stretch of indexed entries with values
+   * is a list of indices and values, each maximal stretch of indexed `void`
+   * entries a list of indices, and each indexed entry with an optional value
+   * a piece of its own (see {@link #addIndexedPiece}). The node is then a
+   * chain of method calls, left to right: it starts with the first piece as
+   * an array (a list of elements as a call of the intrinsics object's method
+   * `array` with them, and a spread or an indexed entry as the empty array,
+   * a {@link Literal}, which that piece then follows); a list of elements
+   * after it is a call of `append` with them, each maximal stretch of
+   * spreads, literals, and runs of holes after it a call of `concat` with
+   * them, a list of indices and values a call of `with`, a list of indices a
+   * call of `without`, and an indexed entry with an optional value a call of
+   * `with` whose arguments omit the value where it produces `void` (see
+   * {@link #_impl_optionalCallOf}). One piece which is neither a spread nor
+   * an indexed entry is just that array. The last call (or the one piece)
+   * has the literal's span, and each call before it the span from its first
+   * piece through its last.
    *
    * @param {Array<*>} parts The items.
    * @param {Array<?TextSpan>} spans The items' spans, one per item (`null`
@@ -641,8 +711,8 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _prot_arrayNodeOf(parts, spans, span) {
     /**
-     * @type {Array<{ kind: 'array'|'elements'|'spread', node: *,
-     *   elements: Array<*>, span: ?TextSpan }>}
+     * @type {Array<{ kind: 'array'|'elements'|'spread'|'pairs'|'holes'
+     *   |'optional', node: *, elements: Array<*>, span: ?TextSpan }>}
      */
     const pieces = [];
 
@@ -706,6 +776,13 @@ export class LanguageValueParser extends BaseValueParser {
         pieces.push({
           kind: 'spread', node: part.expression, elements: [], span: itemSpan
         });
+      } else if (part instanceof IndexedItem) {
+        flushLiterals();
+        flushElements();
+        // The base class's position for the entry covers its index only;
+        // the entry's own span covers it whole.
+        LanguageValueParser.#addIndexedPiece(
+          pieces, part, part.span ?? itemSpan);
       } else if (this.#holeRuns.has(node)) {
         flushLiterals();
         flushElements();
@@ -747,7 +824,8 @@ export class LanguageValueParser extends BaseValueParser {
     let   chain;
     let   at         = 0;
 
-    if (pieces[0].kind === 'spread') {
+    if ((pieces[0].kind !== 'elements') && (pieces[0].kind !== 'array')) {
+      // A spread or an indexed entry follows the empty array.
       chain = Literal.of(new FabricArray([]), null);
     } else {
       chain = (pieces[0].kind === 'elements')
@@ -759,19 +837,33 @@ export class LanguageValueParser extends BaseValueParser {
 
     while (at < pieces.length) {
       const piece = pieces[at];
+      const kind  = piece.kind;
 
-      if (piece.kind === 'elements') {
+      if ((kind === 'elements') || (kind === 'pairs') || (kind === 'holes')
+          || (kind === 'optional')) {
         chainSpans.push(piece.span);
         at++;
-        chain = Call.of(chain, LanguageValueParser.#APPEND_METHOD,
-          piece.elements,
-          (at === pieces.length)
-            ? span
-            : LanguageValueParser.#spanOver(chainSpans));
+
+        const callSpan = (at === pieces.length)
+          ? span
+          : LanguageValueParser.#spanOver(chainSpans);
+
+        if (kind === 'optional') {
+          chain = this._impl_optionalCallOf(chain,
+            LanguageValueParser.#WITH_METHOD, piece.elements, piece.span,
+            callSpan);
+        } else {
+          const name = /** @type {string} */ (
+            LanguageValueParser.#ARRAY_PIECE_METHODS.get(kind));
+
+          chain = Call.of(chain, name, piece.elements, callSpan);
+        }
       } else {
         const arrays = [];
 
-        while ((at < pieces.length) && (pieces[at].kind !== 'elements')) {
+        while ((at < pieces.length)
+            && ((pieces[at].kind === 'array')
+              || (pieces[at].kind === 'spread'))) {
           arrays.push(pieces[at].node);
           chainSpans.push(pieces[at].span);
           at++;
@@ -883,12 +975,12 @@ export class LanguageValueParser extends BaseValueParser {
         piece.spans.push(entrySpan);
         continue;
       } else if (value instanceof OptionalItem) {
-        // An optional entry, `k: ?v`, is the record of that entry, or of
-        // none, overlaid as a spread is.
-        const piece = pieceOf('records');
-
-        piece.args.push(this._impl_optionalEntryOf(keyNode, value, entrySpan));
-        piece.spans.push(entrySpan);
+        // An optional entry, `k: ?v`, is a call of `with` of its own, whose
+        // optional value the arguments omit where it produces `void`.
+        pieces.push({
+          kind: 'optional', args: [keyNode, value], entries: [],
+          spans: [entrySpan]
+        });
         continue;
       }
 
@@ -947,7 +1039,16 @@ export class LanguageValueParser extends BaseValueParser {
       let   name;
       let   args;
 
-      if ((piece.kind === 'pairs') || (piece.kind === 'removals')) {
+      if (piece.kind === 'optional') {
+        chainSpans.push(...piece.spans);
+        next++;
+        chain = this._impl_optionalCallOf(chain,
+          LanguageValueParser.#WITH_METHOD, piece.args, piece.spans[0],
+          (next === pieces.length)
+            ? span
+            : LanguageValueParser.#spanOver(chainSpans));
+        continue;
+      } else if ((piece.kind === 'pairs') || (piece.kind === 'removals')) {
         name = (piece.kind === 'pairs')
           ? LanguageValueParser.#WITH_METHOD
           : LanguageValueParser.#WITHOUT_METHOD;
@@ -981,6 +1082,82 @@ export class LanguageValueParser extends BaseValueParser {
     }
 
     return chain;
+  }
+
+  /**
+   * Checks that an array literal's indexed entries, if any, come last, after
+   * every element, spread, and run of holes, throwing a syntax error located
+   * at the first item which follows one if not.
+   *
+   * @param {Array<*>} parts The items, as the base class hands them.
+   * @param {Array<number>} positions The items' positions, as the base class
+   *   hands them, a start and an end for each.
+   */
+  #checkIndexedLast(parts, positions) {
+    let indexed = false;
+
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+
+      if (part instanceof IndexedItem) {
+        indexed = true;
+      } else if (indexed) {
+        let what = 'an element';
+
+        if (part instanceof SpreadItem) {
+          what = 'a spread';
+        } else if ((typeof part === 'number')
+            || this.#holeRuns.has(part?.node)) {
+          what = 'a run of holes';
+        }
+
+        throw FabrivalSyntaxError.afterIndexedEntry(what,
+          this._prot_stream.locationAt(positions[i * 2]));
+      }
+    }
+  }
+
+  /**
+   * Reads the rest of an array literal's indexed entry, `<index>: <value>`,
+   * after its `:`: the value (see {@link #_impl_parseIndexedValue}), up to
+   * the `,` or the `]` that ends the entry. The index, already read, must be
+   * an `int` literal that is not negative, or an expression in parentheses
+   * (whose value the call it desugars to checks); anything else is a syntax
+   * error.
+   *
+   * @param {BaseFabricValue|object} index The index as the base class read
+   *   it: a literal value, or a part, construction, or expression in a box.
+   * @param {number} start The position of the index's first token.
+   * @param {number} colonPosition The position of the `:`.
+   * @returns {IndexedItem} The indexed entry.
+   */
+  #indexedEntryOf(index, start, colonPosition) {
+    const location = () => this._prot_stream.locationAt(start);
+    let   indexNode;
+
+    if (index instanceof BaseFabricValue) {
+      if (index.typeName !== 'int') {
+        throw FabrivalSyntaxError.indexedEntryIndex(location());
+      }
+
+      const value = /** @type {bigint} */ (/** @type {*} */ (index).value);
+
+      if (value < 0n) {
+        throw FabrivalSyntaxError.indexedEntryNegative(
+          String(value), location());
+      }
+
+      indexNode = Literal.of(index, this._prot_spanOf(start, colonPosition));
+    } else if ((index instanceof NodeBox)
+        && this.#parenthesized.has(index.node)) {
+      indexNode = /** @type {*} */ (index.node);
+    } else {
+      throw FabrivalSyntaxError.indexedEntryIndex(location());
+    }
+
+    const value = this._impl_parseIndexedValue();
+
+    return new IndexedItem(indexNode, value, this._prot_spanOf(start));
   }
 
   //
@@ -1044,17 +1221,66 @@ export class LanguageValueParser extends BaseValueParser {
   static #RECORD_METHOD = 'record';
 
   /**
-   * @type {string} The name of records' method which adds a stretch of
-   * key-value pairs, in the chain a record desugars to.
+   * @type {string} The name of records' and arrays' method which adds a
+   * stretch of key-value or index-value pairs, in the chain a record or an
+   * array desugars to.
    */
   static #WITH_METHOD = 'with';
 
   /**
    * @type {string} The name of records' method which removes a stretch of
-   * keys (the entries written with `void`), in the chain a record desugars
-   * to.
+   * keys (the entries written with `void`), and of arrays' method which puts
+   * holes at a stretch of indices, in the chain a record or an array
+   * desugars to.
    */
   static #WITHOUT_METHOD = 'without';
+
+  /**
+   * @type {Map<string, string>} The name of the method each kind of piece of
+   * an array literal which is a call of one is a call of, on the chain so far
+   * (see {@link #_prot_arrayNodeOf}): a stretch of elements of `append`, of
+   * indexed entries of `with`, and of indexed `void` entries of `without`.
+   */
+  static #ARRAY_PIECE_METHODS = new Map([
+    ['elements', LanguageValueParser.#APPEND_METHOD],
+    ['pairs',    LanguageValueParser.#WITH_METHOD],
+    ['holes',    LanguageValueParser.#WITHOUT_METHOD]
+  ]);
+
+  /**
+   * Adds an array literal's indexed entry to the pieces it desugars to (see
+   * {@link #_prot_arrayNodeOf}): an entry with a value to the stretch of
+   * index-value pairs before it, if the last piece is one, and otherwise as
+   * a new one, which is a call of `with`; an entry of `void` likewise to a
+   * stretch of indices, a call of `without`; and an entry with an optional
+   * value as a piece of its own, a call of `with` whose arguments omit the
+   * value where it produces `void`.
+   *
+   * @param {Array<*>} pieces The pieces so far.
+   * @param {IndexedItem} item The entry.
+   * @param {?TextSpan} itemSpan The entry's span.
+   */
+  static #addIndexedPiece(pieces, item, itemSpan) {
+    const { index, value } = item;
+
+    if (value instanceof OptionalItem) {
+      pieces.push({
+        kind: 'optional', node: null, elements: [index, value], span: itemSpan
+      });
+      return;
+    }
+
+    const kind = (value === VoidItem.INSTANCE) ? 'holes' : 'pairs';
+    const last = pieces[pieces.length - 1];
+    const args = (kind === 'holes') ? [index] : [index, value];
+
+    if (last?.kind === kind) {
+      last.elements.push(...args);
+      last.span = LanguageValueParser.#spanOver([last.span, itemSpan]);
+    } else {
+      pieces.push({ kind, node: null, elements: args, span: itemSpan });
+    }
+  }
 
   /**
    * Indicates whether a token, at the start of a value position, begins an

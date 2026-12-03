@@ -908,7 +908,10 @@ page.
   a prefix operator's form, or a parenthesized expression): a binary
   operator or a conditional there is a syntax error, and is written in
   parentheses (`f(?(a ?? b))`). Whitespace may stand between the `?` and its
-  operand.
+  operand. Since the arguments after an omitted one move up, an optional
+  argument among a method's paired arguments re-pairs those after it:
+  `r.with(@a, ?x, @b, 1)` with `x` producing `void` is
+  `r.with(@a, @b, 1)`, whose pairs are `@a, @b` and then `1` alone.
 * In an array literal, `?` and one operand is an **optional element**,
   anywhere among the elements, and in a record literal, a key, `:`, `?`, and
   one operand is an **optional entry**: the element, or the entry, where
@@ -921,6 +924,28 @@ page.
   key, nor a spread (`{ ?a: 1 }` and `[...?x]` are syntax errors), and at
   the start of an expression, `[?x]` is an array literal with one optional
   element.
+* An array literal may end with **indexed entries**, after its elements,
+  spreads, and runs of holes (if any), each an index, `:`, and a value,
+  which set the element at that index of the array the rest of the literal
+  makes: `[...xs, 0: first, (n - 1): last]`. The index is an `int` literal
+  that is not negative, or an expression in parentheses whose value must be
+  such an `int` (anything else there is a syntax error, or for a
+  parenthesized expression a runtime error). An index at or beyond the
+  length lengthens the array, with holes before it, up to the most an array
+  may hold (see [limits](../limits.md)); with two entries of the same
+  index, the later one wins. The value is an expression; `void`, which puts
+  a hole at the index; or `?` and one operand, an **optional value**, as
+  for an optional element, which puts the operand's value at the index, or,
+  where it [produces `void`](#producing-void), a hole there (lengthening
+  the array as any index does). That is unlike an optional entry of a
+  record, which, omitted, leaves a property of the same key as it was: an
+  array has no index without a value, only a hole. The indexed entries come
+  last: an element, a spread, or a run of holes after one is a syntax
+  error. Each index is evaluated before its value, left to right after the
+  rest of the literal. (A literal's `<int>:` is an indexed entry only
+  directly in its brackets: `[c ? 1 : 2]` is a conditional, and a word
+  followed by `:`, `[x: 1]`, is a syntax error, an index needing
+  parentheses, `[(x): 1]`.)
 * Nothing else in a literal holds an expression: not the digits of a `blob`
   or `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
   number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
@@ -2141,7 +2166,8 @@ else, as does a [block](#blocks) without a result. A reference to a
   [optional declaration](#const-declarations) (`const ?x = ...`,
   `let ?x = ...`, and `let ?x` alone), an
   [optional assignment](#let-declarations-and-assignments) (`x = ?y`), an
-  [optional element or entry](#expressions) (`[?x]`, `{ k: ?x }`), a marked
+  [optional element, entry, or indexed value](#expressions) (`[?x]`,
+  `{ k: ?x }`, `[(i): ?x]`), a marked
   result (`=> ?x`, a function's `=> ?x`, `return ?x`, `break ?x`,
   `break k => ?x`), and a marked expression statement (`?x`); and `??` and
   the `?` operator take one by what they are.
@@ -2250,8 +2276,9 @@ The syntax, in the [notation](../formats/fval1/README.md#notation) of the
 FVAL1 chapter. The AST that each form parses to is given on the
 [Flan AST types](./ast.md#from-text-to-nodes) page. `identifier`, `string`, `int`, and `value` are those of
 FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
-`value`, except that within it the productions below from `element` on are
-Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's
+`value`, except that within it the productions below from `array` on are
+Flan's own, in place of FVAL1's: `array`, an array's `element`, `hole`, and
+`indexed` entry, a record's
 `property`, `instance`, `formPayload`, `hash`, and `quant`, and `tag`, which in
 Flan is the tag of an instance and of a hash and a `quant`'s unit, in place of
 FVAL1's `typeTag` and `tag`. An `element`, a `hole`'s count, and a
@@ -2318,8 +2345,11 @@ argument       ::= expression | spread | "?" operand
 
 part           ::= "(" expression ")"
 spread         ::= "..." expression
+array          ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
+                 | "[" indexed ("," indexed)* "]"
 element        ::= expression | hole | spread | "?" operand
 hole           ::= "void" | "void" "*" expression
+indexed        ::= (int | part) ":" (expression | "void" | "?" operand)
 property       ::= (recordKey | part) ":" (expression | "void" | "?" operand)
                  | spread
 instance       ::= "#" (tag | part) formPayload
@@ -2392,8 +2422,9 @@ is the binary operator; otherwise, directly before a digit, a `.` and a
 digit, or the word `infinity` or `nan`, it is the sign of a number, part of
 its token, and not a `prefixOp`. A `key` ends at the `]`
 after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
-`byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
-of the `element` and `property` above. As in FVAL1, an instance's tag, a
+`byteDigits`, and `number` are FVAL1's, and so is `record`, made of the
+`property` above. An `indexed` entry's `int` is an `int` literal that is not
+negative. As in FVAL1, an instance's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.

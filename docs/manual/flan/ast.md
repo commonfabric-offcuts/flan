@@ -486,11 +486,12 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
 ### Arrays
 
-An array literal with an expression, a spread, or a run of holes counted by
-an expression in it is a chain of method calls: of the intrinsics object's
-methods `array` and `emptyArray`, and of arrays' methods
-[`append` and `concat`](../data-model/array.md#methods). Its items fall into
-pieces, each standing for a stretch of the literal's text:
+An array literal with an expression, a spread, a run of holes counted by
+an expression, or an indexed entry in it is a chain of method calls: of the
+intrinsics object's methods `array` and `emptyArray`, and of arrays' methods
+[`append`, `concat`, `with`, and `without`](../data-model/array.md#methods).
+Its items fall into pieces, each standing for a stretch of the literal's
+text:
 
 | Stretch                                              | Piece                                      |
 |:-----------------------------------------------------|:-------------------------------------------|
@@ -499,23 +500,38 @@ pieces, each standing for a stretch of the literal's text:
 | a spread, `...e`                                     | `e`                                        |
 | an optional element, `?e`                            | the `Block` of an [optional argument](#apply) of `e` |
 | a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
+| indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
+| indexed entries of `void`, `i1: void, (i2): void`    | the indices, `i1, i2`                      |
+| an indexed entry with an optional value, `(i): ?e`   | the index and the optional value           |
 
 Each stretch is as long as it can be. The chain starts with the first piece
 as an array: a `Literal` or a call of `emptyArray` as it is, elements as a
 call of `array` with them, and a spread as the empty array, a `Literal`
 `[]`, which the spread then follows. Each later stretch of elements is
-then a `Call` of `append` with them, and each later stretch of the other
-pieces a `Call` of `concat` with them, on the chain so far, left to right.
-One piece which is not a spread is the literal's node itself. The last call
+then a `Call` of `append` with them, each later stretch of spreads,
+`Literal`s, and runs of holes a `Call` of `concat` with them, each stretch of
+indexed entries with values a `Call` of `with` with their indices and
+values, each stretch of indexed `void` entries a `Call` of `without` with
+their indices, and each indexed entry with an optional value an `Apply` of
+`with` of its own, whose arguments are its index and its value as an
+[optional argument](#apply) (so `with` of the index alone, a hole there,
+where the value produces `void`), on the chain so far, left to right. A
+literal whose first piece is an indexed entry starts from the empty array,
+`[]`. One piece which is neither a spread nor an indexed entry is the
+literal's node itself. An `int` literal index is a `Literal`, and a
+parenthesized one the expression in its parentheses. The last call
 (or the one piece) has the literal's span; each call before it, the span
 from its first piece's text through its last's. So
 `[1, (x), ...y, void * (n), (z)]` is
 `[1].append(x).concat(y, intrinsics.emptyArray(n)).append(z)`, written here
 with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `intrinsics.array(x, y)`; `[...y, (x)]` is
-`[].concat(y).append(x)`; and `[...y]` is `[].concat(y)`. An optional element is a spread of an
-array of its operand's value or of none, as an optional argument is: so
-`[a, ?b]` is `intrinsics.array(a).concat(<the Block>)`. The pieces are evaluated left to right,
+`[].concat(y).append(x)`; `[...y]` is `[].concat(y)`; and
+`[...y, 0: (a), 3: void, (n): ?b]` is
+`[].concat(y).with(0, a).without(3)` followed by an `Apply` of `with` to
+`n` and `?b`. An optional element is a spread of an array of its operand's
+value or of none, as an optional argument is: so `[a, ?b]` is
+`intrinsics.array(a).concat(<the Block>)`. The pieces are evaluated left to right,
 which is the order of the text, each call being made before the pieces after
 it are evaluated. A literal whose elements in parentheses are all literals,
 such as `[(1)]`, is a `Literal` itself.
@@ -534,7 +550,8 @@ text:
 | entries with a literal key and a literal value    | a `Literal` of the record they make     |
 | other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
 | `void` entries, `k1: void, (k2): void`            | the keys, `@k1, k2`                     |
-| spreads and optional entries, `...e1, k: ?e2`     | `e1`, and a record of the entry (below) |
+| spreads, `...e1, ...e2`                           | `e1, e2`                                |
+| an optional entry, `k: ?e`                        | the key and the optional value (below)  |
 
 A literal key is a `Literal` of the `symbol` of its name, and a computed key
 the expression in its parentheses. Each stretch is as long as it can be. The
@@ -556,18 +573,20 @@ properties replace those of the same keys before it. A literal whose values
 in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
 itself.
 
-An optional entry, `k: ?e`, is overlaid as a spread is, as the record of
-that one entry, or of none where `e` produces `void`: a `Block` which binds
-`e`'s value with an optional [`VarDef`](#vardef) of the name
-`optional value` and produces, by an `If` on an `IsVoid` of it, `{}` or
-`intrinsics.record(@k, <the value>)`. A computed key is bound first, to the
-name `optional key`, so that the key is evaluated before the value, as in
-any entry. So `{ a: 1, b: ?x }` is `{ a: 1 }.overlay(Block { statements:
-[VarDef { name: @"optional value", expr: x, optional: true }], result: If {
-test: IsVoid { expr: VarRef @"optional value" }, then: {}, else:
-intrinsics.record(@b, VarRef @"optional value") } })`, each node of the
-`Block` with the span of the entry. An omitted entry removes nothing: an
-earlier entry or spread's property of the same key stays.
+An optional entry, `k: ?e`, is an `Apply` of `with` of its own, on the
+chain so far, whose arguments are the key and `e` as an
+[optional argument](#apply): `with(@k, <the value>)` where `e` produces a
+value, and `with(@k)`, the key alone, where it produces `void`, which
+records' `with` takes as laying nothing. So an omitted entry removes
+nothing: an earlier entry or spread's property of the same key stays. The
+key is evaluated before the value, as in any entry, since the arguments
+are evaluated in order. So `{ a: 1, b: ?x }` is an `Apply` of `with` on
+`{ a: 1 }` to the arguments' expression
+`intrinsics.array(@b).concat(<the Block of x>)`, the `Block` being an
+optional argument's, each node of it with the span of the entry. A literal
+whose first piece is an optional entry starts from the empty record, `{}`.
+An array literal's indexed entry with an optional value is the same, with
+arrays' `with`, for which the index alone is a hole.
 
 ## The intrinsics object
 

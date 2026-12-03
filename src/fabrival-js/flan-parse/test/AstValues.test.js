@@ -24,6 +24,14 @@ describe('Flan AST nodes as values', () => {
     const one = `#${T}.Literal@1{value:1}`;
     const I   = `#${T}.Intrinsics@1(null)`;
 
+    // The block an optional argument, element, or value of `x` is.
+    const opt           = `#${T}.VarRef@1{name:@"optional value"}`;
+    const optionalBlock = `#${T}.Block@1{result:#${T}.If@1{`
+      + `else:#${T}.Call@1{args:[${opt}],name:@array,target:${I}},`
+      + `test:#${T}.IsVoid@1{expr:${opt}},then:#${T}.Literal@1{value:[]}},`
+      + `statements:[#${T}.VarDef@1{expr:${x},name:@"optional value",`
+      + 'optional:true}]}';
+
     test.each([
       ['a variable', 'x', x],
       ['a literal', '1', one],
@@ -60,6 +68,20 @@ describe('Flan AST nodes as values', () => {
         `#${T}.Call@1{args:[${x},`
         + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],`
         + `name:@array,target:${I}}`],
+      ['an array with indexed entries: `with` and `without`',
+        '[1, 0: (x), 2: void, 3: void]',
+        `#${T}.Call@1{args:[#${T}.Literal@1{value:2},#${T}.Literal@1{value:3}],`
+        + `name:@without,target:#${T}.Call@1{args:[#${T}.Literal@1{value:0},`
+        + `${x}],name:@with,target:#${T}.Literal@1{value:[1]}}}`],
+      ['an indexed entry with an optional value: an `Apply` of `with`',
+        '[0: ?x]',
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optionalBlock}],`
+        + `name:@concat,target:#${T}.Literal@1{value:[0]}},name:@with,`
+        + `target:#${T}.Literal@1{value:[]}}`],
+      ['a record with an optional entry: an `Apply` of `with`', '{ a: ?x }',
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optionalBlock}],`
+        + `name:@concat,target:#${T}.Literal@1{value:[@a]}},name:@with,`
+        + `target:#${T}.Literal@1{value:{}}}`],
       ['an array beginning with a spread', '[...x, (x)]',
         `#${T}.Call@1{args:[${x}],name:@append,`
         + `target:#${T}.Call@1{args:[${x}],name:@concat,`

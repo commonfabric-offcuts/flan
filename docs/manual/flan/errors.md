@@ -372,6 +372,20 @@ Each of these is located at the start of the offending token.
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
+* ``Cannot use <what> after an indexed entry; indexed entries come last in
+  an array literal.`` -- An element, a spread, or a run of holes after an
+  [indexed entry](./README.md#expressions) in an array literal, as in
+  `[0: 1, 2]`. `<what>` is `an element`, `a spread`, or `a run of holes`.
+  Located at its start.
+* ``An indexed entry's index must be an `int` literal or in parentheses.``
+  -- An [indexed entry](./README.md#expressions) whose index is anything
+  else: another literal (`[@a: 1]`, `[1.5: 1]`), or an expression written
+  without parentheses (`[x: 1]`, `[n + 1: 2]`). Located at the index, or, for
+  an expression, at the `:` after it.
+* ``An indexed entry's index must not be negative; got `<index>`.`` -- An
+  [indexed entry](./README.md#expressions) whose index is a negative `int`
+  literal, as in `[-1: 1]`. A computed one is the runtime error of arrays'
+  `.with()` instead. Located at the index.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an

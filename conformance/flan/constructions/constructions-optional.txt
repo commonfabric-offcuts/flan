@@ -22,6 +22,10 @@ $ fvi --no-read --write-format=compact '[{ a: 1, a: ?void }, { a: 1, a: ?2 }, { 
 [{a:1},{a:2},{a:1}]
 --
 
+$ fvi --no-read --write-format=compact 'const defaults = { name: "anon", size: 1 }; const ?override = void; const given = "Ada"; [{ ...defaults, name: ?override }, { ...defaults, name: ?given }]'
+[{name:"anon",size:1},{name:"Ada",size:1}]
+--
+
 #
 # Lookups which may find nothing, and payloads written directly.
 #
