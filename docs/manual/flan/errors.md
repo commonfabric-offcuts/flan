@@ -765,10 +765,13 @@ evaluated:
   optional argument says `takes <least> or <most> arguments`, as
   `` Method `.printValue()` takes 1 or 2 arguments; got 3. ``
 * `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
-  call of a method which takes its arguments in pairs, a record's `.with()`
-  or the intrinsics object's `.record()`, with an odd number of them:
-  `{}.with(@a)` is
-  `` Method `.with()` takes an even number of arguments; got 1. ``
+  call of a method which takes its arguments in pairs, the intrinsics
+  object's `.record()`, with an odd number of them: `intrinsics.record(@a)`
+  is `` Method `.record()` takes an even number of arguments; got 1. ``
+  A method which also takes one argument alone, a record's or an array's
+  `.with()`, says `takes one argument or an even number of them`, as
+  `` Method `.with()` takes one argument or an even number of them; got
+  3. ``
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so

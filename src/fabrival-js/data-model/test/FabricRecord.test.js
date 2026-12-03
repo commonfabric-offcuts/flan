@@ -245,10 +245,20 @@ describe('`with`', () => {
     expect(record._model_with(sym('z'), int(1))).not.toBe(record);
   });
 
+  test('takes a key alone as that key with no value: this record', () => {
+    const record = rec(['a', 1]);
+
+    expect(record._model_with(sym('a'))).toBe(record);
+    expect(record._model_with(str('z'))).toBe(record);
+    expect(() => record._model_with(int(1))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.with()` must be a value of'
+        + ' type `symbol` or `string`; got `int`.'));
+  });
+
   test('throws a runtime error for an odd number of arguments', () => {
     expect(() => rec()._model_with(sym('a'), int(1), sym('b'))).toThrow(
       new FabrivalRuntimeError(
-        'Method `.with()` takes an even number of arguments; got 3.'));
+        'Method `.with()` takes one argument or an even number of them; got 3.'));
   });
 
   test('throws a runtime error for a key of the wrong type', () => {

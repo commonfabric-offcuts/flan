@@ -179,6 +179,27 @@ an array's `.type` is `@array`, an array has:
   arguments, none included, each of which must be an array; a hole stays a
   hole, and an array within one is an element, not flattened. A result longer
   than an array may be (see [limits](../limits.md)) is an error.
+* `.overlay(array, ...)` -- Makes an array of this one's elements and holes
+  with each argument's elements laid over them at their own indices, in
+  order, so that a later array's element wins over an earlier one's at the
+  same index; an argument's holes lay nothing. The result is as long as the
+  longest of this array and the arguments. It takes any number of arguments,
+  none included, each of which must be an array.
+* `.with(index, value, ...)` -- Makes an array of this one's elements and
+  holes with the given elements set at their indices. The arguments are
+  pairs, an index (an `int`, not negative) and its element, any number of
+  them, none included; a later pair wins over an earlier one of the same
+  index. An index at or beyond the length lengthens the result, with holes
+  before it. Exactly one argument, an index alone, is that index paired with
+  no element: a hole there, as `.without()` makes. Any other odd number of
+  arguments is an error, as are a negative index and one that would make the
+  result longer than an array may be (see [limits](../limits.md)). (Unlike
+  JavaScript's `Array.prototype.with()`, which takes one pair and fails past
+  the end.)
+* `.without(index, ...)` -- Makes an array of this one's elements and holes
+  with a hole at each given index (each an `int`, not negative). An index at
+  or beyond the length lengthens the result to include it, with holes. It
+  takes any number of arguments, none included.
 
 ```
 $ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
@@ -201,6 +222,15 @@ $ fvi --no-read --write-format=compact '[1, 2].concat([3, 4], intrinsics.emptyAr
 
 $ fvi --no-read --write-format=compact '[void, 1, void].concat([void * 2, [2]])'
 [void,1,void*3,[2]]
+
+$ fvi --no-read --write-format=compact '[1, 2, 3].with(1, @a, 5, @b)'
+[1,@a,3,void*2,@b]
+
+$ fvi --no-read --write-format=compact '[1, 2, 3].without(0, 4)'
+[void,2,3,void*2]
+
+$ fvi --no-read --write-format=compact '[1, void, 3].overlay([void, 9], [void * 3, 4])'
+[1,9,3,4]
 ```
 
 ## References

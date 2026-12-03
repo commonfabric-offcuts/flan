@@ -502,6 +502,18 @@ means the same wherever it applies:
 * `.size`, the method `get size`, is the count of elements in a value that
   has a variable number of them, ordered or not: a record, an array, a
   string, or a `blob`.
+* `.with(key, value, ...)`, `.without(key, ...)`, and
+  `.overlay(other, ...)` make a changed copy of a record or an array: `with`
+  sets each key or index given (in pairs, a later pair winning) to its
+  value, `without` takes each away (a record's property; an array's element,
+  leaving a hole), and `overlay` lays each argument's properties or elements
+  over the value's, in order. Each takes any number of arguments, none
+  included. An array's `with` and `without` lengthen it, with holes, to reach
+  an index at or beyond its length, and an array's `overlay` is as long as
+  the longest of the arrays. A `with` of exactly one argument, a key alone, is
+  that key paired with no value, which means what the type gives an absent
+  value: nothing laid, for a record, so the record is unchanged; and a hole,
+  for an array, as `without` makes.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s

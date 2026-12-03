@@ -144,7 +144,9 @@ with.flan:
 { a: 1, b: 2 }.with(@a, 9, @a, 10);
 { a: 1 }.with();
 { a: 1 }.with(@a, 1);
-{}.with("a b", [1])
+{}.with("a b", [1]);
+{ a: 1 }.with(@a);
+{ a: 1 }.with("b")
 --
 
 $ fvi --no-read --write-format=compact --load-from=with.flan
@@ -153,12 +155,21 @@ $ fvi --no-read --write-format=compact --load-from=with.flan
 {a:1}
 {a:1}
 {"a b":[1]}
+{a:1}
+{a:1}
 --
+
+$ fvi --no-read '{ a: 1 }.with(1)'
+--
+stderr:
+program:1:15: Argument 1 of `.with()` must be a value of type `symbol` or `string`; got `int`.
+--
+exit 1
 
 $ fvi --no-read '{ a: 1 }.with(@b, 2, @c)'
 --
 stderr:
-program:1:1-24: Method `.with()` takes an even number of arguments; got 3.
+program:1:1-24: Method `.with()` takes one argument or an even number of them; got 3.
 --
 exit 1
 

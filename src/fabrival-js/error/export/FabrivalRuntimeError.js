@@ -962,7 +962,7 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * A method argument which is an integer less than 0, where the method
-   * takes a count.
+   * takes a count or an index.
    *
    * @param {string} name The method name, without the dot.
    * @param {number} index The argument's position, 1-based.
@@ -1000,16 +1000,21 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * A method which takes its arguments in pairs, called with an odd number of
-   * them.
+   * them (other than one, for a method which also takes one alone).
    *
    * @param {string} name The method name, without the dot.
    * @param {number} actual How many arguments it was given.
+   * @param {boolean} [single] Whether the method also takes one argument
+   *   alone. Default `false`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static methodArgumentsUnpaired(name, actual) {
+  static methodArgumentsUnpaired(name, actual, single = false) {
+    const takes = single
+      ? 'one argument or an even number of them'
+      : 'an even number of arguments';
+
     return new FabrivalRuntimeError(
-      `Method \`.${name}()\` takes an even number of arguments; got`
-      + ` ${actual}.`);
+      `Method \`.${name}()\` takes ${takes}; got ${actual}.`);
   }
 
   /**

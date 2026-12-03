@@ -340,6 +340,125 @@ program:1:1-29: Array too long: more than 4294967295 elements.
 exit 1
 
 #
+# The method `with`: index-value pairs set (a later pair winning), an index
+# at or beyond the length lengthening the result with holes; exactly one
+# argument, an index alone, is a hole there. Where nothing changes, the
+# array itself.
+#
+
+with.flan:
+[1, 2, 3].with(1, @a, 5, @b);
+[1, 2].with(1, @x, 1, @y);
+[1, 2].with(0);
+[1, 2].with(4);
+[1, 2].with();
+[void, 2].with(0, 1);
+[void * 3].with(1, @m);
+[1, 2].with(0, 1);
+[void * 4294967290].with(4294967294, 9).length
+--
+
+$ fvi --no-read --write-format=compact --load-from=with.flan
+[1,@a,3,void*2,@b]
+[1,@y]
+[void,2]
+[1,2,void*3]
+[1,2]
+[1,2]
+[void,@m,void]
+[1,2]
+4294967295
+--
+
+$ fvi --no-read '[1].with(1, 2, 3)'
+--
+stderr:
+program:1:1-17: Method `.with()` takes one argument or an even number of them; got 3.
+--
+exit 1
+
+$ fvi --no-read '[1].with(-1, 2)'
+--
+stderr:
+program:1:10-11: Argument 1 of `.with()` must not be negative; got `-1`.
+--
+exit 1
+
+$ fvi --no-read '[1].with(@a, 2)'
+--
+stderr:
+program:1:10-11: Argument 1 of `.with()` must be a value of type `int`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '[1].with(4294967295, 0)'
+--
+stderr:
+program:1:1-23: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+#
+# The method `without`: a hole at each index given, an index at or beyond
+# the length lengthening the result to include it; with none, or where
+# nothing changes, the array itself.
+#
+
+without.flan:
+[1, 2, 3].without(0, 4);
+[1, 2, 3].without();
+[1, void].without(1);
+[1, 2].without(1, 1);
+[].without(2).length
+--
+
+$ fvi --no-read --write-format=compact --load-from=without.flan
+[void,2,3,void*2]
+[1,2,3]
+[1,void]
+[1,void]
+3
+--
+
+$ fvi --no-read '[1].without(0, 1.5)'
+--
+stderr:
+program:1:16-18: Argument 2 of `.without()` must be a value of type `int`; got `float`.
+--
+exit 1
+
+#
+# The method `overlay`: each argument's elements laid over this array's at
+# their own indices, in order, a later one winning; an argument's holes lay
+# nothing; the result is as long as the longest array.
+#
+
+overlay.flan:
+[1, void, 3].overlay([void, 9], [void * 3, 4]);
+[1, 2].overlay([@a], [void, @b]);
+[1, 2].overlay();
+[].overlay([1]);
+[1, 2].overlay([void * 4]);
+[void * 2].overlay([])
+--
+
+$ fvi --no-read --write-format=compact --load-from=overlay.flan
+[1,9,3,4]
+[@a,@b]
+[1,2]
+[1]
+[1,2,void*2]
+[void*2]
+--
+
+$ fvi --no-read '[1].overlay([2], { a: 1 })'
+--
+stderr:
+program:1:18-25: Argument 2 of `.overlay()` must be a value of type `array`; got `record`.
+--
+exit 1
+
+#
 # `op ?[]`, the method a bracket form `x[k]` calls where `void` is accepted
 # (here: after a statement's `?`, before `??`, and under a presence test
 # `x?`): the lookup of `x[k]`,

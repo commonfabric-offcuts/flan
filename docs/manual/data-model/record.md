@@ -226,8 +226,10 @@ a record's `.type` is `@record`, a record has:
 * `.with(key, value, ...)` -- Makes a record of this one's properties with the
   given ones laid over them. The arguments are pairs, a key (a `symbol`, or a
   `string` naming the key) and its value, any number of them, none included;
-  a later pair wins over an earlier one of the same key. An odd number of
-  arguments is an error.
+  a later pair wins over an earlier one of the same key. Exactly one
+  argument, a key alone, is that key paired with no value, which lays
+  nothing: the result is this record (the key must still be a `symbol` or a
+  `string`). Any other odd number of arguments is an error.
 * `.without(key, ...)` -- Makes a record of this one's properties but those
   of the given keys (each a `symbol`, or a `string` naming the key). It takes
   any number of arguments, none included; a key the record lacks is no
@@ -262,6 +264,9 @@ $ fvi 'it[@z] ?? 0' <<<'{ x: 10.2, y: 56.7 }'
 ```
 $ fvi --no-read --write-format=compact '{ a: 1 }.with(@b, 2, "a", 3)'
 {a:3,b:2}
+
+$ fvi --no-read --write-format=compact '{ a: 1 }.with(@a)'
+{a:1}
 
 $ fvi --no-read --write-format=compact '{ a: 1, b: 2, c: 3 }.without(@a, "c")'
 {b:2}

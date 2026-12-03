@@ -409,6 +409,140 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The method `overlay`: makes an array of this one's elements and holes
+   * with each argument's elements laid over them at their own indices, the
+   * arguments in order, so that a later one's element wins; an argument's
+   * holes lay nothing. The result's length is the longest of this array's
+   * and the arguments'. It takes any number of arguments, none included
+   * (see `BaseFabricValue._prot_variadic()`), each an `array`. Where the
+   * result is equal to this array or to an argument (nothing else lays an
+   * element over it), it is that array, not a copy.
+   *
+   * @param {...BaseFabricValue} arrays The arrays to lay over this one.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not an `array`.
+   */
+  _model_overlay(...arrays) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    let length = this.length;
+
+    /** @type {?FabricArray} The one array with an element so far, if one. */
+    let only  = (this.size === 0) ? null : this;
+    let count = (this.size === 0) ? 0 : 1;
+
+    for (let i = 0; i < arrays.length; i++) {
+      const array = arrays[i];
+
+      if (!(array instanceof FabricArray)) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'overlay', i + 1, 'array', array.typeName);
+      } else if (array.size !== 0) {
+        only = array;
+        count++;
+      }
+
+      length = Math.max(length, array.length);
+    }
+
+    // With elements in at most one array, nothing is laid over an element:
+    // the result is that array (or, with none, this one), if it is as long as
+    // the result.
+    if (count <= 1) {
+      const sole = /** @type {FabricArray} */ ((count === 0) ? this : only);
+
+      if (sole.length === length) {
+        return sole;
+      }
+    }
+
+    const changes = new FabricArray.#Changes();
+
+    for (let i = 0; i < arrays.length; i++) {
+      const cursor = /** @type {FabricArray} */ (arrays[i]).items();
+
+      while (cursor.next()) {
+        const element = cursor.element;
+
+        if (element !== null) {
+          changes.set(cursor.index, element);
+        }
+      }
+    }
+
+    return this.#withChanges(changes, length);
+  }
+
+  /**
+   * The method `with`: makes an array of this one's elements and holes with
+   * the given ones set at their indices. The arguments are pairs, an index
+   * (an `int`, at least `0`) and its element; a later pair wins over an
+   * earlier one of the same index. An index at or past the end lengthens the
+   * result, with holes before it. Exactly one argument, an index alone, is
+   * that index with no element, a hole there, as {@link #_model_without}
+   * makes. Where the result is equal to this array, it is this array, not a
+   * copy.
+   *
+   * @param {...BaseFabricValue} args The arguments: index and element
+   *   alternating, or one index.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if there is an odd number of
+   *   arguments other than one, if an index is not an `int` or is negative,
+   *   or if the result would be longer than an array may be.
+   */
+  _model_with(...args) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    if (args.length === 1) {
+      return this._model_without(args[0]);
+    } else if ((args.length % 2) !== 0) {
+      throw FabrivalRuntimeError.methodArgumentsUnpaired(
+        'with', args.length, true);
+    }
+
+    const changes = new FabricArray.#Changes();
+    let   length  = this.length;
+
+    for (let i = 0; i < args.length; i += 2) {
+      const index = FabricArray.#indexArgument('with', i + 1, args[i]);
+
+      changes.set(index, BaseFabricValue.mustBeValue(args[i + 1]));
+      length = Math.max(length, index + 1);
+    }
+
+    return this.#withChanges(changes, length);
+  }
+
+  /**
+   * The method `without`: makes an array of this one's elements and holes
+   * with a hole at each of the given indices (each an `int`, at least `0`).
+   * An index at or past the end lengthens the result to include it, with
+   * holes. It takes any number of arguments, none included (see
+   * `BaseFabricValue._prot_variadic()`). Where the result is equal to this
+   * array, it is this array, not a copy.
+   *
+   * @param {...BaseFabricValue} indices The indices.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if an index is not an `int` or is
+   *   negative, or if the result would be longer than an array may be.
+   */
+  _model_without(...indices) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    const changes = new FabricArray.#Changes();
+    let   length  = this.length;
+
+    for (let i = 0; i < indices.length; i++) {
+      const index = FabricArray.#indexArgument('without', i + 1, indices[i]);
+
+      changes.set(index, null);
+      length = Math.max(length, index + 1);
+    }
+
+    return this.#withChanges(changes, length);
+  }
+
+  /**
    * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
    * which accepts `void`: the element at the given index, or `void` if there
    * is none: if the index is out of range (negative included) or at a hole.
@@ -452,6 +586,71 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return result;
+  }
+
+  /**
+   * Makes an array of this one's elements and holes with the given changes:
+   * at each index, the element given, or a hole for `null`; and as long as
+   * the given length, with holes. The time taken is in proportion to the
+   * elements, runs, and changes, however long the array. Where the result is
+   * equal to this array, it is this array, not a copy.
+   *
+   * @param {{ indices: Array<number>, values: Array<?BaseFabricValue> }}
+   *   changes The changes: an element, or a hole (`null`), for each index.
+   * @param {number} length The result's length, at least this array's and
+   *   past every index changed.
+   * @returns {FabricArray} The array.
+   */
+  #withChanges(changes, length) {
+    const elements = this.#elements;
+    let   changed  = (length !== elements.length);
+
+    const { indices, values } = changes;
+
+    if (!changed) {
+      for (let i = 0; i < indices.length; i++) {
+        const element = values[i];
+        const current = elements[indices[i]];
+
+        if ((element === null)
+          ? (current !== undefined)
+          : ((current === undefined) || !current.equals(element))) {
+          changed = true;
+          break;
+        }
+      }
+    }
+
+    if (!changed) {
+      return this;
+    }
+
+    const storage = [];
+    let   size    = FabricArray.#copyPresent(elements, storage);
+
+    FabricArray.#extend(storage, length);
+
+    for (let i = 0; i < indices.length; i++) {
+      const index   = indices[i];
+      const element = values[i];
+      const present = (storage[index] !== undefined);
+
+      if (element === null) {
+        if (present) {
+          delete storage[index];
+          size--;
+        }
+      } else {
+        storage[index] = element;
+
+        if (!present) {
+          size++;
+        }
+      }
+    }
+
+    return FabricArray.#fromStorage(
+      Object.freeze(FabricArray.#fitted(storage, size)), size);
   }
 
   //
@@ -570,6 +769,37 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Gets the index an argument of the method `with` or `without` gives: an
+   * `int` of at least `0`, which, as an index to set, must be less than
+   * {@link FabricArray.MAX_LENGTH}.
+   *
+   * @param {string} name The method's name, for errors.
+   * @param {number} position The argument's position, from `1`, for errors.
+   * @param {BaseFabricValue} key The argument.
+   * @returns {number} The index.
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`, is
+   *   negative, or would make the array longer than it may be.
+   */
+  static #indexArgument(name, position, key) {
+    BaseFabricValue.mustBeValue(key);
+
+    if (key.typeName !== 'int') {
+      throw FabrivalRuntimeError.methodArgumentType(
+        name, position, 'int', key.typeName);
+    }
+
+    const index = /** @type {bigint} */ (/** @type {*} */ (key).value);
+
+    if (index < 0n) {
+      throw FabrivalRuntimeError.methodArgumentNegative(name, position, index);
+    } else if (index >= BigInt(FabricArray.MAX_LENGTH)) {
+      throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+    }
+
+    return Number(index);
+  }
+
+  /**
    * Checks that an element is a `FabricValue`.
    *
    * @param {*} element The would-be element.
@@ -658,6 +888,45 @@ export class FabricArray extends BaseFabricValue {
 
     return new FabricArray(storage);
   }
+
+  /**
+   * Changes to make to an array, for {@link #withChanges}: an element, or a
+   * hole (`null`), for each of some indices, the last one given for an index
+   * winning. Not frozen: an instance is a stateful handle, not a piece of
+   * data.
+   */
+  static #Changes = class Changes {
+    /** @type {Array<number>} The indices, each once, in first-given order. */
+    indices = [];
+
+    /** @type {Array<?BaseFabricValue>} The change at each index, in step. */
+    values = [];
+
+    /** @type {Map<number, number>} Each index's place in the lists. */
+    #places = new Map();
+
+    /**
+     * Sets the change at an index, replacing any given before.
+     *
+     * @param {number} index The index.
+     * @param {?BaseFabricValue} value The element, or `null` for a hole.
+     */
+    set(index, value) {
+      const place = this.#places.get(index);
+
+      if (place === undefined) {
+        this.#places.set(index, this.indices.length);
+        this.indices.push(index);
+        this.values.push(value);
+      } else {
+        this.values[place] = value;
+      }
+    }
+
+    static {
+      Object.freeze(this);
+    }
+  };
 
   /**
    * Builder of an array from its elements and runs of holes, in order, in time
@@ -932,6 +1201,9 @@ export class FabricArray extends BaseFabricValue {
     this._prot_register();
     this._prot_variadic('append');
     this._prot_variadic('concat');
+    this._prot_variadic('overlay');
+    this._prot_variadic('with');
+    this._prot_variadic('without');
     Object.freeze(this);
   }
 }

@@ -401,13 +401,32 @@ export class FabricRecord extends BaseFabricValue {
   /**
    * The method `with`: makes a record of this one's properties with the
    * given ones laid over them, the arguments being pairs of a key and its
-   * value. See {@link #withPairs}.
+   * value (see {@link #withPairs}). Exactly one argument, a key alone, is
+   * that key with no value, which lays nothing: the result is this record.
    *
    * @param {...BaseFabricValue} args The arguments, key and value
-   *   alternating.
+   *   alternating, or one key.
    * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown as {@link #withPairs} is, or if one
+   *   argument is neither a `symbol` nor a `string`.
    */
   _model_with(...args) {
+    if (args.length === 1) {
+      // A key alone, with no value: that key is left as it is. Its type is
+      // checked all the same.
+      const [key] = args;
+
+      if (FabricRecord.keyNameElseNull(key) === null) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'with', 1, ['symbol', 'string'], key.typeName);
+      }
+
+      return this;
+    } else if ((args.length % 2) !== 0) {
+      throw FabrivalRuntimeError.methodArgumentsUnpaired(
+        'with', args.length, true);
+    }
+
     return this.withPairs(args, 'with');
   }
 

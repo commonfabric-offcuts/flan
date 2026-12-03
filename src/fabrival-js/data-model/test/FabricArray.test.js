@@ -410,6 +410,129 @@ describe('`concat`', () => {
   });
 });
 
+describe('`with`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_with)).toBe(true);
+  });
+
+  test('sets each pair, a later pair winning, lengthening with holes', () => {
+    const result = build(int(1), int(2))._model_with(
+      int(1), str('a'), int(4), str('b'), int(1), str('c'));
+
+    expect(textOf(result)).toBe('[1,"c",void*2,"b"]');
+    expect(result.size).toBe(3);
+  });
+
+  test('fills a hole, and sets within a long run', () => {
+    const result = build({ holes: 2 }, int(1), { holes: 1000 })._model_with(
+      int(0), int(7), int(500), int(8));
+
+    expect(textOf(result)).toBe('[7,void,1,void*497,8,void*502]');
+  });
+
+  test('takes an index alone as a hole there', () => {
+    expect(textOf(build(int(1), int(2))._model_with(int(0))))
+      .toBe('[void,2]');
+    expect(textOf(build(int(1))._model_with(int(3)))).toBe('[1,void*3]');
+  });
+
+  test('returns this array, not a copy, where nothing changes', () => {
+    const array = build(int(1), { holes: 1 }, int(2));
+
+    expect(array._model_with()).toBe(array);
+    expect(array._model_with(int(0), int(1))).toBe(array);
+    expect(array._model_with(int(1))).toBe(array);
+    expect(array._model_with(int(0), int(2))).not.toBe(array);
+  });
+
+  test('sets far past a long run without visiting each hole', () => {
+    const result = build(int(1))._model_with(int(MAX - 1), int(9));
+
+    expect(result.length).toBe(MAX);
+    expect(result.size).toBe(2);
+    expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
+  });
+
+  test('throws runtime errors for a bad index or count', () => {
+    const array = build(int(1));
+
+    expect(() => array._model_with(int(0), int(1), int(2))).toThrow(
+      new FabrivalRuntimeError('Method `.with()` takes one argument or an'
+        + ' even number of them; got 3.'));
+    expect(() => array._model_with(int(-1), int(1))).toThrow(
+      new FabrivalRuntimeError(
+        'Argument 1 of `.with()` must not be negative; got `-1`.'));
+    expect(() => array._model_with(int(0), int(1), str('x'), int(1))).toThrow(
+      new FabrivalRuntimeError('Argument 3 of `.with()` must be a value of'
+        + ' type `int`; got `string`.'));
+    expect(() => array._model_with(int(MAX), int(1))).toThrow(
+      new FabrivalRuntimeError(`Array too long: more than ${MAX} elements.`));
+  });
+});
+
+describe('`without`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_without)).toBe(true);
+  });
+
+  test('puts a hole at each index, lengthening to include it', () => {
+    const result = build(int(1), int(2), int(3))._model_without(
+      int(0), int(5), int(0));
+
+    expect(textOf(result)).toBe('[void,2,3,void*3]');
+    expect(result.size).toBe(2);
+  });
+
+  test('returns this array, not a copy, where nothing changes', () => {
+    const array = build(int(1), { holes: 1 });
+
+    expect(array._model_without()).toBe(array);
+    expect(array._model_without(int(1))).toBe(array);
+    expect(array._model_without(int(0))).not.toBe(array);
+  });
+
+  test('throws a runtime error for an index of the wrong type', () => {
+    expect(() => build()._model_without(str('x'))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.without()` must be a value of'
+        + ' type `int`; got `string`.'));
+  });
+});
+
+describe('`overlay`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_overlay)).toBe(true);
+  });
+
+  test('lays elements over, a later array winning, holes laying nothing', () => {
+    const result = build(int(1), { holes: 1 }, int(3))._model_overlay(
+      build({ holes: 1 }, int(9)), build({ holes: 1 }, int(8), { holes: 2 }));
+
+    expect(textOf(result)).toBe('[1,8,3,void]');
+  });
+
+  test('returns an array given, not a copy, where nothing else lays any', () => {
+    const array = build(int(1), int(2));
+    const holes = build({ holes: 2 });
+    const empty = build();
+
+    expect(array._model_overlay()).toBe(array);
+    expect(array._model_overlay(empty, holes)).toBe(array);
+    expect(empty._model_overlay(array)).toBe(array);
+    expect(holes._model_overlay(array)).toBe(array);
+    expect(holes._model_overlay(empty)).toBe(holes);
+    expect(array._model_overlay(build({ holes: 3 }))).not.toBe(array);
+  });
+
+  test('throws a runtime error for an argument that is not an array', () => {
+    expect(() => build()._model_overlay(build(), int(3))).toThrow(
+      new FabrivalRuntimeError('Argument 2 of `.overlay()` must be a value of'
+        + ' type `array`; got `int`.'));
+  });
+});
+
 describe('construction', () => {
   test('makes the same empty array from an empty JS array as the builder',
     () => {
