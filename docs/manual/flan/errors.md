@@ -797,6 +797,11 @@ evaluated:
   A method argument which is a count, of an `int` less than 0. `<value>` is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is
   `` Argument 1 of `.emptyArray()` must not be negative; got `-1`. ``
+* `Argument <index> of `.<name>()` must be from <least> to <most>; got
+  `<value>`.` -- A method argument which is an `int` outside the range the
+  method takes. `<value>` is the argument in plain decimal:
+  `exit.break(256)`, whose status is from 0 to 255, is
+  `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``
 * `Argument <index> of `.<name>()` must not have holes; index <hole> is a
   hole.` -- A method argument which is an array of values, such as a
   function's `.apply()` takes, with a hole. `<hole>` is the index of the
@@ -981,7 +986,9 @@ evaluated:
   name the breaker is bound to: for `return`'s, ``Cannot return: its
   function call has finished.``; for `break`'s and `continue`'s,
   ``Cannot `break`: its loop has finished.`` and ``Cannot `continue`: its
-  loop has finished.`` (whatever loop form made them).
+  loop has finished.`` (whatever loop form made them); and for the
+  [exit breaker](../runtime/breaker.md#the-exit-breaker)'s, `exit`,
+  ``Cannot exit: the program has finished.``
 
 ### FVAL1 encoding errors
 

@@ -85,11 +85,20 @@ describe('FabrivalRuntimeError', () => {
       .toBe('Cannot open file.');
   });
 
+  test('`methodArgumentRange()` says the range and locates the argument', () => {
+    const error = FabrivalRuntimeError.methodArgumentRange('break', 1, 0n, 255n, 256n);
+
+    expect(error.message)
+      .toBe('Argument 1 of `.break()` must be from 0 to 255; got `256`.');
+    expect(error.argument).toStrictEqual({ method: 'break', index: 1 });
+  });
+
   test.each([
     ['break return', 'Cannot return: its function call has finished.'],
     ['break break', 'Cannot `break`: its loop has finished.'],
     ['break continue', 'Cannot `continue`: its loop has finished.'],
     ['break k', 'Cannot `break`: its block has finished.'],
+    ['exit', 'Cannot exit: the program has finished.'],
     [null, 'Cannot `break`: its block has finished.']
   ])('`breakerFinished(%p)` words by the breaker\'s name', (name, message) => {
     expect(FabrivalRuntimeError.breakerFinished(name).message).toBe(message);

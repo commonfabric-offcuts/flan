@@ -41,3 +41,32 @@ b.class == core.Breaker'
 @early
 true
 ```
+
+## The exit breaker
+
+A context which runs a program may give it an **exit breaker**, bound as
+`exit` in the [standard global environment](./README.md#the-standard-global-environment):
+the breaker of the program as a whole, made when the vat is. `flan` and
+`fvi` give one always. It is a breaker like any other, of class
+`core.Breaker`, live while the program runs; its `break` ends the whole
+program at once, from wherever it is called, and the context ends with an
+exit status:
+
+* `.break()`, `.break(<status>)` -- Ends the program, with the status, an
+  `int` from 0 to 255, or 0 if none is given. A status of another type, or
+  outside that range, is a
+  [runtime error](../flan/errors.md#runtime-error-catalog), located at the
+  argument, and ends nothing.
+
+The context then does what it does when the program ends otherwise: what
+was written stays written, and the files the program left open are
+closed. Ending a run is the context's to do, so `exit` is given by it, as
+`stdin` and `fileSystem` are; a context with no use for an early exit gives
+none, and the name is not bound.
+
+```
+$ flan --eval 'fn check(n) { if (n > 2) { exit.break(4) }; => n }
+let i = 0
+while (true) { check(i); i = i + 1 }'; echo "status $?"
+status 4
+```

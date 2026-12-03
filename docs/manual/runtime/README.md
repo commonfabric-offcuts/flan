@@ -102,6 +102,7 @@ The built-in objects, each with its name:
 | `intrinsics` | An object: [the intrinsics object](./intrinsics.md) |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
+| `exit`       | A breaker: [the exit breaker](./breaker.md#the-exit-breaker), where the context gives one |
 | `core`       | A runtime value: [the system's namespace](#core) |
 
 The comparison, arithmetic, and bitwise operators and the instance,

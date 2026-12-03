@@ -51,6 +51,10 @@ still open, as the host does when the program ends.
 `FabricBreaker` is the breaker a `block` makes, of class `Breaker`: its
 `break()` throws what only the `block` which made it catches (its
 `breakOf()` recognizes it), until that `block` finishes it.
+`FabricBreaker.makeExit()` makes a vat's exit breaker, `exit`, whose
+`break()` takes an exit status (0 to 255) and whose escape the host
+catches at the program's top (`exitStatusOf()`); `BuiltIns.make()` binds
+one only when asked (`exit: true`).
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
 arguments, and its environment variables. `FabricCore` is the standard

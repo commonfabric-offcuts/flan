@@ -2184,3 +2184,23 @@ describe('the streams `stdout` and `stderr`', () => {
     expect(result.stderr.split('\n')).toHaveLength(2);
   });
 });
+
+describe('`exit`', () => {
+  test('`exit.break()` ends the run with its status, after the results before it', () => {
+    expect(run(['--read-from=in.fval', 'it == 3 ? exit.break(5) : it'],
+      { 'in.fval': '1 2 3 4' }))
+      .toStrictEqual({ status: 5, stdout: '1\n2\n', stderr: '' });
+    expect(run(['--no-read', 'exit.break()']))
+      .toStrictEqual({ status: 0, stdout: '', stderr: '' });
+    expect(run(['--no-read', '1; exit.break(2); 3']))
+      .toStrictEqual({ status: 2, stdout: '1\n', stderr: '' });
+  });
+
+  test('a bad status is a value error, with status 1', () => {
+    expect(run(['--no-read', 'exit.break(-2)'])).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
+    });
+  });
+});

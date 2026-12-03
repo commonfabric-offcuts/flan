@@ -1,5 +1,5 @@
 import { IotaFactory } from '@this/data-model';
-import { BuiltIns } from '@this/std-core';
+import { BuiltIns, FabricBreaker } from '@this/std-core';
 
 import { Environment } from '#x/Environment';
 
@@ -23,6 +23,9 @@ export class Vat {
   /** @type {Environment} The standard global environment. */
   #globalEnvironment;
 
+  /** @type {?FabricBreaker} The exit breaker, if the vat has one. */
+  #exit;
+
   /**
    * Constructs an instance, with nothing yet made in it but its built-in
    * objects.
@@ -34,11 +37,18 @@ export class Vat {
    *   `FabricInputStream`); and `fileSystem`, the file opener the file
    *   system of that name opens files with (see `FabricFileSystem`). Each
    *   is `null` (the default) if the vat has no such object, in which case
-   *   the name is not bound.
+   *   the name is not bound. And `exit`: whether the vat has an exit breaker,
+   *   bound to `exit` (`false` by default); a host which asks for one must
+   *   catch its escape at a program's top, with {@link #exitStatusOf}.
    */
   constructor(options = {}) {
     this.#globalEnvironment = Environment.fromBindings(
       BuiltIns.make(this.#iotaFactory, options), this.#iotaFactory);
+
+    const exit =
+      this.#globalEnvironment.lookupElseNull(FabricBreaker.EXIT_NAME);
+
+    this.#exit = (exit instanceof FabricBreaker) ? exit : null;
     Object.freeze(this);
   }
 
@@ -48,6 +58,29 @@ export class Vat {
    */
   get globalEnvironment() {
     return this.#globalEnvironment;
+  }
+
+  /**
+   * Gets the exit status a thrown value gives, if it is an escape by this
+   * vat's exit breaker (a call of `exit.break(...)`): what a host which runs
+   * a program in this vat catches at the program's top, to end the run with
+   * that status.
+   *
+   * @param {*} thrown A value which was thrown.
+   * @returns {?number} The status, 0 through 255, or `null` if `thrown` is
+   *   not an escape by the exit breaker (or the vat has none).
+   */
+  exitStatusOf(thrown) {
+    return (this.#exit === null) ? null : this.#exit.exitStatusOf(thrown);
+  }
+
+  /**
+   * Marks the program run in this vat as finished: after this, a call of
+   * `exit.break(...)` is an error. A host calls this when the program ends,
+   * however it ends.
+   */
+  finish() {
+    this.#exit?.finish();
   }
 
   /**

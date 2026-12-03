@@ -87,6 +87,20 @@ emptying the file first, or adding to it with `{ append: true }`), each
 file a stream. A path is relative to the current directory. `flan` closes
 the files still open when the program ends, however it ends.
 
+The program ends early with `exit`, the
+[exit breaker](../runtime/breaker.md#the-exit-breaker), which `flan` binds
+always: `exit.break(<status>)` ends the program at once, wherever it is
+called (inside functions, loops, and blocks), and `flan` exits with that
+status, an `int` from 0 to 255; `exit.break()` is status 0. What the
+program wrote before stays written, its open files are closed, and with
+`--eval` no value is printed.
+
+```
+$ flan --eval 'stdout.printStr("partial\n"); exit.break(3); stdout.printStr("never\n")'; echo "status $?"
+partial
+status 3
+```
+
 ```
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
@@ -125,8 +139,9 @@ one that is not is an error, located at the variable's first use.
 
 The exit status is `0` when the program runs to its end; `1` when the program
 cannot be read or does not parse, uses a variable that is not bound, or fails
-as it runs; and `2` for a usage error (an unknown or malformed option, or no
-program).
+as it runs; `2` for a usage error (an unknown or malformed option, or no
+program); and whatever the program gives `exit.break(<status>)`, which ends
+it early (0 to 255, so a program may use `1` and `2` too, as it likes).
 
 A message with a position to cite begins with it, in the forms the
 [errors page](../flan/errors.md#location) gives, and has no `flan:` before it;

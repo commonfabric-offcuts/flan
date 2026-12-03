@@ -12,9 +12,13 @@ import { FabricGlobals, ValuePrinter, Vat } from '@this/fabrival';
  * The environment of a run of `fvi`. The whole run is one vat, and the
  * environment is its standard global environment, in which `globals` is
  * always bound, with `it` bound over that to each value read (or not at all
- * with `--no-read`). The vat's streams print through the run's output.
+ * with `--no-read`). The vat's streams print through the run's output, and
+ * its exit breaker (`exit`) ends the whole run.
  */
 export class RunEnvironment {
+  /** @type {Vat} The run's one vat. */
+  #vat;
+
   /**
    * @type {Environment} The environment each evaluation starts from: the
    * standard global environment of the run's one vat, with `globals` bound.
@@ -25,9 +29,11 @@ export class RunEnvironment {
    * Constructs an instance. Use {@link RunEnvironment.withGlobals}, which
    * makes one.
    *
+   * @param {Vat} vat The run's one vat.
    * @param {Environment} base The environment each evaluation starts from.
    */
-  constructor(base) {
+  constructor(vat, base) {
+    this.#vat  = vat;
     this.#base = base;
     Object.freeze(this);
   }
@@ -42,6 +48,26 @@ export class RunEnvironment {
    */
   get base() {
     return this.#base;
+  }
+
+  /**
+   * Gets the exit status a thrown value gives, if it is an escape by the
+   * vat's exit breaker (a call of `exit.break(...)`), which ends the run.
+   *
+   * @param {*} thrown A value which was thrown.
+   * @returns {?number} The status, or `null` if `thrown` is not such an
+   *   escape.
+   */
+  exitStatusOf(thrown) {
+    return this.#vat.exitStatusOf(thrown);
+  }
+
+  /**
+   * Marks the run's program as finished, however the run ended: after this,
+   * `exit.break(...)` is an error.
+   */
+  finish() {
+    this.#vat.finish();
   }
 
   /**
@@ -66,16 +92,16 @@ export class RunEnvironment {
   static ITEM_VARIABLE = 'it';
 
   /**
-   * Makes the run's one vat, and gets its standard global environment. The
-   * vat's streams print through the run's output, which does not exist until
-   * the output is open, so their print sinks reach it through `outputOf`,
-   * which is not called until something is printed.
+   * Makes the run's one vat, with its exit breaker. The vat's streams print
+   * through the run's output, which does not exist until the output is open,
+   * so their print sinks reach it through `outputOf`, which is not called
+   * until something is printed.
    *
    * @param {() => ResultsOutput} outputOf Function that gets the run's
    *   output.
-   * @returns {Environment} The vat's standard global environment.
+   * @returns {Vat} The vat.
    */
-  static globalEnvironment(outputOf) {
+  static makeVat(outputOf) {
     const sinkFor = (/** @type {number} */ fd) => Object.freeze({
       printStr: (/** @type {string} */ text,
           /** @type {?PrintTextStyle} */ style) => {
@@ -93,9 +119,7 @@ export class RunEnvironment {
       }
     });
 
-    const vat = new Vat({ stdout: sinkFor(1), stderr: sinkFor(2) });
-
-    return vat.globalEnvironment;
+    return new Vat({ stdout: sinkFor(1), stderr: sinkFor(2), exit: true });
   }
 
   /**
@@ -122,21 +146,21 @@ export class RunEnvironment {
   }
 
   /**
-   * Makes the environment of a run: the standard global environment with
-   * `globals` bound.
+   * Makes the environment of a run: the vat's standard global environment
+   * with `globals` bound.
    *
-   * @param {Environment} globalEnv The standard global environment.
+   * @param {Vat} vat The run's one vat.
    * @param {object} io The I/O environment, for its environment variables
    *   and arguments.
    * @param {Array<BaseFabricValue>} args The values of `globals.args`.
    * @returns {RunEnvironment} The environment.
    */
-  static withGlobals(globalEnv, io, args) {
-    return new RunEnvironment(globalEnv.with('globals', FabricGlobals.from({
-      env:  io.env ?? {},
-      argv: io.argv,
-      args
-    })));
+  static withGlobals(vat, io, args) {
+    const globals =
+      FabricGlobals.from({ env: io.env ?? {}, argv: io.argv, args });
+
+    return new RunEnvironment(vat,
+      vat.globalEnvironment.with('globals', globals));
   }
 
   static {

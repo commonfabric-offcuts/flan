@@ -210,6 +210,23 @@ describe('run()', () => {
     });
   });
 
+  test.each([
+    [['--eval', 'stdout.printStr("a\\n"); exit.break(3); stdout.printStr("b")'], 3, 'a\n'],
+    [['--eval', 'exit.break()'], 0, ''],
+    [['--eval', '{ exit.break(255); => 1 }'], 255, ''],
+    [['--eval', 'fn f() { while (true) { exit.break(2) } }; f()'], 2, '']
+  ])('`exit.break()` ends the program with its status: %j', (args, status, stdout) => {
+    expect(run(args)).toEqual({ status, stdout, stderr: '' });
+  });
+
+  test('a bad exit status is a runtime error, with status 1', () => {
+    expect(run(['--eval', 'exit.break(300)'])).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'program:1:12-14: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
+    });
+  });
+
   test('locates a syntax error, naming the file', () => {
     expect(run(['p.flan'], { files: { 'p.flan': '\n[1,' } })).toEqual({
       status: 1, stdout: '', stderr: 'p.flan:2:4: Expected a value.\n'

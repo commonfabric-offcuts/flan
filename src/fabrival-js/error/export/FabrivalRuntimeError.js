@@ -902,8 +902,8 @@ export class FabrivalRuntimeError extends FabrivalError {
    * finished, so there is no evaluation left for it to end. The wording
    * follows the name the breaker is bound to, and that alone: a `return`
    * names its function call, a `break` or `continue` its loop (whichever
-   * form made it), and any other breaker its `block` (which a named `break`
-   * ends).
+   * form made it), `exit` (a vat's exit breaker) the program, and any other
+   * breaker its `block` (which a named `break` ends).
    *
    * @param {?string} [name] The name the breaker is bound to (e.g. `break
    *   return`), or `null` (the default) if unknown.
@@ -924,6 +924,11 @@ export class FabrivalRuntimeError extends FabrivalError {
       case 'break continue': {
         return new FabrivalRuntimeError(
           'Cannot `continue`: its loop has finished.');
+      }
+
+      case 'exit': {
+        return new FabrivalRuntimeError(
+          'Cannot exit: the program has finished.');
       }
 
       default: {
@@ -986,6 +991,24 @@ export class FabrivalRuntimeError extends FabrivalError {
     return new FabrivalRuntimeError(
       `Argument ${index} of \`.${name}()\` must not be negative; got`
       + ` \`${value}\`.`,
+      { argument: { method: name, index } });
+  }
+
+  /**
+   * A method argument which is an integer outside the range the method
+   * takes (as an exit status must be from 0 to 255).
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {bigint} least The least value it may have.
+   * @param {bigint} most The greatest value it may have.
+   * @param {bigint} value The argument's value.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentRange(name, index, least, most, value) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must be from ${least} to ${most};`
+      + ` got \`${value}\`.`,
       { argument: { method: name, index } });
   }
 

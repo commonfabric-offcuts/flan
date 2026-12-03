@@ -1,0 +1,108 @@
+#
+# `exit`, the exit breaker `flan` and `fvi` bind: `exit.break(<status>)`
+# ends the whole program at once, from wherever it is called, and the run
+# ends with that status, an `int` from 0 to 255; `exit.break()` is status 0.
+# What was written before stays written.
+#
+
+four.fval:
+1 2 3 4
+--
+
+$ flan --eval '[exit.type, exit.class == core.Breaker, exit.iota.sequence]'
+[
+  @object,
+  true,
+  -15
+]
+--
+
+$ flan --eval 'stdout.printStr("before\n"); exit.break(); stdout.printStr("after\n")'
+before
+--
+
+$ flan --eval 'exit.break(0)'
+--
+
+$ flan --eval 'stdout.printStr("before\n"); exit.break(1)'
+before
+--
+exit 1
+
+$ flan --eval 'exit.break(2)'
+--
+exit 2
+
+$ flan --eval 'exit.break(255)'
+--
+exit 255
+
+#
+# With `--eval`, a program which exits prints no value.
+#
+
+$ flan --eval '{ exit.break(3); => 1 }'
+--
+exit 3
+
+#
+# The escape unwinds whatever is being evaluated: here a function call,
+# inside a `while`, inside a named block.
+#
+
+$ flan --eval 'fn check(n) { if (n == 2) { exit.break(7) }; => n }; block k { let i = 0; while (true) { core.dataFormats.debug.write(stdout, check(i)); i = i + 1 }; break k => @unreached }'
+0
+1
+--
+exit 7
+
+$ flan --eval 'const e = exit; const f = fn () => e.break(4); [1, 2].length; f()'
+--
+exit 4
+
+#
+# A status outside 0 to 255, or not an `int`, is a runtime error located at
+# the argument, and ends nothing by itself.
+#
+
+$ flan --eval 'exit.break(256)'
+--
+stderr:
+program:1:12-14: Argument 1 of `.break()` must be from 0 to 255; got `256`.
+--
+exit 1
+
+$ flan --eval 'exit.break(-1)'
+--
+stderr:
+program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
+--
+exit 1
+
+$ flan --eval 'exit.break("x")'
+--
+stderr:
+program:1:12-14: Argument 1 of `.break()` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ flan --eval 'exit.break(1.0)'
+--
+stderr:
+program:1:12-14: Argument 1 of `.break()` must be a value of type `int`; got `float`.
+--
+exit 1
+
+#
+# `fvi` binds `exit` too: a call stops the whole run, after the results
+# already written, and reads nothing more.
+#
+
+$ fvi 'it == 3 ? exit.break(5) : it' < four.fval
+1
+2
+--
+exit 5
+
+$ fvi --no-read 'exit.break()'
+--

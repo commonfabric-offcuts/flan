@@ -95,6 +95,17 @@ $ flan --eval 'const o = fileSystem.openWrite("made.txt"); core.dataFormats.debu
 AB
 --
 
+#
+# A program which ends early with `exit.break(...)` has its open files closed,
+# with what it wrote in them.
+#
+
+$ flan --eval 'const o = fileSystem.openWrite("exited.txt"); o.printStr("kept\n"); exit.break(2)'; \
+  echo "status $?"; cat exited.txt
+status 2
+kept
+--
+
 $ flan --eval 'const o = fileSystem.openWrite("loop.txt"); o.printStr("there\n"); o.close()' \
   && flan --eval 'fileSystem.openRead("loop.txt").readAll()'
 #0x[74686572 650a]

@@ -4,7 +4,7 @@ import { FabrivalArgumentError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
-  BuiltIns, FabricInputStream, FabricOutputStream
+  BuiltIns, FabricBreaker, FabricInputStream, FabricOutputStream
 } from '@this/std-core';
 import { withSpanText } from 'fabrival-tester/unit/spanText.js';
 
@@ -45,7 +45,8 @@ describe('Vat', () => {
 
     expect(env).toBeInstanceOf(Environment);
     expect(env.names).toStrictEqual(
-      [...BuiltIns.NAMES.filter((name) => name !== 'fileSystem'), 'core']
+      [...BuiltIns.NAMES.filter(
+        (name) => (name !== 'fileSystem') && (name !== 'exit')), 'core']
         .sort());
     expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
     expect(env.lookup('stdout')).toBeInstanceOf(FabricOutputStream);
@@ -67,6 +68,7 @@ describe('Vat', () => {
   });
 
   test('checks its options', () => {
+    expect(() => new Vat({ exit: 1 })).toThrow(FabrivalArgumentError);
     expect(() => new Vat(null)).toThrow(FabrivalArgumentError);
     expect(() => new Vat({ stdio: null })).toThrow(FabrivalArgumentError);
     expect(() => new Vat({ stdout: {} })).toThrow(FabrivalArgumentError);
@@ -119,6 +121,110 @@ describe('Vat', () => {
       .toBe(true);
     expect(evaluate(vat, 'iota()').equals(evaluate(vat, 'iota()')))
       .toBe(false);
+  });
+});
+
+describe('the exit breaker', () => {
+  /**
+   * Evaluates an expression in a new vat with an exit breaker, catching an
+   * escape by it as a host does.
+   *
+   * @param {string} text The expression.
+   * @returns {{ status: ?number, vat: Vat }} The exit status, or `null` if
+   *   the expression did not exit; and the vat.
+   */
+  const run = (text) => {
+    const vat = new Vat({ exit: true });
+
+    try {
+      evaluate(vat, text);
+      return { status: null, vat };
+    } catch (e) {
+      const status = vat.exitStatusOf(e);
+
+      if (status === null) {
+        throw e;
+      }
+
+      return { status, vat };
+    }
+  };
+
+  test('is bound only when asked for', () => {
+    expect(new Vat().globalEnvironment.has('exit')).toBe(false);
+    expect(new Vat({ exit: false }).globalEnvironment.has('exit'))
+      .toBe(false);
+
+    const exit = new Vat({ exit: true }).globalEnvironment.lookup('exit');
+
+    expect(exit).toBeInstanceOf(FabricBreaker);
+    expect(exit.iota.sequence).toBe(-15n);
+    expect(exit.iota.name).toBe('exit');
+  });
+
+  test.each([
+    ['exit.break()', 0],
+    ['exit.break(0)', 0],
+    ['exit.break(3)', 3],
+    ['exit.break(255)', 255],
+    ['1 + { exit.break(4); => 2 }', 4],
+    ['(fn () => exit.break(5))()', 5]
+  ])('`%s` exits with status %p', (text, status) => {
+    expect(run(text).status).toBe(status);
+  });
+
+  test('an expression which does not exit has no status', () => {
+    expect(run('1 + 2').status).toBe(null);
+  });
+
+  test.each([
+    ['exit.break(256)', 'Argument 1 of `.break()` must be from 0 to 255; got `256`.'],
+    ['exit.break(-1)', 'Argument 1 of `.break()` must be from 0 to 255; got `-1`.'],
+    ['exit.break("x")', 'Argument 1 of `.break()` must be a value of type `int`; got `string`.'],
+    ['exit.break(1.0)', 'Argument 1 of `.break()` must be a value of type `int`; got `float`.']
+  ])('`%s` is an error', (text, message) => {
+    expect(() => run(text)).toThrow(message);
+  });
+
+  test('an escape by another breaker, or an error, is no exit', () => {
+    const vat = new Vat({ exit: true });
+
+    expect(vat.exitStatusOf(new Error('x'))).toBe(null);
+    expect(new Vat().exitStatusOf(new Error('x'))).toBe(null);
+
+    let thrown = null;
+
+    try {
+      evaluate(vat, 'const b = block k { => breaker k }; b.break(1)');
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(vat.exitStatusOf(thrown)).toBe(null);
+  });
+
+  test('an escape by one vat\'s exit breaker is not another\'s', () => {
+    const one = new Vat({ exit: true });
+    const two = new Vat({ exit: true });
+    let thrown = null;
+
+    try {
+      evaluate(one, 'exit.break(6)');
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(one.exitStatusOf(thrown)).toBe(6);
+    expect(two.exitStatusOf(thrown)).toBe(null);
+  });
+
+  test('after `finish()`, it is finished', () => {
+    const { vat } = run('1');
+
+    vat.finish();
+    expect(() => evaluate(vat, 'exit.break(1)')).toThrow(
+      'Cannot exit: the program has finished.');
+    new Vat().finish();
   });
 });
 

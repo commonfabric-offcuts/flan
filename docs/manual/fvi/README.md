@@ -463,8 +463,9 @@ in it.
 Expressions are evaluated in an environment of variable bindings:
 the [standard global
 environment](../runtime/README.md#the-standard-global-environment), which
-binds the built-in objects (the function `iota` and the streams `stdout` and
-`stderr`), and over it the two variables `fvi` binds. One
+binds the built-in objects (the function `iota`, the streams `stdout` and
+`stderr`, and the [exit breaker](../runtime/breaker.md#the-exit-breaker)
+`exit`), and over it the two variables `fvi` binds. One
 run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
 `fvi` binds:
 
@@ -885,6 +886,20 @@ it was:
 * `1`: A value error: something about the input, or about evaluating the
   program against a value.
 * `2`: A usage error: something about the command line.
+
+The program itself may end the run early, with any status from 0 to 255,
+by calling `exit.break(<status>)` (or `exit.break()`, for 0; see the
+[exit breaker](../runtime/breaker.md#the-exit-breaker)). The run ends at
+once: the results written before stay written, and nothing more is read.
+Since the program chooses the status, `1` and `2` from it mean whatever the
+program means by them, as the program likes; no message is written for it.
+
+```
+$ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
+1
+2
+status 5
+```
 
 A value error (status `1`) is any of:
 

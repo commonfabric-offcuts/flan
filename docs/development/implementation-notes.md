@@ -110,10 +110,10 @@ changes no existing number or case:
   is: `Base` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
   (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
   `FileSystem` (`-13`).
-* Then the built-in object `fileSystem` (`-14`).
+* Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
 
-A stream or file system which a vat has no print sink, byte source, or file
-opener for keeps its number, unused, so that the others do not move. In JS
+A stream, file system, or exit breaker which a vat has no print sink, byte
+source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
 the built-in objects' numbers are `@this/std-core`'s `BuiltIns` table, in
 the order of `BuiltIns.NAMES`; each class's is fixed where it is made:
 `FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`, and each

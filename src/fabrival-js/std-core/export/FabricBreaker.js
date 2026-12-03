@@ -1,4 +1,4 @@
-import { FabricClass, FabricObject } from '@this/data-model';
+import { FabricClass, FabricInt, FabricObject } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -42,6 +42,12 @@ class BreakSignal {
  * the value it is given, or `void` if it is given none. Once the block
  * which made it has finished, a call of `break` is a runtime error. Each
  * breaker is new, with the next `iota` of its vat.
+ *
+ * The **exit breaker** of a vat which has one (the built-in object `exit`,
+ * see `BuiltIns`) is made by {@link FabricBreaker.makeExit} instead: the
+ * context which runs a program catches its escape at the program's top
+ * ({@link #exitStatusOf}), and ends the run with the status it is given,
+ * which its `break` checks is an `int` from 0 to 255.
  */
 export class FabricBreaker extends FabricObject {
   /** @type {boolean} Whether the block which made this is unfinished. */
@@ -54,16 +60,22 @@ export class FabricBreaker extends FabricObject {
    */
   #bindingName;
 
+  /** @type {boolean} Whether this is a vat's exit breaker. */
+  #exit;
+
   /**
    * Constructs an instance, active until {@link #finish} is called.
    *
    * @param {FabricIota} iota The breaker's `iota`.
    * @param {?string} [bindingName] The name the breaker is bound to, or
    *   `null` (the default) if unknown.
+   * @param {boolean} [exit] Whether this is a vat's exit breaker (see
+   *   {@link FabricBreaker.makeExit}); `false` by default.
    */
-  constructor(iota, bindingName = null) {
+  constructor(iota, bindingName = null, exit = false) {
     super(iota);
     this.#bindingName = bindingName;
+    this.#exit        = exit;
   }
 
   //
@@ -84,6 +96,29 @@ export class FabricBreaker extends FabricObject {
     return ((thrown instanceof BreakSignal) && (thrown.breaker === this))
       ? { value: thrown.value }
       : null;
+  }
+
+  /**
+   * Gets the exit status an escape by this breaker gives, if this is a
+   * vat's exit breaker and the given thrown value is an escape by it: what
+   * the context which runs a program catches at the program's top.
+   *
+   * @param {*} thrown A value which was thrown.
+   * @returns {?number} The status, 0 through 255 (0 for an escape given no
+   *   value), or `null` if `thrown` is not an escape by this breaker or this
+   *   is not an exit breaker.
+   */
+  exitStatusOf(thrown) {
+    const broken = this.#exit ? this.breakOf(thrown) : null;
+
+    if (broken === null) {
+      return null;
+    }
+
+    // Checked by `break` already.
+    return (broken.value === null)
+      ? 0
+      : Number(/** @type {FabricInt} */ (broken.value).value);
   }
 
   /**
@@ -111,6 +146,20 @@ export class FabricBreaker extends FabricObject {
       throw FabrivalRuntimeError.breakerFinished(this.#bindingName);
     }
 
+    if (this.#exit && (value !== null)) {
+      if (!(value instanceof FabricInt)) {
+        throw FabrivalRuntimeError.methodArgumentType(
+          'break', 1, 'int', value.typeName);
+      }
+
+      const status = value.value;
+
+      if ((status < 0n) || (status > FabricBreaker.MAX_EXIT_STATUS)) {
+        throw FabrivalRuntimeError.methodArgumentRange(
+          'break', 1, 0n, FabricBreaker.MAX_EXIT_STATUS, status);
+      }
+    }
+
     throw new BreakSignal(this, value);
   }
 
@@ -123,6 +172,25 @@ export class FabricBreaker extends FabricObject {
 
   /** @type {FabricClass} The class, as a value. */
   static CLASS = FabricClass.define('Breaker', -12n);
+
+  /** @type {string} The name a vat's exit breaker is bound to. */
+  static EXIT_NAME = 'exit';
+
+  /** @type {bigint} The largest exit status. */
+  static MAX_EXIT_STATUS = 255n;
+
+  /**
+   * Makes a vat's exit breaker: a breaker bound to `exit`, whose `break`
+   * takes an exit status (an `int` from 0 to 255, or none for 0), and whose
+   * escape the context running a program catches at the program's top
+   * ({@link #exitStatusOf}).
+   *
+   * @param {FabricIota} iota The breaker's `iota`.
+   * @returns {FabricBreaker} The breaker.
+   */
+  static makeExit(iota) {
+    return new FabricBreaker(iota, FabricBreaker.EXIT_NAME, true);
+  }
 
   static {
     this._prot_optionalArguments('break', 1);

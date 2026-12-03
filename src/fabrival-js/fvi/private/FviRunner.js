@@ -103,6 +103,8 @@ export class FviRunner {
    * output.
    */
   finish() {
+    this.#runEnv.finish();
+
     try {
       this.#buffer.flush();
     } finally {
@@ -160,7 +162,8 @@ export class FviRunner {
    * is produced, to where the results go, by `ResultsOutput#printValue()`:
    * the call a program's data format `write()` comes to, with the results'
    * printer.
-   * Reports a runtime error, which ends the run with status 1.
+   * Reports a runtime error, which ends the run with status 1. A call of
+   * `exit.break(...)` ends the run at once, with the status it gives.
    *
    * @param {Environment} env The environment: the standard global
    *   environment, with `globals` bound, and `it` bound to the value read
@@ -180,7 +183,11 @@ export class FviRunner {
         }
       }
     } catch (e) {
-      if (e instanceof FabrivalError) {
+      const status = this.#runEnv.exitStatusOf(e);
+
+      if (status !== null) {
+        throw new Exit(status);
+      } else if (e instanceof FabrivalError) {
         this.#io.write(2, `${this.#formatRunError(e, sourceName)}\n`);
         throw new Exit(1);
       }
@@ -264,8 +271,9 @@ export class FviRunner {
     // The vat's streams print through the run's output, which does not exist
     // until the output is open, so their print sinks reach it through `late`.
     const late      = { results: /** @type {?ResultsOutput} */ (null) };
-    const globalEnv = RunEnvironment.globalEnvironment(
+    const vat       = RunEnvironment.makeVat(
       () => /** @type {ResultsOutput} */ (late.results));
+    const globalEnv = vat.globalEnvironment;
     const unbound   =
       RunEnvironment.unboundOf(program, globalEnv, options.noRead);
 
@@ -286,7 +294,7 @@ export class FviRunner {
     // We make the arguments after the expression into values before reading
     // any input; one that does not parse is a usage error.
     const runEnv = RunEnvironment.withGlobals(
-      globalEnv, io, CommandLine.argValues(options, io));
+      vat, io, CommandLine.argValues(options, io));
 
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.

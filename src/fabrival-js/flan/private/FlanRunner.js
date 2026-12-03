@@ -266,7 +266,8 @@ failed as it ran; 2 for a usage error.`;
    *
    * @param {Array<string>} args The command-line arguments.
    * @param {object} io The I/O environment, writing through the buffer.
-   * @returns {number} The exit status, `0`.
+   * @returns {number} The exit status: `0`, or what the program gave
+   *   `exit.break(...)`.
    * @throws {Exit} Thrown to end the run with any other status.
    */
   static #run(args, io) {
@@ -303,12 +304,14 @@ failed as it ran; 2 for a usage error.`;
 
     const styles    = /** @type {StreamStyles} */ (streamStyles);
     const stdout    = FlanRunner.#sinkFor(1, io, styles);
-    const globalEnv = new Vat({
+    const vat       = new Vat({
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
       stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
-      fileSystem: FlanRunner.#fileOpenerOf(io)
-    }).globalEnvironment;
+      fileSystem: FlanRunner.#fileOpenerOf(io),
+      exit:       true
+    });
+    const globalEnv = vat.globalEnvironment;
     const unbound   =
       ProgramChecks.unboundOf(program, [...globalEnv.names, 'globals']);
 
@@ -335,7 +338,8 @@ failed as it ran; 2 for a usage error.`;
     // would with no options: the expression's, or the block's (its `=>`
     // result). A program run from a file prints only what it prints itself.
     // The files the program opened and left open are closed when it ends,
-    // however it ends.
+    // however it ends. A call of `exit.break(...)` ends it at once, with the
+    // status given (and prints no value).
     const fileSystem = globalEnv.lookupElseNull('fileSystem');
 
     try {
@@ -345,11 +349,17 @@ failed as it ran; 2 for a usage error.`;
         stdout.printValue(value, PrintFormat.DEFAULT);
       }
     } catch (e) {
-      if (e instanceof FabrivalError) {
+      const status = vat.exitStatusOf(e);
+
+      if (status !== null) {
+        return status;
+      } else if (e instanceof FabrivalError) {
         return FlanRunner.#fail(io, SpanLocations.messageOf(e, text, name));
       }
       throw e;
     } finally {
+      vat.finish();
+
       if (fileSystem instanceof FabricFileSystem) {
         fileSystem.closeAll();
       }
