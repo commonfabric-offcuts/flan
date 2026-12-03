@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
 
 /**
@@ -406,6 +407,54 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return builder.build();
+  }
+
+
+  /**
+   * The method `forEach`: calls the given function once for each element,
+   * in order of index, with two arguments, the index (an `int`) and the
+   * element; holes are skipped. The function is called as any call is (see
+   * `FabricFunction.call()`), so it must take two arguments, and an escape
+   * from it (such as `break` or `return`) passes through. The result is
+   * `void`.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {null} `null`, for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, or by a
+   *   call of it.
+   */
+  _model_forEach(fn) {
+    const func  = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+    const items = this.items();
+
+    while (items.next()) {
+      const element = items.element;
+
+      if (element !== null) {
+        func.call([FabricInt.from(items.index), element]);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `keys`: the indices of this array's elements, in order, as an
+   * array of `int`s; holes are skipped.
+   *
+   * @returns {FabricArray} The indices.
+   */
+  _model_keys() {
+    const indices = [];
+    const items   = this.items();
+
+    while (items.next()) {
+      if (items.element !== null) {
+        indices.push(FabricInt.from(items.index));
+      }
+    }
+
+    return new FabricArray(indices);
   }
 
   /**

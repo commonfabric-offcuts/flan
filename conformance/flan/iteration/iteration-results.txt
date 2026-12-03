@@ -1,0 +1,87 @@
+#
+# `keys()` and `forEach(f)` on records and arrays: what they visit, in what
+# order, and what escapes do through them.
+#
+
+#
+# `keys()`: a record's keys as symbols, in the order of their names (code
+# point order, as records are written), whatever order they were written in;
+# an array's indices as `int`s, holes skipped.
+#
+
+$ fvi --no-read --write-format=compact '{ zip: 3, apple: 1, Mango: 2, "": 0 }.keys()'
+[@"",@Mango,@apple,@zip]
+--
+
+$ fvi --no-read --write-format=compact '[@a, void * 2, @b, void].keys()'
+[0,3]
+--
+
+$ fvi --no-read --write-format=compact '[{}.keys(), [].keys(), [void * 5].keys()]'
+[[],[],[]]
+--
+
+#
+# `forEach(f)`: calls `f(key, value)` in the same order, skipping holes, and
+# produces `void`.
+#
+
+$ fvi --no-read --write-format=compact 'let seen = []; { c: 3, a: 1, b: 2 }.forEach(fn (k, v) { seen = [...seen, [k, v]] }); seen'
+[[@a,1],[@b,2],[@c,3]]
+--
+
+$ fvi --no-read --write-format=compact 'let seen = []; [10, void, 30, void * 3, 70].forEach(fn (i, v) { seen = [...seen, [i, v]] }); seen'
+[[0,10],[2,30],[6,70]]
+--
+
+$ fvi --no-read --write-format=compact '[[1].forEach(fn (i, v) => v)?, {}.forEach(fn (k, v) => v)?, [void].forEach(fn (i, v) => v)?]'
+[false,false,false]
+--
+
+$ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (i, v) { calls = calls + 1 }); {}.forEach(fn (k, v) { calls = calls + 1 }); [void * 3].forEach(fn (i, v) { calls = calls + 1 }); calls'
+0
+--
+
+#
+# A function with optional or rest parameters takes the two arguments too.
+#
+
+$ fvi --no-read --write-format=compact 'let got = []; [@x].forEach(fn (...args) { got = [...got, args] }); [@y].forEach(fn (i, v, ?extra) { got = [...got, [i, v, extra ?? @none]] }); got'
+[[0,@x],[0,@y,@none]]
+--
+
+#
+# Escapes from the function pass through `forEach`: `break` and `continue`
+# reach a `while` around the call, and a named `break` its block, even out of
+# an enclosing function. A `return` in the function returns from that
+# function (`return` is lexical), which goes on to the next element.
+#
+
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { [1, 2, 3].forEach(fn (i, v) { if (v == 3) { break }; n = n + v }) }; n'
+3
+--
+
+$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; [1, 2, 3].forEach(fn (i, v) { if (v == 2) { continue }; n = n + v }) }; [n, rounds]'
+[2,2]
+--
+
+$ fvi --no-read --write-format=compact 'let n = 0; [1, 2, 3].forEach(fn (i, v) { if (v == 2) { return }; n = n + v }); n'
+4
+--
+
+$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { => (block found { xs.forEach(fn (i, v) { if (v > limit) { break found => v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
+[5,@none]
+--
+
+$ fvi --no-read --write-format=compact 'block found { { a: 1, b: 20, c: 3 }.forEach(fn (k, v) { if (v > 10) { break found => k } }); => @none }'
+@b
+--
+
+#
+# Calls made one after another, not nested: a large array is fine, far past
+# the recursion guarantee.
+#
+
+$ fvi --no-read --write-format=compact 'let xs = [1]; while (xs.length < 10000) { xs = xs.concat(xs) }; let sum = 0; xs.forEach(fn (i, v) { sum = sum + v }); [xs.length, sum, xs.keys().length]'
+[16384,16384,16384]
+--

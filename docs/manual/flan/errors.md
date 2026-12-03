@@ -793,6 +793,15 @@ evaluated:
   type `symbol`; got `string`. `` Where an argument may be of more than one
   type, `<expected>` lists them, joined by `or`: a record key given to
   `.with()` is ``must be a value of type `symbol` or `string` ``.
+* `Argument <index> of `.<name>()` must be an object of class `<class>`; got
+  <what>.` -- A method argument which must be an object of a class, but is
+  not: `<what>` is `` a value of type `<type>` `` or, for an object of
+  another class, `` an object of class `<other>` ``. The function given to
+  `.forEach()` is such an argument: `[1].forEach(5)` is
+  `` Argument 1 of `.forEach()` must be an object of class `Function`; got
+  a value of type `int`. `` (A function which does not take two arguments
+  is the function's own count error, `Function takes ...`, at the call of
+  `forEach`.)
 * `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
   A method argument which is a count, of an `int` less than 0. `<value>` is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is

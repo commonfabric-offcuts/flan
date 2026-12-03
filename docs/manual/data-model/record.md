@@ -219,6 +219,17 @@ a record's `.type` is `@record`, a record has:
   stands in a position which
   [accepts `void`](../flan/README.md#producing-void) (as in `it[k] ?? d`);
   it has no syntax of its own.
+* `.forEach(function)` -- Calls the function once for each property, in the
+  order of the keys' names (Unicode code point order, the order in which
+  records are written), with two arguments: the key (a `symbol`) and the
+  value. It is a call like any other: the function must take two arguments,
+  an escape from it (`break`, `return`, and the like) passes through, and
+  calls made one after another do not deepen the
+  [recursion](../limits.md) the way nested calls do. It
+  [produces `void`](../flan/README.md#producing-void). (A record is
+  immutable, so nothing the function does can change what is visited.)
+* `.keys()` -- Makes an array of this record's keys, as `symbol`s, in the
+  order of their names, as `.forEach()` visits them.
 * `.overlay(record, ...)` -- Makes a record of this one's properties with
   each argument's laid over them, in order, so that a later record's property
   wins over an earlier one's of the same key. It takes any number of
@@ -276,6 +287,14 @@ $ fvi --no-read --write-format=compact '{ a: 1, b: 2, c: 3 }.without(@a, "c")'
 
 $ fvi --no-read --write-format=compact '{ a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })'
 {a:1,b:3,c:4}
+
+$ fvi --no-read --write-format=compact '{ zip: 3, apple: 1 }.keys()'
+[@apple,@zip]
+```
+
+```
+$ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (k, v) { total = total + v }); => total'
+6
 ```
 
 ## References

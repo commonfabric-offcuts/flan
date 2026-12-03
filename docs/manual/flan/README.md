@@ -590,6 +590,18 @@ while (i < xs.length) {
 31
 ```
 
+The same visit over an array's elements (or a record's properties) is the
+method [`forEach`](../data-model/array.md#methods), which calls a function
+with each index (or key) and value, skipping holes; a `break` or `continue`
+in that function reaches a `while` around the call, as from any function:
+
+```
+$ flan --eval 'let sum = 0
+[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (i, v) { sum = sum + v })
+=> sum'
+31
+```
+
 ### Functions
 
 A **function** expression makes a new function:

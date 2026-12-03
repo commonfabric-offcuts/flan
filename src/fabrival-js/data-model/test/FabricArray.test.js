@@ -1,7 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricString
+  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricIota,
+  FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -806,5 +807,76 @@ describe('huge arrays', () => {
     expect(items[39_999]).toStrictEqual([array.length - 1, '19999']);
     expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(array))
       .equals(array)).toBe(true);
+  });
+});
+
+describe('`keys`', () => {
+  test('is the indices of the elements, holes skipped', () => {
+    const array = build(str('a'), { holes: 2 }, str('b'), { holes: 1 });
+
+    expect(textOf(array._model_keys())).toBe('[0,3]');
+  });
+
+  test('is empty for an array of no elements', () => {
+    expect(textOf(build()._model_keys())).toBe('[]');
+    expect(textOf(build({ holes: 5 })._model_keys())).toBe('[]');
+  });
+
+  test('works for a sparse array visited through its present indices', () => {
+    const array = build({ holes: 10000 }, int(1), { holes: 10000 }, int(2));
+
+    expect(textOf(array._model_keys())).toBe('[10000,20001]');
+  });
+});
+
+describe('`forEach`', () => {
+  /**
+   * Makes a function of two arguments which records each call.
+   *
+   * @param {Array<Array<?string>>} calls Where to record the calls, as the
+   *   text of each argument.
+   * @returns {FabricFunction} The function.
+   */
+  const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, value) => {
+      calls.push([textOf(index), textOf(value)]);
+      return null;
+    });
+
+  test('calls the function with each index and element, holes skipped', () => {
+    const calls = [];
+    const array = build(str('a'), { holes: 2 }, str('b'));
+
+    expect(array._model_forEach(recorder(calls))).toBeNull();
+    expect(calls).toStrictEqual([['0', '"a"'], ['3', '"b"']]);
+  });
+
+  test('calls nothing for an array of no elements', () => {
+    const calls = [];
+
+    build({ holes: 3 })._model_forEach(recorder(calls));
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('throws a runtime error for an argument that is not a function', () => {
+    expect(() => build(int(1))._model_forEach(int(5))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.forEach()` must be an object'
+        + ' of class `Function`; got a value of type `int`.'));
+  });
+
+  test('throws the function\'s count error for one not taking two', () => {
+    const one = new FabricFunction(new FabricIota(-5n, 'one'), 1, () => null);
+
+    expect(() => build(int(1))._model_forEach(one)).toThrow(
+      new FabrivalRuntimeError('Function `one` takes 1 argument; got 2.'));
+  });
+
+  test('lets an exception from the function pass through', () => {
+    const boom = new Error('boom');
+    const fn   = new FabricFunction(new FabricIota(-5n, 'f'), 2, () => {
+      throw boom;
+    });
+
+    expect(() => build(int(1))._model_forEach(fn)).toThrow(boom);
   });
 });
