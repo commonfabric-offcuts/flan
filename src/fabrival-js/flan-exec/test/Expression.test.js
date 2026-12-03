@@ -1326,40 +1326,137 @@ describe('`.hash`', () => {
   });
 });
 
-describe('the bracket form `x[?k]`', () => {
-  test('parses to a `Call` of `op [?]` with the key', () => {
-    const node = /** @type {*} */ (FlanParser.parseExpression('value[?k]'));
+describe('bracket forms where `void` is accepted', () => {
+  /**
+   * Parses a block without braces, and evaluates it with `value` bound.
+   *
+   * @param {string} text The block's text.
+   * @param {string} value The FVAL1 text of the value bound to `value`.
+   * @returns {BaseFabricValue} The result.
+   */
+  const evaluateBlock = (text, value) => withSpanText(text,
+    FlanRuntime.prepareExpression(FlanParser.parseBlock(text, 'test')))
+    .evaluate(env(value));
 
-    expect(node.kind).toBe('call');
-    expect(node.name).toBe('op [?]');
-    expect(node.args.length).toBe(1);
-    expect(node.args[0].name).toBe('k');
-    expect(node.span).toEqual({ start: 0, length: 9 });
+  /**
+   * Gets the names of the bracket forms' methods in a parsed expression, in
+   * the order a depth-first walk meets them.
+   *
+   * @param {*} node The node.
+   * @returns {Array<string>} The names.
+   */
+  const bracketMethods = (node) => {
+    if ((node === null) || (typeof node !== 'object')) {
+      return [];
+    }
+
+    const own = ((node.kind === 'call')
+        && ((node.name === 'op []') || (node.name === 'op ?[]')))
+      ? [node.name]
+      : [];
+    const parts = ['target', 'args', 'test', 'then', 'else', 'result',
+      'statements', 'operands', 'expr', 'functions'];
+
+    return [
+      ...parts.flatMap((part) => {
+        const child = node[part];
+
+        if (child === undefined) {
+          return [];
+        }
+
+        return Array.isArray(child)
+          ? child.flatMap(bracketMethods)
+          : bracketMethods(child);
+      }),
+      ...own
+    ];
+  };
+
+  test.each`
+    text                                 | methods
+    ${'value[k]'}                        | ${['op []']}
+    ${'value[k]?'}                       | ${['op ?[]']}
+    ${'value[k] ?? 1'}                   | ${['op ?[]']}
+    ${'value[a] ?? value[b]'}            | ${['op ?[]', 'op []']}
+    ${'(value[a] ?? value[b])?'}         | ${['op ?[]', 'op ?[]']}
+    ${'value[a][b] ?? 1'}                | ${['op []', 'op ?[]']}
+    ${'(value[k]) ?? 1'}                 | ${['op ?[]']}
+    ${'(c ? value[a] : value[b]) ?? 1'}  | ${['op ?[]', 'op ?[]']}
+    ${'(c && value[a]) ?? 1'}            | ${['op []']}
+    ${'{ => value[k] } ?? 1'}            | ${['op ?[]']}
+    ${'(if (c) { => value[k] }) ?? 1'}   | ${['op ?[]']}
+    ${'f(?value[k])'}                    | ${['op ?[]']}
+    ${'f(value[k])'}                     | ${['op []']}
+    ${'[?value[k], value[j]]'}           | ${['op ?[]', 'op []']}
+    ${'{ a: ?value[k] }'}                | ${['op ?[]']}
+    ${'value[k] + 1'}                    | ${['op []']}
+    ${'value."op ?[]"(k)'}               | ${['op ?[]']}
+  `('parses `$text` with bracket methods $methods', ({ text, methods }) => {
+    const node = FlanParser.parseExpression(text);
+
+    expect(bracketMethods(node)).toEqual(methods);
+  });
+
+  test('gives a call of `op ?[]` the bracket form\'s span and key', () => {
+    const node = /** @type {*} */ (FlanParser.parseExpression('value[k] ?? 1'));
+    const call = node.operands[0];
+
+    expect(call.name).toBe('op ?[]');
+    expect(call.args[0].name).toBe('k');
+    expect(call.span).toEqual({ start: 0, length: 8 });
   });
 
   test.each`
-    expr                         | value               | expected
-    ${'value[?@a]'}              | ${'{ a: 1 }'}       | ${1n}
-    ${'value[?@b] ?? 0'}         | ${'{ a: 1 }'}       | ${0n}
-    ${'value[ ? "a"]'}           | ${'{ a: 1 }'}       | ${1n}
-    ${'value[?1] ?? 9'}          | ${'[1, void]'}      | ${9n}
-    ${'value[?-1] ?? 9'}         | ${'[1]'}            | ${9n}
-    ${'value[?(0 + 1)] ?? 9'}    | ${'[1]'}            | ${9n}
-    ${'value[?value.length] ?? 9'} | ${'[1]'}          | ${9n}
-    ${'value[?0][?0]'}           | ${'[[5]]'}          | ${5n}
-    ${'value."op [?]"(0)'}       | ${'[5]'}            | ${5n}
-  `('evaluates $expr on $value to $expected', ({ expr, value, expected }) => {
-    expect(/** @type {*} */ (evaluate(expr, value)).value).toBe(expected);
+    text                                          | methods
+    ${'const ?v = value[k]'}                      | ${['op ?[]']}
+    ${'const v = value[k]'}                       | ${['op []']}
+    ${'?value[k]'}                                | ${['op ?[]']}
+    ${'value[k]'}                                 | ${['op []']}
+    ${'=> ?value[k]'}                             | ${['op ?[]']}
+    ${'=> value[k]'}                              | ${['op []']}
+    ${'fn f() => ?value[k]'}                      | ${['op ?[]']}
+    ${'fn f() => value[k]'}                       | ${['op []']}
+    ${'fn f() { return ?value[k] }'}              | ${['op ?[]']}
+    ${'fn f() { return value[k] }'}               | ${['op []']}
+    ${'block b { break b => ?value[k] }'}         | ${['op ?[]']}
+    ${'while (c) { break ?value[k] }'}            | ${['op ?[]']}
+  `('parses the block `$text` with bracket methods $methods',
+    ({ text, methods }) => {
+      expect(bracketMethods(FlanParser.parseBlock(text))).toEqual(methods);
+    });
+
+  test.each`
+    text                                                  | value          | expected
+    ${'=> value[@a] ?? 0'}                                | ${'{ a: 1 }'}  | ${1n}
+    ${'=> value[@b] ?? 0'}                                | ${'{ a: 1 }'}  | ${0n}
+    ${'=> value[1] ?? 9'}                                 | ${'[1, void]'} | ${9n}
+    ${'=> value[-1] ?? 9'}                                | ${'[1]'}       | ${9n}
+    ${'const g = fn () { => ?value[@b] }; => g() ?? 6'}   | ${'{ a: 1 }'}  | ${6n}
+    ${'fn f(k) => ?value[k]; => f(@b) ?? 2'}              | ${'{ a: 1 }'}  | ${2n}
+    ${'fn f(k) { return ?value[k] }; => f(@b) ?? 3'}      | ${'{ a: 1 }'}  | ${3n}
+    ${'fn f(k) { return ?value[k] }; => f(@a)'}           | ${'{ a: 1 }'}  | ${1n}
+    ${'=> (block b { break b => ?value[@b] }) ?? 4'}      | ${'{ a: 1 }'}  | ${4n}
+    ${'=> (while (true) { break ?value[@b] }) ?? 5'}      | ${'{ a: 1 }'}  | ${5n}
+    ${'=> (while (true) { break ?value[@a] })'}           | ${'{ a: 1 }'}  | ${1n}
+  `('evaluates `$text` on $value to $expected', ({ text, value, expected }) => {
+    expect(/** @type {*} */ (evaluateBlock(text, value)).value).toBe(expected);
   });
 
   test.each`
-    text                    | message
-    ${'value[?a ?? b]'}     | ${'1:10: Cannot use `??` in an operand marked with `?` without parentheses.'}
-    ${'value[?a + 1]'}      | ${'1:10: Cannot use `+` in an operand marked with `?` without parentheses.'}
-    ${'value[?a ? 1 : 2]'}  | ${'1:10: Cannot use `?` in an operand marked with `?` without parentheses.'}
-    ${'value[?...a]'}       | ${'1:8: Unexpected token `...`; expected an expression.'}
-    ${'value[?]'}           | ${'1:8: Unexpected token `]`; expected an expression.'}
-    ${'value[?a'}           | ${'1:9: Expected `]`.'}
+    text                                     | message
+    ${'=> value[@b]'}                        | ${'No such key: `b`.'}
+    ${'=> value[@x][@b] ?? 0'}               | ${'No such key: `x`.'}
+    ${'fn f() => value[@b]; => f() ?? 0'}    | ${'No such key: `b`.'}
+    ${'value[@b]; => 1'}                     | ${'No such key: `b`.'}
+    ${'=> ?value[1]'}                        | ${'Record key must be a `symbol` or `string`; got a value of type `int`.'}
+  `('reports $message for `$text`', ({ text, message }) => {
+    expect(() => evaluateBlock(text, '{ a: 1 }')).toThrow(message);
+  });
+
+  test.each`
+    text                         | message
+    ${'value[?k]'}               | ${'1:7: Unexpected token `?`; expected an expression.'}
   `('reports $message for $text', ({ text, message }) => {
     const parse = () => FlanParser.parseExpression(text);
 
@@ -1367,9 +1464,18 @@ describe('the bracket form `x[?k]`', () => {
     expect(parse).toThrow(message);
   });
 
-  test('keeps `[k]`\'s error for a key of the wrong type', () => {
-    expect(() => evaluate('value[?1]', '{ a: 1 }')).toThrow(
-      '`value[?1]`: Record key must be a `symbol` or `string`; got a value of type `int`.');
+  test.each`
+    text                         | message
+    ${'=> ?a ?? b'}              | ${'1:7: Cannot use `??` in an operand marked with `?` without parentheses.'}
+    ${'=> ?a ? 1 : 2'}           | ${'1:7: Cannot use `?` in an operand marked with `?` without parentheses.'}
+    ${'?a + 1'}                  | ${'1:4: Cannot use `+` in an operand marked with `?` without parentheses.'}
+    ${'fn f() { return ?a + 1 }'} | ${'1:20: Cannot use `+` in an operand marked with `?` without parentheses.'}
+    ${'while (c) { continue ?a }'} | ${'1:22: Cannot give a value to `continue`.'}
+  `('reports $message for the block $text', ({ text, message }) => {
+    const parse = () => FlanParser.parseBlock(text);
+
+    expect(parse).toThrow(FabrivalSyntaxError);
+    expect(parse).toThrow(message);
   });
 });
 
@@ -1385,11 +1491,11 @@ describe('optional elements and entries', () => {
 
   test.each`
     expr                                       | expected
-    ${'[1, ?value[?@a], ?value[?@z], 2]'}      | ${'[1,1,2]'}
-    ${'[?value[?@z]]'}                         | ${'[]'}
-    ${'{ x: ?value[?@a], y: ?value[?@z] }'}    | ${'{x:1}'}
-    ${'{ a: 2, a: ?value[?@z] }'}              | ${'{a:2}'}
-    ${'{ (@q): ?value[?@a] }'}                 | ${'{q:1}'}
+    ${'[1, ?value[@a], ?value[@z], 2]'}        | ${'[1,1,2]'}
+    ${'[?value[@z]]'}                          | ${'[]'}
+    ${'{ x: ?value[@a], y: ?value[@z] }'}      | ${'{x:1}'}
+    ${'{ a: 2, a: ?value[@z] }'}               | ${'{a:2}'}
+    ${'{ (@q): ?value[@a] }'}                  | ${'{q:1}'}
   `('evaluates `$expr` to $expected', ({ expr, expected }) => {
     expect(textOf(expr)).toBe(expected);
   });

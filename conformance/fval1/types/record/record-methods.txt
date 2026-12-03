@@ -222,21 +222,23 @@ program:1:22-24: Argument 2 of `.overlay()` must be a value of type `record`; go
 exit 1
 
 #
-# `x[?k]`, the bracket form whose method is `op [?]`: the lookup of `x[k]`,
+# `op ?[]`, the method a bracket form `x[k]` calls where `void` is accepted
+# (here: after a statement's `?`, before `??`, and under a presence test
+# `x?`): the lookup of `x[k]`,
 # producing `void` where the key isn't present (so that `??` gives a
 # default). A key of the wrong type is still `x[k]`'s error.
 #
 
 record-get.flan:
-{ a: 1 }[?@a];
-{ a: 1 }[?"a"];
-{ a: 1 }[?@b];
-{ a: 1 }[?@b] ?? @none;
-{ a: 1 }[?"b"] ?? @none;
-{}[?@a] ?? @none;
-{ a: 1 }[?@a]?;
-{ a: 1 }[?@b]?;
-{ a: { b: 2 } }[?@a][@b]
+?{ a: 1 }[@a];
+?{ a: 1 }["a"];
+?{ a: 1 }[@b];
+{ a: 1 }[@b] ?? @none;
+{ a: 1 }["b"] ?? @none;
+{}[@a] ?? @none;
+{ a: 1 }[@a]?;
+{ a: 1 }[@b]?;
+?{ a: { b: 2 } }[@a][@b]
 --
 
 $ fvi --no-read --write-format=compact --load-from=record-get.flan
@@ -250,44 +252,44 @@ false
 2
 --
 
-$ fvi --no-read '{ a: 1 }[?1]'
+$ fvi --no-read '?{ a: 1 }[1]'
 --
 stderr:
-program:1:1-12: Record key must be a `symbol` or `string`; got a value of type `int`.
+program:1:2-12: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read '{ a: 1 }."op [?]"()'
+$ fvi --no-read '{ a: 1 }."op ?[]"()'
 --
 stderr:
-program:1:1-19: Method `."op [?]"()` takes 1 argument; got 0.
+program:1:1-19: Method `."op ?[]"()` takes 1 argument; got 0.
 --
 exit 1
 
-$ fvi --no-read '{ a: 1 }."op [?]"(@a, @b)'
+$ fvi --no-read '{ a: 1 }."op ?[]"(@a, @b)'
 --
 stderr:
-program:1:1-25: Method `."op [?]"()` takes 1 argument; got 2.
+program:1:1-25: Method `."op ?[]"()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '[{ a: 1 }[?@b]]'
+$ fvi --no-read '[{ a: 1 }."op ?[]"(@b)]'
 --
 stderr:
-program:1:2-14: Cannot use an expression which produces `void` as a method argument.
+program:1:2-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '{ a: 1 }[?@b].size'
+$ fvi --no-read '{ a: 1 }."op ?[]"(@b).size'
 --
 stderr:
-program:1:1-18: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-26: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
-$ flan --eval 'const v = { a: 1 }[?@b]; => v'
+$ flan --eval 'const v = { a: 1 }."op ?[]"(@b); => v'
 --
 stderr:
-program:1:11-23: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:11-31: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1

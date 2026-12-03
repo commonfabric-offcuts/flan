@@ -4,13 +4,15 @@
 
 #
 # The test is written after its operand; a `?` where an operand begins is
-# no operator. `??` is one token, which no operand begins with either.
+# no operator (a `?` before a statement, an argument, an element, or a
+# result marks it instead). `??` is one token, which no operand begins with
+# either.
 #
 
-$ fvi --no-read '?x'
+$ fvi --no-read '1 + ?x'
 --
 stderr:
-program:1:1: Unexpected token `?`; expected an expression.
+program:1:5: Unexpected token `?`; expected an expression.
 --
 exit 2
 
@@ -86,7 +88,7 @@ exit 2
 $ fvi --no-read 'while (true) { break ? }'
 --
 stderr:
-program:1:22: Cannot use a `break` as an operand without parentheses.
+program:1:24: Unexpected token `}`; expected an expression.
 --
 exit 2
 
@@ -111,10 +113,12 @@ exit 1
 
 #
 # An error in the operand is an error of the whole expression, including
-# a `void` error inside it.
+# a `void` error inside it. (A bracket form as the operand itself produces
+# `void` where its key does not exist; as the target of another form, it
+# fails.)
 #
 
-$ fvi --no-read '[][5]?'
+$ fvi --no-read '[][5].length?'
 --
 stderr:
 program:1:1-5: Index 5 out of range (length 0).

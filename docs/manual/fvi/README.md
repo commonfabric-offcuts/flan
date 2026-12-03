@@ -532,7 +532,11 @@ output form, followed by a newline. The output is canonical: it does not depend
 on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer. An expression which
 [produces `void`](../flan/README.md#producing-void) has no result, and
-nothing is written for it: no line, in any form.
+nothing is written for it: no line, in any form. An expression marked with a
+`?` (`?<operand>`) is in a position which
+[accepts `void`](../flan/README.md#producing-void), so `fvi '?it[@name]'`
+writes the `name` of each value which has one and nothing for the others,
+where `fvi 'it[@name]'` fails at the first value without one.
 
 The form is selected with `--write-format=<format>[:<variants>]`:
 

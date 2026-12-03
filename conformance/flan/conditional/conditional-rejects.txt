@@ -64,7 +64,8 @@ program:1:8: Cannot use an `if` as an operand without parentheses.
 exit 2
 
 #
-# Outside parentheses, in a list, a line break ends the statement.
+# Outside parentheses, in a list, a line break ends the statement. (The next
+# line's `?` then marks a statement of its own, which ends at the `:`.)
 #
 
 split.flan:
@@ -75,6 +76,6 @@ const x = true
 $ flan split.flan
 --
 stderr:
-split.flan:2:3: Unexpected token `?`; expected an expression.
+split.flan:2:7: Unexpected token `:`; expected an expression operator or end of statement.
 --
 exit 1

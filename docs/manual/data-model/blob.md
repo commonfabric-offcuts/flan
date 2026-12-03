@@ -129,10 +129,13 @@ its `.type` is `@blob`, a `blob` has:
 * `[index]` -- Gets the byte at the given zero-based index, as an `int` in
   the range 0 through 255. An index that is negative or at or beyond the length
   is an error, and so is a key that is not an `int`.
-* `[?index]` -- Gets the byte at the given index, as `[index]` does, or,
-  where the index is negative or at or beyond the length,
+* `."op ?[]"(index)` -- Gets the byte at the given index, as `[index]`
+  does, or, where the index is negative or at or beyond the length,
   [produces `void`](../flan/README.md#producing-void) rather than failing, so
-  that `??` gives a default. A key that is not an `int` is still an error.
+  that `??` gives a default. A key that is not an `int` is still an error. A
+  bracket form calls it in place of `op []` where it stands in a position
+  which [accepts `void`](../flan/README.md#producing-void) (as in
+  `it[i] ?? d`); it has no syntax of its own.
 * `.length` -- Gets the length in bytes.
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 
@@ -140,7 +143,7 @@ its `.type` is `@blob`, a `blob` has:
 $ fvi 'it[1]' <<<'#0x[00ff10]'
 255
 
-$ fvi 'it[?3] ?? -1' <<<'#0x[00ff10]'
+$ fvi 'it[3] ?? -1' <<<'#0x[00ff10]'
 -1
 
 $ fvi 'it.length' <<<'#0x[00ff10]'

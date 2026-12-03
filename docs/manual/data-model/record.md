@@ -210,11 +210,14 @@ a record's `.type` is `@record`, a record has:
   Nothing else names a key, so an `int` in the brackets is an error:
   `it[10]` on a record is not the same as `it["10"]` (or `it[@"10"]`), but an
   error.
-* `[?key]` -- Gets the value of the property with the given key, as
+* `."op ?[]"(key)` -- Gets the value of the property with the given key, as
   `[key]` does, or, where the key isn't present,
   [produces `void`](../flan/README.md#producing-void) rather than failing, so
   that `??` gives a default. A key that is neither a `symbol` nor a `string`
-  is still an error.
+  is still an error. A bracket form calls it in place of `op []` where it
+  stands in a position which
+  [accepts `void`](../flan/README.md#producing-void) (as in `it[k] ?? d`);
+  it has no syntax of its own.
 * `.overlay(record, ...)` -- Makes a record of this one's properties with
   each argument's laid over them, in order, so that a later record's property
   wins over an earlier one's of the same key. It takes any number of
@@ -252,7 +255,7 @@ $ fvi 'it["10"]' <<<'{ 10: "ten" }'
 $ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
-$ fvi 'it[?@z] ?? 0' <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'it[@z] ?? 0' <<<'{ x: 10.2, y: 56.7 }'
 0
 ```
 

@@ -333,21 +333,23 @@ program:1:1-18: Method `.startsWith()` takes 1 argument; got 0.
 exit 1
 
 #
-# `x[?k]`, the bracket form whose method is `op [?]`: the lookup of `x[k]`,
+# `op ?[]`, the method a bracket form `x[k]` calls where `void` is accepted
+# (here: after a statement's `?`, before `??`, and under a presence test
+# `x?`): the lookup of `x[k]`,
 # producing `void` where the index is negative or at or beyond the length,
 # so that `??` gives a default. It counts code points, as `x[k]` does. A key
 # that is not an `int` is still `x[k]`'s error.
 #
 
 string-get.flan:
-"abc"[?0];
-"a😀b"[?1];
-"a😀b"[?2];
-"a😀b"[?3] ?? @out;
-"abc"[?-1] ?? @negative;
-""[?0] ?? @empty;
-"abc"[?2]?;
-"abc"[?3]?
+?"abc"[0];
+?"a😀b"[1];
+?"a😀b"[2];
+"a😀b"[3] ?? @out;
+"abc"[-1] ?? @negative;
+""[0] ?? @empty;
+"abc"[2]?;
+"abc"[3]?
 --
 
 $ fvi --no-read --write-format=compact --load-from=string-get.flan
@@ -361,16 +363,16 @@ true
 false
 --
 
-$ fvi --no-read '"abc"[?"a"]'
+$ fvi --no-read '?"abc"["a"]'
 --
 stderr:
-program:1:1-11: Index must be an `int`; got a value of type `string`.
+program:1:2-11: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
-$ fvi --no-read '"abc"."op [?]"(1, 2)'
+$ fvi --no-read '"abc"."op ?[]"(1, 2)'
 --
 stderr:
-program:1:1-20: Method `."op [?]"()` takes 1 argument; got 2.
+program:1:1-20: Method `."op ?[]"()` takes 1 argument; got 2.
 --
 exit 1

@@ -297,9 +297,10 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
-   * The method `op [?]`, which the bracket form `x[?k]` calls: the property
-   * with the given key, or `void` if there is none. The lookup of `op []`,
-   * with `void` in place of its error for a missing key.
+   * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
+   * which accepts `void`: the property with the given key, or `void` if
+   * there is none. The lookup of `op []`, with `void` in place of its error
+   * for a missing key.
    *
    * @param {BaseFabricValue} key The key: a `symbol`, or a `string` naming
    *   the same key.
@@ -307,7 +308,7 @@ export class FabricRecord extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if `key` is neither a `symbol` nor a
    *   `string`.
    */
-  ['_model_op [?]'](key) {
+  ['_model_op ?[]'](key) {
     const name = FabricRecord.keyNameElseNull(key);
 
     if (name === null) {

@@ -102,20 +102,22 @@ $ fvi --write-format=compact 'it[0]; it[0].length; it[1]; it[2]' < value-4.fval
 --
 
 #
-# `x[?k]`, the bracket form whose method is `op [?]`: the lookup of `x[k]`,
+# `op ?[]`, the method a bracket form `x[k]` calls where `void` is accepted
+# (here: after a statement's `?`, before `??`, and under a presence test
+# `x?`): the lookup of `x[k]`,
 # producing `void` where the index is negative or at or beyond the length,
 # so that `??` gives a default. A key that is not an `int` is still `x[k]`'s
 # error.
 #
 
 blob-get.flan:
-#0x[00ff10][?0];
-#0x[00ff10][?1];
-#0x[00ff10][?3] ?? @out;
-#0x[00ff10][?-1] ?? @negative;
-#0x[][?0] ?? @empty;
-#0x[00ff10][?2]?;
-#0x[00ff10][?3]?
+?#0x[00ff10][0];
+?#0x[00ff10][1];
+#0x[00ff10][3] ?? @out;
+#0x[00ff10][-1] ?? @negative;
+#0x[][0] ?? @empty;
+#0x[00ff10][2]?;
+#0x[00ff10][3]?
 --
 
 $ fvi --no-read --write-format=compact --load-from=blob-get.flan
@@ -128,16 +130,16 @@ true
 false
 --
 
-$ fvi --no-read '#0x[00ff10][?@a]'
+$ fvi --no-read '?#0x[00ff10][@a]'
 --
 stderr:
-program:1:1-16: Index must be an `int`; got a value of type `symbol`.
+program:1:2-16: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 
-$ fvi --no-read '#0x[00ff10]."op [?]"()'
+$ fvi --no-read '#0x[00ff10]."op ?[]"()'
 --
 stderr:
-program:1:1-22: Method `."op [?]"()` takes 1 argument; got 0.
+program:1:1-22: Method `."op ?[]"()` takes 1 argument; got 0.
 --
 exit 1

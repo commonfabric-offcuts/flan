@@ -154,9 +154,9 @@ describe('VoidWrangler', () => {
   });
 
   test('leaves an error in the first operand as it is', () => {
-    expect(() => run('[1][5] ?? 2'))
+    expect(() => run('[1][5].length ?? 2'))
       .toThrow('`[1][5]`: Index 5 out of range (length 1).');
-    expect(() => run('[1][5] ?? 2')).not.toThrow(/alternative/);
+    expect(() => run('[1][5].length ?? 2')).not.toThrow(/alternative/);
     expect(() => run('missing ?? 2')).toThrow(FabrivalRuntimeError);
   });
 

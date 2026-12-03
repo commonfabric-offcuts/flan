@@ -121,6 +121,27 @@ export class LanguageParser extends LanguageValueParser {
    */
   #returnUses = [];
 
+  /**
+   * The calls of `op []` which bracket forms (`x[k]`) have made, which
+   * {@link #acceptVoid} turns into calls of `op ?[]` where the form is in a
+   * position which accepts `void`.
+   *
+   * @type {WeakSet<FlanExpression>}
+   */
+  #bracketForms = new WeakSet();
+
+  /**
+   * The nodes which pass their result through to their own position, so
+   * that a bracket form there is in that position as to `void` (see
+   * {@link #acceptVoid}): the blocks (`{ ... }`, a named block, an `if`'s
+   * branches), the `if`s, and the conditionals (`?:`) as written. A `??`
+   * chain's `void` wrangler is one too, through its last operand, and is
+   * known by its node type; the `if`s which `&&` and `||` make are not.
+   *
+   * @type {WeakSet<FlanExpression>}
+   */
+  #transparentForms = new WeakSet();
+
   // @defaultConstructor
 
   //
@@ -149,6 +170,8 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseDeclaration(first, null);
     } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FabrivalSyntaxError.resultOutsideBlock(first.location);
+    } else if (first.isPunctuation('?')) {
+      return this.#parseMarkedResult(true, null, false);
     }
 
     this.#noteSigned(first);
@@ -337,7 +360,9 @@ export class LanguageParser extends LanguageValueParser {
         if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
           this._prot_endAtLineBreaks();
           this._prot_tokenizer.atEnd();
-          result = this.expressionOf(this.parseExpression(true, closer));
+          result = (this._prot_consumePunctuation('?') === null)
+            ? this.expressionOf(this.parseExpression(true, closer))
+            : this.#parseMarkedResult(true, closer, false);
           separated =
             (this._prot_consumePunctuation(';') !== null) || separated;
           this._prot_skipWhitespace();
@@ -359,6 +384,8 @@ export class LanguageParser extends LanguageValueParser {
 
         if ((first.kind === 'word') && (first.text === VarDef.KEYWORD)) {
           statements.push(this.#parseDeclaration(first, closer));
+        } else if (first.isPunctuation('?')) {
+          statements.push(this.#parseMarkedResult(true, closer, false));
         } else {
           this.#noteSigned(first);
           statements.push(this.#statementOf(this.expressionOf(
@@ -483,7 +510,11 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_restoreLineMode(lineMode, open.position);
 
-    return Block.of(statements, result, this.#spanOf(open.position));
+    const node = Block.of(statements, result, this.#spanOf(open.position));
+
+    this.#transparentForms.add(node);
+
+    return node;
   }
 
   /**
@@ -654,7 +685,9 @@ export class LanguageParser extends LanguageValueParser {
     // it only now.
     this.#declared.add(name);
 
-    return VarDef.of(name, this.expressionOf(parsed),
+    const expr = this.expressionOf(parsed);
+
+    return VarDef.of(name, optional ? this.#acceptVoid(expr) : expr,
       this.#spanOf(keyword.position), optional);
   }
 
@@ -747,16 +780,8 @@ export class LanguageParser extends LanguageValueParser {
           node, bare, operator: null, start, end: this._prot_stream.position
         };
       } else if (token.isPunctuation('[')) {
-        if (this._prot_consumePunctuation('?') === null) {
-          name = Call.BRACKET_METHOD;
-          args = [this.#parseKey()];
-        } else {
-          // `x[?k]`, the bracket form which produces `void` where `x[k]`
-          // fails for a missing key.
-          name = Call.VOID_BRACKET_METHOD;
-          args = [this.#parseMarkedOperand(']', false)];
-          this._prot_expectPunctuation(']');
-        }
+        name = Call.BRACKET_METHOD;
+        args = [this.#parseKey()];
       } else if (token.isPunctuation('.')) {
         const written = this.#parseName();
         const open    = this._prot_consumePunctuation('(');
@@ -784,7 +809,7 @@ export class LanguageParser extends LanguageValueParser {
         // The presence test, `x?` (see `#presenceTestAhead()`), which ends
         // the operand's postfix forms.
         const span = this.#spanOf(start);
-        const form = Call.of(IsVoid.of(node, span),
+        const form = Call.of(IsVoid.of(this.#acceptVoid(node), span),
           LanguageParser.#PRESENCE_METHOD, [], span);
 
         this.#prefixForms.set(form, '?');
@@ -816,6 +841,10 @@ export class LanguageParser extends LanguageValueParser {
           this.#spanOf(start))
         : Call.of(node, name, args, this.#spanOf(start));
       bare = false;
+
+      if (name === Call.BRACKET_METHOD) {
+        this.#bracketForms.add(node);
+      }
     }
   }
 
@@ -895,8 +924,14 @@ export class LanguageParser extends LanguageValueParser {
 
     const { start } = first;
 
+    // Each operand but the last is in a position which accepts `void`; the
+    // last passes its result through (see `#acceptVoid()`).
+    const last = operands.length - 1;
+
     return {
-      node: VoidWrangler.of(operands, this.#spanOf(start, end)),
+      node: VoidWrangler.of(
+        operands.map((o, i) => ((i < last) ? this.#acceptVoid(o) : o)),
+        this.#spanOf(start, end)),
       bare: false,
       start,
       end
@@ -1285,13 +1320,12 @@ export class LanguageParser extends LanguageValueParser {
     const { start } = test;
     const { end }   = elsePart;
 
-    return {
-      node: If.of(test.node, thenPart.node, elsePart.node,
-        this.#spanOf(start, end)),
-      bare: false,
-      start,
-      end
-    };
+    const node = If.of(test.node, thenPart.node, elsePart.node,
+      this.#spanOf(start, end));
+
+    this.#transparentForms.add(node);
+
+    return { node, bare: false, start, end };
   }
 
   /**
@@ -1362,6 +1396,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#bareForms.set(node,
       { word: Block.KEYWORD, location: keyword.location });
+    this.#transparentForms.add(node);
 
     return node;
   }
@@ -1380,7 +1415,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Call} The invocation.
+   * @returns {Call|Apply} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
     const name       = this.#breakerNameAfter();
@@ -1392,11 +1427,19 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    const value = this.#voidAhead()
-      ? null
-      : this.expressionOf(this.parseExpression(inList, closer, commaEnds));
-    const node  = Call.of(VarRef.of(name, targetSpan),
-      Block.BREAK_METHOD, (value === null) ? [] : [value],
+    /** @type {?(FlanExpression|OptionalItem)} */
+    let value;
+
+    if (this.#voidAhead()) {
+      value = null;
+    } else if (this._prot_peek().isPunctuation('?')) {
+      value = this.#parseMarkedValue(inList, closer, commaEnds);
+    } else {
+      value = this.expressionOf(
+        this.parseExpression(inList, closer, commaEnds));
+    }
+
+    const node = this.#breakerInvocation(VarRef.of(name, targetSpan), value,
       this.#spanOf(keyword.position));
 
     this.#bareForms.set(node,
@@ -1524,7 +1567,9 @@ export class LanguageParser extends LanguageValueParser {
    * `return <value>`), if one follows: none if what follows ends the form
    * (the end of the text, a line break where one ends a statement, or `;`,
    * `}`, `)`, `]`, `,`, or `:`) or is `void` alone (see
-   * {@link #voidAhead}), and otherwise a whole expression. A `=>` there is
+   * {@link #voidAhead}), one operand marked with `?` (see
+   * {@link #parseMarkedResult}), which gives the value it produces or none
+   * if it produces `void`, and otherwise a whole expression. A `=>` there is
    * a syntax error, the value following the keyword directly.
    *
    * @param {string} form The form as written, for the error.
@@ -1532,7 +1577,8 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {?FlanExpression} The value's expression, or `null` for none.
+   * @returns {?(FlanExpression|OptionalItem)} The value's expression, the
+   *   marked one as an optional item, or `null` for none.
    */
   #breakValueAfter(form, inList, closer, commaEnds) {
     if (inList) {
@@ -1543,11 +1589,52 @@ export class LanguageParser extends LanguageValueParser {
 
     if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FabrivalSyntaxError.escapeValueArrow(form, next.location);
+    } else if (next.isPunctuation('?')) {
+      return this.#parseMarkedValue(inList, closer, commaEnds);
     } else if (LanguageParser.#endsEscapeForm(next) || this.#voidAhead()) {
       return null;
     }
 
     return this.expressionOf(this.parseExpression(inList, closer, commaEnds));
+  }
+
+  /**
+   * Parses the value of an escaping form marked with a prefix `?`, starting
+   * at the `?` (see {@link #parseMarkedResult}), as an optional item.
+   *
+   * @param {boolean} inList Whether the form is in a list.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {OptionalItem} The item, with the span from its `?`.
+   */
+  #parseMarkedValue(inList, closer, commaEnds) {
+    const mark = this._prot_next();
+    const node = this.#parseMarkedResult(inList, closer, commaEnds);
+
+    return new OptionalItem(node, this.#spanOf(mark.position));
+  }
+
+  /**
+   * Makes the invocation of a breaker by an escaping form: a call of its
+   * method `break` with the value as its argument, or with none; or, for a
+   * value marked with `?`, an `Apply` whose arguments are those of an
+   * optional argument (see {@link #argumentsNodeOf}), so that the breaker
+   * gets the value, or no argument where it produces `void`.
+   *
+   * @param {VarRef} target The reference to the breaker.
+   * @param {?(FlanExpression|OptionalItem)} value The value, or `null` for
+   *   none.
+   * @param {?TextSpan} span The form's span.
+   * @returns {Call|Apply} The invocation.
+   */
+  #breakerInvocation(target, value, span) {
+    if (value instanceof OptionalItem) {
+      return Apply.of(target, Block.BREAK_METHOD,
+        this.#argumentsNodeOf([value], [value.span], value.span), span);
+    }
+
+    return Call.of(target, Block.BREAK_METHOD,
+      (value === null) ? [] : [value], span);
   }
 
   /**
@@ -1683,8 +1770,13 @@ export class LanguageParser extends LanguageValueParser {
       if (token.isPunctuation('{')) {
         expr = this._impl_parseBlockRest(token);
       } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-        expr = this.expressionOf(
-          this.parseExpression(inList, closer, commaEnds));
+        if (inList) {
+          this._prot_endAtLineBreaks();
+        }
+
+        expr = (this._prot_consumePunctuation('?') === null)
+          ? this.expressionOf(this.parseExpression(inList, closer, commaEnds))
+          : this.#parseMarkedResult(inList, closer, commaEnds);
       } else {
         throw this._prot_mismatch(token, '`{` or `=>`');
       }
@@ -1794,6 +1886,7 @@ export class LanguageParser extends LanguageValueParser {
       this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, { word: If.KEYWORD, location: keyword.location });
+    this.#transparentForms.add(node);
 
     return node;
   }
@@ -1872,7 +1965,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Call} The invocation.
+   * @returns {Call|Apply} The invocation.
    */
   #parseLoopBreakRest(keyword, inList, closer, commaEnds) {
     const word = keyword.text;
@@ -1889,7 +1982,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const targetSpan = this.#spanOf(keyword.position);
-    const args       = [];
+    /** @type {?(FlanExpression|OptionalItem)} */
+    let   value      = null;
 
     if (word === Loop.CONTINUE_KEYWORD) {
       if (inList) {
@@ -1902,15 +1996,12 @@ export class LanguageParser extends LanguageValueParser {
         throw FabrivalSyntaxError.continueWithValue(next.location);
       }
     } else {
-      const value = this.#breakValueAfter(word, inList, closer, commaEnds);
-
-      if (value !== null) {
-        args.push(value);
-      }
+      value = this.#breakValueAfter(word, inList, closer, commaEnds);
     }
 
-    const node = Call.of(VarRef.of(Block.breakerNameOf(word), targetSpan),
-      Block.BREAK_METHOD, args, this.#spanOf(keyword.position));
+    const node = this.#breakerInvocation(
+      VarRef.of(Block.breakerNameOf(word), targetSpan), value,
+      this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, { word, location: keyword.location });
 
@@ -1929,7 +2020,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Call} The invocation.
+   * @returns {Call|Apply} The invocation.
    */
   #parseReturnRest(keyword, inList, closer, commaEnds) {
     const word = keyword.text;
@@ -1942,10 +2033,9 @@ export class LanguageParser extends LanguageValueParser {
     uses[uses.length - 1] = true;
 
     const value = this.#breakValueAfter(word, inList, closer, commaEnds);
-    const node  = Call.of(
+    const node  = this.#breakerInvocation(
       VarRef.of(Block.breakerNameOf(word), this.#spanOf(keyword.position)),
-      Block.BREAK_METHOD, (value === null) ? [] : [value],
-      this.#spanOf(keyword.position));
+      value, this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, { word, location: keyword.location });
 
@@ -2338,11 +2428,113 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Gets the node for an expression in a position which accepts `void`, per
+   * the manual's Flan page ("Producing `void`"): the same node, except that
+   * a bracket form there (`x[k]`) calls `op ?[]`, which produces `void` for
+   * a key or index which does not exist, instead of `op []`, which fails.
+   * A node which passes its result through to its position (see
+   * {@link #transparentForms}) is made again with the same done to what
+   * gives its result: a block's result, an `if`'s or a conditional's
+   * branches, and a `??` chain's last operand. Parentheses pass through by
+   * being syntax only. Any other node is as it is: the target of a call,
+   * for one, is in a position of its own, which does not accept `void`.
+   *
+   * @param {FlanExpression} node The expression's node.
+   * @returns {FlanExpression} The node for the position.
+   */
+  #acceptVoid(node) {
+    if (this.#bracketForms.has(node)) {
+      const call = /** @type {Call} */ (node);
+
+      return Call.of(call.target, Call.VOID_BRACKET_METHOD, [...call.args],
+        call.span);
+    } else if (node instanceof VoidWrangler) {
+      const { operands } = node;
+      const last         = operands.length - 1;
+      const accepted     = this.#acceptVoid(operands[last]);
+
+      return (accepted === operands[last])
+        ? node
+        : VoidWrangler.of([...operands.slice(0, last), accepted], node.span);
+    } else if (!this.#transparentForms.has(node)) {
+      return node;
+    }
+
+    let result = node;
+
+    if (node instanceof If) {
+      const thenBranch = this.#acceptVoid(node.then);
+      const elseBranch = (node.else === null)
+        ? null
+        : this.#acceptVoid(node.else);
+
+      if ((thenBranch !== node.then) || (elseBranch !== node.else)) {
+        result = If.of(node.test, thenBranch, elseBranch, node.span);
+      }
+    } else if ((node instanceof Block) && (node.result !== null)) {
+      const blockResult = this.#acceptVoid(node.result);
+
+      if (blockResult !== node.result) {
+        result = Block.of([...node.statements], blockResult, node.span,
+          node.breaker);
+      }
+    }
+
+    if (result !== node) {
+      const bareForm = this.#bareForms.get(node);
+
+      this.#transparentForms.add(result);
+
+      if (bareForm !== undefined) {
+        this.#bareForms.set(result, bareForm);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Parses an expression marked with a prefix `?` at the start of a
+   * result (`=> ?<expr>`, a function's `=> ?<expr>`, `return ?<expr>`,
+   * `break ?<expr>`, `break <name> => ?<expr>`) or of an expression
+   * statement (`?<expr>`), after the `?`: one operand, as for any operand
+   * marked with `?` (see {@link #parseMarkedOperand}), in a position which
+   * accepts `void` (see {@link #acceptVoid}). What ends it is left
+   * unconsumed.
+   *
+   * @param {boolean} inList Whether the expression is one of a list.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {FlanExpression} The operand's node.
+   */
+  #parseMarkedResult(inList, closer, commaEnds) {
+    this.#skipToOperand(inList);
+
+    const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
+
+    this.#checkNotBare(operand.node);
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+
+    if ((operand.operator !== null) || next.isPunctuation('?')) {
+      throw FabrivalSyntaxError.compoundMarkedOperand(
+        next.text, next.location);
+    }
+
+    return this.#acceptVoid(this.expressionOf(operand));
+  }
+
+  /**
    * Parses an operand marked with a prefix `?` (that the operand may be
    * `void`), after the `?`, up to the delimiter which ends it, which is left
    * unconsumed: the operand must be one, with no binary operator or
-   * conditional of its own (`x[?(a ?? b)]`, not `x[?a ?? b]`), so that what
-   * the mark applies to is plain.
+   * conditional of its own (`f(?(a ?? b))`, not `f(?a ?? b)`), so that what
+   * the mark applies to is plain. The operand is in a position which
+   * accepts `void` (see {@link #acceptVoid}).
    *
    * @param {string} closer The closing delimiter: `)`, `]`, or `}`.
    * @param {boolean} commaEnds Whether a `,` ends the operand too.
@@ -2358,7 +2550,7 @@ export class LanguageParser extends LanguageValueParser {
     const next = this._prot_peek();
 
     if (next.isPunctuation(closer) || (commaEnds && next.isPunctuation(','))) {
-      return this.expressionOf(operand);
+      return this.#acceptVoid(this.expressionOf(operand));
     } else if ((operand.operator !== null) || next.isPunctuation('?')) {
       throw FabrivalSyntaxError.compoundMarkedOperand(
         next.text, next.location);
@@ -2563,8 +2755,9 @@ export class LanguageParser extends LanguageValueParser {
    * name), ends the form with `void`: the end (of the text, or a line
    * break which ends a statement), one of {@link #VALUE_ENDERS}, or what
    * can only follow an operand (a `.`, or a binary operator which is not
-   * also a prefix operator, or a `?`), so that the form's being no operand
-   * is the error there.
+   * also a prefix operator), so that the form's being no operand is the
+   * error there. (A `?` there begins a value marked with `?`; see
+   * {@link #breakValueAfter}.)
    *
    * @param {Token} token The token.
    * @returns {boolean} `true` iff so.
@@ -2573,7 +2766,6 @@ export class LanguageParser extends LanguageValueParser {
     return (token.kind === 'end')
       || LanguageParser.#VALUE_ENDERS.some((p) => token.isPunctuation(p))
       || token.isPunctuation('.')
-      || token.isPunctuation('?')
       || (LanguageParser.#isBinaryOperator(token)
         && !LanguageParser.#PREFIX_OPERATORS.has(token.text));
   }

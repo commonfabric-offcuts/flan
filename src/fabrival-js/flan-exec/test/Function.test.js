@@ -382,7 +382,7 @@ describe('Function', () => {
       ${'fn f(a, ?b) => [a, b ?? 0]; fn g(a, ?b) => f(a, ?b); => g(1, 2)'} | ${[1n, 2n]}
       ${'fn f(...r) => r; => f(?void, 1, ?2, ?(void ?? 3))'}              | ${[1n, 2n, 3n]}
       ${'fn f(...r) => r; => f(?void)'}                                   | ${[]}
-      ${'fn f(...r) => r; const r = { a: 1 }; => f(?r[?@b], ?r[?@a])'}    | ${[1n]}
+      ${'fn f(...r) => r; const r = { a: 1 }; => f(?r[@b], ?r[@a])'}      | ${[1n]}
       ${'fn f(...r) => r; => f(? 1 , 2)'}                                 | ${[1n, 2n]}
       ${'const s = "abc"; => [s.indexOf(?"c")]'}                          | ${[2n]}
     `('`$text` is $expected', ({ text, expected }) => {

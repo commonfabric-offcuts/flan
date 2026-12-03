@@ -1,55 +1,138 @@
 #
-# The bracket form `x[?k]`, whose method is `op [?]`: what `x[k]` gets,
-# but `void` where `x[k]` would fail for a key or index that does not exist.
-# The `?` marks the key as one that may find nothing; it and the `[` are
-# separate tokens. (Each type's own cases are in its `-methods` file.)
+# A bracket form `x[k]` in a position which accepts `void` calls `op ?[]`,
+# which gives what `op []` does, but `void` where `op []` fails for a key or
+# index that does not exist. Elsewhere it calls `op []`. Which method a form
+# calls is told by where it stands, per the manual's "Producing `void`".
+# (Each type's own cases are in its `-methods` file.)
 #
 
-$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const k = @a; [r[?k], r[?@b] ?? @none, r[ ? k], r[?(k)], r."op [?]"(@b) ?? @none]'
-[1,@none,1,1,@none]
+#
+# The positions which accept `void`: the operand of a presence test, each
+# operand of `??` but the last, and an operand marked with a prefix `?`: an
+# argument, an array element, a record entry's value, an optional
+# declaration's expression, and an expression statement.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(...xs) => xs; const ?v = r[@b]; [r[@b]?, r[@a]?, r[@b] ?? @none, r[@b] ?? r[@c] ?? @none, f(?r[@b], ?r[@a]), [?r[@b], ?r[@a]], { x: ?r[@b], y: ?r[@a] }, v ?? @none]'
+[false,true,@none,@none,[1],[1],{y:1},@none]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; ?r[@a]; ?r[@b]; ?[10, 20][5]; ?"ab"[1]'
+1
+"b"
 --
 
 #
-# The key is one operand, with what follows it: a variable, a literal, a
-# getter or method call, a call, a prefix operator's form, or a
-# parenthesized expression.
+# The positions which pass their result through to their own: a block's
+# `=>` result, an `if`'s and a conditional's branches, the last operand of
+# `??`, and parentheses. A bracket form there is in the position of the
+# form around it.
 #
 
-$ fvi --no-read --write-format=compact 'const a = [10, 20, 30]; const i = { n: 2 }; const f = fn () => 1; [a[?i[@n]], a[?i.size], a[?f()], a[?-1] ?? @neg, a[?(i[@n] + 1)] ?? @out]'
-[30,20,20,@neg,@out]
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const t = true; [(t ? r[@b] : 1) ?? @c, (if (t) { => r[@b] } else { => 1 }) ?? @i, { => r[@b] } ?? @k, (r[@b]) ?? @p, (r[@c] ?? r[@b])?, (t ? (if (t) { => r[@b] }) : 1) ?? @nested]'
+[@c,@i,@k,@p,false,@nested]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const ?v = (true ? r[@b] : r[@a]); const ?w = r[@c] ?? r[@b]; [v?, w?]'
+[false,false]
 --
 
 #
-# It chains with the other postfix forms, and its `void` takes `??` or the
-# presence test.
+# A result marked with a prefix `?` accepts `void` too: a block's
+# `=> ?<expr>`, a function's `=> ?<expr>`, and the value of `return`,
+# `break`, and a named `break`, which escape with no value where it produces
+# `void`.
 #
 
-$ fvi --no-read --write-format=compact 'const r = { a: [1, void] }; [r[?@a][?1] ?? @hole, r[?@a][0], r[?@b]?, r[?@a].length]'
-[@hole,1,false,2]
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k) => ?r[k]; fn g(k) { => ?r[k] }; fn h(k) { return ?r[k] }; [f(@a), f(@b) ?? @f, g(@b) ?? @g, h(@a), h(@b) ?? @h]'
+[1,@f,@g,1,@h]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [(block k { break k => ?r[@b] }) ?? @k, (block k { break k => ?r[@a] }), (while (true) { break ?r[@b] }) ?? @w, (while (true) { break ?r[@a] })]'
+[@k,1,@w,1]
 --
 
 #
-# Whitespace and line breaks may stand inside the brackets, as for `x[k]`.
+# The marked operand is one operand, as for any `?`.
 #
 
-multiline.flan:
-const r = { a: 1 }
-const v = r[
-  ?
-  @a
-]
-v
+$ fvi --no-read --write-format=compact 'const r = { a: { b: 2 } }; [{ => ?r[@a][@b] }, { => ?(r[@z] ?? r[@a])[@b] }]'
+[2,2]
 --
 
-$ fvi --no-read --load-from=multiline.flan
+#
+# Everywhere else a bracket form calls `op []`, whose errors stand: the
+# target of a call or of another bracket form, an argument or element
+# without `?`, an operand, a test, a `const`'s value, a function's result
+# without `?`, `return` and `break` without `?`, and a statement whose value
+# is not used. `x[a][b] ?? d` is strict for `x[a]`.
+#
+
+$ fvi --no-read 'const r = { a: 1 }; r[@x][@c] ?? 5'
+--
+stderr:
+program:1:21-25: No such key: `x`.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; fn f() => r[@b]; f() ?? 5'
+--
+stderr:
+program:1:31-35: No such key: `b`.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; fn f() { return r[@b] }; f() ?? 5'
+--
+stderr:
+program:1:37-41: No such key: `b`.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; [r[@b]] ?? 5'
+--
+stderr:
+program:1:22-26: No such key: `b`.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; (true && r[@b]) ?? 5'
+--
+stderr:
+program:1:30-34: No such key: `b`.
+--
+exit 1
+
+$ flan --eval 'const r = { a: 1 }; r[@b]; => 1'
+--
+stderr:
+program:1:21-25: No such key: `b`.
+--
+exit 1
+
+$ fvi --no-read '[10, 20][5]'
+--
+stderr:
+program:1:1-11: Index 5 out of range (length 2).
+--
+exit 1
+
+#
+# `flan --eval` with a marked expression prints nothing where it produces
+# `void`.
+#
+
+$ flan --eval '?{ a: 1 }[@b]'
+--
+
+$ flan --eval '?{ a: 1 }[@a]'
 1
 --
 
 #
-# At the start of an expression, a `[` begins an array literal, where `?`
-# begins an optional element.
+# The method has no syntax of its own; it is called by name like any other.
 #
 
-$ fvi --no-read --write-format=compact '[[?1], [?void]]'
-[[1],[]]
+$ fvi --no-read --write-format=compact '[{ a: 1 }."op ?[]"(@a), { a: 1 }."op ?[]"(@b) ?? @none]'
+[1,@none]
 --

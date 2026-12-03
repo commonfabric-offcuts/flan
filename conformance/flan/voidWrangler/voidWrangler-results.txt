@@ -178,9 +178,11 @@ $ fvi --write-format=compact 'iota().name ?? it; it ?? 0' < series.fval
 #
 # An error in the first operand is that expression's own, and nothing is
 # caught: the alternative does not stand in for an expression which fails.
+# (A bracket form as the operand itself produces `void` where its key does
+# not exist; as the target of another form, it fails.)
 #
 
-$ fvi --no-read '[1][5] ?? 2'
+$ fvi --no-read '[1][5].length ?? 2'
 --
 stderr:
 program:1:1-6: Index 5 out of range (length 1).

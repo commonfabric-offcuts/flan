@@ -186,8 +186,7 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | Form            | `name`             | `args`              |
 |:----------------|:-------------------|:--------------------|
 | `t.x`           | `@"get x"`         | none                |
-| `t[k]`          | `@"op []"`         | `k`                 |
-| `t[?k]`         | `@"op [?]"`        | `k`                 |
+| `t[k]`          | `@"op []"`, or `@"op ?[]"` where `void` is accepted | `k` |
 | `t(a, b)`       | `@"op ()"`         | `a`, `b`            |
 | `t.m(a, b)`     | `@m`               | `a`, `b`            |
 | `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
@@ -402,7 +401,16 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `break continue => void` would be, if `break` and `continue` were not
   reserved: `Call`s of `break` on the `VarRef`s of `break break` and
   `break continue`.
-* So every escape is a `Call` of `break` on a `VarRef`, of a name that a
+* A value marked with `?` (`return ?<operand>`, `break ?<operand>`,
+  `break <name> => ?<operand>`) makes the escape an `Apply` of `break`
+  instead, whose arguments are those of an optional argument (the
+  `<operand>` as `f(?<operand>)` gives it): the breaker gets the operand's
+  value, or no argument where it produces `void`. A marked result
+  (`=> ?<operand>`, as a block's result or a function's body) and a marked
+  expression statement (`?<operand>`) are the operand's node itself: the
+  mark only puts it in a position which accepts `void`.
+* So every escape is a `Call` (or, with a marked value, an `Apply`) of
+  `break` on a `VarRef`, of a name that a
   `Block`'s `breaker` binds: `break <name>`, `break break`,
   `break continue`, or `break return`. None of these names is an
   identifier, so no declaration written with an identifier binds one; a
@@ -425,7 +433,11 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   operator, and each comparison, arithmetic, and bitwise operator,
   is a `Call`, as [above](#call),
   except that a method call or a call with an argument written with `...`
-  or `?` is an `Apply`, as [above](#apply).
+  or `?` is an `Apply`, as [above](#apply). A bracket form's `Call` names
+  `op ?[]` where it stands in a position which accepts `void`, and `op []`
+  elsewhere (see the Flan page's
+  [Producing `void`](./README.md#producing-void)); the parser decides which
+  from the syntax around the form, and an AST may name either.
 * `a?` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
   the `Call` and the `IsVoid` each with the span of the whole `a?`.
 * `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
@@ -555,7 +567,7 @@ a record literal records' own methods `with`, `without`, and `overlay`,
 which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
-the values they apply to (`op !`, `op []`, `op [?]`, `op ()`,
+the values they apply to (`op !`, `op []`, `op ?[]`, `op ()`,
 `get <name>`, and so on), which the data model's types define.
 
 ## Example

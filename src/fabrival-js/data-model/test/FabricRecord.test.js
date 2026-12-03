@@ -124,7 +124,7 @@ describe('size and the model method `get size`', () => {
   });
 });
 
-describe('the model method `op [?]`', () => {
+describe('the model method `op ?[]`', () => {
   const record = rec(['a', 1], ['b', 2]);
 
   test.each`
@@ -134,7 +134,7 @@ describe('the model method `op [?]`', () => {
     ${'an absent key'}  | ${sym('c')}   | ${null}
     ${'an empty key'}   | ${str('')}    | ${null}
   `('gets the property, or `null` (for `void`) for $label', ({ key, expected }) => {
-    const got = record['_model_op [?]'](key);
+    const got = record['_model_op ?[]'](key);
 
     if (expected === null) {
       expect(got).toBeNull();
@@ -144,11 +144,11 @@ describe('the model method `op [?]`', () => {
   });
 
   test('gets the value itself, not a copy', () => {
-    expect(record['_model_op [?]'](sym('a'))).toBe(record.getElseNull('a'));
+    expect(record['_model_op ?[]'](sym('a'))).toBe(record.getElseNull('a'));
   });
 
   test('throws `op []`\'s error for a key that is neither a symbol nor a string', () => {
-    expect(() => record['_model_op [?]'](int(1))).toThrow(new FabrivalRuntimeError(
+    expect(() => record['_model_op ?[]'](int(1))).toThrow(new FabrivalRuntimeError(
       'Record key must be a `symbol` or `string`; got a value of type `int`.'));
   });
 });

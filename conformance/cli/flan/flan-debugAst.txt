@@ -853,11 +853,12 @@ $ flan --debug-ast --eval 'x?'
 --
 
 #
-# `a[?k]`: a `Call` of `op [?]` on the target, with the key as its
-# argument.
+# A bracket form in a position which accepts `void` (here, after a
+# statement's `?`): a `Call` of `op ?[]` on the target, with the key as its
+# argument, where elsewhere it is a `Call` of `op []`.
 #
 
-$ flan --debug-ast --eval 'a[?k]'
+$ flan --debug-ast --eval '?a[k]'
 #core.flan.ast.Call@1 {
   args: [
     #core.flan.ast.VarRef@1 {
@@ -868,9 +869,40 @@ $ flan --debug-ast --eval 'a[?k]'
       }
     }
   ],
-  name: @"op [?]",
+  name: @"op ?[]",
   span: {
-    length: 5,
+    length: 4,
+    path: "program",
+    start: 1
+  },
+  target: #core.flan.ast.VarRef@1 {
+    name: @a,
+    span: {
+      length: 1,
+      start: 1
+    }
+  }
+}
+--
+
+#
+# The same form elsewhere: a `Call` of `op []`.
+#
+
+$ flan --debug-ast --eval 'a[k]'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @k,
+      span: {
+        length: 1,
+        start: 2
+      }
+    }
+  ],
+  name: @"op []",
+  span: {
+    length: 4,
     path: "program",
     start: 0
   },

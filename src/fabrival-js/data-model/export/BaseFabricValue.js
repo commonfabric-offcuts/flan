@@ -598,10 +598,10 @@ export class BaseFabricValue {
   }
 
   /**
-   * Converts the key given to the method `op [?]` to a JS array index, for
+   * Converts the key given to the method `op ?[]` to a JS array index, for
    * the indexable types (array, bytes, string), or `null` if there is no
    * such index (the key is negative or not less than the length), for which
-   * `op [?]` produces `void`. A key which is not an `int` is the error it is
+   * `op ?[]` produces `void`. A key which is not an `int` is the error it is
    * for `op []`.
    *
    * @param {BaseFabricValue} key The key.
@@ -879,7 +879,7 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the value of an index key, for the methods `op []` and `op [?]`,
+   * Gets the value of an index key, for the methods `op []` and `op ?[]`,
    * or throws the error the caller gives if the key is not an `int`.
    *
    * @param {BaseFabricValue} key The key.

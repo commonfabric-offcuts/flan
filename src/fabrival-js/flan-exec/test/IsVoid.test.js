@@ -154,16 +154,16 @@ describe('IsVoid', () => {
       ${'x?(1)'}              | ${'1:3: Cannot use `(` after a `?` test without parentheses.'}
       ${'x ? 1'}              | ${'1:6: Expected `:`.'}
       ${'while (true) {}?'}   | ${'1:16: Cannot use a `while` as an operand without parentheses.'}
-      ${'while (true) { break ? }'} | ${'1:22: Cannot use a `break` as an operand without parentheses.'}
+      ${'while (true) { break ? }'} | ${'1:24: Unexpected token `}`; expected an expression.'}
     `('reports $message for $source', ({ source, message }) => {
       expect(() => FlanParser.parseExpression(source)).toThrow(message);
     });
 
     test.each`
-      source            | message
-      ${'x?'}           | ${'`x`: Unbound variable: `x`.'}
-      ${'[][5]?'}       | ${'`[][5]`: Index 5 out of range (length 0).'}
-      ${'[v][0]?'}      | ${'`v`: Cannot use an expression which produces `void` as a method argument.'}
+      source             | message
+      ${'x?'}            | ${'`x`: Unbound variable: `x`.'}
+      ${'[][5].length?'} | ${'`[][5]`: Index 5 out of range (length 0).'}
+      ${'[v][0]?'}       | ${'`v`: Cannot use an expression which produces `void` as a method argument.'}
     `('reports $message for $source', ({ source, message }) => {
       expect(() => run(source)).toThrow(message);
     });

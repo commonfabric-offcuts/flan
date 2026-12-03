@@ -151,16 +151,17 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * The method `op [?]`, which the bracket form `x[?k]` calls: the byte at
-   * the given index, or `void` if the index is out of range (negative
-   * included). The lookup of `op []`, with `void` in place of that error.
+   * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
+   * which accepts `void`: the byte at the given index, or `void` if the
+   * index is out of range (negative included). The lookup of `op []`, with
+   * `void` in place of that error.
    *
    * @param {BaseFabricValue} key The index, an `int`.
    * @returns {?FabricInt} The byte, in the range 0 through 255, or `null` for
    *   `void`.
    * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
    */
-  ['_model_op [?]'](key) {
+  ['_model_op ?[]'](key) {
     const bytes = this.#bytes;
     const index = this._prot_getIndexElseNull(key, bytes.length);
 

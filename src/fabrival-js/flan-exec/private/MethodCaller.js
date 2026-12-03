@@ -203,7 +203,7 @@ export class MethodCaller {
 
   /**
    * Gets the form a method name is the sugar for: `bracket` for `op []` and
-   * `op [?]`, `call` for `op ()`, `getter` for a name beginning `get `, and
+   * `op ?[]`, `call` for `op ()`, `getter` for a name beginning `get `, and
    * `method` for any other.
    *
    * @param {string} name The method name.

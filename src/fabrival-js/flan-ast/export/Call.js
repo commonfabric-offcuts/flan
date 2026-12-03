@@ -155,10 +155,11 @@ export class Call extends FabricInstance {
   static BRACKET_METHOD = 'op []';
 
   /**
-   * @type {string} The name of the method which the bracket form `x[?k]`
-   * calls, producing `void` where `op []` fails for a missing key.
+   * @type {string} The name of the method which a bracket form (`x[k]`)
+   * calls in a position which accepts `void`, producing `void` where
+   * `op []` fails for a missing key. No syntax names it directly.
    */
-  static VOID_BRACKET_METHOD = 'op [?]';
+  static VOID_BRACKET_METHOD = 'op ?[]';
 
   /** @type {string} The name of the method which a call calls. */
   static CALL_METHOD = 'op ()';

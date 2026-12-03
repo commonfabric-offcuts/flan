@@ -1,87 +1,97 @@
 #
-# The bracket form `x[?k]` in expressions that are errors.
+# Bracket forms where `void` is accepted, and the `?` marks on results, in
+# expressions that are errors.
 #
 
 #
-# The key is one operand: a binary operator or a conditional in it needs
-# parentheses, so that what the `?` applies to is plain.
+# A `?` inside the brackets is not a mark: the key is an expression, and a
+# `?` cannot begin one.
 #
 
-$ fvi --no-read 'const r = { a: 1 }; r[?@a ?? @b]'
+$ fvi --no-read 'const r = { a: 1 }; r[?@a]'
 --
 stderr:
-program:1:27: Cannot use `??` in an operand marked with `?` without parentheses.
---
-exit 2
-
-$ fvi --no-read 'const a = [1]; a[?0 + 1]'
---
-stderr:
-program:1:21: Cannot use `+` in an operand marked with `?` without parentheses.
---
-exit 2
-
-$ fvi --no-read 'const a = [1]; a[?true ? 0 : 1]'
---
-stderr:
-program:1:24: Cannot use `?` in an operand marked with `?` without parentheses.
---
-exit 2
-
-$ fvi --no-read 'const a = [1]; a[?if (true) { => 0 }]'
---
-stderr:
-program:1:19: Cannot use an `if` as an operand without parentheses.
---
-exit 2
-
-$ fvi --no-read 'const a = [1]; a[?...[0]]'
---
-stderr:
-program:1:19: Unexpected token `...`; expected an expression.
---
-exit 2
-
-$ fvi --no-read 'const a = [1]; a[?]'
---
-stderr:
-program:1:19: Unexpected token `]`; expected an expression.
+program:1:23: Unexpected token `?`; expected an expression.
 --
 exit 2
 
 #
-# A key of the wrong type is `x[k]`'s error; a target with no bracket form,
-# or which produces `void`, is an error too.
+# A marked result is one operand: a binary operator or a conditional in it
+# needs parentheses, so that what the `?` applies to is plain.
 #
 
-$ fvi --no-read '{ a: 1 }[?1]'
+$ fvi --no-read 'const r = { a: 1 }; ?r[@a] ?? 1'
 --
 stderr:
-program:1:1-12: Record key must be a `symbol` or `string`; got a value of type `int`.
+program:1:28: Cannot use `??` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+$ flan --eval 'fn f() { return ?1 + 2 }; => f()'
+--
+stderr:
+program:1:20: Cannot use `+` in an operand marked with `?` without parentheses.
 --
 exit 1
 
-$ fvi --no-read '5[?0]'
+$ flan --eval '=> ?true ? 1 : 2'
 --
 stderr:
-program:1:1-5: Cannot index a value of type `int`.
+program:1:10: Cannot use `?` in an operand marked with `?` without parentheses.
 --
 exit 1
 
-$ fvi --no-read '(void)[?0]'
+$ flan --eval 'fn f() { return ? }; => f()'
 --
 stderr:
-program:1:1-10: Cannot use an expression which produces `void` as the receiver of a bracket form.
+program:1:19: Unexpected token `}`; expected an expression.
 --
 exit 1
 
 #
-# Its `void` is an error where a value is required.
+# `continue` takes no value, marked or not.
 #
 
-$ fvi --no-read '[{ a: 1 }[?@b]]'
+$ flan --eval 'while (true) { continue ?1 }'
 --
 stderr:
-program:1:2-14: Cannot use an expression which produces `void` as a method argument.
+program:1:25: Cannot give a value to `continue`.
+--
+exit 1
+
+#
+# A key of the wrong type is `x[k]`'s error in either method, and a target
+# with no bracket form, or which produces `void`, is an error too.
+#
+
+$ fvi --no-read '?{ a: 1 }[1]'
+--
+stderr:
+program:1:2-12: Record key must be a `symbol` or `string`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '?5[0]'
+--
+stderr:
+program:1:2-5: Cannot index a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '?(void)[0]'
+--
+stderr:
+program:1:2-10: Cannot use an expression which produces `void` as the receiver of a bracket form.
+--
+exit 1
+
+#
+# Its `void` is an error where a value is required, as any `void` is.
+#
+
+$ flan --eval 'fn f() => ?{ a: 1 }[@b]; => [f()]'
+--
+stderr:
+program:1:30-32: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

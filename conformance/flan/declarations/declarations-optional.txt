@@ -4,7 +4,7 @@
 # optional parameter is, and to the value otherwise.
 #
 
-$ fvi --no-read --write-format=compact 'const ?a = void; const ?b = { k: 1 }[?@k]; const ?c = { k: 1 }[?@z]; [a ?? @none, b, c?, b?]'
+$ fvi --no-read --write-format=compact 'const ?a = void; const ?b = { k: 1 }[@k]; const ?c = { k: 1 }[@z]; [a ?? @none, b, c?, b?]'
 [@none,1,false,true]
 --
 

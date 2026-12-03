@@ -197,7 +197,7 @@ describe('tag-taking constructors', () => {
   });
 });
 
-describe('the model method `op [?]`', () => {
+describe('the model method `op ?[]`', () => {
   const blob = new FabricBlob(new Uint8Array([0, 255, 16]));
 
   test.each`
@@ -208,7 +208,7 @@ describe('the model method `op [?]`', () => {
     ${'the length'}        | ${3}    | ${null}
     ${'a negative index'}  | ${-1}   | ${null}
   `('gets the byte, or `null` (for `void`) for $label', ({ index, expected }) => {
-    const got = blob['_model_op [?]'](FabricInt.from(index));
+    const got = blob['_model_op ?[]'](FabricInt.from(index));
 
     if (expected === null) {
       expect(got).toBeNull();
@@ -218,7 +218,7 @@ describe('the model method `op [?]`', () => {
   });
 
   test('throws `op []`\'s error for a key that is not an `int`', () => {
-    expect(() => blob['_model_op [?]'](new FabricSymbol('a')))
+    expect(() => blob['_model_op ?[]'](new FabricSymbol('a')))
       .toThrow(new FabrivalRuntimeError(
         'Index must be an `int`; got a value of type `symbol`.'));
   });

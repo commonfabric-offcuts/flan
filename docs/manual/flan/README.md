@@ -55,7 +55,9 @@ A `statementSequence` is one or more **statements**, each ended by a line break
 or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
 command line) accepts, and its statements are evaluated in order. A statement
 is an expression, a [`const` declaration](#const-declarations), or a
-[function statement](#function-statements). The rules of this section are the
+[function statement](#function-statements). An expression statement may be
+marked with a `?` before it, as `?<operand>`, which puts the expression in a
+position that [accepts `void`](#producing-void). The rules of this section are the
 same for all of them; they are stated for an expression, and a declaration
 ends where its expression does.
 
@@ -218,7 +220,9 @@ every delimiter and comment, or by a `;`), and a `}`. Its last statement may be 
 
 The block evaluates its statements in order, each once, and then its
 result, and it produces the result's value; without a result, or if the
-result produces none, the block [produces `void`](#producing-void). The
+result produces none, the block [produces `void`](#producing-void). A
+result marked with a `?`, `=> ?<operand>`, is in a position which
+[accepts `void`](#producing-void). The
 statements' own values are not used. A `=>` statement anywhere but last in a
 block is a syntax error, and so is one in a statement sequence, which has no
 result. A block holds at least a statement or a result: `{}` is the empty
@@ -342,7 +346,10 @@ A `block` makes a new breaker, an object of class `Breaker` (see
 block. While the block is being evaluated, `break <name> => <expression>`
 ends it at once with the expression's value, which must be a value: an
 expression which produces none there is an error, as for any argument; and
-`break <name> => void` ends it with `void`. If neither is evaluated, the
+`break <name> => void` ends it with `void`. A value marked with a `?`,
+`break <name> => ?<operand>`, ends it with the operand's value, or with
+`void` where the operand produces `void`, and is in a position which
+[accepts `void`](#producing-void). If neither is evaluated, the
 `block` produces what its block produces. A `break` ends whatever is being
 evaluated inside the block, however deeply: the rest of an array, a call's
 other arguments, an `if`, a `while`, an inner `block` (a `break` of an outer
@@ -418,7 +425,8 @@ and then the condition again; if it is `false`, the `while` ends, and
 produces `void`. Inside the block (and the condition), `break` (or
 `break void`) ends the `while` at once, with `void`, and
 `break <expression>` ends it with the expression's value (which must be a
-value, as with a named `break`); `continue`
+value, as with a named `break`), and `break ?<operand>` with the operand's
+value or `void`, as with a named `break`; `continue`
 ends the current time round at once, and the condition is evaluated again.
 A `break` or `continue` refers to the innermost `while` around it in the
 text, even from inside a [function](#functions) defined within that
@@ -477,6 +485,7 @@ A **function** expression makes a new function:
 ```
 fn <name>(<params>) <block>
 fn <name>(<params>) => <expression>
+fn <name>(<params>) => ?<operand>
 ```
 
 The name is optional. The parameters, in parentheses and separated by
@@ -487,7 +496,9 @@ parameter, `...` and an identifier. A `?` before a name marks what may be
 whether it has a value (see [the `?` operator](#the--operator)). No two have the same name, and none is a
 reserved word. A function is a [keyword form](#keyword-forms), and
 its block, or its `=>`, must be on the line of its `)` where a line break
-ends a statement.
+ends a statement. A body marked with a `?`, `=> ?<operand>`, is in a
+position which [accepts `void`](#producing-void), as a block's marked
+result is.
 
 Evaluating a function expression makes a new
 [function](../runtime/function.md), an object with an `iota` of its own
@@ -537,8 +548,9 @@ program:4:1-7: Function takes 1 or 2 arguments; got 0.
 ```
 
 A **`return`** ends a call of the innermost function around it at once:
-`return` alone with `void`, and `return <expression>` with the
-expression's value. Its value follows it as a `break`'s does (see
+`return` alone with `void`, `return <expression>` with the
+expression's value, and `return ?<operand>` with the operand's value, or
+`void` where it produces `void`. Its value follows it as a `break`'s does (see
 [`while`](#while)), so a `return` followed by a line break returns `void`,
 as in JS. A `return` refers to the innermost function written around it,
 never to one which only calls the function it is in; with no function
@@ -884,8 +896,9 @@ gives:
   arguments, of the method whose name is `get`, one space, and the name
   written after the `.`. A method so named is a **getter**.
 * The bracket form `a[k]` is defined as `a."op []"(k)`: a call of the method
-  `op []` with the key as its one argument; and `a[?k]` is defined as
-  `a."op [?]"(k)`, a call of the method `op [?]`.
+  `op []` with the key as its one argument; except that in a position which
+  [accepts `void`](#producing-void), it is defined as `a."op ?[]"(k)`, a call
+  of the method `op ?[]`.
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
   `op ()` with the same arguments.
 
@@ -980,19 +993,15 @@ expression operator is what may follow an expression to go on with it.
   form is applied: a key of the wrong type, such as the `float` in
   `it[1.5]` or a string on an array, is a runtime error, whether the key is
   a literal or the result of an expression.
-* `[?key]` is the bracket form which may find nothing, which stands for
-  `."op [?]"(key)`: it gets what `[key]` does, from the same types, except
-  that where the key or index does not exist, it
-  [produces `void`](#producing-void) rather than failing, so that `??`
-  gives a default (`it[?@name] ?? "anonymous"`). A key of the wrong type is
-  still `[key]`'s error. The `?` before the key marks it as one which may
-  find nothing, as the `?` before an [optional parameter](#functions)'s name
-  marks one which may be omitted. The key is a single operand, with what
-  follows it (a variable, a literal, a getter call, a method call, a bracket
-  form, a call, a prefix operator's form, or a parenthesized expression): a
-  binary operator or a conditional there is a syntax error, and is written in
-  parentheses (`it[?(a ?? b)]`). The `[` and the `?` are separate tokens, so
-  whitespace may stand between them (`it[ ? k]`).
+* Where the bracket form stands in a position which
+  [accepts `void`](#producing-void), it stands for `."op ?[]"(key)` instead:
+  it gets what `."op []"(key)` does, from the same types, except that where
+  the key or index does not exist, it produces `void` rather than failing,
+  so that `??` gives a default (`it[@name] ?? "anonymous"`). A key of the
+  wrong type is still an error. Which of the two methods a bracket form
+  calls is decided by where it is written, and nothing else; `op ?[]` has no
+  syntax of its own, and is called by name like any method
+  (`it."op ?[]"(k)`).
 * `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
   calls the receiver, as the method `op ()` does, so `iota()` and
   `iota."op ()"()` are the same method call. The arguments are a method's:
@@ -1985,9 +1994,9 @@ method call, bracket form, or call produces `void` produces `void` itself, and
 so does that expression in parentheses. A getter may produce `void` too, where
 what it gets is not there, as the `.name` of an [`iota`](../runtime/iota.md)
 which has no name does, and so may a method which looks something up, where
-what it looks for is not there: `[?key]` for a key or index that does not
-exist (where `[key]` fails), and a string's `.indexOf()` for a string it
-does not hold. The expression `void` produces `void` and does nothing
+what it looks for is not there: a bracket form in a position which accepts
+`void` (see below) for a key or index that does not exist, and a string's
+`.indexOf()` for a string it does not hold. The expression `void` produces `void` and does nothing
 else, as does a [block](#blocks) without a result. A reference to a
 [function](#functions)'s optional parameter which the call did not give produces
 `void` too.
@@ -2016,12 +2025,35 @@ else, as does a [block](#blocks) without a result. A reference to a
   always an explicit act, made where it is produced: a `?` before what may
   be `void` marks each place that takes one, an
   [optional parameter](#functions) (`fn (?x)`), an
-  [optional argument](#expressions) (`f(?x)`), a lookup which may find
-  nothing (`it[?k]`), an
-  [optional declaration](#const-declarations) (`const ?x = ...`), and an
-  [optional element or entry](#expressions) (`[?x]`, `{ k: ?x }`). So
-  `{ a: 1 }[?@b]` needs no companion that fails, as `[@b]` does:
-  `{ a: 1 }[?@b] ?? 5` says what to do in the same expression.
+  [optional argument](#expressions) (`f(?x)`), an
+  [optional declaration](#const-declarations) (`const ?x = ...`), an
+  [optional element or entry](#expressions) (`[?x]`, `{ k: ?x }`), a marked
+  result (`=> ?x`, a function's `=> ?x`, `return ?x`, `break ?x`,
+  `break k => ?x`), and a marked expression statement (`?x`); and `??` and
+  the `?` operator take one by what they are.
+
+**Positions which accept `void`.** Where an expression stands decides, by
+the syntax alone, whether it is in a position which accepts `void`, and so
+which method a bracket form there calls: `op ?[]`, which produces `void`
+for a key or index that does not exist, or `op []`, which fails for it with
+its own error (``No such key: `b`.``, ``Index 5 out of range (length
+2).``). So `{ a: 1 }[@b] ?? 5` is `5`, with no companion form that is
+lenient, while `{ a: 1 }[@b] + 1` fails at the bracket form, saying why.
+
+| Position | Accepts `void`? |
+|---|---|
+| the operand of the `?` operator (`x[k]?`) | yes |
+| each operand of `??` but the last (`x[k] ?? d`) | yes |
+| an operand marked with `?`: an argument, an array element, a record entry's value (`f(?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
+| an optional declaration's expression (`const ?v = x[k]`) | yes |
+| a marked result (`=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`, `break ?x[k]`, `break b => ?x[k]`) | yes |
+| a marked expression statement (`?x[k]`), at the top level too (`fvi '?it[@a]'`, `flan --eval '?x[k]'`) | yes |
+| a block's result (`=> x[k]`), an `if`'s or a conditional's branches, the last operand of `??`, and parentheses | as the position of the form around it |
+| anything else: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s value, a function's result without `?`, `return` or `break` without `?`, and a statement whose value is not used | no |
+
+A function's result, a program's, and a top-level statement's are told only
+by their own `?`: whether `void` is accepted where the function is called,
+or by the context which runs the program, cannot be known from the text.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -2035,8 +2067,15 @@ program:1:5-23: Cannot use an expression which produces `void` as a method argum
 $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
 
-$ fvi --no-read --write-format=compact '[{ a: 1 }[?@b] ?? 5, [1, void, 3][?1] ?? @hole]'
+$ fvi --no-read --write-format=compact '[{ a: 1 }[@b] ?? 5, [1, void, 3][1] ?? @hole]'
 [5,@hole]
+
+$ fvi --no-read '{ a: 1 }[@b] + 1'
+program:1:1-12: No such key: `b`.
+
+$ fvi --write-format=compact '?it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'
+"x"
+"z"
 ```
 
 ## Errors
@@ -2052,7 +2091,8 @@ to:
   kind of error; the runtime error is what the library itself reports.)
 * An attempt to access a key or index that doesn't exist on a value
   (including if the value has no keys or indices), with the bracket form
-  `[key]`; `[?key]` produces `void` for it instead. Negative indices and array holes
+  `[key]`, except in a position which [accepts `void`](#producing-void),
+  where it produces `void` instead. Negative indices and array holes
   count as nonexistent. A key of the wrong type is an error too:
   a record's key is a `symbol`, or a `string` naming one, so `it[1]` on a
   record is an error, and an index is an `int`, so `it["1"]` on an array is
@@ -2109,9 +2149,10 @@ parentheses.
 
 ```
 statementSequence  ::= statement (";" statement)* ";"?
-statement      ::= declaration | functionStmt | expression
+statement      ::= declaration | functionStmt | expression | "?" operand
 declaration    ::= "const" "?"? variable "=" expression
-functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" expression)
+functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
+result         ::= expression | "?" operand
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr
@@ -2119,11 +2160,11 @@ operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 namedBlock     ::= "block" identifier block
-namedBreak     ::= "break" identifier "=>" (expression | "void")
+namedBreak     ::= "break" identifier "=>" (result | "void")
 whileExpr      ::= "while" "(" expression ")" block
-loopCall       ::= "break" (expression | "void")? | "continue"
-                 | "return" (expression | "void")?
-functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" expression)
+loopCall       ::= "break" (result | "void")? | "continue"
+                 | "return" (result | "void")?
+functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" result)
 params         ::= param ("," param)* ("," "..." identifier)?
                  | "..." identifier
 param          ::= "?"? identifier
@@ -2147,11 +2188,10 @@ postfixed      ::= primary
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
                  | postfixed "[" key "]"
-                 | postfixed "[" "?" operand "]"
                  | postfixed "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")" | block
                  | "breaker" identifier
-block          ::= "{" (statement ";")* ("=>" expression ";"?)? "}"
+block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
 name           ::= identifier | string
@@ -2171,8 +2211,7 @@ quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a.name   is defined as  a."get name"()
-a[k]     is defined as  a."op []"(k)
-a[?k]    is defined as  a."op [?]"(k)
+a[k]     is defined as  a."op []"(k), or as a."op ?[]"(k) where void is accepted
 f(x, y)  is defined as  f."op ()"(x, y)
 a :==: b is defined as  intrinsics."infix :==:"(a, b)
 a :!=: b is defined as  intrinsics."infix :!=:"(a, b)
@@ -2209,10 +2248,12 @@ it bind loosest and join from the right. An `operatorExpr` with a `??` is a
 form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of
 `postfixed "?"`; `??` is one token, so a test of a test is written with a
-space or parentheses (`a? ?`, `(a?)?`). In `postfixed "[" "?" operand
-"]"`, the `[` and the `?` are separate tokens; there, and in an `argument`,
-`element`, or `property` `"?" operand`, the `operand` stands alone, so that
-a binary operator or a conditional there needs parentheses.
+space or parentheses (`a? ?`, `(a?)?`). In each `"?" operand` (a
+`statement`, a `result`, an `argument`, an `element`, or a `property`'s
+value), the `operand` stands alone, so that a binary operator or a
+conditional there needs parentheses; it is in a position which
+[accepts `void`](#producing-void), and which of `op []` and `op ?[]` a
+`postfixed "[" key "]"` calls is as that section states.
 A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the

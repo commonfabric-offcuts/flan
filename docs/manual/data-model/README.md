@@ -489,11 +489,14 @@ means the same wherever it applies:
   a record's by its key, a `symbol` (or a `string` naming it), and an
   array's, a string's, or a `blob`'s by a zero-based index, an `int`. A key
   or index that does not exist is an error, and so is one of the wrong type.
-* `[?key]`, the method `op [?]`, gets what `[key]` does, from the same
-  types, except that where the key or index does not exist, it
-  [produces `void`](../flan/README.md#producing-void) rather than failing,
-  so that `??` gives a default. A key of the wrong type is still the error
-  it is for `[key]`.
+* `."op ?[]"(key)`, the method a bracket form calls in place of `op []`
+  where it stands in a position which
+  [accepts `void`](../flan/README.md#producing-void) (as in `it[k] ?? d`),
+  gets what `[key]` does, from the same types, except that where the key or
+  index does not exist, it [produces `void`](../flan/README.md#producing-void)
+  rather than failing. A key of the wrong type is still the error it is for
+  `[key]`. It has no syntax of its own: an AST, or a method call by name,
+  names it directly.
 * `.length`, the method `get length`, is the length of a value whose
   elements have a defined order: an array, a string, or a `blob`.
 * `.size`, the method `get size`, is the count of elements in a value that
@@ -504,8 +507,8 @@ means the same wherever it applies:
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
   `.string`).
 
-Each of them but `[?key]` yields a value, so one can always be followed by
-another; `[?key]` may produce `void`, which takes `??` or `?` first.
+Each of them but `op ?[]` yields a value, so one can always be followed by
+another; `op ?[]` may produce `void`, which takes `??` or `?` first.
 
 ### Universal methods
 

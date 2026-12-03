@@ -65,7 +65,12 @@ printed to `stdout` as the program's own `stdout.printValue()` would print it
 with no options: the value of the one expression, or of the block's `=>`
 statement. A block with no `=>` statement, or whose result produces `void`,
 prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'`
-prints `b`'s value.
+prints `b`'s value. Whether the program's value may be `void` is for the
+program to say: a result or expression marked with a `?` (`=> ?<operand>`,
+or `--eval '?<operand>'`) is in a position which
+[accepts `void`](../flan/README.md#producing-void), so that
+`--eval '?{ a: 1 }[@b]'` prints nothing where `--eval '{ a: 1 }[@b]'` is the
+error ``No such key: `b`.``
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds

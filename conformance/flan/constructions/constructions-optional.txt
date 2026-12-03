@@ -26,7 +26,7 @@ $ fvi --no-read --write-format=compact '[{ a: 1, a: ?void }, { a: 1, a: ?2 }, { 
 # Lookups which may find nothing, and payloads written directly.
 #
 
-$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [{ x: ?r[?@a], y: ?r[?@z] }, [?r[?@z], ?r[?@a]], #T@1 [?void, 1], #T@1 { a: ?void }]'
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [{ x: ?r[@a], y: ?r[@z] }, [?r[@z], ?r[@a]], #T@1 [?void, 1], #T@1 { a: ?void }]'
 [{x:1},[1],#T@1[1],#T@1{}]
 --
 
@@ -65,10 +65,10 @@ exit 2
 # A `?` marks no key, nor a spread, nor a hole count.
 #
 
-$ fvi --no-read '{ ?a: 1 }'
+$ fvi --no-read '{ b: 1, ?a: 1 }'
 --
 stderr:
-program:1:3: Unexpected token `?`; expected an expression.
+program:1:9: Unexpected token `?`; expected a record key.
 --
 exit 2
 

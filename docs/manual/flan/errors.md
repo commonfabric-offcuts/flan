@@ -388,12 +388,13 @@ Each of these is located at the start of the offending token.
   [presence test](./README.md#the--operator) directly before one (`a? ??
   b`). Located at the `??`.
 * ``Cannot use `<operator>` in an operand marked with `?` without
-  parentheses.`` -- A binary operator, or a conditional's `?`, in the key of
-  a [`[?key]` bracket form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
-  or the operand of an [optional argument](./README.md#expressions), which
-  is one operand, so that what the `?` applies to is plain (`it[?a ?? b]`,
-  `f(?a + 1)`). It is written `it[?(a ?? b)]`, `f(?(a + 1))`. Located at the
-  operator.
+  parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
+  marked with a prefix `?`: an
+  [optional argument, element, or entry](./README.md#expressions), or a
+  [marked result or statement](./README.md#producing-void) (`=> ?x`,
+  `return ?x`, `?x`), which is one operand, so that what the `?` applies to
+  is plain (`f(?a + 1)`, `=> ?a ?? b`). It is written `f(?(a + 1))`,
+  `=> ?(a ?? b)`. Located at the operator.
 * ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,
   `[`, or `(` directly after a [presence test](./README.md#the--operator)
   (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`
@@ -664,7 +665,9 @@ unbound variable:
   bracket form on an array, string, or `blob` whose key is not an `int`.
 * `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
-  `<index>` and `<length>` are plain decimal.
+  `<index>` and `<length>` are plain decimal. (A bracket form in a position
+  which [accepts `void`](./README.md#producing-void) produces `void` for it
+  instead, as it does for the two errors after the next.)
 * `Cannot get index <index>: it is a hole.` -- An in-range array index at
   which the array has a hole.
 * `Record key must be a `symbol` or `string`; got a value of type

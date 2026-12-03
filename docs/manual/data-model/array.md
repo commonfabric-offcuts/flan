@@ -159,11 +159,14 @@ an array's `.type` is `@array`, an array has:
 * `[index]` -- Gets the element at the given zero-based index. An index that is
   negative, at or beyond the length, or at a hole is an error, and so is a key
   that is not an `int`.
-* `[?index]` -- Gets the element at the given index, as `[index]` does,
-  or, where there is none (the index is negative, at or beyond the length, or
-  at a hole), [produces `void`](../flan/README.md#producing-void) rather than
-  failing, so that `??` gives a default. A key that is not an `int` is still
-  an error.
+* `."op ?[]"(index)` -- Gets the element at the given index, as `[index]`
+  does, or, where there is none (the index is negative, at or beyond the
+  length, or at a hole), [produces `void`](../flan/README.md#producing-void)
+  rather than failing, so that `??` gives a default. A key that is not an
+  `int` is still an error. A bracket form calls it in place of `op []` where
+  it stands in a position which
+  [accepts `void`](../flan/README.md#producing-void) (as in `it[i] ?? d`);
+  it has no syntax of its own.
 * `.length` -- Gets the length, which includes holes.
 * `.size` -- Gets the count of elements, which _does not_ include holes.
 * `.append(item, ...)` -- Makes an array of this one's elements and holes
@@ -181,7 +184,7 @@ an array's `.type` is `@array`, an array has:
 $ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
 "c"
 
-$ fvi --write-format=compact '[it[?0] ?? @none, it[?1] ?? @hole, it[?5] ?? @none]' <<<'["a", void]'
+$ fvi --write-format=compact '[it[0] ?? @none, it[1] ?? @hole, it[5] ?? @none]' <<<'["a", void]'
 ["a",@hole,@none]
 
 $ fvi 'it.length' <<<'[void, void, 1]'

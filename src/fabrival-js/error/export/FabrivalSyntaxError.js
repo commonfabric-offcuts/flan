@@ -307,9 +307,9 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * A binary operator or a conditional's `?` in an operand marked with a
-   * prefix `?` (as a key in `x[?k]`), which must be one operand, so that
-   * what the mark applies to is plain: `x[?a ?? b]` is written
-   * `x[?(a ?? b)]`.
+   * prefix `?` (as an argument in `f(?x)`), which must be one operand, so
+   * that what the mark applies to is plain: `f(?a ?? b)` is written
+   * `f(?(a ?? b))`.
    *
    * @param {string} operator The operator, as written.
    * @param {object} location Where the operator is.
