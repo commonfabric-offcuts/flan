@@ -15,7 +15,7 @@ import { FlanParser } from '@this/flan-parse';
  * The depth to which recursion is guaranteed (see the manual's `limits.md`,
  * "Recursion depth").
  */
-const DEPTH = 500;
+const DEPTH = 400;
 
 /**
  * Evaluates a block's text, without its braces, in a new vat's standard
@@ -274,6 +274,8 @@ describe('FunctionDefs', () => {
     ${'`return`'}              | ${'fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }'}
     ${'an operand'}            | ${'fn f(n) { if (n == 0) { return 0 }; return 1 + f(n - 1) }'}
     ${'mutual recursion'}      | ${'fn f(n) => (n == 0) ? 0 : g(n - 1); fn g(n) => (n == 0) ? 0 : f(n - 1)'}
+    ${'a `const` in an `if`'}  | ${'fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }'}
+    ${'a call in a `while`'}   | ${'fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }'}
     `('works for $label', ({ text }) => {
       expect(() => run(`${text}; => f(${DEPTH})`)).not.toThrow();
     });

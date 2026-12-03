@@ -1,31 +1,37 @@
 #
-# Recursion is guaranteed to 500 calls deep, for functions whose calls are
-# no more deeply nested in their bodies than these: a body of `=>` and an
-# expression, or a block with an `if` and `return`, as the manual's page on
-# limits says. Each case recurses 500 calls deep. Deeper recursion may fail,
-# so no case tests past the guarantee.
+# Recursion is guaranteed to 400 calls deep, for each shape of function in
+# the table on the manual's page on limits. Each case recurses 400 calls
+# deep. Deeper recursion may fail, so no case tests past the guarantee.
 #
 
-$ fvi --no-read --write-format=compact 'fn down(n) => (n == 0) ? @bottom : down(n - 1); down(500)'
+$ fvi --no-read --write-format=compact 'fn down(n) => (n == 0) ? @bottom : down(n - 1); down(400)'
 @bottom
 --
 
-$ fvi --no-read --write-format=compact 'fn down(n) { => (n == 0) ? @bottom : down(n - 1) }; down(500)'
+$ fvi --no-read --write-format=compact 'fn down(n) { => (n == 0) ? @bottom : down(n - 1) }; down(400)'
 @bottom
 --
 
-$ fvi --no-read --write-format=compact 'fn down(n) { => if (n == 0) { => @bottom } else { => down(n - 1) } }; down(500)'
+$ fvi --no-read --write-format=compact 'fn down(n) { => if (n == 0) { => @bottom } else { => down(n - 1) } }; down(400)'
 @bottom
 --
 
-$ fvi --no-read --write-format=compact 'fn down(n) { if (n == 0) { return @bottom }; return down(n - 1) }; down(500)'
+$ fvi --no-read --write-format=compact 'fn down(n) { if (n == 0) { return @bottom }; return down(n - 1) }; down(400)'
 @bottom
 --
 
-$ fvi --no-read --write-format=compact 'fn fact(n) { if (n == 0) { return 1 }; return n * fact(n - 1) }; (fact(500) / fact(499))'
-500
+$ fvi --no-read --write-format=compact 'fn fact(n) { if (n == 0) { return 1 }; return n * fact(n - 1) }; (fact(400) / fact(399))'
+400
 --
 
-$ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1); fn isOdd(n) => (n == 0) ? false : isEven(n - 1); [isEven(500), isOdd(500)]'
+$ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1); fn isOdd(n) => (n == 0) ? false : isEven(n - 1); [isEven(400), isOdd(400)]'
 [true,false]
+--
+
+$ fvi --no-read --write-format=compact 'fn down(n) { if (n != 0) { const m = n - 1; return down(m) }; return @bottom }; down(400)'
+@bottom
+--
+
+$ fvi --no-read --write-format=compact 'fn down(n) { while (true) { if (n == 0) { return @bottom }; return down(n - 1) } }; down(400)'
+@bottom
 --

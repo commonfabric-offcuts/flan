@@ -156,10 +156,9 @@ deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
 alike (see [nesting depth](#nesting-depth)). For Flan programs it states
 source nesting to 256 levels, through every form that nests (see the same
 section), which the conformance suite tests and which is met with about twice
-that to spare; and recursion to 500 calls deep, for functions whose calls
-are nested in their bodies as the conformance suite's are (see [recursion
-depth](#recursion-depth)), met with from about half again to three times
-that to spare, by the shape of the body.
+that to spare; and recursion to 400 calls deep (see [recursion
+depth](#recursion-depth)), which the shapes tested reach from about 490 to
+about 1,560 calls deep, by the shape of the function's body.
 
 ### Nesting depth
 
@@ -268,22 +267,13 @@ on how deeply the call it makes is nested in its body, since each form
 around the call (a block, an `if`, a `while`, an operator, a `return`) takes
 some of the stack too.
 
-Recursion is guaranteed to **500 calls** deep, from a program's top level,
-for functions whose calls are no more deeply nested in their bodies than in
-these, which the conformance suite tests:
-
-* `fn f(n) => (n == 0) ? @bottom : f(n - 1)`, and the same with the body a
-  block, `{ => ... }`;
-* `fn f(n) { => if (n == 0) { => @bottom } else { => f(n - 1) } }`;
-* `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }`;
-* two functions calling each other, in a run of function statements, each
-  `=> (n == 0) ? ... : g(n - 1)`.
-
-A function whose call is nested more deeply in its body may reach less far:
-one whose call is in a `while`, as in the last row below, falls just short of
-the guarantee. Past what the stack holds, the run ends with the engine's own error,
-as for [nesting](#nesting-depth): V8's `RangeError: Maximum call stack size
-exceeded`, as a stack trace on stderr, and status `1`.
+Recursion is guaranteed to **400 calls** deep, from a program's top level,
+for each of the shapes in the table below, which the conformance suite tests.
+How far a function reaches past that depends on how deeply its call is
+nested in its body, as the table shows. Past what the stack holds, the run
+ends with the engine's own error, as for [nesting](#nesting-depth): V8's
+`RangeError: Maximum call stack size exceeded`, as a stack trace on stderr,
+and status `1`.
 
 | Recursion | Deepest that works |
 |-----------|--------------------|
@@ -297,7 +287,7 @@ exceeded`, as a stack trace on stderr, and status `1`.
 | `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 490 calls |
 
 The figures are for the binary, called from the program's top level; only
-the 500 calls above are promised.
+the 400 calls above are promised.
 
 ### Sizes
 
