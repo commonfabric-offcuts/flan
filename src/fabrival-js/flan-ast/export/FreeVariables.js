@@ -150,7 +150,7 @@ export class FreeVariables {
       }
 
       case 'varDef': {
-        this.#add(node.expression);
+        this.#add(node.expr);
         break;
       }
 

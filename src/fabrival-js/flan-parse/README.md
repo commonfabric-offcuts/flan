@@ -2,8 +2,8 @@
 ================
 
 Flan's parsing, into the AST of `@this/flan-ast`. `FlanParser` parses Flan
-text: `parseStatementSequence()` for a statement list, `parseExpression()` for
-one expression, `parseBlock()` for a block without its braces (a program
+text: `parseStatementSequence()` for a statement sequence,
+`parseExpression()` for one expression, `parseBlock()` for a block without its braces (a program
 `flan` runs), and `parseExpressionOrBlock()` for either (`flan --eval`'s
 text), by the private `LanguageParser`, which extends
 `LanguageValueParser` and builds every node through its factory. The syntax

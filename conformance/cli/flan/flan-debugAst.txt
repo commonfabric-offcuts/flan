@@ -19,7 +19,7 @@ $ flan --debug-ast prog.flan
   },
   statements: [
     #core.flan.ast.VarDef@1 {
-      expression: #core.flan.ast.Call@1 {
+      expr: #core.flan.ast.Call@1 {
         args: [],
         name: @"get length",
         span: {
@@ -106,7 +106,7 @@ $ flan --debug-ast --eval '{ const a = 1; => a }; => 2'
       },
       statements: [
         #core.flan.ast.VarDef@1 {
-          expression: #core.flan.ast.Literal@1 {
+          expr: #core.flan.ast.Literal@1 {
             span: {
               length: 1,
               start: 12
@@ -782,7 +782,7 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
       }
     },
     #core.flan.ast.VarDef@1 {
-      expression: #core.flan.ast.Literal@1 {
+      expr: #core.flan.ast.Literal@1 {
         span: {
           length: 1,
           start: 38

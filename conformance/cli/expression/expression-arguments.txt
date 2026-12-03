@@ -53,7 +53,7 @@ $ fvi --write-format=compact 'it; globals.args' value --no-read < value.fval
 
 
 #
-# Statement lists: every expression, in order, for each value.
+# Statement sequences: every expression, in order, for each value.
 #
 two.fval:
 [1, 2]

@@ -14,7 +14,7 @@
  * * `<area>-<N>.txt`, one case file per `probes` entry, numbered in fixture
  *   order among those entries: the entry's `text` as a `value.fvj1` section,
  *   then commands reading the file as FVJ1, consecutive probes written in
- *   the same format joined into one command's statement list. A fragment
+ *   the same format joined into one command's statement sequence. A fragment
  *   at a path becomes an expression writing the accessed node as FVJ1 and
  *   expecting the fragment's text (method 2 of `value-probes.md`); a special
  *   form becomes type, length, size, tag, and hole checks, as the
@@ -570,10 +570,10 @@ function runOf(checks, start, isKind) {
 }
 
 /**
- * Joins the expressions of a run of checks into a statement list.
+ * Joins the expressions of a run of checks into a statement sequence.
  *
  * @param {Array<object>} run The checks.
- * @returns {string} The statement list text.
+ * @returns {string} The statement sequence text.
  */
 function exprListOf(run) {
   return run.map((c) => c.expr).join('; ');
@@ -588,7 +588,7 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
   writer.file('value.fvj1', value);
 
   // Consecutive checks written in the same format become one command with
-  // a statement list; a failing check is a command of its own.
+  // a statement sequence; a failing check is a command of its own.
   for (let i = 0; i < checks.length; i++) {
     const check = checks[i];
 

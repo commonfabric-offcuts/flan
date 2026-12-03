@@ -141,9 +141,7 @@ export class Function extends FabricInstance {
   static TAG = AstPayload.tag('Function');
 
   /** @type {string} What the expression must be, for argument errors. */
-  static #EXPRESSION =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-    + '|Function|IsVoid';
+  static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
   /** @type {ReadonlyArray<string>} The kinds of parameter. */
   static #KINDS = Object.freeze(['required', 'optional', 'rest']);

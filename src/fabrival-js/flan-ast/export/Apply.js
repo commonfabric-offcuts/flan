@@ -104,8 +104,7 @@ export class Apply extends FabricInstance {
   static TAG = AstPayload.tag('Apply');
 
   /** @type {string} The expression node types, for argument errors. */
-  static #EXPRESSION_TYPES =
-    'Literal|VarRef|Call|Apply|VoidWrangler';
+  static #EXPRESSION_TYPES = AstPayload.EXPRESSION_TYPES;
 
   /**
    * Makes an instance.

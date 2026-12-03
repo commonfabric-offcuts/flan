@@ -219,7 +219,7 @@ error.
 
 `core.flan.ast.FunctionDefs@1`: a run of
 [function statements](./README.md#function-statements), adjacent in a
-statement list or a block. It is not an expression: like a `VarDef`, it
+statement sequence or a block. It is not an expression: like a `VarDef`, it
 binds names for the statements after it in its scope. Evaluating it makes a
 new function from each `Function`, in order, as evaluating that `Function`
 would, and binds each function's `name` to it, all of them together: each
@@ -294,8 +294,8 @@ made of one, as [below](#from-text-to-nodes).
 ### StatementSequence
 
 `core.flan.ast.StatementSequence@1`: a
-[statement list](./README.md#statement-lists), such as `fvi`'s program, whose
-statements are evaluated in order in one scope and each of whose expressions'
+[statement sequence](./README.md#statement-sequences), such as `fvi`'s
+program, whose statements are evaluated in order in one scope and each of whose expressions'
 values is used by what evaluates it, one by one. It is not an expression, and
 has no result.
 
@@ -309,7 +309,7 @@ has no result.
 [`const` declaration](./README.md#const-declarations).
 
 * `name`: a `symbol`, the name declared, which may be any string.
-* `expression`: an expression, whose value the name is bound to.
+* `expr`: an expression, whose value the name is bound to.
 
 ### VarRef
 
@@ -330,7 +330,7 @@ with `??` between each and the next.
 
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
-* A statement list is a `StatementSequence`, each statement in it an
+* A statement sequence is a `StatementSequence`, each statement in it an
   expression or a `VarDef`, except that each run of adjacent function
   statements is one `FunctionDefs`, holding the run's `Function`s, with the
   span from the start of the first through the end of the last. An
@@ -338,7 +338,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   node.
 * A block is a `Block`, each of its statements but a `=>` one an expression,
   a `VarDef`, or (for a run of function statements) a `FunctionDefs`, as in
-  a statement list, and its `=>` statement's expression its `result`. A
+  a statement sequence, and its `=>` statement's expression its `result`. A
   program that `flan` runs is a `Block` too, whose text has no braces.
 * `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
   there is one, its `params` the parameters in order (`?` marking the
@@ -520,7 +520,7 @@ The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
 #core.flan.ast.StatementSequence@1 {
   statements: [
     #core.flan.ast.VarDef@1 {
-      expression: #core.flan.ast.Call@1 {
+      expr: #core.flan.ast.Call@1 {
         args: [],
         name: @"get length",
         target: #core.flan.ast.VarRef@1 {

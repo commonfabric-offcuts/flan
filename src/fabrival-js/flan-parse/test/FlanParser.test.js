@@ -34,7 +34,7 @@ describe('FlanParser', () => {
         .toThrow('1:1: Cannot use `const` except to begin a statement.');
     });
 
-    test('rejects a statement list', () => {
+    test('rejects a statement sequence', () => {
       expect(() => FlanParser.parseExpression('1; 2'))
         .toThrow(FabrivalSyntaxError);
     });
@@ -57,7 +57,7 @@ describe('FlanParser', () => {
   });
 
   describe('parseStatementSequence()', () => {
-    test('parses a statement list, declarations included', () => {
+    test('parses a statement sequence, declarations included', () => {
       const program = FlanParser.parseStatementSequence('const a = 1; a\nx');
 
       expect(program).toBeInstanceOf(StatementSequence);

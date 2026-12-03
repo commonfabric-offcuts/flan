@@ -32,6 +32,21 @@ export class AstPayload {
     'if', 'loop', 'function', 'isVoid'
   ]);
 
+  /**
+   * @type {string} The types of the expression nodes, as argument errors
+   * name what a node must be.
+   */
+  static EXPRESSION_TYPES =
+    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
+    + '|Function|IsVoid';
+
+  /**
+   * @type {string} The types of the statement nodes (the expression nodes
+   * and the definitions), as argument errors name what a node must be.
+   */
+  static STATEMENT_TYPES =
+    `${AstPayload.EXPRESSION_TYPES}|VarDef|FunctionDefs`;
+
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = 'core.flan.ast';
 

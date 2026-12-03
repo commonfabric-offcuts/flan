@@ -82,9 +82,7 @@ export class Loop extends FabricInstance {
   static TAG = AstPayload.tag('Loop');
 
   /** @type {string} What the expression must be, for argument errors. */
-  static #EXPRESSION =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-    + '|Function|IsVoid';
+  static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
   /**
    * Makes an instance.

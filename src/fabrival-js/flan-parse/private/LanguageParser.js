@@ -42,7 +42,7 @@ import { SpreadItem } from '#p/SpreadItem';
  */
 
 /**
- * Parser for Flan text: a statement list, and the expressions and `const`
+ * Parser for Flan text: a statement sequence, and the expressions and `const`
  * declarations which are its statements, or one expression alone. It is
  * Flan's value parser ({@link LanguageValueParser}), so that a literal can be
  * parsed as a value with the same tokenizer over the same stream, with Flan's

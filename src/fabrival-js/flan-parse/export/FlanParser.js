@@ -24,7 +24,7 @@ import { LanguageParser } from '#p/LanguageParser';
  */
 
 /**
- * The parsing of Flan text, per the manual's Flan page: a statement list,
+ * The parsing of Flan text, per the manual's Flan page: a statement sequence,
  * which is what a program is, or the text of one expression. Each method
  * parses one text; a syntax error in it throws a `FabrivalSyntaxError`,
  * located in the text. Every node of the result has a span (see the
@@ -38,7 +38,7 @@ export class FlanParser {
 
   /**
    * Parses the text of one expression. A line break in it is whitespace like
-   * any other, since only a statement list ends an expression at one (see
+   * any other, since only a statement sequence ends an expression at one (see
    * {@link #parseStatementSequence}). A `const` declaration is a statement and
    * not an expression, so its text is a syntax error here.
    *
@@ -58,7 +58,7 @@ export class FlanParser {
   }
 
   /**
-   * Parses statement-list text, per the manual's Flan page: one or more
+   * Parses statement-sequence text, per the manual's Flan page: one or more
    * statements, each an expression or a `const` declaration, each ended by a
    * `;` or by a line break outside every delimiter and comment, with a single
    * `;` allowed at the end. Line breaks between statements are whitespace. An
@@ -71,7 +71,7 @@ export class FlanParser {
    *   source, for error locations; `null` if it has none.
    * @returns {StatementSequence} The parsed program.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
-   *   valid statement list.
+   *   valid statement sequence.
    */
   static parseStatementSequence(source, path = null) {
     const parser     = new LanguageParser(source, path);

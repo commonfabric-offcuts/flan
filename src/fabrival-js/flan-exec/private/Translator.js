@@ -199,7 +199,7 @@ export class Translator {
 
         return new VarDefExec(statement.name,
           Translator.translateExpression(
-            statement.expression, defSpan?.path ?? path),
+            statement.expr, defSpan?.path ?? path),
           defSpan);
       } else if (statement.kind === 'functionDefs') {
         const defSpan = Translator.#spanOf(statement, path);

@@ -41,7 +41,8 @@ export class VoidWrangler extends FabricInstance {
     if (!Array.isArray(operands) || (operands.length < 2)
         || !operands.every((o) => AstPayload.isExpression(o))) {
       throw FabrivalArgumentError.mustBe(
-        'operands', 'Array<Literal|VarRef|Call|Apply|VoidWrangler> of two or more');
+        'operands',
+        `Array<${AstPayload.EXPRESSION_TYPES}> of two or more`);
     }
 
     const theOperands = Object.freeze([...operands]);

@@ -12,7 +12,7 @@ import { FabrivalRuntimeError } from '@this/error';
  * function closes over the one environment which binds them all (the
  * environment the run is evaluated in, plus those bindings), so that each
  * can call any of them, itself included. One of the internal objects that
- * `Translator` makes from a parsed program or expression; a statement list
+ * `Translator` makes from a parsed program or expression; a statement sequence
  * or block which holds one evaluates the statements after it in the
  * environment {@link #bind} gives.
  */

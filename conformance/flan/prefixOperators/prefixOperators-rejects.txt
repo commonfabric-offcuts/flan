@@ -236,7 +236,7 @@ program:1:2: Unexpected token `!`; expected a tag.
 exit 2
 
 #
-# In a statement list, a line break ends an operator's operand as it ends
+# In a statement sequence, a line break ends an operator's operand as it ends
 # any expression which is not complete.
 #
 

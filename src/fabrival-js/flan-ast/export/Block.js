@@ -177,13 +177,10 @@ export class Block extends FabricInstance {
   static TAG = AstPayload.tag('Block');
 
   /** @type {string} What the result must be, for argument errors. */
-  static #RESULT =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-    + '|Function|IsVoid';
+  static #RESULT = AstPayload.EXPRESSION_TYPES;
 
   /** @type {string} What the statements must be, for argument errors. */
-  static #STATEMENTS = 'Array<Literal|VarRef|Call|Apply|VoidWrangler'
-    + '|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef|FunctionDefs>';
+  static #STATEMENTS = `Array<${AstPayload.STATEMENT_TYPES}>`;
 
   /**
    * Gets the name the syntax binds a breaker to, for the name written after

@@ -140,12 +140,12 @@ chapter specifies them. The additions:
   of the number, as in FVAL1, unless it follows an operand, where it is the
   binary operator. In FVAL1, `!` and `~` are not tokens, and a sign which is
   not directly before a number is an invalid number.
-* **Statement lists.** Several statements, one per line or separated by
+* **Statement sequences.** Several statements, one per line or separated by
   `;`, are evaluated in order: `it.type; it.length`. A statement is an
   expression, which yields its own result, or a declaration. In a list, a
   line break outside every delimiter and comment ends a statement, as the
-  [statement lists](#statement-lists) section describes; everywhere else,
-  it is whitespace, as in FVAL1.
+  [statement sequences](#statement-sequences) section describes; everywhere
+  else, it is whitespace, as in FVAL1.
 * **Declarations.** `const <name> = <expression>` is a statement which binds
   a name to a value for the statements after it, as the
   [`const` declarations](#const-declarations) section describes: `const n =
@@ -485,10 +485,10 @@ expression to go on with it.
   has the method `op ()`, and a [function](../runtime/function.md) is such
   an object; calling anything else is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
-  `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In an
-  [statement list](#statement-lists), a `(` at the start of a line begins a
-  new expression, as anything at the start of a line does, so a call's `(`
-  is on the line of what it calls.
+  `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In a
+  [statement sequence](#statement-sequences), a `(` at the start of a line
+  begins a new expression, as anything at the start of a line does, so a
+  call's `(` is on the line of what it calls.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
@@ -914,8 +914,9 @@ of its three parts except in parentheses.
 after the `:` in `a ? b : <...>` should anything after it begin so. A `?`
 right after the conditional's `?` is the [`?` operator](#the--operator):
 `a ? ?b : c`. As for
-every operator, the line-break rule of [statement lists](#statement-lists)
-holds: in a list, outside parentheses, a conditional is on one line.
+every operator, the line-break rule of
+[statement sequences](#statement-sequences) holds: in a statement sequence,
+outside parentheses, a conditional is on one line.
 
 ### Bitwise operators
 
@@ -1102,9 +1103,9 @@ A prefix operator (`?`, `!`, `~`, `+`, `-`) is in no cluster: it binds tighter
 than every binary operator, and stands beside any of them but `??` (see
 [prefix operators](#prefix-operators)).
 
-### Statement lists
+### Statement sequences
 
-A `statementList` is one or more **statements**, each ended by a line break
+A `statementSequence` is one or more **statements**, each ended by a line break
 or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
 command line) accepts, and its statements are evaluated in order. A statement
 is an expression, a [`const` declaration](#const-declarations), or a
@@ -1249,8 +1250,8 @@ program:1:2: Cannot use `const` except to begin a statement.
 ### Blocks
 
 A **block** is an expression made of statements: a `{`, statements ended as
-a [statement list](#statement-lists)'s are (by a line break outside every
-delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
+a [statement sequence](#statement-sequences)'s are (by a line break outside
+every delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
 **result**, `=>` and an expression:
 
 ```
@@ -1261,7 +1262,7 @@ The block evaluates its statements in order, each once, and then its
 result, and it produces the result's value; without a result, or if the
 result produces none, the block [produces `void`](#producing-void). The
 statements' own values are not used. A `=>` statement anywhere but last in a
-block is a syntax error, and so is one in a statement list, which has no
+block is a syntax error, and so is one in a statement sequence, which has no
 result. A block holds at least a statement or a result: `{}` is the empty
 record, and an empty element (`{ ; }`) is a syntax error, as in a list. A
 block that does nothing is written `{ void }`, or simply `void`, which is
@@ -1313,7 +1314,7 @@ The expressions which begin with a reserved word, `if` and `else`, `block`,
   is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
   block. A block is required there, but for `fn`, which takes `=>` and an
   expression in its place as well.
-* **One line.** Where a line break ends a statement (in a statement list or
+* **One line.** Where a line break ends a statement (in a statement sequence or
   a block, outside every delimiter), it ends these forms too, so a `{` of
   theirs, and an `else`, must be on the same line as what comes before them:
   `} else {`, not `else` at the start of a line. Inside parentheses,
@@ -1835,7 +1836,7 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   [universal methods](../data-model/README.md#universal-methods). A method
   may take optional arguments after its required ones, as a stream's
   `printValue` does; its page says so.
-* In a statement list, the statements are evaluated in order, each once. An
+* In a statement sequence, the statements are evaluated in order, each once. An
   expression is evaluated in the list's environment as it then stands, and
   yields its own result, or none. A
   [`const` declaration](#const-declarations) evaluates its expression in that
@@ -1925,7 +1926,7 @@ An error anywhere in an expression (in a variable, in any expression or
 spread entry of a construction, in any getter call, method call, bracket
 form, or call, or in an operand of a `void` wrangler which is evaluated) is
 an error for the whole expression; nothing after it is evaluated.
-In a statement list, evaluation stops at the failing statement: the
+In a statement sequence, evaluation stops at the failing statement: the
 results of the statements before it stand, and none after it is evaluated.
 An error in a declaration's expression names the declaration's value, as
 ``In `const` value `<text>`: ...``.
@@ -1951,7 +1952,7 @@ parenthesized expression; `property` also takes `"void"` as its value, a
 parentheses.
 
 ```
-statementList  ::= statement (";" statement)* ";"?
+statementSequence  ::= statement (";" statement)* ";"?
 statement      ::= declaration | functionStmt | expression
 declaration    ::= "const" variable "=" expression
 functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" expression)
@@ -2074,9 +2075,9 @@ of the `element` and `property` above. As in FVAL1, an instance's tag, a
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.
 
-In a `statementList` and in a `block`, a line break outside every unclosed
+In a `statementSequence` and in a `block`, a line break outside every unclosed
 delimiter and every comment ends the statement it follows and stands for a
-`;` (see [statement lists](#statement-lists)); every other line break is
+`;` (see [statement sequences](#statement-sequences)); every other line break is
 whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](#blocks) section states,
 except in the [keyword forms](#keyword-forms) (an `ifExpr`, a

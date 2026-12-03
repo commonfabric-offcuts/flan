@@ -9,7 +9,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanStatement} FlanStatement */
 
 /**
- * A parsed statement list, per the manual's Flan page: one or more
+ * A parsed statement sequence, per the manual's Flan page: one or more
  * statements, each an expression, a `const` declaration, or a run of function
  * definitions, to be evaluated in order in one environment.
  * `FlanParser.parseStatementSequence()` makes one from text, and
@@ -109,9 +109,8 @@ export class StatementSequence extends FabricInstance {
   static TAG = AstPayload.tag('StatementSequence');
 
   /** @type {string} What the statements must be, for argument errors. */
-  static #STATEMENTS = 'non-empty Array<Literal|VarRef|Call|Apply'
-    + '|VoidWrangler|Intrinsics|Block|If|Loop|Function|IsVoid|VarDef'
-    + '|FunctionDefs>';
+  static #STATEMENTS =
+    `non-empty Array<${AstPayload.STATEMENT_TYPES}>`;
 
   /**
    * Makes an instance.

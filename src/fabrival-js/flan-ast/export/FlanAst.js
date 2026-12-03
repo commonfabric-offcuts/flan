@@ -32,8 +32,7 @@ export class FlanAst {
 
   /**
    * @type {ReadonlyArray<string>} The kinds of node which are expressions:
-   * `literal`, `varRef`, `call`, `apply`, `voidWrangler`, and
-   * `intrinsics`.
+   * every kind but `statementSequence`, `varDef`, and `functionDefs`.
    */
   static EXPRESSION_KINDS = AstPayload.EXPRESSION_KINDS;
 
@@ -152,7 +151,7 @@ export class FlanAst {
       }
 
       case 'varDef': {
-        return VarDef.of(node.name, /** @type {*} */ (map(node.expression)),
+        return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
           span);
       }
 

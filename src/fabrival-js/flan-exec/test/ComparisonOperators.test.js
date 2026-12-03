@@ -19,7 +19,7 @@ const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Parses the text of a statement list, from a source named `test`, and
+ * Parses the text of a statement sequence, from a source named `test`, and
  * prepares it for evaluation; a runtime error from it says, in its message,
  * what text its span covers (see `withSpanText()`).
  *

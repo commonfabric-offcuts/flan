@@ -61,7 +61,7 @@ export class RunEnvironment {
 
   /**
    * @type {string} The name of the variable bound to each value read, which
-   * is also the statement list when none is given.
+   * is also the statement sequence when none is given.
    */
   static ITEM_VARIABLE = 'it';
 

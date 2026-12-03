@@ -17,7 +17,7 @@ const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Parses the text of a statement list, from a source named `test`, and
+ * Parses the text of a statement sequence, from a source named `test`, and
  * prepares it for evaluation; a runtime error from it says, in its message,
  * what text its span covers (see `withSpanText()`).
  *
@@ -197,7 +197,7 @@ describe('the prefix operators', () => {
     expect(value('-n == -5')).toBe(true);
   });
 
-  test('are expressions of a statement list, on one line or in delimiters', () => {
+  test('are expressions of a statement sequence, on one line or in delimiters', () => {
     expect(runProgram('const x = !true; x; ~x.type.string.length'))
       .toStrictEqual([false, -8n]);
     expect(runProgram('true\n!false\n~1')).toStrictEqual([true, true, -2n]);

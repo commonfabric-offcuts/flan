@@ -114,7 +114,7 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseStatementSequence('const a = 1; a');
 
       expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.StatementSequence@1{statements:[`
-        + `#${T}.VarDef@1{expression:#${T}.Literal@1{value:1},name:@a},`
+        + `#${T}.VarDef@1{expr:#${T}.Literal@1{value:1},name:@a},`
         + `#${T}.VarRef@1{name:@a}]}`);
     });
   });
@@ -281,8 +281,8 @@ describe('Flan AST nodes as values', () => {
 
       visit(node);
 
-      for (const key of ['statements', 'expression', 'target', 'args',
-        'parts', 'operands', 'count']) {
+      for (const key of ['statements', 'expr', 'target', 'args',
+        'operands']) {
         walk(node[key], visit);
       }
     };
@@ -396,7 +396,7 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseStatementSequence(
         'const a = it.f(it[0], it); [(a)] ?? a.g(...it)', 'p');
       const [decl, expr]  = /** @type {*} */ (program.statements);
-      const method        = decl.expression;
+      const method        = decl.expr;
       const [arg, other]  = method.args;
       const wrangler      = expr;
       const apply         = wrangler.operands[1];

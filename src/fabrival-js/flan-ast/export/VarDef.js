@@ -15,7 +15,7 @@ import { AstPayload } from '#p/AstPayload';
  * Make one with {@link VarDef.of}.
  *
  * As a value, it is the instance
- * `core.flan.ast.VarDef@1 { name, expression }` (see the manual's page on
+ * `core.flan.ast.VarDef@1 { name, expr }` (see the manual's page on
  * Flan AST types), whose `name` is a `symbol`; the getter {@link #name}
  * gives it as a plain JS string, as {@link VarDef.of} takes it.
  */
@@ -27,34 +27,33 @@ export class VarDef extends FabricInstance {
   #name;
 
   /** @type {FlanExpression} The expression whose value the name is bound to. */
-  #expression;
+  #expr;
 
   /**
    * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
    *
    * @param {string} name The name.
-   * @param {FlanExpression} expression The expression.
+   * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(name, expression, span = null) {
+  constructor(name, expr, span = null) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
-    } else if (!AstPayload.isExpression(expression)) {
-      throw FabrivalArgumentError.mustBe(
-        'expression', 'Literal|VarRef|Call|Apply|VoidWrangler');
+    } else if (!AstPayload.isExpression(expr)) {
+      throw FabrivalArgumentError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
     }
 
     const theSpan = AstPayload.spanOf(span);
 
     super(VarDef.TAG, AstPayload.payload([
-      ['expression', expression],
-      ['name',       AstPayload.symbol(name)]
+      ['expr', expr],
+      ['name', AstPayload.symbol(name)]
     ], theSpan));
 
-    this.#name       = name;
-    this.#expression = expression;
-    this.#span       = theSpan;
+    this.#name = name;
+    this.#expr = expr;
+    this.#span = theSpan;
   }
 
   //
@@ -62,8 +61,8 @@ export class VarDef extends FabricInstance {
   //
 
   /** @returns {FlanExpression} The expression. */
-  get expression() {
-    return this.#expression;
+  get expr() {
+    return this.#expr;
   }
 
   /** @returns {'varDef'} The kind of node this is. */
@@ -95,12 +94,12 @@ export class VarDef extends FabricInstance {
    * Makes an instance.
    *
    * @param {string} name The name.
-   * @param {FlanExpression} expression The expression.
+   * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {VarDef} The instance.
    */
-  static of(name, expression, span = null) {
-    return new VarDef(name, expression, span);
+  static of(name, expr, span = null) {
+    return new VarDef(name, expr, span);
   }
 
   static {

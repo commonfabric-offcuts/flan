@@ -29,9 +29,9 @@ const evaluate = (expr, text) =>
   prepare(expr).evaluate(env(text));
 
 /**
- * Parses a statement list whose statements are all expressions.
+ * Parses a statement sequence whose statements are all expressions.
  *
- * @param {string|Iterator<string>} text The statement list.
+ * @param {string|Iterator<string>} text The statement sequence.
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
@@ -122,7 +122,7 @@ describe('parse()', () => {
   });
 });
 
-describe('a statement list (`FlanParser.parseStatementSequence()`)', () => {
+describe('a statement sequence (`FlanParser.parseStatementSequence()`)', () => {
   test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
     expect(expressionsOf('value').map((e) => chainLength(e)))
       .toStrictEqual([0]);
@@ -162,7 +162,7 @@ describe('a statement list (`FlanParser.parseStatementSequence()`)', () => {
   });
 });
 
-describe('line breaks in a statement list', () => {
+describe('line breaks in a statement sequence', () => {
   /**
    * Parses a list and gets the text of each expression's result, compact.
    *
@@ -977,7 +977,7 @@ describe('calls', () => {
     expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
-  test('in a statement list, a `(` on a new line begins an expression', () => {
+  test('in a statement sequence, a `(` on a new line begins an expression', () => {
     expect(expressionsOf('f\n(1)').map((e) => chainLength(e)))
       .toStrictEqual([0, 0]);
     expect(expressionsOf('f (1)').map((e) => chainLength(e)))

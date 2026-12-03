@@ -11,7 +11,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
 
 /**
- * A parsed statement list made ready for evaluation, in any number of
+ * A parsed statement sequence made ready for evaluation, in any number of
  * environments: what `FlanRuntime.prepareStatementSequence()` returns. Its
  * statements are evaluated in order in one scope, per the manual's Flan page,
  * each `const` binding its name for the statements after it.

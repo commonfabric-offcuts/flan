@@ -41,7 +41,7 @@ export class FlanRuntime {
   }
 
   /**
-   * Prepares a parsed statement list for evaluation.
+   * Prepares a parsed statement sequence for evaluation.
    *
    * @param {StatementSequence} program The program, as
    *   `FlanParser.parseStatementSequence()` gives it.

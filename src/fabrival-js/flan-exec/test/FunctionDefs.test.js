@@ -32,7 +32,7 @@ const run = (text) => {
 };
 
 /**
- * Evaluates a statement list in a new vat's standard global environment,
+ * Evaluates a statement sequence in a new vat's standard global environment,
  * giving each result, or `null` for one which produces `void`.
  *
  * @param {string} text The statements.
@@ -223,7 +223,7 @@ describe('FunctionDefs', () => {
       expect(run('fn sq(x) => x * x; => sq(7)').value).toBe(49n);
     });
 
-    test('yields no result in a statement list', () => {
+    test('yields no result in a statement sequence', () => {
       const results = runList('fn f() => 1; f()');
 
       expect(results.map((r) => r.value)).toEqual([1n]);

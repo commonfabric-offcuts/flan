@@ -10,7 +10,7 @@ import { ReadFormat } from '#p/ReadFormat';
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
  * and write (and how to read, which is part of the read format), whether to
- * read at all, where to read from, the statement list to evaluate (and the
+ * read at all, where to read from, the statement sequence to evaluate (and the
  * file it was loaded from, if it was), the arguments after it and how they
  * become values, where the results are written and whether each is written
  * whole or as it is made, and the tty options.
@@ -39,7 +39,7 @@ export class Options {
 
   /**
    * @type {boolean} Whether to read no input at all (`--no-read`): the
-   * statement list is then evaluated once, in an empty environment.
+   * statement sequence is then evaluated once, in an empty environment.
    */
   #noRead;
 

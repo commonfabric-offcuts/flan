@@ -13,7 +13,7 @@ import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
 
 /**
- * Parses the text of a statement list, from a source named `test`, and
+ * Parses the text of a statement sequence, from a source named `test`, and
  * prepares it for evaluation; a runtime error from it says, in its message,
  * what text its span covers (see `withSpanText()`).
  *
@@ -34,7 +34,7 @@ const prepareStatementSequence = (text) => withSpanText(text,
  */
 const evaluateDeclaration = (declaration, env) =>
   new VarDefExec(declaration.name,
-    Translator.translateExpression(declaration.expression),
+    Translator.translateExpression(declaration.expr),
     declaration.span).evaluate(env);
 
 /**
@@ -46,10 +46,10 @@ const evaluateDeclaration = (declaration, env) =>
 const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
 
 /**
- * Evaluates a statement list, and gives each result as its JS value, or
+ * Evaluates a statement sequence, and gives each result as its JS value, or
  * `null` for `void`.
  *
- * @param {string} text The statement list.
+ * @param {string} text The statement sequence.
  * @returns {Array<*>} The results.
  */
 const run = (text) => [...prepareStatementSequence(text).results(env())].map(
@@ -95,8 +95,8 @@ describe('StatementSequence', () => {
     // The path is the program's alone, which its nodes inherit.
     expect(FlanParser.parseStatementSequence('a', 'p').span)
       .toStrictEqual({ path: 'p', start: 0, length: 1 });
-    expect(first.expression.span).toStrictEqual({ start: 10, length: 6 });
-    expect(first.expression.kind).toBe('call');
+    expect(first.expr.span).toStrictEqual({ start: 10, length: 6 });
+    expect(first.expr.kind).toBe('call');
   });
 
   test('yields each expression\'s result, and nothing for a declaration', () => {
@@ -288,7 +288,7 @@ describe('VarDef', () => {
 
     expect(declaration.name).toBe('a_1');
     expect(declaration.span).toBe(null);
-    expect(declaration.expression).toBe(one);
+    expect(declaration.expr).toBe(one);
     expect(Object.isFrozen(declaration)).toBe(true);
     expect(VarDef.KEYWORD).toBe('const');
     expect(new VarDef('a', one, { path: 'p', start: 0, length: 9 }).span)
