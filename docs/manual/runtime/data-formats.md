@@ -12,6 +12,7 @@ from a stream, or writes one to it, taking the stream as an argument. The format
 | Name       | Format                                                    | `read` | `write` |
 |:-----------|:----------------------------------------------------------|:------:|:-------:|
 | `debug`    | The [`debug` form](../formats/debug.md)                   |        | yes     |
+| `flanCode` | [Flan](../flan/README.md) code, read as its AST           | yes    |         |
 | `fval1`    | [FVAL1](../formats/fval1/README.md)                       | yes    | yes     |
 | `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes    | yes     |
 | `json`     | [JSON](../formats/json.md)                                | yes    | yes     |
@@ -21,8 +22,8 @@ from a stream, or writes one to it, taking the stream as an argument. The format
 These are the formats of `fvi`'s
 [`--read-format`](../fvi/README.md#the-read-format-and-its-variants) and
 [`--write-format`](../fvi/README.md#output),
-under the same names: `fvi` reads its input and writes its results with the
-same formats. A format a direction does not go has no method for it, so
+under the same names (`flanCode` is `flan-code` there): `fvi` reads its
+input and writes its results with the same formats. A format a direction does not go has no method for it, so
 calling it is the usual error of a missing method.
 
 ```
@@ -58,7 +59,9 @@ Besides [an instance's](../data-model/instance.md#methods):
   from an input stream, in the format, or `void` if the input has none
   left. `<stream>` must be an object of class `core.InputStream`. The
   options are a record, [below](#the-read-options). Each call reads one
-  value; with `toEnd`, that value is the whole rest of the input.
+  value; with `toEnd`, that value is the whole rest of the input. `flanCode`
+  takes no options, and always reads the whole rest of the input:
+  see [reading Flan code](#reading-flan-code).
 * `.write(<stream>, <value>)`, `.write(<stream>, <value>, <options>)` --
   Prints a value to an output stream, in the format, and then a newline,
   producing `void`. `<stream>` must be an object of class
@@ -193,6 +196,27 @@ while (true) {
   ],
   @three
 ]
+```
+
+### Reading Flan code
+
+`flanCode.read(<stream>)` reads the whole rest of the input as the text of
+a Flan program, a block without its braces as a
+[`flan` program file](../flan-cmd/README.md) is, and produces its
+[AST](../flan/ast.md): the `Block` node the text parses to, as a value,
+with the spans of its nodes counted from where the read starts and their
+`path` the stream's name. The input is then at its end. It takes no
+options: a program is never one of a series. Text which is not a
+well-formed program is a [syntax error](../flan/errors.md#syntax-errors),
+located in the input as a whole, as a value format's is.
+
+```
+$ printf '=> [1, 2]' | flan --eval 'core.dataFormats.flanCode.read(stdin).tag'
+@core.flan.ast.Block@1
+
+$ printf 'const x = 1
+x + ]' | flan --eval 'core.dataFormats.flanCode.read(stdin)'
+stdin:2:5: Unmatched `]`.
 ```
 
 ### The print options

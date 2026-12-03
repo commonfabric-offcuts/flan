@@ -103,12 +103,15 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ origin?: object }} [options] The read options; see
+   *   `CharStream.optionsFrom()`: `origin`, the line and column the text
+   *   starts at, as an input stream gives it for text after earlier reads.
    * @returns {Block} The parsed block.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid block.
    */
-  static parseBlock(source, path = null) {
-    const parser = new LanguageParser(source, path);
+  static parseBlock(source, path = null, options = {}) {
+    const parser = new LanguageParser(source, path, options);
 
     return FlanParser.#rooted(FlanParser.#blockOf(parser.parseBlockBody(null)),
       path);

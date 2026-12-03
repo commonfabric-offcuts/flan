@@ -4,11 +4,12 @@ import { ArgFormat } from '#p/ArgFormat';
 
 describe('ArgFormat', () => {
   test('has the read formats, `string` the default', () => {
-    expect(ArgFormat.FORMATS).toStrictEqual(['fval1', 'fvj1', 'json', 'jsonc', 'string']);
+    expect(ArgFormat.FORMATS)
+      .toStrictEqual(['fval1', 'fvj1', 'json', 'jsonc', 'string', 'flan-code']);
     expect(ArgFormat.DEFAULT).toBe('string');
   });
 
-  test.each(['string', 'fval1', 'fvj1', 'json', 'jsonc'])('parses `%s`', (text) => {
+  test.each(['string', 'fval1', 'fvj1', 'json', 'jsonc', 'flan-code'])('parses `%s`', (text) => {
     expect(ArgFormat.parse(text)).toBe(text);
   });
 

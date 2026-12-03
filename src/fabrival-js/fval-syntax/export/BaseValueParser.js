@@ -123,8 +123,8 @@ export class BaseValueParser extends BaseParser {
    *   of chunks delivering it; see `CharStream`.
    * @param {?string} [path] The file path or other designation of the source,
    *   for error locations; `null` if it has none.
-   * @param {{ errors?: string }} [options] The read options; see
-   *   `CharStream.optionsFrom()`.
+   * @param {{ errors?: string, origin?: object }} [options] The read
+   *   options; see `CharStream.optionsFrom()`.
    */
   constructor(source, path = null, options = {}) {
     super(source, path, options);

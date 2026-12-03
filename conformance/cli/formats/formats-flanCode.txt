@@ -1,0 +1,77 @@
+#
+# `--read-format=flan-code`: the input, a whole program, as its AST (the
+# data format `flanCode`). It is always `whole-file`, and `multi` with it is
+# a usage error.
+#
+
+prog.flan:
+const x = 1
+=> [x, 2]
+--
+
+bad.flan:
+const x = 1
+x + ]
+--
+
+$ fvi --read-format=flan-code --write-format=debug:compact < prog.flan
+#core.flan.ast.Block@1{result:#core.flan.ast.Call@1{args:[#core.flan.ast.Literal@1{span:{length:1,start:19},value:[2]}],name:@concat,span:{length:6,start:15},target:#core.flan.ast.Call@1{args:[#core.flan.ast.VarRef@1{name:@x,span:{length:1,start:16}}],name:@array,span:{length:1,start:16},target:#core.flan.ast.Intrinsics@1(null)}},span:{length:21,path:"stdin",start:0},statements:[#core.flan.ast.VarDef@1{expr:#core.flan.ast.Literal@1{span:{length:1,start:10},value:1},name:@x,span:{length:11,start:0}}]}
+--
+
+$ fvi --read-format=flan-code --read-from=prog.flan --write-format=compact 'it.tag'
+@core.flan.ast.Block@1
+--
+
+$ fvi --read-format=flan-code:whole-file --read-from=prog.flan --write-format=compact 'it.payload[@span]'
+{length:21,path:"prog.flan",start:0}
+--
+
+$ fvi --read-format=flan-code --read-value='=> 1' --write-format=debug:compact
+#core.flan.ast.Block@1{result:#core.flan.ast.Literal@1{span:{length:1,start:3},value:1},span:{length:1,path:"--read-value #1",start:3},statements:[]}
+--
+
+$ fvi --read-format=flan-code < bad.flan
+--
+stderr:
+stdin:2:5: Unmatched `]`.
+--
+exit 1
+
+$ fvi --read-format=flan-code --read-from=bad.flan
+--
+stderr:
+bad.flan:2:5: Unmatched `]`.
+--
+exit 1
+
+$ fvi --read-format=flan-code:multi < prog.flan
+--
+stderr:
+fvi: `flan-code` does not take the `multi` variant (it reads a whole program).
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=flan-code:null-separated < prog.flan
+--
+stderr:
+fvi: `flan-code` does not take the `null-separated` variant (`string` does).
+Try `fvi --help`.
+--
+exit 2
+
+#
+# `--arg-format=flan-code`: each argument is parsed as a program, whose AST
+# is the value.
+#
+
+$ fvi --no-read --arg-format=flan-code --write-format=compact 'globals.args' '=> 1' 'x y'
+--
+stderr:
+argument #2:1:3: Unexpected token `y`; expected an expression operator or end of statement.
+--
+exit 2
+
+$ fvi --no-read --arg-format=flan-code --write-format=compact 'globals.args[0].tag' '=> 1'
+@core.flan.ast.Block@1
+--

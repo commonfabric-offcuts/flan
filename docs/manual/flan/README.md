@@ -12,7 +12,10 @@ every getter call, bracket form, call, and operator is a method call. Flan's
 values are those of the [data model](../data-model/README.md), and Flan is a
 strict superset of [FVAL1](../formats/fval1/README.md), in both its values
 and its syntax: every FVAL1 value is an expression of Flan, which evaluates
-to that value. Flan is only ever evaluated; no read format names it.
+to that value. Flan text is evaluated as a program, or else read as data:
+the [data format](../runtime/data-formats.md#reading-flan-code) `flanCode`
+reads a program's text as its [AST](./ast.md), a value, as `fvi`'s
+`--read-format=flan-code` does.
 
 The part of an implementation that evaluates programs is the **language
 runtime**. The runtime evaluates a program in an **environment**, a set of

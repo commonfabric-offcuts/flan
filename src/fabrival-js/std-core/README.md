@@ -34,7 +34,9 @@ bytes before as the parser's `origin` read option.
 `core.DataFormats` (not a type of its own) holding the data formats by name,
 each a `FabricDataFormat`, an `instance` tagged `core.DataFormat` whose
 `read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments
-through the codecs' parsers, and `string`, text split into strings) and
+through the codecs' parsers; `string`, text split into strings; and
+`flanCode`, the rest of the input as a Flan program, read as its AST through
+`@this/flan-parse`) and
 whose `write()` takes an output stream (the same value formats, and the
 `debug` form), each as the format goes;
 `FabricDataFormats.forNameElseNull()` is how `fvi` finds the parser it reads

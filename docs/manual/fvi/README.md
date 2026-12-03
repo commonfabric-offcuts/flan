@@ -53,8 +53,9 @@ Input:
   `--no-read`.
 * `--arg-format=<format>`: How each argument after the expression becomes a
   value of [`globals.args`](../runtime/globals.md): `string` (the
-  default; each argument is one string, as given), or `fval1`, `fvj1`, `json`,
-  or `jsonc` (each argument is parsed as exactly one value of that format).
+  default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
+  or `jsonc` (each argument is parsed as exactly one value of that format), or
+  `flan-code` (each argument is parsed as a program, whose AST is the value).
   Takes no variants. See [Arguments](#arguments).
 
 Evaluation:
@@ -156,16 +157,21 @@ $ echo $?
 `--read-format=<format>[:<variants>]` specifies how the input is written and
 how it is read:
 
-* `<format>` is `fval1` (the default), `fvj1`, `json`, `jsonc`, or `string`.
-  The first four are the value formats, each described in its own section
-  below; `string` reads the input as text, each item becoming one `string`
-  value.
+* `<format>` is `fval1` (the default), `fvj1`, `json`, `jsonc`, `string`, or
+  `flan-code`. The first four are the value formats, each described in its own
+  section below; `string` reads the input as text, each item becoming one
+  `string` value; and `flan-code` reads the input as a Flan program, as [Flan
+  code](#reading-flan-code). Each is the [data
+  format](../runtime/data-formats.md) of the same name, which a program reads
+  with (`flan-code` is `flanCode`).
 * `<variants>` is a comma-separated list. `multi` (the default) reads a series
   of items, and `whole-file` reads the whole input as exactly one; the two are
-  mutually exclusive. For `string` with `multi`, one of `newline-separated`
-  (the default), `newline-terminated`, `null-separated`, and `null-terminated`
+  mutually exclusive. For `string` with `multi`, one of `newline-separated` (the
+  default), `newline-terminated`, `null-separated`, and `null-terminated`
   specifies how the text splits into strings; those four are mutually exclusive,
-  belong to `string` only, and do not go with `whole-file`.
+  belong to `string` only, and do not go with `whole-file`. `flan-code` reads a
+  whole program, so it is always `whole-file`, and `multi` with it is a usage
+  error.
 * A variant never stands alone: a format is always named, so `whole-file` is a
   usage error and `fval1:whole-file` is the way to write it. (This differs from
   `--write-format`, where a variant alone means `fval1:` and the variant.)
@@ -285,6 +291,28 @@ $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 ...
 ```
 
+### Reading Flan code
+
+`--read-format=flan-code` reads the whole input (of one source, as
+`whole-file` reads) as the text of a Flan program, a block without its
+braces as a [`flan` program file](../flan-cmd/README.md) is, and makes its
+[AST](../flan/ast.md) the one value to process: the `Block` node the text
+parses to, with spans whose `path` is the source's name. A program which is
+not well-formed is a syntax error in the input, located there.
+
+```
+$ printf 'const x = 1
+=> x' | fvi --read-format=flan-code 'it.tag'
+@core.flan.ast.Block@1
+
+$ printf 'x y' | fvi --read-format=flan-code
+stdin:1:3: Unexpected token `y`; expected an expression operator or end of statement.
+
+$ fvi --read-format=flan-code:multi < /dev/null
+fvi: `flan-code` does not take the `multi` variant (it reads a whole program).
+Try `fvi --help`.
+```
+
 ### Values from the command line
 
 Instead of reading stdin, values can be given with `--read-value=<value>`. The
@@ -316,7 +344,9 @@ arguments.
 `--arg-format=<format>` specifies how each raw argument becomes a value: with
 `string`, the default, each is one `string` value, exactly as given; with
 `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one value of that
-format (for `fval1`, the `fval1:` prefix is allowed, as when reading one value).
+format (for `fval1`, the `fval1:` prefix is allowed, as when reading one value);
+and with `flan-code`, each is parsed as a program, whose AST is the value, as
+[Flan code](#reading-flan-code) is read.
 An argument that does not parse is a usage error naming the argument's position,
 found before any input is read, and located in the argument's text:
 ``argument #2:1:1: Unexpected word: `x`.`` The option takes no variants, since an

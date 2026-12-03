@@ -50,7 +50,7 @@ describe('ReadFormat', () => {
 
   test('lists its formats and variants', () => {
     expect(ReadFormat.FORMATS)
-      .toStrictEqual(['fval1', 'fvj1', 'json', 'jsonc', 'string']);
+      .toStrictEqual(['fval1', 'fvj1', 'json', 'jsonc', 'string', 'flan-code']);
     expect(ReadFormat.VARIANTS).toStrictEqual([
       'multi', 'whole-file', 'newline-separated', 'newline-terminated',
       'null-separated', 'null-terminated'

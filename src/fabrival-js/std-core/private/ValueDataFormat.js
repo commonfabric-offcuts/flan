@@ -31,6 +31,11 @@ export class ValueDataFormat extends FabricDataFormat {
     return this.#parser;
   }
 
+  /** @override */
+  parseWhole(source, path) {
+    return this.#parser.parseOne(source, path);
+  }
+
   /**
    * Applies the model method `read`: reads the next value of a series from
    * an input stream, or with the option `toEnd`, the whole rest of the input

@@ -4,6 +4,7 @@ import { JsonParser, JsoncParser } from '@this/codec-json';
 import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
 
 import { DebugDataFormat } from '#p/DebugDataFormat';
+import { FlanCodeDataFormat } from '#p/FlanCodeDataFormat';
 import { ReadOptions } from '#p/ReadOptions';
 import { StringDataFormat } from '#p/StringDataFormat';
 import { ValueDataFormat } from '#p/ValueDataFormat';
@@ -35,6 +36,11 @@ export class FabricDataFormats extends FabricInstance {
   /** @returns {FabricDataFormat} The model method `get debug`. */
   ['_model_get debug']() {
     return FabricDataFormats.#DEBUG;
+  }
+
+  /** @returns {FabricDataFormat} The model method `get flanCode`. */
+  ['_model_get flanCode']() {
+    return FabricDataFormats.#FLAN_CODE;
   }
 
   /** @returns {FabricDataFormat} The model method `get fval1`. */
@@ -69,6 +75,9 @@ export class FabricDataFormats extends FabricInstance {
   /** @type {DebugDataFormat} The `debug` form, write-only. */
   static #DEBUG = new DebugDataFormat();
 
+  /** @type {FlanCodeDataFormat} Flan code, read as its AST. */
+  static #FLAN_CODE = new FlanCodeDataFormat();
+
   /** @type {ValueDataFormat} FVAL1. */
   static #FVAL1 = new ValueDataFormat(ReadOptions.FVAL1, Fval1Parser);
 
@@ -86,7 +95,8 @@ export class FabricDataFormats extends FabricInstance {
 
   /** @type {ReadonlyArray<FabricDataFormat>} The formats, in name order. */
   static #FORMATS = Object.freeze([
-    FabricDataFormats.#DEBUG, FabricDataFormats.#FVAL1, FabricDataFormats.#FVJ1,
+    FabricDataFormats.#DEBUG, FabricDataFormats.#FLAN_CODE,
+    FabricDataFormats.#FVAL1, FabricDataFormats.#FVJ1,
     FabricDataFormats.#JSON, FabricDataFormats.#JSONC,
     FabricDataFormats.#STRING
   ]);

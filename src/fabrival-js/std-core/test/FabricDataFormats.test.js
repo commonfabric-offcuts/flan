@@ -27,7 +27,8 @@ describe('FabricDataFormats', () => {
   test('holds each format by name, in its payload and by its getter', () => {
     const payload =
       /** @type {FabricRecord} */ (FabricDataFormats.INSTANCE.payload);
-    const names   = ['debug', 'fval1', 'fvj1', 'json', 'jsonc', 'string'];
+    const names   =
+      ['debug', 'flanCode', 'fval1', 'fvj1', 'json', 'jsonc', 'string'];
 
     expect([...payload.keys()]).toStrictEqual(names);
 
@@ -48,7 +49,8 @@ describe('FabricDataFormats', () => {
 
   test.each`
     name        | read     | write
-    ${'debug'}  | ${false} | ${true}
+    ${'debug'}    | ${false} | ${true}
+    ${'flanCode'} | ${true}  | ${false}
     ${'fval1'}  | ${true}  | ${true}
     ${'fvj1'}   | ${true}  | ${true}
     ${'json'}   | ${true}  | ${true}
@@ -59,6 +61,7 @@ describe('FabricDataFormats', () => {
 
     expect(typeof format._model_read === 'function').toBe(read);
     expect(typeof format._model_write === 'function').toBe(write);
-    expect(format.parser === null).toBe(!read || (name === 'string'));
+    expect(format.parser === null)
+      .toBe(!read || ['flanCode', 'string'].includes(name));
   });
 });

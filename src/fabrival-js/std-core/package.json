@@ -18,6 +18,7 @@
     "@this/codec-json": "*",
     "@this/data-model": "*",
     "@this/error": "*",
+    "@this/flan-parse": "*",
     "@this/std-print": "*",
     "@this/util": "*"
   }

@@ -42,9 +42,10 @@ export class BaseParser {
    * @param {?string} [path] The file path or other designation of the source
    *   (such as `stdin`), carried into syntax errors' locations; `null` if the
    *   source has no name.
-   * @param {{ errors?: string }} [options] The read options, per
-   *   `CharStream.optionsFrom()`: `errors` is `located` (the default) or
-   *   `minimal`.
+   * @param {{ errors?: string, origin?: object }} [options] The read
+   *   options, per `CharStream.optionsFrom()`: `errors` is `located` (the
+   *   default) or `minimal`; `origin` is where the text starts, for a text
+   *   which continues a longer one.
    */
   constructor(source, path = null, options = {}) {
     this.#stream    = new CharStream(source, path, options);

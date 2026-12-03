@@ -50,8 +50,9 @@ arguments) are \`globals.args\`.
 Input:
   --read-format=<format>[:<variants>]
                             Formats: \`fval1\` (default), \`fvj1\`, \`json\`,
-                            \`jsonc\`, or \`string\`. Variants, comma-separated:
-                            \`multi\` (default) or \`whole-file\`; for
+                            \`jsonc\`, \`string\`, or \`flan-code\`. Variants,
+                            comma-separated: \`multi\` (default) or
+                            \`whole-file\` (always, for \`flan-code\`); for
                             \`string:multi\` also \`newline-separated\` (default),
                             \`newline-terminated\`, \`null-separated\`, or
                             \`null-terminated\`.
@@ -60,7 +61,8 @@ Input:
   --read-value=<value>      Take this value instead of reading. Repeatable.
   --no-read                 Read no input; evaluate the statements once.
   --arg-format=<format>     How each <arg> becomes a value: \`string\` (default),
-                            \`fval1\`, \`fvj1\`, \`json\`, or \`jsonc\`.
+                            \`fval1\`, \`fvj1\`, \`json\`, \`jsonc\`, or
+                            \`flan-code\`.
 
 Evaluation:
   --load-from=<path>        Load the statement sequence from this file instead
@@ -115,11 +117,11 @@ evaluated; 2 for a usage error.`;
       return options.args.map((arg) => new FabricString(arg));
     }
 
-    const parser = InputReader.parserFor(format);
+    const dataFormat = InputReader.dataFormatFor(format);
 
     return options.args.map((arg, i) => {
       try {
-        return parser.parseOne(arg, `argument #${i + 1}`);
+        return dataFormat.parseWhole(arg, `argument #${i + 1}`);
       } catch (e) {
         if (e instanceof FabrivalSyntaxError) {
           return CommandLine.TOOL.locatedError(io, e.message);

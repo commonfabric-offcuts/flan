@@ -1,0 +1,154 @@
+#
+# `core.dataFormats.flanCode`: Flan code, read as its AST. `read(<stream>)`
+# takes no options and reads the whole rest of the input as a program (a
+# block without its braces, as a `flan` program file is), producing the
+# `Block` node it parses to, whose spans count from where the read starts and
+# carry the stream's name as their `path`. It has no `write`.
+#
+
+prog.flan:
+const x = 1
+=> [x, 2]
+--
+
+bad.flan:
+const x = 1
+x + ]
+--
+
+$ flan --eval 'core.dataFormats.flanCode.read(stdin)' < prog.flan
+#core.flan.ast.Block@1 {
+  result: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 19
+        },
+        value: [
+          2
+        ]
+      }
+    ],
+    name: @concat,
+    span: {
+      length: 6,
+      start: 15
+    },
+    target: #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 16
+          }
+        }
+      ],
+      name: @array,
+      span: {
+        length: 1,
+        start: 16
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    }
+  },
+  span: {
+    length: 21,
+    path: "stdin",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.VarDef@1 {
+      expr: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 10
+        },
+        value: 1
+      },
+      name: @x,
+      span: {
+        length: 11,
+        start: 0
+      }
+    }
+  ]
+}
+--
+
+$ flan --eval 'core.dataFormats.flanCode.read(fileSystem.openRead("prog.flan")) == core.dataFormats.flanCode.read(fileSystem.openRead("prog.flan"))'
+true
+--
+
+#
+# An empty program is a syntax error, as an empty `flan` program file is.
+#
+
+$ printf '' | flan --eval 'core.dataFormats.flanCode.read(stdin)'
+--
+stderr:
+stdin:1:1: Expected an expression.
+--
+exit 1
+
+#
+# A syntax error is located in the input as a whole, across earlier reads.
+#
+
+$ flan --eval 'core.dataFormats.flanCode.read(stdin)' < bad.flan
+--
+stderr:
+stdin:2:5: Unmatched `]`.
+--
+exit 1
+
+$ flan --eval 'stdin.readBytes(12); => core.dataFormats.flanCode.read(stdin)' < bad.flan
+--
+stderr:
+stdin:2:5: Unmatched `]`.
+--
+exit 1
+
+#
+# After the read, the input is at its end; reads before it share its
+# position.
+#
+
+$ printf '1 => 2' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.flanCode.read(stdin).tag, stdin.readByte() ?? @end]'
+[
+  1,
+  @core.flan.ast.Block@1,
+  @end
+]
+--
+
+#
+# No options, and an input stream only.
+#
+
+$ flan --eval 'core.dataFormats.flanCode.read(stdin, {})' < prog.flan
+--
+stderr:
+program:1:1-41: Method `.read()` takes 1 argument; got 2.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.flanCode.read(stdout)'
+--
+stderr:
+program:1:32-37: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+--
+exit 1
+
+#
+# A file opened through the file system: the path is the file's.
+#
+
+$ flan --eval 'core.dataFormats.flanCode.read(fileSystem.openRead("prog.flan")).payload[@span]'
+{
+  length: 21,
+  path: "prog.flan",
+  start: 0
+}
+--

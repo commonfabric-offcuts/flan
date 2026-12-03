@@ -8,6 +8,7 @@ import { StringSplitter } from '#p/StringSplitter';
 /**
  * @typedef {import('@this/fabrival').FabrivalRuntimeError} FabrivalRuntimeError
  */
+/** @typedef {import('@this/fabrival').FabricDataFormat} FabricDataFormat */
 /** @typedef {import('#p/Source').Source} Source */
 
 /**
@@ -23,17 +24,17 @@ export class InputReader {
   //
 
   /**
-   * Gets the parser for a read format: the parser of the data format of that
-   * name (`core.dataFormats`), so that `fvi` reads its input in the formats
-   * a program reads in.
+   * Gets the data format (`core.dataFormats`) of a read format, which `fvi`
+   * reads with, so that it reads its input in the formats a program reads
+   * in.
    *
    * @param {string} format The read format, one of
    *   {@link ReadFormat.FORMATS} other than `string`.
-   * @returns {*} The parser, which has `parseOne()` and `parseStream()`, or
-   *   `null` if there is no such value format.
+   * @returns {FabricDataFormat} The data format.
    */
-  static parserFor(format) {
-    return FabricDataFormats.forNameElseNull(format)?.parser ?? null;
+  static dataFormatFor(format) {
+    return /** @type {FabricDataFormat} */ (FabricDataFormats.forNameElseNull(
+      ReadFormat.dataFormatNameOf(format)));
   }
 
   /**
@@ -65,9 +66,10 @@ export class InputReader {
   }
 
   /**
-   * Gets the values of a source, as the read format specifies: the
-   * whole text as one value (or one string) with `whole-file`, a series
-   * with `multi`, each `--read-value` as exactly one value (or one string); and
+   * Gets the values of a source, as the read format specifies, with the data
+   * format of that name: the whole text as one value (or one string, or for
+   * `flan-code`, one program's AST) with `whole-file`, a series with
+   * `multi`, each `--read-value` as exactly one value (or one string); and
    * for `string` with `multi`, the strings the input splits into.
    *
    * @param {string|Iterator<string>} text The source's text, or its chunks.
@@ -86,11 +88,11 @@ export class InputReader {
         text, /** @type {string} */ (readFormat.separator));
     }
 
-    const parser = InputReader.parserFor(readFormat.format);
+    const dataFormat = InputReader.dataFormatFor(readFormat.format);
 
     return source.oneValue
-      ? [parser.parseOne(text, source.name)]
-      : parser.parseStream(text, source.name);
+      ? [dataFormat.parseWhole(text, source.name)]
+      : /** @type {*} */ (dataFormat.parser).parseStream(text, source.name);
   }
 
   static {

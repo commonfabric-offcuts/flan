@@ -4,9 +4,12 @@ import { FabrivalArgumentError } from '@this/fabrival';
 /**
  * The `--read-format` option, parsed: `<format>[:<variants>]`, where
  * `<variants>` is a comma-separated list. The formats are `fval1` (the
- * default), `fvj1`, `json`, `jsonc`, and `string`. The variants `multi` (the
- * default) and `whole-file` are mutually exclusive: `multi` reads a series of
- * values (or strings), and `whole-file` reads the whole input as exactly one.
+ * default), `fvj1`, `json`, `jsonc`, `string`, and `flan-code` (each the
+ * data format of the same name, `flan-code` being `flanCode`). The variants
+ * `multi` (the default) and `whole-file` are mutually exclusive: `multi`
+ * reads a series of values (or strings), and `whole-file` reads the whole
+ * input as exactly one. `flan-code` reads a whole program, so it is always
+ * `whole-file`, and takes no `multi`.
  * For `string` with `multi`, one of `newline-separated` (the default),
  * `newline-terminated`, `null-separated`, and `null-terminated` specifies how
  * the input is split into strings; those take no other format and do not go
@@ -71,6 +74,15 @@ export class ReadFormat {
   // Instance members
   //
 
+  /**
+   * @returns {string} The name of the data format (`core.dataFormats`) of
+   * the format, which `fvi` reads its input with: the format's own name,
+   * with a hyphenated word in camel case (`flan-code` is `flanCode`).
+   */
+  get dataFormatName() {
+    return ReadFormat.dataFormatNameOf(this.#format);
+  }
+
   /** @returns {string} The format. */
   get format() {
     return this.#format;
@@ -111,6 +123,9 @@ export class ReadFormat {
   // Static members
   //
 
+  /** @type {string} Format: Flan code, a whole program, as its AST. */
+  static FLAN_CODE = 'flan-code';
+
   /** @type {string} Format: the value syntax, FVAL. */
   static FVAL1 = 'fval1';
 
@@ -131,7 +146,7 @@ export class ReadFormat {
    */
   static FORMATS = Object.freeze([
     ReadFormat.FVAL1, ReadFormat.FVJ1, ReadFormat.JSON, ReadFormat.JSONC,
-    ReadFormat.STRING
+    ReadFormat.STRING, ReadFormat.FLAN_CODE
   ]);
 
   /** @type {string} Variant: a series of values. */
@@ -170,6 +185,18 @@ export class ReadFormat {
   static DEFAULT = new ReadFormat(ReadFormat.FVAL1, true, null);
 
   /**
+   * Gets the name of the data format (`core.dataFormats`) of a format: the
+   * format's own name, with a hyphenated word in camel case (`flan-code` is
+   * `flanCode`).
+   *
+   * @param {string} format The format, one of {@link ReadFormat.FORMATS}.
+   * @returns {string} The data format's name.
+   */
+  static dataFormatNameOf(format) {
+    return format.replace(/-(.)/g, (match_unused, c) => c.toUpperCase());
+  }
+
+  /**
    * Parses an option value.
    *
    * @param {string} text The option value.
@@ -199,9 +226,13 @@ export class ReadFormat {
       throw problem(`\`${format}\` does not take the \`${splits[0]}\` variant (\`string\` does).`);
     } else if ((splits.length === 1) && spec.has(ReadFormat.WHOLE_FILE)) {
       throw problem(`\`--read-format\` cannot combine \`whole-file\` with \`${splits[0]}\`.`);
+    } else if ((format === ReadFormat.FLAN_CODE)
+        && spec.has(ReadFormat.MULTI)) {
+      throw problem('`flan-code` does not take the `multi` variant (it reads a whole program).');
     }
 
-    const multi     = !spec.has(ReadFormat.WHOLE_FILE);
+    const multi     = !spec.has(ReadFormat.WHOLE_FILE)
+      && (format !== ReadFormat.FLAN_CODE);
     const separator = ((format === ReadFormat.STRING) && multi)
       ? (splits[0] ?? ReadFormat.NEWLINE_SEPARATED)
       : null;

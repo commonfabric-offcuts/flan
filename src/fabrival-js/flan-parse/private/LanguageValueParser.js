@@ -111,11 +111,14 @@ export class LanguageValueParser extends BaseValueParser {
    *   of chunks delivering it; see `CharStream`.
    * @param {?string} [path] The file path or other designation of the source,
    *   carried into syntax errors' locations; `null` if the source has none.
+   * @param {{ origin?: object }} [options] The read options, per
+   *   `CharStream.optionsFrom()`: `origin`, the line and column the text
+   *   starts at, for a text which continues a longer one.
    */
-  constructor(source, path = null) {
+  constructor(source, path = null, options = {}) {
     const sourceText = new SourceText();
 
-    super(sourceText.chunksOf(source), path);
+    super(sourceText.chunksOf(source), path, options);
 
     this.#sourceText = sourceText;
 

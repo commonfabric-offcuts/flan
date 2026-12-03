@@ -63,6 +63,24 @@ export class FabricDataFormat extends FabricInstance {
     return null;
   }
 
+  /**
+   * Parses a whole text as exactly one value of the format, as a tool reads
+   * a whole input outside a program (`fvi`'s `whole-file` read). This base
+   * class has no such reading, and throws; a format which reads values as
+   * text overrides it.
+   *
+   * @param {string|Iterator<string>} source_unused The text, or an
+   *   iterator of chunks delivering it.
+   * @param {?string} path_unused The designation of the source, for error
+   *   locations; `null` if it has none.
+   * @abstract
+   * @returns {BaseFabricValue} The value.
+   * @throws {FabrivalArgumentError} Thrown here, always.
+   */
+  parseWhole(source_unused, path_unused) {
+    throw FabrivalArgumentError.mustBe('format', 'a format which parses text');
+  }
+
   //
   // Static members
   //
