@@ -22,7 +22,9 @@ import { ByteTally } from '#p/ByteTally';
  * `parseNext()` parses the next value of a series from text, given in
  * chunks, and says how much of the text it consumed, in UTF-16 code units;
  * `parseOne()` parses all of the text as exactly one value. Each locates a
- * syntax error from the given `origin` option. */
+ * syntax error from the given `origin` option.
+ */
+
 /**
  * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void }}
  * ByteSource Where an input stream's bytes come from, which whatever makes

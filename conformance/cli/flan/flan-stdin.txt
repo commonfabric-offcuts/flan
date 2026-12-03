@@ -19,7 +19,7 @@ empty.txt: values
 --
 
 prog.flan:
-stdout.printValue(stdin.readAll(), { layout: @compact })
+core.dataFormats.debug.write(stdout, stdin.readAll(), { layout: @compact })
 --
 
 #

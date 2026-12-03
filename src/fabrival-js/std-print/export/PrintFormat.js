@@ -8,7 +8,7 @@ import { PrintStyle } from '#x/PrintStyle';
  * layout, whether the output has the format's prefix, the width it is laid
  * out to, if any, how it is styled, if it is, and whether its text is written
  * as it is made. This is what the options
- * record of a stream's `printValue()` comes to, and what the
+ * record of a data format's `write()` comes to, and what the
  * `--write-format` option of `fvi` says in its own way. The formats are
  * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it is
  * neither indented nor prefixed), and neither `json` nor `debug` is
@@ -266,17 +266,21 @@ export class PrintFormat {
     Object.freeze([PrintStyle.KEY_PALETTE, PrintFormat.KEY_WIDTH]);
 
   /**
-   * @type {PrintFormat} What `printValue()` prints in when it is given no
-   * options: the `debug` form, indented, with neither style option given.
+   * @type {PrintFormat} What `core.dataFormats.debug.write()` prints in when
+   * it is given no options: the `debug` form, indented, with neither style
+   * option given.
    */
   static DEFAULT = new PrintFormat(PrintFormat.DEBUG, true, false, null,
     PrintFormat.UNLIMITED_WIDTH, false,
     [PrintStyle.KEY_PALETTE, PrintFormat.KEY_WIDTH]);
 
   /**
-   * Makes an instance from the options record of a stream's `printValue()`,
-   * as the manual's page on streams defines it. Every key is optional: with
-   * no `format`, the format is `debug`; with no `layout`, the layout is the
+   * Makes an instance from an options record: that of a data format's
+   * `write()`, as the manual's page on data formats defines it, given the
+   * format, which the record then may not name; or, with no format given,
+   * a record which may name it, as `fvi`'s `--tty` and `--write-format`
+   * options come to. Every key is optional: with no `format` (where it may
+   * be given), the format is `debug`; with no `layout`, the layout is the
    * indented one (and `fvj1` has none); with no `prefixed`, there is no
    * prefix; with no `incrementalWrites`, the text is made whole and then
    * written; with no `width`, or with `width: @none`, the text is not laid
@@ -286,20 +290,24 @@ export class PrintFormat {
    * {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
+   * @param {?string} [format] The format, one of {@link PrintFormat.FORMATS},
+   *   which the options then may not name; or `null` (the default) for the
+   *   options to name it.
    * @returns {PrintFormat} The format.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
    *   not an option, an option of the wrong type, a name which is not a
    *   format or a layout, or an option the format does not take.
    */
-  static fromOptions(options) {
+  static fromOptions(options, format = null) {
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
       throw FabrivalArgumentError.mustBe('options', 'record value');
     }
 
-    let format   = PrintFormat.DEFAULT.format;
-    let layout   = null;
+    const fixed  = format !== null;
+    let   name   = format ?? PrintFormat.DEFAULT.format;
+    let   layout = null;
     let prefixed = false;
     let incrementalWrites = false;
 
@@ -315,10 +323,15 @@ export class PrintFormat {
     for (const [key, value] of entries) {
       switch (key) {
         case PrintFormat.KEY_FORMAT: {
-          format = PrintFormat.symbolOption(key, value);
+          if (fixed) {
+            // The format is the data format whose `write()` was called.
+            throw FabrivalRuntimeError.unknownPrintOption(key);
+          }
 
-          if (!PrintFormat.FORMATS.includes(format)) {
-            throw FabrivalRuntimeError.unknownPrintFormat(format);
+          name = PrintFormat.symbolOption(key, value);
+
+          if (!PrintFormat.FORMATS.includes(name)) {
+            throw FabrivalRuntimeError.unknownPrintFormat(name);
           }
 
           break;
@@ -375,15 +388,15 @@ export class PrintFormat {
       }
     }
 
-    if ((format === PrintFormat.FVJ1) && (layout !== null)) {
+    if ((name === PrintFormat.FVJ1) && (layout !== null)) {
       throw FabrivalRuntimeError.printOptionNotForFormat(
-        PrintFormat.KEY_LAYOUT, format);
-    } else if (prefixed && !PrintFormat.#takesPrefix(format)) {
+        PrintFormat.KEY_LAYOUT, name);
+    } else if (prefixed && !PrintFormat.#takesPrefix(name)) {
       throw FabrivalRuntimeError.printOptionNotForFormat(
-        PrintFormat.KEY_PREFIXED, format);
+        PrintFormat.KEY_PREFIXED, name);
     }
 
-    const indented = (format !== PrintFormat.FVJ1)
+    const indented = (name !== PrintFormat.FVJ1)
       && (layout !== PrintFormat.COMPACT);
     const style    = (palette === undefined)
       ? null
@@ -394,7 +407,7 @@ export class PrintFormat {
       ...((width === undefined) ? [PrintFormat.KEY_WIDTH] : [])
     ];
 
-    return new PrintFormat(format, indented, prefixed, style, width,
+    return new PrintFormat(name, indented, prefixed, style, width,
       incrementalWrites, unspecified);
   }
 

@@ -240,7 +240,7 @@ export class Options {
 
   /**
    * Resolves these options and the facts about where the results go into
-   * the options record which a stream's `printValue()` takes, by which the
+   * the options record which a data format's `write()` takes, by which the
    * results are printed: what the write format and the `--tty` options
    * resolve to (`TtyOptions#printOptions()`), and `incrementalWrites`, a
    * boolean, which is what `--incremental-writes` comes to

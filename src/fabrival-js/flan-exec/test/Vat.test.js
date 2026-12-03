@@ -168,19 +168,19 @@ describe('a method with an optional argument', () => {
     .evaluateElseNull(new Vat({ stdout: sink }).globalEnvironment);
 
   test('takes the required arguments alone, or with the optional one', () => {
-    expect(run('stdout.printValue(1)')).toBeNull();
-    expect(run('stdout.printValue(1, {})')).toBeNull();
-    expect(run('stdout.printValue(...[1, {}])')).toBeNull();
+    expect(run('core.dataFormats.debug.write(stdout, 1)')).toBeNull();
+    expect(run('core.dataFormats.debug.write(stdout, 1, {})')).toBeNull();
+    expect(run('core.dataFormats.debug.write(stdout, ...[1, {}])')).toBeNull();
   });
 
   test.each`
     text                               | count
-    ${'stdout.printValue()'}           | ${0}
-    ${'stdout.printValue(1, {}, 3)'}   | ${3}
-    ${'stdout.printValue(...[1, {}, 3, 4])'} | ${4}
+    ${'core.dataFormats.debug.write(stdout)'}                   | ${1}
+    ${'core.dataFormats.debug.write(stdout, 1, {}, 3)'}         | ${4}
+    ${'core.dataFormats.debug.write(stdout, ...[1, {}, 3, 4])'} | ${5}
   `('refuses $count arguments', ({ text, count }) => {
     expect(() => run(text)).toThrow(
-      `Method \`.printValue()\` takes 1 or 2 arguments; got ${count}.`);
+      `Method \`.write()\` takes 2 or 3 arguments; got ${count}.`);
   });
 });
 

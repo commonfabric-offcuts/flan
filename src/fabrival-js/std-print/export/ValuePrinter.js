@@ -11,7 +11,7 @@ import { ValueFormatter } from '#x/ValueFormatter';
 
 /**
  * The printing of values in one `PrintFormat`: what a stream's
- * `printValue()` comes to once its options are a format. An instance is made
+ * `write()` comes to once its options are a format. An instance is made
  * from the format, whose style and width it checks and turns into a renderer
  * (`ValueFormatter.rendererFor()`), once; it then prints any number of
  * values ({@link #print}), each either made whole and then written

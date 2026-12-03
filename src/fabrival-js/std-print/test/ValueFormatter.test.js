@@ -496,30 +496,30 @@ describe('a stream printing by a style', () => {
   const STYLE = `palette: ${PALETTE}`;
 
   test('prints plain text with no palette, and by an empty one', () => {
-    expect(printed('stdout.printValue([1], { layout: @compact })'))
+    expect(printed('core.dataFormats.debug.write(stdout, [1], { layout: @compact })'))
       .toBe('[1]\n');
     expect(printed(
-      'stdout.printValue([1], { layout: @compact, palette: {}, width: 80 })'))
+      'core.dataFormats.debug.write(stdout, [1], { layout: @compact, palette: {}, width: 80 })'))
       .toBe('[1]\n');
   });
 
   test('prints a styled value, each span reset, and then a newline', () => {
     expect(printed(
-      `stdout.printValue([1, "x"], { layout: @compact, ${STYLE} })`))
+      `core.dataFormats.debug.write(stdout, [1, "x"], { layout: @compact, ${STYLE} })`))
       .toBe('[\x1b[34m1\x1b[0m,\x1b[32m"x"\x1b[0m]\n');
   });
 
   test('prints each color in the form the palette gives it in', () => {
     const by = (color) => {
       return printed(
-        `stdout.printValue("x", { layout: @compact, palette: { string: { color: "${color}" } } })`);
+        `core.dataFormats.debug.write(stdout, "x", { layout: @compact, palette: { string: { color: "${color}" } } })`);
     };
 
     expect(by('green')).toBe('\x1b[32m"x"\x1b[0m\n');
     expect(by('xterm2')).toBe('\x1b[38;5;2m"x"\x1b[0m\n');
     expect(by('#00cd00')).toBe('\x1b[38;2;0;205;0m"x"\x1b[0m\n');
     expect(printed(
-      'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: {'
+      'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: {'
       + ' key: { color: "red" }, int: { color: "xterm28" },'
       + ' string: { color: "#a6e22e", background: "brightBlack" } } })'))
       .toBe('{\x1b[31ma\x1b[0m:[\x1b[38;5;28m1\x1b[0m,'
@@ -529,7 +529,7 @@ describe('a stream printing by a style', () => {
   test('styles only what the palette names', () => {
     const at = (palette) => {
       return printed(
-        `stdout.printValue([1, "x"], { layout: @compact, palette: ${palette} })`);
+        `core.dataFormats.debug.write(stdout, [1, "x"], { layout: @compact, palette: ${palette} })`);
     };
 
     expect(at('{ int: { color: "red" } }')).toBe('[\x1b[31m1\x1b[0m,"x"]\n');
@@ -541,26 +541,27 @@ describe('a stream printing by a style', () => {
   test('wraps plain text at a width, with no escape sequence', () => {
     const long = `"${'x'.repeat(100)}"`;
     const text =
-      printed(`stdout.printValue(${long}, { layout: @compact, width: 50 })`);
+      printed(`core.dataFormats.debug.write(stdout, ${long}, { layout: @compact, width: 50 })`);
 
     expect(text.split('\n')).toHaveLength(4);
     expect(text).not.toContain('\x1b');
     expect(text.endsWith('"\n')).toBe(true);
     expect(printed(
-      `stdout.printValue(${long}, { layout: @compact, width: @none })`))
+      `core.dataFormats.debug.write(stdout, ${long}, { layout: @compact, width: @none })`))
       .toBe(`${long}\n`);
     expect(printed(
-      `stdout.printValue(${long}, { layout: @compact, palette: {}, width: 50 })`))
+      `core.dataFormats.debug.write(stdout, ${long}, { layout: @compact, palette: {}, width: 50 })`))
       .toBe(text);
   });
 
   test('wraps at a width, and not without one', () => {
     const long    = `"${'x'.repeat(100)}"`;
     const options = `{ layout: @compact, ${STYLE}`;
-    const narrow  = printed(`stdout.printValue(${long}, ${options}, width: 50 })`);
-    const wide    = printed(`stdout.printValue(${long}, ${options} })`);
+    const write   = 'core.dataFormats.debug.write';
+    const narrow  = printed(`${write}(stdout, ${long}, ${options}, width: 50 })`);
+    const wide    = printed(`${write}(stdout, ${long}, ${options} })`);
     const none    =
-      printed(`stdout.printValue(${long}, ${options}, width: @none })`);
+      printed(`${write}(stdout, ${long}, ${options}, width: @none })`);
 
     expect(narrow.split('\n')).toHaveLength(4);
     expect(wide).toBe(`\x1b[32m${long}\x1b[0m\n`);
@@ -573,17 +574,17 @@ describe('a stream printing by a style', () => {
     const run = (text) =>
       prepare(text).evaluateElseNull(vat.globalEnvironment);
 
-    expect(() => run('stdout.printValue(1, { color: @rgb, palette: {} })'))
+    expect(() => run('core.dataFormats.debug.write(stdout, 1, { color: @rgb, palette: {} })'))
       .toThrow('Unknown print option: `color`.');
-    expect(() => run('stdout.printValue(1, { color: @none })'))
+    expect(() => run('core.dataFormats.debug.write(stdout, 1, { color: @none })'))
       .toThrow('Unknown print option: `color`.');
     expect(() => run(
-      'stdout.printValue(1, { palette: { int: { color: { rgb: "#c00" } } } })'))
+      'core.dataFormats.debug.write(stdout, 1, { palette: { int: { color: { rgb: "#c00" } } } })'))
       .toThrow('Invalid color: must be one color, as a string');
     expect(() => run(
-      'stdout.printValue(1, { palette: {}, width: 12 })'))
+      'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: 12 })'))
       .toThrow(FabrivalRuntimeError);
-    expect(() => run('stdout.printValue(1, { width: 12 })'))
+    expect(() => run('core.dataFormats.debug.write(stdout, 1, { width: 12 })'))
       .toThrow(FabrivalRuntimeError);
     expect(out).toStrictEqual([]);
   });

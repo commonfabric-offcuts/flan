@@ -179,7 +179,7 @@ describe('BuiltIns', () => {
 
     expect(run('stdout.printStr("a\\n")')).toBeNull();
     expect(run('stderr.printStr("b")')).toBeNull();
-    expect(run('stderr.printValue(1, { format: @json })')).toBeNull();
+    expect(run('core.dataFormats.json.write(stderr, 1)')).toBeNull();
     expect(calls[0]).toStrictEqual(['out', 'str', 'a\n']);
     expect(calls[1]).toStrictEqual(['err', 'str', 'b']);
     expect(calls[2][0]).toBe('err');

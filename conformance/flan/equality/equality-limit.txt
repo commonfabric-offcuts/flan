@@ -173,13 +173,13 @@ instances.flan:
 const one = core.dataFormats.fval1.read(stdin)
 const same = core.dataFormats.fval1.read(stdin)
 const two = core.dataFormats.fval1.read(stdin)
-stdout.printValue([intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)], { layout: @compact })
+core.dataFormats.debug.write(stdout, [intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)], { layout: @compact })
 const deep = #T@1(one); const deepSame = #T@1(same)
-stdout.printValue([intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })], { layout: @compact })
-stdout.printValue([intrinsics."infix :==:"(deep, deep), intrinsics."infix :!=:"(deep, deep), intrinsics."infix :==:"([deep], [deep])], { layout: @compact })
-stdout.printValue("before", { layout: @compact })
-stdout.printValue(intrinsics."infix :==:"(deep, deepSame), { layout: @compact })
-stdout.printValue("after", { layout: @compact })
+core.dataFormats.debug.write(stdout, [intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })], { layout: @compact })
+core.dataFormats.debug.write(stdout, [intrinsics."infix :==:"(deep, deep), intrinsics."infix :!=:"(deep, deep), intrinsics."infix :==:"([deep], [deep])], { layout: @compact })
+core.dataFormats.debug.write(stdout, "before", { layout: @compact })
+core.dataFormats.debug.write(stdout, intrinsics."infix :==:"(deep, deepSame), { layout: @compact })
+core.dataFormats.debug.write(stdout, "after", { layout: @compact })
 --
 
 $ flan instances.flan < instances.fval
@@ -189,7 +189,7 @@ $ flan instances.flan < instances.fval
 "before"
 --
 stderr:
-instances.flan:9:19-57: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:9:38-76: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -206,7 +206,7 @@ instancesNe.fval:
 instancesNe.flan:
 const one = core.dataFormats.fval1.read(stdin)
 const same = core.dataFormats.fval1.read(stdin)
-stdout.printValue(intrinsics."infix :!=:"(#T@1(one), #T@1(same)), { layout: @compact })
+core.dataFormats.debug.write(stdout, intrinsics."infix :!=:"(#T@1(one), #T@1(same)), { layout: @compact })
 --
 
 instancesMethod.fval:
@@ -217,7 +217,7 @@ instancesMethod.fval:
 instancesMethod.flan:
 const one = core.dataFormats.fval1.read(stdin)
 const two = core.dataFormats.fval1.read(stdin)
-stdout.printValue(#T@1(one)."op :==:"(#T@1(two)), { layout: @compact })
+core.dataFormats.debug.write(stdout, #T@1(one)."op :==:"(#T@1(two)), { layout: @compact })
 --
 
 instancesInside.fval:
@@ -228,21 +228,21 @@ instancesInside.fval:
 instancesInside.flan:
 const one = core.dataFormats.fval1.read(stdin)
 const same = core.dataFormats.fval1.read(stdin)
-stdout.printValue(intrinsics."infix :==:"([1, one], [1, same]), { layout: @compact })
-stdout.printValue(intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same], a: 1 }), { layout: @compact })
+core.dataFormats.debug.write(stdout, intrinsics."infix :==:"([1, one], [1, same]), { layout: @compact })
+core.dataFormats.debug.write(stdout, intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same], a: 1 }), { layout: @compact })
 --
 
 $ flan instancesNe.flan < instancesNe.fval
 --
 stderr:
-instancesNe.flan:3:19-64: Cannot compare the values: nesting too deep: more than 512 levels.
+instancesNe.flan:3:38-83: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ flan instancesMethod.flan < instancesMethod.fval
 --
 stderr:
-instancesMethod.flan:3:19-48: Cannot compare the values: nesting too deep: more than 512 levels.
+instancesMethod.flan:3:38-67: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -250,7 +250,7 @@ $ flan instancesInside.flan < instancesInside.fval
 true
 --
 stderr:
-instancesInside.flan:4:19-88: Cannot compare the values: nesting too deep: more than 512 levels.
+instancesInside.flan:4:38-107: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

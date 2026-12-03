@@ -23,7 +23,7 @@ Contents:
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
 * [Data formats](./data-formats.md): `core.dataFormats`, the formats a
-  program reads values from a stream in.
+  program reads values from a stream in, and prints them to one in.
 * [Breakers](./breaker.md): the objects a `block` makes, whose `break`
   ends it early.
 * [The file system](./file-system.md): the object through which a program

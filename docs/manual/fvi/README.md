@@ -799,26 +799,26 @@ process, whatever the output options are: with `--write-to` or `--append-to`,
 the results go to the file and what is printed to `stdout` still goes to the
 standard output.
 
-What is printed and the results come out in the order they are produced,
-under either `--incremental-writes` setting: text printed while an expression is
-evaluated is written before that expression's result, and everything printed
-or written before an error is written before its message. A value printed
-with `printValue` is written whole, or as it is made, as the
-[`incrementalWrites`](../runtime/streams.md#the-print-options) option of that call
-says, wherever it is printed to; `--incremental-writes` is about the results,
-and has no part in it.
+What is printed and the results come out in the order they are produced, under
+either `--incremental-writes` setting: text printed while an expression is
+evaluated is written before that expression's result, and everything printed or
+written before an error is written before its message. A value printed with a
+data format's `write` is written whole, or as it is made, as the
+[`incrementalWrites`](../runtime/data-formats.md#the-print-options) option of
+that call says, wherever it is printed to; `--incremental-writes` is about the
+results, and has no part in it.
 
 What a program prints is not [colored](#terminal-output) or laid out for a
-terminal by `fvi`, whatever the stream is and whatever the `--tty` option
-is: it is plain text as it stands, unless the program asks for more with
-the options of a stream's methods: a width or a
-[style](../runtime/streams.md#the-style-options) for a value, or a
-[style](../runtime/streams.md#the-style-of-a-printed-string) for a string.
-The results themselves are printed as `printValue` prints, with the options
-that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
+terminal by `fvi`, whatever the stream is and whatever the `--tty` option is: it
+is plain text as it stands, unless the program asks for more with the options of
+a data format's `write` and a stream's methods: a width or a
+[style](../runtime/data-formats.md#the-style-options) for a value, or a
+[style](../runtime/streams.md#the-style-of-a-printed-string) for a string. The
+results themselves are printed as a data format's `write` prints, with the
+options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
 
 ```
-$ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printValue(it.length)' <<<'[1, 2]'
+$ fvi --write-format=compact 'stdout.printStr("before\n"); it; core.dataFormats.debug.write(stdout, it.length)' <<<'[1, 2]'
 before
 [1,2]
 2

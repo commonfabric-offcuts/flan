@@ -81,7 +81,7 @@ function run(args, opts = {}) {
 describe('run()', () => {
   test('runs a program from a file, with its arguments as strings', () => {
     const files = {
-      'p.flan': 'stdout.printValue(globals.args, { layout: @compact })'
+      'p.flan': 'core.dataFormats.debug.write(stdout, globals.args, { layout: @compact })'
     };
 
     expect(run(['p.flan', 'a', '--b'], { files }))
@@ -126,12 +126,12 @@ describe('run()', () => {
 
   test('has `stdin` at its end for a program read from stdin', () => {
     expect(run(['-'], {
-      stdin: 'stdout.printValue(stdin.readAll().length)'
+      stdin: 'core.dataFormats.debug.write(stdout, stdin.readAll().length)'
     })).toEqual({ status: 0, stdout: '0\n', stderr: '' });
   });
 
   test('takes the text with `--eval`, `-` being text', () => {
-    expect(run(['--eval', 'stdout.printValue([1, 2].length)']))
+    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, [1, 2].length)']))
       .toEqual({ status: 0, stdout: '2\n', stderr: '' });
     expect(run(['--eval', '-']).stderr)
       .toBe('program:1:2: Expected an expression.\n');
@@ -184,14 +184,14 @@ describe('run()', () => {
   });
 
   test('takes everything after the program as arguments', () => {
-    expect(run(['--eval', 'stdout.printValue(globals.args.length)',
+    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.args.length)',
       '--eval', '--tty=x']).stdout).toBe('2\n');
   });
 
   test('passes `argv` and `env` in `globals`', () => {
-    expect(run(['--eval', 'stdout.printValue(globals.env, { layout: @compact })'])
+    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.env, { layout: @compact })'])
       .stdout).toBe('{HOME:"/h"}\n');
-    expect(run(['--eval', 'stdout.printValue(globals.argv.length)', 'x'])
+    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.argv.length)', 'x'])
       .stdout).toBe('4\n');
   });
 

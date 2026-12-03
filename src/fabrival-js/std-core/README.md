@@ -15,9 +15,11 @@ there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to.
 `FabricOutputStream` is the output stream object, of class `OutputStream`, a
 place to print to (such as the standard output): a value of type `object`
-whose `printStr()`, `printValue()`, and `writeBytes()` hand what a program
-writes to the print sink that whatever makes the stream supplies, and whose
-`close()` closes it. `FabricInputStream` is the
+whose `printStr()` and `writeBytes()` hand what a program writes to the
+print sink that whatever makes the stream supplies, and whose `close()`
+closes it. It knows no format: its plain method `writeValue()`, which no
+program reaches, is the internal writing interface through which a data
+format's `write()` hands a value and its `PrintFormat` to the print sink. `FabricInputStream` is the
 input stream object, of class `InputStream`, a place to read from (such as
 the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
 from the byte source that whatever makes the stream supplies, waiting for
@@ -32,7 +34,9 @@ bytes before as the parser's `origin` read option.
 `core.DataFormats` (not a type of its own) holding the data formats by name,
 each a `FabricDataFormat`, an `instance` tagged `core.DataFormat` whose
 `read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments
-through the codecs' parsers, and `string`, text split into strings);
+through the codecs' parsers, and `string`, text split into strings) and
+whose `write()` takes an output stream (the same value formats, and the
+`debug` form), each as the format goes;
 `FabricDataFormats.forNameElseNull()` is how `fvi` finds the parser it reads
 its input with, so that the two read in the same formats.
 Both streams' `close()` makes later reads or writes errors.

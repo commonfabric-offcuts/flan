@@ -54,7 +54,7 @@ export class FviRunner {
    * @type {ValuePrinter} What prints the results: the printer for the format
    * which the options and the facts about the output resolve to
    * (`Options#printOptions()`). It is a printer like the one a program's
-   * `printValue()` call gets for its own options.
+   * `write()` call gets for its own options.
    */
   #printer;
 
@@ -158,7 +158,8 @@ export class FviRunner {
   /**
    * Evaluates each expression in an environment, printing each result as it
    * is produced, to where the results go, by `ResultsOutput#printValue()`:
-   * the call a program's `printValue()` comes to, with the results' printer.
+   * the call a program's data format `write()` comes to, with the results'
+   * printer.
    * Reports a runtime error, which ends the run with status 1.
    *
    * @param {Environment} env The environment: the standard global
@@ -438,8 +439,8 @@ export class FviRunner {
    * Makes the printer for the results: the one for the format which the
    * options (the write format, `--tty`, and `--incremental-writes`) and the
    * facts about the output resolve to. The resolution is
-   * `Options#printOptions()`, which gives
-   * the options record a program would hand to `printValue()` to print as
+   * `Options#printOptions()`, which gives the options record (less its
+   * format) a program would hand to a data format's `write()` to print as
    * the results are printed; the record becomes a format and then a printer
    * exactly as a program's would (`PrintFormat.fromOptions()`, and a
    * `ValuePrinter`). The one thing this can find wrong is a palette that

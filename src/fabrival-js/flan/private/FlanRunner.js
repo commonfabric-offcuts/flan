@@ -331,9 +331,9 @@ failed as it ran; 2 for a usage error.`;
     const prepared = FlanRuntime.prepareExpression(program);
 
     // With `--eval`, the program's value, if it produces one, is printed to
-    // `stdout` as the program's own `stdout.printValue()` would with no
-    // options: the expression's, or the block's (its `=>` result). A
-    // program run from a file prints only what it prints itself.
+    // `stdout` as the program's own `core.dataFormats.debug.write(stdout, v)`
+    // would with no options: the expression's, or the block's (its `=>`
+    // result). A program run from a file prints only what it prints itself.
     // The files the program opened and left open are closed when it ends,
     // however it ends.
     const fileSystem = globalEnv.lookupElseNull('fileSystem');

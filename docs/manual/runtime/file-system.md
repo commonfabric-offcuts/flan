@@ -47,7 +47,7 @@ program ends.
 ```
 $ flan --eval 'const out = fileSystem.openWrite("notes.txt")
 out.printStr("one\n")
-out.printValue([1, 2], { format: @fval1, layout: @compact })
+core.dataFormats.fval1.write(out, [1, 2], { layout: @compact })
 out.close()
 => core.dataFormats.string.read(fileSystem.openRead("notes.txt"), { toEnd: true })'
 """

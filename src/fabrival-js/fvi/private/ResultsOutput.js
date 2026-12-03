@@ -107,7 +107,7 @@ export class ResultsOutput {
 
   /**
    * Prints a value to a place, by a printer, followed by a newline. This is
-   * what a stream's `printValue()` comes to (the printer being the one for
+   * what a data format's `write()` comes to (the printer being the one for
    * the program's options) and what writes each result (the printer being
    * the run's printer for its results): the same call, so that a result is
    * written exactly as a program would print it with the options the run

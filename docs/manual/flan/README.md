@@ -561,7 +561,7 @@ block done { while (true) { while (true) { break done => @outer } } }
 $ printf '3 1 4' | flan --eval 'while (true) {
   const v = core.dataFormats.fval1.read(stdin) ?? (break)
   if (v == 1) { continue }
-  stdout.printValue(v)
+  core.dataFormats.debug.write(stdout, v)
 }'
 3
 4
@@ -2112,8 +2112,8 @@ FVAL1 rather than a part of a program.
   The methods Flan defines, and what each accepts, are listed on the type
   pages, and the ones every type has, `.type` and `.hash()`, among the
   [universal methods](../data-model/README.md#universal-methods). A method
-  may take optional arguments after its required ones, as a stream's
-  `printValue` does; its page says so.
+  may take optional arguments after its required ones, as a data format's
+  `write` does; its page says so.
 * In a statement sequence, the statements are evaluated in order, each once. An
   expression is evaluated in the sequence's environment as it then stands, and
   yields its own result, or none. A

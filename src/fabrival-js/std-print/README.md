@@ -1,10 +1,10 @@
 @this/std-print
 ===============
 
-Printing: the one path by which a value becomes printed text, for a stream's
-`printValue()` and for a host which writes values of its own. `PrintFormat`
-is how a value is printed, as a stream's `printValue()` options give it (a
-format, a layout, a prefix, a width, a style, and whether the text is written
+Printing: the one path by which a value becomes printed text, for a data
+format's `write()` and for a host which writes values of its own.
+`PrintFormat` is how a value is printed, as a data format's `write()` gives
+it, its format and its options (a layout, a prefix, a width, a style, and whether the text is written
 as it is made); its style is a `PrintStyle`, which carries the whole palette
 to style by; and `PrintTextStyle` is the style that `printStr()`'s options
 give text. `ValueFormatter` writes a value in a format given as data, through

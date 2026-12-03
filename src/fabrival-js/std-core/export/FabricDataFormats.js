@@ -3,6 +3,7 @@ import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser, JsoncParser } from '@this/codec-json';
 import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
 
+import { DebugDataFormat } from '#p/DebugDataFormat';
 import { ReadOptions } from '#p/ReadOptions';
 import { StringDataFormat } from '#p/StringDataFormat';
 import { ValueDataFormat } from '#p/ValueDataFormat';
@@ -30,6 +31,11 @@ export class FabricDataFormats extends FabricInstance {
   //
   // Instance members
   //
+
+  /** @returns {FabricDataFormat} The model method `get debug`. */
+  ['_model_get debug']() {
+    return FabricDataFormats.#DEBUG;
+  }
 
   /** @returns {FabricDataFormat} The model method `get fval1`. */
   ['_model_get fval1']() {
@@ -60,6 +66,9 @@ export class FabricDataFormats extends FabricInstance {
   // Static members
   //
 
+  /** @type {DebugDataFormat} The `debug` form, write-only. */
+  static #DEBUG = new DebugDataFormat();
+
   /** @type {ValueDataFormat} FVAL1. */
   static #FVAL1 = new ValueDataFormat(ReadOptions.FVAL1, Fval1Parser);
 
@@ -77,7 +86,7 @@ export class FabricDataFormats extends FabricInstance {
 
   /** @type {ReadonlyArray<FabricDataFormat>} The formats, in name order. */
   static #FORMATS = Object.freeze([
-    FabricDataFormats.#FVAL1, FabricDataFormats.#FVJ1,
+    FabricDataFormats.#DEBUG, FabricDataFormats.#FVAL1, FabricDataFormats.#FVJ1,
     FabricDataFormats.#JSON, FabricDataFormats.#JSONC,
     FabricDataFormats.#STRING
   ]);

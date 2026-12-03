@@ -69,11 +69,10 @@ $ flan --eval 'const s = fileSystem.openRead("values.fval"); => [core.dataFormat
 
 #
 # `openWrite()` empties the file first, or with `append` adds to its end,
-# creating it if it is not there; `printStr()`, `printValue()`, and
-# `writeBytes()` write to it, plain (a file is never a terminal). Each case
-# that writes a file writes its own, since a file's cases run at once, and
-# is a shell command line beyond the in-process run's (which writes no
-# files).
+# creating it if it is not there; `printStr()`, `writeBytes()`, and a data
+# format's `write()` write to it, plain (a file is never a terminal). Each case
+# that writes a file writes its own, since a file's cases run at once, and is a
+# shell command line beyond the in-process run's (which writes no files).
 #
 
 $ flan --eval 'const o = fileSystem.openWrite("emptied.txt"); o.printStr("new\n"); o.close()' \
@@ -87,7 +86,7 @@ earlier text
 more
 --
 
-$ flan --eval 'const o = fileSystem.openWrite("made.txt"); o.printValue([1, "x"]); o.writeBytes(#0x[41420a]); o.close()' \
+$ flan --eval 'const o = fileSystem.openWrite("made.txt"); core.dataFormats.debug.write(o, [1, "x"]); o.writeBytes(#0x[41420a]); o.close()' \
   && cat made.txt
 [
   1,

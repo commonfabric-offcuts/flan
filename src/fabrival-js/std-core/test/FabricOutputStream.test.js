@@ -4,8 +4,16 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { FabricOutputStream } from '@this/std-core';
+import { FabricDataFormats, FabricOutputStream } from '@this/std-core';
 import { PrintFormat, PrintTextStyle } from '@this/std-print';
+
+/**
+ * Gets a data format by name.
+ *
+ * @param {string} name The name.
+ * @returns {*} The format.
+ */
+const dataFormat = (name) => FabricDataFormats.forNameElseNull(name);
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -120,47 +128,58 @@ describe('FabricOutputStream', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('`printValue` passes the value on with the default format', () => {
+  test('a data format\'s `write` passes the value on with its format', () => {
     const { stream, calls } = recording();
     const value             = new FabricInt(1n);
 
-    expect(stream._model_printValue(value)).toBeNull();
+    expect(dataFormat('debug')._model_write(stream, value)).toBeNull();
     expect(calls).toStrictEqual([['value', value, PrintFormat.DEFAULT]]);
+    expect(dataFormat('fval1')._model_write(stream, value)).toBeNull();
+    expect(calls[1][2].format).toBe('fval1');
+    expect(calls[1][2].indented).toBe(true);
   });
 
-  test('`printValue` reads its options', () => {
+  test('a data format\'s `write` reads its options', () => {
     const { stream, calls } = recording();
     const value             = new FabricInt(1n);
-    const options           =
-      Fval1Parser.parseOne('{ format: @json, layout: @compact }');
+    const options           = Fval1Parser.parseOne('{ layout: @compact }');
 
-    expect(stream._model_printValue(value, options)).toBeNull();
+    expect(dataFormat('json')._model_write(stream, value, options)).toBeNull();
     expect(calls[0][2].format).toBe('json');
     expect(calls[0][2].indented).toBe(false);
-    expect(stream._model_printValue(value, Fval1Parser.parseOne('{}')))
-      .toBeNull();
+    expect(dataFormat('debug')._model_write(
+      stream, value, Fval1Parser.parseOne('{}'))).toBeNull();
     expect(calls[1][2].format).toBe('debug');
     expect(calls[1][2].indented).toBe(true);
   });
 
-  test('`printValue` refuses options which are not a record or not valid', () => {
+  test('a data format\'s `write` refuses arguments which are not as needed', () => {
     const { stream, calls } = recording();
     const value             = new FabricInt(1n);
+    const debug             = dataFormat('debug');
 
-    expect(() => stream._model_printValue(value, new FabricSymbol('json')))
-      .toThrow('Argument 2 of `.printValue()` must be a value of type '
+    expect(() => debug._model_write(stream, value, new FabricSymbol('json')))
+      .toThrow('Argument 3 of `.write()` must be a value of type '
         + '`record`; got `symbol`.');
-    expect(() => stream._model_printValue(
-      value, Fval1Parser.parseOne('{ format: @yaml }')))
-      .toThrow('Unknown print format: `yaml`.');
+    expect(() => debug._model_write(
+      stream, value, Fval1Parser.parseOne('{ format: @json }')))
+      .toThrow('Unknown print option: `format`.');
+    expect(() => debug._model_write(value, value))
+      .toThrow('Argument 1 of `.write()` must be an object of class '
+        + '`OutputStream`; got a value of type `int`.');
     expect(calls).toStrictEqual([]);
+  });
+
+  test('has no model method `printValue`', () => {
+    expect(/** @type {*} */ (FabricOutputStream.prototype)._model_printValue)
+      .toBeUndefined();
   });
 
   test('each method declares one optional argument', () => {
     const { stream } = recording();
 
-    expect(stream._model_printValue).toHaveLength(1);
-    expect(BaseFabricValue.optionalArgumentsOf(stream._model_printValue))
+    expect(dataFormat('debug')._model_write).toHaveLength(2);
+    expect(BaseFabricValue.optionalArgumentsOf(dataFormat('debug')._model_write))
       .toBe(1);
     expect(stream._model_printStr).toHaveLength(1);
     expect(BaseFabricValue.optionalArgumentsOf(stream._model_printStr))
@@ -240,7 +259,7 @@ describe('FabricOutputStream', () => {
     expect(closes).toBe(1);
     expect(() => stream._model_printStr(new FabricString('x')))
       .toThrow(closed);
-    expect(() => stream._model_printValue(new FabricInt(1n)))
+    expect(() => dataFormat('debug')._model_write(stream, new FabricInt(1n)))
       .toThrow(closed);
     expect(() => stream._model_writeBytes(new FabricBlob(Uint8Array.of(1))))
       .toThrow(closed);

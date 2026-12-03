@@ -61,16 +61,15 @@ discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../runtime/streams.md)) is its output; a program run from a file
 prints nothing more. With `--eval`, the program's value, if it has one, is
-printed to `stdout` as the program's own `stdout.printValue()` would print it
-with no options: the value of the one expression, or of the block's `=>`
-statement. A block with no `=>` statement, or whose result produces `void`,
-prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'`
-prints `b`'s value. Whether the program's value may be `void` is for the
-program to say: a result or expression marked with a `?` (`=> ?<operand>`,
-or `--eval '?<operand>'`) is in a position which
-[accepts `void`](../flan/README.md#producing-void), so that
-`--eval '?{ a: 1 }[@b]'` prints nothing where `--eval '{ a: 1 }[@b]'` is the
-error ``No such key: `b`.``
+printed to `stdout` as the program's own `core.dataFormats.debug.write(stdout,
+<value>)` would print it with no options: the value of the one expression, or of
+the block's `=>` statement. A block with no `=>` statement, or whose result
+produces `void`, prints nothing, so `--eval 'a; b'` prints nothing where `--eval
+'a; => b'` prints `b`'s value. Whether the program's value may be `void` is for
+the program to say: a result or expression marked with a `?` (`=> ?<operand>`,
+or `--eval '?<operand>'`) is in a position which [accepts
+`void`](../flan/README.md#producing-void), so that `--eval '?{ a: 1 }[@b]'`
+prints nothing where `--eval '{ a: 1 }[@b]'` is the error ``No such key: `b`.``
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
@@ -91,7 +90,7 @@ the files still open when the program ends, however it ends.
 ```
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
-$ printf 'stdout.printValue(stdin.readByte() ?? @none)' | flan -
+$ printf 'core.dataFormats.debug.write(stdout, stdin.readByte() ?? @none)' | flan -
 @none
 $ printf '[1, 2]\n{ a: 3 }' | flan --eval '[core.dataFormats.fval1.read(stdin)[1], core.dataFormats.fval1.read(stdin)[@a]]'
 [
@@ -103,7 +102,7 @@ $ printf '{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, { 
 ```
 
 ```
-$ flan --eval 'stdout.printValue([1, 2].length)'
+$ flan --eval 'core.dataFormats.debug.write(stdout, [1, 2].length)'
 2
 $ flan --eval '[1, 2].length'
 2
@@ -115,7 +114,7 @@ $ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 $ flan --eval 'const n = [1, 2, 3].length; [n, n]'
 $ flan --eval '{ const n = 2; => n }'
 2
-$ flan --eval 'stdout.printValue(globals.args, { layout: @compact })' a --b
+$ flan --eval 'core.dataFormats.debug.write(stdout, globals.args, { layout: @compact })' a --b
 ["a","--b"]
 ```
 
@@ -185,7 +184,7 @@ itself (the AST that `--debug-ast` writes), and what the program prints to
 `stdout` and `stderr` without saying how. A value printed with no `palette`
 or no `width` of its own takes them from `flan`'s settings for that stream,
 worked out as `fvi` works out its results' (see
-[the style options](../runtime/streams.md#the-style-options)): detection,
+[the style options](../runtime/data-formats.md#the-style-options)): detection,
 under `--tty`'s `@auto`, goes by each stream separately, so one can be a
 terminal and the other not, while a `--tty` which sets a value sets it for
 both. What the program gives itself is used as given, and `printStr` is

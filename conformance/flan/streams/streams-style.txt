@@ -1,12 +1,12 @@
 #
-# The style options of `printValue`: `palette` and `width`. A program gives
-# the whole palette to style by, each of its colors exactly the color to
-# write, and no color is derived from another. Where it gives no `palette` or
-# no `width`, the stream takes `fvi`'s settings for it, from the `--tty`
-# option and what is detected (none here: the output is not a terminal, so
-# only a `--tty` which sets a value has an effect).
-# The rendering is the one `fvi` gives its results (`cli/tty/` has its rules
-# in full). In most cases here the palette is the value read, `it`.
+# The style options of a data format's `write`: `palette` and `width`. A program
+# gives the whole palette to style by, each of its colors exactly the color to
+# write, and no color is derived from another. Where it gives no `palette` or no
+# `width`, the stream takes `fvi`'s settings for it, from the `--tty` option and
+# what is detected (none here: the output is not a terminal, so only a `--tty`
+# which sets a value has an effect). The rendering is the one `fvi` gives its
+# results (`cli/tty/` has its rules in full). In most cases here the palette is
+# the value read, `it`.
 #
 
 palette.fval:
@@ -49,7 +49,7 @@ palette-mixed.fval:
 --
 
 palette-per-depth.fval:
-// Not a palette for `printValue`: a color given per depth, as the palettes
+// Not a palette for `write`: a color given per depth, as the palettes
 // of `--tty` may give one.
 {
   string: { color: { ansi16: "blue", rgb: "#5454b4" } }
@@ -95,14 +95,14 @@ palette-per-mode.fval:
 # color, in which case it is styled by `fvi`'s palette, as a result is.
 #
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact })' | quote
 """
 {a:[1,"x"]}
 """
 --
 
 $ fvi --no-read --tty='{ color: @ansi16 }' \
-  'stdout.printValue({ a: [1, "x"] }, { layout: @compact })' | quote
+  'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact })' | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
@@ -113,14 +113,14 @@ $ fvi --no-read --tty='{ color: @ansi16 }' \
 # of `--tty` has nothing to do with it.
 #
 
-$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
 $ fvi --tty='{ color: @none }' \
-  'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' \
+  'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' \
   < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
@@ -128,14 +128,14 @@ $ fvi --tty='{ color: @none }' \
 --
 
 $ fvi --tty='{ color: @rgb }' \
-  'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' \
+  'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' \
   < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1, "x"] }, { palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { palette: it })' < palette.fval | quote
 """
 {
   \e[1;31ma\e[0m: [
@@ -146,7 +146,7 @@ $ fvi 'stdout.printValue({ a: [1, "x"] }, { palette: it })' < palette.fval | quo
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: { string: { color: "red", bold: true } } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: { string: { color: "red", bold: true } } })' | quote
 """
 {a:[1,\e[1;31m"x"\e[0m]}
 """
@@ -160,33 +160,33 @@ $ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette:
 # in one style: none is changed to match another.
 #
 
-$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' < palette-xterm.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' < palette-xterm.fval | quote
 """
 {\e[1;38;5;1ma\e[0m:[\e[38;5;4m1\e[0m,\e[38;5;28m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1, 2.5, "x"] }, { layout: @compact, palette: it })' < palette-rgb.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, 2.5, "x"] }, { layout: @compact, palette: it })' < palette-rgb.fval | quote
 """
 {\e[1;38;2;205;0;0ma\e[0m:[\e[38;2;0;0;238m1\e[0m,\e[38;2;0;0;238m2.5\e[0m\
 ,\e[38;2;166;226;46m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' < palette-mixed.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' < palette-mixed.fval | quote
 """
 {\e[1;31;48;2;229;229;229ma\e[0m:[\e[38;5;28;100m1\e[0m\
 ,\e[38;2;166;226;46;48;5;236m"x"\e[0m]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue("x", { layout: @compact, palette: { string: { color: "brightCyan", background: "brightWhite" } } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", { layout: @compact, palette: { string: { color: "brightCyan", background: "brightWhite" } } })' | quote
 """
 \e[96;107m"x"\e[0m
 """
 --
 
-$ fvi --no-read 'stdout.printValue("x", { layout: @compact, palette: { string: { color: "xterm0", background: "xterm255" } } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", { layout: @compact, palette: { string: { color: "xterm0", background: "xterm255" } } })' | quote
 """
 \e[38;5;0;48;5;255m"x"\e[0m
 """
@@ -196,32 +196,32 @@ $ fvi --no-read 'stdout.printValue("x", { layout: @compact, palette: { string: {
 # Every format is styled.
 #
 
-$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @fval1, layout: @compact, prefixed: true, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.fval1.write(stdout, { a: [1.5, "x"] }, { layout: @compact, prefixed: true, palette: it })' < palette.fval | quote
 """
 fval1:{\e[1;31ma\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @fvj1, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.fvj1.write(stdout, { a: [1.5, "x"] }, { palette: it })' < palette.fval | quote
 """
 fvj1:{\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @json, layout: @compact, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.json.write(stdout, { a: [1.5, "x"] }, { layout: @compact, palette: it })' < palette.fval | quote
 """
 {\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1.5, "x"] }, { format: @jsonc, layout: @compact, prefixed: true, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.jsonc.write(stdout, { a: [1.5, "x"] }, { layout: @compact, prefixed: true, palette: it })' < palette.fval | quote
 """
 // -*- jsonc -*-
 {\e[1;31m"a"\e[0m:[\e[34m1.5\e[0m,\e[32m"x"\e[0m]}
 """
 --
 
-$ fvi 'stdout.printValue({ a: [1, iota] }, { format: @debug, layout: @compact, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, iota] }, { layout: @compact, palette: it })' < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,#object(iota)]}
 """
@@ -234,19 +234,19 @@ $ fvi 'stdout.printValue({ a: [1, iota] }, { format: @debug, layout: @compact, p
 # `colorMode` and `paletteOverrides` of `--tty` change nothing.
 #
 
-$ fvi 'stdout.printValue({ a: [1, "x", true, @sym] }, { layout: @compact, palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x", true, @sym] }, { layout: @compact, palette: it })' < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m,true,@sym]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: { string: {}, int: { color: null } } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: { string: {}, int: { color: null } } })' | quote
 """
 {a:[1,"x"]}
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: {} })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: {} })' | quote
 """
 {a:[1,"x"]}
 """
@@ -256,7 +256,7 @@ $ fvi --tty="{ colorMode: @dark, \
     \
     \
     paletteOverrides: { int: { color: \"cyan\" } } }" \
-  'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' \
+  'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' \
   < palette.fval | quote
 """
 {\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m"x"\e[0m]}
@@ -268,7 +268,7 @@ $ fvi --tty="{ colorMode: @dark, \
 # as `null` has no entry of its own, so it too is styled by `default`.
 #
 
-$ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' < palette-default.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { layout: @compact, palette: it })' < palette-default.fval | quote
 """
 \e[2m{\e[0m\e[2ma\e[0m\e[2m:\e[0m\e[2m[\e[0m\e[2;31m1\e[0m\e[2m,\e[0m\e[2m\
 "x"\e[0m\e[2m]\e[0m\e[2m}\e[0m
@@ -282,21 +282,21 @@ $ fvi 'stdout.printValue({ a: [1, "x"] }, { layout: @compact, palette: it })' < 
 # The `width` of `--tty` applies where the program gives no `width`.
 #
 
-$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it })' < palette.fval | quote
 """
 \e[32m\
 "0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
 """
 --
 
-$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it, width: @none })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it, width: @none })' < palette.fval | quote
 """
 \e[32m\
 "0123456789012345678901234567890123456789012345678901234567890123456789"\e[0m
 """
 --
 
-$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it, width: 50 })' < palette.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it, width: 50 })' < palette.fval | quote
 """
 \e[32m"012345678901234567890123456789012345678901234567\e[0m\\
 \e[32m8901234567890123456789"\e[0m
@@ -304,7 +304,7 @@ $ fvi 'stdout.printValue("012345678901234567890123456789012345678901234567890123
 --
 
 $ fvi --tty='{ width: 60 }' \
-  'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it })' \
+  'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it })' \
   < palette.fval | quote
 """
 \e[32m"0123456789012345678901234567890123456789012345678901234567\e[0m\\
@@ -312,7 +312,7 @@ $ fvi --tty='{ width: 60 }' \
 """
 --
 
-$ fvi 'stdout.printValue({ a: 1 }, { palette: it, width: @none })' < palette-margin.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: 1 }, { palette: it, width: @none })' < palette-margin.fval | quote
 """
 {
   \e[31ma\e[0m: 1
@@ -320,7 +320,7 @@ $ fvi 'stdout.printValue({ a: 1 }, { palette: it, width: @none })' < palette-mar
 """
 --
 
-$ fvi 'stdout.printValue({ a: 1 }, { palette: it, width: 50 })' < palette-margin.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: 1 }, { palette: it, width: 50 })' < palette-margin.fval | quote
 """
 {\e[47m                                                 \e[0m
   \e[31ma\e[0m: 1\e[47m                                            \e[0m
@@ -341,27 +341,27 @@ wide.fval:
 "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめも"
 --
 
-$ fvi --no-read 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' | quote
 """
 "012345678901234567890123456789012345678901234567\\
 8901234567890123456789"
 """
 --
 
-$ fvi --no-read 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: @none })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { width: @none })' | quote
 """
 "0123456789012345678901234567890123456789012345678901234567890123456789"
 """
 --
 
-$ fvi --no-read 'stdout.printValue([1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000, 9000000], { format: @fval1, layout: @compact, width: 50 })' | quote
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000, 9000000], { layout: @compact, width: 50 })' | quote
 """
 [1000000,2000000,3000000,4000000,5000000,6000000,\\
 7000000,8000000,9000000]
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: { long: "0123456789012345678901234567890123456789012345678901234567890123456789" }, b: 1 }, { format: @fval1, width: 50 })' | quote
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: { long: "0123456789012345678901234567890123456789012345678901234567890123456789" }, b: 1 }, { width: 50 })' | quote
 """
 {
   a: {
@@ -373,14 +373,14 @@ $ fvi --no-read 'stdout.printValue({ a: { long: "0123456789012345678901234567890
 """
 --
 
-$ fvi 'stdout.printValue(it, { format: @fval1, width: 50 })' < wide.fval | quote
+$ fvi 'core.dataFormats.fval1.write(stdout, it, { width: 50 })' < wide.fval | quote
 """
 "あいうえおかきくけこさしすせそたちつてとなにぬね\\
 のはひふへほまみむめも"
 """
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @json, width: 50 })' | quote
+$ fvi --no-read 'core.dataFormats.json.write(stdout, { a: [1.5, "x"] }, { width: 50 })' | quote
 """
 {
   "a": [
@@ -391,7 +391,7 @@ $ fvi --no-read 'stdout.printValue({ a: [1.5, "x"] }, { format: @json, width: 50
 """
 --
 
-$ fvi --no-read 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: {}, width: 50 })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: {}, width: 50 })' | quote
 """
 "012345678901234567890123456789012345678901234567\\
 8901234567890123456789"
@@ -399,7 +399,7 @@ $ fvi --no-read 'stdout.printValue("01234567890123456789012345678901234567890123
 --
 
 $ fvi --no-read --tty='{ color: @ansi16, width: 60 }' \
-  'stderr.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' \
+  'core.dataFormats.debug.write(stderr, "0123456789012345678901234567890123456789012345678901234567890123456789", { width: 50 })' \
   2>&1 | quote
 """
 \e[32m"012345678901234567890123456789012345678901234567\e[0m\e[2;33m\\\e[0m
@@ -411,7 +411,7 @@ $ fvi --no-read --tty='{ color: @ansi16, width: 60 }' \
 # A border, which needs a width of a number of columns.
 #
 
-$ fvi 'stdout.printValue({ a: 1 }, { palette: it, width: 50 })' < palette-border.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, { a: 1 }, { palette: it, width: 50 })' < palette-border.fval | quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m{                                               \e[47m \e[0m
@@ -422,7 +422,7 @@ $ fvi 'stdout.printValue({ a: 1 }, { palette: it, width: 50 })' < palette-border
 """
 --
 
-$ fvi 'stdout.printValue("0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it, width: 50 })' < palette-border.fval | quote
+$ fvi 'core.dataFormats.debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", { palette: it, width: 50 })' < palette-border.fval | quote
 """
 \e[47m                                                  \e[0m
 \e[47m \e[0m\e[32m"0123456789012345678901234567890123456789012345\e[0m\\\e[47m\
@@ -439,14 +439,14 @@ $ fvi 'stdout.printValue("012345678901234567890123456789012345678901234567890123
 # `fvi`'s.
 #
 
-$ fvi 'stderr.printValue([1, "x"], { layout: @compact, palette: it })' < palette.fval 2>&1 | quote
+$ fvi 'core.dataFormats.debug.write(stderr, [1, "x"], { layout: @compact, palette: it })' < palette.fval 2>&1 | quote
 """
 [\e[34m1\e[0m,\e[32m"x"\e[0m]
 """
 --
 
 $ fvi --write-format=compact --tty='{ color: @ansi16 }' \
-  'stdout.printValue("a", { layout: @compact, palette: it }); "b"; stdout.printValue("c", { layout: @compact }); "d"' \
+  'core.dataFormats.debug.write(stdout, "a", { layout: @compact, palette: it }); "b"; core.dataFormats.debug.write(stdout, "c", { layout: @compact }); "d"' \
   < palette-rgb.fval | quote
 """
 \e[38;2;166;226;46m"a"\e[0m
@@ -456,7 +456,7 @@ $ fvi --write-format=compact --tty='{ color: @ansi16 }' \
 """
 --
 
-$ fvi --write-format=compact 'stdout.printValue("a", { layout: @compact, palette: it }); "b"' < palette.fval | quote
+$ fvi --write-format=compact 'core.dataFormats.debug.write(stdout, "a", { layout: @compact, palette: it }); "b"' < palette.fval | quote
 """
 \e[32m"a"\e[0m
 "b"
@@ -469,87 +469,87 @@ $ fvi --write-format=compact 'stdout.printValue("a", { layout: @compact, palette
 # nothing, by giving none).
 #
 
-$ fvi --no-read 'stdout.printValue(1, { color: @ansi16, palette: {} })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { color: @ansi16, palette: {} })'
 --
 stderr:
-program:1:1-53: Unknown print option: `color`.
+program:1:1-72: Unknown print option: `color`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { color: @none })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { color: @none })'
 --
 stderr:
-program:1:1-38: Unknown print option: `color`.
+program:1:1-57: Unknown print option: `color`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, colorMode: @dark })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, colorMode: @dark })'
 --
 stderr:
-program:1:1-55: Unknown print option: `colorMode`.
+program:1:1-74: Unknown print option: `colorMode`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { colorPalette: {} })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { colorPalette: {} })'
 --
 stderr:
-program:1:1-42: Unknown print option: `colorPalette`.
+program:1:1-61: Unknown print option: `colorPalette`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: "{}" })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: "{}" })'
 --
 stderr:
-program:1:1-39: Print option `palette` must be a value of type `record`; got `string`.
+program:1:1-58: Print option `palette` must be a value of type `record`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: null })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: null })'
 --
 stderr:
-program:1:1-39: Print option `palette` must be a value of type `record`; got `null`.
+program:1:1-58: Print option `palette` must be a value of type `record`; got `null`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: { florp: {} } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: { florp: {} } })'
 --
 stderr:
-program:1:1-48: Print option `palette` must be a palette record: Unknown span kind: `florp`.
+program:1:1-67: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: { string: { color: "reddish" } } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: { string: { color: "reddish" } } })'
 --
 stderr:
-program:1:1-67: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1-86: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: { string: { color: "xterm256" } } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: { string: { color: "xterm256" } } })'
 --
 stderr:
-program:1:1-68: Print option `palette` must be a palette record: Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1-87: Print option `palette` must be a palette record: Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: { string: { background: "#a6e2" } } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: { string: { background: "#a6e2" } } })'
 --
 stderr:
-program:1:1-70: Print option `palette` must be a palette record: Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1-89: Print option `palette` must be a palette record: Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: { string: 1 } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: { string: 1 } })'
 --
 stderr:
-program:1:1-48: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
+program:1:1-67: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
 --
 exit 1
 
-$ fvi 'stdout.printValue(1, { palette: it })' < palette-per-mode.fval
+$ fvi 'core.dataFormats.debug.write(stdout, 1, { palette: it })' < palette-per-mode.fval
 --
 stderr:
-stdin: program:1:1-37: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
+stdin: program:1:1-56: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
 --
 exit 1
 
@@ -558,108 +558,108 @@ exit 1
 # palettes of `--tty` may hold, is not one, even with a single depth in it.
 #
 
-$ fvi 'stdout.printValue("x", { palette: it })' < palette-per-depth.fval
+$ fvi 'core.dataFormats.debug.write(stdout, "x", { palette: it })' < palette-per-depth.fval
 --
 stderr:
-stdin: program:1:1-39: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+stdin: program:1:1-58: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue("x", { palette: { string: { background: { rgb: "#5454b4" } } } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", { palette: { string: { background: { rgb: "#5454b4" } } } })'
 --
 stderr:
-program:1:1-83: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:1-102: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue("x", { palette: { string: { color: 28 } } })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", { palette: { string: { color: 28 } } })'
 --
 stderr:
-program:1:1-62: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
+program:1:1-81: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { width: 49 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { width: 49 })'
 --
 stderr:
-program:1:1-35: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+program:1:1-54: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 10001 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: 10001 })'
 --
 stderr:
-program:1:1-51: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+program:1:1-70: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { width: @wide })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { width: @wide })'
 --
 stderr:
-program:1:1-38: Unknown print width: `wide`.
+program:1:1-57: Unknown print width: `wide`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: "80" })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: "80" })'
 --
 stderr:
-program:1:1-50: Print option `width` must be a value of type `int` or `symbol`; got `string`.
+program:1:1-69: Print option `width` must be a value of type `int` or `symbol`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 80. })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: 80. })'
 --
 stderr:
-program:1:1-49: Print option `width` must be a value of type `int` or `symbol`; got `float`.
+program:1:1-68: Print option `width` must be a value of type `int` or `symbol`; got `float`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: @wide })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: @wide })'
 --
 stderr:
-program:1:1-51: Unknown print width: `wide`.
+program:1:1-70: Unknown print width: `wide`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 49 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: 49 })'
 --
 stderr:
-program:1:1-48: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+program:1:1-67: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 10001 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: 10001 })'
 --
 stderr:
-program:1:1-51: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+program:1:1-70: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: 0 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: 0 })'
 --
 stderr:
-program:1:1-47: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
+program:1:1-66: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { palette: {}, width: -80 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { palette: {}, width: -80 })'
 --
 stderr:
-program:1:1-49: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
+program:1:1-68: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
 --
 exit 1
 
-$ fvi 'stdout.printValue(1, { palette: it })' < palette-border.fval
+$ fvi 'core.dataFormats.debug.write(stdout, 1, { palette: it })' < palette-border.fval
 --
 stderr:
-stdin: program:1:1-37: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+stdin: program:1:1-56: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
-$ fvi 'stdout.printValue(1, { palette: it, width: @none })' < palette-border.fval
+$ fvi 'core.dataFormats.debug.write(stdout, 1, { palette: it, width: @none })' < palette-border.fval
 --
 stderr:
-stdin: program:1:1-51: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+stdin: program:1:1-70: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
@@ -668,17 +668,17 @@ exit 1
 # the format cannot write.
 #
 
-$ fvi --no-read 'stdout.printStr("before\n"); stdout.printValue(1, { palette: { florp: {} } }); stdout.printStr("after\n")'
+$ fvi --no-read 'stdout.printStr("before\n"); core.dataFormats.debug.write(stdout, 1, { palette: { florp: {} } }); stdout.printStr("after\n")'
 before
 --
 stderr:
-program:1:30-77: Print option `palette` must be a palette record: Unknown span kind: `florp`.
+program:1:30-96: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(iota, { format: @fval1, palette: {} })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, iota, { palette: {} })'
 --
 stderr:
-program:1:1-56: Cannot write a value of type `object` as FVAL1.
+program:1:1-59: Cannot write a value of type `object` as FVAL1.
 --
 exit 1

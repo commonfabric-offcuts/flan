@@ -192,10 +192,10 @@ program:1:6: Cannot use `const` except to begin a statement.
 --
 exit 2
 
-$ fvi --no-read 'stdout.printValue(const a = 1)'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, const a = 1)'
 --
 stderr:
-program:1:19: Cannot use `const` except to begin a statement.
+program:1:38: Cannot use `const` except to begin a statement.
 --
 exit 2
 

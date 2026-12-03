@@ -1,26 +1,25 @@
 #
-# The option `incrementalWrites` of `printValue`: a boolean, which says
-# whether the value's text is written as it is made. With `false`, and with
-# no such key, the whole text is made and then written, so a value which
-# the format cannot write prints nothing; with `true`, the text made before
-# that is found is written, and then the error. The option decides it alone:
-# the stream has no part in it, and neither does `fvi`'s
-# `--incremental-writes`, which is about the results. Where stderr joins
-# stdout (`2>&1`), the order shows.
+# The option `incrementalWrites` of a data format's `write`: a boolean, which
+# says whether the value's text is written as it is made. With `false`, and with
+# no such key, the whole text is made and then written, so a value which the
+# format cannot write prints nothing; with `true`, the text made before that is
+# found is written, and then the error. The option decides it alone: the stream
+# has no part in it, and neither does `fvi`'s `--incremental-writes`, which is
+# about the results. Where stderr joins stdout (`2>&1`), the order shows.
 #
 
 #
 # A value which is written prints the same text either way.
 #
-$ fvi --no-read 'stdout.printValue([1, "x"], { format: @fval1, layout: @compact, incrementalWrites: false })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, "x"], { layout: @compact, incrementalWrites: false })'
 [1,"x"]
 --
 
-$ fvi --no-read 'stdout.printValue([1, "x"], { format: @fval1, layout: @compact, incrementalWrites: true })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, "x"], { layout: @compact, incrementalWrites: true })'
 [1,"x"]
 --
 
-$ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { incrementalWrites: true })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, { incrementalWrites: true })'
 {
   a: [
     1,
@@ -32,38 +31,38 @@ $ fvi --no-read 'stdout.printValue({ a: [1, "x"] }, { incrementalWrites: true })
 #
 # A value which cannot be written: an `int` has no form in JSON.
 #
-$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
-program:1:1-64: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact })' 2>&1
+program:1:1-67: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: false })' 2>&1
-program:1:1-90: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact, incrementalWrites: false })' 2>&1
+program:1:1-93: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
-[1.5,program:1:1-89: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,program:1:1-92: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, incrementalWrites: true })' 2>&1
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { incrementalWrites: true })' 2>&1
 [
   1.5,
-  program:1:1-71: Cannot write a value of type `int` as JSON.
+  program:1:1-74: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 #
 # `--incremental-writes` has no part in it, either way.
 #
-$ fvi --no-read --incremental-writes=on 'stdout.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
-program:1:1-64: Cannot write a value of type `int` as JSON.
+$ fvi --no-read --incremental-writes=on 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact })' 2>&1
+program:1:1-67: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read --incremental-writes=off 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
-[1.5,program:1:1-89: Cannot write a value of type `int` as JSON.
+$ fvi --no-read --incremental-writes=off 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,program:1:1-92: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -71,25 +70,25 @@ exit 1
 # Nor does the stream: to `stderr`, and to `stdout` when the results go to a
 # file.
 #
-$ fvi --no-read 'stderr.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
-[1.5,program:1:1-89: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stderr, [1.5, 2], { layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,program:1:1-92: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read 'stderr.printValue([1.5, 2], { format: @json, layout: @compact })' 2>&1
-program:1:1-64: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'core.dataFormats.json.write(stderr, [1.5, 2], { layout: @compact })' 2>&1
+program:1:1-67: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read --write-to=out.txt 'stdout.printValue([1.5, 2], { format: @json, layout: @compact, incrementalWrites: true })' 2>&1
-[1.5,program:1:1-89: Cannot write a value of type `int` as JSON.
+$ fvi --no-read --write-to=out.txt 'core.dataFormats.json.write(stdout, [1.5, 2], { layout: @compact, incrementalWrites: true })' 2>&1
+[1.5,program:1:1-92: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 #
 # What is printed stays in order with the results around it.
 #
-$ fvi --no-read --write-format=compact '1; stdout.printValue([2, 3], { format: @fval1, layout: @compact, incrementalWrites: true }); 4'
+$ fvi --no-read --write-format=compact '1; core.dataFormats.fval1.write(stdout, [2, 3], { layout: @compact, incrementalWrites: true }); 4'
 1
 [2,3]
 4
@@ -98,11 +97,11 @@ $ fvi --no-read --write-format=compact '1; stdout.printValue([2, 3], { format: @
 #
 # With a style and a width, the text is written a line at a time.
 #
-$ fvi --no-read 'stdout.printValue([1.5, 2], { format: @json, incrementalWrites: true, palette: { float: { color: "red" } }, width: 50 })' 2>&1 | quote
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], { incrementalWrites: true, palette: { float: { color: "red" } }, width: 50 })' 2>&1 | quote
 """
 [
   \e[31m1.5\e[0m,
-program:1:1-120: Cannot write a value of type `int` as JSON.
+program:1:1-123: Cannot write a value of type `int` as JSON.
 """
 --
 exit 1
@@ -110,24 +109,24 @@ exit 1
 #
 # The value must be a boolean, and `printStr` has no such option.
 #
-$ fvi --no-read 'stdout.printValue(1, { incrementalWrites: 1 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { incrementalWrites: 1 })'
 --
 stderr:
-program:1:1-46: Print option `incrementalWrites` must be a value of type `boolean`; got `int`.
+program:1:1-65: Print option `incrementalWrites` must be a value of type `boolean`; got `int`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { incrementalWrites: @on })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { incrementalWrites: @on })'
 --
 stderr:
-program:1:1-48: Print option `incrementalWrites` must be a value of type `boolean`; got `symbol`.
+program:1:1-67: Print option `incrementalWrites` must be a value of type `boolean`; got `symbol`.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printValue(1, { incremental: true })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, { incremental: true })'
 --
 stderr:
-program:1:1-43: Unknown print option: `incremental`.
+program:1:1-62: Unknown print option: `incremental`.
 --
 exit 1
 

@@ -217,4 +217,28 @@ describe('PrintFormat', () => {
     expect(() => from(text)).toThrow(FabrivalRuntimeError);
     expect(() => from(text)).toThrow(message);
   });
+
+  test.each`
+    format     | text                        | indented
+    ${'fval1'} | ${'{}'}                     | ${true}
+    ${'json'}  | ${'{ layout: @compact }'}   | ${false}
+    ${'debug'} | ${'{ prefixed: false }'}    | ${true}
+  `('with a format given, takes it: $format, $text', ({ format, text, indented }) => {
+    const result = PrintFormat.fromOptions(Fval1Parser.parseOne(text), format);
+
+    expect(result.format).toBe(format);
+    expect(result.indented).toBe(indented);
+  });
+
+  test('with a format given, refuses a `format` option', () => {
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1'))
+      .toThrow('Unknown print option: `format`.');
+  });
+
+  test('with a format given, checks options against it', () => {
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('{ layout: @compact }'), 'fvj1'))
+      .toThrow('Cannot use the print option `layout` with the format `fvj1`.');
+  });
 });

@@ -9,8 +9,8 @@ its I/O as arguments, so the tools run in the browser tests too.
 
 
 * The `--tty` option (`TtyOptions`): its parsing, and its resolution, with
-  what the tool finds out about its output, into the options a stream's
-  `printValue()` takes.
+  what the tool finds out about its output, into a format and the options
+  its data format's `write()` takes.
 * The settings a program's `stdout` and `stderr` are printed with where it
   gives none itself (`StreamStyles`): the same resolution, for each stream
   by its own facts, filled in to what the program prints.

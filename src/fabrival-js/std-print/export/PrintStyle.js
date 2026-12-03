@@ -3,7 +3,7 @@ import { FabrivalArgumentError } from '@this/error';
 
 /**
  * How a printed value is styled, per the manual's page on streams: the
- * palette. This is what the `palette` option of a stream's `printValue()`
+ * palette. This is what the `palette` option of a data format's `write()`
  * comes to, as given: a program gives the whole palette to style by, each of
  * its colors exactly the color to write, and nothing here is detected from
  * where the output goes or supplied as a default. An instance holds the

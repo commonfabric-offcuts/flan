@@ -100,7 +100,7 @@ multi.flan:
 const x = (true
   ? @one
   : @two)
-stdout.printValue(x)
+core.dataFormats.debug.write(stdout, x)
 --
 
 $ flan multi.flan

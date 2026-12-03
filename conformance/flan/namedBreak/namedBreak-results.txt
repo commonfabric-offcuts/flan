@@ -104,7 +104,7 @@ $ flan --eval 'block done { break done => @early; => @late }'
 
 find.flan:
 const items = [3, 1, 4, 1, 5]
-stdout.printValue(block found {
+core.dataFormats.debug.write(stdout, block found {
   if (items[2] == 4) { break found => 2 }
   => void
 })
@@ -150,7 +150,7 @@ $ fvi --no-read --write-format=compact '[(block k { break k => void; => 1 }) ?? 
 --
 
 prog.flan:
-stdout.printValue((block k {
+core.dataFormats.debug.write(stdout, (block k {
   break k => void
   5
 }) ?? @none)

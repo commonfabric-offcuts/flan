@@ -1,9 +1,9 @@
 #
-# The built-in objects `stdout` and `stderr`, and their methods `printStr`
-# and `printValue`: what a program prints goes to the standard output or the
-# standard error, in the order it is printed, among the results `fvi`
-# writes. Neither method produces a value, so `fvi` writes nothing for the
-# call itself.
+# The built-in objects `stdout` and `stderr`, their method `printStr`, and
+# a data format's `write` to them: what a program prints goes to the
+# standard output or the standard error, in the order it is printed, among
+# the results `fvi` writes. Neither produces a value, so `fvi` writes
+# nothing for the call itself.
 #
 
 one.fval:
@@ -48,11 +48,12 @@ to stderr
 --
 
 #
-# `printValue` writes a value and a newline: in the `debug` form, indented,
-# with no options, whatever the write format of the results is.
+# `core.dataFormats.debug.write` writes a value and a newline: in the
+# `debug` form, indented, with no options, whatever the write format of the
+# results is.
 #
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }])'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -61,7 +62,7 @@ $ fvi --no-read 'stdout.printValue([1, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read --write-format=json:compact 'stdout.printValue([1, { a: "x" }])'
+$ fvi --no-read --write-format=json:compact 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -70,20 +71,20 @@ $ fvi --no-read --write-format=json:compact 'stdout.printValue([1, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read 'stdout.printValue("a\nb")'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "a\nb")'
 """
 a
 b
 -"""
 --
 
-$ fvi --no-read 'stdout.printValue(iota); stdout.printValue(stdout); stdout.printValue(iota())'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, iota); core.dataFormats.debug.write(stdout, stdout); core.dataFormats.debug.write(stdout, iota())'
 #object(iota)
 #object(stdout)
 #iota(0)
 --
 
-$ fvi --no-read 'stderr.printValue({ a: 1 })'
+$ fvi --no-read 'core.dataFormats.debug.write(stderr, { a: 1 })'
 --
 stderr:
 {
@@ -95,7 +96,7 @@ stderr:
 # The options: `format`, `layout`, and `prefixed`.
 #
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], {})'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], {})'
 [
   1,
   {
@@ -104,11 +105,11 @@ $ fvi --no-read 'stdout.printValue([1, { a: "x" }], {})'
 ]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @compact })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], { layout: @compact })'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @simpleIndented })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], { layout: @simpleIndented })'
 [
   1,
   {
@@ -117,7 +118,7 @@ $ fvi --no-read 'stdout.printValue([1, { a: "x" }], { layout: @simpleIndented })
 ]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1 })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -126,15 +127,15 @@ $ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1 })'
 ]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1, layout: @compact })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], { layout: @compact })'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1, layout: @compact, prefixed: true })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], { layout: @compact, prefixed: true })'
 fval1:[1,{a:"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fval1, prefixed: true })'
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], { prefixed: true })'
 fval1: [
   1,
   {
@@ -143,11 +144,11 @@ fval1: [
 ]
 --
 
-$ fvi --no-read 'stdout.printValue([1, { a: "x" }], { format: @fvj1 })'
+$ fvi --no-read 'core.dataFormats.fvj1.write(stdout, [1, { a: "x" }])'
 fvj1:[{"/BigInt@1":"AQ"},{"a":"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @json })'
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }])'
 [
   1.5,
   {
@@ -156,20 +157,20 @@ $ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @json })'
 ]
 --
 
-$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @json, layout: @compact })'
+$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }], { layout: @compact })'
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @jsonc, layout: @compact })'
+$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], { layout: @compact })'
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1.5, { a: "x" }], { format: @jsonc, layout: @compact, prefixed: true })'
+$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], { layout: @compact, prefixed: true })'
 // -*- jsonc -*-
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'stdout.printValue([1, iota], { format: @debug, layout: @compact, prefixed: false })'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], { layout: @compact, prefixed: false })'
 [1,#object(iota)]
 --
 
@@ -177,7 +178,7 @@ $ fvi --no-read 'stdout.printValue([1, iota], { format: @debug, layout: @compact
 # The options are a value like any other: here, from the value read.
 #
 
-$ fvi --read-value='{ format: @fval1, layout: @compact }' 'stdout.printValue([1, "x"], it)'
+$ fvi --read-value='{ layout: @compact }' 'core.dataFormats.fval1.write(stdout, [1, "x"], it)'
 [1,"x"]
 --
 
@@ -212,7 +213,7 @@ $ fvi --write-format=compact --incremental-writes=on 'stdout.printStr("<"); it; 
 >
 --
 
-$ fvi --write-format=compact 'stdout.printValue(it, { format: @fval1, layout: @compact }); it.type' < series.fval
+$ fvi --write-format=compact 'core.dataFormats.fval1.write(stdout, it, { layout: @compact }); it.type' < series.fval
 1
 @int
 "two"
@@ -279,7 +280,7 @@ exit 1
 # `stdout` is the standard output even when the results go to a file.
 #
 
-$ fvi --no-read --write-format=compact --write-to=out.txt 'stdout.printStr("printed\n"); 1; stdout.printValue(2); 3' && cat out.txt
+$ fvi --no-read --write-format=compact --write-to=out.txt 'stdout.printStr("printed\n"); 1; core.dataFormats.debug.write(stdout, 2); 3' && cat out.txt
 printed
 2
 1

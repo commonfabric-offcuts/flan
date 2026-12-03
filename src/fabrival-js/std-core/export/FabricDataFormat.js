@@ -2,6 +2,7 @@ import {
   BaseFabricValue, FabricInstance, FabricObject, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { PrintFormat } from '@this/std-print';
 
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
@@ -72,6 +73,9 @@ export class FabricDataFormat extends FabricInstance {
    */
   static TAG = new FabricSymbol('core.DataFormat');
 
+  /** @type {FabricRecord} No options, as an options record. */
+  static #NO_OPTIONS = new FabricRecord([]);
+
   /**
    * Checks that a method argument is an input stream, as a format's `read`
    * needs.
@@ -112,6 +116,37 @@ export class FabricDataFormat extends FabricInstance {
     }
 
     return value;
+  }
+
+  /**
+   * Writes a value to an output stream in a format, as each format's `write`
+   * does: checks the arguments, makes the print format from the options and
+   * the format's name, and writes through the stream's internal writing
+   * interface.
+   *
+   * @param {string} name The format's name, one of `PrintFormat.FORMATS`.
+   * @param {BaseFabricValue} stream The stream, an `OutputStream`.
+   * @param {BaseFabricValue} value The value.
+   * @param {?BaseFabricValue} options The options, a `record` value, or
+   *   `null` for none.
+   * @returns {null} `void`.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not as needed,
+   *   the stream is closed, or the value cannot be written in the format.
+   */
+  static writeTo(name, stream, value, options) {
+    const output = FabricDataFormat.outputStreamArgument('write', 1, stream);
+
+    BaseFabricValue.mustBeValue(value);
+    FabricDataFormat.optionsArgument('write', 3, options);
+
+    const format = ((options === null) && (name === PrintFormat.DEBUG))
+      ? PrintFormat.DEFAULT
+      : PrintFormat.fromOptions(
+        options ?? FabricDataFormat.#NO_OPTIONS, name);
+
+    output.writeValue(value, format);
+
+    return null;
   }
 
   /**

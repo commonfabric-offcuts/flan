@@ -19,12 +19,12 @@ import { WriteFormat } from '#x/WriteFormat';
  *
  * The decision is policy and nothing more: {@link #printOptions} resolves
  * the write format, this record, and the facts into the options record that
- * a stream's `printValue()` takes (a format, a layout, whether there is a
+ * a data format's `write()` takes (a format, a layout, whether there is a
  * prefix, a width or none, and for color the one whole palette: the
  * overrides laid over the default palette of the mode, and every color
  * resolved to the one color it is at the depth in force). The
  * results are then printed by that record, by the code which prints for
- * `printValue()`; nothing here renders anything.
+ * `write()`; nothing here renders anything.
  */
 export class TtyOptions {
   /**
@@ -219,7 +219,7 @@ export class TtyOptions {
 
   /**
    * Resolves a write format, these options, and the facts about where the
-   * results go into the options record which a stream's `printValue()`
+   * results go into the options record which a data format's `write()`
    * takes, by which the results are printed: `format`; `layout` (not for
    * `fvj1`, which has none); `prefixed`; `width`, a number of columns or
    * `@none` ({@link #widthFor}); and, when the results are colored
@@ -417,7 +417,7 @@ export class TtyOptions {
    * `width` is `@auto`, `@none`, or an `int` in the renderer's range; and
    * `paletteOverrides` is a palette record or a per-mode record (see
    * {@link PaletteOverride}). The keys this record shares with the options
-   * of a stream's `printValue()` (`color`, `width`) are read as those are
+   * of a data format's `write()` (`color`, `width`) are read as those are
    * (`PrintFormat.symbolOption()`, `PrintFormat.widthOption()`), with the
    * detecting value `@auto` besides.
    *
@@ -529,7 +529,7 @@ export class TtyOptions {
 
   /**
    * Gets what the `width` option gives: `null` for `@auto`, and otherwise
-   * what the same option of `printValue()` gives
+   * what the same option of a data format's `write()` gives
    * (`PrintFormat.widthOption()`), which must be a width a renderer takes.
    *
    * @param {string} key The option's key.

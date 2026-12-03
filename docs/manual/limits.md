@@ -339,8 +339,8 @@ carry its state from one time round to the next.
   compact FVAL1 (128 MiB of text), that second copy is about a quarter of the
   540 MiB the run takes. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
-  A value which a program prints with a [stream](./runtime/streams.md)'s
-  `printValue` is held the same way, whole, until it is written, unless the
+  A value which a program prints with a
+  [data format](./runtime/data-formats.md)'s `write` is held the same way, whole, until it is written, unless the
   call's option `incrementalWrites` is `true`.
   With `--incremental-writes=on`, the text is written as it is made, in batches
   of about 64 Ki characters, and is never held whole: reading and writing
@@ -460,7 +460,7 @@ carry its state from one time round to the next.
   about 75 at an unlimited width: at a width of 80, a string of 64 million
   characters exhausts the heap, and at an unlimited width (the default when
   the output is not a terminal), it writes in about 11 seconds and 3.5 GiB.
-  A value printed with a [style](./runtime/streams.md#the-style-options)
+  A value printed with a [style](./runtime/data-formats.md#the-style-options)
   costs the same.
   And an error message that quotes a token in full cannot be made for a
   token within a few dozen code units of the bound on strings, and ends with

@@ -265,7 +265,7 @@ defaulting to the JSON or JavaScript answer.
 * **Boolean options.** A boolean option is named so that `false` is its
   default, and the option left out means `false`. An option whose natural
   name would have `true` as its default is named for the opposite sense
-  instead: the option of a stream's `printValue` for how the text is written
+  instead: the option of a data format's `write` for how the text is written
   is `incrementalWrites`, which is `false` by default, and not one named for
   the text being made whole, which would be `true` by default. This holds
   for a key of an options record in Flan, for a property of an options

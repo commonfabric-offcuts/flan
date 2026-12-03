@@ -158,7 +158,7 @@ $ fvi --no-read 'stderr.printStr("warning\n", { style: { color: "yellow" } })' 2
 --
 
 $ fvi --no-read --write-format=compact --tty='{ color: @ansi16 }' \
-  'stdout.printStr("note: ", { style: { dim: true } }); stdout.printStr("plain\n"); "result"; stdout.printValue("printed", { layout: @compact, palette: { string: { color: "red" } } })' \
+  'stdout.printStr("note: ", { style: { dim: true } }); stdout.printStr("plain\n"); "result"; core.dataFormats.debug.write(stdout, "printed", { layout: @compact, palette: { string: { color: "red" } } })' \
   | quote
 """
 \e[2mnote: \e[0mplain

@@ -18,7 +18,7 @@ stdout.printStr("not reached\n")
 --
 
 unbound.flan:
-stdout.printValue(zz)
+core.dataFormats.debug.write(stdout, zz)
 --
 
 $ flan syntax.flan
@@ -39,7 +39,7 @@ exit 1
 $ flan unbound.flan
 --
 stderr:
-unbound.flan:1:19-20: Unbound variable: `zz`.
+unbound.flan:1:38-39: Unbound variable: `zz`.
 --
 exit 1
 

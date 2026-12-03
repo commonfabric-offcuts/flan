@@ -154,7 +154,7 @@ export class Palette {
 
   /**
    * Makes a palette from a record value, as the `palette` option of a
-   * stream's `printValue()` gives it: each key is a span kind name or
+   * data format's `write()` gives it: each key is a span kind name or
    * `default`, and each member is a style record with optional `bold` and
    * `dim` (booleans), `color`, and `background` (each as
    * {@link Color.fromValue} takes it), any of which may be `null` to

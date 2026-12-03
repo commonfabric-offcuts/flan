@@ -2,11 +2,12 @@ import {
   BaseFabricValue, FabricBlob, FabricClass, FabricObject
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { PrintFormat, PrintTextStyle } from '@this/std-print';
+import { PrintTextStyle } from '@this/std-print';
 import { Utf8 } from '@this/util';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
+/** @typedef {import('@this/std-print').PrintFormat} PrintFormat */
 
 /**
  * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
@@ -28,9 +29,13 @@ import { Utf8 } from '@this/util';
 /**
  * An output stream, per the manual's runtime chapter: an object which is a
  * place to print to, such as the standard output. It is a value of type
- * `object`, of the class which has the methods `printStr` and `printValue`.
- * Where the output goes is its print sink, which whatever made the stream
- * supplied.
+ * `object`, of the class which has the methods `printStr`, `writeBytes`, and
+ * `close`. Where the output goes is its print sink, which whatever made the
+ * stream supplied. The stream knows no format: writing a value is the
+ * business of a data format (see `FabricDataFormat`), whose `write` takes
+ * the stream as its argument and writes through the plain method
+ * {@link #writeValue}, the internal writing interface, which no program
+ * reaches.
  */
 export class FabricOutputStream extends FabricObject {
   /** @type {PrintSink} Where the output goes. */
@@ -75,6 +80,22 @@ export class FabricOutputStream extends FabricObject {
       this.#closed = true;
       this.#sink.close?.();
     }
+  }
+
+  /**
+   * Writes a value to the stream in a format, followed by a newline, for a
+   * data format's `write`: hands it to the print sink with the format, whose
+   * style and width are the program's request (see `PrintSink`). This is
+   * part of the internal writing interface, not a model method.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {PrintFormat} format The format.
+   * @throws {FabrivalRuntimeError} Thrown if the stream is closed, or the
+   *   value cannot be written in the format.
+   */
+  writeValue(value, format) {
+    this.#checkOpen();
+    this.#sink.printValue(value, format);
   }
 
   /**
@@ -130,42 +151,6 @@ export class FabricOutputStream extends FabricObject {
     }
 
     this.#sink.printStr(text, style);
-
-    return null;
-  }
-
-  /**
-   * Applies the model method `printValue`: writes a value to the stream in
-   * a format, followed by a newline. The format is what the options give
-   * ({@link PrintFormat.fromOptions}), its style included, or
-   * {@link PrintFormat.DEFAULT} with none.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {?BaseFabricValue} [options] The options, a `record` value; an
-   *   optional argument (see `_prot_optionalArguments()`).
-   * @returns {null} `void`.
-   * @throws {FabrivalRuntimeError} Thrown if the options are not as
-   *   described, if the value cannot be written in the format, or if the
-   *   stream is closed.
-   */
-  _model_printValue(value, options = null) {
-    BaseFabricValue.mustBeValue(value);
-    this.#checkOpen();
-
-    let format = PrintFormat.DEFAULT;
-
-    if (options !== null) {
-      BaseFabricValue.mustBeValue(options);
-
-      if (options.typeName !== 'record') {
-        throw FabrivalRuntimeError.methodArgumentType(
-          'printValue', 2, 'record', options.typeName);
-      }
-
-      format = PrintFormat.fromOptions(options);
-    }
-
-    this.#sink.printValue(value, format);
 
     return null;
   }
@@ -237,7 +222,6 @@ export class FabricOutputStream extends FabricObject {
 
   static {
     this._prot_optionalArguments('printStr', 1);
-    this._prot_optionalArguments('printValue', 1);
     Object.freeze(this);
   }
 }

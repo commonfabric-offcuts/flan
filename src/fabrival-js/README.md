@@ -97,18 +97,18 @@ order, each depending only on those before it:
   (`Color`, each exactly one color written in its own form, plus bold or
   dim), and `AnsiPassSink`, the sink that renders the text as it is made.
 * `std-print/` (`@this/std-print`): printing, the one path by which a value
-  becomes printed text, for a stream's `printValue()` and for a host which
-  writes values of its own. `PrintFormat` is how a value is printed, as a
-  stream's `printValue()` options give it (a format, a layout, a prefix, a
-  width, and a style, a `PrintStyle`, which carries the whole palette to
-  style by), and `PrintTextStyle` is the style `printStr()`'s options give
-  text; `ValueFormatter` writes a value in a format given as data (a
-  `PrintFormat`); `ValuePrinter` prints values in one such format, whole or
-  as the text is made (as the format says), styled if the format has a style
-  and laid out if it has a width; and `TextPrintSink` is a print sink for a
-  vat's stream which writes text to a function, styled where the program's
-  options ask (by a `ValuePrinter` for a value, and by `ValueFormatter` for a
-  string with a `PrintTextStyle`).
+  becomes printed text, for a data format's `write()` and for a host which
+  writes values of its own. `PrintFormat` is how a value is printed, as a data
+  format's `write()` options give it, with its format (a layout, a prefix, a
+  width, and a style, a `PrintStyle`, which carries the whole palette to style
+  by), and `PrintTextStyle` is the style `printStr()`'s options give text;
+  `ValueFormatter` writes a value in a format given as data (a `PrintFormat`);
+  `ValuePrinter` prints values in one such format, whole or as the text is made
+  (as the format says), styled if the format has a style and laid out if it has
+  a width; and `TextPrintSink` is a print sink for a vat's stream which writes
+  text to a function, styled where the program's options ask (by a
+  `ValuePrinter` for a value, and by `ValueFormatter` for a string with a
+  `PrintTextStyle`).
 * `std-core/` (`@this/std-core`): the runtime library's built-in objects,
   streams, the intrinsics object, and `globals`: `BuiltIns`, the table of the
   built-in objects, which makes a vat's; `FabricIntrinsics`, the intrinsics
@@ -193,8 +193,9 @@ order, each depending only on those before it:
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`, whose Node side is
   `@this/cli-node`'s `NodeIo`. `fvi` decides how the results are
   printed and does none of the printing: it resolves its options and what
-  it finds out about the output into the options a stream's `printValue()`
-  takes, and prints each result with a `ValuePrinter` for them.
+  it finds out about the output into a format and the options its data
+  format's `write()` takes, and prints each result with a `ValuePrinter` for
+  them.
 * `flan/` (`@this/flan`): the `flan` CLI, `bin/flan.js`, which runs a Flan
   program once with its arguments (or writes its AST, `--debug-ast`).
 

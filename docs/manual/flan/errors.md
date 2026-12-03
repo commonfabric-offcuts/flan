@@ -777,7 +777,7 @@ evaluated:
   are plain decimal. A getter takes none, so `."get length"(1)` is
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
   optional argument says `takes <least> or <most> arguments`, as
-  `` Method `.printValue()` takes 1 or 2 arguments; got 3. ``
+  `` Method `.write()` takes 2 or 3 arguments; got 4. ``
 * `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
   call of a method which takes its arguments in pairs, the intrinsics
   object's `.record()`, with an odd number of them: `intrinsics.record(@a)`
@@ -913,16 +913,18 @@ evaluated:
   arguments (here the spread's operand, `[1, void * 3]`), and
   `it.f(0, ...[1, void])` reports index 2, located at the argument list,
   `(0, ...[1, void])`.
-* The messages of a [stream](../runtime/streams.md)'s methods:
+* The messages of a [stream](../runtime/streams.md)'s methods and a
+  [data format](../runtime/data-formats.md)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
   `` Unknown print option: `<key>`. ``,
   `` Print option `<key>` must be a value of type `<expected>`; got
   `<actual>`. `` (`<expected>` is one type, or two joined by "or"),
-  `` Unknown print format: `<name>`. ``,
   `` Unknown print layout: `<name>`. ``, and
   `` Cannot use the print option `<key>` with the format `<format>`. `` (the
-  options of `printValue`); and for its
-  [style options](../runtime/streams.md#the-style-options),
+  options of `write`, where `format` is an unknown option, since the format
+  is the one whose `write` is called, and an unknown format is no getter of
+  `core.dataFormats`); and for its
+  [style options](../runtime/data-formats.md#the-style-options),
   `` Unknown print width: `<name>`. ``,
   `` Print option `width` must be an integer from 50 through 10000, or
   `@none`; got <width>. ``,
@@ -932,8 +934,10 @@ evaluated:
   one color, such as a record giving one per depth, `` Invalid color: must
   be one color, as a string; got a value of type `<type>`. ``), and
   `` Cannot use a `border` palette entry without a print option `width` of a
-  number of columns. `` A value which `printValue`'s format cannot write
-  is that format's encoding error, below, located at the method call.
+  number of columns. `` A first argument of `write` which is not an output
+  stream is `` Argument 1 of `.write()` must be an object of class
+  `OutputStream`; got <what>. `` A value which the format cannot write is
+  that format's encoding error, below, located at the method call.
 * The messages of a [data format](../runtime/data-formats.md)'s `read` and
   an [input stream](../runtime/streams.md#input-streams)'s methods: for a
   first argument of `read` which is not an input stream, `` Argument 1 of
@@ -990,8 +994,8 @@ a hash tag outside the [tag syntax](../data-model/README.md#tags)
 prefix), or with a `quant` unit outside the tag syntax. The [runtime
 library](../runtime)'s values are errors this way. The
 [`debug` form](../formats/debug.md) writes all of them. The message has a
-location only when it comes from a method call, such as a stream's
-`printValue`:
+location only when it comes from a method call, such as a data format's
+`write`:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.

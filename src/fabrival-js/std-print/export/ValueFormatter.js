@@ -27,7 +27,7 @@ import { PrintFormat } from '#x/PrintFormat';
  * `jsonc` takes one of the two JSON formats).
  *
  * It is also where a `PrintFormat`'s style (a `PrintStyle`, which a
- * stream's `printValue()` makes from its style options) becomes a renderer:
+ * data format's `write()` makes from its style options) becomes a renderer:
  * {@link ValueFormatter.rendererFor} checks the style's palette and the
  * format's width, which `PrintFormat` leaves to it. `ValuePrinter`
  * holds a format's renderer and prints values by it, which is what a

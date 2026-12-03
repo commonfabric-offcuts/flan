@@ -8,7 +8,7 @@ import {
  * write. It may be given at any one depth or at several; a depth not given is
  * derived from the most precise one that is, by the rules the manual's
  * `fvi/fvi-tty.md` states (the xterm tables upward, the nearest color
- * downward). This is `fvi`'s policy: what prints (a stream's `printValue()`,
+ * downward). This is `fvi`'s policy: what prints (a data format's `write()`,
  * by which `fvi` writes its results) takes each color as exactly one, and
  * derives nothing.
  */
