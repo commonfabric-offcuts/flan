@@ -1885,12 +1885,14 @@ export class LanguageParser extends LanguageValueParser {
       const keywordParam = this.#keywordParameterFrom(token);
 
       if (keywordParam !== null) {
-        const { key, name: binding, optional, location } = keywordParam;
+        const { key, name: binding, optional, namePosition } = keywordParam;
 
         if (keys.has(key)) {
-          throw FabrivalSyntaxError.keywordParameterTwice(key, token.location);
+          throw FabrivalSyntaxError.keywordParameterTwice(key,
+            this._prot_stream.locationAt(token.position));
         } else if (names.has(binding)) {
-          throw FabrivalSyntaxError.redeclaration(binding, location);
+          throw FabrivalSyntaxError.redeclaration(binding,
+            this._prot_stream.locationAt(namePosition));
         }
 
         keys.add(key);
@@ -2038,8 +2040,8 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Token} token The parameter's first token, just read.
    * @returns {?{ key: string, name: string, optional: boolean,
-   *   location: object }} The keyword parameter (with where its name is),
-   *   or `null` if the token begins none.
+   *   namePosition: number }} The keyword parameter (with where its name
+   *   is), or `null` if the token begins none.
    */
   #keywordParameterFrom(token) {
     let key = null;
@@ -2062,7 +2064,9 @@ export class LanguageParser extends LanguageValueParser {
     const nameToken = this._prot_next();
     const name      = this.#parameterNameOf(nameToken);
 
-    return { key: key ?? name, name, optional, location: nameToken.location };
+    return {
+      key: key ?? name, name, optional, namePosition: nameToken.position
+    };
   }
 
   /**
@@ -2639,8 +2643,7 @@ export class LanguageParser extends LanguageValueParser {
         : varRef;
 
       return new KeywordItem(name, value,
-        { keyStart, keyEnd, valueStart: keyStart, valueEnd: keyEnd },
-        token.location);
+        { keyStart, keyEnd, valueStart: keyStart, valueEnd: keyEnd });
     } else if (token.kind !== 'word') {
       return null;
     }
@@ -2670,8 +2673,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return new KeywordItem(key, value,
-      { keyStart, keyEnd, valueStart, valueEnd: this._prot_stream.position },
-      token.location);
+      { keyStart, keyEnd, valueStart, valueEnd: this._prot_stream.position });
   }
 
   /**
@@ -2785,21 +2787,23 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this._prot_consumePunctuation(')') === null) {
       for (;;) {
-        this._prot_skipWhitespace();
-
-        const location = this._prot_peek().location;
-        const ended    = this.#parseArgumentInto(args, spans, ')', true);
-        const arg      = args[args.length - 1];
+        const ended = this.#parseArgumentInto(args, spans, ')', true);
+        const arg   = args[args.length - 1];
 
         if (arg instanceof KeywordItem) {
           if (keys.has(arg.key)) {
-            throw FabrivalSyntaxError.keywordArgTwice(
-              arg.key, arg.location);
+            throw FabrivalSyntaxError.keywordArgTwice(arg.key,
+              this._prot_stream.locationAt(arg.positions.keyStart));
           }
 
           keys.add(arg.key);
         } else if (keys.size !== 0) {
-          throw FabrivalSyntaxError.positionalAfterKeyword(location);
+          // The location is made only for the error: making one costs a scan
+          // of the text before it.
+          const span = /** @type {TextSpan} */ (spans[spans.length - 1]);
+
+          throw FabrivalSyntaxError.positionalAfterKeyword(
+            this._prot_stream.locationAt(span.start));
         }
 
         if (ended) {

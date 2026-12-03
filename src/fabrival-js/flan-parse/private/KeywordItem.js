@@ -29,9 +29,6 @@ export class KeywordItem {
    */
   #positions;
 
-  /** @type {object} Where the keyword argument starts, for errors. */
-  #location;
-
   /**
    * Constructs an instance.
    *
@@ -40,25 +37,18 @@ export class KeywordItem {
    *   an optional item.
    * @param {{ keyStart: number, keyEnd: number, valueStart: number,
    *   valueEnd: number }} positions Where the keyword and the value are
-   *   written.
-   * @param {object} location Where the keyword argument starts.
+   *   written (also used for errors).
    */
-  constructor(key, value, positions, location) {
+  constructor(key, value, positions) {
     this.#key       = key;
     this.#value     = value;
     this.#positions = Object.freeze({ ...positions });
-    this.#location  = location;
     Object.freeze(this);
   }
 
   /** @returns {string} The keyword. */
   get key() {
     return this.#key;
-  }
-
-  /** @returns {object} Where the keyword argument starts, for errors. */
-  get location() {
-    return this.#location;
   }
 
   /**
