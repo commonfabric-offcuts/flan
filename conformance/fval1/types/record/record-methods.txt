@@ -234,8 +234,8 @@ record-get.flan:
 { a: 1 }.get(@b) ?? @none;
 { a: 1 }.get("b") ?? @none;
 {}.get(@a) ?? @none;
-?{ a: 1 }.get(@a);
-?{ a: 1 }.get(@b);
+{ a: 1 }.get(@a)?;
+{ a: 1 }.get(@b)?;
 { a: { b: 2 } }.get(@a)[@b]
 --
 

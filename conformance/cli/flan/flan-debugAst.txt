@@ -690,7 +690,7 @@ $ flan --debug-ast --eval 'c ? a : b'
 # statement.
 #
 
-$ flan --debug-ast --eval '(fn f(a, b?, ...c) => a)'
+$ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
 #core.flan.ast.Function@1 {
   expr: #core.flan.ast.VarRef@1 {
     name: @a,
@@ -823,11 +823,11 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
 --
 
 #
-# `?a`: a `Call` of `op !` on an `IsVoid` of the operand, each with the
-# span of the whole `?a`.
+# `a?`: a `Call` of `op !` on an `IsVoid` of the operand, each with the
+# span of the whole `a?`.
 #
 
-$ flan --debug-ast --eval '?x'
+$ flan --debug-ast --eval 'x?'
 #core.flan.ast.Call@1 {
   args: [],
   name: @"op !",
@@ -841,7 +841,7 @@ $ flan --debug-ast --eval '?x'
       name: @x,
       span: {
         length: 1,
-        start: 1
+        start: 0
       }
     },
     span: {

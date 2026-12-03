@@ -1,10 +1,18 @@
 #
-# The prefix operator `?` in expressions that are errors.
+# The presence test `?` in expressions that are errors.
 #
 
 #
-# `??` is one token: at an operand, it is no prefix operator.
+# The test is written after its operand; a `?` where an operand begins is
+# no operator. `??` is one token, which no operand begins with either.
 #
+
+$ fvi --no-read '?x'
+--
+stderr:
+program:1:1: Unexpected token `?`; expected an expression.
+--
+exit 2
 
 $ fvi --no-read '??x'
 --
@@ -14,61 +22,71 @@ program:1:1: Unexpected token `??`; expected an expression.
 exit 2
 
 #
-# Like the other prefix operators, a `?` form directly before `??` needs
+# Like a prefix operator's form, a test directly before `??` needs
 # parentheses.
 #
 
-$ fvi --no-read '?(?x) ?? 1'
+$ fvi --no-read 'x? ?? 1'
 --
 stderr:
-program:1:7: Cannot mix `?` with `??` without parentheses.
+program:1:4: Cannot mix `?` with `??` without parentheses.
 --
 exit 2
 
 #
-# `?` needs an operand.
+# A test ends its operand's postfix forms: `.`, `[`, or `(` after it
+# needs parentheses (`(x?).type`).
 #
 
-$ fvi --no-read '?'
+$ fvi --no-read 'const x = 1; x?.type'
 --
 stderr:
-program:1:2: Expected an expression.
+program:1:16: Cannot use `.` after a `?` test without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const x = [1]; x?[0]'
+--
+stderr:
+program:1:18: Cannot use `[` after a `?` test without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const x = 1; x?(1)'
+--
+stderr:
+program:1:16: Cannot use `(` after a `?` test without parentheses.
+--
+exit 2
+
+#
+# A `?` that something able to begin an operand follows is a
+# conditional's, which needs its `:`.
+#
+
+$ fvi --no-read 'const x = 1; x ? 1'
+--
+stderr:
+program:1:19: Expected `:`.
+--
+exit 2
+
+#
+# A keyword form is an operand only in parentheses; after `break`, a `?`
+# can only be an operand's.
+#
+
+$ fvi --no-read 'while (true) { break }?'
+--
+stderr:
+program:1:23: Cannot use a `while` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { break ? }'
 --
 stderr:
-program:1:24: Unexpected token `}`; expected an expression.
---
-exit 2
-
-$ fvi --no-read '1 ?'
---
-stderr:
-program:1:4: Expected an expression.
---
-exit 2
-
-#
-# A keyword form is an operand only in parentheses.
-#
-
-$ fvi --no-read '?while (true) { break }'
---
-stderr:
-program:1:2: Cannot use a `while` as an operand without parentheses.
---
-exit 2
-
-#
-# A prefix form is not the base of `**` without parentheses.
-#
-
-$ fvi --no-read '?1 ** 2'
---
-stderr:
-program:1:4: Cannot use a signed operand as the base of `**` without parentheses.
+program:1:22: Cannot use a `break` as an operand without parentheses.
 --
 exit 2
 
@@ -77,17 +95,17 @@ exit 2
 # error (in `fvi`, found before evaluating).
 #
 
-$ fvi --no-read '?unbound'
+$ fvi --no-read 'unbound?'
 --
 stderr:
-program:1:2-8: Unbound variable: `unbound`.
+program:1:1-7: Unbound variable: `unbound`.
 --
 exit 2
 
-$ flan --eval '?unbound'
+$ flan --eval 'unbound?'
 --
 stderr:
-program:1:2-8: Unbound variable: `unbound`.
+program:1:1-7: Unbound variable: `unbound`.
 --
 exit 1
 
@@ -96,27 +114,27 @@ exit 1
 # a `void` error inside it.
 #
 
-$ fvi --no-read '?[][5]'
+$ fvi --no-read '[][5]?'
 --
 stderr:
-program:1:2-6: Index 5 out of range (length 0).
+program:1:1-5: Index 5 out of range (length 0).
 --
 exit 1
 
-$ fvi --no-read '?[stdout.printStr("")][0]'
+$ fvi --no-read '[stdout.printStr("")][0]?'
 --
 stderr:
-program:1:3-21: Cannot use an expression which produces `void` as a method argument.
+program:1:2-20: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 #
-# A `?` applies to the operand with what follows it.
+# A `?` applies to the whole operand before it.
 #
 
-$ fvi --no-read 'const x = 1; ?x.length'
+$ fvi --no-read 'const x = 1; x.length?'
 --
 stderr:
-program:1:15-22: Cannot get `.length` of a value of type `int`.
+program:1:14-21: Cannot get `.length` of a value of type `int`.
 --
 exit 1

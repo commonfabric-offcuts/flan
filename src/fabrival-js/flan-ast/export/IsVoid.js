@@ -11,7 +11,7 @@ import { AstPayload } from '#p/AstPayload';
  * An `IsVoid`, per the manual's page on Flan AST types: an expression which
  * evaluates its expression, fully, and produces `true` if that produced
  * `void`, or `false` if it produced a value, discarding the value.
- * The prefix operator `?` (has a value) parses to a call of `op !` on an
+ * The presence test `x?` (has a value) parses to a call of `op !` on an
  * `IsVoid` (see the manual's Flan page); there is no syntax for a bare
  * `IsVoid`. Make one with {@link IsVoid.of}.
  *

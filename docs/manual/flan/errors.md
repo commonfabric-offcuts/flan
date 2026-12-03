@@ -384,8 +384,15 @@ Each of these is located at the start of the offending token.
   (`a ?? b :==: c`, `a :==: b ?? c`). The operators are named in the order
   written. Located at the second. Also a
   [prefix operator](./README.md#prefix-operators)'s form directly before a
-  `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`. Located at
-  the `??`.
+  `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
+  [presence test](./README.md#the--operator) directly before one (`a? ??
+  b`). Located at the `??`.
+* ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,
+  `[`, or `(` directly after a [presence test](./README.md#the--operator)
+  (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`
+  on the test's `boolean`. It is written `(x?).y`. A `[` or `(` after a `?`
+  begins a conditional's second part, so for those the error is reported
+  when the conditional's `:` is missing. Located at the `.`, `[`, or `(`.
 * ``Cannot use a signed operand as the base of `**` without parentheses.``
   -- A base of the [arithmetic operator](./README.md#arithmetic-operators)
   `**` (its first operand) which begins with a sign or a

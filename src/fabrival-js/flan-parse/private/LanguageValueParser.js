@@ -971,7 +971,7 @@ export class LanguageValueParser extends BaseValueParser {
    * the prefix operators.
    */
   static #EXPRESSION_OPENERS =
-    Object.freeze(['(', '[', '{', '#', '?', '!', '~', '+', '-']);
+    Object.freeze(['(', '[', '{', '#', '!', '~', '+', '-']);
 
   /**
    * @type {string} The name of the intrinsics object's method a stretch of

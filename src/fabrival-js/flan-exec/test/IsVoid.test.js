@@ -82,9 +82,9 @@ describe('IsVoid', () => {
     });
   });
 
-  describe('the prefix operator `?`', () => {
+  describe('the presence test `?`', () => {
     test('parses to `op !` called on an `IsVoid` of the operand', () => {
-      const node = /** @type {*} */ (FlanParser.parseExpression('?x.y'));
+      const node = /** @type {*} */ (FlanParser.parseExpression('x.y?'));
 
       expect(node).toBeInstanceOf(Call);
       expect(node.name).toBe('op !');
@@ -97,26 +97,27 @@ describe('IsVoid', () => {
 
     test.each`
       source                 | expected
-      ${'?1'}                | ${true}
-      ${'?n'}                | ${true}
-      ${'?v'}                | ${false}
-      ${'?void'}             | ${false}
-      ${'?null'}             | ${true}
-      ${'?iota().name'}      | ${false}
-      ${'?(?void)'}          | ${true}
-      ${'? ?void'}           | ${true}
-      ${'? /* c */ v'}       | ${false}
-      ${'!?v'}               | ${true}
-      ${'?!true'}            | ${true}
-      ${'?-n'}               | ${true}
-      ${'?v == false'}       | ${true}
-      ${'?n && ?v'}          | ${false}
-      ${'v ?? ?v'}           | ${false}
-      ${'true ? ?v : 1'}     | ${false}
-      ${'?n ? ?v : 1'}       | ${false}
-      ${'false ? 1 : ?n'}    | ${true}
-      ${'1 ??? 2'}           | ${1n}
-      ${'v ??? 2'}           | ${true}
+      ${'1?'}                | ${true}
+      ${'n?'}                | ${true}
+      ${'v?'}                | ${false}
+      ${'void?'}             | ${false}
+      ${'null?'}             | ${true}
+      ${'iota().name?'}      | ${false}
+      ${'(void?)?'}          | ${true}
+      ${'void? ?'}           | ${true}
+      ${'v /* c */ ?'}       | ${false}
+      ${'!v?'}               | ${true}
+      ${'(!true)?'}          | ${true}
+      ${'(-n)?'}             | ${true}
+      ${'v? == false'}       | ${true}
+      ${'n? && v?'}          | ${false}
+      ${'v ?? v?'}           | ${false}
+      ${'true ? v? : 1'}     | ${false}
+      ${'n? ? v? : 1'}       | ${false}
+      ${'false ? 1 : n?'}    | ${true}
+      ${'true ? -1 : 1'}     | ${-1n}
+      ${'true ? [n][0] : 1'} | ${5n}
+      ${'1 ?? 2'}            | ${1n}
     `('evaluates $source to $expected', ({ source, expected }) => {
       expect(run(source)).toBe(expected);
     });
@@ -129,7 +130,7 @@ describe('IsVoid', () => {
         stderr: QUIET_SINK
       });
       const result  = FlanRuntime.prepareExpression(
-        FlanParser.parseExpression('[?stdout.printStr("a"), ?stdout.printStr("b")]'))
+        FlanParser.parseExpression('[stdout.printStr("a")?, stdout.printStr("b")?]'))
         .evaluateElseNull(vat.globalEnvironment);
 
       expect(printed).toEqual(['a', 'b']);
@@ -137,30 +138,32 @@ describe('IsVoid', () => {
         .toBe(FabricBoolean.FALSE);
     });
 
-    test('begins the value after `break` or `break <name> =>`', () => {
-      expect(run('while (true) { break ?v }')).toBe(false);
-      expect(run('block k { break k => ?n }')).toBe(true);
-      expect(run('while (true) { break ? n }')).toBe(true);
+    test('works as the value after `break` or `break <name> =>`', () => {
+      expect(run('while (true) { break v? }')).toBe(false);
+      expect(run('block k { break k => n? }')).toBe(true);
+      expect(run('while (true) { break n ? }')).toBe(true);
     });
 
     test.each`
       source                  | message
+      ${'?x'}                 | ${'1:1: Unexpected token `?`; expected an expression.'}
       ${'??x'}                | ${'1:1: Unexpected token `??`; expected an expression.'}
-      ${'?x ?? 1'}            | ${'1:4: Cannot mix `?` with `??` without parentheses.'}
-      ${'?'}                  | ${'1:2: Expected an expression.'}
-      ${'1 ?'}                | ${'1:4: Expected an expression.'}
-      ${'?while (true) {}'}   | ${'1:2: Cannot use a `while` as an operand without parentheses.'}
-      ${'?1 ** 2'}            | ${'1:4: Cannot use a signed operand as the base of `**` without parentheses.'}
-      ${'while (true) { break ? }'} | ${'1:24: Unexpected token `}`; expected an expression.'}
+      ${'x? ?? 1'}            | ${'1:4: Cannot mix `?` with `??` without parentheses.'}
+      ${'x?.y'}               | ${'1:3: Cannot use `.` after a `?` test without parentheses.'}
+      ${'x?[0]'}              | ${'1:3: Cannot use `[` after a `?` test without parentheses.'}
+      ${'x?(1)'}              | ${'1:3: Cannot use `(` after a `?` test without parentheses.'}
+      ${'x ? 1'}              | ${'1:6: Expected `:`.'}
+      ${'while (true) {}?'}   | ${'1:16: Cannot use a `while` as an operand without parentheses.'}
+      ${'while (true) { break ? }'} | ${'1:22: Cannot use a `break` as an operand without parentheses.'}
     `('reports $message for $source', ({ source, message }) => {
       expect(() => FlanParser.parseExpression(source)).toThrow(message);
     });
 
     test.each`
       source            | message
-      ${'?x'}           | ${'`x`: Unbound variable: `x`.'}
-      ${'?[][5]'}       | ${'`[][5]`: Index 5 out of range (length 0).'}
-      ${'?[v][0]'}      | ${'`v`: Cannot use an expression which produces `void` as a method argument.'}
+      ${'x?'}           | ${'`x`: Unbound variable: `x`.'}
+      ${'[][5]?'}       | ${'`[][5]`: Index 5 out of range (length 0).'}
+      ${'[v][0]?'}      | ${'`v`: Cannot use an expression which produces `void` as a method argument.'}
     `('reports $message for $source', ({ source, message }) => {
       expect(() => run(source)).toThrow(message);
     });

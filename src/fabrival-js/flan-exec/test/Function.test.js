@@ -132,7 +132,7 @@ describe('Function', () => {
     });
 
     test('exclude its optional parameters', () => {
-      const node = FlanParser.parseExpression('fn (a?, b?) => [?a, b ?? c]');
+      const node = FlanParser.parseExpression('fn (?a, ?b) => [a?, b ?? c]');
 
       expect([...FreeVariables.of(node)]).toEqual(['c']);
     });
@@ -152,9 +152,9 @@ describe('Function', () => {
       expect(node.expr.kind).toBe('block');
     });
 
-    test('marks optional parameters, with or without a space before `?`', () => {
+    test('marks optional parameters, with or without a space after `?`', () => {
       const node = /** @type {*} */ (
-        FlanParser.parseExpression('fn (a, b?, c ?, ...d) => a'));
+        FlanParser.parseExpression('fn (a, ?b, ? c, ...d) => a'));
 
       expect(node.params).toEqual([
         { name: 'a', kind: 'required' }, { name: 'b', kind: 'optional' },
@@ -166,12 +166,13 @@ describe('Function', () => {
       ['fn (x, x) => x', 'Cannot declare `x` twice.'],
       ['fn (if) => 1', 'Cannot declare `if`: it is a reserved word.'],
       ['fn (...a, b) => 1', 'Unexpected token `,`; expected `)`.'],
-      ['fn (a?, b) => 1',
+      ['fn (?a, b) => 1',
         'Cannot put the required parameter `b` after an optional one.'],
-      ['fn (a?, a) => 1', 'Cannot declare `a` twice.'],
-      ['fn (...a?) => 1', 'Unexpected token `?`; expected `)`.'],
-      ['fn (a??) => 1', 'Unexpected token `??`; expected `?`, `,`, or `)`.'],
-      ['fn (a? b) => 1', 'Unexpected token `b`; expected `,` or `)`.'],
+      ['fn (?a, a) => 1', 'Cannot declare `a` twice.'],
+      ['fn (...?a) => 1', 'Unexpected token `?`; expected an identifier.'],
+      ['fn (??a) => 1', 'Unexpected token `??`; expected an identifier.'],
+      ['fn (?a b) => 1', 'Unexpected token `b`; expected `,` or `)`.'],
+      ['fn (a?) => 1', 'Unexpected token `?`; expected `,` or `)`.'],
       ['fn () {}.x', 'Cannot use a `fn` as an operand without parentheses.'],
       ['fn () { break }', 'Cannot use `break` outside a loop.'],
       ['fn () { continue }', 'Cannot use `continue` outside a loop.']
@@ -211,7 +212,7 @@ describe('Function', () => {
     });
 
     test('has the range of counts its optional parameters give', () => {
-      const fn = evaluate('fn (a, b?, c?) => a');
+      const fn = evaluate('fn (a, ?b, ?c) => a');
 
       expect(fn.arity).toBe(1);
       expect(fn.optionalCount).toBe(2);
@@ -219,28 +220,28 @@ describe('Function', () => {
     });
 
     test('binds a given optional parameter to its argument', () => {
-      expect(run('const f = fn (a, b?) => [a, b]; => f(1, 2)[1]')).toBe(2n);
+      expect(run('const f = fn (a, ?b) => [a, b]; => f(1, 2)[1]')).toBe(2n);
     });
 
     test('binds an omitted optional parameter to `void`', () => {
-      expect(evaluate('(fn (a?) => a)()')).toBeNull();
-      expect(run('const f = fn (a?) => a ?? 5; => f()')).toBe(5n);
-      expect(run('const f = fn (a?) => ?a; => f()')).toBe(false);
-      expect(run('const f = fn (a?) => ?a; => f(1)')).toBe(true);
+      expect(evaluate('(fn (?a) => a)()')).toBeNull();
+      expect(run('const f = fn (?a) => a ?? 5; => f()')).toBe(5n);
+      expect(run('const f = fn (?a) => a?; => f()')).toBe(false);
+      expect(run('const f = fn (?a) => a?; => f(1)')).toBe(true);
     });
 
     test('gives a rest parameter the arguments after the optional ones', () => {
-      expect(run('const f = fn (a?, ...r) => r.length; => f(1, 2, 3)'))
+      expect(run('const f = fn (?a, ...r) => r.length; => f(1, 2, 3)'))
         .toBe(2n);
-      expect(run('const f = fn (a?, ...r) => r.length; => f()')).toBe(0n);
+      expect(run('const f = fn (?a, ...r) => r.length; => f()')).toBe(0n);
     });
 
     test('lets a closure see an omitted optional parameter', () => {
-      expect(run('const f = fn (a?) => fn () => ?a; => f()()')).toBe(false);
+      expect(run('const f = fn (?a) => fn () => a?; => f()()')).toBe(false);
     });
 
     test('errs at the reference when an omitted one is used for a value', () => {
-      const text = '(fn (a?) => a + 1)()';
+      const text = '(fn (?a) => a + 1)()';
 
       try {
         evaluate(text);
@@ -306,12 +307,12 @@ describe('Function', () => {
       ['(fn f(x) => x)(1, 2)', 'Function `f` takes 1 argument; got 2.'],
       ['(fn (x, y) => x)(1)', 'Function takes 2 arguments; got 1.'],
       ['(fn g(a, ...r) => r)()', 'Function `g` takes at least 1 argument; got 0.'],
-      ['(fn f(a, b?) => a)()', 'Function `f` takes 1 or 2 arguments; got 0.'],
-      ['(fn f(a, b?) => a)(1, 2, 3)',
+      ['(fn f(a, ?b) => a)()', 'Function `f` takes 1 or 2 arguments; got 0.'],
+      ['(fn f(a, ?b) => a)(1, 2, 3)',
         'Function `f` takes 1 or 2 arguments; got 3.'],
-      ['(fn (a?, b?, c?) => 1)(1, 2, 3, 4)',
+      ['(fn (?a, ?b, ?c) => 1)(1, 2, 3, 4)',
         'Function takes 0 through 3 arguments; got 4.'],
-      ['(fn g(a, b?, ...r) => r)()',
+      ['(fn g(a, ?b, ...r) => r)()',
         'Function `g` takes at least 1 argument; got 0.']
     ])('rejects the wrong count: `%s`', (text, message) => {
       expect(messageOf(() => evaluate(text), FabrivalRuntimeError))

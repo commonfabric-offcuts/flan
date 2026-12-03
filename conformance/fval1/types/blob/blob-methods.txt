@@ -113,8 +113,8 @@ blob-get.flan:
 #0x[00ff10].get(3) ?? @out;
 #0x[00ff10].get(-1) ?? @negative;
 #0x[].get(0) ?? @empty;
-?#0x[00ff10].get(2);
-?#0x[00ff10].get(3)
+#0x[00ff10].get(2)?;
+#0x[00ff10].get(3)?
 --
 
 $ fvi --no-read --write-format=compact --load-from=blob-get.flan

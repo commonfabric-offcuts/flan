@@ -24,7 +24,7 @@ entry. It makes of an array, record, or instance literal with any of them the
 calls of the intrinsics object's methods (and of arrays' or records' own
 methods) it desugars to. A literal with none is a value, as the base makes it.
 Its tokenizer is `StatementTokenizer` (private), `@this/fval-syntax`'s
-`ValueTokenizer` with Flan's `...`, `??`, `=`, `=>`, and its comparison,
+`ValueTokenizer` with Flan's `...`, `?`, `??`, `=`, `=>`, and its comparison,
 boolean, arithmetic, bitwise, and prefix operators (a `+` or `-` being a sign
 where it is directly before a number and does not follow an operand), and a line
 mode, in which a line break outside every delimiter and comment ends the text,

@@ -344,8 +344,8 @@ A `break` is named when an identifier and then a `=>` follow the word
 so `break k` alone ends a loop with the value of `k`. A named `break` needs
 no loop around it. The value after the `=>` is a whole expression, a `?:`
 included, and a keyword form without parentheses; a `{` there begins a
-record or a block expression (`break k => { a: 1 }` breaks with the record),
-and a `?` the [`?` operator](#the--operator). The word `void` alone there
+record or a block expression (`break k => { a: 1 }` breaks with the
+record). The word `void` alone there
 (followed by the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
 where a line break ends a statement, a line break) means no argument (the
 `break` gives `void`), rather than an argument which produces `void`; a
@@ -471,8 +471,10 @@ fn <name>(<params>) => <expression>
 
 The name is optional. The parameters, in parentheses and separated by
 commas, are the required ones, each an identifier; then the optional ones,
-each an identifier and `?` (`x?`); and then, last, at most one rest
-parameter, `...` and an identifier. No two have the same name, and none is a
+each `?` and an identifier (`?x`); and then, last, at most one rest
+parameter, `...` and an identifier. A `?` before a name marks what may be
+`void`, here a parameter the call may omit; a `?` after an operand asks
+whether it has a value (see [the `?` operator](#the--operator)). No two have the same name, and none is a
 reserved word. A function is a [keyword form](#keyword-forms), and
 its block, or its `=>`, must be on the line of its `)` where a line break
 ends a statement.
@@ -499,7 +501,7 @@ An omitted optional parameter is bound, so referring to it is no unbound
 variable, but the reference produces `void`, which is an error where a
 value is required, as for any expression which produces `void`. A
 [`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), and the
-[`?` operator](#the--operator) tells whether it was given (`if (?x) {
+[`?` operator](#the--operator) tells whether it was given (`if (x?) {
 ... }`).
 
 ```
@@ -512,9 +514,9 @@ add(1)'
 [1,[2,3],10]
 program:4:1-6: Function takes 2 arguments; got 1.
 
-$ fvi --no-read --write-format=compact 'const greet = fn (name, greeting?) => [greeting ?? "hello", name]
+$ fvi --no-read --write-format=compact 'const greet = fn (name, ?greeting) => [greeting ?? "hello", name]
 greet("Flan"); greet("Flan", "hi")
-const f = fn (a, b?, ...rest) => [a, ?b, rest]; f(1); f(1, 2, 3, 4)
+const f = fn (a, ?b, ...rest) => [a, b?, rest]; f(1); f(1, 2, 3, 4)
 greet()'
 ["hello","Flan"]
 ["hi","Flan"]
@@ -858,14 +860,14 @@ the operator. An arithmetic or bitwise operator's method calls the first
 operand's method of the same operator (`op +`, `op **`, `op &`, and so on)
 with the second; a comparison's compares the two as its section describes.
 
-A [prefix operator](#prefix-operators) other than `?` is defined by a
+A [prefix operator](#prefix-operators) is defined by a
 transformation too, as a call of a method of its operand, with no
 arguments: `!a` is defined as `(a)."op !"()`, `~a` as `(a)."op ~"()`, `+a`
 as `(a)."op +"()`, and `-a` as `(a)."op -"()`.
 
 The [boolean operators](#boolean-operators) and the
 [conditional operator](#the-conditional-operator) are defined as `if`s, and
-`?a` as a call of `op !` on the test of whether `a` produces `void`, as
+`a?` as a call of `op !` on the test of whether `a` produces `void`, as
 their sections describe. `break`, `continue`, and `return` are each a call
 of the method `break` of a [breaker](../runtime/breaker.md), as the
 [named blocks](#named-blocks-and-break) section describes.
@@ -903,10 +905,10 @@ form is the **compound-value access operator**, and the `(...)` of a call is
 the **call operator**. These three, the binary operators (`??`, and the
 [comparison](#comparison-operators), [boolean](#boolean-operators),
 [arithmetic](#arithmetic-operators), and [bitwise](#bitwise-operators)
-operators: `:==:`, `==`, `&&`, `+`, `&`, and the rest), and the `?` of the
-[conditional operator](#the-conditional-operator) are the **expression
-operators**: an expression operator is what may follow an expression to go
-on with it.
+operators: `:==:`, `==`, `&&`, `+`, `&`, and the rest), the `?` of the
+[conditional operator](#the-conditional-operator), and the `?` of the
+[presence test](#the--operator) are the **expression operators**: an
+expression operator is what may follow an expression to go on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument
@@ -1032,34 +1034,49 @@ false
 
 ### The `?` operator
 
-`?a`, "has a value", is a [prefix operator](#prefix-operators) which tells
-whether its operand produces a value: it evaluates `a`, fully, and its
-result is `true` if `a` produced a value, or `false` if it produced
-[none](#producing-void), the value itself being discarded. It is a test of
-presence where a [`void` wrangler](#the-void-wrangler) would not do, as
-for an optional parameter whose being given matters, not only its value
-(`if (?x) { ... }`).
+`a?`, "has a value", is the **presence test**, written after its operand,
+which tells whether the operand produces a value: it evaluates `a`, fully,
+and its result is `true` if `a` produced a value, or `false` if it
+produced [none](#producing-void), the value itself being discarded. It is
+a test of presence where a [`void` wrangler](#the-void-wrangler) would not
+do, as for an optional parameter whose being given matters, not only its
+value (`if (x?) { ... }`). The `?` asks its question after what it asks
+about; a `?` *before* a name marks one that may be `void`, as an
+[optional parameter](#functions) (`fn (?x)`) is.
 
-* `?a` is defined as `IsVoid(a)."op !"()`: a call of `op !` on what an
+* `a?` is defined as `IsVoid(a)."op !"()`: a call of `op !` on what an
   `IsVoid` of the operand produces, an AST node which has no syntax of its
   own and produces `true` when its expression produces `void` (see the
   [Flan AST types](./ast.md#isvoid)).
 * An error in `a` is an error of the whole expression, as anywhere, and so
   is a reference to an unbound variable: `?` tells about a value, not about
   a name.
-* Like the other prefix operators, it binds tighter than every binary
+* The test applies to the whole operand before it, with its getter calls,
+  method calls, bracket forms, and calls: `a.b[0]?` tests `a.b[0]`. A
+  prefix operator applies to the test, as to any operand: `!a?` is
+  `!(a?)`, "`a` has no value". The test binds tighter than every binary
   operator, belongs to no [cluster](#operator-clusters), and stands
-  directly before a `??` only in parentheses (`?a` always produces a
+  directly before a `??` only in parentheses (`a?` always produces a
   value).
-* `??` is one token, so at an operand `??a` is a syntax error, not `?(?a)`:
-  the test of a test is written `?(?a)`, or `? ?a`. After an operand, a `?`
-  is the [conditional operator](#the-conditional-operator)'s: `a ? ?b : c`
-  is a conditional whose second part is `?b`. And `a ??? b`, the longest
-  token first, is `a ?? ?b`.
+* The test ends its operand: a `.`, `[`, or `(` directly after it is a
+  syntax error, since `x?.y` would call `y` on the test's `boolean` (and is
+  not JavaScript's `?.`). Write `(x?).y` for that.
+* After an operand, a `?` is the [conditional
+  operator](#the-conditional-operator)'s when the token after it can begin
+  an operand (a word, a number, a string, a symbol, a `(`, `[`, `{`, or
+  `#`, or a prefix operator), and otherwise the test. So `a ? 1 : 2` and
+  `a ? -1 : 1` are conditionals, and `a? && b`, `a? == true`, and
+  `a? ? 1 : 2` begin with a test. In a statement sequence, a `?` at the end
+  of a line is the test, since a conditional is on one line.
+* `??` is one token, so the test of a test is written `(a?)?` or `a? ?`,
+  and `a??` is the start of a `void` wrangler.
+* As an array element or a record entry's value, the word `void` alone is
+  a hole or an absent entry, which the literal's syntax reads first, so the
+  test of `void` there is written `(void)?`: `[(void)?]` is `[false]`.
 
 ```
-$ fvi --no-read --write-format=compact '[?1, ?void, ?stdout.printStr("printed\n"), ?(?void)]
-const f = fn (x?) { => if (?x) { => x } else { => @none } }; [f(1), f()]'
+$ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
+const f = fn (?x) { => if (x?) { => x } else { => @none } }; [f(1), f()]'
 printed
 [true,false,false,true]
 [1,@none]
@@ -1372,8 +1389,10 @@ of its three parts except in parentheses.
 `:` begins the tokens of the comparison operators that start with it
 (`:<:`, `:==:`, and the like), and the longest token is read: write a space
 after the `:` in `a ? b : <...>` should anything after it begin so. A `?`
-right after the conditional's `?` is the [`?` operator](#the--operator):
-`a ? ?b : c`. As for
+after an operand is the conditional's when what follows it can begin an
+operand, and otherwise the [presence test](#the--operator): `a ? b? : c`
+is a conditional whose second part is `b?`, and `a? ? b : c` one whose
+test is `a?`. As for
 every operator, the line-break rule of
 [statement sequences](#statement-sequences) holds: in a statement sequence,
 outside parentheses, a conditional is on one line.
@@ -1427,12 +1446,12 @@ program:1:7: Cannot mix `&` with `==` without parentheses.
 
 ### Prefix operators
 
-There are five **prefix operators**, each written before an expression, its
-**operand**. Four are each defined as a call, with no arguments, of a method
-of the operand named `op`, one space, and the operator (see
-[core syntax and transformations](#core-syntax-and-transformations)), and
-the fifth, `?`, as a call of `op !` on whether the operand produces `void`
-(see [the `?` operator](#the--operator)):
+There are four **prefix operators**, each written before an expression, its
+**operand**, and each defined as a call, with no arguments, of a method of
+the operand named `op`, one space, and the operator (see
+[core syntax and transformations](#core-syntax-and-transformations)). (The
+test of whether an expression has a value is written after it; see
+[the `?` operator](#the--operator).)
 
 * `!a` is defined as `(a)."op !"()`. On a `boolean`, it is the logical "not"
   (see [`boolean`](../data-model/boolean.md#methods)).
@@ -1444,9 +1463,6 @@ the fifth, `?`, as a call of `op !` on whether the operand produces `void`
 * `-a` is defined as `(a)."op -"()`. On an `int` or a `float`, it is the
   negation (see [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
-
-* `?a` is defined as `IsVoid(a)."op !"()`: `true` if `a` produces a value,
-  and `false` if it produces none.
 
 No other type has any of these methods, so `!1`, `~true`, and `-"a"` are
 runtime errors, of a method call of a method the receiver's type does not
@@ -1501,8 +1517,7 @@ have.
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces `void`](#producing-void) is a runtime error, the
-  one for the receiver of a method call, which it is, but for `?`, whose
-  operand may produce `void`.
+  one for the receiver of a method call, which it is.
 
 ```
 $ fvi --no-read --write-format=compact '!true; !false; [~0, ~5, ~-1, ~~5]'
@@ -1559,9 +1574,10 @@ parentheses. Within a cluster, from the tightest-binding:
 | comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
-A prefix operator (`?`, `!`, `~`, `+`, `-`) is in no cluster: it binds tighter
-than every binary operator, and stands beside any of them but `??` (see
-[prefix operators](#prefix-operators)).
+A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is in no
+cluster: it binds tighter than every binary operator, and stands beside any
+of them but `??` (see [prefix operators](#prefix-operators) and
+[the `?` operator](#the--operator)).
 
 ### Examples
 
@@ -1934,7 +1950,7 @@ else, as does a [block](#blocks) without a result. A reference to a
   produce `void` an alternative: `a ?? b` is what `a` produces, or else
   what `b` does. It is how a program has a value either way.
 * The [`?` operator](#the--operator) tells whether an expression produces a
-  value: `?a` is `true` or `false`.
+  value: `a?` is `true` or `false`.
 * Since `void` is not a value, a lookup that produces it can be lenient
   without the absence going anywhere unnoticed: unlike JavaScript's
   `undefined`, `void` cannot be kept in a variable or an array element to
@@ -2046,7 +2062,7 @@ loopCall       ::= "break" (expression | "void")? | "continue"
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" expression)
 params         ::= param ("," param)* ("," "..." identifier)?
                  | "..." identifier
-param          ::= identifier "?"?
+param          ::= "?"? identifier
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -2061,8 +2077,8 @@ bitOr          ::= bitXor ("|" bitXor)*
 bitXor         ::= bitAnd ("^" bitAnd)*
 bitAnd         ::= shift ("&" shift)*
 shift          ::= operand (("<<" | ">>") operand)*
-operand        ::= prefixOp operand | postfixed
-prefixOp       ::= "?" | "!" | "~" | "+" | "-"
+operand        ::= prefixOp operand | postfixed | postfixed "?"
+prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
@@ -2111,7 +2127,7 @@ a * b    is defined as  intrinsics."infix *"(a, b)
 a / b    is defined as  intrinsics."infix /"(a, b)
 a % b    is defined as  intrinsics."infix %"(a, b)
 a ** b   is defined as  intrinsics."infix **"(a, b)
-?a       is defined as  IsVoid(a)."op !"()
+a?       is defined as  IsVoid(a)."op !"()
 !a       is defined as  (a)."op !"()
 ~a       is defined as  (a)."op ~"()
 +a       is defined as  (a)."op +"()
@@ -2123,9 +2139,10 @@ An `expression` with a `?` is a
 an `operatorExpr` and whose other two parts are `expression`s, which makes
 it bind loosest and join from the right. An `operatorExpr` with a `??` is a
 [`void` wrangler](#the-void-wrangler), which is core syntax and has no other
-form. `??` is one token, so the `prefixOp` `?` directly followed by another
-is written with a space or parentheses between them (`? ?a`, `?(?a)`); a
-`?` after an `operand` is the conditional's. A `comparison` has one
+form. A `?` after a `postfixed` is the conditional's when the token after
+it can begin an `operand`, and otherwise the presence test of
+`postfixed "?"`; `??` is one token, so a test of a test is written with a
+space or parentheses (`a? ?`, `(a?)?`). A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the
 comparison a `conjunct`). A `logical` has at least one `&&` or `||`, `&&`

@@ -19,7 +19,7 @@ named `functions` are bound together, `letrec`). An expression is one of:
   FVAL1 cannot carry, with no format prefix.
 * `Call`: a call of the method `name` of the value of `target`, with
   `args`. Every getter call, method call, bracket form, and call, every
-  prefix operator but `?`, and every comparison, arithmetic, and bitwise
+  prefix operator, and every comparison, arithmetic, and bitwise
   operator is one, and so are computed instance, array, and record
   literals, which desugar to calls of the intrinsics object's methods and of
   arrays' `append` and `concat` and records' `with`, `without`, and
@@ -36,8 +36,8 @@ named `functions` are bound together, `letrec`). An expression is one of:
   ends; a `while` is one, between two blocks with breakers.
 * `Function`: parameters and an expression, whose value is a new function
   closing over the environment.
-* `IsVoid`: whether an expression produces `void`; the `?` operator is a
-  call of `op !` on one.
+* `IsVoid`: whether an expression produces `void`; the presence test `x?`
+  is a call of `op !` on one.
 * `Intrinsics`: the intrinsics object itself, which a runtime evaluates
   without looking any name up.
 

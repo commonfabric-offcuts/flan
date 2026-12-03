@@ -463,6 +463,21 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A postfix form (`.`, `[`, or `(`) right after a presence test `x?`,
+   * which ends its operand's postfix forms: `x?.y` would call `y` on the
+   * test's `boolean`, which is surely not what was meant.
+   *
+   * @param {string} text The token which follows the `?`.
+   * @param {object} location Where that token is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static afterPresenceTest(text, location) {
+    return new FabrivalSyntaxError(
+      `Cannot use \`${text}\` after a \`?\` test without parentheses.`,
+      location);
+  }
+
+  /**
    * A second comparison operator after the two operands of a first: the
    * comparison operators do not chain.
    *

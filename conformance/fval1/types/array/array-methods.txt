@@ -354,8 +354,8 @@ array-get.flan:
 [void * 3].get(2) ?? @hole;
 [].get(0) ?? @empty;
 [1].get(100000000000000000000) ?? @huge;
-?[10, void].get(0);
-?[10, void].get(1)
+[10, void].get(0)?;
+[10, void].get(1)?
 --
 
 $ fvi --no-read --write-format=compact --load-from=array-get.flan

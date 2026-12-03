@@ -1,7 +1,8 @@
 #
-# The prefix operator `?`, "has a value": `?a` evaluates `a`, fully,
-# and is `true` if it produced a value, `false` if it produced none. It
-# desugars to `op !` called on an `IsVoid` of the operand.
+# The presence test `?`, "has a value", written after its operand: `a?`
+# evaluates `a`, fully, and is `true` if it produced a value, `false` if it
+# produced none. It desugars to `op !` called on an `IsVoid` of the
+# operand.
 #
 
 #
@@ -9,7 +10,7 @@
 # nothing, produce none.
 #
 
-$ fvi --no-read --write-format=compact '[?1, ?void, ?null, ?false, ?[], ?iota().name, ?stdout.iota.name]'
+$ fvi --no-read --write-format=compact '[1?, (void)?, null?, false?, []?, iota().name?, stdout.iota.name?]'
 [true,false,true,true,true,false,true]
 --
 
@@ -17,7 +18,7 @@ $ fvi --no-read --write-format=compact '[?1, ?void, ?null, ?false, ?[], ?iota().
 # The operand is evaluated fully, side effects and all.
 #
 
-$ fvi --no-read --write-format=compact '?stdout.printStr("printed\n"); const f = fn (x) { stdout.printStr("called\n"); => x }; [?f(1), ?f(void ?? 2)]'
+$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n")?; const f = fn (x) { stdout.printStr("called\n"); => x }; [f(1)?, f(void ?? 2)?]'
 printed
 false
 called
@@ -26,48 +27,50 @@ called
 --
 
 #
-# Repeated and mixed with the other prefix operators; whitespace and
-# comments may stand between `?` and its operand. `??` is one token, so the
-# test of a test is `?(?a)` or `? ?a`.
+# The test applies to the whole operand before it, postfix forms and all,
+# and a prefix operator applies to the test: `!a?` is `!(a?)`. Whitespace
+# and comments may stand between the operand and the `?`. A test of a test
+# is written in parentheses, or with a space (`??` being one token). As an
+# array element or a record entry's value, `void` alone is a hole or an
+# absent entry, so its test there is written `(void)?`.
 #
 
-$ fvi --no-read --write-format=compact '[?(?void), ? ?void, !?void, ?!true, ?-1, ? /* a comment */ 1]'
+$ fvi --no-read --write-format=compact '[(void?)?, (void)? ?, !void?, (!true)?, -1?, 1 /* a comment */ ?]'
 [true,true,true,true,true,true]
 --
 
 #
-# After an operand, `?` is the conditional's; at an operand, it is the
-# prefix operator, so `a ? ?b : c` is a conditional.
+# After an operand, a `?` is the conditional's when what follows it can
+# begin an operand, and otherwise the test.
 #
 
-$ fvi --no-read --write-format=compact 'const a = true; const b = 1; [a ? ?b : @c, false ? 1 : ?void, true ? ?void : 1]'
-[true,false,false]
+$ fvi --no-read --write-format=compact 'const a = true; const b = 1; [a ? b? : @c, false ? 1 : void?, true ? void? : 1, b? ? @yes : @no, a ? -1 : 1, a ? [1] : [2]]'
+[true,false,false,@yes,-1,[1]]
 --
 
 #
-# A prefix form stands beside comparison and boolean operators, and after
-# a `??`.
+# A test stands beside comparison and boolean operators, and after a `??`.
 #
 
-$ fvi --no-read --write-format=compact '[?1 == true, ?void != ?1, ?1 && ?void, (void ?? ?void), (void ??? 2)]'
-[true,true,false,false,true]
+$ fvi --no-read --write-format=compact '[1? == true, (void)? != 1?, 1? && (void)?, (void ?? void?), (void ?? 2)]'
+[true,true,false,false,2]
 --
 
 #
 # In literals: elements, spreads, record keys and values, payloads.
 #
 
-$ fvi --no-read --write-format=compact '[?void, ...[?1]]; { a: ?void, (?1 ? "b" : "c"): 1 }; #T@1(?void)'
+$ fvi --no-read --write-format=compact '[(void)?, ...[1?]]; { a: (void)?, (1? ? "b" : "c"): 1 }; #T@1(void?)'
 [false,true]
 {a:false,b:1}
 #T@1(false)
 --
 
 #
-# After `break` and `break <name> =>`, a `?` begins the value.
+# As the value of `break` and of `break <name> =>`.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { break ?void }; block k { break k => ?1 }; while (true) { break ? 1 }'
+$ fvi --no-read --write-format=compact 'while (true) { break void? }; block k { break k => 1? }; while (true) { break 1 ? }'
 false
 true
 true
@@ -77,23 +80,25 @@ true
 # Testing an optional parameter.
 #
 
-$ fvi --no-read --write-format=compact 'const f = fn (x?) { => if (?x) { => [@given, x] } else { => @omitted } }; [f(), f(1)]'
+$ fvi --no-read --write-format=compact 'const f = fn (?x) { => if (x?) { => [@given, x] } else { => @omitted } }; [f(), f(1)]'
 [@omitted,[@given,1]]
 --
 
-$ fvi --no-read --write-format=compact 'const f = fn (x?) => while (true) { break ?x }; [f(), f(1)]'
+$ fvi --no-read --write-format=compact 'const f = fn (?x) => while (true) { break x? }; [f(), f(1)]'
 [false,true]
 --
 
 #
-# At the start of a line, `?` begins a new statement.
+# At the end of a line, a `?` is the test, and the line break ends the
+# statement.
 #
 
-lineStart.flan:
+lineEnd.flan:
 const x = 1
-?x
+const y = x?
+[y, x?]
 --
 
-$ fvi --no-read --write-format=compact --load-from=lineStart.flan
-true
+$ fvi --no-read --write-format=compact --load-from=lineEnd.flan
+[true,true]
 --

@@ -575,8 +575,9 @@ export class LanguageParser extends LanguageValueParser {
    * Parses one operand, which is to say an expression with no binary
    * operator of its own (one inside its parentheses, or inside an
    * argument, is not its own): a `primary` and the getter calls, method
-   * calls, bracket forms, and calls which follow it; or a prefix operator
-   * and its operand, which {@link #primaryFrom} reads whole, as the
+   * calls, bracket forms, and calls which follow it, and the presence test
+   * `?` which may end them (see {@link #presenceTestAhead}); or a prefix
+   * operator and its operand, which {@link #primaryFrom} reads whole, as the
    * `primary` of an operand which nothing follows. It ends where the
    * expression does (see {@link #parseExpression}), or at a binary
    * operator, which is left unconsumed like what ends the expression.
@@ -625,7 +626,10 @@ export class LanguageParser extends LanguageValueParser {
 
       if ((inList && next.isPunctuation(';'))
           || ((closer !== null) && next.isPunctuation(closer))
-          || (commaEnds && next.isPunctuation(','))) {
+          || (commaEnds && next.isPunctuation(','))
+          || (next.isPunctuation('?') && !this.#presenceTestAhead())) {
+        // A `?` which begins no presence test is a conditional's, which
+        // `parseExpression()` reads.
         return {
           node, bare, operator: null, start, end: this._prot_stream.position
         };
@@ -682,12 +686,29 @@ export class LanguageParser extends LanguageValueParser {
           end: this._prot_stream.position
         };
       } else if (token.isPunctuation('?')) {
-        // The `?` of a conditional, which `parseExpression()` reads.
-        this._prot_stream.resetToken();
+        // The presence test, `x?` (see `#presenceTestAhead()`), which ends
+        // the operand's postfix forms.
+        const span = this.#spanOf(start);
+        const form = Call.of(IsVoid.of(node, span),
+          LanguageParser.#PRESENCE_METHOD, [], span);
 
-        return {
-          node, bare, operator: null, start, end: this._prot_stream.position
-        };
+        this.#prefixForms.set(form, '?');
+
+        if (inList) {
+          this._prot_endAtLineBreaks();
+        }
+
+        const after = this._prot_peek();
+
+        if (after.isPunctuation('.') || after.isPunctuation('[')
+            || after.isPunctuation('(')) {
+          throw FabrivalSyntaxError.afterPresenceTest(
+            after.text, after.location);
+        }
+
+        node = form;
+        bare = false;
+        continue;
       } else {
         throw LanguageParser.#afterOperandError(
           token, inList, closer, commaEnds);
@@ -756,9 +777,8 @@ export class LanguageParser extends LanguageValueParser {
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token    = this._prot_next();
-      const prefixOp = operand.bare
-        ? this.#prefixForms.get(/** @type {*} */ (operand.node))
-        : undefined;
+      const prefixOp =
+        this.#prefixForms.get(/** @type {*} */ (operand.node));
 
       if (operand.operator !== operator) {
         throw FabrivalSyntaxError.mixedOperators(
@@ -1035,6 +1055,75 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Indicates whether a `:` follows, outside any parentheses, brackets, or
+   * braces, before what ends the expression (the end, a `;`, a closing
+   * delimiter with no opener read, or a `,` where a `,` ends it): whether a
+   * conditional whose `?` was just read has its `:`. A line break which ends
+   * the text inside a delimiter (in a statement sequence, where only the
+   * parser's handling of the delimiter would carry on past it) is taken as
+   * a `:` to come, leaving the error, if any, to the parse proper. Reads
+   * ahead and rewinds; consumes nothing.
+   *
+   * @param {boolean} commaEnds Whether a `,` ends the expression.
+   * @returns {boolean} `true` iff so.
+   */
+  #colonAhead(commaEnds) {
+    const mark = this._prot_mark();
+
+    try {
+      for (let depth = 0; /*empty*/; /*empty*/) {
+        const token = this._prot_next();
+
+        if (token.kind === 'end') {
+          return depth > 0;
+        } else if (token.kind !== 'punctuation') {
+          continue;
+        } else if (token.isPunctuation('(') || token.isPunctuation('[')
+            || token.isPunctuation('{')) {
+          depth++;
+        } else if (token.isCloser()) {
+          if (depth === 0) {
+            return false;
+          }
+          depth--;
+        } else if (depth === 0) {
+          if (token.isPunctuation(':')) {
+            return true;
+          } else if (token.isPunctuation(';')
+              || (commaEnds && token.isPunctuation(','))) {
+            return false;
+          }
+        }
+      }
+    } finally {
+      mark.reset();
+    }
+  }
+
+  /**
+   * Indicates whether the `?` which is the next token, after an operand, is
+   * the presence test `x?` rather than the start of a conditional: it is the
+   * test unless the token after it can begin an operand (see
+   * {@link #startsOperand}), as a conditional's `then` part must. So `x ? 1 :
+   * 2` and `x ? -1 : 1` are conditionals, and `x? && y`, `x? == true`, and
+   * `x? ? 1 : 2` begin with a test. In a list, where a line break ends a
+   * statement, a `?` at the end of a line is a test. (So is one before a
+   * `:`, as in `a ? b? : c`.) Reads ahead and rewinds; consumes nothing.
+   *
+   * @returns {boolean} `true` iff the `?` is a presence test.
+   */
+  #presenceTestAhead() {
+    const mark = this._prot_mark();
+
+    try {
+      this._prot_next();
+      return !LanguageParser.#startsOperand(this._prot_next());
+    } finally {
+      mark.reset();
+    }
+  }
+
+  /**
    * Parses the rest of a conditional, `<test> ? <then> : <else>`, if a `?`
    * follows the expression read so far, which is its test; otherwise returns
    * that expression as it is. The conditional is an `If` of the three,
@@ -1066,6 +1155,16 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#checkNotBare(test.node);
     this.#skipToOperand(inList);
+
+    const first = this._prot_peek();
+
+    if ((first.isPunctuation('[') || first.isPunctuation('('))
+        && !this.#colonAhead(commaEnds)) {
+      // A `[` or `(` right after the `?` begins the `then` part, but with no
+      // `:` to follow, `x?[k]` or `x?(a)` was surely meant as a postfix form
+      // on a presence test, which needs parentheses.
+      throw FabrivalSyntaxError.afterPresenceTest(first.text, first.location);
+    }
 
     const thenPart = this.parseExpression(inList, ':', commaEnds);
 
@@ -1388,7 +1487,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a function, after the word `fn`, per the manual's
    * Flan page: an optional name, the parameters in parentheses (each an
-   * identifier for a required parameter, an identifier and `?` for an
+   * identifier for a required parameter, `?` and an identifier for an
    * optional one, which follows the required ones, or `...` and an
    * identifier for the rest parameter, which is last), and then either a
    * block or `=>` and an expression, on the same line as the `)` where a
@@ -1432,9 +1531,10 @@ export class LanguageParser extends LanguageValueParser {
         break;
       }
 
-      const isRest = token.isPunctuation('...');
+      const isRest     = token.isPunctuation('...');
+      const isOptional = !isRest && token.isPunctuation('?');
 
-      if (isRest) {
+      if (isRest || isOptional) {
         token = this._prot_next();
       }
 
@@ -1446,15 +1546,16 @@ export class LanguageParser extends LanguageValueParser {
 
       names.add(paramName);
 
-      let after = this._prot_next();
+      const after = this._prot_next();
       /** @type {'required'|'optional'|'rest'} */
-      let kind  = isRest ? 'rest' : 'required';
+      let   kind  = 'required';
 
-      if (!isRest && after.isPunctuation('?')) {
+      if (isRest) {
+        kind = 'rest';
+      } else if (isOptional) {
         kind        = 'optional';
         hadOptional = true;
-        after       = this._prot_next();
-      } else if ((kind === 'required') && hadOptional) {
+      } else if (hadOptional) {
         throw FabrivalSyntaxError.requiredAfterOptional(
           paramName, token.location);
       }
@@ -1466,8 +1567,7 @@ export class LanguageParser extends LanguageValueParser {
       } else if (isRest) {
         throw this._prot_mismatch(after, '`)`');
       } else if (!after.isPunctuation(',')) {
-        throw this._prot_mismatch(after,
-          (kind === 'required') ? '`?`, `,`, or `)`' : '`,` or `)`');
+        throw this._prot_mismatch(after, '`,` or `)`');
       }
     }
 
@@ -1794,12 +1894,9 @@ export class LanguageParser extends LanguageValueParser {
    * it is exactly that which we return, a `Call`, which nothing more follows
    * in the operand the form begins. So a prefix operator applies to the
    * operand after it with all that follows it there, and binds tighter than
-   * any binary operator. The one prefix operator which names no method is
-   * `?` (has a value): `?a` is a call of `op !` on an `IsVoid` of the
-   * operand, which tells whether the operand produces `void`.
+   * any binary operator.
    *
-   * The call's span covers the operator and its operand, as does the
-   * `IsVoid`'s, for `?`.
+   * The call's span covers the operator and its operand.
    *
    * @param {Token} operator The operator's token, just read.
    * @param {boolean} inList Whether the expression is one of a list.
@@ -1816,10 +1913,8 @@ export class LanguageParser extends LanguageValueParser {
       /** @type {string} */
       (LanguageParser.#PREFIX_OPERATORS.get(operator.text));
     const span       = this.#spanOf(operator.position, operand.end);
-    const target     = (operator.text === LanguageParser.#HAS_VALUE_OPERATOR)
-      ? IsVoid.of(this.expressionOf(operand), span)
-      : this.expressionOf(operand);
-    const form       = Call.of(target, methodName, [], span);
+    const form       =
+      Call.of(this.expressionOf(operand), methodName, [], span);
 
     this.#prefixForms.set(form, operator.text);
 
@@ -2189,11 +2284,9 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * @type {ReadonlyMap<string, string>} The prefix operators: for each, the
    * name of the method it calls on its operand, which is `op ` and then the
-   * operator, but for `?`, which calls `op !` on an `IsVoid` of its operand
-   * (see {@link #parsePrefixRest}).
+   * operator (see {@link #parsePrefixRest}).
    */
   static #PREFIX_OPERATORS = new Map([
-    ['?', 'op !'],
     ['!', 'op !'],
     ['~', 'op ~'],
     ['+', 'op +'],
@@ -2201,11 +2294,10 @@ export class LanguageParser extends LanguageValueParser {
   ]);
 
   /**
-   * @type {string} The prefix operator `?`, has a value, which calls `op !`
-   * on an `IsVoid` of its operand rather than on the operand itself (see
-   * {@link #parsePrefixRest}).
+   * @type {string} The method which the presence test `x?` calls on an
+   * `IsVoid` of its operand (see {@link #parseOperand}).
    */
-  static #HAS_VALUE_OPERATOR = '?';
+  static #PRESENCE_METHOD = 'op !';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';
@@ -2254,8 +2346,8 @@ export class LanguageParser extends LanguageValueParser {
    * name), ends the form with `void`: the end (of the text, or a line
    * break which ends a statement), one of {@link #VALUE_ENDERS}, or what
    * can only follow an operand (a `.`, or a binary operator which is not
-   * also a prefix operator), so that the form's being no operand is the
-   * error there. A `?` there is the prefix operator, beginning the value.
+   * also a prefix operator, or a `?`), so that the form's being no operand
+   * is the error there.
    *
    * @param {Token} token The token.
    * @returns {boolean} `true` iff so.
@@ -2264,8 +2356,34 @@ export class LanguageParser extends LanguageValueParser {
     return (token.kind === 'end')
       || LanguageParser.#VALUE_ENDERS.some((p) => token.isPunctuation(p))
       || token.isPunctuation('.')
+      || token.isPunctuation('?')
       || (LanguageParser.#isBinaryOperator(token)
         && !LanguageParser.#PREFIX_OPERATORS.has(token.text));
+  }
+
+  /**
+   * Indicates whether a token can begin an operand: a word, a number, a
+   * string, a symbol, an opening delimiter, a `#`, or a prefix operator.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff so.
+   */
+  static #startsOperand(token) {
+    switch (token.kind) {
+      case 'end': {
+        return false;
+      }
+
+      case 'punctuation': {
+        return token.isPunctuation('(')
+          || LanguageParser.#VALUE_OPENERS.includes(token.text)
+          || LanguageParser.#PREFIX_OPERATORS.has(token.text);
+      }
+
+      default: {
+        return true;
+      }
+    }
   }
 
   /**

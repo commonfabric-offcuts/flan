@@ -400,12 +400,12 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, each prefix
-  operator but `?`, and each comparison, arithmetic, and bitwise operator,
+  operator, and each comparison, arithmetic, and bitwise operator,
   is a `Call`, as [above](#call),
   except that a method call or a call with an argument written with `...`
   is an `Apply`, as [above](#apply).
-* `?a` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
-  the `Call` and the `IsVoid` each with the span of the whole `?a`.
+* `a?` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
+  the `Call` and the `IsVoid` each with the span of the whole `a?`.
 * `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
   else: false }`, and `a || b` is `If { test: a, then: true, else: If {
   test: b, then: true, else: false } }`, the `true`s and `false`s being
