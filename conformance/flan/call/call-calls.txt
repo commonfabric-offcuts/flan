@@ -253,20 +253,20 @@ $ fvi --no-read --write-format=debug:compact 'iota(...[]).type; iota(...[[]][0])
 $ fvi 'iota(...it)' < value.fval
 --
 stderr:
-@stderr
+stdin: program:1:1-11: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'iota(...[1, void])'
 --
 stderr:
-@stderr
+program:1:9-17: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi --no-read 'iota.apply([])'
 --
 stderr:
-@stderr
+program:1:1-14: Cannot call `.apply()` on `iota`: it has no such method.
 --
 exit 1
