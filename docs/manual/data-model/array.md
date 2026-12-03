@@ -207,6 +207,12 @@ an array's `.type` is `@array`, an array has:
   immutable, so nothing the function does can change what is visited.)
 * `.keys()` -- Makes an array of the indices of this one's elements, as
   `int`s, in order; holes are skipped.
+* `.map(function)` -- Makes an array of the results of calling the function
+  as `forEach` does, each result at its element's index. Holes are skipped
+  and stay holes, and a result of `void` makes a hole. (A function's result
+  is `void` only by an explicit `?`, as in `=> ?d[k]`; see
+  [producing `void`](../flan/README.md#producing-void).) Where every result
+  is the element it was called with, the result is this array itself.
 * `.overlay(array, ...)` -- Makes an array of this one's elements and holes
   with each argument's elements laid over them at their own indices, in
   order, so that a later array's element wins over an earlier one's at the
@@ -267,6 +273,14 @@ $ fvi --no-read --write-format=compact '[@a, void * 2, @b].keys()'
 ```
 $ flan --eval 'let sum = 0; [10, void, 30].forEach(fn (i, v) { sum = sum + v }); => sum'
 40
+```
+
+```
+$ fvi --no-read --write-format=compact '[1, void, 3].map(fn (i, v) => v * 2)'
+[2,void,6]
+
+$ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
+[void,2,void,4]
 ```
 
 ## References

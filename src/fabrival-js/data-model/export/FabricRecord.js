@@ -390,6 +390,41 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
+   * The method `map`: makes a record of the results of calling the given
+   * function once for each property, in key order (that of {@link #keys}),
+   * with two arguments, the key (a `symbol`) and the value, each result the
+   * value of its property's key. A result of `void` leaves the key out. The
+   * function is called as any call is (see `FabricFunction.call()`), and an
+   * escape from it passes through. Where every result is the very value it
+   * was called with, the result is this record, not a copy.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, or by a
+   *   call of it.
+   */
+  _model_map(fn) {
+    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const entries = [];
+    let   changed = false;
+
+    for (const [key, value] of this.#properties) {
+      const result = func.call([new FabricSymbol(key), value]);
+
+      if (result === null) {
+        changed = true;
+      } else {
+        entries.push([key, result]);
+        changed ||= (result !== value);
+      }
+    }
+
+    // The entries are in key order already, so the constructor keeps them
+    // as they are.
+    return changed ? new FabricRecord(entries) : this;
+  }
+
+  /**
    * The method `overlay`: makes a record of this one's properties with each
    * argument's laid over them, in order, so that a later record's property
    * wins over an earlier one's of the same key. It takes any number of

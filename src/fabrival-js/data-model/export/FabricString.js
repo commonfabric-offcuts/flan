@@ -173,6 +173,45 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * The method `map`: makes a string of the results of calling the given
+   * function once for each code point, in order of index, with two
+   * arguments, the code-point index (an `int`) and the code point (a
+   * one-code-point `string`, as `[index]` gives it). Each result must be a
+   * one-code-point `string` (a lone surrogate counting as one), which takes
+   * its code point's place; `void` and anything else are errors. The
+   * function is called as any call is (see `FabricFunction.call()`), and an
+   * escape from it passes through. The string is walked once; where every
+   * result is the code point it was called with, the result is this string,
+   * not a copy.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {FabricString} The string.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, if a
+   *   result is not a one-code-point `string`, or by a call of it.
+   */
+  _model_map(fn) {
+    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const value   = this.#value;
+    const parts   = [];
+    let   changed = false;
+    let   index   = 0;
+
+    for (let at = 0; at < value.length; index++) {
+      const size   = FabricString.#isPairAt(value, at) ? 2 : 1;
+      const point  = value.slice(at, at + size);
+      const result =
+        func.call([FabricInt.from(index), new FabricString(point)]);
+      const text   = FabricString.#codePointResult(result);
+
+      parts.push(text);
+      changed ||= (text !== point);
+      at += size;
+    }
+
+    return changed ? new FabricString(parts.join('')) : this;
+  }
+
+  /**
    * The method `indexOf`: the code-point index of the first occurrence of
    * the given string, or `void` if there is none.
    *
@@ -357,6 +396,39 @@ export class FabricString extends BaseFabricValue {
   static #isWholeMatch(value, at, length) {
     return !FabricString.#splitsAt(value, at)
       && !FabricString.#splitsAt(value, at + length);
+  }
+
+  /**
+   * Gets the text of a result of the function given to `map`, which must be
+   * a one-code-point `string`.
+   *
+   * @param {?BaseFabricValue} result The result, or `null` for `void`.
+   * @returns {string} Its text, one code point.
+   * @throws {FabrivalRuntimeError} Thrown if `result` is `void` or not a
+   *   one-code-point `string`.
+   */
+  static #codePointResult(result) {
+    const expected = 'a one-code-point `string`';
+
+    if (result === null) {
+      throw FabrivalRuntimeError.methodFunctionResult(
+        'map', expected, '`void`');
+    } else if (!(result instanceof FabricString)) {
+      throw FabrivalRuntimeError.methodFunctionResult(
+        'map', expected, `\`${result.typeName}\``);
+    }
+
+    const text = result.#value;
+    const size = ((text.length === 2) && FabricString.#isPairAt(text, 0))
+      ? 1
+      : text.length;
+
+    if (size !== 1) {
+      throw FabrivalRuntimeError.methodFunctionResult(
+        'map', expected, `a \`string\` of ${result.length} code points`);
+    }
+
+    return text;
   }
 
   /**

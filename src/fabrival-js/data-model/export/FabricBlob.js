@@ -1,13 +1,9 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
-
-/**
- * @typedef {import('@this/error').FabrivalRuntimeError} FabrivalRuntimeError
- */
 
 /**
  * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
@@ -210,6 +206,46 @@ export class FabricBlob extends BaseFabricValue {
     return new FabricArray(indices);
   }
 
+  /**
+   * The method `map`: makes a blob of the results of calling the given
+   * function once for each byte, in order of index, with two arguments, the
+   * index and the byte (both `int`s). Each result must be an `int` from 0 to
+   * 255, which takes its byte's place; `void` and anything else are errors.
+   * The function is called as any call is (see `FabricFunction.call()`), and
+   * an escape from it passes through. Where every result is the byte it was
+   * called with, the result is this blob, not a copy.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {FabricBlob} The blob.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, if a
+   *   result is not an `int` from 0 to 255, or by a call of it.
+   */
+  _model_map(fn) {
+    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const bytes   = this.#bytes;
+    const result  = new Uint8Array(bytes.length);
+    let   changed = false;
+
+    for (let i = 0; i < bytes.length; i++) {
+      const byte = FabricBlob.#byteResult(
+        func.call([FabricInt.from(i), FabricInt.from(bytes[i])]));
+
+      result[i] = byte;
+      changed ||= (byte !== bytes[i]);
+    }
+
+    if (!changed) {
+      return this;
+    }
+
+    // The bytes are this method's own, made above and shared with nothing,
+    // so the instance takes them over rather than copying them.
+    const blob = new FabricBlob(FabricBlob.#NO_BYTES);
+
+    blob.#bytes = result;
+    return blob;
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.#bytes.length);
@@ -340,6 +376,36 @@ export class FabricBlob extends BaseFabricValue {
     }
 
     return new FabricBlob(buffer);
+  }
+
+  /**
+   * Gets the byte a result of the function given to `map` stands for, which
+   * must be an `int` from 0 to 255.
+   *
+   * @param {?BaseFabricValue} result The result, or `null` for `void`.
+   * @returns {number} The byte.
+   * @throws {FabrivalRuntimeError} Thrown if `result` is `void`, not an
+   *   `int`, or out of range.
+   */
+  static #byteResult(result) {
+    const expected = 'an `int` from 0 to 255';
+
+    if (result === null) {
+      throw FabrivalRuntimeError.methodFunctionResult(
+        'map', expected, '`void`');
+    } else if (!(result instanceof FabricInt)) {
+      throw FabrivalRuntimeError.methodFunctionResult(
+        'map', expected, `\`${result.typeName}\``);
+    }
+
+    const value = result.value;
+
+    if ((value < 0n) || (value > 255n)) {
+      throw FabrivalRuntimeError.methodFunctionResult(
+        'map', expected, `\`${value}\``);
+    }
+
+    return Number(value);
   }
 
   static {

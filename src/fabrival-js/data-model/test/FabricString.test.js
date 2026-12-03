@@ -3,6 +3,8 @@ import {
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
 describe('FabricString', () => {
   // Each a string, and its code points: a surrogate pair is one, and so is
   // a lone surrogate, wherever it is.
@@ -176,5 +178,53 @@ describe('FabricString `keys` and `forEach`', () => {
     });
 
     expect(() => new FabricString('ab')._model_forEach(fn)).toThrow(boom);
+  });
+});
+
+describe('the model method `map`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index (a
+   * `number`) and the code point (a JS string).
+   *
+   * @param {function(number, string): ?BaseFabricValue} body The body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, point) => body(
+      Number(/** @type {FabricInt} */ (index).value),
+      /** @type {FabricString} */ (point).value));
+
+  test('maps each code point, a pair and a lone surrogate as one each', () => {
+    const calls  = [];
+    const result = new FabricString('a\u{1f389}\u{d83d}b')._model_map(
+      fn((index, point) => {
+        calls.push([index, point]);
+        return new FabricString((index === 0) ? 'X' : point);
+      }));
+
+    expect(calls).toStrictEqual(
+      [[0, 'a'], [1, '\u{1f389}'], [2, '\u{d83d}'], [3, 'b']]);
+    expect(/** @type {FabricString} */ (result).value)
+      .toBe('X\u{1f389}\u{d83d}b');
+  });
+
+  test('is the string itself when every result is its code point', () => {
+    const string = new FabricString('a\u{1f389}b');
+
+    expect(string._model_map(
+      fn((index_unused, point) => new FabricString(point))))
+      .toBe(string);
+  });
+
+  test.each`
+    label                    | result                        | got
+    ${'`void`'}              | ${null}                       | ${'`void`'}
+    ${'an `int`'}            | ${FabricInt.from(1)}          | ${'`int`'}
+    ${'an empty string'}     | ${new FabricString('')}       | ${'a `string` of 0 code points'}
+    ${'two code points'}     | ${new FabricString('xy')}     | ${'a `string` of 2 code points'}
+  `('rejects a result of $label', ({ result, got }) => {
+    expect(() => new FabricString('a')._model_map(fn(() => result))).toThrow(
+      new FabrivalRuntimeError('The result of the function given to `.map()`'
+        + ` must be a one-code-point \`string\`; got ${got}.`));
   });
 });

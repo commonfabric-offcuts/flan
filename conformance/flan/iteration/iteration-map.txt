@@ -1,0 +1,139 @@
+#
+# `map(f)` on records and the array-like types: a value of the same type, each
+# element or property the result of `f(key, value)`, called as `forEach`
+# calls it (same order; not on holes). A `void` result leaves a record's key
+# out and makes an array's hole; for a `string` or `blob` it is an error, as
+# is a result of the wrong kind: a one-code-point `string`, and an `int` from
+# 0 to 255, respectively. A function's result is `void` only by an explicit
+# `?`, as in `=> ?d[k]`.
+#
+
+$ fvi --no-read --write-format=compact '[[1, 2, 3].map(fn (i, v) => v * 2), [1, void * 2, 3].map(fn (i, v) => v * 10), [].map(fn (i, v) => v)]'
+[[2,4,6],[10,void*2,30],[]]
+--
+
+$ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
+[void,2,void,4]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 2 }; let seen = []; const m = r.map(fn (k, v) { seen = [...seen, k]; => v + 10 }); [m, seen]'
+[{a:11,b:12,c:13},[@a,@b,@c]]
+--
+
+$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, v) => ?keep[k])'
+{a:1,c:3}
+--
+
+$ fvi --no-read --write-format=compact '["abc".map(fn (i, c) => (i == 1) ? "X" : c), "a\u{1f389}\u{d83d}b".map(fn (i, c) => (c == "a") ? "\u{1f600}" : c), "".map(fn (i, c) => "x")]'
+["aXc","😀🎉\u{d83d}b",""]
+--
+
+$ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (i, b) => 255 - b), #0x[].map(fn (i, b) => 0)]'
+[#0x[fefd00],#0x[]]
+--
+
+#
+# Every result the element it was called with: the value itself.
+#
+
+$ fvi --no-read --write-format=compact '[[1, void, 3].map(fn (i, v) => v), { a: 1 }.map(fn (k, v) => v), "ab".map(fn (i, c) => c), #0x[01].map(fn (i, b) => b)]'
+[[1,void,3],{a:1},"ab",#0x[01]]
+--
+
+#
+# Escapes pass through, as with `forEach`.
+#
+
+$ fvi --no-read --write-format=compact 'block found { [5, 6, 7].map(fn (i, v) { if (v == 6) { break found => i }; => v }); => @none }'
+1
+--
+
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { "abc".map(fn (i, c) { if (c == "b") { break }; n = n + 1; => c }) }; n'
+1
+--
+
+#
+# Long ones: the calls are one after another.
+#
+
+$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'const m = it.map(fn (i, c) => "x"); [m.length, m[0], m[16383]]'
+[16384,"x","x"]
+--
+
+$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (i, b) => 7); [m.length, m[0], m[16383]]'
+[16384,7,7]
+--
+
+#
+# Misuse.
+#
+
+$ fvi --no-read '"ab".map(fn (i, c) => "xy")'
+--
+stderr:
+program:1:1-27: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
+--
+exit 1
+
+$ fvi --no-read '"ab".map(fn (i, c) => 1)'
+--
+stderr:
+program:1:1-24: The result of the function given to `.map()` must be a one-code-point `string`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '"ab".map(fn (i, c) => ?{}[@a])'
+--
+stderr:
+program:1:1-30: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].map(fn (i, b) => 256)'
+--
+stderr:
+program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].map(fn (i, b) => -1)'
+--
+stderr:
+program:1:1-28: The result of the function given to `.map()` must be an `int` from 0 to 255; got `-1`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].map(fn (i, b) => "x")'
+--
+stderr:
+program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `string`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].map(fn (i, b) => ?{}[@a])'
+--
+stderr:
+program:1:1-33: The result of the function given to `.map()` must be an `int` from 0 to 255; got `void`.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.map(5)'
+--
+stderr:
+program:1:14: Argument 1 of `.map()` must be an object of class `Function`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '[1].map(fn (v) => v)'
+--
+stderr:
+program:1:1-20: Function takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '[1].map()'
+--
+stderr:
+program:1:1-9: Method `.map()` takes 1 argument; got 0.
+--
+exit 1

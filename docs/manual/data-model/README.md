@@ -523,6 +523,13 @@ means the same wherever it applies:
   `keys` makes an array of the keys (`symbol`s) or indices (`int`s), and
   `forEach` calls the function with two arguments, each key or index and
   its value, producing `void`.
+* `.map(function)` calls the function as `forEach` does, and makes a value
+  of the same type of the results, each in its key's or index's place.
+  What a result of `void` means is the type's: a record leaves the key out,
+  and an array makes a hole (a hole of the original stays one); for a string
+  or a `blob` it is an error, as is a result not of the type's element (a
+  one-code-point string; an `int` from 0 to 255). Where every result is the
+  element it was called with, the result is the value itself.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s

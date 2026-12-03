@@ -458,6 +458,50 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The method `map`: makes an array of the results of calling the given
+   * function once for each element, in order of index, with two arguments,
+   * the index (an `int`) and the element, each result at its element's
+   * index. Holes are skipped and stay holes, and a result of `void` makes a
+   * hole. The function is called as any call is (see
+   * `FabricFunction.call()`), and an escape from it passes through. The
+   * array is walked once; where every result is the very element it was
+   * called with, the result is this array, not a copy.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, or by a
+   *   call of it.
+   */
+  _model_map(fn) {
+    const func    = FabricFunction.mustBeFunctionArgument('map', 1, fn);
+    const items   = this.items();
+    const builder = new FabricArray.Builder();
+    let   changed = false;
+
+    while (items.next()) {
+      const element = items.element;
+
+      if (element === null) {
+        builder.addHoles(items.holeCount);
+      } else {
+        const result = func.call([FabricInt.from(items.index), element]);
+
+        if (result === null) {
+          builder.addHoles(1);
+          changed = true;
+        } else {
+          builder.addElement(result);
+          changed ||= (result !== element);
+        }
+      }
+    }
+
+    const array = builder.build();
+
+    return changed ? array : this;
+  }
+
+  /**
    * The method `overlay`: makes an array of this one's elements and holes
    * with each argument's elements laid over them at their own indices, the
    * arguments in order, so that a later one's element wins; an argument's

@@ -811,6 +811,16 @@ evaluated:
   method takes. `<value>` is the argument in plain decimal:
   `exit.break(256)`, whose status is from 0 to 255, is
   `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``
+* `The result of the function given to `.<name>()` must be <expected>; got
+  <what>.` -- A result of the function given to a method, which is not what
+  the method needs of it, located at the method's call. `<what>` is
+  `` `void` ``, the result's type, a string's length, or an out-of-range
+  `int` in plain decimal. A string's and a `blob`'s `.map()` need an element
+  of their own: `"ab".map(fn (i, c) => 1)` is `` The result of the function
+  given to `.map()` must be a one-code-point `string`; got `int`. ``, and
+  `#0x[01].map(fn (i, b) => 256)` is `` The result of the function given to
+  `.map()` must be an `int` from 0 to 255; got `256`. `` (A record's and an
+  array's `.map()` take any result, `void` included.)
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports

@@ -142,6 +142,10 @@ its `.type` is `@blob`, a `blob` has:
   [produces `void`](../flan/README.md#producing-void).
 * `.keys()` -- Makes an array of this blob's indices, `0` through one less
   than the length, as `int`s.
+* `.map(function)` -- Makes a blob of the results of calling the function as
+  `forEach` does, each result in its byte's place. Each result must be an
+  `int` from 0 to 255; `void` and anything else are errors. Where every
+  result is the byte it was called with, the result is this blob itself.
 * `.length` -- Gets the length in bytes.
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 
@@ -160,6 +164,9 @@ $ fvi --write-format=compact 'it.keys()' <<<'#0x[00ff10]'
 
 $ fvi 'let sum = 0; it.forEach(fn (i, b) { sum = sum + b }); sum' <<<'#0x[00ff10]'
 271
+
+$ fvi 'it.map(fn (i, b) => 255 - b)' <<<'#0x[00ff10]'
+#0x[ff00ef]
 ```
 
 ## References

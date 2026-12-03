@@ -298,6 +298,11 @@ a string's `.type` is `@string`, a string has:
   [produces `void`](../flan/README.md#producing-void).
 * `.keys()` -- Makes an array of this string's indices, `0` through one
   less than the length, as `int`s.
+* `.map(function)` -- Makes a string of the results of calling the function
+  as `forEach` does, each result in its code point's place. Each result must
+  be a string of one code point (a lone surrogate counting as one); `void`
+  and anything else are errors. Where every result is the code point it was
+  called with, the result is this string itself.
 * `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
   length).
 * `.size` -- Also gets the length in code points (the same as `.length`).
@@ -364,6 +369,9 @@ $ fvi --write-format=compact 'it.keys()' <<<'"aé🎉"'
 
 $ fvi --write-format=compact 'let n = 0; it.forEach(fn (i, c) { if (c == "l") { n = n + 1 } }); n' <<<'"hello"'
 2
+
+$ fvi 'it.map(fn (i, c) => (c == "l") ? "L" : c)' <<<'"hello"'
+"heLLo"
 ```
 
 ## References

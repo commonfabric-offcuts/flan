@@ -603,6 +603,10 @@ $ flan --eval 'let sum = 0
 31
 ```
 
+Its companion [`map`](../data-model/README.md#methods) makes a value of the
+same type from the function's results, as in `[1, 2, 3].map(fn (i, v) =>
+v * 2)`.
+
 ### Functions
 
 A **function** expression makes a new function:

@@ -230,6 +230,12 @@ a record's `.type` is `@record`, a record has:
   immutable, so nothing the function does can change what is visited.)
 * `.keys()` -- Makes an array of this record's keys, as `symbol`s, in the
   order of their names, as `.forEach()` visits them.
+* `.map(function)` -- Makes a record of the results of calling the function
+  as `forEach` does, each result the value of its property's key. A result of
+  `void` leaves the key out. (A function's result is `void` only by an
+  explicit `?`, as in `=> ?d[k]`; see
+  [producing `void`](../flan/README.md#producing-void).) Where every result
+  is the value it was called with, the result is this record itself.
 * `.overlay(record, ...)` -- Makes a record of this one's properties with
   each argument's laid over them, in order, so that a later record's property
   wins over an earlier one's of the same key. It takes any number of
@@ -295,6 +301,14 @@ $ fvi --no-read --write-format=compact '{ zip: 3, apple: 1 }.keys()'
 ```
 $ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (k, v) { total = total + v }); => total'
 6
+```
+
+```
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2 }.map(fn (k, v) => v * 10)'
+{a:10,b:20}
+
+$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, v) => ?keep[k])'
+{a:1,c:3}
 ```
 
 ## References

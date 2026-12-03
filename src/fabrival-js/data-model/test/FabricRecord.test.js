@@ -376,3 +376,65 @@ describe('`forEach`', () => {
         + ' of class `Function`; got a value of type `string`.'));
   });
 });
+
+describe('the model method `map`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the key's name
+   * and the value.
+   *
+   * @param {function(string, BaseFabricValue): ?BaseFabricValue} body The
+   *   body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (key, value) => body(/** @type {FabricSymbol} */ (key).string, value));
+
+  const record = new FabricRecord([
+    ['b', FabricInt.from(2)], ['a', FabricInt.from(1)], ['c', FabricInt.from(3)]
+  ]);
+
+  /**
+   * Gets a record's properties as `[name, number]` pairs, in key order.
+   *
+   * @param {FabricRecord} r The record.
+   * @returns {Array<Array<*>>} The pairs.
+   */
+  const propertiesOf = (r) => {
+    const result = [];
+
+    for (const [key, value] of r.entries()) {
+      result.push([key, Number(/** @type {FabricInt} */ (value).value)]);
+    }
+
+    return result;
+  };
+
+  test('maps each value, in key order', () => {
+    const calls  = [];
+    const result = record._model_map(fn((key, value) => {
+      calls.push(key);
+      return FabricInt.from(/** @type {FabricInt} */ (value).value + 10n);
+    }));
+
+    expect(calls).toStrictEqual(['a', 'b', 'c']);
+    expect(propertiesOf(result)).toStrictEqual([['a', 11], ['b', 12], ['c', 13]]);
+  });
+
+  test('leaves out the key of a `void` result', () => {
+    const result =
+      record._model_map(fn((key, value) => ((key === 'b') ? null : value)));
+
+    expect(propertiesOf(result)).toStrictEqual([['a', 1], ['c', 3]]);
+  });
+
+  test('is the record itself when every result is its value', () => {
+    expect(record._model_map(fn((key_unused, value) => value)))
+      .toBe(record);
+  });
+
+  test('rejects an argument that is not a function', () => {
+    expect(() => record._model_map(new FabricString('f'))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.map()` must be an object'
+        + ' of class `Function`; got a value of type `string`.'));
+  });
+});

@@ -880,3 +880,97 @@ describe('`forEach`', () => {
     expect(() => build(int(1))._model_forEach(fn)).toThrow(boom);
   });
 });
+
+describe('the model method `map`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index (a
+   * `number`) and the element.
+   *
+   * @param {function(number, BaseFabricValue): ?BaseFabricValue} body The
+   *   body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, element) => body(
+      Number(/** @type {FabricInt} */ (index).value), element));
+
+  /**
+   * Makes an array of `int`s, `null` making a hole.
+   *
+   * @param {Array<?number>} values The values.
+   * @returns {FabricArray} The array.
+   */
+  const ints = (values) => {
+    const elements = [];
+
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i];
+
+      if (value !== null) {
+        elements[i] = FabricInt.from(value);
+      }
+    }
+
+    elements.length = values.length;
+    return new FabricArray(elements);
+  };
+
+  /**
+   * Gets an array's elements as `number`s, `null` for each hole.
+   *
+   * @param {FabricArray} array The array.
+   * @returns {Array<?number>} The values.
+   */
+  const valuesOf = (array) => {
+    const result = [];
+
+    for (let i = 0; i < array.length; i++) {
+      const element = array.getElseNull(i);
+
+      result.push((element === null)
+        ? null
+        : Number(/** @type {FabricInt} */ (element).value));
+    }
+
+    return result;
+  };
+
+  test('maps each element, skipping holes, which stay holes', () => {
+    const calls  = [];
+    const result = ints([1, null, null, 3])._model_map(
+      fn((index, element) => {
+        calls.push(index);
+        return FabricInt.from(
+          /** @type {FabricInt} */ (element).value * 2n);
+      }));
+
+    expect(calls).toStrictEqual([0, 3]);
+    expect(valuesOf(result)).toStrictEqual([2, null, null, 6]);
+  });
+
+  test('makes a hole of a `void` result', () => {
+    const result = ints([1, 2, 3])._model_map(
+      fn((index, element) => ((index === 1) ? null : element)));
+
+    expect(valuesOf(result)).toStrictEqual([1, null, 3]);
+  });
+
+  test('is the array itself when every result is its element', () => {
+    const array = ints([1, null, 3]);
+
+    expect(array._model_map(fn((index_unused, element) => element)))
+      .toBe(array);
+  });
+
+  test('maps the empty array to itself', () => {
+    const array = ints([]);
+
+    expect(array._model_map(fn(() => null))).toBe(array);
+  });
+
+  test('rejects an argument that is not a function', () => {
+    expect(() => ints([1])._model_map(FabricInt.from(1))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.map()` must be an object'
+        + ' of class `Function`; got a value of type `int`.'));
+  });
+});

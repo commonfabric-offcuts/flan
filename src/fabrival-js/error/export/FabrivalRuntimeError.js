@@ -963,6 +963,23 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A result of the function given to a method (as to `map`) which is not
+   * what the method needs of it.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {string} expected What the result must be, in words with their
+   *   article, such as ``an `int` from 0 to 255``.
+   * @param {string} got What it was instead, in words, such as `` `void` ``
+   *   or `` `string` ``.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodFunctionResult(name, expected, got) {
+    return new FabrivalRuntimeError(
+      `The result of the function given to \`.${name}()\` must be`
+      + ` ${expected}; got ${got}.`);
+  }
+
+  /**
    * A method argument which is an integer less than 0, where the method
    * takes a count or an index.
    *

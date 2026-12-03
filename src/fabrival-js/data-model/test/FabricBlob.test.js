@@ -4,6 +4,8 @@ import {
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
 describe('FabricBlob.copyInto()', () => {
   const blob = new FabricBlob(new Uint8Array([10, 20, 30, 40, 50]));
 
@@ -283,4 +285,51 @@ describe('the model methods `keys` and `forEach`', () => {
       expect(() => blob._model_forEach(one)).toThrow(
         new FabrivalRuntimeError('Function `one` takes 1 argument; got 2.'));
     });
+});
+
+describe('the model method `map`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index and
+   * the byte (both `number`s).
+   *
+   * @param {function(number, number): ?BaseFabricValue} body The body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, byte) => body(
+      Number(/** @type {FabricInt} */ (index).value),
+      Number(/** @type {FabricInt} */ (byte).value)));
+
+  test('maps each byte', () => {
+    const calls  = [];
+    const result = new FabricBlob(new Uint8Array([1, 2, 255]))._model_map(
+      fn((index, byte) => {
+        calls.push([index, byte]);
+        return FabricInt.from(255 - byte);
+      }));
+
+    expect(calls).toStrictEqual([[0, 1], [1, 2], [2, 255]]);
+    expect(Array.from(/** @type {FabricBlob} */ (result).value))
+      .toStrictEqual([254, 253, 0]);
+  });
+
+  test('is the blob itself when every result is its byte', () => {
+    const blob = new FabricBlob(new Uint8Array([0, 255]));
+
+    expect(blob._model_map(fn((index_unused, byte) => FabricInt.from(byte))))
+      .toBe(blob);
+  });
+
+  test.each`
+    label           | result                     | got
+    ${'`void`'}     | ${null}                    | ${'`void`'}
+    ${'a string'}   | ${new FabricString('x')}   | ${'`string`'}
+    ${'256'}        | ${FabricInt.from(256)}     | ${'`256`'}
+    ${'-1'}         | ${FabricInt.from(-1)}      | ${'`-1`'}
+  `('rejects a result of $label', ({ result, got }) => {
+    expect(() => new FabricBlob(new Uint8Array([1]))._model_map(
+      fn(() => result))).toThrow(
+      new FabrivalRuntimeError('The result of the function given to `.map()`'
+        + ` must be an \`int\` from 0 to 255; got ${got}.`));
+  });
 });
