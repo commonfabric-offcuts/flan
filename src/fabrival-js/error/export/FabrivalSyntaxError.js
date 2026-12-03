@@ -772,6 +772,56 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A keyword argument given twice in one call.
+   *
+   * @param {string} key The keyword.
+   * @param {object} location Where the second one is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static keywordArgumentTwice(key, location) {
+    return new FabrivalSyntaxError(
+      `Cannot give the keyword argument \`${key}\` twice.`, location);
+  }
+
+  /**
+   * A keyword parameter declared twice in one function's parameters.
+   *
+   * @param {string} key The keyword.
+   * @param {object} location Where the second one is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static keywordParameterTwice(key, location) {
+    return new FabrivalSyntaxError(
+      `Cannot declare the keyword parameter \`${key}\` twice.`, location);
+  }
+
+  /**
+   * A positional argument after a keyword argument, in a call's arguments.
+   *
+   * @param {object} location Where the positional argument is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static positionalAfterKeyword(location) {
+    return new FabrivalSyntaxError(
+      'Cannot put a positional argument after a keyword argument.',
+      location);
+  }
+
+  /**
+   * A positional parameter after a keyword parameter, in a function's
+   * parameters.
+   *
+   * @param {string} name The positional parameter's name.
+   * @param {object} location Where it is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static positionalParameterAfterKeyword(name, location) {
+    return new FabrivalSyntaxError(
+      `Cannot put the positional parameter \`${name}\` after a keyword parameter.`,
+      location);
+  }
+
+  /**
    * A required parameter after an optional one, in a function's parameters.
    *
    * @param {string} name The required parameter's name.

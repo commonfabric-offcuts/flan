@@ -3,7 +3,9 @@ import { FabrivalArgumentError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
- * @typedef {{ name: string, kind: 'required'|'optional'|'rest' }}
+ * @typedef {{ name: string,
+ *   kind: 'required'|'optional'|'rest'|'keyword'|'optionalKeyword',
+ *   key?: string }}
  *   FunctionParam A function's parameter, as the `Function` node holds it.
  */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -23,7 +25,9 @@ import { FabrivalArgumentError } from '@this/error';
  * environment's vat, named after the function if it has a name) closing over
  * the environment. A call of that function binds the parameters to the
  * arguments (an optional parameter the call gives no argument for to
- * `void`), and the function's own name to the function if it has one, in a
+ * `void`), each keyword parameter to the keyword argument of its keyword
+ * (an optional one the call does not give to `void`), and the function's own
+ * name to the function if it has one, in a
  * scope inside that environment, and evaluates the expression there. One
  * of the internal objects that `Translator` makes from a parsed expression.
  */
@@ -40,6 +44,13 @@ export class FunctionExec {
   /** @type {?string} The rest parameter's name, or `null` for none. */
   #rest;
 
+  /**
+   * @type {ReadonlyArray<{ key: string, name: string, optional: boolean }>}
+   * The keyword parameters: each one's keyword, the name it binds, and
+   * whether a call may leave it out.
+   */
+  #keywords;
+
   /** @type {ExpressionExec} The expression a call evaluates. */
   #expr;
 
@@ -52,7 +63,7 @@ export class FunctionExec {
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, as the
    *   node checked them: the required ones, then the optional ones, then at
-   *   most one rest.
+   *   most one rest, then the keyword ones.
    * @param {ExpressionExec} expr The expression a call evaluates,
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
@@ -67,6 +78,13 @@ export class FunctionExec {
     this.#optional = Object.freeze(
       params.filter((p) => (p.kind === 'optional')).map((p) => p.name));
     this.#rest     = restParam?.name ?? null;
+    this.#keywords = Object.freeze(params
+      .filter((p) => (p.key !== undefined))
+      .map((p) => Object.freeze({
+        key:      /** @type {string} */ (p.key),
+        name:     p.name,
+        optional: (p.kind === 'optionalKeyword')
+      })));
     this.#expr     = expr;
     this.#span     = span;
     Object.freeze(this);
@@ -126,10 +144,26 @@ export class FunctionExec {
     const required = this.#required;
     const optional = this.#optional;
     const rest     = this.#rest;
+    const keywords = this.#keywords;
     const expr     = this.#expr;
 
-    const body = (/** @type {Array<BaseFabricValue>} */ ...args) => {
+    const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
+
+      if (keywords.length !== 0) {
+        // The keyword arguments, which the function has checked, come last
+        // (see `FabricFunction`).
+        const given = /** @type {ReadonlyMap<string, BaseFabricValue>} */ (
+          args.pop());
+
+        for (const k of keywords) {
+          const value = given.get(k.key);
+
+          callEnv = (value === undefined)
+            ? callEnv.withVoid(k.name)
+            : callEnv.with(k.name, value);
+        }
+      }
 
       for (let i = 0; i < required.length; i++) {
         callEnv = callEnv.with(required[i], args[i]);
@@ -152,7 +186,8 @@ export class FunctionExec {
     };
 
     return new FabricFunction(iotaFactory.makeIota(this.#name), required.length,
-      body, rest !== null, optional.length);
+      body, rest !== null, optional.length,
+      keywords.map(({ key, optional: opt }) => ({ key, optional: opt })));
   }
 
   static {

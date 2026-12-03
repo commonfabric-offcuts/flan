@@ -67,6 +67,11 @@ export class FreeVariables {
       case 'apply': {
         this.#add(node.target);
         this.#add(node.args);
+
+        if (node.keywords !== null) {
+          this.#add(node.keywords);
+        }
+
         break;
       }
 

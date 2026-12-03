@@ -616,6 +616,24 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Gets the node a record literal with the given entries desugars to (see
+   * {@link #recordNodeOf}), for a subclass which builds a record of entries
+   * it read itself: a call's keyword arguments, for one.
+   *
+   * @param {Array<[string, *]>} parts The entries: each a key, and its
+   *   value as the base class would hand it (a node in a {@link NodeBox},
+   *   or an {@link OptionalItem}).
+   * @param {{ items: Array<number>, keys: Array<number> }} positions The
+   *   positions of the entries' values and keys: for each entry, where it
+   *   starts and where it ends.
+   * @param {?TextSpan} span The span of the whole.
+   * @returns {*} The node.
+   */
+  _prot_recordNodeOf(parts, positions, span) {
+    return this.#recordNodeOf(parts, positions, span);
+  }
+
+  /**
    * Gets the tokenizer's line-mode state (see `StatementTokenizer`'s
    * `saveLineMode()`), or `null` if the tokenizer has no line mode.
    *

@@ -89,7 +89,10 @@ export class Translator {
           Translator.translateExpression(node.target, inner),
           node.name,
           Translator.translateExpression(node.args, inner),
-          span);
+          span,
+          (node.keywords === null)
+            ? null
+            : Translator.translateExpression(node.keywords, inner));
       }
 
       case 'block': {

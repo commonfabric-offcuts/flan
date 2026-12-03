@@ -106,6 +106,61 @@ export class MethodCaller {
   }
 
   /**
+   * Calls the method on the receiver with positional and keyword arguments:
+   * gets the member and checks the positional arguments' count (see
+   * {@link #methodFor}), checks that the member takes keyword arguments and
+   * each keyword given (see `BaseFabricValue.keywordArgumentsOf()`, which
+   * also describes how they are passed), and calls it. A call with no
+   * keyword arguments (an empty map counting as none) is a plain call.
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {Array<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, from each keyword's name to its value.
+   * @returns {?BaseFabricValue} What the method returns.
+   * @throws {FabrivalRuntimeError} Thrown if the receiver lacks the method,
+   *   the count is wrong, the method takes no keyword arguments or not one of
+   *   those given, or by the method.
+   */
+  invoke(receiver, args, keywords) {
+    const method = this.methodFor(receiver, args.length);
+
+    if (keywords.size === 0) {
+      return method.apply(receiver, args);
+    }
+
+    const accepted = BaseFabricValue.keywordArgumentsOf(method);
+
+    if (accepted === undefined) {
+      throw this.#noKeyword(receiver,
+        /** @type {string} */ (keywords.keys().next().value));
+    } else if (accepted !== null) {
+      for (const key of keywords.keys()) {
+        if (!accepted.includes(key)) {
+          throw this.#noKeyword(receiver, key);
+        }
+      }
+    }
+
+    /** @type {Array<*>} */
+    const full = [...args];
+
+    if (!BaseFabricValue.isVariadic(method)) {
+      // The keyword arguments come right after the last positional
+      // parameter, with `undefined` for each optional one left out.
+      const slots = method.length + BaseFabricValue.optionalArgumentsOf(method);
+
+      while (full.length < slots) {
+        full.push(undefined);
+      }
+    }
+
+    full.push(keywords);
+
+    return method.apply(receiver, full);
+  }
+
+  /**
    * Checks that the target produced a value, which is then the receiver.
    *
    * @param {?BaseFabricValue} value The target's value, or `null` if it
@@ -121,6 +176,28 @@ export class MethodCaller {
     }
 
     return value;
+  }
+
+  /**
+   * Makes the error for a keyword argument the method does not take.
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {string} key The keyword.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  #noKeyword(receiver, key) {
+    if (this.#form === 'call') {
+      // Only a function is called with this form; its error names it.
+      return FabrivalRuntimeError.functionNoKeyword(
+        /** @type {*} */ (receiver).name ?? null, key);
+    }
+
+    const name = (this.#form === 'getter')
+      ? this.#name.slice(Call.GETTER_PREFIX.length)
+      : this.#name;
+
+    return FabrivalRuntimeError.methodNoKeyword(
+      MethodCaller.#nameText(name), key);
   }
 
   /**

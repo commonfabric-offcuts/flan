@@ -619,11 +619,17 @@ fn <name>(<params>) => ?<operand>
 ```
 
 The name is optional. The parameters, in parentheses and separated by
-commas, are the required ones, each an identifier; then the optional ones,
-each `?` and an identifier (`?x`); and then, last, at most one rest
-parameter, `...` and an identifier. A `?` before a name marks what may be
-`void`, here a parameter the call may omit; a `?` after an operand asks
-whether it has a value (see [the `?` operator](#the--operator)). No two have the same name, and none is a
+commas, are the **positional** ones: the required ones, each an
+identifier; then the optional ones, each `?` and an identifier (`?x`); and
+then at most one rest parameter, `...` and an identifier. After all of
+those come the **keyword** parameters (see [keyword
+arguments](#keyword-arguments)), in any order: a required one, `<keyword>:
+<name>`, and an optional one, `<keyword>: ?<name>`, with the shorthands
+`:<name>` and `:?<name>` for a keyword which is the same as the name it
+binds. A `?` before a name marks what may be `void`, here a parameter the
+call may omit; a `?` after an operand asks whether it has a value (see [the
+`?` operator](#the--operator)). No two parameters bind the same name, no two
+keyword ones have the same keyword, and neither a name nor a keyword is a
 reserved word. A function is a [keyword form](#keyword-forms), and
 its block, or its `=>`, must be on the line of its `)` where a line break
 ends a statement. A body marked with a `?`, `=> ?<operand>`, is in a
@@ -638,12 +644,16 @@ evaluated in: a call of it evaluates the block, or the expression after
 `=>`, in a scope inside that environment, in which each required parameter
 is bound to the argument in its place; each optional parameter to the
 argument in its place, if the call gives one, and otherwise to
-[`void`](#producing-void); and the rest parameter, if there is one, to an array
-of the arguments after those (empty if there are none). The call produces
+[`void`](#producing-void); the rest parameter, if there is one, to an array
+of the positional arguments after those (empty if there are none); and each
+keyword parameter to the keyword argument of its keyword, an optional one
+to `void` if the call gives none. The call produces
 what the block produces (its `=>` value, or `void` without one), or what
 the expression produces. A call with fewer arguments than there are required
 parameters, or, with no rest parameter, more than there are required and
-optional ones together, is a runtime error. A named function is bound to its
+optional ones together, is a runtime error, as is a call which gives a
+keyword argument the function has no parameter for, or leaves out one which
+a required keyword parameter takes. A named function is bound to its
 own name in that scope too, so that it can call itself; the name is bound
 nowhere else, unless the function is a [function
 statement](#function-statements).
@@ -676,6 +686,38 @@ greet()'
 [1,true,[3,4]]
 program:4:1-7: Function takes 1 or 2 arguments; got 0.
 ```
+
+#### Keyword arguments
+
+A call's arguments are its **positional** arguments, matched to the
+positional parameters by place, then its **keyword** arguments, each named
+by a keyword and matched to the keyword parameter of that keyword:
+`<keyword>: <expression>`, or `<keyword>: ?<operand>`, which leaves the
+keyword argument out where the operand produces `void` (as an [optional
+argument](#expressions) leaves out a
+positional one). `:<name>` and `:?<name>` are shorthands for `<name>:
+<name>` and `<name>: ?<name>`, passing a variable as the keyword argument
+of its own name. The keyword arguments come after all the positional ones
+(spreads included), in any order among themselves, and are evaluated in
+the order written, after the positional ones; no keyword may be given
+twice. A positional argument after a keyword argument, or a keyword given
+twice, is a syntax error.
+
+```
+$ fvi --no-read --write-format=compact 'const box = fn (w, ?h, unit: u, label: ?l) => [w, h ?? w, u, l ?? @none]
+box(2, unit: @cm); box(2, 3, label: "door", unit: @in)
+const unit = @mm; const label = "tile"; box(1, :unit, :?label)
+box(1)'
+[2,2,@cm,@none]
+[2,3,@in,"door"]
+[1,1,@mm,"tile"]
+program:4:1-6: Function requires the keyword argument `unit`.
+```
+
+Methods take keyword arguments too: a method call's arguments are written
+as a function call's are, and each method's description says which
+keywords it takes. A keyword a function or a method does not take is a
+runtime error, located at the call.
 
 A **`return`** ends a call of the innermost function around it at once:
 `return` alone with `void`, `return <expression>` with the
@@ -871,8 +913,8 @@ page.
   `@value`), so an expression there is written in parentheses, as a
   **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
 * The **arguments** of a method call or a call, and the key of a bracket
-  form, each hold an expression (or, among arguments, a spread entry or an
-  optional argument, below),
+  form, each hold an expression (or, among arguments, a spread entry, an
+  optional argument, or a keyword argument, below),
   written as it stands, which ends at the `,` or the `)` after it among
   arguments, and at the `]` in brackets: `it.hash(it["algorithm"])`,
   `it[it["k"]]`,
@@ -933,6 +975,14 @@ page.
   argument among a method's paired arguments re-pairs those after it:
   `r.with(@a, ?x, @b, 1)` with `x` producing `void` is
   `r.with(@a, @b, 1)`, whose pairs are `@a, @b` and then `1` alone.
+* Among a method call's or a call's arguments, after all the positional
+  ones, a keyword, `:`, and an expression is a **keyword argument**, and a
+  keyword, `:`, `?`, and one operand an optional keyword argument, left out
+  where the operand produces `void` (with the same rules for the operand as
+  an optional argument's); `:<name>` and `:?<name>` are shorthands for
+  `<name>: <name>` and `<name>: ?<name>`: `f(1, unit: @cm, :?label)`. A
+  keyword is an identifier, not a reserved word, and the `:` may be written
+  right after it (`unit:@cm`). See [keyword arguments](#keyword-arguments).
 * In an array literal, `?` and one operand is an **optional element**,
   anywhere among the elements, and in a record literal, a key, `:`, `?`, and
   one operand is an **optional entry**: the element, or the entry, where
@@ -2127,14 +2177,19 @@ FVAL1 rather than a part of a program.
   [array literal](../data-model/array.md#flan-syntax) of the same items would
   be (an optional argument being the spread of an array of its value, or of
   none), which is checked to be an array with no holes once all of
-  it is evaluated (see [Flan AST types](./ast.md#apply)).
+  it is evaluated (see [Flan AST types](./ast.md#apply)). Keyword
+  arguments are evaluated after all the positional ones, left to right as
+  written, and together make a record, as the record literal of the same
+  entries would (an optional keyword argument being an optional entry),
+  whose entries are the keyword arguments the method gets.
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
   The methods Flan defines, and what each accepts, are listed on the type
   pages, and the ones every type has, `.type` and `.hash()`, among the
   [universal methods](../data-model/README.md#universal-methods). A method
-  may take optional arguments after its required ones, as a data format's
-  `write` does; its page says so.
+  may take optional arguments after its required ones, as a stream's
+  `printStr` does, and keyword arguments, as a data format's `write` does;
+  its page says so.
 * In a statement sequence, the statements are evaluated in order, each once. An
   expression is evaluated in the sequence's environment as it then stands, and
   yields its own result, or none. A
@@ -2182,8 +2237,8 @@ else, as does a [block](#blocks) without a result. A reference to a
   surface somewhere else later. Choosing to accept a possible `void` is
   always an explicit act, made where it is produced: a `?` before what may
   be `void` marks each place that takes one, an
-  [optional parameter](#functions) (`fn (?x)`), an
-  [optional argument](#expressions) (`f(?x)`), an
+  [optional parameter](#functions) (`fn (?x)`, `fn (k: ?x)`), an
+  [optional argument](#expressions) (`f(?x)`, `f(k: ?x)`), an
   [optional declaration](#const-declarations) (`const ?x = ...`,
   `let ?x = ...`, and `let ?x` alone), an
   [optional assignment](#let-declarations-and-assignments) (`x = ?y`), an
@@ -2205,7 +2260,7 @@ lenient, while `{ a: 1 }[@b] + 1` fails at the bracket form, saying why.
 |---|---|
 | the operand of the `?` operator (`x[k]?`) | yes |
 | each operand of `??` but the last (`x[k] ?? d`) | yes |
-| an operand marked with `?`: an argument, an array element, a record entry's value (`f(?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
+| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value (`f(?x[k])`, `f(k: ?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
 | an optional declaration's expression (`const ?v = x[k]`, `let ?v = x[k]`) | yes |
 | the operand of an optional assignment (`v = ?x[k]`) | yes |
 | a marked result (`=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`, `break ?x[k]`, `break b => ?x[k]`) | yes |
@@ -2331,9 +2386,13 @@ whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" (result | "void")? | "continue"
                  | "return" (result | "void")?
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" result)
-params         ::= param ("," param)* ("," "..." identifier)?
+params         ::= positionals ("," keywordParam)*
+                 | keywordParam ("," keywordParam)*
+positionals    ::= param ("," param)* ("," "..." identifier)?
                  | "..." identifier
 param          ::= "?"? identifier
+keywordParam   ::= identifier ":" "?"? identifier
+                 | ":" "?"? identifier
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -2361,8 +2420,11 @@ block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
 name           ::= identifier | string
-arguments      ::= argument ("," argument)*
+arguments      ::= argument ("," argument)* ("," keywordArg)*
+                 | keywordArg ("," keywordArg)*
 argument       ::= expression | spread | "?" operand
+keywordArg     ::= identifier ":" (expression | "?" operand)
+                 | ":" "?"? identifier
 
 part           ::= "(" expression ")"
 spread         ::= "..." expression
@@ -2472,9 +2534,11 @@ by anything else begins an `expression`. The `identifier` after `block`, a
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block (a `functionExpr` in between included), one that is a `return` is
 inside a `functionExpr`'s body, and `continue` has no `expression`. A `functionExpr`'s
-`identifier`s (its name and parameters) are not reserved words, no two of
-its parameters are the same, and its optional parameters (each a `param`
-with a `?`) come after its required ones; the same goes for a
+`identifier`s (its name, parameters, and keywords) are not reserved words,
+no two of its parameters bind the same name, no two `keywordParam`s have
+the same keyword (the first `identifier`, or the only one in the
+shorthand), and its optional parameters (each a `param` with a `?`) come
+after its required ones; the same goes for a
 `functionStmt`, which is a statement that is a named `functionExpr` and
 nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`.

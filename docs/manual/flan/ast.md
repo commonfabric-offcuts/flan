@@ -102,17 +102,21 @@ some, to `void`).
 
 ### Apply
 
-`core.flan.ast.Apply@1`: a call of a method of a value, with its arguments
-given as one array.
+`core.flan.ast.Apply@1`: a call of a method of a value, with its positional
+arguments given as one array, and its keyword arguments, if any, as one
+record.
 
 * `target`: an expression, whose value's method is called.
 * `name`: a `symbol`, the method's name.
-* `args`: an expression, whose value is the arguments: an `array` with no
-  holes, whose elements are the arguments, in order.
+* `args`: an expression, whose value is the positional arguments: an
+  `array` with no holes, whose elements are the arguments, in order.
+* `keywords`: optional; an expression, whose value is the keyword
+  arguments: a `record`, each of whose keys is a keyword, with its value.
 
 A method call or a call with an
-[argument spread](./README.md#expressions) or an optional argument among its
-arguments is an `Apply`, with the `name` its form is defined as calling (as
+[argument spread](./README.md#expressions), an optional argument, or a
+[keyword argument](./README.md#keyword-arguments) among its arguments is an
+`Apply`, with the `name` its form is defined as calling (as
 for a [`Call`](#call)). Its `args` is the spread's operand if the arguments are
 just one spread, and otherwise the node an
 [array literal](#arrays) of the same items is, with the argument list's span,
@@ -138,12 +142,23 @@ expr: VarRef @"optional value" }, then: [], else: intrinsics.array(VarRef
 The operand is evaluated once. An optional array element is the same
 spread (see [Arrays](#arrays)).
 
-The target is evaluated, then `args`, then the method is looked up and its
-argument count checked against the array's length, as for a `Call`. An
-`args` whose value is not an `array`, or has a hole, is a runtime error,
-located at `args`, as is an error about one of the arguments which the
-method reports. For a function, `Apply` with `name` `@"op ()"` is a call
-with spread arguments: `f(...xs)` calls `f` with the elements of `xs`.
+A call's keyword arguments are its `keywords`, the node a
+[record literal](#records) of the same entries is (an optional keyword
+argument being an optional entry), with the argument list's span. A call
+with keyword arguments and no positional ones has an `args` of the
+`Literal` empty array. So `f(1, k: x, j: ?y)` is `f` with `args` `Literal
+[1]` and `keywords` `intrinsics.record(@k, x)` with `with(@j, ?y)` applied,
+as `{ k: x, j: ?y }` is.
+
+The target is evaluated, then `args`, then `keywords`, then the method is
+looked up and its argument count checked against the array's length, as
+for a `Call`, and the keywords checked against those it takes. An `args`
+whose value is not an `array`, or has a hole, is a runtime error, located
+at `args`, as is a `keywords` whose value is not a `record`, located at
+`keywords`, and an error about one of the arguments which the method
+reports. An empty `keywords` record is as none. For a function, `Apply`
+with `name` `@"op ()"` is a call with spread arguments: `f(...xs)` calls
+`f` with the elements of `xs`.
 
 ### Block
 
@@ -218,19 +233,25 @@ whose value is a new function (an
 `iota` sequence number, named after `name` if there is one) closing over the
 environment the node is evaluated in. A call of the function evaluates
 `expr` in a scope inside that environment, in which each parameter is bound
-(a `required` one to the argument in its place; an `optional` one to the
-argument in its place if the call gives one, and otherwise to `void`, so
-that a `VarRef` of it produces `void`; a `rest` one to an array of the
-arguments after those) and, if there is a `name`, so is the function itself
-under it; it produces what `expr` produces, a value or `void`. A call with
-too few arguments, or with too many and no `rest` parameter, is a runtime
-error.
+(a `required` one to the positional argument in its place; an `optional`
+one to the positional argument in its place if the call gives one, and
+otherwise to `void`, so that a `VarRef` of it produces `void`; a `rest` one
+to an array of the positional arguments after those; a `keyword` one to
+the keyword argument of its `key`; and an `optionalKeyword` one to that if
+the call gives it, and otherwise to `void`) and, if there is a `name`, so
+is the function itself under it; it produces what `expr` produces, a value
+or `void`. A call with too few positional arguments, or with too many and
+no `rest` parameter, is a runtime error, as is one with a keyword argument
+of no `key` among the parameters, or without one which a `keyword`
+parameter takes.
 
 * `name`: optional; a `symbol`, the function's name.
 * `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
-  the parameter binds, and `kind`, `@required`, `@optional`, or `@rest`: the
-  `required` ones first, then the `optional` ones, then at most one `rest`,
-  last; no two with the same `name`.
+  the parameter binds; `kind`, `@required`, `@optional`, `@rest`,
+  `@keyword`, or `@optionalKeyword`; and, for the last two kinds only,
+  `key`, a `symbol`, the keyword. The `required` ones come first, then the
+  `optional` ones, then at most one `rest`, then the keyword ones in any
+  order; no two with the same `name`, and no two with the same `key`.
 * `expr`: an expression.
 
 ### FunctionDefs
@@ -469,7 +490,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   operator, and each comparison, arithmetic, and bitwise operator,
   is a `Call`, as [above](#call),
   except that a method call or a call with an argument written with `...`
-  or `?` is an `Apply`, as [above](#apply). A bracket form's `Call` names
+  or `?`, or with a keyword argument, is an `Apply`, as [above](#apply). A bracket form's `Call` names
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
   [Producing `void`](./README.md#producing-void)); the parser decides which

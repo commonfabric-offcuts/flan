@@ -8,6 +8,7 @@ import {
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
+import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 import { OptionalItem } from '#p/OptionalItem';
@@ -980,12 +981,29 @@ export class LanguageParser extends LanguageValueParser {
           token, inList, closer, commaEnds);
       }
 
-      node = args.some((arg) =>
-        (arg instanceof SpreadItem) || (arg instanceof OptionalItem))
-        ? Apply.of(node, name,
-          this.#argumentsNodeOf(args, argSpans, this.#spanOf(argsStart)),
-          this.#spanOf(start))
-        : Call.of(node, name, args, this.#spanOf(start));
+      const keywords = args.filter((arg) => (arg instanceof KeywordItem));
+
+      if (keywords.length !== 0) {
+        // Keyword arguments, which come after all the positional ones.
+        const count = args.length - keywords.length;
+        const span  = this.#spanOf(argsStart);
+
+        node = Apply.of(node, name,
+          (count === 0)
+            ? Literal.of(new FabricArray([]), span)
+            : this.#argumentsNodeOf(args.slice(0, count),
+              argSpans.slice(0, count), span),
+          this.#spanOf(start),
+          this.#keywordsNodeOf(
+            /** @type {Array<KeywordItem>} */ (keywords), span));
+      } else {
+        node = args.some((arg) =>
+          (arg instanceof SpreadItem) || (arg instanceof OptionalItem))
+          ? Apply.of(node, name,
+            this.#argumentsNodeOf(args, argSpans, this.#spanOf(argsStart)),
+            this.#spanOf(start))
+          : Call.of(node, name, args, this.#spanOf(start));
+      }
       bare = false;
 
       if (name === Call.BRACKET_METHOD) {
@@ -1847,17 +1865,54 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_expectPunctuation('(');
 
     /**
-     * @type {Array<{ name: string, kind: 'required'|'optional'|'rest' }>}
+     * @type {Array<{ name: string,
+     *   kind: 'required'|'optional'|'rest'|'keyword'|'optionalKeyword',
+     *   key?: string }>}
      */
     const params      = [];
     const names       = new Set();
+    const keys        = new Set();
     let   hadOptional = false;
+    let   hadRest     = false;
 
     for (;;) {
       let token = this._prot_next();
 
       if (token.isPunctuation(')')) {
         break;
+      }
+
+      const keywordParam = this.#keywordParameterFrom(token);
+
+      if (keywordParam !== null) {
+        const { key, name: binding, optional, location } = keywordParam;
+
+        if (keys.has(key)) {
+          throw FabrivalSyntaxError.keywordParameterTwice(key, token.location);
+        } else if (names.has(binding)) {
+          throw FabrivalSyntaxError.redeclaration(binding, location);
+        }
+
+        keys.add(key);
+        names.add(binding);
+        params.push({
+          name: binding, kind: optional ? 'optionalKeyword' : 'keyword', key
+        });
+
+        const after = this._prot_next();
+
+        if (after.isPunctuation(')')) {
+          break;
+        } else if (!after.isPunctuation(',')) {
+          throw this._prot_mismatch(after, '`,` or `)`');
+        }
+
+        continue;
+      }
+
+      if (hadRest) {
+        // Only keyword parameters may follow the rest parameter.
+        throw this._prot_mismatch(token, 'a keyword parameter or `)`');
       }
 
       const isRest     = token.isPunctuation('...');
@@ -1869,7 +1924,10 @@ export class LanguageParser extends LanguageValueParser {
 
       const paramName = this.#parameterNameOf(token);
 
-      if (names.has(paramName)) {
+      if (keys.size !== 0) {
+        throw FabrivalSyntaxError.positionalParameterAfterKeyword(
+          paramName, token.location);
+      } else if (names.has(paramName)) {
         throw FabrivalSyntaxError.redeclaration(paramName, token.location);
       }
 
@@ -1880,7 +1938,8 @@ export class LanguageParser extends LanguageValueParser {
       let   kind  = 'required';
 
       if (isRest) {
-        kind = 'rest';
+        kind    = 'rest';
+        hadRest = true;
       } else if (isOptional) {
         kind        = 'optional';
         hadOptional = true;
@@ -1893,8 +1952,6 @@ export class LanguageParser extends LanguageValueParser {
 
       if (after.isPunctuation(')')) {
         break;
-      } else if (isRest) {
-        throw this._prot_mismatch(after, '`)`');
       } else if (!after.isPunctuation(',')) {
         throw this._prot_mismatch(after, '`,` or `)`');
       }
@@ -1969,6 +2026,43 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return node;
+  }
+
+  /**
+   * Parses a keyword parameter, if the given token begins one: `<key>:` and
+   * then the name it binds, or `?` and the name for an optional one (where
+   * the `:` may be written right after the key, where it tokenizes as a
+   * format prefix would); or one of the shorthands `:<name>` and `:?<name>`,
+   * for `<name>: <name>` and `<name>: ?<name>`. If the token begins none,
+   * nothing more is read.
+   *
+   * @param {Token} token The parameter's first token, just read.
+   * @returns {?{ key: string, name: string, optional: boolean,
+   *   location: object }} The keyword parameter (with where its name is),
+   *   or `null` if the token begins none.
+   */
+  #keywordParameterFrom(token) {
+    let key = null;
+
+    if (!token.isPunctuation(':')) {
+      if (token.kind !== 'word') {
+        return null;
+      } else if (this._prot_consumeFormatPrefix(token) === null) {
+        if (!this._prot_peek().isPunctuation(':')) {
+          return null;
+        }
+
+        this._prot_next();
+      }
+
+      key = this.#parameterNameOf(token);
+    }
+
+    const optional  = this._prot_consumePunctuation('?') !== null;
+    const nameToken = this._prot_next();
+    const name      = this.#parameterNameOf(nameToken);
+
+    return { key: key ?? name, name, optional, location: nameToken.location };
   }
 
   /**
@@ -2428,8 +2522,8 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #parseMarkedOperand}); in a bracket form, a `...` is a syntax error
    * of its own.
    *
-   * @param {Array<FlanExpression|SpreadItem|OptionalItem>} args The arguments
-   *   so far, to which this one is added.
+   * @param {Array<FlanExpression|SpreadItem|OptionalItem|KeywordItem>} args
+   *   The arguments so far, to which this one is added.
    * @param {Array<?TextSpan>} spans The arguments' spans so far, as written
    *   (a parenthesized expression's with its parentheses), to which this
    *   one's is added.
@@ -2467,6 +2561,18 @@ export class LanguageParser extends LanguageValueParser {
 
       // The operand ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
+    } else if (commaEnds) {
+      const item = this.#keywordArgumentFrom(token, closer);
+
+      if (item !== null) {
+        const { keyStart, valueEnd } = item.positions;
+
+        args.push(item);
+        spans.push(this.#spanOf(keyStart, valueEnd));
+
+        // The value ended at a `,` or the closing delimiter.
+        return this._prot_next().isPunctuation(closer);
+      }
     }
 
     const primary = this.#primaryFrom(token, closer, false, commaEnds);
@@ -2501,6 +2607,100 @@ export class LanguageParser extends LanguageValueParser {
 
     // The expression ended at a `,` or the closing delimiter.
     return this._prot_next().isPunctuation(closer);
+  }
+
+  /**
+   * Parses a keyword argument, if the given token begins one: `<name>:`
+   * (whether or not the `:` is written right after the name, where it
+   * tokenizes as a format prefix would) and then the value, an expression,
+   * or `?` and one operand (see {@link #parseMarkedOperand}); or one of the
+   * shorthands `:<name>` and `:?<name>`, for `<name>: <name>` and `<name>:
+   * ?<name>`. The value is read up to the `,` or the closing delimiter which
+   * ends it, which is left unconsumed. If the token begins no keyword
+   * argument, nothing more is read.
+   *
+   * @param {Token} token The argument's first token, just read.
+   * @param {string} closer The closing delimiter of the argument list.
+   * @returns {?KeywordItem} The keyword argument, or `null` if the token
+   *   begins none.
+   */
+  #keywordArgumentFrom(token, closer) {
+    const keyStart = token.position;
+
+    if (token.isPunctuation(':')) {
+      // A shorthand, `:<name>` or `:?<name>`.
+      const optional  = this._prot_consumePunctuation('?') !== null;
+      const nameToken = this._prot_next();
+      const name      = this.#parameterNameOf(nameToken);
+      const keyEnd    = this._prot_stream.position;
+      const varRef    = VarRef.of(name, this.#spanOf(nameToken.position));
+      const value     = optional
+        ? new OptionalItem(varRef, this.#spanOf(keyStart + 1))
+        : varRef;
+
+      return new KeywordItem(name, value,
+        { keyStart, keyEnd, valueStart: keyStart, valueEnd: keyEnd },
+        token.location);
+    } else if (token.kind !== 'word') {
+      return null;
+    }
+
+    if (this._prot_consumeFormatPrefix(token) === null) {
+      // The `:` written apart from the name, if it is there at all.
+      if (!this._prot_peek().isPunctuation(':')) {
+        return null;
+      }
+
+      this._prot_next();
+    }
+
+    const key    = this.#parameterNameOf(token);
+    const keyEnd = token.position + token.text.length;
+
+    this._prot_skipWhitespace();
+
+    const valueStart = this._prot_stream.position;
+    const marker     = this._prot_consumePunctuation('?');
+    let   value;
+
+    if (marker !== null) {
+      value = this.#parseOptionalItem(marker, closer);
+    } else {
+      value = this.expressionOf(this.parseExpression(false, closer, true));
+    }
+
+    return new KeywordItem(key, value,
+      { keyStart, keyEnd, valueStart, valueEnd: this._prot_stream.position },
+      token.location);
+  }
+
+  /**
+   * Gets the keyword arguments' expression of a call with keyword arguments,
+   * the expression a record literal with those entries desugars to (see
+   * `_prot_recordNodeOf()`): an optional keyword argument is an optional
+   * entry, which the record leaves out where its operand produces `void`.
+   *
+   * @param {Array<KeywordItem>} items The keyword arguments.
+   * @param {?TextSpan} span The argument list's span.
+   * @returns {FlanExpression} The keyword arguments' expression.
+   */
+  #keywordsNodeOf(items, span) {
+    /** @type {Array<[string, *]>} */
+    const parts = [];
+    const keys  = [];
+    const values = [];
+
+    for (const item of items) {
+      const { keyStart, keyEnd, valueStart, valueEnd } = item.positions;
+      const { value } = item;
+
+      parts.push([item.key,
+        (value instanceof OptionalItem) ? value : new NodeBox(value)]);
+      keys.push(keyStart, keyEnd);
+      values.push(valueStart, valueEnd);
+    }
+
+    return this._prot_recordNodeOf(parts, { items: values, keys }, span);
   }
 
   /**
@@ -2581,10 +2781,30 @@ export class LanguageParser extends LanguageValueParser {
   #parseArguments() {
     const args  = [];
     const spans = [];
+    const keys  = new Set();
 
     if (this._prot_consumePunctuation(')') === null) {
-      while (!this.#parseArgumentInto(args, spans, ')', true)) {
-        // @emptyBlock
+      for (;;) {
+        this._prot_skipWhitespace();
+
+        const location = this._prot_peek().location;
+        const ended    = this.#parseArgumentInto(args, spans, ')', true);
+        const arg      = args[args.length - 1];
+
+        if (arg instanceof KeywordItem) {
+          if (keys.has(arg.key)) {
+            throw FabrivalSyntaxError.keywordArgumentTwice(
+              arg.key, arg.location);
+          }
+
+          keys.add(arg.key);
+        } else if (keys.size !== 0) {
+          throw FabrivalSyntaxError.positionalAfterKeyword(location);
+        }
+
+        if (ended) {
+          break;
+        }
       }
     }
 

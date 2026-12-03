@@ -5,6 +5,7 @@ import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -15,7 +16,9 @@ import { MethodCaller } from '#p/MethodCaller';
  * expression, which must yield an array with no holes; then the method is
  * looked up on the target's value, the receiver, its argument count checked
  * against the array's length, and the method called with the array's
- * elements (see `MethodCaller`, which this shares with `CallExec`). One of the
+ * elements, and, if it has keyword arguments, their expression's value, which
+ * must be a record, as the keyword arguments: each key a keyword, with its
+ * value (see `MethodCaller`, which this shares with `CallExec`). One of the
  * internal objects that `Translator` makes from a parsed program or
  * expression.
  */
@@ -32,6 +35,12 @@ export class ApplyExec {
   /** @type {string} What the arguments' value is for, as an error says. */
   #argsUse;
 
+  /**
+   * @type {?ExpressionExec} The keyword arguments' expression, translated,
+   * or `null` for none.
+   */
+  #keywords;
+
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
@@ -43,15 +52,18 @@ export class ApplyExec {
    * @param {ExpressionExec} args The arguments' expression, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {?ExpressionExec} [keywords] The keyword arguments' expression,
+   *   translated, or `null` (the default) for none.
    */
-  constructor(target, name, args, span) {
+  constructor(target, name, args, span, keywords = null) {
     const caller = new MethodCaller(name);
 
-    this.#target  = target;
-    this.#caller  = caller;
-    this.#args    = args;
-    this.#argsUse = `the arguments of a ${caller.formName}`;
-    this.#span    = span;
+    this.#target   = target;
+    this.#caller   = caller;
+    this.#args     = args;
+    this.#argsUse  = `the arguments of a ${caller.formName}`;
+    this.#keywords = keywords;
+    this.#span     = span;
     Object.freeze(this);
   }
 
@@ -85,13 +97,19 @@ export class ApplyExec {
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
       const array    = this.#argsArray(env);
-      const method   = caller.methodFor(receiver, array.length);
+      const keywords = this.#keywordsMap(env);
       const args     = [];
       const items    = array.items();
 
       while (items.next()) {
         args.push(/** @type {BaseFabricValue} */ (items.element));
       }
+
+      if (keywords !== null) {
+        return caller.invoke(receiver, args, keywords);
+      }
+
+      const method = caller.methodFor(receiver, args.length);
 
       return method.apply(receiver, args);
     } catch (e) {
@@ -138,6 +156,36 @@ export class ApplyExec {
     }
 
     return array;
+  }
+
+  /**
+   * Evaluates the keyword arguments' expression, if there is one, which must
+   * yield a record.
+   *
+   * @param {Environment} env The environment.
+   * @returns {?Map<string, BaseFabricValue>} The keyword arguments, from each
+   *   keyword's name to its value, or `null` if the call has none.
+   * @throws {FabrivalRuntimeError} Thrown if the expression fails, produces
+   *   `void`, or yields a value which is not a record.
+   */
+  #keywordsMap(env) {
+    const exec = this.#keywords;
+
+    if (exec === null) {
+      return null;
+    }
+
+    const value = Evaluation.valueOf(exec, env,
+      `the keyword arguments of a ${this.#caller.formName}`);
+
+    if (value.typeName !== 'record') {
+      throw FabrivalRuntimeError.withSpan(
+        FabrivalRuntimeError.partWrongType(
+          'keyword arguments', 'record', value.typeName),
+        exec.span);
+    }
+
+    return new Map(/** @type {FabricRecord} */ (value).entries());
   }
 
   /**

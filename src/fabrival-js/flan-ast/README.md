@@ -29,17 +29,18 @@ which may give it `void`), or a run of function statements (a
   arrays' `append` and `concat` and records' `with`, `without`, and
   `overlay`. The target of a call of the intrinsics object is an
   `Intrinsics`.
-* `Apply`: a call of a method with its arguments given as one expression,
-  an array; every method call or call with an argument spread among its
-  arguments is one.
+* `Apply`: a call of a method with its positional arguments given as one
+  expression, an array, and its keyword arguments, if any, as another, a
+  record; every method call or call with an argument spread, an optional
+  argument, or a keyword argument among its arguments is one.
 * `VoidWrangler`: two or more expressions with a `??` between each and the
   next.
 * `If`: a test and one or two branches, of which the test chooses one to
   evaluate; `&&`, `||`, and `?:` are `If`s too.
 * `Loop`: an expression evaluated forever, which only a breaker's `break`
   ends; a `while` is one, between two blocks with breakers.
-* `Function`: parameters and an expression, whose value is a new function
-  closing over the environment.
+* `Function`: parameters (positional and keyword) and an expression, whose
+  value is a new function closing over the environment.
 * `IsVoid`: whether an expression produces `void`; the presence test `x?`
   is a call of `op !` on one.
 * `Intrinsics`: the intrinsics object itself, which a runtime evaluates

@@ -63,7 +63,7 @@ exit 2
 $ fvi --no-read 'fn (...a, b) => 1'
 --
 stderr:
-program:1:9: Unexpected token `,`; expected `)`.
+program:1:11: Unexpected token `b`; expected a keyword parameter or `)`.
 --
 exit 2
 

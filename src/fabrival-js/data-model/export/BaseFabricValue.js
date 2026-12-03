@@ -705,6 +705,13 @@ export class BaseFabricValue {
   static #variadicMethods = new WeakSet();
 
   /**
+   * @type {WeakMap<Function, ?ReadonlyArray<string>>} The members of the
+   * model protocol which take keyword arguments: for each, the names of the
+   * keywords it takes, or `null` for a member which checks them itself.
+   */
+  static #keywordMethods = new WeakMap();
+
+  /**
    * @type {?ReadonlyArray<BaseFabricValue>} The three answers of the method
    * `op :<=>:`, in order: the symbols `@"<"`, `@"=="`, and `@">"`. Made on
    * first use.
@@ -809,6 +816,28 @@ export class BaseFabricValue {
   }
 
   /**
+   * Gets the keyword arguments a member of the model protocol takes, as its
+   * class said with {@link BaseFabricValue._prot_keywordArguments}: the
+   * names of the keywords, or `null` for a member which takes any and checks
+   * them itself; or `undefined` for a member which takes none. The language
+   * runtime calls this, to check a call's keywords and to know whether to pass
+   * them. A call which gives keywords passes them to the member as one more
+   * argument after the positional ones, a `Map` from each keyword's name to
+   * its value (after `undefined` for each optional positional argument the
+   * call leaves out, so that the map always comes right after the last
+   * positional parameter, except for a member taking any number of
+   * arguments, after which it is last); a call which gives none passes no
+   * such argument.
+   *
+   * @param {Function} method The member, a function.
+   * @returns {?ReadonlyArray<string>|undefined} The keywords' names, `null`,
+   *   or `undefined`.
+   */
+  static keywordArgumentsOf(method) {
+    return BaseFabricValue.#keywordMethods.get(method);
+  }
+
+  /**
    * Indicates whether a member of the model protocol takes any number of
    * arguments, as its class said with {@link BaseFabricValue._prot_variadic}.
    * The language runtime calls this, and checks no argument count for such a
@@ -819,6 +848,36 @@ export class BaseFabricValue {
    */
   static isVariadic(method) {
     return BaseFabricValue.#variadicMethods.has(method);
+  }
+
+  /**
+   * Declares that a method of the calling class (`this`) takes keyword
+   * arguments (see {@link BaseFabricValue.keywordArgumentsOf} for how they
+   * are passed), all of them optional: the ones named, of which the runtime
+   * rejects any other; or, with `null`, any, which the member then checks
+   * itself. The member declares the parameter which receives them with a
+   * default of `null`. Each class with such a method calls this from its
+   * static block.
+   *
+   * @param {string} name The method's name.
+   * @param {?ReadonlyArray<string>} keywords The keywords' names, or `null`
+   *   for any.
+   */
+  static _prot_keywordArguments(name, keywords) {
+    const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
+    const method = /** @type {*} */ (this.prototype)[member];
+
+    if (typeof method !== 'function') {
+      throw FabrivalArgumentError.mustBe('name', 'name of a model method');
+    } else if ((keywords !== null)
+        && !(Array.isArray(keywords)
+          && keywords.every((k) => (typeof k === 'string')))) {
+      throw FabrivalArgumentError.mustBe('keywords',
+        'array of strings, or null');
+    }
+
+    BaseFabricValue.#keywordMethods.set(method,
+      (keywords === null) ? null : Object.freeze([...keywords]));
   }
 
   /**

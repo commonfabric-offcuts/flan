@@ -13,13 +13,19 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * @typedef {{ name: string, kind: 'required'|'optional'|'rest' }}
+ * @typedef {{ name: string,
+ *   kind: 'required'|'optional'|'rest'|'keyword'|'optionalKeyword',
+ *   key?: string }}
  *   FunctionParam
- * A function's parameter: the name it binds, and its kind. A `required`
- * parameter binds one argument; an `optional` one binds one argument if the
- * call gives it, and otherwise binds its name to `void`; a `rest` one, the
- * last if there is one, binds an array of the arguments after those the
- * others take.
+ * A function's parameter: the name it binds, its kind, and, for a keyword
+ * parameter, its keyword (`key`). A `required` parameter binds one
+ * positional argument; an `optional` one binds one if the call gives it,
+ * and otherwise binds its name to `void`; a `rest` one, the last positional
+ * one if there is one, binds an array of the positional arguments after
+ * those the others take. A `keyword` parameter binds the keyword argument
+ * of its keyword, which the call must give; an `optionalKeyword` one binds
+ * it if the call gives it, and otherwise binds its name to `void`. Keyword
+ * parameters come after all the positional ones.
  */
 
 /**
@@ -34,9 +40,11 @@ import { AstPayload } from '#p/AstPayload';
  *
  * As a value, it is the instance `core.flan.ast.Function@1 { name?, params,
  * expr }`, whose `name` is a `symbol` and whose `params` is an array of
- * records `{ name, kind }`, each `name` a `symbol` and each `kind` the symbol
- * `@required`, `@optional`, or `@rest` (see the manual's page on Flan AST
- * types); the getters give the names as strings.
+ * records `{ name, kind, key? }`, each `name` a `symbol`, each `kind` the
+ * symbol `@required`, `@optional`, `@rest`, `@keyword`, or
+ * `@optionalKeyword`, and each `key` (a keyword parameter's only) a `symbol`
+ * (see the manual's page on Flan AST types); the getters give the names as
+ * strings.
  */
 export class Function extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -58,7 +66,8 @@ export class Function extends FabricInstance {
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order:
    *   the `required` ones, then the `optional` ones, then at most one
-   *   `rest`; no two with the same name.
+   *   `rest`, then the `keyword` and `optionalKeyword` ones in any order; no
+   *   two with the same name, and no two keyword ones with the same key.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
@@ -80,10 +89,16 @@ export class Function extends FabricInstance {
     }
 
     fields.push(['params', AstPayload.array(theParams.map((p) =>
-      new FabricRecord([
-        ['kind', AstPayload.symbol(p.kind)],
-        ['name', AstPayload.symbol(p.name)]
-      ])))]);
+      new FabricRecord((p.key === undefined)
+        ? [
+          ['kind', AstPayload.symbol(p.kind)],
+          ['name', AstPayload.symbol(p.name)]
+        ]
+        : [
+          ['key',  AstPayload.symbol(p.key)],
+          ['kind', AstPayload.symbol(p.kind)],
+          ['name', AstPayload.symbol(p.name)]
+        ])))]);
     fields.push(['expr', expr]);
 
     super(Function.TAG, AstPayload.payload(fields, theSpan));
@@ -143,8 +158,12 @@ export class Function extends FabricInstance {
   /** @type {string} What the expression must be, for argument errors. */
   static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
-  /** @type {ReadonlyArray<string>} The kinds of parameter. */
-  static #KINDS = Object.freeze(['required', 'optional', 'rest']);
+  /**
+   * @type {ReadonlyArray<string>} The kinds of parameter, in the order they
+   * come in (the two keyword kinds being of one rank).
+   */
+  static #KINDS = Object.freeze(
+    ['required', 'optional', 'rest', 'keyword', 'optionalKeyword']);
 
   /**
    * Makes an instance.
@@ -168,27 +187,39 @@ export class Function extends FabricInstance {
    */
   static #checkParams(params) {
     const what = 'array of `{ name: string, kind: '
-      + '\'required\'|\'optional\'|\'rest\' }`, in that order of kind, '
-      + 'at most one `rest`, no name twice';
+      + '\'required\'|\'optional\'|\'rest\'|\'keyword\''
+      + '|\'optionalKeyword\', key?: string }`, in that order of kind '
+      + '(keyword kinds mixed), at most one `rest`, `key` for exactly the '
+      + 'keyword kinds, no name or key twice';
 
     if (!Array.isArray(params)) {
       throw FabrivalArgumentError.mustBe('params', what);
     }
 
     const names  = new Set();
+    const keys   = new Set();
     let   order  = 0;
-    const result = params.map((param, i) => {
-      const { name, kind } = param ?? {};
-      const kindOrder      = Function.#KINDS.indexOf(kind);
+    const result = params.map((param) => {
+      const { name, kind, key } = param ?? {};
+      const kindOrder = Math.min(Function.#KINDS.indexOf(kind), 3);
+      const isKeyword = (kindOrder === 3);
 
       if ((typeof name !== 'string') || (kindOrder < 0)
           || names.has(name) || (kindOrder < order)
-          || ((kind === 'rest') && (i !== (params.length - 1)))) {
+          || ((kind === 'rest') && (order === 2))
+          || (isKeyword
+            ? ((typeof key !== 'string') || keys.has(key))
+            : (key !== undefined))) {
         throw FabrivalArgumentError.mustBe('params', what);
       }
 
       names.add(name);
       order = kindOrder;
+
+      if (isKeyword) {
+        keys.add(key);
+        return Object.freeze({ name, kind, key });
+      }
 
       return Object.freeze({ name, kind });
     });

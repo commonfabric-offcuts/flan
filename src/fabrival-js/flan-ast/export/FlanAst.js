@@ -112,7 +112,10 @@ export class FlanAst {
     switch (node.kind) {
       case 'apply': {
         return Apply.of(/** @type {*} */ (map(node.target)), node.name,
-          /** @type {*} */ (map(node.args)), span);
+          /** @type {*} */ (map(node.args)), span,
+          (node.keywords === null)
+            ? null
+            : /** @type {*} */ (map(node.keywords)));
       }
 
       case 'block': {

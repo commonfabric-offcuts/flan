@@ -451,6 +451,21 @@ Each of these is located at the start of the offending token.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
+* ``Cannot declare the keyword parameter `<keyword>` twice.`` -- A
+  [function](./README.md#functions) with two keyword parameters of the same
+  keyword. Located at the second one.
+* ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
+  [keyword arguments](./README.md#keyword-arguments) of the same keyword.
+  Located at the second one.
+* ``Cannot put a positional argument after a keyword argument.`` -- A call
+  with a positional argument (an expression, a spread, or an optional
+  argument) after one of its [keyword
+  arguments](./README.md#keyword-arguments), which come after all the
+  positional ones. Located at the positional argument.
+* ``Cannot put the positional parameter `<name>` after a keyword
+  parameter.`` -- A [function](./README.md#functions)'s positional
+  parameter after one of its keyword parameters, which come after all the
+  positional ones. Located at the positional parameter's name.
 * ``Cannot put the required parameter `<name>` after an optional one.`` --
   A [function](./README.md#functions)'s required parameter after one of its
   optional parameters: the optional ones come after all the required ones.
@@ -771,6 +786,18 @@ evaluated:
   arguments; got <actual>.` when it has one optional parameter, and
   `... takes <least> through <most> arguments ...` when it has more, as
   `` Function `f` takes 1 through 3 arguments; got 4. ``
+* ``Function `<name>` takes no keyword argument `<keyword>`.`` -- A call of a
+  [function](../runtime/function.md) with a [keyword
+  argument](./README.md#keyword-arguments) it has no keyword parameter for
+  (`Function takes ...` for a function with no name). Located at the call.
+* ``Function `<name>` requires the keyword argument `<keyword>`.`` -- A call
+  of a function without the keyword argument one of its required keyword
+  parameters takes (`Function requires ...` for a function with no name).
+  Located at the call.
+* ``Method `.<name>()` takes no keyword argument `<keyword>`.`` -- A method
+  call with a keyword argument the method does not take, as
+  `` Method `.concat()` takes no keyword argument `k`. `` Located at the
+  call.
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
@@ -836,6 +863,8 @@ evaluated:
   arguments of a call with an argument spread, whose result is of a type
   other than `array`: `<Part>` is `Arguments`, so `f(...1)` reports
   `` Arguments must be a value of type `array`; got `int`. `` at the `1`.
+  An `Apply` built otherwise than by parsing whose `keywords` is not a
+  `record` reports `<Part>` as `Keyword arguments`, at the `keywords`.
   (An array or record literal's spreads, computed keys, and hole counts are
   arguments of the methods the literal desugars to, whose own messages
   report them: `[...1]` reports

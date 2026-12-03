@@ -24,7 +24,12 @@ parameters, a range of numbers of them, from the count of its required
 parameters through that plus the count of its optional ones; or, if it has a
 rest parameter, at least the count of its required ones. A call with any
 other number is a runtime error naming the function (or not, for a function
-with no name). What a function accepts as
+with no name). A function may also have
+[keyword parameters](../flan/README.md#keyword-arguments), each taking the
+keyword argument of its keyword, required or optional; a call with a
+keyword argument the function has no keyword parameter for, or without one
+a required keyword parameter takes, is a runtime error too. `iota` has no
+keyword parameters. What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
 [`void`](../flan/README.md#producing-void).
@@ -34,9 +39,11 @@ where the function is described. A call may produce
 Besides [an object's](./object.md#methods):
 
 * `(<arguments>)` -- Calls the function with the arguments, and yields its
-  result. It takes as many arguments as the function does. As with any call,
-  the arguments may include spreads (`f(...xs)` calls `f` with the elements
-  of `xs`) and [`?`-marked arguments](../flan/README.md#producing-void).
+  result. It takes as many arguments as the function does, and the keyword
+  arguments it does. As with any call, the arguments may include spreads
+  (`f(...xs)` calls `f` with the elements of `xs`),
+  [`?`-marked arguments](../flan/README.md#producing-void), and
+  [keyword arguments](../flan/README.md#keyword-arguments) (`f(1, k: 2)`).
 
 ```
 $ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'

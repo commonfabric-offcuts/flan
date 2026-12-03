@@ -1,0 +1,200 @@
+#
+# Keyword arguments: a function's keyword parameters, after its positional
+# ones, and a call's keyword arguments, after its positional ones, matched by
+# keyword rather than by place.
+#
+
+#
+# A required keyword parameter, `<keyword>: <name>`, and an optional one,
+# `<keyword>: ?<name>`, which binds `void` when the call leaves it out.
+# Keyword arguments come in any order among themselves.
+#
+
+$ fvi --no-read --write-format=compact 'fn foo(a, ?b, ?c, reqKey: key1, optKey: ?key2) => [a, b ?? @nb, c ?? @nc, key1, key2 ?? @nk]; foo(1, reqKey: 5); foo(1, 2, reqKey: 5, optKey: 7); foo(1, 2, 3, optKey: 7, reqKey: 5)'
+[1,@nb,@nc,5,@nk]
+[1,2,@nc,5,7]
+[1,2,3,5,7]
+--
+
+#
+# The shorthands `:<name>` and `:?<name>`, in parameters and in arguments,
+# for a keyword which is the same as the name: `:a` is `a: a`, and `:?b` is
+# `b: ?b`.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(:a, :?b) => [a, b ?? @none]; const a = 1; const b = 2; f(:a); f(:a, :?b); f(b: 3, a: 4)'
+[1,@none]
+[1,2]
+[4,3]
+--
+
+#
+# The `:` may be written right after the keyword, where it tokenizes as a
+# format prefix would; whitespace may stand on either side of it.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(x:y, z :w) => [y, w]; f(x:1, z :2); f(z: 3, x : 4)'
+[1,2]
+[4,3]
+--
+
+#
+# `<keyword>: ?<operand>` leaves the keyword argument out where the operand
+# produces `void`, and, as any operand marked with `?`, is a position which
+# accepts `void`, so a bracket form there produces `void` for a missing key.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k: ?v) => v ?? @none; f(k: ?r[@b]); f(k: ?r[@a]); f(k: ?void); f()'
+@none
+1
+@none
+@none
+--
+
+#
+# Keyword parameters may follow a rest parameter, which collects only the
+# positional arguments.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...xs, sep: ?s) => [xs, s ?? ","]; f(1, 2, 3); f(1, sep: ";"); f(sep: "-")'
+[[1,2,3],","]
+[[1],";"]
+[[],"-"]
+--
+
+#
+# Keyword arguments follow spreads and optional arguments, and are evaluated
+# after all the positional arguments, in the order written.
+#
+
+$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = [...log, x]; => x }; fn f(a, ...more, k: v, j: w) => [a, more, v, w]; f(note(1), ...[note(2)], j: note(3), k: note(4)); log'
+[1,[2],4,3]
+[1,2,3,4]
+--
+
+#
+# A function with no keyword parameters, called with no keyword arguments,
+# is as before; a call with every keyword argument left out is one with
+# none.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(a) => a; f(1); f(1, k: ?void)'
+1
+1
+--
+
+#
+# Methods take keyword arguments too; a method which takes none rejects them
+# (see the rejects).
+#
+
+$ fvi --no-read --write-format=compact 'fn g(k: v) => v; [1, 2].map(fn (i, x) => g(k: x * 10))'
+[10,20]
+--
+
+#
+# What a call with keyword arguments parses to: an `Apply`, whose `keywords`
+# is the record of the keyword arguments, as a record literal of the same
+# entries.
+#
+
+$ flan --debug-ast --eval 'f(1, k: x)'
+#core.flan.ast.Apply@1 {
+  args: #core.flan.ast.Literal@1 {
+    span: {
+      length: 9,
+      start: 1
+    },
+    value: [
+      1
+    ]
+  },
+  keywords: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 5
+        },
+        value: @k
+      },
+      #core.flan.ast.VarRef@1 {
+        name: @x,
+        span: {
+          length: 1,
+          start: 8
+        }
+      }
+    ],
+    name: @record,
+    span: {
+      length: 9,
+      start: 1
+    },
+    target: #core.flan.ast.Intrinsics@1(null)
+  },
+  name: @"op ()",
+  span: {
+    length: 10,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.VarRef@1 {
+    name: @f,
+    span: {
+      length: 1,
+      start: 0
+    }
+  }
+}
+--
+
+$ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
+#core.flan.ast.Block@1 {
+  span: {
+    length: 23,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.FunctionDefs@1 {
+      functions: [
+        #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.VarRef@1 {
+            name: @a,
+            span: {
+              length: 1,
+              start: 22
+            }
+          },
+          name: @f,
+          params: [
+            {
+              kind: @required,
+              name: @a
+            },
+            {
+              key: @k,
+              kind: @keyword,
+              name: @b
+            },
+            {
+              key: @c,
+              kind: @optionalKeyword,
+              name: @c
+            }
+          ],
+          span: {
+            length: 23,
+            start: 0
+          }
+        }
+      ],
+      span: {
+        length: 23,
+        start: 0
+      }
+    }
+  ]
+}
+--

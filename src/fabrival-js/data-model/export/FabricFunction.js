@@ -7,10 +7,18 @@ import { FabricObject } from '#x/FabricObject';
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 
 /**
- * @typedef {(...args: Array<BaseFabricValue>) => ?BaseFabricValue}
+ * @typedef {(...args: Array<*>) => ?BaseFabricValue}
  * FunctionBody The JS function which a function calls: it takes the
- * arguments, as many as the function's arity, and returns the result, or
- * `null` if the call produces `void`.
+ * positional arguments, and returns the result, or `null` if the call
+ * produces `void`. A function with keyword parameters calls it with one more
+ * argument after those: the keyword arguments the call gave, a `Map` from
+ * each keyword's name to its value (empty if it gave none).
+ */
+
+/**
+ * @typedef {{ key: string, optional: boolean }} KeywordParam
+ * A keyword parameter of a function: the keyword's name, and whether a call
+ * may leave it out.
  */
 
 /**
@@ -42,6 +50,12 @@ export class FabricFunction extends FabricObject {
   #optionalCount;
 
   /**
+   * @type {?ReadonlyArray<KeywordParam>} The keyword parameters, or `null`
+   * for a function which has none.
+   */
+  #keywords;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The function's `iota`.
@@ -53,8 +67,12 @@ export class FabricFunction extends FabricObject {
    * @param {number} [optionalCount] How many more arguments than `arity` a
    *   call may give, for a function with that many optional parameters, a
    *   non-negative integer; default `0`. Of no effect with `hasRest`.
+   * @param {?ReadonlyArray<KeywordParam>} [keywords] The keyword parameters,
+   *   with no keyword twice; or `null` (the default) for none, as for an
+   *   empty array.
    */
-  constructor(iota, arity, body, hasRest = false, optionalCount = 0) {
+  constructor(iota, arity, body, hasRest = false, optionalCount = 0,
+      keywords = null) {
     super(iota);
 
     if (!Number.isInteger(arity) || (arity < 0)) {
@@ -68,10 +86,13 @@ export class FabricFunction extends FabricObject {
         'non-negative integer');
     }
 
+    const theKeywords = FabricFunction.#checkKeywords(keywords);
+
     this.#arity         = arity;
     this.#body          = body;
     this.#hasRest       = hasRest;
     this.#optionalCount = optionalCount;
+    this.#keywords      = theKeywords;
   }
 
   //
@@ -95,6 +116,14 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
+   * @returns {ReadonlyArray<KeywordParam>} The keyword parameters, in order:
+   * empty if the function has none.
+   */
+  get keywords() {
+    return this.#keywords ?? FabricFunction.#NO_KEYWORDS;
+  }
+
+  /**
    * @returns {number} How many more arguments than {@link #arity} a call may
    * give, for a function with optional parameters: `0` if it has none.
    */
@@ -105,16 +134,22 @@ export class FabricFunction extends FabricObject {
   /**
    * Calls this function.
    *
-   * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, from each keyword's name to its value; or `null` (the
+   *   default) for none.
    * @returns {?BaseFabricValue} The result, or `null` if the call produces
    *   `void`.
    * @throws {FabrivalRuntimeError} Thrown if the arguments are not as many as
-   *   the function takes, or by the call itself.
+   *   the function takes, if a keyword is not one it takes or one it requires
+   *   is missing, or by the call itself.
    */
-  call(args) {
+  call(args, keywords = null) {
     this.#checkCount(args.length);
 
-    const result = this.#body(...args);
+    const result = (this.#keywords === null)
+      ? this.#bodyWithoutKeywords(args, keywords)
+      : this.#body(...args, this.#checkedKeywords(keywords));
 
     return (result === null) ? null : BaseFabricValue.mustBeValue(result);
   }
@@ -123,20 +158,80 @@ export class FabricFunction extends FabricObject {
    * Applies the model method `op ()`, which a call `f(...)` calls: calls
    * this function with the arguments. It takes any number of arguments
    * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
-   * a matter of the function, which checks the count itself. It does what
+   * a matter of the function, which checks the count itself; and any keyword
+   * arguments (see `BaseFabricValue._prot_keywordArguments()`), which the
+   * runtime passes, if the call gives any, as a `Map` after the positional
+   * ones, and which the function checks itself too. It does what
    * {@link #call} does, written out rather than calling it, so that a call
    * takes one engine stack frame fewer: see the manual's limit on recursion
    * depth.
    *
-   * @param {...BaseFabricValue} args The arguments.
+   * @param {...*} args The positional arguments, then the keyword arguments
+   *   if the call gives any.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
   ['_model_op ()'](...args) {
+    // The keyword arguments, if any, are last, and are a `Map`, which no
+    // positional argument (a value) is.
+    const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
+
     this.#checkCount(args.length);
 
-    const result = this.#body(...args);
+    const result = (this.#keywords === null)
+      ? this.#bodyWithoutKeywords(args, keywords)
+      : this.#body(...args, this.#checkedKeywords(keywords));
 
     return (result === null) ? null : BaseFabricValue.mustBeValue(result);
+  }
+
+  /**
+   * Calls the body of this function, which has no keyword parameters, with
+   * positional arguments, checking that the call gave no keyword arguments.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?BaseFabricValue} What the body returns.
+   * @throws {FabrivalRuntimeError} Thrown if there are keyword arguments.
+   */
+  #bodyWithoutKeywords(args, keywords) {
+    if ((keywords !== null) && (keywords.size !== 0)) {
+      throw FabrivalRuntimeError.functionNoKeyword(this.name,
+        /** @type {string} */ (keywords.keys().next().value));
+    }
+
+    return this.#body(...args);
+  }
+
+  /**
+   * Checks the keyword arguments of a call against this function's keyword
+   * parameters (which it has): each must be one of them, and each one which
+   * is not optional must be given.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {ReadonlyMap<string, BaseFabricValue>} The keyword arguments,
+   *   as a map (empty for none).
+   * @throws {FabrivalRuntimeError} Thrown if a keyword is not one of the
+   *   parameters, or a required one is missing.
+   */
+  #checkedKeywords(keywords) {
+    const params = /** @type {ReadonlyArray<KeywordParam>} */ (this.#keywords);
+    const given  = keywords ?? FabricFunction.#EMPTY_MAP;
+
+    for (const key of given.keys()) {
+      if (!params.some((p) => (p.key === key))) {
+        throw FabrivalRuntimeError.functionNoKeyword(this.name, key);
+      }
+    }
+
+    for (const p of params) {
+      if (!p.optional && !given.has(p.key)) {
+        throw FabrivalRuntimeError.functionMissingKeyword(this.name, p.key);
+      }
+    }
+
+    return given;
   }
 
   /**
@@ -177,6 +272,16 @@ export class FabricFunction extends FabricObject {
   static CLASS = FabricClass.define('Function', -8n);
 
   /**
+   * @type {ReadonlyMap<string, BaseFabricValue>} An empty map, for a call
+   * which gives no keyword arguments to a function with keyword parameters.
+   * Never changed.
+   */
+  static #EMPTY_MAP = new Map();
+
+  /** @type {ReadonlyArray<KeywordParam>} No keyword parameters. */
+  static #NO_KEYWORDS = Object.freeze([]);
+
+  /**
    * Checks that a method argument is a function, for a method which calls
    * the function it is given (such as `forEach`).
    *
@@ -199,8 +304,45 @@ export class FabricFunction extends FabricObject {
       method, index, 'Function', value.typeName, actualClass);
   }
 
+  /**
+   * Checks the keyword parameters given to the constructor, and makes the
+   * frozen copy an instance keeps.
+   *
+   * @param {*} keywords The keyword parameters, or `null`.
+   * @returns {?ReadonlyArray<KeywordParam>} The copy, or `null` for none.
+   */
+  static #checkKeywords(keywords) {
+    if ((keywords === null) || (Array.isArray(keywords)
+        && (keywords.length === 0))) {
+      return null;
+    }
+
+    const what = 'array of `{ key: string, optional: boolean }`, '
+      + 'no key twice, or null';
+
+    if (!Array.isArray(keywords)) {
+      throw FabrivalArgumentError.mustBe('keywords', what);
+    }
+
+    const keys = new Set();
+
+    return Object.freeze(keywords.map((k) => {
+      const { key, optional } = k ?? {};
+
+      if ((typeof key !== 'string') || (typeof optional !== 'boolean')
+          || keys.has(key)) {
+        throw FabrivalArgumentError.mustBe('keywords', what);
+      }
+
+      keys.add(key);
+
+      return Object.freeze({ key, optional });
+    }));
+  }
+
   static {
     this._prot_variadic('op ()');
+    this._prot_keywordArguments('op ()', null);
     Object.freeze(this);
   }
 }

@@ -571,6 +571,36 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A function called with a keyword argument which is not one of its
+   * keyword parameters.
+   *
+   * @param {?string} name The function's name, or `null` if it has none.
+   * @param {string} key The keyword.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static functionNoKeyword(name, key) {
+    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
+
+    return new FabrivalRuntimeError(
+      `${subject} takes no keyword argument \`${key}\`.`);
+  }
+
+  /**
+   * A function called without a keyword argument which one of its keyword
+   * parameters requires.
+   *
+   * @param {?string} name The function's name, or `null` if it has none.
+   * @param {string} key The keyword.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static functionMissingKeyword(name, key) {
+    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
+
+    return new FabrivalRuntimeError(
+      `${subject} requires the keyword argument \`${key}\`.`);
+  }
+
+  /**
    * A function with a rest parameter called with fewer arguments than it
    * takes at least.
    *
@@ -605,6 +635,18 @@ export class FabrivalRuntimeError extends FabrivalError {
 
     return new FabrivalRuntimeError(
       `${subject} takes ${range} arguments; got ${actual}.`);
+  }
+
+  /**
+   * A method called with a keyword argument which it does not take.
+   *
+   * @param {string} name The method's name, as written (without the dot).
+   * @param {string} key The keyword.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodNoKeyword(name, key) {
+    return new FabrivalRuntimeError(
+      `Method \`.${name}()\` takes no keyword argument \`${key}\`.`);
   }
 
   /**

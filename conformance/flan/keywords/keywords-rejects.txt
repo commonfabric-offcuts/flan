@@ -1,0 +1,146 @@
+#
+# Keyword arguments that are errors: at the call, a keyword the function or
+# method does not take, or a required one left out; and the syntax errors.
+#
+
+$ fvi --no-read 'fn f(k: x) => x; f()'
+--
+stderr:
+program:1:18-20: Function `f` requires the keyword argument `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: 1, j: 2)'
+--
+stderr:
+program:1:18-30: Function `f` takes no keyword argument `j`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f(k: 1)'
+--
+stderr:
+program:1:14-20: Function `f` takes no keyword argument `k`.
+--
+exit 1
+
+$ fvi --no-read '(fn (k: x) => x)(j: 1)'
+--
+stderr:
+program:1:1-22: Function takes no keyword argument `j`.
+--
+exit 1
+
+$ fvi --no-read '[1].concat(k: 1)'
+--
+stderr:
+program:1:1-16: Method `.concat()` takes no keyword argument `k`.
+--
+exit 1
+
+$ fvi --no-read 'iota(k: 1)'
+--
+stderr:
+program:1:1-10: Function `iota` takes no keyword argument `k`.
+--
+exit 1
+
+#
+# A required keyword argument left out with `?` is missing.
+#
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: ?void)'
+--
+stderr:
+program:1:18-28: Function `f` requires the keyword argument `k`.
+--
+exit 1
+
+#
+# The syntax errors: a positional argument after a keyword argument, a
+# keyword given twice, a positional parameter after a keyword parameter, a
+# keyword parameter twice, a name bound twice, a positional parameter after
+# the rest parameter, a reserved word as a keyword, and a compound operand
+# after `?`.
+#
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: 1, 2)'
+--
+stderr:
+program:1:26: Cannot put a positional argument after a keyword argument.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: 1, ...[2])'
+--
+stderr:
+program:1:26: Cannot put a positional argument after a keyword argument.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: 1, k: 2)'
+--
+stderr:
+program:1:26: Cannot give the keyword argument `k` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn f(:a) => a; const a = 1; f(:a, a: 2)'
+--
+stderr:
+program:1:35: Cannot give the keyword argument `a` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: x, a) => x'
+--
+stderr:
+program:1:12: Cannot put the positional parameter `a` after a keyword parameter.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: x, k: y) => x'
+--
+stderr:
+program:1:12: Cannot declare the keyword parameter `k` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn f(a, k: a) => a'
+--
+stderr:
+program:1:12: Cannot declare `a` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...xs, a) => a'
+--
+stderr:
+program:1:13: Unexpected token `a`; expected a keyword parameter or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(if: x) => x'
+--
+stderr:
+program:1:6: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: ?x) => x; f(k: ?1 + 2)'
+--
+stderr:
+program:1:27: Cannot use `+` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+#
+# A bracket form holds one expression, never a keyword argument.
+#
+
+$ fvi --no-read '[1][k: 0]'
+--
+stderr:
+program:1:5: Cannot use the format prefix `k:` in an expression.
+--
+exit 2

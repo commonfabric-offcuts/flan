@@ -165,7 +165,8 @@ describe('Function', () => {
     test.each([
       ['fn (x, x) => x', 'Cannot declare `x` twice.'],
       ['fn (if) => 1', 'Cannot declare `if`: it is a reserved word.'],
-      ['fn (...a, b) => 1', 'Unexpected token `,`; expected `)`.'],
+      ['fn (...a, b) => 1',
+        'Unexpected token `b`; expected a keyword parameter or `)`.'],
       ['fn (?a, b) => 1',
         'Cannot put the required parameter `b` after an optional one.'],
       ['fn (?a, a) => 1', 'Cannot declare `a` twice.'],

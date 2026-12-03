@@ -1,0 +1,198 @@
+import {
+  BaseFabricValue, FabricFunction, FabricInt, FabricIota
+} from '@this/data-model';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+} from '@this/error';
+import {
+  Apply, FlanAst, FreeVariables, Function, Literal, VarRef
+} from '@this/flan-ast';
+import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Evaluates a block's text in a new vat's standard global environment, giving
+ * the result, or `null` for `void`.
+ *
+ * @param {string} text The block's statements.
+ * @returns {*} The result value, or `null`.
+ */
+const run = (text) => {
+  const vat = new Vat();
+
+  return FlanRuntime.prepareExpression(FlanParser.parseExpression(`{ ${text} }`))
+    .evaluateElseNull(vat.globalEnvironment);
+};
+
+/**
+ * Gets the message of the error thrown by a function, and checks its class.
+ *
+ * @param {function(): *} fn The function.
+ * @param {*} errorClass The class the error must be.
+ * @returns {string} The message.
+ */
+const messageOf = (fn, errorClass) => {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(errorClass);
+    return /** @type {Error} */ (e).message;
+  }
+
+  throw new Error('Did not throw.');
+};
+
+/**
+ * Gets the JS numbers of an array value of `int`s.
+ *
+ * @param {*} value The array value.
+ * @returns {Array<*>} The elements.
+ */
+const elementsOf = (value) => {
+  const result = [];
+
+  for (let i = 0; i < value.length; i++) {
+    result.push(Number(value.getElseNull(i).value));
+  }
+
+  return result;
+};
+
+describe('keyword parameters and arguments', () => {
+  test.each([
+    ['fn f(a, k: v) => [a, v]; => f(1, k: 2)',                    [1, 2]],
+    ['fn f(a, k: ?v) => [a, v ?? 0]; => f(1)',                    [1, 0]],
+    ['fn f(:a, :?b) => [a, b ?? 0]; const a = 3; => f(:a)',       [3, 0]],
+    ['fn f(:a, :?b) => [a, b]; const a = 3; const b = 4; => f(:?b, :a)',
+      [3, 4]],
+    ['fn f(...xs, k: v) => [...xs, v]; => f(1, 2, k: 3)',         [1, 2, 3]],
+    ['fn f(x:y) => [y]; => f(x:5)',                               [5]],
+    ['fn f(k: ?v) => [v ?? 9]; => f(k: ?{}[@a])',                 [9]],
+    ['fn f(k: ?v) => [v ?? 9]; => f(k: ?{ a: 1 }[@a])',           [1]]
+  ])('`%s` is %j', (text, expected) => {
+    expect(elementsOf(run(text))).toStrictEqual(expected);
+  });
+
+  test('evaluates keyword arguments after positional ones, in order', () => {
+    const result = run('let log = []; fn n(x) { log = [...log, x]; => x }; '
+      + 'fn f(a, k: v, j: w) => 0; f(n(1), j: n(2), k: n(3)); => log');
+
+    expect(elementsOf(result)).toStrictEqual([1, 2, 3]);
+  });
+
+  test.each([
+    ['fn f(k: x) => x; f()',
+      'Function `f` requires the keyword argument `k`.'],
+    ['fn f(k: x) => x; f(k: 1, j: 2)',
+      'Function `f` takes no keyword argument `j`.'],
+    ['fn f() => 1; f(k: 1)', 'Function `f` takes no keyword argument `k`.'],
+    ['(fn (k: x) => x)(j: 1)', 'Function takes no keyword argument `j`.'],
+    ['[1].concat(k: 1)', 'Method `.concat()` takes no keyword argument `k`.'],
+    ['fn f(k: x) => x; f(k: ?void)',
+      'Function `f` requires the keyword argument `k`.']
+  ])('`%s` is the runtime error %j', (text, message) => {
+    const got = messageOf(() => run(text), FabrivalRuntimeError);
+
+    expect(got.endsWith(`: ${message}`)).toBe(true);
+  });
+
+  test.each([
+    ['fn f(k: x) => x; f(k: 1, 2)',
+      'Cannot put a positional argument after a keyword argument.'],
+    ['fn f(k: x) => x; f(k: 1, k: 2)',
+      'Cannot give the keyword argument `k` twice.'],
+    ['fn f(k: x, a) => x',
+      'Cannot put the positional parameter `a` after a keyword parameter.'],
+    ['fn f(k: x, k: y) => x', 'Cannot declare the keyword parameter `k` twice.'],
+    ['fn f(a, k: a) => a', 'Cannot declare `a` twice.']
+  ])('`%s` is the syntax error %j', (text, message) => {
+    expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),
+      FabrivalSyntaxError)).toContain(message);
+  });
+
+  test('a call with keyword arguments is an `Apply` with `keywords`', () => {
+    const node = /** @type {Apply} */ (FlanAst.withoutSpans(
+      FlanParser.parseExpression('f(1, k: x)')));
+
+    expect(node).toBeInstanceOf(Apply);
+    expect(node.keywords).not.toBe(null);
+    expect(FreeVariables.of(node)).toStrictEqual(['f', 'x']);
+    expect(node.args).toBeInstanceOf(Literal);
+    expect(node.equals(Apply.of(VarRef.of('f'), 'op ()', node.args, null,
+      node.keywords))).toBe(true);
+    expect(node.equals(Apply.of(VarRef.of('f'), 'op ()', node.args)))
+      .toBe(false);
+  });
+
+  test('an `Apply` checks that its keywords are an expression', () => {
+    // @ts-expect-error: a string for the keywords, on purpose
+    expect(() => Apply.of(VarRef.of('f'), 'm', VarRef.of('xs'), null, 'k'))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('a `Function` node holds keyword parameters with their keys', () => {
+    const fn = Function.of(null, [
+      { name: 'a', kind: 'required' },
+      { name: 'v', kind: 'keyword', key: 'k' },
+      { name: 'w', kind: 'optionalKeyword', key: 'j' }
+    ], VarRef.of('a'));
+
+    expect(fn.params[1]).toStrictEqual({ name: 'v', kind: 'keyword', key: 'k' });
+  });
+
+  test.each([
+    [[{ name: 'v', kind: 'keyword' }]],
+    [[{ name: 'v', kind: 'required', key: 'k' }]],
+    [[{ name: 'v', kind: 'keyword', key: 'k' }, { name: 'a', kind: 'required' }]],
+    [[{ name: 'v', kind: 'keyword', key: 'k' },
+      { name: 'w', kind: 'keyword', key: 'k' }]],
+    [[{ name: 'r', kind: 'rest' }, { name: 's', kind: 'rest' }]]
+  ])('a `Function` node rejects parameters %j', (params) => {
+    expect(() => Function.of(null, /** @type {*} */ (params), VarRef.of('a')))
+      .toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('`FabricFunction` keyword parameters', () => {
+  const iota = new FabricIota(-1n, 'f');
+
+  test('passes the keywords to its body, last', () => {
+    /** @type {Array<*>} */
+    let got = [];
+    const f = new FabricFunction(iota, 1, (...args) => {
+      got = args;
+      return new FabricInt(0n);
+    }, false, 0, [{ key: 'k', optional: true }]);
+
+    f.call([new FabricInt(1n)], new Map([['k', new FabricInt(2n)]]));
+    expect(got.length).toBe(2);
+    expect(got[1]).toBeInstanceOf(Map);
+    expect(f.keywords).toStrictEqual([{ key: 'k', optional: true }]);
+
+    f.call([new FabricInt(1n)]);
+    expect(got[1].size).toBe(0);
+  });
+
+  test('a function without keyword parameters rejects keywords', () => {
+    const f = new FabricFunction(iota, 0, () => new FabricInt(0n));
+
+    expect(f.keywords).toStrictEqual([]);
+    expect(messageOf(() => f.call([], new Map([['k', new FabricInt(1n)]])),
+      FabrivalRuntimeError)).toBe('Function `f` takes no keyword argument `k`.');
+    expect(f.call([], new Map())).toStrictEqual(new FabricInt(0n));
+  });
+
+  test('rejects bad keyword parameters', () => {
+    expect(() => new FabricFunction(iota, 0, () => null, false, 0,
+      /** @type {*} */ ([{ key: 'k' }]))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricFunction(iota, 0, () => null, false, 0,
+      [{ key: 'k', optional: true }, { key: 'k', optional: false }]))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('declares that its `op ()` takes any keywords', () => {
+    const member = FabricFunction.prototype['_model_op ()'];
+
+    expect(BaseFabricValue.keywordArgumentsOf(member)).toBe(null);
+  });
+});
