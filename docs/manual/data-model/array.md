@@ -197,6 +197,16 @@ an array's `.type` is `@array`, an array has:
   arguments, none included, each of which must be an array; a hole stays a
   hole, and an array within one is an element, not flattened. A result longer
   than an array may be (see [limits](../limits.md)) is an error.
+* `.forEach(function)` -- Calls the function once for each element, in order
+  of index, with two arguments: the index (an `int`) and the element. Holes
+  are skipped. It is a call like any other: the function must take two
+  arguments, an escape from it (`break`, `return`, and the like) passes
+  through, and calls made one after another do not deepen the
+  [recursion](../limits.md) the way nested calls do. It
+  [produces `void`](../flan/README.md#producing-void). (An array is
+  immutable, so nothing the function does can change what is visited.)
+* `.keys()` -- Makes an array of the indices of this one's elements, as
+  `int`s, in order; holes are skipped.
 * `.overlay(array, ...)` -- Makes an array of this one's elements and holes
   with each argument's elements laid over them at their own indices, in
   order, so that a later array's element wins over an earlier one's at the
@@ -249,6 +259,14 @@ $ fvi --no-read --write-format=compact '[1, 2, 3].without(0, 4)'
 
 $ fvi --no-read --write-format=compact '[1, void, 3].overlay([void, 9], [void * 3, 4])'
 [1,9,3,4]
+
+$ fvi --no-read --write-format=compact '[@a, void * 2, @b].keys()'
+[0,3]
+```
+
+```
+$ flan --eval 'let sum = 0; [10, void, 30].forEach(fn (i, v) { sum = sum + v }); => sum'
+40
 ```
 
 ## References

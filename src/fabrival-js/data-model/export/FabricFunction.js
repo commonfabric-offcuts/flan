@@ -176,6 +176,29 @@ export class FabricFunction extends FabricObject {
   /** @type {FabricClass} The class of these objects, `Function`. */
   static CLASS = FabricClass.define('Function', -8n);
 
+  /**
+   * Checks that a method argument is a function, for a method which calls
+   * the function it is given (such as `forEach`).
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricFunction} The argument, as a function.
+   * @throws {FabrivalRuntimeError} Thrown if it is not a function.
+   */
+  static mustBeFunctionArgument(method, index, value) {
+    // A program's value, so checked: what it is is not known by construction.
+    if (value instanceof FabricFunction) {
+      return value;
+    }
+
+    const actualClass =
+      (value instanceof FabricObject) ? value.className : null;
+
+    throw FabrivalRuntimeError.methodArgumentClass(
+      method, index, 'Function', value.typeName, actualClass);
+  }
+
   static {
     this._prot_variadic('op ()');
     Object.freeze(this);

@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricIota,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
@@ -335,5 +335,44 @@ describe('`overlay`', () => {
     expect(() => rec()._model_overlay(rec(), array)).toThrow(
       new FabrivalRuntimeError('Argument 2 of `.overlay()` must be a value of'
         + ' type `record`; got `array`.'));
+  });
+});
+
+describe('`keys`', () => {
+  test('is the keys as symbols, in the order of their names', () => {
+    const keys = rec(['zip', 3], ['apple', 1], ['Mango', 2])._model_keys();
+
+    expect(keys).toBeInstanceOf(FabricArray);
+    expect(keys.length).toBe(3);
+    expect([0, 1, 2].map((i) =>
+      /** @type {FabricSymbol} */ (keys.getElseNull(i)).string))
+      .toStrictEqual(['Mango', 'apple', 'zip']);
+  });
+
+  test('is empty for an empty record', () => {
+    expect(rec()._model_keys().length).toBe(0);
+  });
+});
+
+describe('`forEach`', () => {
+  test('calls the function with each key and value, in key order', () => {
+    const calls = [];
+    const fn    = new FabricFunction(new FabricIota(-5n, 'f'), 2,
+      (key, value) => {
+        const name = /** @type {FabricSymbol} */ (key).string;
+        const n    = /** @type {FabricInt} */ (value).value;
+
+        calls.push([name, n]);
+        return null;
+      });
+
+    expect(rec(['b', 2], ['a', 1])._model_forEach(fn)).toBeNull();
+    expect(calls).toStrictEqual([['a', 1n], ['b', 2n]]);
+  });
+
+  test('throws a runtime error for an argument that is not a function', () => {
+    expect(() => rec(['a', 1])._model_forEach(str('f'))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.forEach()` must be an object'
+        + ' of class `Function`; got a value of type `string`.'));
   });
 });
