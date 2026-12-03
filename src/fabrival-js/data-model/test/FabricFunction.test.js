@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricFunction, FabricInt, FabricIota, FabricSymbol
+  FabricFunction, FabricInt, FabricIota, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
@@ -57,58 +57,8 @@ describe('FabricFunction', () => {
     expect(() => second()['_model_op ()'](...args)).toThrow(message);
   });
 
-  test('the method `apply` calls the function with an array\'s elements', () => {
-    expect(second()._model_apply(new FabricArray([ONE, TWO]))).toBe(TWO);
-  });
-
-  test('`apply` yields `void` where the call does', () => {
-    const func = new FabricFunction(new FabricIota(-6n, 'f'), 0, () => null);
-
-    expect(func._model_apply(new FabricArray([]))).toBeNull();
-  });
-
-  test('`apply` leaves the count to the function', () => {
-    expect(() => second()._model_apply(new FabricArray([ONE])))
-      .toThrow('Function `second` takes 2 arguments; got 1.');
-  });
-
-  test('`apply` takes only an array', () => {
-    const error = /** @type {FabrivalRuntimeError} */ ((() => {
-      try {
-        second()._model_apply(ONE);
-      } catch (e) {
-        return e;
-      }
-
-      return null;
-    })());
-
-    expect(error).toBeInstanceOf(FabrivalRuntimeError);
-    expect(error.message).toBe(
-      'Argument 1 of `.apply()` must be a value of type `array`; got `int`.');
-    expect(error.argument).toStrictEqual({ method: 'apply', index: 1 });
-  });
-
-  test.each`
-    leading | holes | index
-    ${1}    | ${1}  | ${1}
-    ${0}    | ${2}  | ${0}
-  `('`apply` rejects an array with a hole at $index', ({ leading, holes, index }) => {
-    const builder = new FabricArray.Builder();
-
-    for (let i = 0; i < leading; i++) {
-      builder.addElement(ONE);
-    }
-
-    builder.addHoles(holes);
-    builder.addElement(TWO);
-
-    const array = builder.build();
-
-    expect(() => second()._model_apply(array)).toThrow(FabrivalRuntimeError);
-    expect(() => second()._model_apply(array)).toThrow(
-      `Argument 1 of \`.apply()\` must not have holes; index ${index} is a`
-      + ' hole.');
+  test('has no method `apply`', () => {
+    expect('_model_apply' in second()).toBe(false);
   });
 
   test('a function with no name is not named in the message', () => {

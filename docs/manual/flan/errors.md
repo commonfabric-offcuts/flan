@@ -802,11 +802,6 @@ evaluated:
   method takes. `<value>` is the argument in plain decimal:
   `exit.break(256)`, whose status is from 0 to 255, is
   `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``
-* `Argument <index> of `.<name>()` must not have holes; index <hole> is a
-  hole.` -- A method argument which is an array of values, such as a
-  function's `.apply()` takes, with a hole. `<hole>` is the index of the
-  first: `iota.apply([1, void])` is
-  `` Argument 1 of `.apply()` must not have holes; index 1 is a hole. ``
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports

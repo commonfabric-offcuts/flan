@@ -142,9 +142,8 @@ The target is evaluated, then `args`, then the method is looked up and its
 argument count checked against the array's length, as for a `Call`. An
 `args` whose value is not an `array`, or has a hole, is a runtime error,
 located at `args`, as is an error about one of the arguments which the
-method reports. For a function, `Apply` with `name` `@"op ()"` is what the
-function's method [`apply`](../runtime/function.md) does: `f(...xs)` and
-`f.apply(xs)` call `f` alike.
+method reports. For a function, `Apply` with `name` `@"op ()"` is a call
+with spread arguments: `f(...xs)` calls `f` with the elements of `xs`.
 
 ### Block
 

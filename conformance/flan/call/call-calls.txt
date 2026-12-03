@@ -235,51 +235,38 @@ stdin: program:1:6-12: Function `iota` takes 0 arguments; got 1.
 exit 1
 
 #
-# The method `apply` calls the function with the elements of an array as the
-# arguments, as a call with that many arguments would: the function checks
-# the count, and the array may not have a hole.
+# A call with spread arguments calls the function with the elements of the
+# arrays as the arguments, as a call with that many arguments would: the
+# function checks the count, and an array may not have a hole. There is no
+# method `apply`.
 #
 
-$ fvi --no-read --write-format=debug:compact 'iota.apply([])'
+$ fvi --no-read --write-format=debug:compact 'iota(...[])'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'iota.apply([]).type; iota.apply(...[[]]).sequence'
+$ fvi --no-read --write-format=debug:compact 'iota(...[]).type; iota(...[[]][0]).sequence'
 @iota
 1
 --
 
-$ fvi 'iota.apply(it)' < value.fval
+$ fvi 'iota(...it)' < value.fval
 --
 stderr:
-stdin: program:1:1-14: Function `iota` takes 0 arguments; got 3.
+@stderr
 --
 exit 1
 
-$ fvi --no-read 'iota.apply(1)'
+$ fvi --no-read 'iota(...[1, void])'
 --
 stderr:
-program:1:12: Argument 1 of `.apply()` must be a value of type `array`; got `int`.
+@stderr
 --
 exit 1
 
-$ fvi --no-read 'iota.apply([void * 2, 1])'
+$ fvi --no-read 'iota.apply([])'
 --
 stderr:
-program:1:12-24: Argument 1 of `.apply()` must not have holes; index 0 is a hole.
---
-exit 1
-
-$ fvi --no-read 'iota.apply([1, void])'
---
-stderr:
-program:1:12-20: Argument 1 of `.apply()` must not have holes; index 1 is a hole.
---
-exit 1
-
-$ fvi --no-read 'iota.apply()'
---
-stderr:
-program:1:1-12: Method `.apply()` takes 1 argument; got 0.
+@stderr
 --
 exit 1
