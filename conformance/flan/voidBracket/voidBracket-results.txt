@@ -1,0 +1,46 @@
+#
+# The bracket form `x[?k]`, whose method is `op [?]`: what `x[k]` gets,
+# but `void` where `x[k]` would fail for a key or index that does not exist.
+# The `?` marks the key as one that may find nothing; it and the `[` are
+# separate tokens. (Each type's own cases are in its `-methods` file.)
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const k = @a; [r[?k], r[?@b] ?? @none, r[ ? k], r[?(k)], r."op [?]"(@b) ?? @none]'
+[1,@none,1,1,@none]
+--
+
+#
+# The key is one operand, with what follows it: a variable, a literal, a
+# getter or method call, a call, a prefix operator's form, or a
+# parenthesized expression.
+#
+
+$ fvi --no-read --write-format=compact 'const a = [10, 20, 30]; const i = { n: 2 }; const f = fn () => 1; [a[?i[@n]], a[?i.size], a[?f()], a[?-1] ?? @neg, a[?(i[@n] + 1)] ?? @out]'
+[30,20,20,@neg,@out]
+--
+
+#
+# It chains with the other postfix forms, and its `void` takes `??` or the
+# presence test.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: [1, void] }; [r[?@a][?1] ?? @hole, r[?@a][0], r[?@b]?, r[?@a].length]'
+[@hole,1,false,2]
+--
+
+#
+# Whitespace and line breaks may stand inside the brackets, as for `x[k]`.
+#
+
+multiline.flan:
+const r = { a: 1 }
+const v = r[
+  ?
+  @a
+]
+v
+--
+
+$ fvi --no-read --load-from=multiline.flan
+1
+--

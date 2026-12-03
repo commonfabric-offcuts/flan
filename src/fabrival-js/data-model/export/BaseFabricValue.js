@@ -598,11 +598,11 @@ export class BaseFabricValue {
   }
 
   /**
-   * Converts the key given to the method `get` to a JS array index, for the
-   * indexable types (array, bytes, string), or `null` if there is no such
-   * index (the key is negative or not less than the length), for which `get`
-   * produces `void`. A key which is not an `int` is an error, as it is in the
-   * bracket form.
+   * Converts the key given to the method `op [?]` to a JS array index, for
+   * the indexable types (array, bytes, string), or `null` if there is no
+   * such index (the key is negative or not less than the length), for which
+   * `op [?]` produces `void`. A key which is not an `int` is the error it is
+   * for `op []`.
    *
    * @param {BaseFabricValue} key The key.
    * @param {number} length The length of the thing being indexed.
@@ -612,8 +612,7 @@ export class BaseFabricValue {
    */
   _prot_getIndexElseNull(key, length) {
     const index = BaseFabricValue.#intKeyValueOf(key,
-      () => FabrivalRuntimeError.methodArgumentType(
-        'get', 1, 'int', key.typeName));
+      () => FabrivalRuntimeError.indexNotInt(key.typeName));
 
     return ((index < 0n) || (index >= BigInt(length))) ? null : Number(index);
   }
@@ -880,8 +879,8 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the value of an index key, for the bracket form and the method
-   * `get`, or throws the error the caller gives if the key is not an `int`.
+   * Gets the value of an index key, for the methods `op []` and `op [?]`,
+   * or throws the error the caller gives if the key is not an `int`.
    *
    * @param {BaseFabricValue} key The key.
    * @param {() => FabrivalRuntimeError} wrongType Makes the error for a key

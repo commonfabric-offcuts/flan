@@ -202,15 +202,15 @@ export class MethodCaller {
   static #MEMBER_PREFIX = '_model_';
 
   /**
-   * Gets the form a method name is the sugar for: `bracket` for `op []`,
-   * `call` for `op ()`, `getter` for a name beginning `get `, and `method`
-   * for any other.
+   * Gets the form a method name is the sugar for: `bracket` for `op []` and
+   * `op [?]`, `call` for `op ()`, `getter` for a name beginning `get `, and
+   * `method` for any other.
    *
    * @param {string} name The method name.
    * @returns {string} The form.
    */
   static #formOf(name) {
-    if (name === Call.BRACKET_METHOD) {
+    if ((name === Call.BRACKET_METHOD) || (name === Call.VOID_BRACKET_METHOD)) {
       return 'bracket';
     } else if (name === Call.CALL_METHOD) {
       return 'call';

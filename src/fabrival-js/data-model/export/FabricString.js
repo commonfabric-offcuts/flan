@@ -118,15 +118,16 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `get`: the code point at the given code-point index, as a
-   * string, or `void` if the index is out of range (negative included). The
-   * bracket form's lookup, with `void` in place of that error.
+   * The method `op [?]`, which the bracket form `x[?k]` calls: the code
+   * point at the given code-point index, as a string, or `void` if the index
+   * is out of range (negative included). The lookup of `op []`, with `void`
+   * in place of that error.
    *
    * @param {BaseFabricValue} key The index, an `int`.
    * @returns {?FabricString} The code point, or `null` for `void`.
    * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int`.
    */
-  _model_get(key) {
+  ['_model_op [?]'](key) {
     const index = this._prot_getIndexElseNull(key, this.length);
 
     return (index === null) ? null : this.#codePointAt(index);

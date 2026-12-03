@@ -1,0 +1,99 @@
+#
+# The bracket form `x[?k]` in expressions that are errors.
+#
+
+#
+# The key is one operand: a binary operator or a conditional in it needs
+# parentheses, so that what the `?` applies to is plain.
+#
+
+$ fvi --no-read 'const r = { a: 1 }; r[?@a ?? @b]'
+--
+stderr:
+program:1:27: Cannot use `??` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const a = [1]; a[?0 + 1]'
+--
+stderr:
+program:1:21: Cannot use `+` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const a = [1]; a[?true ? 0 : 1]'
+--
+stderr:
+program:1:24: Cannot use `?` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const a = [1]; a[?if (true) { => 0 }]'
+--
+stderr:
+program:1:19: Cannot use an `if` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const a = [1]; a[?...[0]]'
+--
+stderr:
+program:1:19: Unexpected token `...`; expected an expression.
+--
+exit 2
+
+$ fvi --no-read 'const a = [1]; a[?]'
+--
+stderr:
+program:1:19: Unexpected token `]`; expected an expression.
+--
+exit 2
+
+#
+# At the start of an expression, a `[` begins an array, where `?` begins no
+# element.
+#
+
+$ fvi --no-read '[?1]'
+--
+stderr:
+program:1:2: Unexpected token `?`; expected a value.
+--
+exit 2
+
+#
+# A key of the wrong type is `x[k]`'s error; a target with no bracket form,
+# or which produces `void`, is an error too.
+#
+
+$ fvi --no-read '{ a: 1 }[?1]'
+--
+stderr:
+program:1:1-12: Record key must be a `symbol` or `string`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '5[?0]'
+--
+stderr:
+program:1:1-5: Cannot index a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '(void)[?0]'
+--
+stderr:
+program:1:1-10: Cannot use an expression which produces `void` as the receiver of a bracket form.
+--
+exit 1
+
+#
+# Its `void` is an error where a value is required.
+#
+
+$ fvi --no-read '[{ a: 1 }[?@b]]'
+--
+stderr:
+program:1:2-14: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1

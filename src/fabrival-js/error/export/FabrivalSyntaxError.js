@@ -306,6 +306,22 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A binary operator or a conditional's `?` in an operand marked with a
+   * prefix `?` (as a key in `x[?k]`), which must be one operand, so that
+   * what the mark applies to is plain: `x[?a ?? b]` is written
+   * `x[?(a ?? b)]`.
+   *
+   * @param {string} operator The operator, as written.
+   * @param {object} location Where the operator is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static compoundMarkedOperand(operator, location) {
+    return new FabrivalSyntaxError(
+      `Cannot use \`${operator}\` in an operand marked with \`?\` without`
+      + ' parentheses.', location);
+  }
+
+  /**
    * A spread in a bracket form, which holds one expression; a spread argument
    * is written in a method call of `op []` instead.
    *

@@ -35,10 +35,9 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), statement
   sequences and their line breaks (`flan/statementSequences/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
-  named `break` (`flan/namedBreak/`), `while` (`flan/while/`), the prefix operator
-  `?` (`flan/isVoid/`), the
-  `flan` hash algorithm (`flan/hashFlan/`), and
-  constructions
+  named `break` (`flan/namedBreak/`), `while` (`flan/while/`), the presence
+  test `x?` (`flan/isVoid/`), the bracket form `x[?k]` (`flan/voidBracket/`),
+  the `flan` hash algorithm (`flan/hashFlan/`), and constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
   such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`,
   `flan/quantUnits/`)

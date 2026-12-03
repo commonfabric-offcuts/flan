@@ -174,6 +174,7 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 |:----------------|:-------------------|:--------------------|
 | `t.x`           | `@"get x"`         | none                |
 | `t[k]`          | `@"op []"`         | `k`                 |
+| `t[?k]`         | `@"op [?]"`        | `k`                 |
 | `t(a, b)`       | `@"op ()"`         | `a`, `b`            |
 | `t.m(a, b)`     | `@m`               | `a`, `b`            |
 | `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
@@ -517,8 +518,8 @@ a record literal records' own methods `with`, `without`, and `overlay`,
 which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
-the values they apply to (`op !`, `op []`, `op ()`, `get <name>`, and so
-on), which the data model's types define.
+the values they apply to (`op !`, `op []`, `op [?]`, `op ()`,
+`get <name>`, and so on), which the data model's types define.
 
 ## Example
 

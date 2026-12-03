@@ -853,6 +853,38 @@ $ flan --debug-ast --eval 'x?'
 --
 
 #
+# `a[?k]`: a `Call` of `op [?]` on the target, with the key as its
+# argument.
+#
+
+$ flan --debug-ast --eval 'a[?k]'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @k,
+      span: {
+        length: 1,
+        start: 3
+      }
+    }
+  ],
+  name: @"op [?]",
+  span: {
+    length: 5,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.VarRef@1 {
+    name: @a,
+    span: {
+      length: 1,
+      start: 0
+    }
+  }
+}
+--
+
+#
 # A function whose body uses `return`: its `expr` is a `Block` with the
 # breaker `break return` and the body as its `result`; `return x` is a `Call`
 # of `break` on the `VarRef` of `break return`.

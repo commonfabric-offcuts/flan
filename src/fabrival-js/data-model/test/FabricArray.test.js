@@ -273,7 +273,7 @@ describe('getters', () => {
   });
 });
 
-describe('the model method `get`', () => {
+describe('the model method `op [?]`', () => {
   const array = build(str('a'), { holes: 1 }, str('c'));
 
   test.each`
@@ -286,7 +286,7 @@ describe('the model method `get`', () => {
     ${'a negative index'}       | ${-1}                       | ${null}
     ${'a huge index'}           | ${2n ** 70n}                | ${null}
   `('gets the element, or `null` (for `void`) for $label', ({ index, expected }) => {
-    const got = array._model_get(int(index));
+    const got = array['_model_op [?]'](int(index));
 
     if (expected === null) {
       expect(got).toBeNull();
@@ -296,16 +296,16 @@ describe('the model method `get`', () => {
   });
 
   test('gets the element itself, not a copy', () => {
-    expect(array._model_get(int(0))).toBe(array.getElseNull(0));
+    expect(array['_model_op [?]'](int(0))).toBe(array.getElseNull(0));
   });
 
   test('gives `null` for any index of an empty array', () => {
-    expect(build()._model_get(int(0))).toBeNull();
+    expect(build()['_model_op [?]'](int(0))).toBeNull();
   });
 
-  test('throws a method-argument error for a key that is not an `int`', () => {
-    expect(() => array._model_get(str('0'))).toThrow(new FabrivalRuntimeError(
-      'Argument 1 of `.get()` must be a value of type `int`; got `string`.'));
+  test('throws `op []`\'s error for a key that is not an `int`', () => {
+    expect(() => array['_model_op [?]'](str('0'))).toThrow(new FabrivalRuntimeError(
+      'Index must be an `int`; got a value of type `string`.'));
   });
 });
 

@@ -132,10 +132,10 @@ stdin: program:1:1-17: Cannot call `."Get length"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'it."Get"(0)' < array.fval
+$ fvi 'it."get"()' < array.fval
 --
 stderr:
-stdin: program:1:1-11: Cannot call `.Get()` on a value of type `array`.
+stdin: program:1:1-10: Cannot call `.get()` on a value of type `array`.
 --
 exit 1
 

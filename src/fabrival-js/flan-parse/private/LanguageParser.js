@@ -660,8 +660,15 @@ export class LanguageParser extends LanguageValueParser {
           node, bare, operator: null, start, end: this._prot_stream.position
         };
       } else if (token.isPunctuation('[')) {
-        name = Call.BRACKET_METHOD;
-        args = [this.#parseKey()];
+        if (this._prot_consumePunctuation('?') === null) {
+          name = Call.BRACKET_METHOD;
+          args = [this.#parseKey()];
+        } else {
+          // `x[?k]`, the bracket form which produces `void` where `x[k]`
+          // fails for a missing key.
+          name = Call.VOID_BRACKET_METHOD;
+          args = [this.#parseMarkedOperand(']', false).node];
+        }
       } else if (token.isPunctuation('.')) {
         const written = this.#parseName();
         const open    = this._prot_consumePunctuation('(');
@@ -2185,6 +2192,40 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return { args, spans };
+  }
+
+  /**
+   * Parses an operand marked with a prefix `?` (that the operand may be
+   * `void`), after the `?`, through the delimiter which ends it, which is
+   * consumed: the operand must be one, with no binary operator or
+   * conditional of its own (`x[?(a ?? b)]`, not `x[?a ?? b]`), so that what
+   * the mark applies to is plain.
+   *
+   * @param {string} closer The closing delimiter: `)` or `]`.
+   * @param {boolean} commaEnds Whether a `,` ends the operand too.
+   * @returns {{ node: FlanExpression, closed: boolean, start: ?number }}
+   *   The operand's node, whether the closing delimiter ended it (rather than
+   *   a `,`), and where its text starts, if known.
+   */
+  #parseMarkedOperand(closer, commaEnds) {
+    this._prot_skipWhitespace();
+
+    const operand = this.#parseOperand(false, closer, commaEnds, null, null);
+
+    this.#checkNotBare(operand.node);
+
+    const next   = this._prot_next();
+    const closed = next.isPunctuation(closer);
+
+    if (closed || (commaEnds && next.isPunctuation(','))) {
+      return { node: this.expressionOf(operand), closed, start: operand.start };
+    } else if ((operand.operator !== null) || next.isPunctuation('?')) {
+      throw FabrivalSyntaxError.compoundMarkedOperand(
+        next.text, next.location);
+    }
+
+    throw this._prot_mismatch(next,
+      commaEnds ? `\`,\` or \`${closer}\`` : `\`${closer}\``);
   }
 
   /**

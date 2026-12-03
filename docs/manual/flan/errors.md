@@ -387,6 +387,11 @@ Each of these is located at the start of the offending token.
   `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
   [presence test](./README.md#the--operator) directly before one (`a? ??
   b`). Located at the `??`.
+* ``Cannot use `<operator>` in an operand marked with `?` without
+  parentheses.`` -- A binary operator, or a conditional's `?`, in the key of
+  a [`[?key]` bracket form](./README.md#getter-calls-method-calls-bracket-forms-and-calls),
+  which is one operand, so that what the `?` applies to is plain
+  (`it[?a ?? b]`). It is written `it[?(a ?? b)]`. Located at the operator.
 * ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,
   `[`, or `(` directly after a [presence test](./README.md#the--operator)
   (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`

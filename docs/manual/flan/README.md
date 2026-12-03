@@ -844,7 +844,8 @@ gives:
   arguments, of the method whose name is `get`, one space, and the name
   written after the `.`. A method so named is a **getter**.
 * The bracket form `a[k]` is defined as `a."op []"(k)`: a call of the method
-  `op []` with the key as its one argument.
+  `op []` with the key as its one argument; and `a[?k]` is defined as
+  `a."op [?]"(k)`, a call of the method `op [?]`.
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
   `op ()` with the same arguments.
 
@@ -939,6 +940,19 @@ expression operator is what may follow an expression to go on with it.
   form is applied: a key of the wrong type, such as the `float` in
   `it[1.5]` or a string on an array, is a runtime error, whether the key is
   a literal or the result of an expression.
+* `[?key]` is the bracket form which may find nothing, which stands for
+  `."op [?]"(key)`: it gets what `[key]` does, from the same types, except
+  that where the key or index does not exist, it
+  [produces `void`](#producing-void) rather than failing, so that `??`
+  gives a default (`it[?@name] ?? "anonymous"`). A key of the wrong type is
+  still `[key]`'s error. The `?` before the key marks it as one which may
+  find nothing, as the `?` before an [optional parameter](#functions)'s name
+  marks one which may be omitted. The key is a single operand, with what
+  follows it (a variable, a literal, a getter call, a method call, a bracket
+  form, a call, a prefix operator's form, or a parenthesized expression): a
+  binary operator or a conditional there is a syntax error, and is written in
+  parentheses (`it[?(a ?? b)]`). The `[` and the `?` are separate tokens, so
+  whitespace may stand between them (`it[ ? k]`).
 * `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
   calls the receiver, as the method `op ()` does, so `iota()` and
   `iota."op ()"()` are the same method call. The arguments are a method's:
@@ -1927,9 +1941,9 @@ method call, bracket form, or call produces `void` produces `void` itself, and
 so does that expression in parentheses. A getter may produce `void` too, where
 what it gets is not there, as the `.name` of an [`iota`](../runtime/iota.md)
 which has no name does, and so may a method which looks something up, where
-what it looks for is not there: `.get()` for a key or index that does not
-exist (where the bracket form fails), and a string's `.indexOf()` for a
-string it does not hold. The expression `void` produces `void` and does nothing
+what it looks for is not there: `[?key]` for a key or index that does not
+exist (where `[key]` fails), and a string's `.indexOf()` for a string it
+does not hold. The expression `void` produces `void` and does nothing
 else, as does a [block](#blocks) without a result. A reference to a
 [function](#functions)'s optional parameter which the call did not give produces
 `void` too.
@@ -1955,8 +1969,8 @@ else, as does a [block](#blocks) without a result. A reference to a
   without the absence going anywhere unnoticed: unlike JavaScript's
   `undefined`, `void` cannot be kept in a variable or an array element to
   surface somewhere else later. Choosing to accept a possible `void` is
-  always an explicit act, made where it is produced. So `{ a: 1 }.get(@b)`
-  needs no companion that fails, as `[@b]` does: `{ a: 1 }.get(@b) ?? 5` says
+  always an explicit act, made where it is produced. So `{ a: 1 }[?@b]`
+  needs no companion that fails, as `[@b]` does: `{ a: 1 }[?@b] ?? 5` says
   what to do in the same expression.
 
 ```
@@ -1971,7 +1985,7 @@ program:1:5-23: Cannot use an expression which produces `void` as a method argum
 $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
 
-$ fvi --no-read --write-format=compact '[{ a: 1 }.get(@b) ?? 5, [1, void, 3].get(1) ?? @hole]'
+$ fvi --no-read --write-format=compact '[{ a: 1 }[?@b] ?? 5, [1, void, 3][?1] ?? @hole]'
 [5,@hole]
 ```
 
@@ -1987,8 +2001,8 @@ to:
   for this before evaluating anything, as `fvi` does, reporting it as its own
   kind of error; the runtime error is what the library itself reports.)
 * An attempt to access a key or index that doesn't exist on a value
-  (including if the value has no keys or indices), with the bracket form;
-  `.get()` produces `void` for it instead. Negative indices and array holes
+  (including if the value has no keys or indices), with the bracket form
+  `[key]`; `[?key]` produces `void` for it instead. Negative indices and array holes
   count as nonexistent. A key of the wrong type is an error too:
   a record's key is a `symbol`, or a `string` naming one, so `it[1]` on a
   record is an error, and an index is an `int`, so `it["1"]` on an array is
@@ -2083,6 +2097,7 @@ postfixed      ::= primary
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
                  | postfixed "[" key "]"
+                 | postfixed "[" "?" operand "]"
                  | postfixed "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")" | block
                  | "breaker" identifier
@@ -2106,6 +2121,7 @@ tag            ::= (component ".")* component ("@" version)? | string
 
 a.name   is defined as  a."get name"()
 a[k]     is defined as  a."op []"(k)
+a[?k]    is defined as  a."op [?]"(k)
 f(x, y)  is defined as  f."op ()"(x, y)
 a :==: b is defined as  intrinsics."infix :==:"(a, b)
 a :!=: b is defined as  intrinsics."infix :!=:"(a, b)
@@ -2142,7 +2158,10 @@ it bind loosest and join from the right. An `operatorExpr` with a `??` is a
 form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of
 `postfixed "?"`; `??` is one token, so a test of a test is written with a
-space or parentheses (`a? ?`, `(a?)?`). A `comparison` has one
+space or parentheses (`a? ?`, `(a?)?`). In `postfixed "[" "?" operand
+"]"`, the `[` and the `?` are separate tokens, and the key is an `operand`
+alone, so that a binary operator or a conditional there needs parentheses.
+A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the
 comparison a `conjunct`). A `logical` has at least one `&&` or `||`, `&&`
