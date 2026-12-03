@@ -374,4 +374,54 @@ describe('Function', () => {
       });
     });
   });
+
+  describe('`?` arguments', () => {
+    test.each`
+      text                                                          | expected
+      ${'fn f(a, ?b) => [a, b ?? 0]; fn g(a, ?b) => f(a, ?b); => g(1)'}   | ${[1n, 0n]}
+      ${'fn f(a, ?b) => [a, b ?? 0]; fn g(a, ?b) => f(a, ?b); => g(1, 2)'} | ${[1n, 2n]}
+      ${'fn f(...r) => r; => f(?void, 1, ?2, ?(void ?? 3))'}              | ${[1n, 2n, 3n]}
+      ${'fn f(...r) => r; => f(?void)'}                                   | ${[]}
+      ${'fn f(...r) => r; const r = { a: 1 }; => f(?r[?@b], ?r[?@a])'}    | ${[1n]}
+      ${'fn f(...r) => r; => f(? 1 , 2)'}                                 | ${[1n, 2n]}
+      ${'const s = "abc"; => [s.indexOf(?"c")]'}                          | ${[2n]}
+    `('`$text` is $expected', ({ text, expected }) => {
+      const result = /** @type {FabricArray} */ (evaluate(`{ ${text} }`));
+      const values = Array.from({ length: result.length },
+        (_unused, i) => /** @type {*} */ (result.getElseNull(i)).value);
+
+      expect(values).toEqual(expected);
+    });
+
+    test('evaluates the operand once', () => {
+      let count = 0;
+      const vat = new Vat({
+        stdout: {
+          printStr:   () => { count++; return null; },
+          printValue: () => null
+        },
+        stderr: { printStr: () => null, printValue: () => null }
+      });
+
+      FlanRuntime.prepareExpression(FlanParser.parseExpression(
+        '{ fn f(...r) => r; => f(?stdout.printStr("x"), 1) }'))
+        .evaluateElseNull(vat.globalEnvironment);
+      expect(count).toBe(1);
+    });
+
+    test.each([
+      ['f(?a + 1)',
+        'Cannot use `+` in an operand marked with `?` without parentheses.'],
+      ['f(?a ?? b)',
+        'Cannot use `??` in an operand marked with `?` without parentheses.'],
+      ['f(?a ? 1 : 2)',
+        'Cannot use `?` in an operand marked with `?` without parentheses.'],
+      ['f(?)', 'Unexpected token `)`; expected an expression.'],
+      ['f(?...a)', 'Unexpected token `...`; expected an expression.'],
+      ['f(?a b)', 'Unexpected token `b`; expected `,` or `)`.']
+    ])('rejects `%s`', (text, message) => {
+      expect(messageOf(() => FlanParser.parseExpression(text),
+        FabrivalSyntaxError)).toContain(message);
+    });
+  });
 });

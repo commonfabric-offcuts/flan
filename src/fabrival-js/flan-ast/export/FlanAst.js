@@ -152,7 +152,7 @@ export class FlanAst {
 
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
-          span);
+          span, node.optional);
       }
 
       case 'intrinsics': {

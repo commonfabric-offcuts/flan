@@ -154,6 +154,24 @@ describe('Flan AST nodes as values', () => {
     expect(fval1(ref)).toBe(`#${T}.VarRef@1{name:@"two words"}`);
   });
 
+  test('gives an optional `VarDef` `optional: true`, and others none', () => {
+    const plain    = VarDef.of('n', VarRef.of('x'));
+    const optional = VarDef.of('n', VarRef.of('x'), null, true);
+
+    expect(plain.optional).toBe(false);
+    expect(optional.optional).toBe(true);
+    expect(fval1(plain))
+      .toBe(`#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n}`);
+    expect(fval1(optional)).toBe(
+      `#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n,optional:true}`);
+    expect(/** @type {*} */ (FlanAst.withoutSpans(
+      VarDef.of('n', VarRef.of('x'), { start: 0 }, true))).optional)
+      .toBe(true);
+    // @ts-expect-error: not a `boolean`, on purpose
+    expect(() => VarDef.of('n', VarRef.of('x'), null, 1))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test('is equal to a plain instance with its tag and payload', () => {
     const node  = VarRef.of('x');
     const plain = new FabricInstance(VarRef.TAG, node.payload);

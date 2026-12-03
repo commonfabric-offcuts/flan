@@ -6,7 +6,8 @@ or expression is a tree of nodes which are data and do nothing, each with a
 `kind` naming what it is and a static factory, `of()`. `StatementSequence`
 is a parsed statement sequence, each statement an expression, a `const`
 declaration (a `VarDef`, with a `name` and the `expr` whose value the name
-is bound to), or a run of function statements (a `FunctionDefs`, whose
+is bound to, and `optional` for one which may bind it to `void`, which an
+optional argument desugars to), or a run of function statements (a `FunctionDefs`, whose
 named `functions` are bound together, `letrec`). An expression is one of:
 
 * `Block`: statements in a scope of their own, an optional `result` (the

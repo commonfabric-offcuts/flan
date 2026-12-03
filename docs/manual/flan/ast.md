@@ -107,9 +107,9 @@ given as one array.
   holes, whose elements are the arguments, in order.
 
 A method call or a call with an
-[argument spread](./README.md#expressions) among its arguments is an
-`Apply`, with the `name` its form is defined as calling (as for a
-[`Call`](#call)). Its `args` is the spread's operand if the arguments are
+[argument spread](./README.md#expressions) or an optional argument among its
+arguments is an `Apply`, with the `name` its form is defined as calling (as
+for a [`Call`](#call)). Its `args` is the spread's operand if the arguments are
 just one spread, and otherwise the node an
 [array literal](#arrays) of the same items is, with the argument list's span,
 from its `(` through its `)`:
@@ -120,6 +120,19 @@ from its `(` through its `)`:
 | `t.m(...xs)`        | `@m`        | `xs`                                     |
 | `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
 | `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
+
+An [optional argument](./README.md#expressions), `?` and an operand, is,
+as an item, the spread of an array of the operand's value, or of no
+elements, which is a `Block` that binds the
+operand's value with an optional [`VarDef`](#vardef) of the name
+`optional argument` (which no identifier can write) and produces, by an
+`If` on an `IsVoid` of it, an empty array or an array of it. So `f(a, ?b)`
+is `f` with `args`
+`intrinsics.array(a).concat(Block { statements: [VarDef { name:
+@"optional argument", expr: b, optional: true }], result: If { test: IsVoid
+{ expr: VarRef @"optional argument" }, then: [], else:
+intrinsics.array(VarRef @"optional argument") } })`, each node of the
+`Block` with the span of `?b`. The operand is evaluated once.
 
 The target is evaluated, then `args`, then the method is looked up and its
 argument count checked against the array's length, as for a `Call`. An
@@ -313,6 +326,13 @@ has no result.
 
 * `name`: a `symbol`, the name declared, which may be any string.
 * `expr`: an expression, whose value the name is bound to.
+* `optional`: absent, or the `boolean` `true` for an **optional**
+  declaration, where `expr` may produce `void`, which binds the name to
+  `void`, as an omitted [optional parameter](./README.md#functions) is
+  bound: a reference to it then produces `void`. Without it, an `expr` which
+  produces `void` is a runtime error. There is no syntax for an optional
+  declaration: an [optional argument](./README.md#expressions) desugars to
+  one, as [below](#apply).
 
 ### VarRef
 
@@ -404,7 +424,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   operator, and each comparison, arithmetic, and bitwise operator,
   is a `Call`, as [above](#call),
   except that a method call or a call with an argument written with `...`
-  is an `Apply`, as [above](#apply).
+  or `?` is an `Apply`, as [above](#apply).
 * `a?` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
   the `Call` and the `IsVoid` each with the span of the whole `a?`.
 * `a && b` is `If { test: a, then: If { test: b, then: true, else: false },

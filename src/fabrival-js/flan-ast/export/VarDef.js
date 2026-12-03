@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricBoolean, FabricInstance } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -10,14 +10,19 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * A `const` declaration, per the manual's Flan page: a statement which binds
  * a name to the value of an expression, for the statements after it. It holds
- * the name and the expression. The expression must produce a value; the
- * binding is for the statements which follow this one and not for this one.
- * Make one with {@link VarDef.of}.
+ * the name and the expression. The expression must produce a value, unless
+ * the declaration is optional, which binds the name to `void` where the
+ * expression produces `void` (as an omitted optional parameter is bound),
+ * which is what a call's `?`-marked argument desugars to; the binding is for
+ * the statements which follow this one and not for this one. Make one with
+ * {@link VarDef.of}.
  *
  * As a value, it is the instance
- * `core.flan.ast.VarDef@1 { name, expr }` (see the manual's page on
- * Flan AST types), whose `name` is a `symbol`; the getter {@link #name}
- * gives it as a plain JS string, as {@link VarDef.of} takes it.
+ * `core.flan.ast.VarDef@1 { name, expr, optional? }` (see the manual's page
+ * on Flan AST types), whose `name` is a `symbol`, and whose `optional`, the
+ * `boolean` `true`, is there only for an optional declaration; the getter
+ * {@link #name} gives the name as a plain JS string, as {@link VarDef.of}
+ * takes it.
  */
 export class VarDef extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -29,6 +34,9 @@ export class VarDef extends FabricInstance {
   /** @type {FlanExpression} The expression whose value the name is bound to. */
   #expr;
 
+  /** @type {boolean} Whether the name may be bound to `void`. */
+  #optional;
+
   /**
    * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
@@ -36,24 +44,32 @@ export class VarDef extends FabricInstance {
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {boolean} [optional] Whether the name may be bound to `void`
+   *   (`false` by default).
    */
-  constructor(name, expr, span = null) {
+  constructor(name, expr, span = null, optional = false) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expr)) {
       throw FabrivalArgumentError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
+    } else if (typeof optional !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('optional', 'boolean');
     }
 
     const theSpan = AstPayload.spanOf(span);
+    /** @type {Array<[string, *]>} */
+    const fields  = [['expr', expr], ['name', AstPayload.symbol(name)]];
 
-    super(VarDef.TAG, AstPayload.payload([
-      ['expr', expr],
-      ['name', AstPayload.symbol(name)]
-    ], theSpan));
+    if (optional) {
+      fields.push(['optional', FabricBoolean.TRUE]);
+    }
+
+    super(VarDef.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name = name;
-    this.#expr = expr;
-    this.#span = theSpan;
+    this.#expr     = expr;
+    this.#optional = optional;
+    this.#span     = theSpan;
   }
 
   //
@@ -73,6 +89,14 @@ export class VarDef extends FabricInstance {
   /** @returns {string} The name. */
   get name() {
     return this.#name;
+  }
+
+  /**
+   * @returns {boolean} Whether the name may be bound to `void`, where the
+   * expression produces `void`.
+   */
+  get optional() {
+    return this.#optional;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -96,10 +120,12 @@ export class VarDef extends FabricInstance {
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {boolean} [optional] Whether the name may be bound to `void`
+   *   (`false` by default).
    * @returns {VarDef} The instance.
    */
-  static of(name, expr, span = null) {
-    return new VarDef(name, expr, span);
+  static of(name, expr, span = null, optional = false) {
+    return new VarDef(name, expr, span, optional);
   }
 
   static {

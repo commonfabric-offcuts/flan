@@ -10,7 +10,8 @@ import { Evaluation } from '#p/Evaluation';
 /**
  * The executable form of a `VarDef`: what evaluating a `const`
  * declaration does, which is to evaluate its expression, which must produce a
- * value, for the value its name is to be bound to. Binding the name is the
+ * value (unless the declaration is optional, where `void` binds the name to
+ * `void`), for the value its name is to be bound to. Binding the name is the
  * work of whatever runs the statements (`StatementSequenceExec`), since the
  * binding is for the statements which follow this one and not for this one. One
  * of the internal objects that `Translator` makes from a parsed program.
@@ -25,6 +26,9 @@ export class VarDefExec {
   /** @type {ExpressionExec} The expression. */
   #expression;
 
+  /** @type {boolean} Whether the name may be bound to `void`. */
+  #optional;
+
   /**
    * Constructs an instance.
    *
@@ -33,11 +37,14 @@ export class VarDefExec {
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {boolean} [optional] Whether the name may be bound to `void`
+   *   (`false` by default).
    */
-  constructor(name, expression, span) {
+  constructor(name, expression, span, optional = false) {
     this.#name       = name;
     this.#span       = span;
     this.#expression = expression;
+    this.#optional   = optional;
     Object.freeze(this);
   }
 
@@ -57,10 +64,24 @@ export class VarDefExec {
    * @param {Environment} env The environment.
    * @returns {Environment} That environment with the name bound, for the
    *   statements after the declaration.
-   * @throws {FabrivalRuntimeError} Thrown if the expression fails or produces
-   *   `void`.
+   * @throws {FabrivalRuntimeError} Thrown if the expression fails or, unless
+   *   the declaration is optional, produces `void`.
    */
   bind(env) {
+    if (this.#optional) {
+      let value;
+
+      try {
+        value = this.#expression.evaluateElseNull(env);
+      } catch (e) {
+        throw FabrivalRuntimeError.withSpan(e, this.#span);
+      }
+
+      return (value === null)
+        ? env.withVoid(this.#name)
+        : env.with(this.#name, value);
+    }
+
     return env.with(this.#name, this.evaluate(env));
   }
 

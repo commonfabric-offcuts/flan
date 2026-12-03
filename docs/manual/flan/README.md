@@ -500,9 +500,10 @@ statement](#function-statements).
 An omitted optional parameter is bound, so referring to it is no unbound
 variable, but the reference produces `void`, which is an error where a
 value is required, as for any expression which produces `void`. A
-[`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), and the
+[`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), the
 [`?` operator](#the--operator) tells whether it was given (`if (x?) {
-... }`).
+... }`), and an [optional argument](#expressions) passes it on, given or
+not (`f(?x)`).
 
 ```
 $ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3)
@@ -760,6 +761,22 @@ page.
   in its place, in order. An argument is a value, and a hole is never made
   one, so an array with a hole is a runtime error there, as is one of
   another type.
+* Among a method call's or a call's arguments, `?` and one operand is an
+  **optional argument**, anywhere among them and any number of times: the
+  operand's value as an argument where it produces one, and no argument at
+  all where it [produces `void`](#producing-void), the arguments after it
+  moving up: with `x` producing `void`, `f(?x, 1)` is `f(1)`, and `1` is the
+  first argument. So a function passes on an optional parameter it was given
+  or not: `fn g(a, ?b) => f(a, ?b)`. The `?` before the operand marks it as one
+  which may produce `void`, as the `?` before an
+  [optional parameter](#functions)'s name marks one which may be omitted;
+  `f(b)` with an omitted `b` is the error for a `void` argument. The operand
+  is evaluated once, and it is a single operand, with what follows it (a
+  variable, a literal, a getter call, a method call, a bracket form, a call,
+  a prefix operator's form, or a parenthesized expression): a binary
+  operator or a conditional there is a syntax error, and is written in
+  parentheses (`f(?(a ?? b))`). Whitespace may stand between the `?` and its
+  operand.
 * Nothing else in a literal holds an expression: not the digits of a `blob`
   or `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
   number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
@@ -956,8 +973,8 @@ expression operator is what may follow an expression to go on with it.
 * `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
   calls the receiver, as the method `op ()` does, so `iota()` and
   `iota."op ()"()` are the same method call. The arguments are a method's:
-  zero or more, each an expression or an argument spread, with no trailing
-  comma. An [`object`](../runtime/object.md) can be called exactly when it
+  zero or more, each an expression, an argument spread, or an optional
+  argument, with no trailing comma. An [`object`](../runtime/object.md) can be called exactly when it
   has the method `op ()`, and a [function](../runtime/function.md) is such
   an object; calling anything else is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
@@ -1902,20 +1919,24 @@ FVAL1 rather than a part of a program.
   example, `.length` applies to every array, string, and `blob`, and to
   nothing else, and `.displayWidth` applies only to strings; `()` applies to
   the objects which are functions.
-* A method call's or a call's arguments (each argument spread's expression
-  among them) and a bracket form's key are evaluated after the receiver,
+* A method call's or a call's arguments (each argument spread's expression,
+  and each optional argument's operand, among them) and a bracket form's key
+  are evaluated after the receiver,
   left to right as written, each once, in the environment the whole
   expression is evaluated in. Nothing binds the receiver for the arguments:
   `it["items"][it["n"]]` takes `"n"` from `it`, not from
   `it["items"]`. Then the method is applied to the receiver with the
-  arguments' results, each argument spread's elements in its place, and the
-  number of those is the argument count the method checks. So an error in an
+  arguments' results, each argument spread's elements in its place and each
+  optional argument's value, if it has one, in its place, and the number of
+  those is the argument count the method checks. So an error in an
   argument is reported before what is wrong with the method call itself,
   such as a method the receiver's type does not have, a receiver which takes
   no bracket form or cannot be called, or the wrong number of arguments.
-  With an argument spread among them, the arguments together are one array,
-  made as the [array literal](../data-model/array.md#flan-syntax) of the same
-  items would be, which is checked to be an array with no holes once all of
+  With an argument spread or an optional argument among them, the arguments
+  together are one array, made as the
+  [array literal](../data-model/array.md#flan-syntax) of the same items would
+  be (an optional argument being the spread of an array of its value, or of
+  none), which is checked to be an array with no holes once all of
   it is evaluated (see [Flan AST types](./ast.md#apply)).
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
@@ -2106,7 +2127,7 @@ variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)*
-argument       ::= expression | spread
+argument       ::= expression | spread | "?" operand
 
 part           ::= "(" expression ")"
 spread         ::= "..." expression
@@ -2159,8 +2180,9 @@ form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of
 `postfixed "?"`; `??` is one token, so a test of a test is written with a
 space or parentheses (`a? ?`, `(a?)?`). In `postfixed "[" "?" operand
-"]"`, the `[` and the `?` are separate tokens, and the key is an `operand`
-alone, so that a binary operator or a conditional there needs parentheses.
+"]"`, the `[` and the `?` are separate tokens; there, and in an `argument`
+`"?" operand`, the `operand` stands alone, so that a binary operator or a
+conditional there needs parentheses.
 A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the

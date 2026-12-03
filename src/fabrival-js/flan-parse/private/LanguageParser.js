@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricBoolean } from '@this/data-model';
+import { BaseFabricValue, FabricArray, FabricBoolean } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, FlanAst, Function as FunctionNode, FunctionDefs, If,
@@ -8,6 +8,7 @@ import { IdentifierUtil } from '@this/util';
 
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
+import { OptionalItem } from '#p/OptionalItem';
 import { SpreadItem } from '#p/SpreadItem';
 
 /** @typedef {import('@this/lexer').Token} Token */
@@ -721,7 +722,8 @@ export class LanguageParser extends LanguageValueParser {
           token, inList, closer, commaEnds);
       }
 
-      node = args.some((arg) => arg instanceof SpreadItem)
+      node = args.some((arg) =>
+        (arg instanceof SpreadItem) || (arg instanceof OptionalItem))
         ? Apply.of(node, name,
           this.#argumentsNodeOf(args, argSpans, this.#spanOf(argsStart)),
           this.#spanOf(start))
@@ -2080,11 +2082,13 @@ export class LanguageParser extends LanguageValueParser {
    * Parses one argument, through what ends it: an expression, then the `,`
    * or the closing delimiter after it, which is consumed. Among a method
    * call's or a call's arguments (where a `,` ends one), an argument may also
-   * be a spread ({@link SpreadItem}), `...` and an expression; in a bracket
-   * form, a `...` is a syntax error of its own.
+   * be a spread ({@link SpreadItem}), `...` and an expression, or an optional
+   * argument ({@link OptionalItem}), `?` and one operand (see
+   * {@link #parseMarkedOperand}); in a bracket form, a `...` is a syntax error
+   * of its own.
    *
-   * @param {Array<FlanExpression|SpreadItem>} args The arguments so far, to
-   *   which this one is added.
+   * @param {Array<FlanExpression|SpreadItem|OptionalItem>} args The arguments
+   *   so far, to which this one is added.
    * @param {Array<?TextSpan>} spans The arguments' spans so far, as written
    *   (a parenthesized expression's with its parentheses), to which this
    *   one's is added.
@@ -2114,6 +2118,15 @@ export class LanguageParser extends LanguageValueParser {
 
       // The expression ended at a `,` or the closing delimiter.
       return this._prot_next().isPunctuation(closer);
+    } else if (commaEnds && token.isPunctuation('?')) {
+      const { node, closed } = this.#parseMarkedOperand(closer, true);
+      const optionalSpan     = this.#spanOf(token.position,
+        this._prot_stream.position - 1);
+
+      args.push(new OptionalItem(node, optionalSpan));
+      spans.push(optionalSpan);
+
+      return closed;
     }
 
     const primary = this.#primaryFrom(token, closer, false, commaEnds);
@@ -2151,26 +2164,70 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets the arguments' expression of a call with a spread among its
-   * arguments, which is an `Apply`: the one spread's operand, if the
-   * arguments are just that spread, and otherwise the expression an array
-   * literal with the same items desugars to (see `_prot_arrayNodeOf()`), with
-   * the argument list's span.
+   * Gets the arguments' expression of a call with a spread or an optional
+   * argument among its arguments, which is an `Apply`: the one spread's
+   * operand, if the arguments are just that spread, and otherwise the
+   * expression an array literal with the same items desugars to (see
+   * `_prot_arrayNodeOf()`), with the argument list's span. An optional
+   * argument is, as an item, the spread of an array of its operand's value,
+   * or of none (see {@link #optionalArrayOf}).
    *
-   * @param {Array<FlanExpression|SpreadItem>} args The arguments.
+   * @param {Array<FlanExpression|SpreadItem|OptionalItem>} args The
+   *   arguments.
    * @param {Array<?TextSpan>} spans The arguments' spans, as written.
    * @param {?TextSpan} span The argument list's span, from its `(` through
    *   its `)`.
    * @returns {FlanExpression} The arguments' expression.
    */
   #argumentsNodeOf(args, spans, span) {
-    if ((args.length === 1) && (args[0] instanceof SpreadItem)) {
-      return /** @type {FlanExpression} */ (args[0].expression);
+    const items = args.map((arg) => {
+      if (arg instanceof OptionalItem) {
+        return new SpreadItem(this.#optionalArrayOf(arg), arg.span);
+      }
+
+      return (arg instanceof SpreadItem) ? arg : new NodeBox(arg);
+    });
+
+    if ((items.length === 1) && (items[0] instanceof SpreadItem)) {
+      return /** @type {FlanExpression} */ (items[0].expression);
     }
 
-    return this._prot_arrayNodeOf(
-      args.map((arg) => ((arg instanceof SpreadItem) ? arg : new NodeBox(arg))),
-      spans, span);
+    return this._prot_arrayNodeOf(items, spans, span);
+  }
+
+  /**
+   * Gets the expression an optional argument desugars to: an array of its
+   * operand's value, or an empty array if the operand produces `void`,
+   * evaluating the operand once. That is a block which binds the operand's
+   * value, which may be `void`, with an optional declaration (see `VarDef`)
+   * of a name no identifier can write, and produces `[]` or `[<name>]` by an
+   * `If` on an `IsVoid` of it:
+   *
+   * ```
+   * Block { statements: [VarDef { name: "optional argument", expr: <operand>,
+   *   optional: true }], result: If { test: IsVoid { expr: VarRef { name:
+   *   "optional argument" } }, then: Literal [], else: <array of the VarRef>
+   *   } }
+   * ```
+   *
+   * Each node has the span of the optional argument, from its `?`.
+   *
+   * @param {OptionalItem} item The optional argument.
+   * @returns {FlanExpression} The expression.
+   */
+  #optionalArrayOf(item) {
+    const { span } = item;
+    const name     = LanguageParser.#OPTIONAL_ARGUMENT_NAME;
+
+    return Block.of(
+      [VarDef.of(name, /** @type {*} */ (item.expression), span, true)],
+      If.of(
+        IsVoid.of(VarRef.of(name, span), span),
+        Literal.of(new FabricArray([]), span),
+        this._prot_arrayNodeOf(
+          [new NodeBox(VarRef.of(name, span))], [span], span),
+        span),
+      span);
   }
 
   /**
@@ -2339,6 +2396,13 @@ export class LanguageParser extends LanguageValueParser {
    * `IsVoid` of its operand (see {@link #parseOperand}).
    */
   static #PRESENCE_METHOD = 'op !';
+
+  /**
+   * @type {string} The name an optional argument's value is bound to in the
+   * block it desugars to (see {@link #optionalArrayOf}): not an identifier,
+   * so no variable written as one is shadowed.
+   */
+  static #OPTIONAL_ARGUMENT_NAME = 'optional argument';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';

@@ -1,0 +1,75 @@
+#
+# An optional argument, `?` and one operand, among a method call's or a
+# call's arguments: the operand's value as an argument where it produces
+# one, and no argument at all where it produces `void`, the arguments after
+# it moving up. The operand is evaluated once.
+#
+
+#
+# Forwarding an optional parameter, omitted or given.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(a, ?b) => [a, b ?? @none]; fn g(a, ?b) => f(a, ?b); [g(1), g(1, 2)]'
+[[1,@none],[1,2]]
+--
+
+#
+# Anywhere among the arguments, beside spreads and plain arguments, in
+# calls and method calls.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...r) => r; const r = { a: 1 }; [f(?void, 1, ?2), f(?r[?@b], ?r[?@a], ...[3]), f(?void), "abc".indexOf(?"c")]'
+[[1,2],[1,3],[],2]
+--
+
+#
+# The operand is one operand, with what follows it; whitespace may stand
+# after the `?`. It is evaluated once, side effects and all.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...r) => r; [f(? (void ?? 1)), f(?[1, 2][0], ?-1)]; f(?stdout.printStr("printed\n"), 1)'
+[[1],[1,-1]]
+printed
+[1]
+--
+
+#
+# A binary operator or a conditional in the operand needs parentheses.
+#
+
+$ fvi --no-read 'fn f(...r) => r; f(?1 + 1)'
+--
+stderr:
+program:1:23: Cannot use `+` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...r) => r; f(?void ?? 1)'
+--
+stderr:
+program:1:26: Cannot use `??` in an operand marked with `?` without parentheses.
+--
+exit 2
+
+#
+# The `?` needs an operand.
+#
+
+$ fvi --no-read 'fn f(...r) => r; f(?)'
+--
+stderr:
+program:1:21: Unexpected token `)`; expected an expression.
+--
+exit 2
+
+#
+# An argument count is checked as for any call, after the omitted ones are
+# left out.
+#
+
+$ fvi --no-read 'fn f(a) => a; f(?void)'
+--
+stderr:
+program:1:15-22: Function `f` takes 1 argument; got 0.
+--
+exit 1
