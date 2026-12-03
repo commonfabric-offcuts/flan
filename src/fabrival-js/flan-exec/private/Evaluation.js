@@ -14,6 +14,7 @@ import { FabrivalRuntimeError } from '@this/error';
  * @typedef {import('#p/FunctionDefsExec').FunctionDefsExec} FunctionDefsExec
  */
 /** @typedef {import('#p/VarDefExec').VarDefExec} VarDefExec */
+/** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 /** @typedef {import('#p/VarRefExec').VarRefExec} VarRefExec */
 /**
  * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
@@ -35,10 +36,12 @@ import { FabrivalRuntimeError } from '@this/error';
  */
 
 /**
- * @typedef {ExpressionExec|VarDefExec|FunctionDefsExec} StatementExec
- * A statement, translated: an expression, or a definition (a `const`
- * declaration or a run of function definitions), which has `bind(env)`,
- * giving the environment for the statements after it.
+ * @typedef {ExpressionExec|VarDefExec|FunctionDefsExec|VarSetExec}
+ *   StatementExec
+ * A statement, translated: an expression; a definition (a declaration or a
+ * run of function definitions), which has `bind(env)`, giving the
+ * environment for the statements after it; or an assignment, which has
+ * `execute(env)`.
  */
 
 /**

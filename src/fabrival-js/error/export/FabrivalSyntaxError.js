@@ -348,16 +348,33 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The word `const` anywhere but at the start of a statement: it begins a
-   * declaration, which is a statement and not an expression, and it is no
-   * variable's name.
+   * An `=` anywhere but in an assignment statement, `<name> = <expr>`: an
+   * assignment is a statement and not an expression (so `if (x = 1)` and
+   * `a = b = c` are errors), and only a variable is assigned (so `x.y = 1`
+   * and `(x) = 1` are too).
    *
+   * @param {object} location Where the `=` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static assignmentNotStatement(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use `=` except in an assignment statement, '
+        + '`<name> = <expr>`.',
+      location);
+  }
+
+  /**
+   * The word which begins a declaration, `const` or `let`, anywhere but at
+   * the start of a statement: it begins a declaration, which is a statement
+   * and not an expression, and it is no variable's name.
+   *
+   * @param {string} word The word.
    * @param {object} location Where the word is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static constNotStatement(location) {
+  static constNotStatement(word, location) {
     return new FabrivalSyntaxError(
-      'Cannot use `const` except to begin a statement.', location);
+      `Cannot use \`${word}\` except to begin a statement.`, location);
   }
 
   /**
@@ -722,6 +739,54 @@ export class FabrivalSyntaxError extends FabrivalError {
   static requiredAfterOptional(name, location) {
     return new FabrivalSyntaxError(
       `Cannot put the required parameter \`${name}\` after an optional one.`,
+      location);
+  }
+
+  /**
+   * A `let` declaration with no `=` and expression, of a name not marked
+   * with `?`: only a variable which may hold `void` (`let ?<name>`) may start
+   * out without a value.
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @param {object} location Where the name is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static letWithoutValue(name, location) {
+    return new FabrivalSyntaxError(
+      `Cannot declare \`${name}\` without a value: only \`let ?${name}\` `
+        + 'may omit it.',
+      location);
+  }
+
+  /**
+   * An assignment to a name which is no variable where the assignment is:
+   * a `const`, a parameter, a function's name, or a name no `let` before
+   * the assignment declares (in its scope or one around it).
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @param {string} what What the name is, to follow "it is": `a \`const\``,
+   *   `a parameter`, `a function's name`, or `not declared by a \`let\``.
+   * @param {object} location Where the name is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static notAssignable(name, what, location) {
+    return new FabrivalSyntaxError(
+      `Cannot assign to \`${name}\`: it is ${what}.`, location);
+  }
+
+  /**
+   * An optional assignment (`<name> = ?<expr>`) to a variable not declared
+   * optional (`let <name>` rather than `let ?<name>`), which may not hold
+   * `void`.
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @param {object} location Where the `?` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static notOptionalVariable(name, location) {
+    return new FabrivalSyntaxError(
+      `Cannot assign with \`?\` to \`${name}\`: it is declared without `
+        + `\`?\`, so it may not hold \`void\`.`,
       location);
   }
 

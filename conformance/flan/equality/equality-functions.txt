@@ -196,7 +196,7 @@ exit 1
 $ fvi --no-read '1 = 1'
 --
 stderr:
-program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+program:1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
 --
 exit 2
 

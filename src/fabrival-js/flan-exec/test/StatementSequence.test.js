@@ -231,8 +231,8 @@ describe('StatementSequence', () => {
     ${'const'}                        | ${'1:6: Expected an identifier.'}
     ${'x; const'}                     | ${'1:9: Expected an identifier.'}
     ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected an expression operator or end of statement.'}
-    ${'1 = 2'}                        | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
-    ${'1 =< 2'}                       | ${'1:3: Unexpected token `=`; expected an expression operator or end of statement.'}
+    ${'1 = 2'}                        | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'1 =< 2'}                       | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
     ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => FlanParser.parseStatementSequence(text)).toThrow(message);

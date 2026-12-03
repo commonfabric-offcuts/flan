@@ -2,6 +2,7 @@ import { FabrivalRuntimeError } from '@this/error';
 
 import { FunctionDefsExec } from '#p/FunctionDefsExec';
 import { VarDefExec } from '#p/VarDefExec';
+import { VarSetExec } from '#p/VarSetExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -11,10 +12,11 @@ import { VarDefExec } from '#p/VarDefExec';
 
 /**
  * The executable form of a `Block`: what evaluating a block does, which is to
- * evaluate its statements in order in a scope of its own, each `const` (and
- * each run of function definitions) binding its names for what follows it in
- * the block, discarding the statements' values, and then to produce its
- * result's value, or `void` if it has no result. One of the internal
+ * evaluate its statements in order in a scope of its own, each declaration
+ * (and each run of function definitions) binding its names for what follows
+ * it in the block, each assignment giving its variable a value, discarding
+ * the statements' values, and then to produce its result's value, or `void`
+ * if it has no result. One of the internal
  * objects that `Translator` makes from a parsed expression.
  */
 export class BlockExec {
@@ -76,6 +78,8 @@ export class BlockExec {
         if ((statement instanceof VarDefExec)
             || (statement instanceof FunctionDefsExec)) {
           current = statement.bind(current);
+        } else if (statement instanceof VarSetExec) {
+          statement.execute(current);
         } else {
           statement.evaluateElseNull(current);
         }

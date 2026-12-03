@@ -1,0 +1,100 @@
+#
+# A mutable variable: `let <name> = <expr>` declares one, and an assignment
+# statement, `<name> = <expr>`, gives it another value. It is in scope from
+# the statement after its declaration, to the end of its block, as a
+# `const` is.
+#
+
+$ flan --eval 'let x = 1; x = x + 1; => x'
+2
+--
+
+$ flan --eval 'let x = 1; { x = 10 }; => x'
+10
+--
+
+$ flan --eval 'let x = 1; { let x = 2; x = 3 }; => x'
+1
+--
+
+#
+# With `let`, a `while` can carry a value from one time round to the next:
+# well past what recursion is guaranteed to reach.
+#
+
+$ flan --eval 'let sum = 0; let i = 0; while (i < 10000) { sum = sum + i; i = i + 1 }; => sum'
+49995000
+--
+
+$ flan --eval 'const xs = [3, 1, 4, 1, 5, 9, 2, 6]; let max = xs[0]; let i = 1; while (i < xs.length) { if (xs[i] > max) { max = xs[i] }; i = i + 1 }; => max'
+9
+--
+
+#
+# The value may be any expression, and a block's or an `if`'s value is its
+# result.
+#
+
+$ flan --eval 'let x = 1; x = if (x == 1) { => @one } else { => @other }; => x'
+@one
+--
+
+#
+# A variable may be named with `#ident()`, as any variable may.
+#
+
+$ flan --eval 'let #ident("a b") = 1; #ident("a b") = 5; => #ident("a b")'
+5
+--
+
+#
+# A closure captures the variable itself, not its value: it sees later
+# assignments, and two closures share the variable.
+#
+
+$ flan --eval 'let x = 0; const get = fn () => x; x = 5; => get()'
+5
+--
+
+$ flan --eval 'let n = 0; const inc = fn () { n = n + 1 }; const get = fn () => n; inc(); inc(); inc(); => get()'
+3
+--
+
+$ flan --eval 'fn counter() { let n = 0; => fn () { n = n + 1; => n } }; const a = counter(); const b = counter(); a(); a(); => [a(), b()]'
+[
+  3,
+  1
+]
+--
+
+#
+# A `let` in a `while`'s body is a new variable each time round, so a
+# closure made in one time round keeps that time round's variable.
+#
+
+$ flan --eval 'let fs = []; let i = 0; while (i < 3) { let j = i; fs = [...fs, fn () => j]; i = i + 1 }; => [fs[0](), fs[1](), fs[2]()]'
+[
+  0,
+  1,
+  2
+]
+--
+
+#
+# In `fvi`, each value read is evaluated afresh.
+#
+
+$ echo '1 2 3' | fvi 'let y = it; y = y * 10; y'
+10
+20
+30
+--
+
+#
+# An assignment is a statement and produces nothing: `fvi` writes nothing
+# for one.
+#
+
+$ fvi --no-read 'let x = 1; x = 2; x'
+2
+--

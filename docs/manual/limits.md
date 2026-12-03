@@ -289,6 +289,11 @@ and status `1`.
 The figures are for the binary, called from the program's top level; only
 the 400 calls above are promised.
 
+A [`while`](./flan/README.md#while) takes no stack for its time rounds, so
+a computation over more items than recursion reaches is written as a loop,
+with [`let`](./flan/README.md#let-declarations-and-assignments) variables to
+carry its state from one time round to the next.
+
 ### Sizes
 
 * **Memory per value.** A series is read in memory bounded by its longest

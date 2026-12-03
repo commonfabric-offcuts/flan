@@ -976,3 +976,81 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
   }
 }
 --
+
+#
+# A `let` is a `VarDef` with `mutable`; `let ?x` with no value has the
+# empty block (what `void` is) as its expression; an assignment is a
+# `VarSet`, with `optional` for `= ?`.
+#
+
+$ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
+#core.flan.ast.Block@1 {
+  span: {
+    length: 32,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.VarDef@1 {
+      expr: #core.flan.ast.Block@1 {
+        span: {
+          length: 6,
+          start: 0
+        },
+        statements: []
+      },
+      mutable: true,
+      name: @x,
+      optional: true,
+      span: {
+        length: 6,
+        start: 0
+      }
+    },
+    #core.flan.ast.VarSet@1 {
+      expr: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 13
+        },
+        value: 1
+      },
+      name: @x,
+      optional: true,
+      span: {
+        length: 6,
+        start: 8
+      }
+    },
+    #core.flan.ast.VarDef@1 {
+      expr: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 24
+        },
+        value: 2
+      },
+      mutable: true,
+      name: @y,
+      span: {
+        length: 9,
+        start: 16
+      }
+    },
+    #core.flan.ast.VarSet@1 {
+      expr: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 31
+        },
+        value: 3
+      },
+      name: @y,
+      span: {
+        length: 5,
+        start: 27
+      }
+    }
+  ]
+}
+--

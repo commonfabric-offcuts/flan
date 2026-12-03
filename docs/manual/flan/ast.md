@@ -67,7 +67,8 @@ operator, the operator and its operands (all of `a == b`, and all of `!a`).
 An `Intrinsics` node, which has no text of its own, has no span. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
-`(`. A [declaration](#vardef) starts at the word `const`. The `Call` an
+`(`. A [declaration](#vardef) starts at the word `const` or `let`, and an
+[assignment](#varset) at its variable's name. The `Call` an
 instance literal is covers the whole instance, and so does the outermost
 `Call` an array or record literal is; each node the literal desugars to
 covers the stretch of the literal's text it stands for (see
@@ -163,9 +164,9 @@ no breaker makes none.
 * `breaker`: a `symbol`, the name the block's breaker is bound to, any
   name. Not present if the block has no breaker. The syntax binds it under
   the name `break <name>`; the node itself binds whatever name it holds.
-* `statements`: an `array` of expressions and `VarDef` and `FunctionDefs`
-  nodes, in order, possibly none; no name declared twice among them (by a
-  `VarDef`, or by a `Function` of a `FunctionDefs`).
+* `statements`: an `array` of expressions and `VarDef`, `FunctionDefs`, and
+  `VarSet` nodes, in order, possibly none; no name declared twice among them
+  (by a `VarDef`, or by a `Function` of a `FunctionDefs`).
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
 
@@ -314,25 +315,33 @@ program, whose statements are evaluated in order in one scope and each of whose 
 values is used by what evaluates it, one by one. It is not an expression, and
 has no result.
 
-* `statements`: an `array` of expressions and `VarDef` and `FunctionDefs`
-  nodes, in order, at least one; no name declared twice among them (by a
-  `VarDef`, or by a `Function` of a `FunctionDefs`).
+* `statements`: an `array` of expressions and `VarDef`, `FunctionDefs`, and
+  `VarSet` nodes, in order, at least one; no name declared twice among them
+  (by a `VarDef`, or by a `Function` of a `FunctionDefs`).
 
 ### VarDef
 
-`core.flan.ast.VarDef@1`: a
-[`const` declaration](./README.md#const-declarations).
+`core.flan.ast.VarDef@1`: a declaration, a
+[`const`](./README.md#const-declarations) or a
+[`let`](./README.md#let-declarations-and-assignments).
 
 * `name`: a `symbol`, the name declared, which may be any string.
 * `expr`: an expression, whose value the name is bound to.
+* `mutable`: absent, or the `boolean` `true` for a **mutable**
+  declaration, a `let`, which binds the name to a new variable holding the
+  value, each time it is evaluated: a [`VarSet`](#varset) may later give
+  the variable another value, which every reference to the name in its
+  scope then produces, a function's included. Without it (a `const`), the
+  binding never changes.
 * `optional`: absent, or the `boolean` `true` for an **optional**
   declaration, where `expr` may produce `void`, which binds the name to
   `void`, as an omitted [optional parameter](./README.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
   produces `void` is a runtime error. An optional declaration is written
-  `const ?<name> = <expression>`, and an
+  `const ?<name> = <expression>` or `let ?<name> = <expression>`, and an
   [optional argument](./README.md#expressions) desugars to one, as
-  [above](#apply).
+  [above](#apply). A mutable optional declaration's variable may hold
+  `void`, and may be given it by an optional `VarSet`.
 
 ### VarRef
 
@@ -340,6 +349,24 @@ has no result.
 `#ident("<name>")`.
 
 * `name`: a `symbol`, the name referred to, which may be any string.
+
+### VarSet
+
+`core.flan.ast.VarSet@1`: an
+[assignment](./README.md#let-declarations-and-assignments). It is not an
+expression: like a `VarDef`, it stands only as a statement of a statement
+sequence or a block, and has no value.
+
+* `name`: a `symbol`, the name of the variable assigned, which may be any
+  string. It must be bound, where the assignment is evaluated, to the
+  variable a mutable `VarDef` makes: a name bound otherwise, or not at all,
+  is a [runtime error](./errors.md#runtime-errors). (The parser makes no
+  such assignment.)
+* `expr`: an expression, whose value the variable is given.
+* `optional`: absent, or the `boolean` `true` for an **optional**
+  assignment, `<name> = ?<operand>`, where `expr` may produce `void`, which
+  the variable is then given; the variable must be one declared optional.
+  Without it, an `expr` which produces `void` is a runtime error.
 
 ### VoidWrangler
 
@@ -354,15 +381,22 @@ with `??` between each and the next.
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
 * A statement sequence is a `StatementSequence`, each statement in it an
-  expression or a `VarDef`, except that each run of adjacent function
+  expression, a `VarDef` (for `const` or `let`), or a `VarSet` (for an
+  assignment), except that each run of adjacent function
   statements is one `FunctionDefs`, holding the run's `Function`s, with the
   span from the start of the first through the end of the last. An
   expression parsed by itself, not as a statement, is that expression's
   node.
 * A block is a `Block`, each of its statements but a `=>` one an expression,
-  a `VarDef`, or (for a run of function statements) a `FunctionDefs`, as in
-  a statement sequence, and its `=>` statement's expression its `result`. A
-  program that `flan` runs is a `Block` too, whose text has no braces.
+  a `VarDef`, a `VarSet`, or (for a run of function statements) a
+  `FunctionDefs`, as in a statement sequence, and its `=>` statement's
+  expression its `result`. A program that `flan` runs is a `Block` too,
+  whose text has no braces.
+* `const <name> = <expression>` is a `VarDef`, and `let <name> =
+  <expression>` one with `mutable`; `?` before the name gives it
+  `optional`. `let ?<name>` alone is a mutable, optional `VarDef` whose
+  `expr` is the empty `Block` (what `void` is). `<name> = <expression>` is
+  a `VarSet`, and `<name> = ?<operand>` one with `optional`.
 * `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
   there is one, its `params` the parameters in order (`?` marking the
   `optional` ones, and `...` the `rest` one), and its `expr` the block; with

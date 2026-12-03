@@ -83,7 +83,7 @@ export class Block extends FabricInstance {
           }
           declared.add(name);
         }
-      } else if (!AstPayload.isExpression(statement)) {
+      } else if (!AstPayload.isStatement(statement)) {
         throw FabrivalArgumentError.mustBe('statements', Block.#STATEMENTS);
       }
     }

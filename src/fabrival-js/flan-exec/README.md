@@ -20,10 +20,12 @@ private), each evaluating its own part, polymorphically.
 `MethodCaller`, which `CallExec` and `ApplyExec` share, is where a method's
 name becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values (or to
-`void`, as an omitted optional parameter is bound), with nothing of
-Flan's syntax in it, and the `IotaFactory` of the vat it is of, if
-any, which an `BreakerExec` makes its breaker's `iota` with, and a
-`FunctionExec` its function's (a `FunctionDefsExec`, for a run of function
+`void`, as an omitted optional parameter is bound, or to a `Variable`, the
+mutable cell a `let` makes, which every environment made from that one
+shares, closures included, so that each sees what an assignment, a
+`VarSetExec`, gives it), with nothing of Flan's syntax in it, and the
+`IotaFactory` of the vat it is of, if any, which a `BreakerExec` makes its
+breaker's `iota` with, and a `FunctionExec` its function's (a `FunctionDefsExec`, for a run of function
 statements, makes its functions with `FunctionExec`s and then binds them
 all, closing each over the environment which binds them: `letrec`). `Vat`
 makes the

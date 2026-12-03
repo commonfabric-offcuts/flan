@@ -1,5 +1,7 @@
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
+import { VarRef } from '#x/VarRef';
+
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
@@ -15,12 +17,13 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
  * StatementSequence
  */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
-/** @typedef {import('#x/VarRef').VarRef} VarRef */
+/** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
  * @typedef {Apply|Block|Call|FlanFunction|FunctionDefs|If|Intrinsics|IsVoid
- *   |Literal|Loop|StatementSequence|VarDef|VarRef|VoidWrangler} FlanNode
+ *   |Literal|Loop|StatementSequence|VarDef|VarRef|VarSet|VoidWrangler}
+ *   FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -167,6 +170,17 @@ export class FreeVariables {
       case 'varRef': {
         if (!this.#variables.has(node.name)) {
           this.#variables.set(node.name, node);
+        }
+        break;
+      }
+
+      case 'varSet': {
+        // An assignment refers to its variable, as a reference does, and to
+        // what its expression refers to.
+        this.#add(node.expr);
+
+        if (!this.#variables.has(node.name)) {
+          this.#variables.set(node.name, VarRef.of(node.name, node.span));
         }
         break;
       }

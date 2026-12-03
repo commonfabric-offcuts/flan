@@ -113,7 +113,7 @@ export class VarRef extends FabricInstance {
     }
 
     const isBare = IdentifierUtil.isIdentifier(name)
-      && (name !== VarDef.KEYWORD)
+      && (name !== VarDef.KEYWORD) && (name !== VarDef.LET_KEYWORD)
       && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
       && (name !== Block.BREAKER_KEYWORD) && (name !== Block.KEYWORD)
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)

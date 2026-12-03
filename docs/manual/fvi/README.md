@@ -95,7 +95,7 @@ Terminal output (see [terminal output](./fvi-tty.md)):
   [the `--tty` option](./fvi-tty.md#the---tty-option).
 
 The first non-option argument is a statement sequence (one or more statements,
-each an expression or a `const` declaration,
+each an expression, a declaration, or an assignment,
 one per line or separated by `;`) to evaluate against each value, unless
 `--load-from` names a file holding it. Passing no expression is the same as passing `it`.
 
@@ -423,10 +423,11 @@ statement sequence comes from a file instead; see
 program, written in [Flan](../flan/README.md): its literals are FVAL1's, plus
 the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
 input can. Each expression of the sequence yields a result, which is
-written, and a [`const` declaration](../flan/README.md#const-declarations)
-yields none; the sequence is evaluated afresh for each value read, so a
-declaration is evaluated once per value and nothing it binds carries over to
-the next. A statement sequence has no result of its own, so a `=>`
+written, and a [declaration](../flan/README.md#const-declarations) or an
+[assignment](../flan/README.md#let-declarations-and-assignments) yields
+none; the sequence is evaluated afresh for each value read, so a
+declaration is evaluated once per value and nothing it binds (a `let`'s
+variable included) carries over to the next. A statement sequence has no result of its own, so a `=>`
 statement, which ends a [block](../flan/README.md#blocks), is a syntax error
 in it.
 Expressions are evaluated in an environment of variable bindings:

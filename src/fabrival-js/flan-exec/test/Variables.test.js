@@ -1,0 +1,299 @@
+import { FabricInt } from '@this/data-model';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+} from '@this/error';
+import {
+  Block, FlanAst, FreeVariables, Literal, StatementSequence, VarDef, VarRef,
+  VarSet
+} from '@this/flan-ast';
+import { Environment, FlanRuntime, Variable, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Gets the JS value of a value with one (such as an `int`), as text.
+ *
+ * @param {*} value The value.
+ * @returns {string} Its JS value, as text.
+ */
+const textOf = (value) => String(value.value);
+
+/**
+ * Evaluates a block's text, without its braces, in a new vat's standard
+ * global environment, giving the result's JS value as text, or `null` for
+ * `void`.
+ *
+ * @param {string} text The block's statements.
+ * @returns {?string} The result's value, as text.
+ */
+const run = (text) => {
+  const vat    = new Vat();
+  const result = FlanRuntime.prepareExpression(FlanParser.parseBlock(text))
+    .evaluateElseNull(vat.globalEnvironment);
+
+  return (result === null) ? null : textOf(result);
+};
+
+/**
+ * Evaluates a statement sequence in a new vat's standard global environment,
+ * giving each result as text, or `null` for one which produces `void`.
+ *
+ * @param {string} text The statements.
+ * @returns {Array<?string>} The results.
+ */
+const runList = (text) => {
+  const vat = new Vat();
+
+  return [...FlanRuntime.prepareStatementSequence(
+    FlanParser.parseStatementSequence(text)).results(vat.globalEnvironment)]
+    .map((r) => ((r === null) ? null : textOf(r)));
+};
+
+/**
+ * Gets the error thrown by a function, and checks its class.
+ *
+ * @param {function(): *} fn The function.
+ * @param {*} errorClass The class the error must be.
+ * @returns {*} The error.
+ */
+const errorOf = (fn, errorClass) => {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(errorClass);
+    return e;
+  }
+
+  throw new Error('Did not throw.');
+};
+
+describe('Variable', () => {
+  test('holds a value, which may change', () => {
+    const one = new FabricInt(1n);
+    const two = new FabricInt(2n);
+    const v   = new Variable(one);
+
+    expect(v.value).toBe(one);
+    expect(v.optional).toBe(false);
+    v.value = two;
+    expect(v.value).toBe(two);
+  });
+
+  test('holds `void` only if it is optional', () => {
+    expect(() => new Variable(null)).toThrow(FabrivalArgumentError);
+    expect(() => {
+      new Variable(new FabricInt(1n)).value = null;
+    }).toThrow(FabrivalArgumentError);
+
+    const v = new Variable(null, true);
+
+    expect(v.value).toBeNull();
+    expect(v.optional).toBe(true);
+    v.value = new FabricInt(3n);
+    expect(textOf(v.value)).toBe('3');
+  });
+
+  test('rejects what is no value', () => {
+    // @ts-expect-error: a number for a value, on purpose
+    expect(() => new Variable(1)).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('Environment and variables', () => {
+  test('`withVariable()` binds a name to a variable, seen by lookup', () => {
+    const v   = new Variable(new FabricInt(1n), true);
+    const env = Environment.EMPTY.withVariable('x', v);
+    const env2 = env.with('y', new FabricInt(9n));
+
+    expect(env.has('x')).toBe(true);
+    expect(env.variableElseNull('x')).toBe(v);
+    expect(env2.variableElseNull('x')).toBe(v);
+    expect(textOf(env.lookup('x'))).toBe('1');
+
+    v.value = new FabricInt(2n);
+    expect(textOf(env2.lookup('x'))).toBe('2');
+
+    v.value = null;
+    expect(env.lookupElseNull('x')).toBeNull();
+    expect(env.has('x')).toBe(true);
+  });
+
+  test('`variableElseNull()` is `null` for a name bound otherwise', () => {
+    const env = Environment.EMPTY.with('a', new FabricInt(1n)).withVoid('b');
+
+    expect(env.variableElseNull('a')).toBeNull();
+    expect(env.variableElseNull('b')).toBeNull();
+    expect(env.variableElseNull('c')).toBeNull();
+  });
+
+  test('`withVariable()` rejects what is no variable', () => {
+    // @ts-expect-error: a value for a variable, on purpose
+    expect(() => Environment.EMPTY.withVariable('x', new FabricInt(1n)))
+      .toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('the AST', () => {
+  test('`let` parses to a mutable `VarDef`, and an assignment to a `VarSet`', () => {
+    const block = FlanParser.parseBlock('let x = 1; x = 2; let ?y; y = ?3');
+    const [letX, setX, letY, setY] = /** @type {*} */ (block).statements;
+
+    expect(letX).toBeInstanceOf(VarDef);
+    expect(letX.mutable).toBe(true);
+    expect(letX.optional).toBe(false);
+    expect(setX).toBeInstanceOf(VarSet);
+    expect(setX.name).toBe('x');
+    expect(setX.optional).toBe(false);
+    expect(letY.mutable).toBe(true);
+    expect(letY.optional).toBe(true);
+    expect(letY.expr).toBeInstanceOf(Block);
+    expect(setY.optional).toBe(true);
+  });
+
+  test('`const` is not mutable', () => {
+    const block = FlanParser.parseBlock('const x = 1; x');
+
+    expect(/** @type {*} */ (block).statements[0].mutable).toBe(false);
+  });
+
+  test('`VarDef` and `VarSet` carry `mutable` and `optional` as values', () => {
+    const def = VarDef.of('x', Literal.of(new FabricInt(1n)), null, true, true);
+    const set = VarSet.of('x', Literal.of(new FabricInt(2n)), null, true);
+    const fields = (node) => [...node.payload.keys()].sort();
+
+    expect(fields(def)).toStrictEqual(['expr', 'mutable', 'name', 'optional']);
+    expect(fields(set)).toStrictEqual(['expr', 'name', 'optional']);
+    expect(fields(VarSet.of('x', Literal.of(new FabricInt(2n)))))
+      .toStrictEqual(['expr', 'name']);
+    expect(set.kind).toBe('varSet');
+  });
+
+  test('`VarSet` checks its arguments', () => {
+    const lit = Literal.of(new FabricInt(1n));
+
+    // @ts-expect-error: a number for a name, on purpose
+    expect(() => VarSet.of(1, lit)).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for an expression, on purpose
+    expect(() => VarSet.of('x', 'e')).toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a flag, on purpose
+    expect(() => VarSet.of('x', lit, null, 'yes'))
+      .toThrow(FabrivalArgumentError);
+    // @ts-expect-error: a string for a flag, on purpose
+    expect(() => VarDef.of('x', lit, null, false, 'yes'))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('a `VarSet` is a statement of a block and a statement sequence', () => {
+    const set = VarSet.of('x', Literal.of(new FabricInt(1n)));
+
+    expect(Block.of([set]).statements).toStrictEqual([set]);
+    expect(StatementSequence.of([set]).statements).toStrictEqual([set]);
+    expect(() => Block.of([], /** @type {*} */ (set)))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('`FlanAst.withoutSpans()` keeps `mutable` and `VarSet`', () => {
+    const block = FlanParser.parseBlock('let ?x = 1; x = ?2');
+    const bare  = /** @type {*} */ (FlanAst.withoutSpans(block));
+
+    expect(bare.statements[0].mutable).toBe(true);
+    expect(bare.statements[1]).toBeInstanceOf(VarSet);
+    expect(bare.statements[1].optional).toBe(true);
+  });
+
+  test('an assignment refers to its variable, for `FreeVariables`', () => {
+    const set = VarSet.of('x', VarRef.of('y'));
+
+    expect(FreeVariables.of(set)).toStrictEqual(['y', 'x']);
+    expect(FreeVariables.of(FlanParser.parseBlock('let x = 1; x = 2')))
+      .toStrictEqual([]);
+  });
+});
+
+describe('evaluation', () => {
+  test.each`
+    text                                                                                      | expected
+    ${'let x = 1; x = x + 1; => x'}                                                           | ${'2'}
+    ${'let x = 1; { x = 10 }; => x'}                                                          | ${'10'}
+    ${'let x = 1; { let x = 2; x = 3 }; => x'}                                                | ${'1'}
+    ${'let s = 0; let i = 0; while (i < 10000) { s = s + i; i = i + 1 }; => s'}               | ${'49995000'}
+    ${'let x = 0; const get = fn () => x; x = 5; => get()'}                                   | ${'5'}
+    ${'let n = 0; const inc = fn () { n = n + 1 }; inc(); inc(); => n'}                       | ${'2'}
+    ${'fn mk() { let n = 0; => fn () { n = n + 1; => n } }; const a = mk(); a(); => a()'}      | ${'2'}
+    ${'let fs = []; let i = 0; while (i < 3) { let j = i; fs = [...fs, fn () => j]; i = i + 1 }; => fs[1]()'} | ${'1'}
+    ${'let ?x; => x ?? 4'}                                                                    | ${'4'}
+    ${'let ?x = 1; x = ?{ a: 1 }[@b]; => x ?? 5'}                                             | ${'5'}
+    ${'let ?x; x = 6; => x'}                                                                  | ${'6'}
+  `('evaluates $text', ({ text, expected }) => {
+    expect(run(text)).toBe(expected);
+  });
+
+  test('an assignment yields no result in a statement sequence', () => {
+    expect(runList('let x = 1; x = 2; x')).toStrictEqual(['2']);
+  });
+
+  test.each`
+    text                         | message
+    ${'let x = 1; x = void'}     | ${'@15+4: Cannot use an expression which produces `void` as the value of an assignment.'}
+    ${'let ?x = 1; x = void'}    | ${'@16+4: Cannot use an expression which produces `void` as the value of an assignment.'}
+    ${'let x = void'}            | ${'@8+4: Cannot use an expression which produces `void` as the value of a `let`.'}
+    ${'let ?x; [x]'}             | ${'@9+1: Cannot use an expression which produces `void` as a method argument.'}
+  `('fails for $text', ({ text, message }) => {
+    const e = errorOf(() => run(text), FabrivalRuntimeError);
+
+    expect(e.message).toBe(message);
+  });
+
+  test('an AST assignment to a name with no variable fails at run time', () => {
+    const vat = new Vat();
+    const one = Literal.of(new FabricInt(1n));
+    const env = vat.globalEnvironment.with('c', new FabricInt(0n));
+
+    const e = errorOf(() =>
+      FlanRuntime.prepareExpression(Block.of([VarSet.of('c', one)]))
+        .evaluateElseNull(env),
+    FabrivalRuntimeError);
+
+    expect(e.message).toBe('Cannot assign to `c`: it is not a `let` variable.');
+  });
+
+  test('an AST optional assignment of `void` to a non-optional variable fails', () => {
+    const vat   = new Vat();
+    const block = Block.of([
+      VarDef.of('x', Literal.of(new FabricInt(1n)), null, false, true),
+      VarSet.of('x', Block.of([]), null, true)
+    ]);
+
+    const e = errorOf(() =>
+      FlanRuntime.prepareExpression(block)
+        .evaluateElseNull(vat.globalEnvironment),
+    FabrivalRuntimeError);
+
+    expect(e.message).toBe(
+      'Cannot use an expression which produces `void` as the value of a '
+        + 'variable not declared with `?`.');
+  });
+});
+
+describe('syntax errors', () => {
+  test.each`
+    text                                        | message
+    ${'const c = 1; c = 2'}                     | ${'1:14: Cannot assign to `c`: it is a `const`.'}
+    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot assign to `a`: it is a parameter.'}
+    ${'fn f() { f = 1 }'}                       | ${"1:10: Cannot assign to `f`: it is a function's name."}
+    ${'y = 1'}                                  | ${'1:1: Cannot assign to `y`: it is not declared by a `let`.'}
+    ${'x = 1; let x = 2'}                       | ${'1:1: Cannot assign to `x`: it is not declared by a `let`.'}
+    ${'let x = 1; { const x = 2; x = 3 }'}      | ${'1:27: Cannot assign to `x`: it is a `const`.'}
+    ${'let x'}                                  | ${'1:5: Cannot declare `x` without a value: only `let ?x` may omit it.'}
+    ${'let x = 1; x = ?2'}                      | ${'1:16: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.'}
+    ${'let ?x; x = ?1 ?? 2'}                    | ${'1:16: Cannot use `??` in an operand marked with `?` without parentheses.'}
+    ${'let a = 1; let b = 2; a = b = 3'}        | ${'1:29: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'let a = 1; if (a = 1) { 2 }'}            | ${'1:18: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'let x = 1; (x) = 2'}                     | ${'1:16: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'const let = 1'}                          | ${'1:7: Cannot declare `let`: it is a reserved word.'}
+    ${'[let x = 1]'}                            | ${'1:2: Cannot use `let` except to begin a statement.'}
+  `('rejects $text', ({ text, message }) => {
+    const e = errorOf(() => FlanParser.parseBlock(text), FabrivalSyntaxError);
+
+    expect(e.message).toBe(message);
+  });
+});

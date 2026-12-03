@@ -4,7 +4,7 @@ import {
 import { FabrivalSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, FlanAst, Function as FunctionNode, FunctionDefs, If,
-  Intrinsics, IsVoid, Literal, Loop, VarDef, VarRef, VoidWrangler
+  Intrinsics, IsVoid, Literal, Loop, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -25,7 +25,8 @@ import { SpreadItem } from '#p/SpreadItem';
  */
 
 /**
- * @typedef {FlanExpression|VarDef|FunctionDefs} FlanStatement A statement.
+ * @typedef {FlanExpression|VarDef|FunctionDefs|VarSet} FlanStatement A
+ * statement.
  */
 
 /**
@@ -55,10 +56,22 @@ import { SpreadItem } from '#p/SpreadItem';
  */
 export class LanguageParser extends LanguageValueParser {
   /**
-   * @type {Set<string>} The names declared so far by the statements of the
-   * list or block being parsed (the innermost, for a block inside another).
+   * @type {Map<string, string>} The names declared so far by the statements
+   * of the list or block being parsed (the innermost, for a block inside
+   * another), or the parameters of the function whose `=>` body is being
+   * parsed, each with what declares it: `const`, `let`, `let?` (a `let ?`),
+   * `function` (a function statement, or a named function in its own
+   * body), or `parameter`.
    */
-  #declared = new Set();
+  #declared = new Map();
+
+  /**
+   * @type {Array<Map<string, string>>} The names declared by the scopes
+   * around the one being parsed, outermost first, as {@link #declared} notes
+   * them, so that an assignment can find what its name is (see
+   * {@link #declarationOf}).
+   */
+  #outerScopes = [];
 
   /**
    * @type {WeakMap<Call, string>} The prefix operators' forms this parser
@@ -156,7 +169,7 @@ export class LanguageParser extends LanguageValueParser {
    * statement, which defines its name (see {@link #statementOf}); the caller
    * makes runs of those with {@link #groupStatements}.
    *
-   * @returns {FlanExpression|VarDef} The statement.
+   * @returns {FlanStatement} The statement.
    */
   parseStatement() {
     this._prot_endAtLineBreaks();
@@ -166,7 +179,7 @@ export class LanguageParser extends LanguageValueParser {
     // costs an expression nothing.
     const first = this._prot_next();
 
-    if ((first.kind === 'word') && (first.text === VarDef.KEYWORD)) {
+    if (LanguageParser.#isDeclarationWord(first)) {
       return this.#parseDeclaration(first, null);
     } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FabrivalSyntaxError.resultOutsideBlock(first.location);
@@ -174,11 +187,7 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseMarkedResult(true, null, false);
     }
 
-    this.#noteSigned(first);
-
-    return this.#statementOf(this.expressionOf(
-      this.parseExpression(true, null, false,
-        this.#primaryFrom(first, null, true, false), first.position)));
+    return this.#parseExpressionStatement(first, null);
   }
 
   /**
@@ -187,8 +196,8 @@ export class LanguageParser extends LanguageValueParser {
    * `FunctionDefs`, whose span covers the run, and the other statements are
    * as they were.
    *
-   * @param {Array<FlanExpression|VarDef>} statements The statements, as
-   *   parsed by this parser.
+   * @param {Array<FlanStatement>} statements The statements, as parsed by
+   *   this parser.
    * @returns {Array<FlanStatement>} The statements, with the runs made.
    */
   groupStatements(statements) {
@@ -327,12 +336,11 @@ export class LanguageParser extends LanguageValueParser {
    *   ended any statement.
    */
   parseBlockBody(closer) {
-    const outer = this.#declared;
-
-    this.#declared = new Set();
+    this.#outerScopes.push(this.#declared);
+    this.#declared = new Map();
 
     try {
-      /** @type {Array<FlanExpression|VarDef>} */
+      /** @type {Array<FlanStatement>} */
       const statements = [];
       let   result     = null;
       let   separated  = false;
@@ -382,16 +390,12 @@ export class LanguageParser extends LanguageValueParser {
           throw FabrivalSyntaxError.resultNotLast(after.location);
         }
 
-        if ((first.kind === 'word') && (first.text === VarDef.KEYWORD)) {
+        if (LanguageParser.#isDeclarationWord(first)) {
           statements.push(this.#parseDeclaration(first, closer));
         } else if (first.isPunctuation('?')) {
           statements.push(this.#parseMarkedResult(true, closer, false));
         } else {
-          this.#noteSigned(first);
-          statements.push(this.#statementOf(this.expressionOf(
-            this.parseExpression(true, closer, false,
-              this.#primaryFrom(first, closer, true, false),
-              first.position))));
+          statements.push(this.#parseExpressionStatement(first, closer));
         }
 
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
@@ -401,7 +405,8 @@ export class LanguageParser extends LanguageValueParser {
         statements: this.groupStatements(statements), result, separated
       };
     } finally {
-      this.#declared = outer;
+      this.#declared = /** @type {Map<string, string>} */ (
+        this.#outerScopes.pop());
     }
   }
 
@@ -627,27 +632,31 @@ export class LanguageParser extends LanguageValueParser {
         VarRef.referenceTextOf(name), named.nameLocation);
     }
 
-    this.#declared.add(name);
+    this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     this.#functionStatements.add(node);
 
     return node;
   }
 
   /**
-   * Parses the rest of a `const` declaration, after the word `const`: the
+   * Parses the rest of a declaration, after the word `const` or `let`: the
    * name, an `=`, and the expression whose value the name is bound to,
    * through what ends the statement, which is left unconsumed. The name is
    * an identifier which is not a reserved word, or any name at all written
    * as `#ident("<name>")`, and one which the list has not declared already.
    * A `?` before the name makes the declaration optional: the name is bound
-   * to `void` where the expression produces `void` (see `VarDef`).
+   * to `void` where the expression produces `void` (see `VarDef`). A `let`
+   * declares a variable, which an assignment may change; a `let ?` may omit
+   * the `=` and expression, and its variable starts out holding `void`.
    *
-   * @param {Token} keyword The `const`.
+   * @param {Token} keyword The `const` or `let`.
    * @param {?string} closer The closing delimiter of the block the
    *   declaration is in, `}`, or `null` for none.
    * @returns {VarDef} The declaration.
    */
   #parseDeclaration(keyword, closer) {
+    const mutable = (keyword.text === VarDef.LET_KEYWORD);
+
     this._prot_endAtLineBreaks();
 
     const optional  = this._prot_consumePunctuation('?') !== null;
@@ -672,6 +681,30 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_endAtLineBreaks();
+
+    let kind = VarDef.KEYWORD;
+
+    if (mutable) {
+      kind = optional
+        ? LanguageParser.#LET_OPTIONAL_DECLARATION
+        : VarDef.LET_KEYWORD;
+    }
+
+    if (mutable && !this._prot_peek().isPunctuation('=')) {
+      if (!optional) {
+        throw FabrivalSyntaxError.letWithoutValue(
+          VarRef.referenceTextOf(name), nameToken.location);
+      }
+
+      // `let ?<name>` alone: the variable starts out holding `void`, as the
+      // expression `void` (the empty block) produces.
+      const span = this.#spanOf(keyword.position);
+
+      this.#declared.set(name, kind);
+
+      return VarDef.of(name, Block.of([], null, span), span, true, true);
+    }
+
     this._prot_expectPunctuation('=');
 
     // We skip to the expression's first token, stopping at a line break as
@@ -683,12 +716,118 @@ export class LanguageParser extends LanguageValueParser {
 
     // The name is in scope from the statement after this one, so we note
     // it only now.
-    this.#declared.add(name);
+    this.#declared.set(name, kind);
 
     const expr = this.expressionOf(parsed);
 
     return VarDef.of(name, optional ? this.#acceptVoid(expr) : expr,
-      this.#spanOf(keyword.position), optional);
+      this.#spanOf(keyword.position), optional, mutable);
+  }
+
+  /**
+   * Parses an expression statement, from its first token (already read),
+   * through what ends it, which is left unconsumed; or an assignment, if the
+   * statement is a variable's name (an identifier, or the form
+   * `#ident("<name>")`) followed by an `=`. An expression which is a named
+   * `fn` and nothing else is a function statement (see
+   * {@link #statementOf}).
+   *
+   * @param {Token} first The statement's first token.
+   * @param {?string} closer The closing delimiter of the block the
+   *   statement is in, `}`, or `null` for none.
+   * @returns {FlanStatement} The statement.
+   */
+  #parseExpressionStatement(first, closer) {
+    this.#noteSigned(first);
+
+    const primary = this.#primaryFrom(first, closer, true, false);
+
+    if ((primary.kind === 'varRef') && !first.isPunctuation('(')
+        && this._prot_peek().isPunctuation('=')) {
+      return this.#parseAssignmentRest(
+        /** @type {VarRef} */ (primary), first, closer);
+    }
+
+    return /** @type {FlanStatement} */ (this.#statementOf(this.expressionOf(
+      this.parseExpression(true, closer, false, primary, first.position))));
+  }
+
+  /**
+   * Parses the rest of an assignment, after its variable's name, from the
+   * `=`: the expression whose value is assigned, or `?` and one operand
+   * (whose value may be `void`), through what ends the statement, which is
+   * left unconsumed. The name must be that of a variable (a `let`'s) in
+   * scope where the assignment is, as declared by a statement before it in
+   * its scope or one around it; and for `?`, of a variable which may hold
+   * `void` (a `let ?`'s). Any other name is a syntax error: a `const`, a
+   * parameter, a function's name, or a name no `let` declares (as a name
+   * bound by the environment is not).
+   *
+   * @param {VarRef} target The variable's reference, as parsed.
+   * @param {Token} first The statement's first token.
+   * @param {?string} closer The closing delimiter of the block the
+   *   statement is in, `}`, or `null` for none.
+   * @returns {VarSet} The assignment.
+   */
+  #parseAssignmentRest(target, first, closer) {
+    const name = target.name;
+    const kind = this.#declarationOf(name);
+    const text = VarRef.referenceTextOf(name);
+
+    if ((kind !== VarDef.LET_KEYWORD)
+        && (kind !== LanguageParser.#LET_OPTIONAL_DECLARATION)) {
+      throw FabrivalSyntaxError.notAssignable(text,
+        /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(kind)),
+        first.location);
+    }
+
+    this._prot_expectPunctuation('=');
+
+    // We skip to the expression's first token, stopping at a line break as
+    // the tokenizer does before a token (see `#parseOperatorChain()`).
+    this._prot_endAtLineBreaks();
+    this._prot_tokenizer.atEnd();
+
+    const mark = this._prot_consumePunctuation('?');
+    let   expr;
+
+    if (mark === null) {
+      expr = this.expressionOf(this.parseExpression(true, closer));
+    } else if (kind !== LanguageParser.#LET_OPTIONAL_DECLARATION) {
+      throw FabrivalSyntaxError.notOptionalVariable(text, mark.location);
+    } else {
+      expr = this.#parseMarkedResult(true, closer, false);
+    }
+
+    return VarSet.of(name, expr, this.#spanOf(first.position), mark !== null);
+  }
+
+  /**
+   * Gets what declares a name where the text being parsed is: the nearest
+   * declaration of it, in the scope being parsed or the nearest one around
+   * it which declares it, as {@link #declared} notes it, or `null` if no
+   * declaration in the text so far is in scope (the name may yet be bound
+   * by the environment the text is evaluated in).
+   *
+   * @param {string} name The name.
+   * @returns {?string} What declares it, or `null` for nothing.
+   */
+  #declarationOf(name) {
+    const here = this.#declared.get(name);
+
+    if (here !== undefined) {
+      return here;
+    }
+
+    for (let i = this.#outerScopes.length - 1; i >= 0; i--) {
+      const found = this.#outerScopes[i].get(name);
+
+      if (found !== undefined) {
+        return found;
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -1766,6 +1905,16 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#returnUses.push(false);
 
+    // The parameters, and a named function's own name, are in scope in the
+    // body (and none of them is a variable an assignment may change).
+    this.#outerScopes.push(this.#declared);
+    this.#declared = new Map(params.map((p) =>
+      [p.name, LanguageParser.#PARAMETER_DECLARATION]));
+
+    if ((name !== null) && !this.#declared.has(name)) {
+      this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
+    }
+
     try {
       if (token.isPunctuation('{')) {
         expr = this._impl_parseBlockRest(token);
@@ -1781,7 +1930,9 @@ export class LanguageParser extends LanguageValueParser {
         throw this._prot_mismatch(token, '`{` or `=>`');
       }
     } finally {
-      usesReturn = this.#returnUses.pop();
+      usesReturn     = this.#returnUses.pop();
+      this.#declared = /** @type {Map<string, string>} */ (
+        this.#outerScopes.pop());
     }
 
     if (usesReturn) {
@@ -2160,8 +2311,10 @@ export class LanguageParser extends LanguageValueParser {
         if (prefix !== null) {
           throw FabrivalSyntaxError.formatPrefixInExpression(
             prefix, token.location);
-        } else if (token.text === VarDef.KEYWORD) {
-          throw FabrivalSyntaxError.constNotStatement(token.location);
+        } else if ((token.text === VarDef.KEYWORD)
+            || (token.text === VarDef.LET_KEYWORD)) {
+          throw FabrivalSyntaxError.constNotStatement(
+            token.text, token.location);
         } else if (token.text === If.KEYWORD) {
           return this.#parseIfRest(token, inList);
         } else if (token.text === If.ELSE_KEYWORD) {
@@ -2670,6 +2823,36 @@ export class LanguageParser extends LanguageValueParser {
   ]);
 
   /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
+   * a function statement, or a named function in its own body.
+   */
+  static #FUNCTION_DECLARATION = 'function';
+
+  /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
+   * a `let ?`, whose variable may hold `void`.
+   */
+  static #LET_OPTIONAL_DECLARATION = 'let?';
+
+  /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
+   * a function's parameter.
+   */
+  static #PARAMETER_DECLARATION = 'parameter';
+
+  /**
+   * @type {ReadonlyMap<?string, string>} For each kind of declaration
+   * which declares no variable (and for none, `null`), what a name so
+   * declared is, as the error for an assignment to it says.
+   */
+  static #NOT_ASSIGNABLE = new Map([
+    [VarDef.KEYWORD,                          'a `const`'],
+    [LanguageParser.#FUNCTION_DECLARATION,    'a function\'s name'],
+    [LanguageParser.#PARAMETER_DECLARATION,   'a parameter'],
+    [null,                                    'not declared by a `let`']
+  ]);
+
+  /**
    * @type {ReadonlyMap<string, string>} The prefix operators: for each, the
    * name of the method it calls on its operand, which is `op ` and then the
    * operator (see {@link #parsePrefixRest}).
@@ -2818,6 +3001,19 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Indicates whether a token is a word which begins a declaration: `const`
+   * or `let`.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff it is.
+   */
+  static #isDeclarationWord(token) {
+    return (token.kind === 'word')
+      && ((token.text === VarDef.KEYWORD)
+        || (token.text === VarDef.LET_KEYWORD));
+  }
+
+  /**
    * Indicates whether a `word` token's text is an identifier. A token the
    * tokenizer flags (`Token`'s `isIdentifier`, which the value tokenizer sets
    * on every word that is one) is taken without testing its text again; for
@@ -2840,7 +3036,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff it is reserved.
    */
   static #isReservedWord(word) {
-    return (word === VarDef.KEYWORD)
+    return (word === VarDef.KEYWORD) || (word === VarDef.LET_KEYWORD)
       || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
       || (word === Block.BREAKER_KEYWORD) || (word === Block.KEYWORD)
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
@@ -2869,7 +3065,9 @@ export class LanguageParser extends LanguageValueParser {
   static #afterOperandError(token, inList, closer, commaEnds) {
     const { text, location } = token;
 
-    if ((closer !== null) && inList) {
+    if (token.isPunctuation('=')) {
+      return FabrivalSyntaxError.assignmentNotStatement(location);
+    } else if ((closer !== null) && inList) {
       return FabrivalSyntaxError.unexpectedToken(
         text, `an expression operator, end of statement, or \`${closer}\``,
         location);

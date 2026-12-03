@@ -2,6 +2,7 @@ import { FabrivalRuntimeError } from '@this/error';
 
 import { FunctionDefsExec } from '#p/FunctionDefsExec';
 import { VarDefExec } from '#p/VarDefExec';
+import { VarSetExec } from '#p/VarSetExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -46,7 +47,8 @@ export class StatementSequenceExec {
   /**
    * Evaluates the statements in order, starting in the given environment,
    * and yields the result of each expression as it is produced: its value,
-   * or `null` if it produces none. A definition yields nothing: a
+   * or `null` if it produces none. A definition, and an assignment, yields
+   * nothing: a
    * declaration's expression is evaluated, and the statements after it are
    * evaluated in an environment with its name bound to the value; a run of
    * function definitions binds its functions' names likewise. A statement
@@ -70,6 +72,9 @@ export class StatementSequenceExec {
         if ((statement instanceof VarDefExec)
             || (statement instanceof FunctionDefsExec)) {
           current = statement.bind(current);
+          continue;
+        } else if (statement instanceof VarSetExec) {
+          statement.execute(current);
           continue;
         }
 

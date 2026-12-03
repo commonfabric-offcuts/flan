@@ -1,0 +1,86 @@
+#
+# A variable which may hold `void`: `let ?<name>`, which may omit its value
+# and then starts out holding `void`. Assigning `void` to one takes a `?`
+# at the assignment too, `<name> = ?<operand>`, as any acceptance of `void`
+# is explicit.
+#
+
+$ flan --eval 'let ?x; => x ?? @none'
+@none
+--
+
+$ flan --eval 'let ?x = { a: 1 }[@b]; => x?'
+false
+--
+
+$ flan --eval 'let ?x = 1; const before = x; x = ?{ a: 1 }[@b]; => [before, x ?? @gone]'
+[
+  1,
+  @gone
+]
+--
+
+$ flan --eval 'let ?x; x = 7; => x'
+7
+--
+
+#
+# The operand after the assignment's `?` is one operand, as after any `?`.
+#
+
+$ flan --eval 'let ?x; x = ?{}[@a] ?? 2'
+--
+stderr:
+program:1:21: Cannot use `??` in an operand marked with `?` without parentheses.
+--
+exit 1
+
+#
+# A plain assignment of an expression which produces `void` is the usual
+# error, even to a variable declared with `?`.
+#
+
+$ flan --eval 'let ?x = 1; x = void'
+--
+stderr:
+program:1:17-20: Cannot use an expression which produces `void` as the value of an assignment.
+--
+exit 1
+
+$ flan --eval 'let x = 1; x = void'
+--
+stderr:
+program:1:16-19: Cannot use an expression which produces `void` as the value of an assignment.
+--
+exit 1
+
+#
+# A `let` without `?` must have a value, and only a variable declared with
+# `?` takes an assignment with `?`.
+#
+
+$ flan --eval 'let x'
+--
+stderr:
+program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
+--
+exit 1
+
+$ flan --eval 'let x = 1; x = ?2'
+--
+stderr:
+program:1:16: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
+--
+exit 1
+
+#
+# A variable declared with `?` which holds `void` is the usual error where
+# a value is required.
+#
+
+$ flan --eval 'let ?x; => [x]'
+--
+stderr:
+program:1:13: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1

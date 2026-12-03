@@ -45,10 +45,17 @@ export class AstPayload {
    * and the definitions), as argument errors name what a node must be.
    */
   static STATEMENT_TYPES =
-    `${AstPayload.EXPRESSION_TYPES}|VarDef|FunctionDefs`;
+    `${AstPayload.EXPRESSION_TYPES}|VarDef|FunctionDefs|VarSet`;
 
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = 'core.flan.ast';
+
+  /**
+   * @type {ReadonlyArray<string>} The kinds of node which are statements
+   * but not expressions.
+   */
+  static #STATEMENT_ONLY_KINDS =
+    Object.freeze(['varDef', 'functionDefs', 'varSet']);
 
   /**
    * Tells whether something is an expression node, one of the kinds
@@ -59,6 +66,19 @@ export class AstPayload {
    */
   static isExpression(node) {
     return AstPayload.EXPRESSION_KINDS.includes(node?.kind);
+  }
+
+  /**
+   * Tells whether something is a statement node: an expression node, or one
+   * of the kinds which are statements only (a declaration, a run of function
+   * definitions, or an assignment).
+   *
+   * @param {*} node The thing.
+   * @returns {boolean} Whether it is.
+   */
+  static isStatement(node) {
+    return AstPayload.isExpression(node)
+      || AstPayload.#STATEMENT_ONLY_KINDS.includes(node?.kind);
   }
 
   /**

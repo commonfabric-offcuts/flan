@@ -413,14 +413,30 @@ Each of these is located at the start of the offending token.
   operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
+* ``Cannot assign to `<name>`: it is <what>.`` -- An
+  [assignment](./README.md#let-declarations-and-assignments) to a name which
+  is no `let`'s variable where the assignment is. `<what>` says what the
+  name is there: ``a `const` ``, `a parameter`, `a function's name`, or
+  ``not declared by a `let` `` (a name the environment binds, and a name
+  assigned before the `let` which declares it, included). Located at the
+  name.
+* ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
+  may not hold `void`.`` -- An optional assignment, `<name> = ?<operand>`,
+  to a variable declared `let <name>` rather than `let ?<name>`. Located at
+  the `?`.
 * ``Cannot declare `<name>` twice.`` -- A
-  [`const` declaration](./README.md#const-declarations) or a
+  [`const` declaration](./README.md#const-declarations), a
+  [`let` declaration](./README.md#let-declarations-and-assignments), or a
   [function statement](./README.md#function-statements) of a name which an
   earlier statement of the same list or block declares (by either), in a run
   of function statements or not. Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
-  name is `const`, `if`, `else`, `block`, `breaker`, `while`, `break`,
-  `continue`, `fn`, `return`, `void`, or a keyword value. Located at the word.
+  name is `const`, `let`, `if`, `else`, `block`, `breaker`, `while`,
+  `break`, `continue`, `fn`, `return`, `void`, or a keyword value. Located at
+  the word.
+* ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
+  it.`` -- A `let` declaration with no `=` and expression, of a name not
+  marked with `?`. Located at the name.
 * ``Cannot put the required parameter `<name>` after an optional one.`` --
   A [function](./README.md#functions)'s required parameter after one of its
   optional parameters: the optional ones come after all the required ones.
@@ -466,11 +482,18 @@ Each of these is located at the start of the offending token.
   `break` or a `return` (`<form>`) followed directly by `=>`: its value
   follows it directly (a named `break`'s `=>` follows its name). Located at
   the `=>`.
+* ``Cannot use `=` except in an assignment statement, `<name> = <expr>`.``
+  -- An `=` anywhere but after the variable's name at the start of an
+  [assignment](./README.md#let-declarations-and-assignments): after an
+  operand inside an expression (`if (x = 1)`, `a = b = c`, `1 = 1`), or
+  after a statement's start which is no variable's name alone (`x.y = 1`,
+  `(x) = 1`). Located at the `=`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
   alone is wanted, as from the library's `FlanParser.parseExpression()`.
-  Located at the word.
+  Likewise ``Cannot use `let` except to begin a statement.`` for the word
+  `let`. Located at the word.
 * `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). `<prefix>` is as
@@ -646,6 +669,19 @@ unbound variable:
   `#ident("<name>")` for a name which is not an identifier or which is a
   reserved word.
 
+An AST made otherwise than by parsing (see [Flan AST types](./ast.md)) may
+hold an assignment the parser would reject, which fails when it is
+evaluated:
+
+* ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
+  [`VarSet`](./ast.md#varset) whose name is bound to a value (or to `void`)
+  rather than to a [`let`](./README.md#let-declarations-and-assignments)'s
+  variable, or not bound at all. `<reference>` is as for an unbound
+  variable. An optional `VarSet` whose expression produces `void`, assigned
+  to a variable not declared optional, is
+  ``Cannot use an expression which produces `void` as the value of a
+  variable not declared with `?`.``
+
 ### Runtime error catalog
 
 * `Cannot get `.<name>` of a value of type `<type>`.` -- A getter call on a
@@ -701,7 +737,8 @@ unbound variable:
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`; `the arguments of a call`
   (or of `a method call`, and so on: those of a call with an argument
-  spread); ``the value of a `const` ``; `an if test`; and, from the
+  spread); ``the value of a `const` ``, ``the value of a `let` ``, and
+  `the value of an assignment`; `an if test`; and, from the
   library's `evaluate()`, `a result`. (The operands of a comparison operator, an
   instance's tag and payload, an array literal's elements, spreads'
   operands, and hole counts, and a record literal's computed keys and

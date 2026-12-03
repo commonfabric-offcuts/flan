@@ -1,0 +1,120 @@
+#
+# Only a `let`'s variable may be assigned, and only where a `let` before
+# the assignment (in its block or one around it) declares it. Anything else
+# is a syntax error: a `const`, a parameter, a function's name, or a name
+# no `let` declares (a name bound by the environment included).
+#
+
+$ flan --eval 'const c = 1; c = 2'
+--
+stderr:
+program:1:14: Cannot assign to `c`: it is a `const`.
+--
+exit 1
+
+$ flan --eval 'fn f(a) { a = 1 }'
+--
+stderr:
+program:1:11: Cannot assign to `a`: it is a parameter.
+--
+exit 1
+
+$ flan --eval 'fn f() { f = 1 }'
+--
+stderr:
+program:1:10: Cannot assign to `f`: it is a function's name.
+--
+exit 1
+
+$ flan --eval 'fn f() => 1; f = 2'
+--
+stderr:
+program:1:14: Cannot assign to `f`: it is a function's name.
+--
+exit 1
+
+$ flan --eval 'y = 1'
+--
+stderr:
+program:1:1: Cannot assign to `y`: it is not declared by a `let`.
+--
+exit 1
+
+$ fvi --no-read 'stdout = 1'
+--
+stderr:
+program:1:1: Cannot assign to `stdout`: it is not declared by a `let`.
+--
+exit 2
+
+$ flan --eval 'x = 1; let x = 2'
+--
+stderr:
+program:1:1: Cannot assign to `x`: it is not declared by a `let`.
+--
+exit 1
+
+$ flan --eval 'let x = 1; { const x = 2; x = 3 }'
+--
+stderr:
+program:1:27: Cannot assign to `x`: it is a `const`.
+--
+exit 1
+
+#
+# An assignment is a statement, not an expression, and only a variable is
+# assigned: an `=` anywhere else is an error.
+#
+
+$ flan --eval 'let a = 1; let b = 2; a = b = 3'
+--
+stderr:
+program:1:29: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+--
+exit 1
+
+$ flan --eval 'let a = 1; if (a = 1) { 2 }'
+--
+stderr:
+program:1:18: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+--
+exit 1
+
+$ flan --eval 'let x = 1; (x) = 2'
+--
+stderr:
+program:1:16: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+--
+exit 1
+
+$ flan --eval 'const r = { a: 1 }; r.a = 2'
+--
+stderr:
+program:1:25: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+--
+exit 1
+
+$ flan --eval 'let x = 1; fn f() => x = 2'
+--
+stderr:
+program:1:24: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+--
+exit 1
+
+#
+# `let` is a reserved word, and begins a statement only.
+#
+
+$ flan --eval 'const let = 1'
+--
+stderr:
+program:1:7: Cannot declare `let`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval '[let x = 1]'
+--
+stderr:
+program:1:2: Cannot use `let` except to begin a statement.
+--
+exit 1

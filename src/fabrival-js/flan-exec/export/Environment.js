@@ -1,14 +1,20 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
+import { Variable } from '#x/Variable';
+
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 
 /**
  * An environment: the bindings of variable names to values that an
  * expression is evaluated in. A name may also be bound to `void` (see
  * {@link #withVoid}), as an omitted optional parameter is: it is bound, but
- * referring to it produces `void`. Instances are immutable; {@link #with}
- * makes a new one from an existing one. The context that evaluates expressions
+ * referring to it produces `void`. And a name may be bound to a
+ * {@link Variable} (see {@link #withVariable}), as a mutable declaration's
+ * is: referring to it produces the variable's value at the time, or `void`
+ * for an optional variable which holds none. Instances are immutable (though
+ * a variable bound in one is not); {@link #with} makes a new one from an
+ * existing one. The context that evaluates expressions
  * decides what is bound (`fvi` binds `it` to the value read, or does not bind
  * `it` at all with `--no-read`), and an expression that refers to an unbound
  * name fails with a runtime error when it is evaluated. An environment is a
@@ -17,8 +23,8 @@ import { FabrivalArgumentError } from '@this/error';
  */
 export class Environment {
   /**
-   * @type {Map<string, ?BaseFabricValue>} The bindings, `null` for a name
-   * bound to `void`.
+   * @type {Map<string, ?(BaseFabricValue|Variable)>} The bindings, `null`
+   * for a name bound to `void`.
    */
   #bindings;
 
@@ -33,9 +39,9 @@ export class Environment {
    * {@link Environment.fromBindings}, and {@link #with} rather than calling
    * this directly.
    *
-   * @param {Map<string, ?BaseFabricValue>} bindings The bindings, `null`
-   *   for a name bound to `void`, which this instance takes ownership
-   *   of.
+   * @param {Map<string, ?(BaseFabricValue|Variable)>} bindings The
+   *   bindings, `null` for a name bound to `void`, which this instance takes
+   *   ownership of.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
    *   this environment is of, or `null` (the default) if it is of none.
    */
@@ -93,14 +99,31 @@ export class Environment {
   }
 
   /**
-   * Gets the value bound to the given name, or else `null` if it is not
-   * bound or is bound to `void` ({@link #has} tells the two apart).
+   * Gets the value bound to the given name (for a name bound to a variable,
+   * the variable's value now), or else `null` if it is not bound or is bound
+   * to `void` ({@link #has} tells the two apart).
    *
    * @param {string} name The name.
    * @returns {?BaseFabricValue} Its value, or `null` if it has none.
    */
   lookupElseNull(name) {
-    return this.#bindings.get(Environment.#checkName(name)) ?? null;
+    const bound = this.#bindings.get(Environment.#checkName(name)) ?? null;
+
+    return (bound instanceof Variable) ? bound.value : bound;
+  }
+
+  /**
+   * Gets the variable the given name is bound to, or else `null` if it is
+   * not bound to a variable (if it is bound to a value, or to `void`, or not
+   * bound at all).
+   *
+   * @param {string} name The name.
+   * @returns {?Variable} The variable, or `null` if there is none.
+   */
+  variableElseNull(name) {
+    const bound = this.#bindings.get(Environment.#checkName(name));
+
+    return (bound instanceof Variable) ? bound : null;
   }
 
   /**
@@ -118,6 +141,29 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, value);
+    return new Environment(bindings, this.#iotaFactory);
+  }
+
+  /**
+   * Makes an environment like this one, with the given name bound to the
+   * given variable (replacing any existing binding of that name): referring
+   * to the name produces the variable's value at the time, and every
+   * environment made from the new one shares the variable.
+   *
+   * @param {string} name The name, any string.
+   * @param {Variable} variable The variable.
+   * @returns {Environment} The new environment.
+   */
+  withVariable(name, variable) {
+    Environment.#checkName(name);
+
+    if (!(variable instanceof Variable)) {
+      throw FabrivalArgumentError.mustBe('variable', 'Variable');
+    }
+
+    const bindings = new Map(this.#bindings);
+
+    bindings.set(name, variable);
     return new Environment(bindings, this.#iotaFactory);
   }
 

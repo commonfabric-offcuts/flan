@@ -623,6 +623,20 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An assignment to a name which is not bound to a variable (the binding a
+   * mutable declaration, `let`, makes): one which is bound to a value, or to
+   * `void`, or not bound at all. A parsed program never makes one (the
+   * parser rejects such an assignment); an AST built by other means may.
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static notAVariable(name) {
+    return new FabrivalRuntimeError(
+      `Cannot assign to \`${name}\`: it is not a \`let\` variable.`);
+  }
+
+  /**
    * An expression which produced `void`, where a value is required.
    *
    * @param {string} use What the value was for, in words with their

@@ -14,6 +14,7 @@ import { LoopExec } from '#p/LoopExec';
 import { StatementSequenceExec } from '#p/StatementSequenceExec';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
+import { VarSetExec } from '#p/VarSetExec';
 import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /** @typedef {import('@this/flan-ast').Apply} Apply */
@@ -29,6 +30,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').FunctionDefs} FunctionDefs */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
+/** @typedef {import('@this/flan-ast').VarSet} VarSet */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').StatementExec} StatementExec */
@@ -41,7 +43,10 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * An expression node.
  */
 
-/** @typedef {FlanExpression|VarDef|FunctionDefs} FlanStatement A statement. */
+/**
+ * @typedef {FlanExpression|VarDef|FunctionDefs|VarSet} FlanStatement A
+ * statement.
+ */
 
 /**
  * The translation of a parsed program or expression (an AST, whose nodes are
@@ -200,7 +205,14 @@ export class Translator {
         return new VarDefExec(statement.name,
           Translator.translateExpression(
             statement.expr, defSpan?.path ?? path),
-          defSpan, statement.optional);
+          defSpan, statement.optional, statement.mutable);
+      } else if (statement.kind === 'varSet') {
+        const setSpan = Translator.#spanOf(statement, path);
+
+        return new VarSetExec(statement.name,
+          Translator.translateExpression(
+            statement.expr, setSpan?.path ?? path),
+          setSpan, statement.optional);
       } else if (statement.kind === 'functionDefs') {
         const defSpan = Translator.#spanOf(statement, path);
         const inner   = defSpan?.path ?? path;

@@ -4,9 +4,9 @@ Flan
 Flan is the language that the [`flan` command](../flan-cmd/README.md) runs,
 that [`fvi`](../fvi/README.md) evaluates against each value it reads, and
 that the `fabrival` library evaluates for any context embedding it. A Flan
-**program** is statements, evaluated in order: expressions, `const`
-declarations, and function statements, with blocks, `if`, named blocks,
-`while`, and functions directing what is evaluated. An **expression**
+**program** is statements, evaluated in order: expressions, declarations
+(`const` and `let`), assignments, and function statements, with blocks, `if`,
+named blocks, `while`, and functions directing what is evaluated. An **expression**
 starts from variables and literals and applies methods to their values:
 every getter call, bracket form, call, and operator is a method call. Flan's
 values are those of the [data model](../data-model/README.md), and Flan is a
@@ -41,8 +41,9 @@ A **program** is statements, evaluated in order: a
 [statement sequence](#statement-sequences), as `fvi` takes on its command
 line, or the statements of a [block](#blocks) without its braces, as `flan`
 runs from a file. A statement is an [expression](#expressions), a
-[`const` declaration](#const-declarations), or a
-[function statement](#function-statements). The expressions which direct
+[`const` declaration](#const-declarations), a
+[`let` declaration or an assignment](#let-declarations-and-assignments), or
+a [function statement](#function-statements). The expressions which direct
 what is evaluated (blocks, [`if`](#if),
 [named blocks](#named-blocks-and-break), [`while`](#while), and
 [functions](#functions)) are expressions like any other, which this section
@@ -54,8 +55,9 @@ describes along with the statements, ahead of the
 A `statementSequence` is one or more **statements**, each ended by a line break
 or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
 command line) accepts, and its statements are evaluated in order. A statement
-is an expression, a [`const` declaration](#const-declarations), or a
-[function statement](#function-statements). An expression statement may be
+is an expression, a [`const` declaration](#const-declarations), a
+[`let` declaration or an assignment](#let-declarations-and-assignments), or
+a [function statement](#function-statements). An expression statement may be
 marked with a `?` before it, as `?<operand>`, which puts the expression in a
 position that [accepts `void`](#producing-void). The rules of this section are the
 same for all of them; they are stated for an expression, and a declaration
@@ -142,8 +144,8 @@ one expression is wanted.
 * **The name** is an identifier (not a string), and not a reserved word:
   `void`, the keyword values (`true`, `false`, `null`, `undefined`,
   `infinity`, `nan`), and the words of Flan's statements and keyword forms
-  (`const`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`,
-  `fn`, `return`) name no variable. Or it is written
+  (`const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`,
+  `continue`, `fn`, `return`) name no variable. Or it is written
   [`#ident("<name>")`](#expressions), which declares any name at all, those
   included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
   then referred to by the same form.
@@ -166,7 +168,8 @@ one expression is wanted.
   of that name there refers to whatever binding is in scope there, and with
   none it is an unbound variable.
 * **One declaration of a name per sequence.** A second declaration of a name
-  in the same sequence, by a `const` or a [function
+  in the same sequence, by a `const`, a
+  [`let`](#let-declarations-and-assignments), or a [function
   statement](#function-statements), is a syntax error.
 * **Shadowing.** A declaration may give a name which the environment already
   binds, such as `it` or `iota`. From the next statement on, the name refers
@@ -207,6 +210,94 @@ $ fvi --no-read '[const x = 1]'
 program:1:2: Cannot use `const` except to begin a statement.
 ```
 
+### `let` declarations and assignments
+
+A **`let` declaration** declares a **variable**: a name bound to a value
+which an **assignment** may later change. Both are statements, not
+expressions.
+
+```
+let <name> = <expression>
+let ?<name> = <expression>
+let ?<name>
+<name> = <expression>
+<name> = ?<operand>
+```
+
+* **A `let` declaration** is a [`const` declaration](#const-declarations)
+  but for the word, with the same rules for its name, its expression, its
+  scope, and declaring a name once per sequence or block. What it binds the
+  name to is a variable holding the expression's value.
+* **An assignment** is the variable's name (an identifier, or
+  `#ident("<name>")`), an `=`, and an expression, to the end of the
+  statement. It evaluates the expression and gives the variable its value,
+  and yields no result of its own: a context which writes each result, as
+  `fvi` does, writes nothing for it. The expression must produce a value,
+  as a declaration's must.
+* **What may be assigned.** The name must be that of a variable which a
+  `let` declares where the assignment is: by a statement before it in its
+  sequence or block, or in one around it, a function's body included, as
+  [lexical scoping](#const-declarations) finds the binding of any name. A
+  name which is a `const`, a parameter, or a function's name there, or
+  which no `let` declares (a name the environment binds, such as `it`,
+  included), is a syntax error, as is an assignment before the `let`
+  which declares its name.
+* **An assignment is a statement.** It has no value, and stands only where
+  a statement does: an `=` anywhere else (`if (x = 1)`, `a = b = c`,
+  `x.y = 1`, `(x) = 1`) is a syntax error.
+* **`void`.** A variable declared `let ?<name>` may hold `void`: its
+  declaration's expression may produce `void`, as an
+  [optional declaration's](#const-declarations) may, and it may omit the
+  `=` and the expression, holding `void` from the start. Giving it `void`
+  later takes a `?` at the assignment too, `<name> = ?<operand>`, since
+  accepting `void` is always [explicit](#producing-void): the operand is
+  one operand (in parentheses, if it is more), in a position which
+  accepts `void`. A plain assignment of an expression which produces `void`
+  is a runtime error even to such a variable, and an assignment with `?` to
+  a variable declared without `?` is a syntax error. A reference to a
+  variable which holds `void` produces `void`.
+* **Closures.** A [function](#functions) made where a variable is in scope
+  refers to the variable itself, not to the value it held when the
+  function was made: it sees every later assignment, its own included, and
+  so does every other function which refers to the variable.
+* **Each time round.** A `let` makes a new variable each time it is
+  evaluated: a `let` in a [`while`](#while)'s body makes one for each time
+  round, so a function made in one time round refers to that time round's
+  variable.
+
+```
+$ flan --eval 'let n = 0
+let i = 1
+while (i <= 100) {
+  n = n + i
+  i = i + 1
+}
+=> n'
+5050
+
+$ flan --eval 'fn counter() {
+  let n = 0
+  => fn () { n = n + 1; => n }
+}
+const next = counter()
+next(); next()
+=> next()'
+3
+
+$ flan --eval 'let ?found
+const xs = [3, 8, 5]
+let i = 0
+while (i < xs.length) {
+  if (xs[i] > 4) { found = xs[i]; break }
+  i = i + 1
+}
+=> found ?? @none'
+8
+
+$ flan --eval 'const c = 1; c = 2'
+program:1:14: Cannot assign to `c`: it is a `const`.
+```
+
 ### Blocks
 
 A **block** is an expression made of statements: a `{`, statements ended as
@@ -230,7 +321,8 @@ record, and an empty element (`{ ; }`) is a syntax error, as in a
 statement sequence. A block that does nothing is written `{ void }`, or
 simply `void`, which is the same.
 
-A block is a scope of its own: a name it declares (by a `const` or a
+A block is a scope of its own: a name it declares (by a `const`, a
+[`let`](#let-declarations-and-assignments), or a
 [function statement](#function-statements)) is in scope from the statement
 after the declaration through the end of the block, its result included, and
 nowhere outside the block. It may declare a name which is in
@@ -478,6 +570,23 @@ $ fvi --no-read 'continue'
 program:1:1: Cannot use `continue` outside a loop.
 ```
 
+With a [`let`](#let-declarations-and-assignments) variable, a `while` can
+carry a value from one time round to the next, and so compute over as many
+items as it likes, well past what [recursion](../limits.md#recursion-depth)
+is guaranteed to reach:
+
+```
+$ flan --eval 'const xs = [3, 1, 4, 1, 5, 9, 2, 6]
+let sum = 0
+let i = 0
+while (i < xs.length) {
+  sum = sum + xs[i]
+  i = i + 1
+}
+=> sum'
+31
+```
+
 ### Functions
 
 A **function** expression makes a new function:
@@ -604,8 +713,8 @@ It is not an expression, and yields no result of its own: like a
 function, for the statements after it in its list or block, the result of a
 block included. As for a `const`, a statement before it does not see the
 name (there is no hoisting, unlike JS's function declarations), a name is
-declared once per statement sequence or block, by a function statement or a `const`, and a
-second declaration is a syntax error, and the name may hide a binding of the
+declared once per statement sequence or block, by a function statement, a
+`const`, or a `let`, and a second declaration is a syntax error, and the name may hide a binding of the
 same name outside the block. A function statement is evaluated when its turn
 comes, making a new function each time, as a function expression does.
 
@@ -614,8 +723,8 @@ Adjacent function statements, with no other statement between them, are a
 environment in which every name of the run is bound, so each can call any of
 them, in either order, and they can be mutually recursive (the semantics of
 `letrec`). A run of one is a function which can call itself by its name.
-Anything else between two function statements (a `const`, or an
-expression) ends the run: a function in the earlier run does not see the
+Anything else between two function statements (a declaration, an
+assignment, or an expression) ends the run: a function in the earlier run does not see the
 names of the later one.
 
 Any other `fn` is an expression: one in parentheses, one with something
@@ -665,7 +774,7 @@ page.
   `fvi` binds `it` to the value that was read (not with `--no-read`) and
   [`globals`](../runtime/globals.md) to what the host provides, as its
   [manual](../fvi/README.md#expressions) describes. The words of Flan's
-  statements and keyword forms (`const`, `if`, and the rest; see
+  statements and keyword forms (`const`, `let`, `if`, and the rest; see
   [`const` declarations](#const-declarations)) are never variables, and nor
   are the words the value syntax reserves (`true`, `false`, `null`,
   `undefined`, `infinity`, `nan`, and `void`): the first six are literals,
@@ -1775,7 +1884,7 @@ chapter specifies them. The additions:
   methods are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves or one of Flan's own reserved words (`const`,
-  `if`, `fn`, and the rest), is a variable: a reference to a binding, such
+  `let`, `if`, `fn`, and the rest), is a variable: a reference to a binding, such
   as `it` or `globals`. In FVAL1, such a word is a syntax error. A variable
   of any name, an identifier or not, is also written `#ident("<name>")`.
 * **Environments.** An expression is evaluated in an environment, which binds
@@ -1878,7 +1987,10 @@ chapter specifies them. The additions:
 * **Declarations.** `const <name> = <expression>` is a statement which binds
   a name to a value for the statements after it, as the
   [`const` declarations](#const-declarations) section describes: `const n =
-  it.length; [n, n]`. The word `const` is reserved.
+  it.length; [n, n]`. `let <name> = <expression>` declares a variable,
+  which an assignment, `<name> = <expression>`, may change, as the
+  [`let` declarations and assignments](#let-declarations-and-assignments)
+  section describes. The words `const` and `let` are reserved.
 * **Blocks.** `{ <statement>; ... }` is an expression made of statements, in
   a scope of its own, which produces the value of a final `=> <expression>`
   statement, or `void` without one, as the [blocks](#blocks) section
@@ -2026,7 +2138,9 @@ else, as does a [block](#blocks) without a result. A reference to a
   be `void` marks each place that takes one, an
   [optional parameter](#functions) (`fn (?x)`), an
   [optional argument](#expressions) (`f(?x)`), an
-  [optional declaration](#const-declarations) (`const ?x = ...`), an
+  [optional declaration](#const-declarations) (`const ?x = ...`,
+  `let ?x = ...`, and `let ?x` alone), an
+  [optional assignment](#let-declarations-and-assignments) (`x = ?y`), an
   [optional element or entry](#expressions) (`[?x]`, `{ k: ?x }`), a marked
   result (`=> ?x`, a function's `=> ?x`, `return ?x`, `break ?x`,
   `break k => ?x`), and a marked expression statement (`?x`); and `??` and
@@ -2045,11 +2159,12 @@ lenient, while `{ a: 1 }[@b] + 1` fails at the bracket form, saying why.
 | the operand of the `?` operator (`x[k]?`) | yes |
 | each operand of `??` but the last (`x[k] ?? d`) | yes |
 | an operand marked with `?`: an argument, an array element, a record entry's value (`f(?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
-| an optional declaration's expression (`const ?v = x[k]`) | yes |
+| an optional declaration's expression (`const ?v = x[k]`, `let ?v = x[k]`) | yes |
+| the operand of an optional assignment (`v = ?x[k]`) | yes |
 | a marked result (`=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`, `break ?x[k]`, `break b => ?x[k]`) | yes |
 | a marked expression statement (`?x[k]`), at the top level too (`fvi '?it[@a]'`, `flan --eval '?x[k]'`) | yes |
 | a block's result (`=> x[k]`), an `if`'s or a conditional's branches, the last operand of `??`, and parentheses | as the position of the form around it |
-| anything else: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s value, a function's result without `?`, `return` or `break` without `?`, and a statement whose value is not used | no |
+| anything else: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value without `?`, a function's result without `?`, `return` or `break` without `?`, and a statement whose value is not used | no |
 
 A function's result, a program's, and a top-level statement's are told only
 by their own `?`: whether `void` is accepted where the function is called,
@@ -2149,8 +2264,11 @@ parentheses.
 
 ```
 statementSequence  ::= statement (";" statement)* ";"?
-statement      ::= declaration | functionStmt | expression | "?" operand
-declaration    ::= "const" "?"? variable "=" expression
+statement      ::= declaration | assignment | functionStmt | expression
+                 | "?" operand
+declaration    ::= ("const" | "let") "?"? variable "=" expression
+                 | "let" "?" variable
+assignment     ::= variable "=" (expression | "?" operand)
 functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
@@ -2308,12 +2426,14 @@ with a `?`) come after its required ones; the same goes for a
 `functionStmt`, which is a statement that is a named `functionExpr` and
 nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`.
-A `variable` which is an `identifier` is not the word `const`, `if`, `else`,
-`block`, `breaker`, `while`, `break`, `continue`, `fn`, or
+A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
+`else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, or
 `return`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
+A `statement` which begins with a `variable` followed by an `=` is an
+`assignment`; an `=` anywhere else is a syntax error.
 
 ## References
 

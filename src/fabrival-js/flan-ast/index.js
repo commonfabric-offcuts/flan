@@ -13,4 +13,5 @@ export { Loop } from '#x/Loop';
 export { StatementSequence } from '#x/StatementSequence';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';
+export { VarSet } from '#x/VarSet';
 export { VoidWrangler } from '#x/VoidWrangler';

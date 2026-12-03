@@ -16,6 +16,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
+/** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
@@ -27,9 +28,10 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * @typedef {FlanExpression|VarDef|FunctionDefs} FlanStatement
- * A statement of a statement sequence or a block: an expression, a `const`
- * declaration, or a run of function definitions.
+ * @typedef {FlanExpression|VarDef|FunctionDefs|VarSet} FlanStatement
+ * A statement of a statement sequence or a block: an expression, a
+ * declaration (`const` or `let`), a run of function definitions, or an
+ * assignment.
  */
 
 /**

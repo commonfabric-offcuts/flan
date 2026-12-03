@@ -1,6 +1,7 @@
 import { FabrivalRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
+import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -8,10 +9,12 @@ import { Evaluation } from '#p/Evaluation';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * The executable form of a `VarDef`: what evaluating a `const`
- * declaration does, which is to evaluate its expression, which must produce a
+ * The executable form of a `VarDef`: what evaluating a declaration (`const`
+ * or `let`) does, which is to evaluate its expression, which must produce a
  * value (unless the declaration is optional, where `void` binds the name to
- * `void`), for the value its name is to be bound to. Binding the name is the
+ * `void`), for the value its name is to be bound to; a mutable declaration
+ * (`let`) binds the name to a new {@link Variable} holding the value, made
+ * each time the declaration is evaluated. Binding the name is the
  * work of whatever runs the statements (`StatementSequenceExec`), since the
  * binding is for the statements which follow this one and not for this one. One
  * of the internal objects that `Translator` makes from a parsed program.
@@ -29,6 +32,9 @@ export class VarDefExec {
   /** @type {boolean} Whether the name may be bound to `void`. */
   #optional;
 
+  /** @type {boolean} Whether the declaration is mutable (`let`). */
+  #mutable;
+
   /**
    * Constructs an instance.
    *
@@ -39,12 +45,15 @@ export class VarDefExec {
    *   with any path it inherits filled in, or `null` if it has none.
    * @param {boolean} [optional] Whether the name may be bound to `void`
    *   (`false` by default).
+   * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
+   *   (`false` by default).
    */
-  constructor(name, expression, span, optional = false) {
+  constructor(name, expression, span, optional = false, mutable = false) {
     this.#name       = name;
     this.#span       = span;
     this.#expression = expression;
     this.#optional   = optional;
+    this.#mutable    = mutable;
     Object.freeze(this);
   }
 
@@ -77,12 +86,20 @@ export class VarDefExec {
         throw FabrivalRuntimeError.withSpan(e, this.#span);
       }
 
+      if (this.#mutable) {
+        return env.withVariable(this.#name, new Variable(value, true));
+      }
+
       return (value === null)
         ? env.withVoid(this.#name)
         : env.with(this.#name, value);
     }
 
-    return env.with(this.#name, this.evaluate(env));
+    const value = this.evaluate(env);
+
+    return this.#mutable
+      ? env.withVariable(this.#name, new Variable(value))
+      : env.with(this.#name, value);
   }
 
   /**
@@ -97,8 +114,10 @@ export class VarDefExec {
    *   `void`.
    */
   evaluate(env) {
+    const use = this.#mutable ? VarDefExec.#LET_USE : VarDefExec.#VALUE_USE;
+
     try {
-      return Evaluation.valueOf(this.#expression, env, VarDefExec.#VALUE_USE);
+      return Evaluation.valueOf(this.#expression, env, use);
     } catch (e) {
       throw FabrivalRuntimeError.withSpan(e, this.#span);
     }
@@ -113,6 +132,12 @@ export class VarDefExec {
    * the error for an expression which produces none.
    */
   static #VALUE_USE = 'the value of a `const`';
+
+  /**
+   * @type {string} What a mutable declaration's value is for, with its
+   * article, in the error for an expression which produces none.
+   */
+  static #LET_USE = 'the value of a `let`';
 
   static {
     Object.freeze(this);

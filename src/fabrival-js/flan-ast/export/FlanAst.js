@@ -13,6 +13,7 @@ import { Loop } from '#x/Loop';
 import { StatementSequence } from '#x/StatementSequence';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
+import { VarSet } from '#x/VarSet';
 import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -152,6 +153,11 @@ export class FlanAst {
 
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
+          span, node.optional, node.mutable);
+      }
+
+      case 'varSet': {
+        return VarSet.of(node.name, /** @type {*} */ (map(node.expr)),
           span, node.optional);
       }
 

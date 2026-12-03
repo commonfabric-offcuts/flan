@@ -84,7 +84,7 @@ exit 2
 $ fvi --no-read '1 = 2'
 --
 stderr:
-program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+program:1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
 --
 exit 2
 
@@ -98,14 +98,14 @@ exit 2
 $ fvi --no-read '1 =< 2'
 --
 stderr:
-program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+program:1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
 --
 exit 2
 
 $ fvi --no-read 'a = 1'
 --
 stderr:
-program:1:3: Unexpected token `=`; expected an expression operator or end of statement.
+program:1:1: Cannot assign to `a`: it is not declared by a `let`.
 --
 exit 2
 
