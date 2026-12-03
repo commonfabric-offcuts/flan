@@ -2,10 +2,12 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricArray } from '#x/FabricArray';
+import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /** @typedef {import('#x/FabricString').FabricString} FabricString */
-/** @typedef {import('#x/FabricSymbol').FabricSymbol} FabricSymbol */
 
 /**
  * A `FabricValue` of type `record`: an unordered collection of properties,
@@ -346,6 +348,45 @@ export class FabricRecord extends BaseFabricValue {
     }
 
     return result;
+  }
+
+  /**
+   * The method `forEach`: calls the given function once for each property,
+   * in key order (that of {@link #keys}), with two arguments, the key (a
+   * `symbol`) and the value. The function is called as any call is (see
+   * `FabricFunction.call()`), so it must take two arguments, and an escape
+   * from it (such as `break` or `return`) passes through. The result is
+   * `void`.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {null} `null`, for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, or by a
+   *   call of it.
+   */
+  _model_forEach(fn) {
+    const func = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+
+    for (const [key, value] of this.#properties) {
+      func.call([new FabricSymbol(key), value]);
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `keys`: this record's keys, in key order, as an array of
+   * `symbol`s.
+   *
+   * @returns {FabricArray} The keys.
+   */
+  _model_keys() {
+    const keys = [];
+
+    for (const key of this.#properties.keys()) {
+      keys.push(new FabricSymbol(key));
+    }
+
+    return new FabricArray(keys);
   }
 
   /**

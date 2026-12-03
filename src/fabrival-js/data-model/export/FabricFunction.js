@@ -1,10 +1,10 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricArray } from '#x/FabricArray';
 import { FabricClass } from '#x/FabricClass';
 import { FabricObject } from '#x/FabricObject';
 
+/** @typedef {import('#x/FabricArray').FabricArray} FabricArray */
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 
 /**
@@ -153,7 +153,8 @@ export class FabricFunction extends FabricObject {
    */
   _model_apply(args) {
     // A program's value, so checked: what it is is not known by construction.
-    if (!(args instanceof FabricArray)) {
+    // By type name, since `FabricArray` imports this class (for `forEach`).
+    if (args.typeName !== 'array') {
       throw FabrivalRuntimeError.methodArgumentType(
         'apply', 1, 'array', args.typeName);
     }
@@ -161,7 +162,7 @@ export class FabricFunction extends FabricObject {
     // Walk the items: each element, and each run of holes as one item. An
     // array without holes has only elements, so the index is the element's.
     const values = [];
-    const items  = args.items();
+    const items  = /** @type {FabricArray} */ (args).items();
 
     while (items.next()) {
       if (items.holeCount !== 0) {
@@ -211,6 +212,29 @@ export class FabricFunction extends FabricObject {
 
   /** @type {FabricClass} The class of these objects, `Function`. */
   static CLASS = FabricClass.define('Function', -8n);
+
+  /**
+   * Checks that a method argument is a function, for a method which calls
+   * the function it is given (such as `forEach`).
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricFunction} The argument, as a function.
+   * @throws {FabrivalRuntimeError} Thrown if it is not a function.
+   */
+  static mustBeFunctionArgument(method, index, value) {
+    // A program's value, so checked: what it is is not known by construction.
+    if (value instanceof FabricFunction) {
+      return value;
+    }
+
+    const actualClass =
+      (value instanceof FabricObject) ? value.className : null;
+
+    throw FabrivalRuntimeError.methodArgumentClass(
+      method, index, 'Function', value.typeName, actualClass);
+  }
 
   static {
     this._prot_variadic('op ()');

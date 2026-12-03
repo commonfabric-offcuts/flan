@@ -1,0 +1,68 @@
+#
+# `keys()` and `forEach(f)` misused: the argument counts, a non-function, a
+# function which does not take two arguments, and an error from the function.
+#
+
+$ fvi --no-read '[1].keys(1)'
+--
+stderr:
+program:1:1-11: Method `.keys()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read '{}.forEach()'
+--
+stderr:
+program:1:1-12: Method `.forEach()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read '[1].forEach(5)'
+--
+stderr:
+program:1:13: Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.forEach(stdout)'
+--
+stderr:
+program:1:18-23: Argument 1 of `.forEach()` must be an object of class `Function`; got an object of class `OutputStream`.
+--
+exit 1
+
+$ fvi --no-read '[1].forEach(fn (v) => v)'
+--
+stderr:
+program:1:1-24: Function takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '[1, 2].forEach(fn (i, v) => v.length)'
+--
+stderr:
+program:1:29-36: Cannot get `.length` of a value of type `int`.
+--
+exit 1
+
+#
+# `forEach` produces `void`, so its result can't be used as a value.
+#
+
+$ fvi --no-read '[[1].forEach(fn (i, v) => v)]'
+--
+stderr:
+program:1:2-28: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# `keys` is a method, not a getter.
+#
+
+$ fvi --no-read '{ a: 1 }.keys'
+--
+stderr:
+program:1:1-13: Cannot get `.keys` of a value of type `record`.
+--
+exit 1
