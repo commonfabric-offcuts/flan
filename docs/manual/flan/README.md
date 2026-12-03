@@ -590,9 +590,10 @@ while (i < xs.length) {
 31
 ```
 
-The same visit over an array's elements (or a record's properties) is the
-method [`forEach`](../data-model/array.md#methods), which calls a function
-with each index (or key) and value, skipping holes; a `break` or `continue`
+The same visit over an array's elements (or a string's, a `blob`'s, or a
+record's properties) is the method
+[`forEach`](../data-model/array.md#methods), which calls a function with
+each index (or key) and value, skipping holes; a `break` or `continue`
 in that function reaches a `while` around the call, as from any function:
 
 ```

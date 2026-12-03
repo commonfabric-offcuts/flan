@@ -6,6 +6,13 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricInt } from '#x/FabricInt';
 
+// Type-only: importing these would make a cycle (`FabricFunction` reaches
+// this module through `FabricClass` and `FabricSymbol`, and `FabricArray`
+// imports `FabricFunction`), so their classes are found by type name or
+// checked by name where needed.
+/** @typedef {import('#x/FabricArray').FabricArray} FabricArray */
+/** @typedef {import('#x/FabricFunction').FabricFunction} FabricFunction */
+
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
  * as a JS string (which may contain unpaired surrogates). Length and indexing
@@ -133,6 +140,38 @@ export class FabricString extends BaseFabricValue {
     return (index === null) ? null : this.#codePointAt(index);
   }
 
+  /**
+   * The method `forEach`: calls the given function once for each code
+   * point, in order of index, with two arguments, the code-point index (an
+   * `int`) and the code point (a one-code-point `string`, as `[index]` gives
+   * it). The function is called as any call is (see `FabricFunction.call()`),
+   * so it must take two arguments, and an escape from it (such as `break`)
+   * passes through. The string is walked once. The result is `void`.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {null} `null`, for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, or by a
+   *   call of it.
+   */
+  _model_forEach(fn) {
+    const func  = FabricString.#functionArgument('forEach', 1, fn);
+    const value = this.#value;
+    let   index = 0;
+
+    for (let at = 0; at < value.length; index++) {
+      const size = FabricString.#isPairAt(value, at) ? 2 : 1;
+
+      func.call([
+        FabricInt.from(index),
+        new FabricString(value.slice(at, at + size))
+      ]);
+
+      at += size;
+    }
+
+    return null;
+  }
+
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);
@@ -157,6 +196,26 @@ export class FabricString extends BaseFabricValue {
     }
 
     return null;
+  }
+
+  /**
+   * The method `keys`: the code-point indices of this string, in order, as
+   * an array of `int`s.
+   *
+   * @returns {FabricArray} The indices.
+   */
+  _model_keys() {
+    const FabricArray =
+      /** @type {typeof import('#x/FabricArray').FabricArray} */
+      (BaseFabricValue.classForTypeName('array'));
+    const length  = this.length;
+    const indices = [];
+
+    for (let i = 0; i < length; i++) {
+      indices.push(FabricInt.from(i));
+    }
+
+    return new FabricArray(indices);
   }
 
   /**
@@ -265,6 +324,32 @@ export class FabricString extends BaseFabricValue {
     }
 
     throw FabrivalArgumentError.mustBeOneOf('value', ['string', 'FabricString']);
+  }
+
+  /**
+   * Checks a method argument which must be a function, as
+   * `FabricFunction.mustBeFunctionArgument()` does, but by the value's type
+   * and class name, since this module cannot import `FabricFunction` (see
+   * the type-only imports at the top).
+   *
+   * @param {string} method The method's name.
+   * @param {number} index The argument's position, counting from 1.
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricFunction} `value`, as a function.
+   * @throws {FabrivalRuntimeError} Thrown if `value` is not a function.
+   */
+  static #functionArgument(method, index, value) {
+    // A program's value, so checked: what it is is not known by construction.
+    const className = (value.typeName === 'object')
+      ? /** @type {*} */ (value).className
+      : null;
+
+    if (className === 'Function') {
+      return /** @type {FabricFunction} */ (/** @type {*} */ (value));
+    }
+
+    throw FabrivalRuntimeError.methodArgumentClass(
+      method, index, 'Function', value.typeName, className);
   }
 
   /**

@@ -1,6 +1,6 @@
 import {
-  FabricBlob, FabricHash, FabricInstance, FabricInt, FabricString,
-  FabricSymbol
+  FabricBlob, FabricFunction, FabricHash, FabricInstance, FabricInt,
+  FabricIota, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
@@ -222,4 +222,63 @@ describe('the model method `op ?[]`', () => {
       .toThrow(new FabrivalRuntimeError(
         'Index must be an `int`; got a value of type `symbol`.'));
   });
+});
+
+describe('the model methods `keys` and `forEach`', () => {
+  /**
+   * Makes a function of two arguments which records each call.
+   *
+   * @param {Array<Array<bigint>>} calls Where to record the calls.
+   * @returns {FabricFunction} The function.
+   */
+  const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, value) => {
+      calls.push([
+        /** @type {FabricInt} */ (index).value,
+        /** @type {FabricInt} */ (value).value
+      ]);
+      return null;
+    });
+
+  test.each`
+    label        | bytes
+    ${'empty'}   | ${[]}
+    ${'one'}     | ${[7]}
+    ${'several'} | ${[0, 255, 16]}
+  `('$label', ({ bytes }) => {
+    const blob  = new FabricBlob(new Uint8Array(bytes));
+    const keys  = blob._model_keys();
+    const calls = [];
+
+    expect(keys.length).toBe(bytes.length);
+
+    for (let i = 0; i < bytes.length; i++) {
+      const key =
+        /** @type {FabricInt} */ (keys['_model_op []'](FabricInt.from(i)));
+
+      expect(key.value).toBe(BigInt(i));
+    }
+
+    expect(blob._model_forEach(recorder(calls))).toBeNull();
+    expect(calls).toStrictEqual(
+      bytes.map((b, i) => [BigInt(i), BigInt(b)]));
+  });
+
+  test('`forEach` rejects an argument that is not a function', () => {
+    const blob = new FabricBlob(new Uint8Array([1]));
+
+    expect(() => blob._model_forEach(new FabricSymbol('f'))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.forEach()` must be an object'
+        + ' of class `Function`; got a value of type `symbol`.'));
+  });
+
+  test('`forEach` throws the function\'s count error for one not taking two',
+    () => {
+      const blob = new FabricBlob(new Uint8Array([1]));
+      const one  =
+        new FabricFunction(new FabricIota(-5n, 'one'), 1, () => null);
+
+      expect(() => blob._model_forEach(one)).toThrow(
+        new FabrivalRuntimeError('Function `one` takes 1 argument; got 2.'));
+    });
 });

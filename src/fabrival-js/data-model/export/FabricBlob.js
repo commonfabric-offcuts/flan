@@ -1,6 +1,8 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricArray } from '#x/FabricArray';
+import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
 
 /**
@@ -166,6 +168,46 @@ export class FabricBlob extends BaseFabricValue {
     const index = this._prot_getIndexElseNull(key, bytes.length);
 
     return (index === null) ? null : FabricInt.from(bytes[index]);
+  }
+
+  /**
+   * The method `forEach`: calls the given function once for each byte, in
+   * order of index, with two arguments, the index and the byte (both
+   * `int`s). The function is called as any call is (see
+   * `FabricFunction.call()`), so it must take two arguments, and an escape
+   * from it (such as `break`) passes through. The result is `void`.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {null} `null`, for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, or by a
+   *   call of it.
+   */
+  _model_forEach(fn) {
+    const func  = FabricFunction.mustBeFunctionArgument('forEach', 1, fn);
+    const bytes = this.#bytes;
+
+    for (let i = 0; i < bytes.length; i++) {
+      func.call([FabricInt.from(i), FabricInt.from(bytes[i])]);
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `keys`: the indices of this blob's bytes, in order, as an
+   * array of `int`s.
+   *
+   * @returns {FabricArray} The indices.
+   */
+  _model_keys() {
+    const length  = this.#bytes.length;
+    const indices = [];
+
+    for (let i = 0; i < length; i++) {
+      indices.push(FabricInt.from(i));
+    }
+
+    return new FabricArray(indices);
   }
 
   /** @returns {FabricInt} The model method `get length`: the length. */

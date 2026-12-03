@@ -1,4 +1,6 @@
-import { FabricInt, FabricString } from '@this/data-model';
+import {
+  FabricFunction, FabricInt, FabricIota, FabricString
+} from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
 describe('FabricString', () => {
@@ -91,5 +93,88 @@ describe('FabricString', () => {
     const s = new FabricString('abc');
 
     expect(() => s[method](FabricInt.from(1))).toThrow(FabrivalRuntimeError);
+  });
+});
+
+describe('FabricString `keys` and `forEach`', () => {
+  /**
+   * Makes a function of two arguments which records each call.
+   *
+   * @param {Array<Array<*>>} calls Where to record the calls: each index as
+   *   a `bigint`, and each element as its JS string.
+   * @returns {FabricFunction} The function.
+   */
+  const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, value) => {
+      calls.push([
+        /** @type {FabricInt} */ (index).value,
+        /** @type {FabricString} */ (value).value
+      ]);
+      return null;
+    });
+
+  // Each a string, and its code points: a surrogate pair is one, and so is
+  // a lone surrogate, wherever it is.
+  test.each`
+    label                        | value                      | codePoints
+    ${'empty'}                   | ${''}                      | ${[]}
+    ${'ASCII'}                   | ${'abc'}                   | ${['a', 'b', 'c']}
+    ${'a surrogate pair'}        | ${'a\u{1f600}b'}           | ${['a', '\u{1f600}', 'b']}
+    ${'a lone high surrogate'}   | ${'a\ud83db'}              | ${['a', '\ud83d', 'b']}
+    ${'a lone low surrogate'}    | ${'\ude00a'}               | ${['\ude00', 'a']}
+    ${'a lone one at the end'}   | ${'\u{1f600}\ud83d'}       | ${['\u{1f600}', '\ud83d']}
+  `('$label', ({ value, codePoints }) => {
+    const s     = new FabricString(value);
+    const calls = [];
+
+    const keys = s._model_keys();
+
+    expect(keys.length).toBe(codePoints.length);
+
+    for (let i = 0; i < codePoints.length; i++) {
+      const key =
+        /** @type {FabricInt} */ (keys['_model_op []'](FabricInt.from(i)));
+
+      expect(key.value).toBe(BigInt(i));
+    }
+
+    expect(s._model_forEach(recorder(calls))).toBeNull();
+    expect(calls).toStrictEqual(
+      codePoints.map((cp, i) => [BigInt(i), cp]));
+  });
+
+  test('`forEach` gives what `[index]` gives', () => {
+    const s     = new FabricString('x\u{1f600}\udc00y');
+    const calls = [];
+
+    s._model_forEach(recorder(calls));
+
+    for (const [index, element] of calls) {
+      expect(s['_model_op []'](FabricInt.from(index)).value).toBe(element);
+    }
+  });
+
+  test('`forEach` rejects an argument that is not a function', () => {
+    expect(() => new FabricString('a')._model_forEach(FabricInt.from(5)))
+      .toThrow(new FabrivalRuntimeError('Argument 1 of `.forEach()` must be an'
+        + ' object of class `Function`; got a value of type `int`.'));
+  });
+
+  test('`forEach` throws the function\'s count error for one not taking two',
+    () => {
+      const one =
+        new FabricFunction(new FabricIota(-5n, 'one'), 1, () => null);
+
+      expect(() => new FabricString('a')._model_forEach(one)).toThrow(
+        new FabrivalRuntimeError('Function `one` takes 1 argument; got 2.'));
+    });
+
+  test('`forEach` lets an exception from the function pass through', () => {
+    const boom = new Error('boom');
+    const fn   = new FabricFunction(new FabricIota(-5n, 'f'), 2, () => {
+      throw boom;
+    });
+
+    expect(() => new FabricString('ab')._model_forEach(fn)).toThrow(boom);
   });
 });

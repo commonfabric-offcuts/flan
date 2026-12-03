@@ -516,11 +516,13 @@ means the same wherever it applies:
   for an array, as `without` makes. (An optional entry of a literal is a
   `with` of the entry's key or index and its value, `?` and all, so that one
   whose value produces `void` is such a `with`.)
-* `.keys()` and `.forEach(function)` visit a record's properties or an
-  array's elements, in order: a record's by its keys' names, an array's by
-  index, skipping holes. `keys` makes an array of the keys (`symbol`s) or
-  indices (`int`s), and `forEach` calls the function with two arguments,
-  each key or index and its value, producing `void`.
+* `.keys()` and `.forEach(function)` visit a record's properties, or the
+  elements of an array, a string, or a `blob` (the array-like types), in
+  order: a record's by its keys' names, the others' by index, an array's
+  skipping holes. Each element is what `[key]` gives for its key or index.
+  `keys` makes an array of the keys (`symbol`s) or indices (`int`s), and
+  `forEach` calls the function with two arguments, each key or index and
+  its value, producing `void`.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s

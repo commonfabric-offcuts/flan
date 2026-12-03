@@ -136,6 +136,12 @@ its `.type` is `@blob`, a `blob` has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
+* `.forEach(function)` -- Calls the function once for each byte, in order,
+  with two arguments: the index and the byte (both `int`s). It is a call
+  like any other, as with an [array](array.md#methods)'s `forEach`, and it
+  [produces `void`](../flan/README.md#producing-void).
+* `.keys()` -- Makes an array of this blob's indices, `0` through one less
+  than the length, as `int`s.
 * `.length` -- Gets the length in bytes.
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 
@@ -148,6 +154,12 @@ $ fvi 'it[3] ?? -1' <<<'#0x[00ff10]'
 
 $ fvi 'it.length' <<<'#0x[00ff10]'
 3
+
+$ fvi --write-format=compact 'it.keys()' <<<'#0x[00ff10]'
+[0,1,2]
+
+$ fvi 'let sum = 0; it.forEach(fn (i, b) { sum = sum + b }); sum' <<<'#0x[00ff10]'
+271
 ```
 
 ## References

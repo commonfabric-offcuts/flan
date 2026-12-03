@@ -1,0 +1,79 @@
+#
+# `keys()` and `forEach(f)` on the other array-like types, `string` and
+# `blob`, as on arrays: by index, from 0, each element what `[index]` gives
+# (a one-code-point `string`, or an `int` byte). A string's indices count
+# code points, a lone surrogate counting as one, as `.length` does.
+#
+
+$ fvi --no-read --write-format=compact '["".keys(), "abc".keys(), "a\u{1f389}b".keys(), "\u{dc00}a\u{d83d}".keys()]'
+[[],[0,1,2],[0,1,2],[0,1,2]]
+--
+
+$ fvi --no-read --write-format=compact '[#0x[].keys(), #0x[00ff10].keys()]'
+[[],[0,1,2]]
+--
+
+$ fvi --no-read --write-format=compact 'const s = "a\u{1f389}\u{d83d}b"; let seen = []; s.forEach(fn (i, c) { seen = [...seen, [i, c, c == s[i]]] }); seen'
+[[0,"a",true],[1,"🎉",true],[2,"\u{d83d}",true],[3,"b",true]]
+--
+
+$ fvi --no-read --write-format=compact 'let seen = []; #0x[00ff10].forEach(fn (i, b) { seen = [...seen, [i, b]] }); seen'
+[[0,0],[1,255],[2,16]]
+--
+
+$ fvi --no-read --write-format=compact '["ab".forEach(fn (i, c) => c)?, #0x[01].forEach(fn (i, b) => b)?]'
+[false,false]
+--
+
+$ fvi --no-read --write-format=compact 'let calls = 0; "".forEach(fn (i, c) { calls = calls + 1 }); #0x[].forEach(fn (i, b) { calls = calls + 1 }); calls'
+0
+--
+
+#
+# Escapes pass through, as with arrays.
+#
+
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { "abc".forEach(fn (i, c) { if (c == "c") { break }; n = n + 1 }) }; n'
+2
+--
+
+$ fvi --no-read --write-format=compact 'block found { #0x[010203].forEach(fn (i, b) { if (b > 1) { break found => i } }); => @none }'
+1
+--
+
+#
+# Long ones: the calls are one after another, and a string is walked once.
+#
+
+$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'let n = 0; it.forEach(fn (i, c) { n = n + 1 }); [it.length, n, it.keys().length]'
+[16384,16384,16384]
+--
+
+$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'let n = 0; it.forEach(fn (i, b) { n = n + b + 1 }); [it.length, n, it.keys().length]'
+[16384,16384,16384]
+--
+
+#
+# Misuse, as with arrays.
+#
+
+$ fvi --no-read '"ab".keys(1)'
+--
+stderr:
+program:1:1-12: Method `.keys()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read '"a".forEach(5)'
+--
+stderr:
+program:1:13: Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].forEach(fn (v) => v)'
+--
+stderr:
+program:1:1-28: Function takes 1 argument; got 2.
+--
+exit 1

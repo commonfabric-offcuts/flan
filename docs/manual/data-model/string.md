@@ -290,6 +290,14 @@ a string's `.type` is `@string`, a string has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
+* `.forEach(function)` -- Calls the function once for each code point, in
+  order, with two arguments: the index (an `int`, counting code points, as
+  `[index]` does) and the code point (as `[index]` gives it, a string of
+  one code point). It is a call like any other, as with an
+  [array](array.md#methods)'s `forEach`, and it
+  [produces `void`](../flan/README.md#producing-void).
+* `.keys()` -- Makes an array of this string's indices, `0` through one
+  less than the length, as `int`s.
 * `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
   length).
 * `.size` -- Also gets the length in code points (the same as `.length`).
@@ -350,6 +358,12 @@ $ fvi 'it.indexOf("z") ?? -1' <<<'"abc"'
 
 $ fvi --write-format=compact '[it.startsWith("ab"), it.endsWith("ab")]' <<<'"abc"'
 [true,false]
+
+$ fvi --write-format=compact 'it.keys()' <<<'"aé🎉"'
+[0,1,2]
+
+$ fvi --write-format=compact 'let n = 0; it.forEach(fn (i, c) { if (c == "l") { n = n + 1 } }); n' <<<'"hello"'
+2
 ```
 
 ## References
