@@ -24,9 +24,10 @@ Contents:
     comments, and how values map onto it.
   * [The `debug` output form](./formats/debug.md): a way to write any value at
     all, for a person to read.
-* [Flan](./flan/README.md): the language, and how it extends FVAL1.
-  * [Errors](./flan/errors.md): every syntax error and runtime error, and
-    the exact text of each.
+* [Flan](./flan/README.md): the language, its programs and expressions,
+  and how it extends FVAL1.
+  * [Errors](./flan/errors.md): every syntax error and runtime error, of
+    the formats and Flan alike, and the exact text of each.
   * [Flan AST types](./flan/ast.md): what parsing a program produces, as
     values of the data model.
 * [Runtime library](./runtime/README.md): what an evaluating context provides

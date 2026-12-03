@@ -1,198 +1,637 @@
 Flan
 ====
 
-Flan is the language of expressions that `fvi` evaluates, and that the
-`fabrival` library evaluates for any context embedding it. It is a strict
-superset of [FVAL1](../formats/fval1/README.md), in both its values and its
-syntax: every FVAL1 value is an expression of Flan, which evaluates to that
-value. Flan is only ever evaluated; no read format names it.
+Flan is the language that the [`flan` command](../flan-cmd/README.md) runs,
+that [`fvi`](../fvi/README.md) evaluates against each value it reads, and
+that the `fabrival` library evaluates for any context embedding it. A Flan
+**program** is statements, evaluated in order: expressions, `const`
+declarations, and function statements, with blocks, `if`, named blocks,
+`while`, and functions directing what is evaluated. An **expression**
+starts from variables and literals and applies methods to their values:
+every getter call, bracket form, call, and operator is a method call. Flan's
+values are those of the [data model](../data-model/README.md), and Flan is a
+strict superset of [FVAL1](../formats/fval1/README.md), in both its values
+and its syntax: every FVAL1 value is an expression of Flan, which evaluates
+to that value. Flan is only ever evaluated; no read format names it.
 
-An expression names a part of a value. It starts from a value, and each
-getter call, method call, bracket form, or call written after it picks out
-something about the value it is applied to (an element, a property, a
-payload, a count, and so on), yielding the value that the next one applies
-to. The part of an implementation that evaluates
-expressions is the **language runtime**. The runtime evaluates an expression
-in an **environment**, a set of bindings of names to values, which is how the
-expression gets at the value being operated on: the context that invokes the
-runtime decides what the environment binds.
+The part of an implementation that evaluates programs is the **language
+runtime**. The runtime evaluates a program in an **environment**, a set of
+bindings of names to values, which is how the program gets at what it
+operates on: the context that invokes the runtime decides what the
+environment binds, such as `fvi`'s binding of `it` to the value read.
 
-This page is the specification of Flan: how it extends FVAL1, its
-syntax, how expressions are evaluated, and how they fail. What parsing a
-program produces is on the [Flan AST types](./ast.md) page. What it adds to the
-syntax of each type, and the methods each type has, are on that type's page
-in the [data model](../data-model/README.md) chapter, under "Flan syntax" and
-"Methods"; the chapter's overview gives the meaning of each method that more
-than one type has and the
-[universal methods](../data-model/README.md#universal-methods).
-The `fvi` tool's use of expressions, including how a list of them is
-evaluated against each value read, is described in the
-[`fvi` manual](../fvi/README.md#expressions).
+This page is the specification of Flan: its programs and expressions, how
+it extends FVAL1, how programs are evaluated, how they fail, and its
+grammar. What parsing a program produces is on the
+[Flan AST types](./ast.md) page. What it adds to the syntax of each type,
+and the methods each type has, are on that type's page in the
+[data model](../data-model/README.md) chapter, under "Flan syntax" and
+"Methods"; the chapter's overview gives the meaning of each method that
+more than one type has and the
+[universal methods](../data-model/README.md#universal-methods). The
+[runtime](../runtime/README.md) chapter describes the objects a program
+works with, and the standard global environment. How `fvi` evaluates a
+program against each value read is described in the
+[`fvi` manual](../fvi/README.md#expressions), and how `flan` runs one in
+the [`flan` manual](../flan-cmd/README.md).
 
-## How Flan extends FVAL1
+## Programs
 
-Flan starts from FVAL1 and adds to it. Everything it does not add is
-FVAL1's: the text encoding, the tokens, whitespace, and comments, and the
-syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
-chapter specifies them. The additions:
+A **program** is statements, evaluated in order: a
+[statement sequence](#statement-sequences), as `fvi` takes on its command
+line, or the statements of a [block](#blocks) without its braces, as `flan`
+runs from a file. A statement is an [expression](#expressions), a
+[`const` declaration](#const-declarations), or a
+[function statement](#function-statements). The expressions which direct
+what is evaluated (blocks, [`if`](#if),
+[named blocks](#named-blocks-and-break), [`while`](#while), and
+[functions](#functions)) are expressions like any other, which this section
+describes along with the statements, ahead of the
+[expressions](#expressions) in general.
 
-* **Method calls.** A value may be followed by a method call
-  (`.name(arguments)`), or by one of the forms that stand for one, an
-  getter call (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
-  each of which picks out something about the value before it, and may
-  itself be followed by another: `[1, 2, 3].length`, `it["x"][2]`. A
-  method call's or a call's arguments and a bracket form's key are
-  expressions: `it["items"][it["n"]]`. FVAL1 has none of these; the
-  methods are Flan's, and each type's page lists the ones its type has.
-* **Variables.** An identifier where a value could begin, other than a word
-  the value syntax reserves and the word `const`, is a variable: a reference
-  to a binding, such as `it` or `globals`. In FVAL1, such a word is a syntax
-  error. A variable of any name, an identifier or not, is also written
-  `#ident("<name>")`.
-* **Environments.** An expression is evaluated in an environment, which binds
-  names to values. The context running the evaluation decides what it binds,
-  over the [standard global
-  environment](../runtime/README.md#the-standard-global-environment), which
-  binds the built-in objects: `fvi` binds `it` to the value read and
-  `globals` to what the host provides.
-* **Parentheses.** `(` expression `)` is an expression, which a getter call
-  or any of the other forms may follow: `(1).type`, `(it["a"]).length`.
-* **Quoted member names.** The name after a `.` may be a quoted string, as a
-  record key may: `it."length"` is `it.length`, and a name which is not an
-  identifier is written this way.
-* **Everything applied to a value is a method call.** A getter call, a bracket
-  form, and a call are not operations of their own: `a.name` is another way
-  to write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`,
-  and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
-  the method so named (see
-  [core syntax and transformations](#core-syntax-and-transformations)). A
-  [function](../runtime/function.md) is an object which has the method
-  `op ()`.
-* **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
-  in a literal may be outside its FVAL1
-  [tag syntax](../data-model/README.md#tags), unquoted or quoted
-  (`#core.Globals {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
-  as the [`instance`](../data-model/instance.md#flan-syntax),
-  [`hash`](../data-model/hash.md#flan-syntax), and
-  [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
-  a value like any other, but FVAL1 cannot write it; the
-  [`debug` form](../formats/debug.md) can.
-* **Constructions.** Inside a compound literal, an array element, a record
-  value, and the count of a hole run each hold an expression, written as it
-  stands: `[it, 1]`, `{ n: it.length }`, `[void * n]`. A record key and
-  an instance's tag hold an expression only in parentheses, `{ (k): 1 }`,
-  `#(t)(1)`, since a word there is the key or the tag itself; and the
-  parentheses of the payload of an instance hold an expression
-  (`#Tag@1(it.length)`, `#EpochDay@1(it["day"])`). A literal with any
-  expression in it other than a literal value is a **construction**, which
-  builds its value each time it is evaluated. In FVAL1, a word other than the
-  reserved ones is a syntax error inside a literal, nothing follows a value
-  there but a `,` or the closing bracket, a `(` in any of these places is a
-  syntax error, and a
-  payload's parentheses hold only a value. Each type's page states what each
-  of its positions takes.
-* **`void` entries.** In a record literal, `void` may stand in place of a
-  property's value, `{ a: 1, a: void }`, meaning that the record has no
-  property with that key, as the
-  [`record`](../data-model/record.md#flan-syntax) page describes. A record
-  literal with one is a construction too. In FVAL1, `void` there is a syntax
-  error.
-* **Spread entries.** In an array or record literal, `...` and an expression
-  may stand among the elements or the entries: `[...it, 1]`,
-  `{ ...it, a: 1 }`. A spread entry places the elements of an array, or
-  the properties of a record, where it stands, as the
-  [`array`](../data-model/array.md#flan-syntax) and
-  [`record`](../data-model/record.md#flan-syntax) pages describe, and a
-  literal with one is a construction too. Among a method call's or a call's
-  arguments, the elements of an array may be spread the same way:
-  `it.f(...args)`. In
-  FVAL1, `...` is a syntax error.
-* **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
-  produces if `a` [produces `void`](#producing-void): `iota().name ??
-  "(unnamed)"`. In FVAL1, a `?` is a syntax error.
-* **Comparison operators.** `a :==: b`, `a :<: b`, `a == b`, `a < b`, and
-  ten more say whether two values are equal and how they are ordered, as the
-  [comparison operators](#comparison-operators) section describes:
-  `it.length :>: 3`. In FVAL1, none is a token.
-* **Boolean operators.** `a && b` and `a || b` are the "and" and "or" of two
-  `boolean`s, evaluating `b` only if it decides the result, as the
-  [boolean operators](#boolean-operators) section describes:
-  `it.length > 0 && it[0] == 1`. In FVAL1, neither is a token.
-* **The conditional operator.** `c ? a : b` is `a` if `c` is `true` and `b`
-  if it is `false`, evaluating only the one chosen, as the
-  [conditional operator](#the-conditional-operator) section describes:
-  `it.length > 0 ? it[0] : @none`. In FVAL1, `?` is not a token.
-* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, `a % b`,
-  and `a ** b` are the sum, difference, product, quotient, remainder, and
-  power of two `int`s, as the [arithmetic operators](#arithmetic-operators)
-  section describes: `it.length - 1`. In FVAL1, `+` and `-` are only a
-  number's sign, `/`, `%`, and `**` are no tokens, and `*` is only part of a
-  run of holes.
-* **Bitwise operators.** `a << b`, `a >> b`, `a & b`, `a ^ b`, and `a | b`
-  are the shifts and the bitwise "and", "exclusive or", and "or" of two
-  `int`s, as the [bitwise operators](#bitwise-operators) section describes:
-  `it & 0xff`. In FVAL1, none is a token.
-* **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
-  bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
-  itself of an `int` or a `float`, each a method call on the expression
-  after it, as the [prefix operators](#prefix-operators) section describes:
-  `!(it.length :>: 3)`, `-it[0]`. A sign directly before a number is part
-  of the number, as in FVAL1, unless it follows an operand, where it is the
-  binary operator. In FVAL1, `!` and `~` are not tokens, and a sign which is
-  not directly before a number is an invalid number.
-* **Statement sequences.** Several statements, one per line or separated by
-  `;`, are evaluated in order: `it.type; it.length`. A statement is an
-  expression, which yields its own result, or a declaration. In a list, a
-  line break outside every delimiter and comment ends a statement, as the
-  [statement sequences](#statement-sequences) section describes; everywhere
-  else, it is whitespace, as in FVAL1.
-* **Declarations.** `const <name> = <expression>` is a statement which binds
-  a name to a value for the statements after it, as the
-  [`const` declarations](#const-declarations) section describes: `const n =
-  it.length; [n, n]`. The word `const` is reserved.
-* **Blocks.** `{ <statement>; ... }` is an expression made of statements, in
-  a scope of its own, which produces the value of a final `=> <expression>`
-  statement, or `void` without one, as the [blocks](#blocks) section
-  describes: `{ const n = it.length; => [n, n] }`. A `{` begins a block
-  unless what follows it makes a record. In FVAL1, `{` always begins a
-  record, and `=>` is not a token.
-* **`if`.** `if (<test>) <block> else <block>` is an expression which
-  evaluates the test, a `boolean`, and then one of the blocks, producing what
-  it produces, as the [`if`](#if) section describes:
-  `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
-  `else` are reserved.
-* **`block` and named `break`.** `block <name> { ... }` is an expression
-  which evaluates its block, which `break <name> => <expr>` or
-  `break <name> => void` inside it ends at once, as the
-  [named blocks](#named-blocks-and-break) section describes. The words
-  `block` and `breaker` are reserved.
-* **`while`.** `while (<condition>) <block>` is an expression which
-  evaluates its block again and again while its condition, a `boolean`, is
-  `true`, which `break` and `continue` in it end early, as the
-  [`while`](#while) section describes. The words `while`, `break`, and
-  `continue` are reserved.
-* **Functions.** `fn <name>(<params>) <block>`, or `=> <expression>` in
-  place of the block, is an expression whose value is a new function, which
-  a call evaluates the block or expression of with the parameters bound to
-  the arguments, as the [functions](#functions) section describes:
-  `(fn (x, y) => x + y)(1, 2)`. A statement which is a named `fn` and
-  nothing else is a function statement, which binds the name, as a `const`
-  does. The word `fn` is reserved.
+### Statement sequences
 
-A literal never carries the `fval1:` format prefix, which names a text of
-FVAL1 rather than a part of a program.
+A `statementSequence` is one or more **statements**, each ended by a line break
+or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
+command line) accepts, and its statements are evaluated in order. A statement
+is an expression, a [`const` declaration](#const-declarations), or a
+[function statement](#function-statements). The rules of this section are the
+same for all of them; they are stated for an expression, and a declaration
+ends where its expression does.
+
+Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
+inside a comment or a string ends the statement, and stands for a `;`. Nothing else is
+considered: not what comes before the line break, and not what comes after it.
+Inside a delimiter, and inside a comment, a line break is whitespace, as it is
+everywhere else in Flan, and inside a string it is part of the string's token. To continue an expression across lines, put it in
+parentheses. So:
+
+* A line that begins with `.` does not continue the expression before it,
+  which has ended: the `.` is a syntax error, as it is at the start of any
+  expression. `(it` and then `.length)` on the next line is one
+  expression.
+* A line that begins with `[` or `(` begins a new expression (an array
+  literal, or a parenthesized expression), not a bracket form, a call, or the
+  arguments of a method named on the line before.
+* An expression that is incomplete at the line break is a syntax error there,
+  as it would be at the end of the text: `it.` at the end of a line has no
+  name after its `.`, `#Tag@1` no payload, `it ??` no alternative, and `!`
+  no operand.
+* A line that begins with `??` does not continue the expression before it,
+  which has ended: the `??` is a syntax error, as it is at the start of any
+  expression. `(it ??` and then `0)` on the next line is one expression.
+* A declaration is incomplete at a line break in the same way: `const n` at
+  the end of a line has no `=`, and `const n =` no expression. `const n = (`
+  and then `it.length)` on the next line is one declaration.
+* Inside a delimiter, which takes in a parenthesized expression, a part, a
+  bracket form's key, a method call's or a call's arguments, a form's payload,
+  and every array
+  and record literal, a line break ends nothing. A parenthesized expression or
+  a part holds one expression, never a statement sequence.
+* A line break inside a `/* ... */` comment is inside the comment, and ends
+  nothing. The one that ends a `//` comment is not inside it, and ends the
+  expression.
+* A line break is FVAL1's [line
+  break](../formats/fval1/README.md#tokens-whitespace-and-comments): `\n`,
+  `\r`, or `\r\n`.
+
+A `;` ends the statement before it, so that statements can share a line, and
+a single `;` may end the sequence. Line breaks between statements (before the
+first, after a `;`, and after the line break that ended a statement) are
+whitespace, as are blank lines and comments. A `;` must follow a statement
+on its line: an empty sequence, and an empty element (`;;`, a leading `;`, or a
+`;` that begins a line after a statement a line break ended, which is `;;`
+by the rule above), are syntax errors.
+
+Write a line break between statements, and `;` only between statements that
+share a line.
+
+```
+$ fvi '[1, 2, 3].length
+it["a"]; it["b"]
+["c"]
+(it["a"]
+  .type)' <<<'{ a: 1, b: 2 }'
+3
+1
+2
+[
+  "c"
+]
+@int
+```
+
+### `const` declarations
+
+A **`const` declaration** is a statement, not an expression: the word
+`const`, a name, an `=`, and an expression.
+
+```
+const <name> = <expression>
+```
+
+It evaluates the expression and binds the name to its value, and it yields no
+result of its own. It stands only where a statement does, in a statement
+sequence or a block: `const` inside an expression (in parentheses, in an array, among
+arguments, and so on) is a syntax error, and so is a declaration given where
+one expression is wanted.
+
+* **The name** is an identifier (not a string), and not a reserved word:
+  `void`, the keyword values (`true`, `false`, `null`, `undefined`,
+  `infinity`, `nan`), and the words of Flan's statements and keyword forms
+  (`const`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`,
+  `fn`, `return`) name no variable. Or it is written
+  [`#ident("<name>")`](#expressions), which declares any name at all, those
+  included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
+  then referred to by the same form.
+* **The expression** is any expression, to the end of the statement: in
+  `const x = a ?? b`, the name is bound to what the whole `void` wrangler
+  produces. It must produce a value: one which
+  [produces `void`](#producing-void) is a runtime error.
+* **Scope.** The name is in scope in the statements after the declaration,
+  through the end of the sequence, and nowhere else. It is not in scope in the
+  declaration's own expression, nor in the statements before it: a variable
+  of that name there refers to whatever binding is in scope there, and with
+  none it is an unbound variable.
+* **One declaration of a name per sequence.** A second declaration of a name
+  in the same sequence, by a `const` or a [function
+  statement](#function-statements), is a syntax error.
+* **Shadowing.** A declaration may give a name which the environment already
+  binds, such as `it` or `iota`. From the next statement on, the name refers
+  to the declaration's value; the declaration's own expression still sees the
+  environment's binding, so `const it = it["a"]` narrows `it` for the rest
+  of the sequence.
+
+Flan's scoping is **lexical**: a variable refers to the binding which is in
+scope at the place in the text where the variable is written, which is the
+nearest declaration of its name before the statement it is in, or else the
+environment's binding of the name (or the run of [function
+statements](#function-statements) it is in). Which binding that is depends
+only on where the name is written.
+
+A value of any type can be bound, an object included:
+
+```
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length; [n, n]
+const make = iota
+const first = make(); const second = make()
+[first.sequence, second.sequence]
+const shown = first.name ?? "(unnamed)"; shown'
+[3,3]
+[0,1]
+"(unnamed)"
+
+$ fvi --write-format=compact 'const it = it["a"]; it; it.length' <<<'{ a: [1, 2] }'
+[1,2]
+2
+
+$ fvi --no-read 'x; const x = 1'
+program:1:1: Unbound variable: `x`.
+
+$ fvi --no-read 'const x = 1; const x = 2'
+program:1:20: Cannot declare `x` twice.
+
+$ fvi --no-read '[const x = 1]'
+program:1:2: Cannot use `const` except to begin a statement.
+```
+
+### Blocks
+
+A **block** is an expression made of statements: a `{`, statements ended as
+a [statement sequence](#statement-sequences)'s are (by a line break outside
+every delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
+**result**, `=>` and an expression:
+
+```
+{ <statement>; ...; => <expression> }
+```
+
+The block evaluates its statements in order, each once, and then its
+result, and it produces the result's value; without a result, or if the
+result produces none, the block [produces `void`](#producing-void). The
+statements' own values are not used. A `=>` statement anywhere but last in a
+block is a syntax error, and so is one in a statement sequence, which has no
+result. A block holds at least a statement or a result: `{}` is the empty
+record, and an empty element (`{ ; }`) is a syntax error, as in a
+statement sequence. A block that does nothing is written `{ void }`, or
+simply `void`, which is the same.
+
+A block is a scope of its own: a name it declares (by a `const` or a
+[function statement](#function-statements)) is in scope from the statement
+after the declaration through the end of the block, its result included, and
+nowhere outside the block. It may declare a name which is in
+scope around it, which the block's declaration then hides inside the block;
+it may declare a name only once itself.
+
+**Block or record.** A block and a record literal both begin with `{`. What
+follows the `{` decides: it is a record if it is a `}` (the empty record), a
+`...`, a record key and a `:`, a parenthesized expression and a `:`, or an
+identifier and a `,` or a `}`; it is a block otherwise, whether or not what
+follows is a valid block. So `{ a: 1 }` is a record, `{ a }` and `{ a, b }`
+are records (not valid ones yet), and `{ a; }` and `{ a.b() }` are blocks.
+A reserved word is not an identifier, so `{ void }` and `{ true }` are
+blocks.
+
+```
+$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
+const n = 5; { const n = 1; => n }; n
+{ stdout.printStr("printed\n") }
+[{ => 1 }, { a: { => 2 } }]'
+[3,3]
+1
+5
+printed
+[1,{a:2}]
+
+$ fvi --no-read '{ => 1; 2 }'
+program:1:9: Cannot use a `=>` statement except as the last of a block.
+
+$ fvi --no-read '1; => 2'
+program:1:4: Cannot use a `=>` statement outside a block.
+```
+
+### Keyword forms
+
+The expressions which begin with a reserved word, `if` and `else`, `block`,
+`while`, and `fn`, and the escapes that `break` (named or not),
+`continue`, and `return` make, follow three rules together:
+
+* **A `{` is a block.** A `{` after the word and what goes with it
+  (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
+  `fn <name>(<params>)`) always begins a block, never a record: `if (c) {}`
+  is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
+  block. A block is required there, but for `fn`, which takes `=>` and an
+  expression in its place as well.
+* **One line.** Where a line break ends a statement (in a statement sequence or
+  a block, outside every delimiter), it ends these forms too, so a `{` of
+  theirs, and an `else`, must be on the same line as what comes before them:
+  `} else {`, not `else` at the start of a line. Inside parentheses,
+  brackets, or a call's arguments, line breaks are whitespace, and the parts
+  of such a form may be on separate lines.
+* **Not an operand.** Such a form ends the expression it begins: nothing may
+  follow it in the expression, and no operator may take it as an operand,
+  unless it is in parentheses. `if (c) { => 1 }.type` and
+  `1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is
+  not. It may stand wherever an expression may otherwise: as a statement, a
+  `const` value, a block's result, an argument, an array element, or a
+  record value.
+
+### `if`
+
+An **`if`** is an expression which chooses between two others by a test:
+
+```
+if (<test>) <block>
+if (<test>) <block> else <block>
+if (<test>) <block> else if (<test>) <block> ...
+```
+
+It evaluates the test, an expression in parentheses, which must produce a
+`boolean`: if it produces `void`, or a value of another type, that is a
+runtime error, located at the test. If the test is `true`, the `if`
+evaluates the first block and produces what it produces; if `false`, the
+`else` block, and produces what that produces, or, with no `else`,
+`void`. Only the block the test chooses is evaluated. A block produces a
+value only through its `=>` statement (see [blocks](#blocks)), so an `if`
+which yields a value is written with one in each block:
+`if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
+instead of a block, to choose among more than two.
+
+An `if` is a [keyword form](#keyword-forms): its blocks are blocks, never
+records, its `else` is on the line of the `}` before it (an `else` at the
+start of a line is a syntax error), and it is an operand only in
+parentheses.
+
+```
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
+if (n > 2) { => @long } else { => @short }
+if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
+if (false) { => 1 }
+[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).type]'
+@long
+@three
+[1,@int]
+
+$ fvi --no-read 'if (1) { => 2 }'
+program:1:5: If test must be a value of type `boolean`; got `int`.
+```
+
+### Named blocks and `break`
+
+A **`block`** is an expression which evaluates a block that may end early,
+with a value or with none; a **named `break`** ends it:
+
+```
+block <name> { ... }
+break <name> => <expression>
+break <name> => void
+```
+
+A `block` makes a new breaker, an object of class `Breaker` (see
+[breakers](../runtime/breaker.md)), binds it for the block, and evaluates the
+block. While the block is being evaluated, `break <name> => <expression>`
+ends it at once with the expression's value, which must be a value: an
+expression which produces none there is an error, as for any argument; and
+`break <name> => void` ends it with `void`. If neither is evaluated, the
+`block` produces what its block produces. A `break` ends whatever is being
+evaluated inside the block, however deeply: the rest of an array, a call's
+other arguments, an `if`, a `while`, an inner `block` (a `break` of an outer
+block ends the inner `block` too, which produces nothing). A runtime error
+in the block is not caught: it goes on out of the `block`.
+
+A `break` is named when an identifier and then a `=>` follow the word
+`break` directly; otherwise it is a loop's `break` (see [`while`](#while)),
+so `break k` alone ends a loop with the value of `k`. A named `break` needs
+no loop around it. The value after the `=>` is a whole expression, a `?:`
+included, and a keyword form without parentheses; a `{` there begins a
+record or a block expression (`break k => { a: 1 }` breaks with the record),
+and a `?` the [`?` operator](#the--operator). The word `void` alone there
+(followed by the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
+where a line break ends a statement, a line break) means no argument (the
+`break` gives `void`), rather than an argument which produces `void`; a
+`void` which begins a larger expression (`void ?? 1`) is part of the value.
+
+**The desugaring.** The breaker is bound under the name `break <name>`,
+which is not an identifier, so the plain `<name>` is not bound:
+`break <name> => void` is a call of the breaker's method `break`
+(`#ident("break <name>").break()`), and `break <name> => <expression>`
+passes it the expression's value. The other escapes are made the same way:
+a `while` binds two breakers, under `break break` and `break continue`, and
+a function whose body uses `return` binds one under `break return`, so that
+`break`, `continue`, and `return`, with or without a value, are calls of
+`break` on the variables of those names (see [`while`](#while),
+[functions](#functions), and
+[from text to nodes](./ast.md#from-text-to-nodes)). None of these names is
+an identifier, so no declaration or parameter written with an identifier
+can take one. A program can still name one with `#ident()`, to refer to it
+or to declare it, and gets the result of what it wrote: in a function
+whose body declares `const #ident("break return") = 5`, a later `return`
+calls `break` on `5`, which is the runtime error for an `int`, which has no
+such method. To have a breaker itself as a value, to pass it along, say,
+write `breaker <name>`. Once the `block` which made a breaker has finished, a call
+of its `break` is a runtime error (worded for a `return`, `break`, or
+`continue` by that keyword; see [errors](./errors.md)). A breaker is an
+identity-bearing object, so each `block` evaluated takes the next `iota`
+sequence number.
+
+A `block` and a `break` are [keyword forms](#keyword-forms). `<name>` is an
+identifier, not a reserved word.
+
+```
+$ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
+block found { if (items[1] == 1) { break found => @one }; => @none }
+block k { => [1, break k => 9, 3] }
+block a { => [block b { break a => 1 }, 2] }
+block k { => (breaker k).class.name }'
+@one
+9
+1
+@Breaker
+```
+
+### `while`
+
+A **`while`** is an expression which evaluates a block again and again, for
+as long as a condition is `true`:
+
+```
+while (<condition>) <block>
+break
+break <expression>
+break void
+continue
+```
+
+Before each time round, it evaluates the condition, which must produce a
+`boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
+and then the condition again; if it is `false`, the `while` ends, and
+produces `void`. Inside the block (and the condition), `break` (or
+`break void`) ends the `while` at once, with `void`, and
+`break <expression>` ends it with the expression's value (which must be a
+value, as with a named `break`); `continue`
+ends the current time round at once, and the condition is evaluated again.
+A `break` or `continue` refers to the innermost `while` around it in the
+text, even from inside a [function](#functions) defined within that
+`while`; one with no `while` around it is a syntax error, and so is a
+value after `continue`. A `break`'s value follows the word directly, a
+whole expression, a `?:` included, and a keyword form without parentheses,
+and `void` alone there means no argument, as after a named `break`'s `=>` (see
+[named blocks](#named-blocks-and-break)). What ends the `break` ends it with
+`void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
+where a line break ends a statement, a line break. So, as in JS, a `break`
+followed by a line break breaks with `void`, and the next line is a statement of
+its own. A `=>` directly after `break` is a syntax error.
+A `while` and these words are [keyword forms](#keyword-forms).
+
+A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
+forever, and two [`block`](#named-blocks-and-break)s, whose breakers
+`break` and `continue` call:
+
+```
+while (c) { body }   is defined as
+block break { loop { block continue {
+  if (c) { body } else { break break => void } } } }
+```
+
+so `break` is `break break => void` and `continue` is
+`break continue => void`, where a `block` named `break` or `continue` cannot
+be written directly, those words being reserved. Since each time round
+evaluates the inner `block`, each makes a new breaker, and takes the next
+`iota` sequence number. To end an
+outer `while` from an inner one, name a `block` around it: there is no
+other syntax for it.
+
+```
+$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
+block done { while (true) { while (true) { break done => @outer } } }
+[while (true) { break @value }]'
+@outer
+[@value]
+
+$ printf '3 1 4' | flan --eval 'while (true) {
+  const v = stdin.readValue() ?? (break)
+  if (v == 1) { continue }
+  stdout.printValue(v)
+}'
+3
+4
+
+$ fvi --no-read 'continue'
+program:1:1: Cannot use `continue` outside a loop.
+```
+
+### Functions
+
+A **function** expression makes a new function:
+
+```
+fn <name>(<params>) <block>
+fn <name>(<params>) => <expression>
+```
+
+The name is optional. The parameters, in parentheses and separated by
+commas, are the required ones, each an identifier; then the optional ones,
+each an identifier and `?` (`x?`); and then, last, at most one rest
+parameter, `...` and an identifier. No two have the same name, and none is a
+reserved word. A function is a [keyword form](#keyword-forms), and
+its block, or its `=>`, must be on the line of its `)` where a line break
+ends a statement.
+
+Evaluating a function expression makes a new
+[function](../runtime/function.md), an object with an `iota` of its own
+(taking the next sequence number), whose name is the function's name, if it
+has one. The function closes over the environment the expression is
+evaluated in: a call of it evaluates the block, or the expression after
+`=>`, in a scope inside that environment, in which each required parameter
+is bound to the argument in its place; each optional parameter to the
+argument in its place, if the call gives one, and otherwise to
+[`void`](#producing-void); and the rest parameter, if there is one, to an array
+of the arguments after those (empty if there are none). The call produces
+what the block produces (its `=>` value, or `void` without one), or what
+the expression produces. A call with fewer arguments than there are required
+parameters, or, with no rest parameter, more than there are required and
+optional ones together, is a runtime error. A named function is bound to its
+own name in that scope too, so that it can call itself; the name is bound
+nowhere else, unless the function is a [function
+statement](#function-statements).
+
+An omitted optional parameter is bound, so referring to it is no unbound
+variable, but the reference produces `void`, which is an error where a
+value is required, as for any expression which produces `void`. A
+[`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), and the
+[`?` operator](#the--operator) tells whether it was given (`if (?x) {
+... }`).
+
+```
+$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3)
+const fact = fn f(n) => n <= 1 ? 1 : n * f(n - 1); fact(10)
+const k = 10; (fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
+add(1)'
+5
+3628800
+[1,[2,3],10]
+program:4:1-6: Function takes 2 arguments; got 1.
+
+$ fvi --no-read --write-format=compact 'const greet = fn (name, greeting?) => [greeting ?? "hello", name]
+greet("Flan"); greet("Flan", "hi")
+const f = fn (a, b?, ...rest) => [a, ?b, rest]; f(1); f(1, 2, 3, 4)
+greet()'
+["hello","Flan"]
+["hi","Flan"]
+[1,false,[]]
+[1,true,[3,4]]
+program:4:1-7: Function takes 1 or 2 arguments; got 0.
+```
+
+A **`return`** ends a call of the innermost function around it at once:
+`return` alone with `void`, and `return <expression>` with the
+expression's value. Its value follows it as a `break`'s does (see
+[`while`](#while)), so a `return` followed by a line break returns `void`,
+as in JS. A `return` refers to the innermost function written around it,
+never to one which only calls the function it is in; with no function
+around it, it is a syntax error. A function whose body uses `return` makes
+the breaker `return` invokes (taking the next sequence number) on each
+call; one whose body does not makes none.
+
+```
+$ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
+sign(-5); sign(0); sign(7)
+(fn () { while (true) { return @fromLoop } })()
+(fn () { return })() ?? @none'
+@negative
+@zero
+@positive
+@fromLoop
+@none
+
+$ fvi --no-read 'return 1'
+program:1:1: Cannot use `return` outside a function.
+```
+
+A `break` reaches out of a function: a function made inside a `block` can
+end it with `break <name> => ...`, and one made inside a `while` can end
+the loop with `break`, or go round again with `continue`, wherever the
+function is called from, as long as the `block` or `while` is still being
+evaluated. A call after that is the runtime error of a finished breaker.
+
+```
+$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }
+while (true) { const stop = fn () { break @done }; stop() }
+const late = block k { => fn () { break k => 1 } }; late()'
+@out
+@done
+program:3:35-46: Cannot `break`: its block has finished.
+```
+
+### Function statements
+
+A statement which is a named function expression and nothing else (nothing
+after it in the statement, and not in parentheses) is a **function
+statement**:
+
+```
+fn <name>(<params>) <block>
+fn <name>(<params>) => <expression>
+```
+
+It is not an expression, and yields no result of its own: like a
+[`const` declaration](#const-declarations), it binds its name, to the
+function, for the statements after it in its list or block, the result of a
+block included. As for a `const`, a statement before it does not see the
+name (there is no hoisting, unlike JS's function declarations), a name is
+declared once per statement sequence or block, by a function statement or a `const`, and a
+second declaration is a syntax error, and the name may hide a binding of the
+same name outside the block. A function statement is evaluated when its turn
+comes, making a new function each time, as a function expression does.
+
+Adjacent function statements, with no other statement between them, are a
+**run**, and a run's functions are defined together: each closes over an
+environment in which every name of the run is bound, so each can call any of
+them, in either order, and they can be mutually recursive (the semantics of
+`letrec`). A run of one is a function which can call itself by its name.
+Anything else between two function statements (a `const`, or an
+expression) ends the run: a function in the earlier run does not see the
+names of the later one.
+
+Any other `fn` is an expression: one in parentheses, one with something
+after it in the statement (as a call), and an anonymous one. `(fn f(x) =>
+x)` is a function, bound to no name outside its own body. So `flan --eval
+'fn f(x) => x'` prints nothing, since the text is a block without a result
+(see [`flan`](../flan-cmd/README.md)), and `flan --eval '(fn f(x) => x)'`
+prints the function.
+
+How deeply calls can nest is bounded: see [the limit on recursion
+depth](../limits.md#recursion-depth).
+
+```
+$ fvi --no-read --write-format=compact 'fn isEven(n) => n == 0 ? true : isOdd(n - 1)
+fn isOdd(n) => n == 0 ? false : isEven(n - 1)
+[isEven(10), isOdd(10)]
+const base = 100; { fn add(x) => base + x; => add(1) }'
+[true,false]
+101
+
+$ fvi --no-read 'twice(2); fn twice(x) => x * 2'
+program:1:1-5: Unbound variable: `twice`.
+
+$ fvi --no-read 'const f = 1; fn f() => 2'
+program:1:17: Cannot declare `f` twice.
+```
 
 ## Expressions
 
-An expression is a variable, a literal, or a parenthesized expression; or it
-is an expression followed by a getter call, a method call, a bracket form, or a
-call, which applies to the value of the expression before it, its
+An expression is a variable, a literal, a parenthesized expression, or one
+of the [keyword forms](#keyword-forms) (a block, an `if`, a named block, a
+`while`, a function, and the escapes `break`, `continue`, and `return`); or
+it is an expression followed by a getter call, a method call, a bracket
+form, or a call, which applies to the value of the expression before it, its
 **receiver**; or it is a [prefix operator](#prefix-operators) and the
-expression after it, its operand; or it is a
-[`void` wrangler](#the-void-wrangler), two or more of those with a `??`
-between each and the next. The names in backticks below
-are those of the
-[grammar](#grammar) at the end of this page.
+expression after it, its operand; or it is two or more of those with binary
+operators between each and the next, as the
+[operator clusters](#operator-clusters) allow; or it is a
+[conditional](#the-conditional-operator), `c ? a : b`. The names in
+backticks below are those of the [grammar](#grammar) at the end of this
+page.
 
 * A `variable` is an [identifier](../data-model/README.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,
@@ -200,10 +639,12 @@ are those of the
   evaluated in. Which names are bound is the evaluating context's business:
   `fvi` binds `it` to the value that was read (not with `--no-read`) and
   [`globals`](../runtime/globals.md) to what the host provides, as its
-  [manual](../fvi/README.md#expressions) describes. The words the value syntax
-  reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
-  `void`) are never variables: the first six are literals, and `void` is
-  an expression which produces `void` (the empty
+  [manual](../fvi/README.md#expressions) describes. The words of Flan's
+  statements and keyword forms (`const`, `if`, and the rest; see
+  [`const` declarations](#const-declarations)) are never variables, and nor
+  are the words the value syntax reserves (`true`, `false`, `null`,
+  `undefined`, `infinity`, `nan`, and `void`): the first six are literals,
+  and `void` is an expression which produces `void` (the empty
   [block](#blocks), as `{ void }` is). As an array element or a record
   entry's value, where `void` would be no element or no entry, `void` is
   the syntax of the literal there, with the same sense: an array
@@ -272,7 +713,7 @@ are those of the
   error).
 * The **key positions** are a record key and an instance's tag. A word there
   is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
-  `"value"`), so an expression there is written in parentheses, as a
+  `@value`), so an expression there is written in parentheses, as a
   **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
 * The **arguments** of a method call or a call, and the key of a bracket
   form, each hold an expression (or, among arguments, a spread entry, below),
@@ -345,7 +786,7 @@ are those of the
   [arrays](./ast.md#arrays) and [records](./ast.md#records) on the page on
   Flan AST types), evaluated left to right.
 * A **parenthesized expression** is `(` then a single expression (not a
-  list, so a `;` inside the parentheses is a syntax error, as is an empty
+  statement sequence, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows
   the `)` applies to that: `(it["a"]).length`, `((1)).type`. Inside the
   parentheses, a variable is the reference it is anywhere else. Where an
@@ -374,8 +815,9 @@ managed: a variable, a literal, or a parenthesized
 expression, and the method call `.name(arguments)` applied to an expression,
 where `name` is an identifier or a string and each argument is an expression
 or an argument spread. (This section is about expressions. A
-[`const` declaration](#const-declarations) is a statement, and no form of
-expression is defined by it or defines it.) A variable's two spellings, the
+[`const` declaration](#const-declarations) and a
+[function statement](#function-statements) are statements, and no form of
+expression is defined by them or defines them.) A variable's two spellings, the
 identifier and `#ident("<name>")`, are one form written two ways: neither
 is defined by the other, and neither is an operator form.
 A construction is core syntax too, not an operator: it is the literal's own
@@ -386,8 +828,14 @@ The [`void` wrangler](#the-void-wrangler), `a ?? b`, is core syntax as well,
 and is an operator: it is what `a` produces if that is a value, and
 otherwise what `b` produces, and it cannot be a call of a method of `a`,
 since where `a` produces `void` there is no receiver to call one on.
+So are the forms that direct evaluation, each of which is the node of the
+[Flan AST](./ast.md) it parses to: a [block](#blocks), an [`if`](#if), a
+[function](#functions), the loop that a [`while`](#while) is made of, and
+the test of whether an expression produces `void` that the
+[`?` operator](#the--operator) is made of (see
+[from text to nodes](./ast.md#from-text-to-nodes)).
 Every other form is defined by a transformation into the core syntax rather
-than by a meaning of its own, as a call of a method whose name the form
+than by a meaning of its own, most as a call of a method whose name the form
 gives:
 
 * The getter call `a.name` is defined as `a."get name"()`: a call, with no
@@ -398,21 +846,32 @@ gives:
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
   `op ()` with the same arguments.
 
-A [comparison operator](#comparison-operators) is defined by a
-transformation too, as a call of a function and not of a method of an
-operand: `a :==: b` is defined as `intrinsics."infix :==:"(a, b)`, and each of
-the other thirteen likewise, with its own name. So is an
-[arithmetic operator](#arithmetic-operators): `a + b` is defined as
-`intrinsics."infix +"(a, b)`, and `-`, `*`, `/`, and `%` likewise; each of
-these calls the first operand's method `op +` (or `op -`, `op *`, `op /`,
-`op %`) with the second.
+A [comparison](#comparison-operators),
+[arithmetic](#arithmetic-operators), or [bitwise](#bitwise-operators)
+operator is defined by a transformation too, as a call of a method of the
+[intrinsics object](../runtime/intrinsics.md) and not of an operand (written
+`intrinsics` here, though the transformation reaches the object without
+looking up any variable): `a :==: b` is defined as
+`intrinsics."infix :==:"(a, b)`, `a + b` as `intrinsics."infix +"(a, b)`,
+and each of the others likewise, its method named `infix`, one space, and
+the operator. An arithmetic or bitwise operator's method calls the first
+operand's method of the same operator (`op +`, `op **`, `op &`, and so on)
+with the second; a comparison's compares the two as its section describes.
 
-A [prefix operator](#prefix-operators) is defined by a transformation too, as
-a call of a method of its operand, with no arguments: `!a` is defined as
-`(a)."op !"()`, `~a` as `(a)."op ~"()`, `+a` as `(a)."op +"()`, and `-a` as
-`(a)."op -"()`.
+A [prefix operator](#prefix-operators) other than `?` is defined by a
+transformation too, as a call of a method of its operand, with no
+arguments: `!a` is defined as `(a)."op !"()`, `~a` as `(a)."op ~"()`, `+a`
+as `(a)."op +"()`, and `-a` as `(a)."op -"()`.
 
-The bracket form, the call, and the four prefix operators are the
+The [boolean operators](#boolean-operators) and the
+[conditional operator](#the-conditional-operator) are defined as `if`s, and
+`?a` as a call of `op !` on the test of whether `a` produces `void`, as
+their sections describe. `break`, `continue`, and `return` are each a call
+of the method `break` of a [breaker](../runtime/breaker.md), as the
+[named blocks](#named-blocks-and-break) section describes.
+
+The bracket form, the call, and the four prefix operators `!`, `~`, `+`,
+and `-` are the
 **operator forms**: the forms whose method is named for the form's
 operator, where a getter call's and a method call's is named by the name
 written after the `.`. The method of an
@@ -441,12 +900,13 @@ Each of these four forms follows an expression and applies to its value, the
 receiver. What each is written with is an operator: the `.` of a method call
 or a getter call is the **method call operator**, the `[...]` of a bracket
 form is the **compound-value access operator**, and the `(...)` of a call is
-the **call operator**. These three and the binary operators, which are `??`
-(see [the `void` wrangler](#the-void-wrangler)) and the
-[comparison operators](#comparison-operators) (`:==:`, `:<:`, `==`, `<`, and
-the rest),
-are the **expression operators**: an expression operator is what may follow an
-expression to go on with it.
+the **call operator**. These three, the binary operators (`??`, and the
+[comparison](#comparison-operators), [boolean](#boolean-operators),
+[arithmetic](#arithmetic-operators), and [bitwise](#bitwise-operators)
+operators: `:==:`, `==`, `&&`, `+`, `&`, and the rest), and the `?` of the
+[conditional operator](#the-conditional-operator) are the **expression
+operators**: an expression operator is what may follow an expression to go
+on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument
@@ -1103,561 +1563,6 @@ A prefix operator (`?`, `!`, `~`, `+`, `-`) is in no cluster: it binds tighter
 than every binary operator, and stands beside any of them but `??` (see
 [prefix operators](#prefix-operators)).
 
-### Statement sequences
-
-A `statementSequence` is one or more **statements**, each ended by a line break
-or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
-command line) accepts, and its statements are evaluated in order. A statement
-is an expression, a [`const` declaration](#const-declarations), or a
-[function statement](#function-statements). The rules of this section are the
-same for all of them; they are stated for an expression, and a declaration
-ends where its expression does.
-
-Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
-inside a comment or a string ends the statement, and stands for a `;`. Nothing else is
-considered: not what comes before the line break, and not what comes after it.
-Inside a delimiter, and inside a comment, a line break is whitespace, as it is
-everywhere else in Flan, and inside a string it is part of the string's token. To continue an expression across lines, put it in
-parentheses. So:
-
-* A line that begins with `.` does not continue the expression before it,
-  which has ended: the `.` is a syntax error, as it is at the start of any
-  expression. `(it` and then `.length)` on the next line is one
-  expression.
-* A line that begins with `[` or `(` begins a new expression (an array
-  literal, or a parenthesized expression), not a bracket form, a call, or the
-  arguments of a method named on the line before.
-* An expression that is incomplete at the line break is a syntax error there,
-  as it would be at the end of the text: `it.` at the end of a line has no
-  name after its `.`, `#Tag@1` no payload, `it ??` no alternative, and `!`
-  no operand.
-* A line that begins with `??` does not continue the expression before it,
-  which has ended: the `??` is a syntax error, as it is at the start of any
-  expression. `(it ??` and then `0)` on the next line is one expression.
-* A declaration is incomplete at a line break in the same way: `const n` at
-  the end of a line has no `=`, and `const n =` no expression. `const n = (`
-  and then `it.length)` on the next line is one declaration.
-* Inside a delimiter, which takes in a parenthesized expression, a part, a
-  bracket form's key, a method call's or a call's arguments, a form's payload,
-  and every array
-  and record literal, a line break ends nothing. A parenthesized expression or
-  a part holds one expression, never a list.
-* A line break inside a `/* ... */` comment is inside the comment, and ends
-  nothing. The one that ends a `//` comment is not inside it, and ends the
-  expression.
-* A line break is FVAL1's [line
-  break](../formats/fval1/README.md#tokens-whitespace-and-comments): `\n`,
-  `\r`, or `\r\n`.
-
-A `;` ends the statement before it, so that statements can share a line, and
-a single `;` may end the list. Line breaks between statements (before the
-first, after a `;`, and after the line break that ended a statement) are
-whitespace, as are blank lines and comments. A `;` must follow a statement
-on its line: an empty list, and an empty element (`;;`, a leading `;`, or a
-`;` that begins a line after a statement a line break ended, which is `;;`
-by the rule above), are syntax errors.
-
-Write a line break between statements, and `;` only between statements that
-share a line.
-
-```
-$ fvi '[1, 2, 3].length
-it["a"]; it["b"]
-["c"]
-(it["a"]
-  .type)' <<<'{ a: 1, b: 2 }'
-3
-1
-2
-[
-  "c"
-]
-@int
-```
-
-### `const` declarations
-
-A **`const` declaration** is a statement, not an expression: the word
-`const`, a name, an `=`, and an expression.
-
-```
-const <name> = <expression>
-```
-
-It evaluates the expression and binds the name to its value, and it yields no
-result of its own. It stands only where a statement does, in a statement
-list: `const` inside an expression (in parentheses, in an array, among
-arguments, and so on) is a syntax error, and so is a declaration given where
-one expression is wanted.
-
-* **The name** is an identifier (not a string), and not a reserved word:
-  `const`, `void`, and the keyword values (`true`, `false`, `null`,
-  `undefined`, `infinity`, `nan`) name no variable. Or it is written
-  [`#ident("<name>")`](#expressions), which declares any name at all, those
-  included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
-  then referred to by the same form.
-* **The expression** is any expression, to the end of the statement: in
-  `const x = a ?? b`, the name is bound to what the whole `void` wrangler
-  produces. It must produce a value: one which
-  [produces `void`](#producing-void) is a runtime error.
-* **Scope.** The name is in scope in the statements after the declaration,
-  through the end of the list, and nowhere else. It is not in scope in the
-  declaration's own expression, nor in the statements before it: a variable
-  of that name there refers to whatever binding is in scope there, and with
-  none it is an unbound variable.
-* **One declaration of a name per list.** A second declaration of a name in
-  the same list, by a `const` or a [function
-  statement](#function-statements), is a syntax error.
-* **Shadowing.** A declaration may give a name which the environment already
-  binds, such as `it` or `iota`. From the next statement on, the name refers
-  to the declaration's value; the declaration's own expression still sees the
-  environment's binding, so `const it = it["a"]` narrows `it` for the rest
-  of the list.
-
-Flan's scoping is **lexical**: a variable refers to the binding which is in
-scope at the place in the text where the variable is written, which is the
-nearest declaration of its name before the statement it is in, or else the
-environment's binding of the name (or the run of [function
-statements](#function-statements) it is in). Which binding that is depends
-only on where the name is written.
-
-A value of any type can be bound, an object included:
-
-```
-$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length; [n, n]
-const make = iota
-const first = make(); const second = make()
-[first.sequence, second.sequence]
-const shown = first.name ?? "(unnamed)"; shown'
-[3,3]
-[0,1]
-"(unnamed)"
-
-$ fvi --write-format=compact 'const it = it["a"]; it; it.length' <<<'{ a: [1, 2] }'
-[1,2]
-2
-
-$ fvi --no-read 'x; const x = 1'
-program:1:1: Unbound variable: `x`.
-
-$ fvi --no-read 'const x = 1; const x = 2'
-program:1:20: Cannot declare `x` twice.
-
-$ fvi --no-read '[const x = 1]'
-program:1:2: Cannot use `const` except to begin a statement.
-```
-
-### Blocks
-
-A **block** is an expression made of statements: a `{`, statements ended as
-a [statement sequence](#statement-sequences)'s are (by a line break outside
-every delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
-**result**, `=>` and an expression:
-
-```
-{ <statement>; ...; => <expression> }
-```
-
-The block evaluates its statements in order, each once, and then its
-result, and it produces the result's value; without a result, or if the
-result produces none, the block [produces `void`](#producing-void). The
-statements' own values are not used. A `=>` statement anywhere but last in a
-block is a syntax error, and so is one in a statement sequence, which has no
-result. A block holds at least a statement or a result: `{}` is the empty
-record, and an empty element (`{ ; }`) is a syntax error, as in a list. A
-block that does nothing is written `{ void }`, or simply `void`, which is
-the same.
-
-A block is a scope of its own: a name it declares (by a `const` or a
-[function statement](#function-statements)) is in scope from the statement
-after the declaration through the end of the block, its result included, and
-nowhere outside the block. It may declare a name which is in
-scope around it, which the block's declaration then hides inside the block;
-it may declare a name only once itself.
-
-**Block or record.** A block and a record literal both begin with `{`. What
-follows the `{` decides: it is a record if it is a `}` (the empty record), a
-`...`, a record key and a `:`, a parenthesized expression and a `:`, or an
-identifier and a `,` or a `}`; it is a block otherwise, whether or not what
-follows is a valid block. So `{ a: 1 }` is a record, `{ a }` and `{ a, b }`
-are records (not valid ones yet), and `{ a; }` and `{ a.b() }` are blocks.
-A reserved word is not an identifier, so `{ void }` and `{ true }` are
-blocks.
-
-```
-$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
-const n = 5; { const n = 1; => n }; n
-{ stdout.printStr("printed\n") }
-[{ => 1 }, { a: { => 2 } }]'
-[3,3]
-1
-5
-printed
-[1,{a:2}]
-
-$ fvi --no-read '{ => 1; 2 }'
-program:1:9: Cannot use a `=>` statement except as the last of a block.
-
-$ fvi --no-read '1; => 2'
-program:1:4: Cannot use a `=>` statement outside a block.
-```
-
-### Keyword forms
-
-The expressions which begin with a reserved word, `if` and `else`, `block`,
-`while`, and `fn`, and the escapes that `break` (named or not),
-`continue`, and `return` make, follow three rules together:
-
-* **A `{` is a block.** A `{` after the word and what goes with it
-  (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
-  `fn <name>(<params>)`) always begins a block, never a record: `if (c) {}`
-  is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
-  block. A block is required there, but for `fn`, which takes `=>` and an
-  expression in its place as well.
-* **One line.** Where a line break ends a statement (in a statement sequence or
-  a block, outside every delimiter), it ends these forms too, so a `{` of
-  theirs, and an `else`, must be on the same line as what comes before them:
-  `} else {`, not `else` at the start of a line. Inside parentheses,
-  brackets, or a call's arguments, line breaks are whitespace, and the parts
-  of such a form may be on separate lines.
-* **Not an operand.** Such a form ends the expression it begins: nothing may
-  follow it in the expression, and no operator may take it as an operand,
-  unless it is in parentheses. `if (c) { => 1 }.type` and
-  `1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is
-  not. It may stand wherever an expression may otherwise: as a statement, a
-  `const` value, a block's result, an argument, an array element, or a
-  record value.
-
-### `if`
-
-An **`if`** is an expression which chooses between two others by a test:
-
-```
-if (<test>) <block>
-if (<test>) <block> else <block>
-if (<test>) <block> else if (<test>) <block> ...
-```
-
-It evaluates the test, an expression in parentheses, which must produce a
-`boolean`: if it produces `void`, or a value of another type, that is a
-runtime error, located at the test. If the test is `true`, the `if`
-evaluates the first block and produces what it produces; if `false`, the
-`else` block, and produces what that produces, or, with no `else`,
-`void`. Only the block the test chooses is evaluated. A block produces a
-value only through its `=>` statement (see [blocks](#blocks)), so an `if`
-which yields a value is written with one in each block:
-`if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
-instead of a block, to choose among more than two.
-
-An `if` is a [keyword form](#keyword-forms): its blocks are blocks, never
-records, its `else` is on the line of the `}` before it (an `else` at the
-start of a line is a syntax error), and it is an operand only in
-parentheses.
-
-```
-$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
-if (n > 2) { => @long } else { => @short }
-if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
-if (false) { => 1 }
-[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).type]'
-@long
-@three
-[1,@int]
-
-$ fvi --no-read 'if (1) { => 2 }'
-program:1:5: If test must be a value of type `boolean`; got `int`.
-```
-
-### Named blocks and `break`
-
-A **`block`** is an expression which evaluates a block that may end early,
-with a value or with none; a **named `break`** ends it:
-
-```
-block <name> { ... }
-break <name> => <expression>
-break <name> => void
-```
-
-A `block` makes a new breaker, an object of class `Breaker` (see
-[breakers](../runtime/breaker.md)), binds it for the block, and evaluates the
-block. While the block is being evaluated, `break <name> => <expression>`
-ends it at once with the expression's value, which must be a value: an
-expression which produces none there is an error, as for any argument; and
-`break <name> => void` ends it with `void`. If neither is evaluated, the
-`block` produces what its block produces. A `break` ends whatever is being
-evaluated inside the block, however deeply: the rest of an array, a call's
-other arguments, an `if`, a `while`, an inner `block` (a `break` of an outer
-block ends the inner `block` too, which produces nothing). A runtime error
-in the block is not caught: it goes on out of the `block`.
-
-A `break` is named when an identifier and then a `=>` follow the word
-`break` directly; otherwise it is a loop's `break` (see [`while`](#while)),
-so `break k` alone ends a loop with the value of `k`. A named `break` needs
-no loop around it. The value after the `=>` is a whole expression, a `?:`
-included, and a keyword form without parentheses; a `{` there begins a
-record or a block expression (`break k => { a: 1 }` breaks with the record),
-and a `?` the [`?` operator](#the--operator). The word `void` alone there
-(followed by the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
-where a line break ends a statement, a line break) means no argument (the
-`break` gives `void`), rather than an argument which produces `void`; a
-`void` which begins a larger expression (`void ?? 1`) is part of the value.
-
-The breaker is bound under the name `break <name>`, which is not an
-identifier, so the plain `<name>` is not bound: `break <name> => void` is a
-call of the breaker's method `break` (`#ident("break <name>").break()`),
-and `break <name> => <expression>` passes it the expression's value. To
-have the breaker itself as a value, to pass it along, say, write
-`breaker <name>`. Once the `block` which made a breaker has finished, a call
-of its `break` is a runtime error (worded for a `return`, `break`, or
-`continue` by that keyword; see [errors](./errors.md)). A breaker is an
-identity-bearing object, so each `block` evaluated takes the next `iota`
-sequence number.
-
-A `block` and a `break` are [keyword forms](#keyword-forms). `<name>` is an
-identifier, not a reserved word.
-
-```
-$ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
-block found { if (items[1] == 1) { break found => @one }; => @none }
-block k { => [1, break k => 9, 3] }
-block a { => [block b { break a => 1 }, 2] }
-block k { => (breaker k).class.name }'
-@one
-9
-1
-@Breaker
-```
-
-### `while`
-
-A **`while`** is an expression which evaluates a block again and again, for
-as long as a condition is `true`:
-
-```
-while (<condition>) <block>
-break
-break <expression>
-break void
-continue
-```
-
-Before each time round, it evaluates the condition, which must produce a
-`boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
-and then the condition again; if it is `false`, the `while` ends, and
-produces `void`. Inside the block (and the condition), `break` (or
-`break void`) ends the `while` at once, with `void`, and
-`break <expression>` ends it with the expression's value (which must be a
-value, as with a named `break`); `continue`
-ends the current time round at once, and the condition is evaluated again.
-A `break` or `continue` refers to the innermost `while` around it in the
-text, even from inside a [function](#functions) defined within that
-`while`; one with no `while` around it is a syntax error, and so is a
-value after `continue`. A `break`'s value follows the word directly, a
-whole expression, a `?:` included, and a keyword form without parentheses,
-and `void` alone there means no argument, as after a named `break`'s `=>` (see
-[named blocks](#named-blocks-and-break)). What ends the `break` ends it with
-`void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
-where a line break ends a statement, a line break. So, as in JS, a `break`
-followed by a line break breaks with `void`, and the next line is a statement of
-its own. A `=>` directly after `break` is a syntax error.
-A `while` and these words are [keyword forms](#keyword-forms).
-
-A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
-forever, and two [`block`](#named-blocks-and-break)s, whose breakers
-`break` and `continue` call:
-
-```
-while (c) { body }   is defined as
-block break { loop { block continue {
-  if (c) { body } else { break break => void } } } }
-```
-
-so `break` is `break break => void` and `continue` is
-`break continue => void`, where a `block` named `break` or `continue` cannot
-be written directly, those words being reserved. Since each time round
-evaluates the inner `block`, each makes a new breaker, and takes the next
-`iota` sequence number. To end an
-outer `while` from an inner one, name a `block` around it: there is no
-other syntax for it.
-
-```
-$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
-block done { while (true) { while (true) { break done => @outer } } }
-[while (true) { break @value }]'
-@outer
-[@value]
-
-$ printf '3 1 4' | flan --eval 'while (true) {
-  const v = stdin.readValue() ?? (break)
-  if (v == 1) { continue }
-  stdout.printValue(v)
-}'
-3
-4
-
-$ fvi --no-read 'continue'
-program:1:1: Cannot use `continue` outside a loop.
-```
-
-### Functions
-
-A **function** expression makes a new function:
-
-```
-fn <name>(<params>) <block>
-fn <name>(<params>) => <expression>
-```
-
-The name is optional. The parameters, in parentheses and separated by
-commas, are the required ones, each an identifier; then the optional ones,
-each an identifier and `?` (`x?`); and then, last, at most one rest
-parameter, `...` and an identifier. No two have the same name, and none is a
-reserved word. A function is a [keyword form](#keyword-forms), and
-its block, or its `=>`, must be on the line of its `)` where a line break
-ends a statement.
-
-Evaluating a function expression makes a new
-[function](../runtime/function.md), an object with an `iota` of its own
-(taking the next sequence number), whose name is the function's name, if it
-has one. The function closes over the environment the expression is
-evaluated in: a call of it evaluates the block, or the expression after
-`=>`, in a scope inside that environment, in which each required parameter
-is bound to the argument in its place; each optional parameter to the
-argument in its place, if the call gives one, and otherwise to
-[`void`](#producing-void); and the rest parameter, if there is one, to an array
-of the arguments after those (empty if there are none). The call produces
-what the block produces (its `=>` value, or `void` without one), or what
-the expression produces. A call with fewer arguments than there are required
-parameters, or, with no rest parameter, more than there are required and
-optional ones together, is a runtime error. A named function is bound to its
-own name in that scope too, so that it can call itself; the name is bound
-nowhere else, unless the function is a [function
-statement](#function-statements).
-
-An omitted optional parameter is bound, so referring to it is no unbound
-variable, but the reference produces `void`, which is an error where a
-value is required, as for any expression which produces `void`. A
-[`void` wrangler](#the-void-wrangler) gives it a default (`x ?? 0`), and the
-[`?` operator](#the--operator) tells whether it was given (`if (?x) {
-... }`).
-
-```
-$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3)
-const fact = fn f(n) => n <= 1 ? 1 : n * f(n - 1); fact(10)
-const k = 10; (fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
-add(1)'
-5
-3628800
-[1,[2,3],10]
-program:4:1-6: Function takes 2 arguments; got 1.
-
-$ fvi --no-read --write-format=compact 'const greet = fn (name, greeting?) => [greeting ?? "hello", name]
-greet("Flan"); greet("Flan", "hi")
-const f = fn (a, b?, ...rest) => [a, ?b, rest]; f(1); f(1, 2, 3, 4)
-greet()'
-["hello","Flan"]
-["hi","Flan"]
-[1,false,[]]
-[1,true,[3,4]]
-program:4:1-7: Function takes 1 or 2 arguments; got 0.
-```
-
-A **`return`** ends a call of the innermost function around it at once:
-`return` alone with `void`, and `return <expression>` with the
-expression's value. Its value follows it as a `break`'s does (see
-[`while`](#while)), so a `return` followed by a line break returns `void`,
-as in JS. A `return` refers to the innermost function written around it,
-never to one which only calls the function it is in; with no function
-around it, it is a syntax error. A function whose body uses `return` makes
-the breaker `return` invokes (taking the next sequence number) on each
-call; one whose body does not makes none.
-
-```
-$ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
-sign(-5); sign(0); sign(7)
-(fn () { while (true) { return @fromLoop } })()
-(fn () { return })() ?? @none'
-@negative
-@zero
-@positive
-@fromLoop
-@none
-
-$ fvi --no-read 'return 1'
-program:1:1: Cannot use `return` outside a function.
-```
-
-A `break` reaches out of a function: a function made inside a `block` can
-end it with `break <name> => ...`, and one made inside a `while` can end
-the loop with `break`, or go round again with `continue`, wherever the
-function is called from, as long as the `block` or `while` is still being
-evaluated. A call after that is the runtime error of a finished breaker.
-
-```
-$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }
-while (true) { const stop = fn () { break @done }; stop() }
-const late = block k { => fn () { break k => 1 } }; late()'
-@out
-@done
-program:3:35-46: Cannot `break`: its block has finished.
-```
-
-### Function statements
-
-A statement which is a named function expression and nothing else (nothing
-after it in the statement, and not in parentheses) is a **function
-statement**:
-
-```
-fn <name>(<params>) <block>
-fn <name>(<params>) => <expression>
-```
-
-It is not an expression, and yields no result of its own: like a
-[`const` declaration](#const-declarations), it binds its name, to the
-function, for the statements after it in its list or block, the result of a
-block included. As for a `const`, a statement before it does not see the
-name (there is no hoisting, unlike JS's function declarations), a name is
-declared once per list or block, by a function statement or a `const`, and a
-second declaration is a syntax error, and the name may hide a binding of the
-same name outside the block. A function statement is evaluated when its turn
-comes, making a new function each time, as a function expression does.
-
-Adjacent function statements, with no other statement between them, are a
-**run**, and a run's functions are defined together: each closes over an
-environment in which every name of the run is bound, so each can call any of
-them, in either order, and they can be mutually recursive (the semantics of
-`letrec`). A run of one is a function which can call itself by its name.
-Anything else between two function statements (a `const`, or an
-expression) ends the run: a function in the earlier run does not see the
-names of the later one.
-
-Any other `fn` is an expression: one in parentheses, one with something
-after it in the statement (as a call), and an anonymous one. `(fn f(x) =>
-x)` is a function, bound to no name outside its own body. So `flan --eval
-'fn f(x) => x'` prints nothing, since the text is a block without a result
-(see [`flan`](../flan-cmd/README.md)), and `flan --eval '(fn f(x) => x)'`
-prints the function.
-
-How deeply calls can nest is bounded: see [the limit on recursion
-depth](../limits.md#recursion-depth).
-
-```
-$ fvi --no-read --write-format=compact 'fn isEven(n) => n == 0 ? true : isOdd(n - 1)
-fn isOdd(n) => n == 0 ? false : isEven(n - 1)
-[isEven(10), isOdd(10)]
-const base = 100; { fn add(x) => base + x; => add(1) }'
-[true,false]
-101
-
-$ fvi --no-read 'twice(2); fn twice(x) => x * 2'
-program:1:1-5: Unbound variable: `twice`.
-
-$ fvi --no-read 'const f = 1; fn f() => 2'
-program:1:17: Cannot declare `f` twice.
-```
-
 ### Examples
 
 From `fvi`, which binds the variable `it` to each value read:
@@ -1774,6 +1679,159 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
 #Pair@1[1,2]
 ```
 
+## How Flan extends FVAL1
+
+Flan starts from FVAL1 and adds to it. Everything it does not add is
+FVAL1's: the text encoding, the tokens, whitespace, and comments, and the
+syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
+chapter specifies them. The additions:
+
+* **Method calls.** A value may be followed by a method call
+  (`.name(arguments)`), or by one of the forms that stand for one, a
+  getter call (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
+  each of which picks out something about the value before it, and may
+  itself be followed by another: `[1, 2, 3].length`, `it["x"][2]`. A
+  method call's or a call's arguments and a bracket form's key are
+  expressions: `it["items"][it["n"]]`. FVAL1 has none of these; the
+  methods are Flan's, and each type's page lists the ones its type has.
+* **Variables.** An identifier where a value could begin, other than a word
+  the value syntax reserves or one of Flan's own reserved words (`const`,
+  `if`, `fn`, and the rest), is a variable: a reference to a binding, such
+  as `it` or `globals`. In FVAL1, such a word is a syntax error. A variable
+  of any name, an identifier or not, is also written `#ident("<name>")`.
+* **Environments.** An expression is evaluated in an environment, which binds
+  names to values. The context running the evaluation decides what it binds,
+  over the [standard global
+  environment](../runtime/README.md#the-standard-global-environment), which
+  binds the built-in objects: `fvi` binds `it` to the value read and
+  `globals` to what the host provides.
+* **Parentheses.** `(` expression `)` is an expression, which a getter call
+  or any of the other forms may follow: `(1).type`, `(it["a"]).length`.
+* **Quoted member names.** The name after a `.` may be a quoted string, as a
+  record key may: `it."length"` is `it.length`, and a name which is not an
+  identifier is written this way.
+* **Everything applied to a value is a method call.** A getter call, a bracket
+  form, and a call are not operations of their own: `a.name` is another way
+  to write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`,
+  and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
+  the method so named (see
+  [core syntax and transformations](#core-syntax-and-transformations)). A
+  [function](../runtime/function.md) is an object which has the method
+  `op ()`.
+* **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
+  in a literal may be outside its FVAL1
+  [tag syntax](../data-model/README.md#tags), unquoted or quoted
+  (`#core.Globals {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
+  as the [`instance`](../data-model/instance.md#flan-syntax),
+  [`hash`](../data-model/hash.md#flan-syntax), and
+  [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
+  a value like any other, but FVAL1 cannot write it; the
+  [`debug` form](../formats/debug.md) can.
+* **Constructions.** Inside a compound literal, an array element, a record
+  value, and the count of a hole run each hold an expression, written as it
+  stands: `[it, 1]`, `{ n: it.length }`, `[void * n]`. A record key and
+  an instance's tag hold an expression only in parentheses, `{ (k): 1 }`,
+  `#(t)(1)`, since a word there is the key or the tag itself; and the
+  parentheses of the payload of an instance hold an expression
+  (`#Tag@1(it.length)`, `#EpochDay@1(it["day"])`). A literal with any
+  expression in it other than a literal value is a **construction**, which
+  builds its value each time it is evaluated. In FVAL1, a word other than the
+  reserved ones is a syntax error inside a literal, nothing follows a value
+  there but a `,` or the closing bracket, a `(` in any of these places is a
+  syntax error, and a
+  payload's parentheses hold only a value. Each type's page states what each
+  of its positions takes.
+* **`void` entries.** In a record literal, `void` may stand in place of a
+  property's value, `{ a: 1, a: void }`, meaning that the record has no
+  property with that key, as the
+  [`record`](../data-model/record.md#flan-syntax) page describes. A record
+  literal with one is a construction too. In FVAL1, `void` there is a syntax
+  error.
+* **Spread entries.** In an array or record literal, `...` and an expression
+  may stand among the elements or the entries: `[...it, 1]`,
+  `{ ...it, a: 1 }`. A spread entry places the elements of an array, or
+  the properties of a record, where it stands, as the
+  [`array`](../data-model/array.md#flan-syntax) and
+  [`record`](../data-model/record.md#flan-syntax) pages describe, and a
+  literal with one is a construction too. Among a method call's or a call's
+  arguments, the elements of an array may be spread the same way:
+  `it.f(...args)`. In
+  FVAL1, `...` is a syntax error.
+* **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
+  produces if `a` [produces `void`](#producing-void): `iota().name ??
+  "(unnamed)"`. In FVAL1, a `?` is a syntax error.
+* **Comparison operators.** `a :==: b`, `a :<: b`, `a == b`, `a < b`, and
+  ten more say whether two values are equal and how they are ordered, as the
+  [comparison operators](#comparison-operators) section describes:
+  `it.length :>: 3`. In FVAL1, none is a token.
+* **Boolean operators.** `a && b` and `a || b` are the "and" and "or" of two
+  `boolean`s, evaluating `b` only if it decides the result, as the
+  [boolean operators](#boolean-operators) section describes:
+  `it.length > 0 && it[0] == 1`. In FVAL1, neither is a token.
+* **The conditional operator.** `c ? a : b` is `a` if `c` is `true` and `b`
+  if it is `false`, evaluating only the one chosen, as the
+  [conditional operator](#the-conditional-operator) section describes:
+  `it.length > 0 ? it[0] : @none`. In FVAL1, `?` is not a token.
+* **Arithmetic operators.** `a + b`, `a - b`, `a * b`, `a / b`, `a % b`,
+  and `a ** b` are the sum, difference, product, quotient, remainder, and
+  power of two `int`s, as the [arithmetic operators](#arithmetic-operators)
+  section describes: `it.length - 1`. In FVAL1, `+` and `-` are only a
+  number's sign, `/`, `%`, and `**` are no tokens, and `*` is only part of a
+  run of holes.
+* **Bitwise operators.** `a << b`, `a >> b`, `a & b`, `a ^ b`, and `a | b`
+  are the shifts and the bitwise "and", "exclusive or", and "or" of two
+  `int`s, as the [bitwise operators](#bitwise-operators) section describes:
+  `it & 0xff`. In FVAL1, none is a token.
+* **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
+  bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
+  itself of an `int` or a `float`, each a method call on the expression
+  after it, as the [prefix operators](#prefix-operators) section describes:
+  `!(it.length :>: 3)`, `-it[0]`. A sign directly before a number is part
+  of the number, as in FVAL1, unless it follows an operand, where it is the
+  binary operator. In FVAL1, `!` and `~` are not tokens, and a sign which is
+  not directly before a number is an invalid number.
+* **Statements.** Several statements, one per line or separated by `;`,
+  are evaluated in order: `it.type; it.length`. A statement is an
+  expression, a declaration, or a function statement. In a statement
+  sequence and in a block, a line break outside every delimiter and comment
+  ends a statement, as the [statement sequences](#statement-sequences)
+  section describes; everywhere else, it is whitespace, as in FVAL1.
+* **Declarations.** `const <name> = <expression>` is a statement which binds
+  a name to a value for the statements after it, as the
+  [`const` declarations](#const-declarations) section describes: `const n =
+  it.length; [n, n]`. The word `const` is reserved.
+* **Blocks.** `{ <statement>; ... }` is an expression made of statements, in
+  a scope of its own, which produces the value of a final `=> <expression>`
+  statement, or `void` without one, as the [blocks](#blocks) section
+  describes: `{ const n = it.length; => [n, n] }`. A `{` begins a block
+  unless what follows it makes a record. In FVAL1, `{` always begins a
+  record, and `=>` is not a token.
+* **`if`.** `if (<test>) <block> else <block>` is an expression which
+  evaluates the test, a `boolean`, and then one of the blocks, producing what
+  it produces, as the [`if`](#if) section describes:
+  `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
+  `else` are reserved.
+* **`block` and named `break`.** `block <name> { ... }` is an expression
+  which evaluates its block, which `break <name> => <expr>` or
+  `break <name> => void` inside it ends at once, as the
+  [named blocks](#named-blocks-and-break) section describes. The words
+  `block` and `breaker` are reserved.
+* **`while`.** `while (<condition>) <block>` is an expression which
+  evaluates its block again and again while its condition, a `boolean`, is
+  `true`, which `break` and `continue` in it end early, as the
+  [`while`](#while) section describes. The words `while`, `break`, and
+  `continue` are reserved.
+* **Functions.** `fn <name>(<params>) <block>`, or `=> <expression>` in
+  place of the block, is an expression whose value is a new function, which
+  a call evaluates the block or expression of with the parameters bound to
+  the arguments, as the [functions](#functions) section describes:
+  `(fn (x, y) => x + y)(1, 2)`. A statement which is a named `fn` and
+  nothing else is a function statement, which binds the name, as a `const`
+  does. The word `fn` is reserved.
+
+A literal never carries the `fval1:` format prefix, which names a text of
+FVAL1 rather than a part of a program.
+
 ## Evaluation
 
 * An expression is evaluated in an environment. A variable evaluates to the
@@ -1837,7 +1895,7 @@ $ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
   may take optional arguments after its required ones, as a stream's
   `printValue` does; its page says so.
 * In a statement sequence, the statements are evaluated in order, each once. An
-  expression is evaluated in the list's environment as it then stands, and
+  expression is evaluated in the sequence's environment as it then stands, and
   yields its own result, or none. A
   [`const` declaration](#const-declarations) evaluates its expression in that
   environment, and the statements after it are evaluated in an environment
@@ -1890,17 +1948,21 @@ $ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 
 ## Errors
 
-Expressions are strict. There is no "missing" result, and no silent fallback
-to `undefined` or `null`. The system reports a runtime error due to:
+Evaluation is strict: where a value is required and there is none, there is
+no silent fallback to `undefined` or `null`, and a program that may meet an
+absence tests for it (with `??` or `?`, where what it calls
+[produces `void`](#producing-void)). The system reports a runtime error due
+to:
 
 * A variable which the environment does not bind. (A context may well check
   for this before evaluating anything, as `fvi` does, reporting it as its own
   kind of error; the runtime error is what the library itself reports.)
-* An attempt to access a key or index that doesn't exist on a value (including
-  if the value has no keys or indices). Negative indices and array holes count
-  as nonexistent, and so does a key of the wrong type: record keys are always
-  strings, so `it[1]` on a record is an error, and indices are always
-  `int`s, so `it["1"]` on an array is an error.
+* An attempt to access a key or index that doesn't exist on a value
+  (including if the value has no keys or indices). Negative indices and
+  array holes count as nonexistent. A key of the wrong type is an error too:
+  a record's key is a `symbol`, or a `string` naming one, so `it[1]` on a
+  record is an error, and an index is an `int`, so `it["1"]` on an array is
+  an error.
 * A method call whose method the value's type does not have, whose argument
   count is wrong, or whose arguments are not what the method accepts.
 * A getter call whose getter the value's type does not have.

@@ -3,19 +3,19 @@ Manual: `fvi` CLI tool
 
 `fvi` ("Fabric Value Inspector") is a command-line tool for reading, rewriting,
 and inspecting `FabricValue` data. It is notionally like `jq` but for
-`FabricValue`, though the expression syntax is its own and is (as of this
-writing) intentionally minimal.
+`FabricValue`, though its language is its own:
+[Flan](../flan/README.md).
 
 In a single run, `fvi`:
 
 1. Reads one or more values, from stdin or from the command line.
-2. Optionally evaluates an [expression](../flan/README.md)
-   against each value.
+2. Optionally evaluates a [Flan](../flan/README.md) program, a statement
+   sequence, against each value.
 3. Writes each result to stdout (or to a file) in one of the defined
    [output forms](../formats/fval1/README.md#output-forms).
 
 Values and their syntax are covered by the [data model](../data-model) and
-[FVAL1](../formats/fval1) chapters and expressions by the [Flan](../flan)
+[FVAL1](../formats/fval1) chapters and programs by the [Flan](../flan)
 page; this page covers how the tool is driven from a shell. To run a Flan
 program once, as a script, rather than against values, see the
 [`flan` command](../flan-cmd/README.md).
@@ -413,20 +413,22 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 ## Expressions
 
-The first non-option command-line argument is a statement sequence, one or more
-statements, one per line or separated by `;` (as the Flan page's [statement
-lists](../flan/README.md#statement-sequences) section describes), to evaluate
-against each value that was read; the arguments after it are the expression's
-[arguments](#arguments). (With `--load-from`, the statement sequence comes
-from a file instead; see [below](#loading-the-program-from-a-file).) The
-statement sequence is the program, written in [Flan](../flan/README.md): its literals are FVAL1's,
-plus the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
-input can. Each expression of the list yields a result, which is written,
-and a [`const` declaration](../flan/README.md#const-declarations) yields
-none; the list is evaluated afresh for each value read, so a declaration is
-evaluated once per value and nothing it binds carries over to the next. A
-list has no result of its own, so a `=>` statement, which ends a
-[block](../flan/README.md#blocks), is a syntax error in it.
+The first non-option command-line argument is a statement sequence, one or
+more statements, one per line or separated by `;` (as the Flan page's
+[statement sequences](../flan/README.md#statement-sequences) section
+describes), to evaluate against each value that was read; the arguments after
+it are the expression's [arguments](#arguments). (With `--load-from`, the
+statement sequence comes from a file instead; see
+[below](#loading-the-program-from-a-file).) The statement sequence is the
+program, written in [Flan](../flan/README.md): its literals are FVAL1's, plus
+the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
+input can. Each expression of the sequence yields a result, which is
+written, and a [`const` declaration](../flan/README.md#const-declarations)
+yields none; the sequence is evaluated afresh for each value read, so a
+declaration is evaluated once per value and nothing it binds carries over to
+the next. A statement sequence has no result of its own, so a `=>`
+statement, which ends a [block](../flan/README.md#blocks), is a syntax error
+in it.
 Expressions are evaluated in an environment of variable bindings:
 the [standard global
 environment](../runtime/README.md#the-standard-global-environment), which
@@ -846,7 +848,7 @@ it was:
 
 * `0`: Success: every value was read and every result written.
 * `1`: A value error: something about the input, or about evaluating the
-  expression against a value.
+  program against a value.
 * `2`: A usage error: something about the command line.
 
 A value error (status `1`) is any of:
@@ -858,7 +860,7 @@ A value error (status `1`) is any of:
 * The `whole-file` variant was given and the input held zero values or more
   than one.
 * A `-terminated` string input does not end with its terminator.
-* The expression cannot be evaluated against a value.
+* The program cannot be evaluated against a value.
 * A result cannot be written in the write format: a value with a tag FVAL1
   cannot carry, a value JSON has no form for, or an instance whose tag FVJ1
   cannot carry.

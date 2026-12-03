@@ -71,7 +71,7 @@ describe('FabricIntrinsics', () => {
     expect(FabricIntrinsics.CLASS.iota.sequence).toBe(-11n);
   });
 
-  test('the comparison operators and computed instances are calls of its methods', () => {
+  test('operators and computed literals are calls of its methods', () => {
     const vat = newVat();
 
     const program = FlanRuntime.prepareStatementSequence(

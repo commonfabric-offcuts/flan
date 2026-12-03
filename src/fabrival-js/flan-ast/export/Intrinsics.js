@@ -7,7 +7,8 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * The intrinsics object of a parsed program or expression, per the manual's
  * page on Flan AST types: what the forms which parse to calls of an intrinsic
- * (the comparison operators, and instance literals with expressions in them)
+ * (the comparison, arithmetic, and bitwise operators, and the instance, array,
+ * and record literals with expressions in them)
  * call their methods on. It holds nothing, and has no span (the `Call` it is
  * the target of has one), so there is one instance, which
  * {@link Intrinsics.of} returns. Evaluating it gives the intrinsics object

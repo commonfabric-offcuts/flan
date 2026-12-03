@@ -480,7 +480,8 @@ Everything the library reports goes through its own error classes, all
 subclasses of `FabrivalError`, each with a `static NAME`:
 
 * `FabrivalSyntaxError`: text does not parse. Carries a location.
-* `FabrivalRuntimeError`: an expression cannot be evaluated against a value.
+* `FabrivalRuntimeError`: a program cannot be evaluated, or a value cannot be
+  written.
 * `FabrivalArgumentError`: a caller misused the library's own API (an argument
   of the wrong type or out of range, or an attempt to construct a value the
   API hands out only as a fixed instance).

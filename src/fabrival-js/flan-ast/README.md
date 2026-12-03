@@ -5,31 +5,42 @@ Flan's parsed form: the AST, the program's desugared form. A parsed program
 or expression is a tree of nodes which are data and do nothing, each with a
 `kind` naming what it is and a static factory, `of()`. `StatementSequence`
 is a parsed statement sequence, each statement an expression, a `const`
-declaration (a `VarDef`, with a `name` and the `expr` whose value the
-name is bound to), or a run of function statements (a `FunctionDefs`, whose
-named `functions` are bound together, `letrec`). An expression is a `Block` (statements in a scope of
-their own, an optional `result`, the expression of a final `=>`
-statement, and an optional `breaker`, a name bound to a new breaker for the
-block, which the breaker's `break` ends early), a `VarRef` (a name the environment must bind, written
-as an identifier or as `#ident("<name>")`; its static `referenceTextOf()`
-gives that written form), a `Literal` (a value in Flan, which is FVAL1's plus
-the broad tag forms FVAL1 cannot carry, with no format prefix), a `Call` (a
-call of the method `name` of the value of `target`, with `args`: every
-getter call, method call, bracket form, call, and prefix or comparison
-operator is one, and so are computed instance, array, and record literals,
-which desugar to calls of the intrinsics object's methods and of arrays'
-`append` and `concat` and records' `with`, `without`, and `overlay`; the
-intrinsics' target, like a comparison operator's, is an `Intrinsics`), an `Apply` (a call of a method with its arguments given as
-one expression, an array: every method call or call with an argument spread
-among its arguments is one), a `VoidWrangler` (two or more expressions with a `??` between each and the
-next), an `If` (a test and one or two branches, of which the test chooses
-one to evaluate), a `Loop` (an expression evaluated forever, which only an
-escape ends: a `while` is one, between two blocks with breakers), a
-`Function` (parameters and an expression, whose
-value is a new function closing over the environment), an `IsVoid` (whether
-an expression produces `void`: the `?` operator is a call of `op !` on
-one), or an `Intrinsics` (the intrinsics object itself, which a
-runtime evaluates without looking any name up).
+declaration (a `VarDef`, with a `name` and the `expr` whose value the name
+is bound to), or a run of function statements (a `FunctionDefs`, whose
+named `functions` are bound together, `letrec`). An expression is one of:
+
+* `Block`: statements in a scope of their own, an optional `result` (the
+  expression of a final `=>` statement), and an optional `breaker`, a name
+  bound to a new breaker for the block, whose `break` ends the block early.
+* `VarRef`: a name the environment must bind, written as an identifier or as
+  `#ident("<name>")`; its static `referenceTextOf()` gives that written
+  form.
+* `Literal`: a value in Flan, which is FVAL1's plus the broad tag forms
+  FVAL1 cannot carry, with no format prefix.
+* `Call`: a call of the method `name` of the value of `target`, with
+  `args`. Every getter call, method call, bracket form, and call, every
+  prefix operator but `?`, and every comparison, arithmetic, and bitwise
+  operator is one, and so are computed instance, array, and record
+  literals, which desugar to calls of the intrinsics object's methods and of
+  arrays' `append` and `concat` and records' `with`, `without`, and
+  `overlay`. The target of a call of the intrinsics object is an
+  `Intrinsics`.
+* `Apply`: a call of a method with its arguments given as one expression,
+  an array; every method call or call with an argument spread among its
+  arguments is one.
+* `VoidWrangler`: two or more expressions with a `??` between each and the
+  next.
+* `If`: a test and one or two branches, of which the test chooses one to
+  evaluate; `&&`, `||`, and `?:` are `If`s too.
+* `Loop`: an expression evaluated forever, which only a breaker's `break`
+  ends; a `while` is one, between two blocks with breakers.
+* `Function`: parameters and an expression, whose value is a new function
+  closing over the environment.
+* `IsVoid`: whether an expression produces `void`; the `?` operator is a
+  call of `op !` on one.
+* `Intrinsics`: the intrinsics object itself, which a runtime evaluates
+  without looking any name up.
+
 `FlanAst.isExpression()` tells whether a node is an expression. Parentheses
 leave no node. `FreeVariables.of()` lists
 the names a program or expression refers to, which the environment it is
@@ -55,8 +66,8 @@ neither of those depends on the other, and this package depends on neither.
 
 ## References
 
-* The manual's `docs/manual/flan/README.md`: the expression syntax this
-  package represents.
+* The manual's `docs/manual/flan/README.md`: the syntax of the programs and
+  expressions this package represents.
 * The manual's `docs/manual/flan/ast.md`: the Flan AST types, as values.
 * `docs/development/implementation-notes.md`, "Flan's parsed form and its
   evaluation".

@@ -14,9 +14,10 @@ its own suits evaluation.
 
 An AST is the program's **desugared** form: a minimal set of node types which
 says what the program means, not how it was written. Every form which applies
-to a value (a getter call, a method call, a bracket form, a call, a prefix or
-comparison operator) is the one `Call` node it is defined as, and parentheses
-leave no node at all. Two texts which mean the same, such as `a.x` and
+to a value (a getter call, a method call, a bracket form, a call, and a
+prefix, comparison, arithmetic, or bitwise operator) is the one `Call` node
+it is defined as; `&&`, `||`, and `?:` are `If`s; and parentheses leave no
+node at all. Two texts which mean the same, such as `a.x` and
 `a."get x"()`, parse to the same nodes; what tells them apart is only where
 they are, in their [spans](#spans).
 
@@ -179,16 +180,17 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
 A [comparison operator](./README.md#comparison-operators), `a == b` for
-instance, or an [arithmetic operator](./README.md#arithmetic-operators),
-`a + b`, is the call of the [intrinsics object](#the-intrinsics-object)'s
-method for the operator: a `Call` whose `target` is an `Intrinsics` node,
+instance, an [arithmetic operator](./README.md#arithmetic-operators),
+`a + b`, or a [bitwise operator](./README.md#bitwise-operators), `a & b`,
+is the call of the [intrinsics object](#the-intrinsics-object)'s method for
+the operator: a `Call` whose `target` is an `Intrinsics` node,
 whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
 `args` are the two operands. An instance literal with an expression in it,
 `#Tag@1(e)` or `#(t) [e]`, is likewise the call of the intrinsics object's
 method `instance`: a `Call` whose `target` is an `Intrinsics` node, whose
 `name` is `@instance`, and whose `args` are the tag and the payload. An array
-literal with an expression in it is calls too, as [below](#arrays). A
-chain of forms nests: in
+or record literal with an expression in it is calls too, as
+[below](#arrays). A chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
 
@@ -249,8 +251,8 @@ The syntax gives a `Block` as each branch, or an `If` as the `else` (for
 
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
-the comparison operators and computed instance and array literals parse to.
-See
+the comparison, arithmetic, and bitwise operators and the computed
+instance, array, and record literals parse to. See
 [below](#the-intrinsics-object).
 
 ### IsVoid
@@ -378,6 +380,13 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `break continue => void` would be, if `break` and `continue` were not
   reserved: `Call`s of `break` on the `VarRef`s of `break break` and
   `break continue`.
+* So every escape is a `Call` of `break` on a `VarRef`, of a name that a
+  `Block`'s `breaker` binds: `break <name>`, `break break`,
+  `break continue`, or `break return`. None of these names is an
+  identifier, so no declaration written with an identifier binds one; a
+  `VarDef`, a parameter, or a `Function` in a `FunctionDefs` may still bind
+  one (written with `#ident()`, or given in an AST), and then the escapes in
+  its scope call `break` on whatever it binds, as any `Call` would.
 * `void` as an expression (anywhere but an array element or a record
   entry's value, where it is the literal's hole or absent entry) is the empty
   `Block`: no statements and no `result`.
@@ -390,8 +399,9 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
-* Each getter call, method call, bracket form, and call, and each prefix,
-  comparison, and arithmetic operator, is a `Call`, as [above](#call),
+* Each getter call, method call, bracket form, and call, each prefix
+  operator but `?`, and each comparison, arithmetic, and bitwise operator,
+  is a `Call`, as [above](#call),
   except that a method call or a call with an argument written with `...`
   is an `Apply`, as [above](#apply).
 * `?a` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
@@ -478,13 +488,13 @@ itself.
 
 ## The intrinsics object
 
-The comparison and arithmetic operators, and the instance, array, and
+The comparison, arithmetic, and bitwise operators, and the instance, array, and
 record literals with an expression in them, parse to calls of the methods of the
-[intrinsics object](../runtime/intrinsics.md), whose `target` is an
-`Intrinsics` node. That node stands for the intrinsics object itself: it is
-evaluated to it without any lookup, so what an environment binds, the name
-`intrinsics` included, has no bearing on what those forms do. The methods
-the forms call are the AST's **intrinsics**:
+[intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
+node. That node stands for the intrinsics object itself: it is evaluated to it
+without any lookup, so what an environment binds, the name `intrinsics`
+included, has no bearing on what those forms do. The methods the forms call are
+the AST's **intrinsics**:
 
 * `infix :==:`, `infix :!=:`: the
   [inter-type equality comparisons](../runtime/comparison.md#the-inter-type-equality-comparisons).

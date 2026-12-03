@@ -15,10 +15,10 @@ import { VarDefExec } from '#p/VarDefExec';
 
 /**
  * The executable form of a `StatementSequence`: what evaluating a statement
- * list does, which is to evaluate its statements in order in one scope, each
- * `const` (and each run of function definitions) binding its names for the
- * statements after it. One of the internal objects that `Translator` makes
- * from a parsed program.
+ * sequence does, which is to evaluate its statements in order in one scope,
+ * each `const` (and each run of function definitions) binding its names for the
+ * statements after it. One of the internal objects that `Translator` makes from
+ * a parsed program.
  */
 export class StatementSequenceExec {
   /**

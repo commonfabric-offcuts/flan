@@ -2,11 +2,17 @@ Runtime library: `object`
 =========================
 
 An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
-identity, and the object is whatever else it is besides. The objects there
-are today are the built-in ones, which the
+identity, and the object is whatever else it is besides. Some objects are
+built in, which the
 [standard global environment](./README.md#the-standard-global-environment)
-binds: the function `iota`, the streams `stdout`, `stderr`, and `stdin`, and
-the [intrinsics object](./intrinsics.md); and the [classes](./class.md).
+binds: the function `iota`, the streams `stdout`, `stderr`, and `stdin`, the
+[file system](./file-system.md) where the context gives one, the
+[intrinsics object](./intrinsics.md), and the [classes](./class.md), reached
+through `core`. Others a program makes as it runs: a
+[function](./function.md) for each evaluation of an `fn`, a
+[breaker](./breaker.md) for each `block` (and for each `while`, and each
+call of a function that uses `return`), and a [stream](./streams.md) for
+each file the file system opens.
 
 ## The value
 

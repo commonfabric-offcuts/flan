@@ -1,11 +1,18 @@
-Errors
-======
+Errors of the formats and Flan
+==============================
 
 Two kinds of error are part of the formats and Flan: a **syntax error**,
-reported when text does not parse as a value or as an expression, and a
-**runtime error**, reported when an expression cannot be evaluated against a
-value. This page specifies both: when each arises, where a syntax error is
-located, and the exact text of every message.
+reported when text does not parse as a value or as a program, and a
+**runtime error**, reported when a program cannot be evaluated, or a value
+cannot be written in a format. This page specifies both, for all of them,
+since FVAL1 and Flan share one syntax, and the formats and Flan one data
+model: when each error arises, where it is located, and the exact text of
+every message. It has the [syntax errors](#syntax-errors) of FVAL1 and Flan,
+which share one catalog; the [syntax errors of JSON](#json-syntax-errors)
+and FVJ1; the [runtime errors](#runtime-errors) of Flan, and the encoding
+errors of writing a value in FVAL1, FVJ1, or JSON; and how `fvi` reports
+them all ([in `fvi`](#in-fvi)). The `flan` command's reports are in its
+[manual](../flan-cmd/README.md).
 
 The texts are part of the specification. An implementation must produce them
 exactly, character for character, so that a user (or a test) sees the same
@@ -238,7 +245,7 @@ between the backticks instead, so a string shows with its double quotes, as in
   is `Unmatched`, below.)
 * `Unexpected token `<token>` after the expression.` -- The same, after the
   one expression, where a single expression is required and not a statement
-  list (in the library; `fvi` takes a statement sequence).
+  sequence (in the library; `fvi` takes a statement sequence).
 * `Unmatched `<closer>`.` -- A `)`, `]`, or `}` outside every delimiter,
   where nothing is open for it to close: where a statement, an expression, or
   a value would begin (`)`, `1 ?? ]`), or after a complete one (`1 )`,

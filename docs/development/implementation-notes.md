@@ -57,28 +57,30 @@ prefers this wherever it costs little.
 
 ## Flan's parsed form and its evaluation
 
-Parsing a Flan program or expression produces an AST whose nodes are data:
-each node has a `kind`, which names what it is, and the parts it holds, and
-does nothing itself, so that the same tree is what any implementation's
-parser produces. Each node is a value of the data model, an instance in the
-`core.flan.ast` namespace, as the manual's page on Flan AST types specifies.
-The AST is the desugared form of the program, a minimal set of node types for
-what it means: every form which applies to a value is the one `Call` it is
-defined as, and parentheses leave no node, so two texts which mean the same
-parse to the same nodes, told apart only by their spans. Compound literals
-are calls too, of the intrinsics object's and the values' own methods, so
-what a value in one must be (a record key, an instance tag, a hole count, a
-spread's operand) is what the method it is an argument of takes. Evaluation
-does not work on the AST directly. The language runtime first translates the AST, once,
-into internal objects, one for each node, each of a class which carries the
-behavior of its kind, and evaluates those; the translation is the one place
-that tells nodes apart by their `kind`. The internal objects are particular to
-an implementation, and differ between this project's implementations as they
-may between any others; the AST is what they share.
+Parsing a Flan program or expression produces an AST whose nodes are data, which
+hold their parts and do nothing themselves, so that the same tree is what any
+implementation's parser produces. Each node is a value of the data model, an
+instance in the `core.flan.ast` namespace whose tag names what it is, as the
+manual's page on Flan AST types specifies. (In JS, each node's class also has a
+getter `kind`, a short name for its type, which the code uses to tell nodes
+apart.) The AST is the desugared form of the program, a minimal set of node
+types for what it means: every form which applies to a value is the one `Call`
+it is defined as, and parentheses leave no node, so two texts which mean the
+same parse to the same nodes, told apart only by their spans. Compound literals
+are calls too, of the intrinsics object's and the values' own methods, so what a
+value in one must be (a record key, an instance tag, a hole count, a spread's
+operand) is what the method it is an argument of takes. Evaluation does not work
+on the AST directly. The language runtime first translates the AST, once, into
+internal objects, one for each node, each of a class which carries the behavior
+of its node's type, and evaluates those; the translation is the one place in
+evaluation that tells nodes apart. The internal objects are particular to an
+implementation, and differ between this project's implementations as they may
+between any others; the AST is what they share.
 
-The forms which are not calls of a value's own methods (the comparison
-operators, and instance literals with expressions in them) are calls of the
-intrinsics object's methods, with an `Intrinsics` node as the target. The
+The forms which are not calls of a value's own methods (the comparison,
+arithmetic, and bitwise operators, and the instance, array, and record
+literals with expressions in them) are calls of the intrinsics object's
+methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
 up no name. The intrinsics object uses no state of a vat, so in JS there is
 one (`FabricIntrinsics.INSTANCE`, in `@this/std-core`), which every vat's

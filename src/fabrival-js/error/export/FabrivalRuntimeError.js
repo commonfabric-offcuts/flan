@@ -20,9 +20,10 @@ import { FabrivalError } from '#x/FabrivalError';
  */
 
 /**
- * Error reported when an expression cannot be evaluated against a value: a
- * key or index that does not exist, or a getter the value does not have.
- * Construct instances with the static factories, one per situation. An
+ * Error reported when a program cannot be evaluated (a key or index that
+ * does not exist, a method the value does not have, an argument of the wrong
+ * type, and so on), or a value cannot be written in a format. Construct
+ * instances with the static factories, one per situation. An
  * instance may carry the span of the part of the program being evaluated
  * when the problem arose ({@link #span}); the message then begins with the
  * span's path, start, and length, `<path>@<start>+<length>: `, and

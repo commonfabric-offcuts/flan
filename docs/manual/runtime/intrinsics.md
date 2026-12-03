@@ -3,11 +3,14 @@ Runtime library: `intrinsics`
 
 The **intrinsics object** is the [object](./object.md) whose methods the
 forms of Flan which are not calls of a value's own methods are defined as:
-each [comparison operator](../flan/README.md#comparison-operators) is a call
-of one of its methods, and so is each
+each [comparison](../flan/README.md#comparison-operators),
+[arithmetic](../flan/README.md#arithmetic-operators), and
+[bitwise operator](../flan/README.md#bitwise-operators) is a call of one of
+its methods, and so is each
 [instance literal](../data-model/instance.md#flan-syntax) with an expression
-in it. It also has methods which make arrays and records, and getters for
-the built-in classes. It is a
+in it, and each array and record literal with an expression, a spread, or
+a `void` entry in it begins with a call of its methods that make arrays and
+records. It also has getters for the built-in classes. It is a
 [built-in object](./README.md#the-standard-global-environment), bound as
 `intrinsics` in the standard global environment so that it can be handed to
 what evaluates parsed programs; it is the system's object for the calls that

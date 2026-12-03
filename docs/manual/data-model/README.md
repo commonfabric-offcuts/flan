@@ -465,16 +465,20 @@ alone, and treats a tag that departs from a convention like any other.
 
 ## Methods
 
-[Flan](../flan/README.md) reaches into a value by calling a **method** of
-the value's type, written after an expression and applying to its value: a
-method call (`.name(arguments)`), or one of the forms that stand for one, an
-getter call (`.name`), the bracket form (`[key]`), or a call (`(arguments)`);
-or written before it, a prefix operator (`!a`, `~a`, `+a`, `-a`), which
-stands for one too. FVAL1 has none of them. Everything a value responds to
-is a method, and the form says which: a getter call `.name` calls the method
-`get name`, the bracket form the method `op []`, a call the method `op ()`,
-and a prefix operator the method `op`, one space, and the operator (`!a`
-calls `op !`), as Flan's
+[Flan](../flan/README.md) works with a value by calling a **method** of the
+value's type, written after an expression and applying to its value: a
+method call (`.name(arguments)`), or one of the forms that stand for one, a
+getter call (`.name`), the bracket form (`[key]`), or a call
+(`(arguments)`); written before it, a prefix operator (`!a`, `~a`, `+a`,
+`-a`), which stands for one too; or written between two values, an
+arithmetic or bitwise operator (`a + b`, `a & b`), which calls the first
+operand's method with the second, or a comparison operator, which calls the
+comparison methods below. FVAL1 has none of them. Everything a value
+responds to is a method, and the form says which: a getter call `.name`
+calls the method `get name`, the bracket form the method `op []`, a call
+the method `op ()`, a prefix operator the method `op`, one space, and the
+operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
+first operand's method of the same name (`a + b` calls `op +`), as Flan's
 [core syntax](../flan/README.md#core-syntax-and-transformations) defines.
 
 Each type's page lists the methods its type has, each in the form a program
@@ -504,8 +508,11 @@ Every type has these six:
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
   `@hash`, `@instance`, `@int`, `@null`, `@quant`, `@record`, `@string`,
-  `@symbol`, or `@undefined`. `.type.string` gets the name as a string. The
-  type of an instance is `@instance` and not its tag.
+  `@symbol`, or `@undefined`; or, for the
+  [runtime](../runtime/README.md)'s values beyond the data model, `@iota`
+  for an [`iota`](../runtime/iota.md) and `@object` for an
+  [object](../runtime/object.md). `.type.string` gets the name as a string.
+  The type of an instance is `@instance` and not its tag.
 * `.hash(<algorithm>)` -- The value's hash under the named algorithm, the
   method `hash`, whose one argument is a `symbol` naming an algorithm
   (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
@@ -549,26 +556,18 @@ parts by that part's own method of the same name.
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.
 
-### Methods by type
+### Methods of each type
 
-| Type           | `[key]` | `.length` | `.size` | Others                |
-|----------------|---------|-----------|---------|-----------------------|
-| `array`        | yes     | yes       | yes     |                       |
-| `blob`         | yes     | yes       | yes     |                       |
-| `boolean`      |         |           |         | `!`                   |
-| `float`        |         |           |         | `+`, `-`              |
-| `hash`         |         |           |         | `.tag`, `.blob`       |
-| `instance`     |         |           |         | `.tag`, `.payload`    |
-| `int`          |         |           |         | `+`, `-`, `~`         |
-| `null`         |         |           |         |                       |
-| `quant`        |         |           |         | `.unit`, `.value`     |
-| `record`       | yes     |           | yes     |                       |
-| `string`       | yes     | yes       | yes     | `.displayWidth`       |
-| `symbol`       |         |           |         | `.string`             |
-| `undefined`    |         |           |         |                       |
-
-Every type additionally has the universal methods `.type`, `.hash()`,
-`."op :==:"()`, `."op :<=>:"()`, and `."op =="()`.
+Each type's page lists all of its methods, under "Methods", along with the
+universal methods, which every type has: [`array`](array.md#methods),
+[`blob`](blob.md#methods), [`boolean`](boolean.md#methods),
+[`float`](float.md#methods), [`hash`](hash.md#methods),
+[`instance`](instance.md#methods), [`int`](int.md#methods),
+[`null`](null.md#methods), [`quant`](quant.md#methods),
+[`record`](record.md#methods), [`string`](string.md#methods),
+[`symbol`](symbol.md#methods), and [`undefined`](undefined.md#methods). The
+[runtime](../runtime/README.md) chapter's pages list the methods of the
+runtime's objects.
 
 ## Future types
 

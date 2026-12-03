@@ -28,12 +28,12 @@ The top level groups the areas by what their cases are mostly about:
   programs, since FVAL1 cannot express them), runtime values (`debug/runtime/`),
   identity-bearing objects (`debug/identity/`), and its agreement with FVAL1
   for everything else (`debug/core/`).
-* `flan/` holds the areas for Flan: the expression language itself, such as the
+* `flan/` holds the areas for Flan: the language itself, such as the
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the streams and their
   printing (`flan/streams/`), expressions which produce `void`
   (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), statement
-  lists and their line breaks (`flan/statementSequences/`), `const` declarations
+  sequences and their line breaks (`flan/statementSequences/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
   named `break` (`flan/namedBreak/`), `while` (`flan/while/`), the prefix operator
   `?` (`flan/isVoid/`), the

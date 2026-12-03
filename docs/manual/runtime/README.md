@@ -2,13 +2,13 @@ Runtime library
 ===============
 
 The [data model](../data-model) defines values, [Flan](../flan), built on the
-[FVAL1](../formats/fval1) value syntax, defines the expressions that navigate
-and compute them, and the **language runtime** is what evaluates those. A
-context that invokes the runtime, such as the `fvi` tool or a program embedding
-the `fabrival` library, provides more than Flan: the bindings an expression
-starts from, and values which exist only at run time and describe the context
-itself. This section covers that **runtime library**: what a context provides
-beyond Flan, and how such values behave.
+[FVAL1](../formats/fval1) value syntax, defines the programs that compute with
+them, and the **language runtime** is what evaluates those. A context that
+invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
+`fabrival` library, provides more than Flan: the bindings a program starts from,
+and values which exist only at run time and describe the context itself. This
+section covers that **runtime library**: what a context provides beyond Flan,
+and how such values behave.
 
 Contents:
 
@@ -27,8 +27,8 @@ Contents:
 * [The file system](./file-system.md): the object through which a program
   opens files, as streams.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
-  comparison operators and instance literals with expressions in them
-  call.
+  comparison, arithmetic, and bitwise operators and the instance, array,
+  and record literals with expressions in them call.
 * [Comparisons](./comparison.md): the intrinsics object's comparison
   methods, which the comparison operators call: `:==:` and `:!=:`, which say
   whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
@@ -102,10 +102,11 @@ The built-in objects, each with its name:
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `core`       | A runtime value: [the system's namespace](#core) |
 
-The comparison operators and instance literals with expressions in them
-call the intrinsics object's methods without looking `intrinsics` up (see
-[Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's binding of the
-name does not change what they do.
+The comparison, arithmetic, and bitwise operators and the instance,
+array, and record literals with expressions in them call the intrinsics
+object's methods without looking `intrinsics` up (see
+[Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
+binding of the name does not change what they do.
 
 ## `core`
 

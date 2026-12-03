@@ -7,9 +7,10 @@ objects: `BuiltIns.make()` makes a vat's, as the bindings of its standard
 global environment, given the vat's `IotaFactory`, the print sinks and byte
 source of the streams it has, and the file opener of its file system, if
 any.
-`FabricIntrinsics` is the intrinsics object, whose methods the comparison
-operators and instance literals with expressions in them call (each
-`infix <operator>` method, and `instance`); it uses no state of a vat, so
+`FabricIntrinsics` is the intrinsics object, whose methods the comparison,
+arithmetic, and bitwise operators and the instance, array, and record
+literals with expressions in them call (each `infix <operator>` method, and
+`instance`, `array`, `emptyArray`, and `record`); it uses no state of a vat, so
 there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to.
 `FabricOutputStream` is the output stream object, of class `OutputStream`, a

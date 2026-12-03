@@ -38,8 +38,9 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
 /**
  * The built-in objects, per the manual's runtime chapter: the function
  * `iota`, the output streams `stdout` and `stderr`, the intrinsics object
- * (`FabricIntrinsics`), whose methods the comparison operators and instances
- * with expressions in them parse to calls of, the input stream `stdin`, and
+ * (`FabricIntrinsics`), whose methods the comparison, arithmetic, and
+ * bitwise operators and the computed instance, array, and record literals
+ * parse to calls of, the input stream `stdin`, and
  * the file system `fileSystem` (`FabricFileSystem`); and `core`
  * (`FabricCore`), the system's things for general use, which is data and so
  * has no `iota`. Each vat makes its own, as the bindings of its standard

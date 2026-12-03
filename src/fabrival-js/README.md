@@ -112,21 +112,26 @@ order, each depending only on those before it:
 * `std-core/` (`@this/std-core`): the runtime library's built-in objects,
   streams, the intrinsics object, and `globals`: `BuiltIns`, the table of the
   built-in objects, which makes a vat's; `FabricIntrinsics`, the intrinsics
-  object, whose methods the comparison operators and computed instances
-  call; `FabricOutputStream`, the output stream object, a place to print
-  to (such as the standard output) which hands what a program prints to its
-  print sink; `FabricInputStream`, the input stream object, a place to read
-  bytes from (such as the standard input) through its byte source; and
-  `FabricGlobals`, the `globals` value, an `instance` tagged `core.Globals`
+  object, whose methods the comparison, arithmetic, and bitwise operators
+  and the computed instance, array, and record literals call;
+  `FabricOutputStream`, the output stream object, a place to print to (such
+  as the standard output) which hands what a program prints to its print
+  sink; `FabricInputStream`, the input stream object, a place to read
+  bytes from (such as the standard input) through its byte source;
+  `FabricFileSystem`, the file system object, which opens files as streams;
+  `FabricBreaker`, the breaker a `block`, a `while`, or a function using
+  `return` makes; `FabricCore`, the `core` namespace; and `FabricGlobals`,
+  the `globals` value, an `instance` tagged `core.Globals`
   (not a type of its own) holding the evaluation's arguments and environment
   variables.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (an instance tagged
   `core.flan.ast.<ClassName>@1`). `StatementSequence` (a parsed statement
-  list, of expressions and `const` declarations, each a `VarDef`), `Block`
-  (which may have a breaker), `VarRef`, `Literal`, `Call`, `Apply`,
-  `VoidWrangler`, `If`, `Loop`, `Function`, and `Intrinsics`,
-  each with a `kind` and a static factory;
+  sequence, of expressions, `const` declarations, each a `VarDef`, and runs
+  of function statements, each a `FunctionDefs`), `Block` (which may have a
+  breaker), `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`,
+  `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each with a `kind` and a
+  static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
