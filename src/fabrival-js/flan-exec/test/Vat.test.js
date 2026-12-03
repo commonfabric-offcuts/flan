@@ -158,8 +158,11 @@ describe('the exit breaker', () => {
     const exit = new Vat({ exit: true }).globalEnvironment.lookup('exit');
 
     expect(exit).toBeInstanceOf(FabricBreaker);
-    expect(exit.iota.sequence).toBe(-15n);
-    expect(exit.iota.name).toBe('exit');
+
+    const { iota } = /** @type {FabricBreaker} */ (exit);
+
+    expect(iota.sequence).toBe(-15n);
+    expect(iota.name).toBe('exit');
   });
 
   test.each([
