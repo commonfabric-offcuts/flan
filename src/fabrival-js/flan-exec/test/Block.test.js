@@ -280,4 +280,30 @@ describe('Block', () => {
     expect(plain.span).toBeNull();
     expect(/** @type {Block} */ (plain).result?.kind).toBe('varRef');
   });
+
+  describe('an optional declaration, `const ?<name>`', () => {
+    test('parses to a `VarDef` with `optional`', () => {
+      const block = /** @type {*} */ (
+        FlanParser.parseExpression('{ const ?a = 1; const b = 2 }'));
+
+      expect(block.statements[0].optional).toBe(true);
+      expect(block.statements[1].optional).toBe(false);
+    });
+
+    test.each`
+      text                                         | expected
+      ${'{ const ?a = void; => a ?? 5 }'}          | ${5n}
+      ${'{ const ?a = 1; => a ?? 5 }'}             | ${1n}
+      ${'{ const ?a = void; => a? }'}              | ${false}
+      ${'{ const ? a = x; => a? }'}                | ${true}
+      ${'{ const ?a = void; => a }'}               | ${null}
+    `('`$text` is $expected', ({ text, expected }) => {
+      expect(run(text)).toBe(expected);
+    });
+
+    test('binds `void`, which is the usual error where a value is needed', () => {
+      expect(() => run('{ const ?a = void; => [a] }')).toThrow(
+        'Cannot use an expression which produces `void` as a method argument.');
+    });
+  });
 });

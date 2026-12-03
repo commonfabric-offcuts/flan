@@ -1,0 +1,60 @@
+#
+# An optional declaration, `const ?<name> = <expression>`: the name is
+# bound to `void` where the expression produces `void`, as an omitted
+# optional parameter is, and to the value otherwise.
+#
+
+$ fvi --no-read --write-format=compact 'const ?a = void; const ?b = { k: 1 }[?@k]; const ?c = { k: 1 }[?@z]; [a ?? @none, b, c?, b?]'
+[@none,1,false,true]
+--
+
+#
+# The name may be passed on as an optional argument; whitespace may stand
+# after the `?`.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...r) => r; const ? a = void; const ?b = 2; f(?a, ?b, 3)'
+[2,3]
+--
+
+#
+# Where a value is required, a reference to a name bound to `void` is the
+# usual error.
+#
+
+$ fvi --no-read 'const ?a = void; [a]'
+--
+stderr:
+program:1:19: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# A plain declaration of an expression which produces `void` is still an
+# error.
+#
+
+$ fvi --no-read 'const a = void'
+--
+stderr:
+program:1:11-14: Cannot use an expression which produces `void` as the value of a `const`.
+--
+exit 1
+
+#
+# The name follows the `?`, with the usual rules for a name.
+#
+
+$ fvi --no-read 'const ?if = 1'
+--
+stderr:
+program:1:8: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'const ?a = 1; const a = 2'
+--
+stderr:
+program:1:21: Cannot declare `a` twice.
+--
+exit 2

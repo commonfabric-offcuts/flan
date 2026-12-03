@@ -330,9 +330,10 @@ has no result.
   declaration, where `expr` may produce `void`, which binds the name to
   `void`, as an omitted [optional parameter](./README.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
-  produces `void` is a runtime error. There is no syntax for an optional
-  declaration: an [optional argument](./README.md#expressions) desugars to
-  one, as [below](#apply).
+  produces `void` is a runtime error. An optional declaration is written
+  `const ?<name> = <expression>`, and an
+  [optional argument](./README.md#expressions) desugars to one, as
+  [above](#apply).
 
 ### VarRef
 

@@ -525,6 +525,8 @@ export class LanguageParser extends LanguageValueParser {
    * through what ends the statement, which is left unconsumed. The name is
    * an identifier which is not a reserved word, or any name at all written
    * as `#ident("<name>")`, and one which the list has not declared already.
+   * A `?` before the name makes the declaration optional: the name is bound
+   * to `void` where the expression produces `void` (see `VarDef`).
    *
    * @param {Token} keyword The `const`.
    * @param {?string} closer The closing delimiter of the block the
@@ -534,6 +536,7 @@ export class LanguageParser extends LanguageValueParser {
   #parseDeclaration(keyword, closer) {
     this._prot_endAtLineBreaks();
 
+    const optional  = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
     let   name      = nameToken.text;
 
@@ -569,7 +572,7 @@ export class LanguageParser extends LanguageValueParser {
     this.#declared.add(name);
 
     return VarDef.of(name, this.expressionOf(parsed),
-      this.#spanOf(keyword.position));
+      this.#spanOf(keyword.position), optional);
   }
 
   /**

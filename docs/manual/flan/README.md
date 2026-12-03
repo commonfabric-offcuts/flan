@@ -128,6 +128,7 @@ A **`const` declaration** is a statement, not an expression: the word
 
 ```
 const <name> = <expression>
+const ?<name> = <expression>
 ```
 
 It evaluates the expression and binds the name to its value, and it yields no
@@ -147,7 +148,16 @@ one expression is wanted.
 * **The expression** is any expression, to the end of the statement: in
   `const x = a ?? b`, the name is bound to what the whole `void` wrangler
   produces. It must produce a value: one which
-  [produces `void`](#producing-void) is a runtime error.
+  [produces `void`](#producing-void) is a runtime error, unless the
+  declaration is optional (below).
+* **An optional declaration**, `const ?<name> = <expression>`, binds the name
+  to `void` where the expression produces `void`, as an omitted
+  [optional parameter](#functions) is bound: a reference to it then produces
+  `void`, which is the usual error where a value is required, and takes
+  `??` (`x ?? 0`), the [presence test](#the--operator) (`x?`), or an
+  [optional argument](#expressions) (`f(?x)`). The `?` before the name marks
+  it as one which may be `void`, as it does a parameter's. Where the
+  expression produces a value, the declaration is like any other.
 * **Scope.** The name is in scope in the statements after the declaration,
   through the end of the sequence, and nowhere else. It is not in scope in the
   declaration's own expression, nor in the statements before it: a variable
@@ -1990,9 +2000,14 @@ else, as does a [block](#blocks) without a result. A reference to a
   without the absence going anywhere unnoticed: unlike JavaScript's
   `undefined`, `void` cannot be kept in a variable or an array element to
   surface somewhere else later. Choosing to accept a possible `void` is
-  always an explicit act, made where it is produced. So `{ a: 1 }[?@b]`
-  needs no companion that fails, as `[@b]` does: `{ a: 1 }[?@b] ?? 5` says
-  what to do in the same expression.
+  always an explicit act, made where it is produced: a `?` before what may
+  be `void` marks each place that takes one, an
+  [optional parameter](#functions) (`fn (?x)`), an
+  [optional argument](#expressions) (`f(?x)`), a lookup which may find
+  nothing (`it[?k]`), and an
+  [optional declaration](#const-declarations) (`const ?x = ...`). So
+  `{ a: 1 }[?@b]` needs no companion that fails, as `[@b]` does:
+  `{ a: 1 }[?@b] ?? 5` says what to do in the same expression.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -2081,7 +2096,7 @@ parentheses.
 ```
 statementSequence  ::= statement (";" statement)* ";"?
 statement      ::= declaration | functionStmt | expression
-declaration    ::= "const" variable "=" expression
+declaration    ::= "const" "?"? variable "=" expression
 functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" expression)
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
