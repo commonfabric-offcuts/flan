@@ -3,6 +3,7 @@ import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
+import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
 import { FabricSymbol } from '#x/FabricSymbol';
@@ -348,6 +349,41 @@ export class FabricRecord extends BaseFabricValue {
     }
 
     return result;
+  }
+
+  /**
+   * The method `filter`: makes a record of the properties for which the
+   * given function, called once for each property in key order (that of
+   * {@link #keys}) with two arguments, the key (a `symbol`) and the value,
+   * yields `true`; each kept property keeps its key. The function must yield
+   * a `boolean`, anything else (`void` included) being an error. The
+   * function is called as any call is (see `FabricFunction.call()`), and an
+   * escape from it passes through. Where nothing is left out, the result is
+   * this record, not a copy.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, if a
+   *   result is not a `boolean`, or by a call of it.
+   */
+  _model_filter(fn) {
+    const func    = FabricFunction.mustBeFunctionArgument('filter', 1, fn);
+    const entries = [];
+    let   changed = false;
+
+    for (const [key, value] of this.#properties) {
+      const result = func.call([new FabricSymbol(key), value]);
+
+      if (FabricBoolean.valueOfFunctionResult('filter', result)) {
+        entries.push([key, value]);
+      } else {
+        changed = true;
+      }
+    }
+
+    // The entries are in key order already, so the constructor keeps them
+    // as they are.
+    return changed ? new FabricRecord(entries) : this;
   }
 
   /**

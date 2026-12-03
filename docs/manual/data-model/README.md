@@ -530,6 +530,12 @@ means the same wherever it applies:
   or a `blob` it is an error, as is a result not of the type's element (a
   one-code-point string; an `int` from 0 to 255). Where every result is the
   element it was called with, the result is the value itself.
+* `.filter(function)`, on a record or an array only, calls the function as
+  `forEach` does and keeps the entries for which it yields `true`, which
+  must be a `boolean` (anything else, `void` included, is an error): a
+  record keeps their keys, and an array is made of them in order, with no
+  holes, so that indices are renumbered. Where nothing is left out (and an
+  array has no holes), the result is the value itself.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s

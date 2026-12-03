@@ -820,7 +820,9 @@ evaluated:
   given to `.map()` must be a one-code-point `string`; got `int`. ``, and
   `#0x[01].map(fn (i, b) => 256)` is `` The result of the function given to
   `.map()` must be an `int` from 0 to 255; got `256`. `` (A record's and an
-  array's `.map()` take any result, `void` included.)
+  array's `.map()` take any result, `void` included.) A `.filter()` needs a
+  `boolean`: `[1].filter(fn (i, v) => 1)` is `` The result of the function
+  given to `.filter()` must be a `boolean`; got `int`. ``
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports

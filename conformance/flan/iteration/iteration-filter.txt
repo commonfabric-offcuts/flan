@@ -1,0 +1,97 @@
+#
+# `filter(f)` on records and arrays: the entries for which `f(key, value)`,
+# called as `forEach` calls it (same order; not on holes), yields `true`. A
+# record keeps the kept entries' keys; an array is made of the kept elements
+# in order, with no holes, so that indices are renumbered. The result must
+# be a `boolean`: anything else, `void` included, is an error.
+#
+
+$ fvi --no-read --write-format=compact '[[1, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0), [1, void * 2, 3].filter(fn (i, v) => true), [].filter(fn (i, v) => true)]'
+[[2,4],[1,3],[]]
+--
+
+$ fvi --no-read --write-format=compact 'let seen = []; const f = [@a, void, @b, @c].filter(fn (i, v) { seen = [...seen, i]; => v != @b }); [f, seen]'
+[[@a,@c],[0,2,3]]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 20 }; let seen = []; const f = r.filter(fn (k, v) { seen = [...seen, k]; => v < 10 }); [f, seen]'
+[{a:1,c:3},[@a,@b,@c]]
+--
+
+$ fvi --no-read --write-format=compact '[{ a: 1 }.filter(fn (k, v) => false), {}.filter(fn (k, v) => true)]'
+[{},{}]
+--
+
+#
+# Nothing left out (and, for an array, no holes): the value itself.
+#
+
+$ fvi --no-read --write-format=compact '[[1, 2].filter(fn (i, v) => true), { a: 1 }.filter(fn (k, v) => true), [void, 1].filter(fn (i, v) => true)]'
+[[1,2],{a:1},[1]]
+--
+
+#
+# Escapes pass through, as with `forEach`.
+#
+
+$ fvi --no-read --write-format=compact 'block found { [5, 6, 7].filter(fn (i, v) { if (v == 6) { break found => i }; => true }); => @none }'
+1
+--
+
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { { a: 1, b: 2 }.filter(fn (k, v) { if (k == @b) { break }; n = n + 1; => true }) }; n'
+1
+--
+
+#
+# A long one: the calls are one after another.
+#
+
+$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const a = it.keys().map(fn (i, v) => v % 3); const f = a.filter(fn (i, v) => v == 0); [a.length, f.length, f[5460]]'
+[16384,5462,0]
+--
+
+#
+# Misuse.
+#
+
+$ fvi --no-read '[1].filter(fn (i, v) => 1)'
+--
+stderr:
+program:1:1-26: The result of the function given to `.filter()` must be a `boolean`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '[1].filter(fn (i, v) => ?{}[@x])'
+--
+stderr:
+program:1:1-32: The result of the function given to `.filter()` must be a `boolean`; got `void`.
+--
+exit 1
+
+$ fvi --no-read '{ a: 1 }.filter(fn (k, v) => "x")'
+--
+stderr:
+program:1:1-33: The result of the function given to `.filter()` must be a `boolean`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[1].filter(3)'
+--
+stderr:
+program:1:12: Argument 1 of `.filter()` must be an object of class `Function`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '[1].filter(fn (v) => true)'
+--
+stderr:
+program:1:1-26: Function takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '"ab".filter(fn (i, c) => true)'
+--
+stderr:
+program:1:1-30: Cannot call `.filter()` on a value of type `string`.
+--
+exit 1

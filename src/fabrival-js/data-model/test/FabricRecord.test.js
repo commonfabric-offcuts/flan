@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricIota,
-  FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInt,
+  FabricIota, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
@@ -435,6 +435,66 @@ describe('the model method `map`', () => {
   test('rejects an argument that is not a function', () => {
     expect(() => record._model_map(new FabricString('f'))).toThrow(
       new FabrivalRuntimeError('Argument 1 of `.map()` must be an object'
+        + ' of class `Function`; got a value of type `string`.'));
+  });
+});
+
+describe('the model method `filter`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the key's name
+   * and the value.
+   *
+   * @param {function(string, BaseFabricValue): ?BaseFabricValue} body The
+   *   body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (key, value) => body(/** @type {FabricSymbol} */ (key).string, value));
+
+  const record = new FabricRecord([
+    ['b', FabricInt.from(20)], ['a', FabricInt.from(1)], ['c', FabricInt.from(3)]
+  ]);
+
+  /**
+   * Gets a record's properties as `[name, number]` pairs, in key order.
+   *
+   * @param {FabricRecord} r The record.
+   * @returns {Array<Array<*>>} The pairs.
+   */
+  const propertiesOf = (r) => {
+    const result = [];
+
+    for (const [key, value] of r.entries()) {
+      result.push([key, Number(/** @type {FabricInt} */ (value).value)]);
+    }
+
+    return result;
+  };
+
+  test('keeps the properties yielding `true`, in key order', () => {
+    const calls  = [];
+    const result = record._model_filter(fn((key, value) => {
+      calls.push(key);
+      return FabricBoolean.from(/** @type {FabricInt} */ (value).value < 10n);
+    }));
+
+    expect(calls).toStrictEqual(['a', 'b', 'c']);
+    expect(propertiesOf(result)).toStrictEqual([['a', 1], ['c', 3]]);
+  });
+
+  test('is the record itself when nothing is left out', () => {
+    expect(record._model_filter(fn(() => FabricBoolean.TRUE))).toBe(record);
+  });
+
+  test('rejects a `void` result', () => {
+    expect(() => record._model_filter(fn(() => null))).toThrow(
+      new FabrivalRuntimeError('The result of the function given to'
+        + ' `.filter()` must be a `boolean`; got `void`.'));
+  });
+
+  test('rejects an argument that is not a function', () => {
+    expect(() => record._model_filter(new FabricString('f'))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.filter()` must be an object'
         + ' of class `Function`; got a value of type `string`.'));
   });
 });

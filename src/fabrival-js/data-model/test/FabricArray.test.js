@@ -1,8 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricIota,
-  FabricString
+  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInt,
+  FabricIota, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -971,6 +971,112 @@ describe('the model method `map`', () => {
   test('rejects an argument that is not a function', () => {
     expect(() => ints([1])._model_map(FabricInt.from(1))).toThrow(
       new FabrivalRuntimeError('Argument 1 of `.map()` must be an object'
+        + ' of class `Function`; got a value of type `int`.'));
+  });
+});
+
+describe('the model method `filter`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index (a
+   * `number`) and the element.
+   *
+   * @param {function(number, BaseFabricValue): ?BaseFabricValue} body The
+   *   body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, element) => body(
+      Number(/** @type {FabricInt} */ (index).value), element));
+
+  /**
+   * Makes an array of `int`s, `null` making a hole.
+   *
+   * @param {Array<?number>} values The values.
+   * @returns {FabricArray} The array.
+   */
+  const ints = (values) => {
+    const elements = [];
+
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i];
+
+      if (value !== null) {
+        elements[i] = FabricInt.from(value);
+      }
+    }
+
+    elements.length = values.length;
+    return new FabricArray(elements);
+  };
+
+  /**
+   * Gets an array's elements as `number`s, `null` for each hole.
+   *
+   * @param {FabricArray} array The array.
+   * @returns {Array<?number>} The values.
+   */
+  const valuesOf = (array) => {
+    const result = [];
+
+    for (let i = 0; i < array.length; i++) {
+      const element = array.getElseNull(i);
+
+      result.push((element === null)
+        ? null
+        : Number(/** @type {FabricInt} */ (element).value));
+    }
+
+    return result;
+  };
+
+  /**
+   * Whether an element is an even `int`.
+   *
+   * @param {BaseFabricValue} element The element.
+   * @returns {FabricBoolean} The answer.
+   */
+  const isEven = (element) =>
+    FabricBoolean.from((/** @type {FabricInt} */ (element).value % 2n) === 0n);
+
+  test('keeps the elements yielding `true`, compacted, skipping holes', () => {
+    const calls  = [];
+    const result = ints([1, null, 2, null, null, 3, 4])._model_filter(
+      fn((index, element) => {
+        calls.push(index);
+        return isEven(element);
+      }));
+
+    expect(calls).toStrictEqual([0, 2, 5, 6]);
+    expect(valuesOf(result)).toStrictEqual([2, 4]);
+  });
+
+  test('squeezes holes away even when every element is kept', () => {
+    const result =
+      ints([1, null, 3])._model_filter(fn(() => FabricBoolean.TRUE));
+
+    expect(valuesOf(result)).toStrictEqual([1, 3]);
+  });
+
+  test('is the array itself when nothing is left out and it has no holes', () => {
+    const array = ints([1, 2, 3]);
+
+    expect(array._model_filter(fn(() => FabricBoolean.TRUE))).toBe(array);
+  });
+
+  test.each`
+    result                    | got
+    ${null}                   | ${'`void`'}
+    ${FabricInt.from(1)}      | ${'`int`'}
+    ${new FabricString('x')}  | ${'`string`'}
+  `('rejects a result of $got', ({ result, got }) => {
+    expect(() => ints([1])._model_filter(fn(() => result))).toThrow(
+      new FabrivalRuntimeError('The result of the function given to'
+        + ` \`.filter()\` must be a \`boolean\`; got ${got}.`));
+  });
+
+  test('rejects an argument that is not a function', () => {
+    expect(() => ints([1])._model_filter(FabricInt.from(1))).toThrow(
+      new FabrivalRuntimeError('Argument 1 of `.filter()` must be an object'
         + ' of class `Function`; got a value of type `int`.'));
   });
 });

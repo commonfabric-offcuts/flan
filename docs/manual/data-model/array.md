@@ -197,6 +197,12 @@ an array's `.type` is `@array`, an array has:
   arguments, none included, each of which must be an array; a hole stays a
   hole, and an array within one is an element, not flattened. A result longer
   than an array may be (see [limits](../limits.md)) is an error.
+* `.filter(function)` -- Makes an array of the elements for which the
+  function, called as `forEach` calls it, yields `true`, in order and with no
+  holes, so that indices are renumbered. Holes are skipped. The function must
+  yield a `boolean`; anything else, `void` included, is an error. Where
+  nothing is left out and there are no holes, the result is this array
+  itself.
 * `.forEach(function)` -- Calls the function once for each element, in order
   of index, with two arguments: the index (an `int`) and the element. Holes
   are skipped. It is a call like any other: the function must take two
@@ -281,6 +287,11 @@ $ fvi --no-read --write-format=compact '[1, void, 3].map(fn (i, v) => v * 2)'
 
 $ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
 [void,2,void,4]
+```
+
+```
+$ fvi --no-read --write-format=compact '[1, void, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
+[2,4]
 ```
 
 ## References

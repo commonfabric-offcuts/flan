@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
 
@@ -409,6 +410,47 @@ export class FabricArray extends BaseFabricValue {
     return builder.build();
   }
 
+
+  /**
+   * The method `filter`: makes an array of the elements for which the given
+   * function, called once for each element in order of index with two
+   * arguments, the index (an `int`) and the element, yields `true`, in their
+   * order and with no holes, so that indices are renumbered. Holes are
+   * skipped; the function must yield a `boolean`, anything else (`void`
+   * included) being an error. The function is called as any call is (see
+   * `FabricFunction.call()`), and an escape from it passes through. The
+   * array is walked once; where nothing is left out and there are no holes,
+   * the result is this array, not a copy.
+   *
+   * @param {BaseFabricValue} fn The function.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if `fn` is not a function, if a
+   *   result is not a `boolean`, or by a call of it.
+   */
+  _model_filter(fn) {
+    const func    = FabricFunction.mustBeFunctionArgument('filter', 1, fn);
+    const items   = this.items();
+    const kept    = [];
+    let   changed = false;
+
+    while (items.next()) {
+      const element = items.element;
+
+      if (element === null) {
+        changed = true;
+      } else {
+        const result = func.call([FabricInt.from(items.index), element]);
+
+        if (FabricBoolean.valueOfFunctionResult('filter', result)) {
+          kept.push(element);
+        } else {
+          changed = true;
+        }
+      }
+    }
+
+    return changed ? new FabricArray(kept) : this;
+  }
 
   /**
    * The method `forEach`: calls the given function once for each element,

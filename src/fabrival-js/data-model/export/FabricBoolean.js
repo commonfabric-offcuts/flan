@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -87,6 +87,27 @@ export class FabricBoolean extends BaseFabricValue {
     }
 
     return value ? FabricBoolean.TRUE : FabricBoolean.FALSE;
+  }
+
+  /**
+   * Checks that the result of a function given to a method (as to `filter`)
+   * is a `boolean`, and gets its JS value.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {?BaseFabricValue} result The function's result, or `null` for
+   *   `void`.
+   * @returns {boolean} The result's value.
+   * @throws {FabrivalRuntimeError} Thrown if `result` is not a `boolean`.
+   */
+  static valueOfFunctionResult(name, result) {
+    if (result instanceof FabricBoolean) {
+      return result.value;
+    }
+
+    const got = (result === null) ? '`void`' : `\`${result.typeName}\``;
+
+    throw FabrivalRuntimeError.methodFunctionResult(
+      name, 'a `boolean`', got);
   }
 
   static {

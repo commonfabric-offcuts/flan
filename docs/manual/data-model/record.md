@@ -219,6 +219,10 @@ a record's `.type` is `@record`, a record has:
   stands in a position which
   [accepts `void`](../flan/README.md#producing-void) (as in `it[k] ?? d`);
   it has no syntax of its own.
+* `.filter(function)` -- Makes a record of the properties for which the
+  function, called as `forEach` calls it, yields `true`, each with its key.
+  The function must yield a `boolean`; anything else, `void` included, is an
+  error. Where nothing is left out, the result is this record itself.
 * `.forEach(function)` -- Calls the function once for each property, in the
   order of the keys' names (Unicode code point order, the order in which
   records are written), with two arguments: the key (a `symbol`) and the
@@ -308,6 +312,11 @@ $ fvi --no-read --write-format=compact '{ a: 1, b: 2 }.map(fn (k, v) => v * 10)'
 {a:10,b:20}
 
 $ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, v) => ?keep[k])'
+{a:1,c:3}
+```
+
+```
+$ fvi --no-read --write-format=compact '{ a: 1, b: 20, c: 3 }.filter(fn (k, v) => v < 10)'
 {a:1,c:3}
 ```
 
