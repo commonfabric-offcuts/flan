@@ -22,9 +22,11 @@ A Cargo workspace (`Cargo.toml` here) of three crates:
 * `fvi/`: the CLI, a thin binary over the library. Built both natively and for
   `wasm32-wasip2`.
 * `fabrival-wasm/`: the component. `wit/fabrival.wit` is the interface (text
-  in, text out); `src/lib.rs` binds it with `wit-bindgen` and delegates to the
-  library. Only builds for `wasm32-wasip2`, so it is not a default workspace
-  member: plain `cargo build` and `cargo test` skip it.
+  in, text out); `src/lib.rs` binds it with `wit-bindgen`. For now a stub that
+  does not use the library, so it does not depend on `fabrival`; it will
+  delegate to the library, and depend on it, once implemented. Only builds
+  for `wasm32-wasip2`, so it is not a default workspace member: plain
+  `cargo build` and `cargo test` skip it.
 
 Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
 `scripts/dev-build` collects the deliverables into `out/fabrival-rust/`:

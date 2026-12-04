@@ -28,7 +28,6 @@ version = "0.0.1"
 name = "fabrival-wasm"
 version = "0.0.1"
 dependencies = [
- "fabrival",
  "wit-bindgen",
 ]
 

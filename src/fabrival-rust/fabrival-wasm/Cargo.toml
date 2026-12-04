@@ -9,5 +9,4 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-fabrival.workspace = true
 wit-bindgen.workspace = true
