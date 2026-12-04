@@ -1,10 +1,12 @@
 import {
-  FabrivalError, FabrivalSyntaxError, Fval1Parser
+  FabricDataFormats, FabrivalError, FabrivalSyntaxError
 } from '@this/fabrival';
 
 import { Exit } from '#x/Exit';
 import { TextInput } from '#x/TextInput';
 import { TtyOptions } from '#x/TtyOptions';
+
+/** @typedef {import('@this/fabrival').FabricDataFormat} FabricDataFormat */
 
 /**
  * What the command-line tools share in reading their command lines: how a
@@ -25,6 +27,10 @@ export class CliTool {
     this.#name = name;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {string} The tool's name. */
   get name() {
@@ -98,10 +104,12 @@ export class CliTool {
         : TextInput.wholeTextOf(TextInput.readChunks(
           this.openOptionFile(io, 'tty', path), path));
 
-      // A syntax error is located in the file, if there is one, as an
-      // input's is in its source; in the option's own text, by its line and
-      // column alone.
-      return TtyOptions.fromValue(Fval1Parser.parseOne(text, path));
+      // Parsed as `fvi`'s whole-text inputs and a program's
+      // `core.dataFormats.fval1.parse()` are, by the `fval1` data format. A
+      // syntax error is located in the file, if there is one, as an input's
+      // is in its source; in the option's own text, by its line and column
+      // alone.
+      return TtyOptions.fromValue(CliTool.#FVAL1.parseWhole(text, path));
     } catch (e) {
       if (e instanceof FabrivalSyntaxError) {
         return this.usageError(io, `--tty: ${e.message}`);
@@ -127,6 +135,18 @@ export class CliTool {
     io.write(2, `${this.#name}: ${message}\nTry \`${this.#name} --help\`.\n`);
     throw new Exit(2);
   }
+
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {FabricDataFormat} The `fval1` data format, which parses a `--tty`
+   * option's value.
+   */
+  static #FVAL1 = /** @type {FabricDataFormat} */ (
+    FabricDataFormats.forNameElseNull('fval1'));
 
   static {
     Object.freeze(this);
