@@ -293,6 +293,78 @@ describe('run()', () => {
     expect(result.stdout).toContain('result: #core.flan.ast.VarRef@1');
   });
 
+  describe('a program given as its AST (`fval1:` text)', () => {
+    /**
+     * Gets a program's AST, as `fval1:` text, by writing what parsing it gives.
+     *
+     * @param {string} text The program's text.
+     * @param {string} path Its path.
+     * @returns {string} The AST's text.
+     */
+    const astOf = (text, path) => {
+      const files = { [path]: text };
+      const ast   = run(['--debug-ast', path], { files }).stdout;
+
+      return `fval1: ${ast}`;
+    };
+
+    test('runs as the program it was parsed from', () => {
+      const text  = 'fn sq(x) => x * x\n'
+        + 'core.dataFormats.debug.write(stdout, [globals.args, sq(5)], '
+        + 'layout: @compact)';
+      const files = { 'p.fval1': astOf(text, 'p.flan') };
+
+      expect(run(['p.fval1', 'a'], { files }))
+        .toEqual({ status: 0, stdout: '[["a"],25]\n', stderr: '' });
+      expect(run(['-', 'a'], { stdin: files['p.fval1'] }))
+        .toEqual({ status: 0, stdout: '[["a"],25]\n', stderr: '' });
+    });
+
+    test('writes the same AST back with `--debug-ast`', () => {
+      const ast   = astOf('const a = [1, ?b]; => a', 'p.flan');
+      const files = { 'p.fval1': ast };
+
+      expect(`fval1: ${run(['--debug-ast', 'p.fval1'], { files }).stdout}`)
+        .toBe(ast);
+    });
+
+    test('prints its value with `--eval`, whitespace before the prefix allowed', () => {
+      expect(run(['--eval', '\n fval1: #core.flan.ast.Literal@1 { value: 7 }']))
+        .toEqual({ status: 0, stdout: '7\n', stderr: '' });
+    });
+
+    test('locates a runtime error and an unbound variable by their spans', () => {
+      const bad     = { 'b.fval1': astOf('const x = [1]\n=> x[5]', 'b.flan') };
+      const unbound = { 'u.fval1': astOf('zz + 1', 'u.flan') };
+
+      expect(run(['b.fval1'], { files: bad })).toEqual({
+        status: 1, stdout: '',
+        stderr: 'b.flan@17+4: Index 5 out of range (length 1).\n'
+      });
+      expect(run(['u.fval1'], { files: unbound })).toEqual({
+        status: 1, stdout: '', stderr: 'u.flan@0+2: Unbound variable: `zz`.\n'
+      });
+    });
+
+    test('reports text which is not FVAL1 as a syntax error in it', () => {
+      expect(run(['--eval', 'fval1: [1,'])).toEqual({
+        status: 1, stdout: '', stderr: 'program:1:11: Expected a value.\n'
+      });
+    });
+
+    test('reports a value which is not an expression AST as an AST error', () => {
+      expect(run(['p.fval1'], { files: { 'p.fval1': 'fval1: [1]' } })).toEqual({
+        status: 1, stdout: '',
+        stderr: 'p.fval1: At the root: Expected a Flan AST node; got a value of type `array`.\n'
+      });
+      expect(run(['--eval', 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: '
+        + '#core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({
+        status: 1, stdout: '',
+        stderr: 'program: At the root: Expected an expression; got a `VarSet`.\n'
+      });
+    });
+  });
+
   test('applies `--tty` to `--debug-ast` output', () => {
     const plain   = run(['--debug-ast', '--eval', 'x']);
     const colored = run(['--tty={ color: @ansi16 }', '--debug-ast', '--eval',

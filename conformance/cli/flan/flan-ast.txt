@@ -1,0 +1,281 @@
+#
+# A program given as its AST: text which begins with the FVAL1 format prefix
+# `fval1:` is read as one FVAL1 value, a Flan AST whose root is an
+# expression, and runs as the program it was parsed from would. `fvi` writes
+# a program's AST with `--read-format=flan-code`, so a program parsed by one
+# implementation runs in another.
+#
+
+prog.flan:
+fn sq(x) => x * x
+const n = globals.args.length
+core.dataFormats.debug.write(stdout, [n, sq(7)])
+--
+
+sum.flan:
+x + 1
+--
+
+bad.flan:
+const x = [1]
+=> x[5]
+--
+
+unbound.flan:
+zz + 1
+--
+
+hand.fval1:
+fval1: #core.flan.ast.Call@1 {
+  target: #core.flan.ast.VarRef@1 { name: @stdout },
+  name: @printStr,
+  args: [ #core.flan.ast.Literal@1 { value: "hello\n" } ]
+}
+--
+
+notNode.fval1:
+fval1: [1, 2]
+--
+
+unknown.fval1:
+fval1: #core.flan.ast.Bogus@1 { value: 1 }
+--
+
+deep.fval1:
+fval1: #core.flan.ast.Block@1 {
+  statements: [
+    #core.flan.ast.Literal@1 { value: 1 },
+    #core.flan.ast.Call@1 {
+      target: #core.flan.ast.VarRef@1 { name: @f },
+      name: @"op ()",
+      args: [ #core.flan.ast.VarRef@1 { name: "x" } ]
+    }
+  ]
+}
+--
+
+missing.fval1:
+fval1: #core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true } }
+--
+
+extra.fval1:
+fval1: #core.flan.ast.VarRef@1 { name: @x, nope: 1 }
+--
+
+twice.fval1:
+fval1: #core.flan.ast.Block@1 {
+  vars: [
+    #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } },
+    #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 2 } }
+  ],
+  statements: []
+}
+--
+
+root.fval1:
+fval1: #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }
+--
+
+syntax.fval1:
+fval1: #core.flan.ast.Literal@1 { value: [1, }
+--
+
+#
+# The whole pipeline: Flan source, its AST written by `fvi`, and `flan`
+# running that AST, with the arguments after the program as `globals.args`.
+# (Each command here begins with `flan`, so that an implementation without
+# `flan` skips it.)
+#
+
+$ flan - a b c < <(fvi --read-format=flan-code --read-from=prog.flan --write-format=fval1:prefixed 'it')
+[
+  3,
+  49
+]
+--
+
+#
+# An AST read back is the AST written: `--debug-ast` of the source, and of
+# its AST, write the same tree.
+#
+
+$ flan --debug-ast - < <(fvi --read-format=flan-code --read-from=sum.flan --write-format=fval1:prefixed 'it')
+#core.flan.ast.Block@1 {
+  span: {
+    length: 5,
+    path: "sum.flan",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 0
+          }
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 4
+          },
+          value: 1
+        }
+      ],
+      name: @"infix +",
+      span: {
+        length: 5,
+        start: 0
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    }
+  ]
+}
+--
+
+$ flan --debug-ast sum.flan
+#core.flan.ast.Block@1 {
+  span: {
+    length: 5,
+    path: "sum.flan",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 0
+          }
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 4
+          },
+          value: 1
+        }
+      ],
+      name: @"infix +",
+      span: {
+        length: 5,
+        start: 0
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    }
+  ]
+}
+--
+
+#
+# An AST written by hand, from a file, and one given with `--eval`, whose
+# value `--eval` prints. Whitespace before the prefix is allowed.
+#
+
+$ flan hand.fval1
+hello
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: [1, 2] }'
+[
+  1,
+  2
+]
+--
+
+$ flan --eval '  fval1: #core.flan.ast.Literal@1 { value: 3 }'
+3
+--
+
+#
+# The AST's spans point into its source, which `flan` does not have: a
+# runtime error, and an unbound variable, is located by the span itself,
+# `<path>@<start>+<length>`.
+#
+
+$ flan - < <(fvi --read-format=flan-code --read-from=bad.flan --write-format=fval1:prefixed 'it')
+--
+stderr:
+bad.flan@17+4: Index 5 out of range (length 1).
+--
+exit 1
+
+$ flan - < <(fvi --read-format=flan-code --read-from=unbound.flan --write-format=fval1:prefixed 'it')
+--
+stderr:
+unbound.flan@0+2: Unbound variable: `zz`.
+--
+exit 1
+
+#
+# Text which is not FVAL1 is a syntax error, located in it; a value which is
+# not a Flan AST, or whose root is not an expression, is an AST error, at the
+# program's name.
+#
+
+$ flan syntax.fval1
+--
+stderr:
+syntax.fval1:1:46: Unexpected token `}`; expected a value.
+--
+exit 1
+
+$ flan notNode.fval1
+--
+stderr:
+notNode.fval1: At the root: Expected a Flan AST node; got a value of type `array`.
+--
+exit 1
+
+$ flan unknown.fval1
+--
+stderr:
+unknown.fval1: At the root: Unknown Flan AST type `core.flan.ast.Bogus@1`.
+--
+exit 1
+
+$ flan deep.fval1
+--
+stderr:
+deep.fval1: At `statements[1].args[0].name`: Expected a `symbol`; got a value of type `string`.
+--
+exit 1
+
+$ flan missing.fval1
+--
+stderr:
+missing.fval1: At the root: Missing field `then` of an `If`.
+--
+exit 1
+
+$ flan extra.fval1
+--
+stderr:
+extra.fval1: At the root: Unexpected field `nope` in a `VarRef`.
+--
+exit 1
+
+$ flan twice.fval1
+--
+stderr:
+twice.fval1: At `vars[1]`: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan root.fval1
+--
+stderr:
+root.fval1: At the root: Expected an expression; got a `VarDef`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
+--
+stderr:
+program: At the root: Expected an expression; got a `VarSet`.
+--
+exit 1

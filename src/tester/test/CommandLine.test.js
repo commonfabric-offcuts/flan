@@ -76,6 +76,7 @@ describe('recognize()', () => {
     'cat f',
     'fvi < a < b',
     'fvi <',
+    'flan - < <(fvi it)',
     'fvi | quote extra',
     'fvi | cat',
     'fvi $HOME',

@@ -45,6 +45,12 @@ given; `stdin` for a program read from stdin, as `fvi` names stdin; and
 `program` for one given with `--eval`, as `fvi` names the program it is
 given.
 
+A program may also be given as its AST (see [below](#running-an-ast)): text
+which begins with the [FVAL1](../formats/fval1/README.md) format prefix
+`fval1:`, after any whitespace, is read as one FVAL1 value, the program's
+AST, rather than parsed as Flan. No Flan program can begin with a format
+prefix, so the two never clash.
+
 ## Running
 
 The program runs once, in the
@@ -138,7 +144,8 @@ one that is not is an error, located at the variable's first use.
 ## Errors and exit status
 
 The exit status is `0` when the program runs to its end; `1` when the program
-cannot be read or does not parse, uses a variable that is not bound, or fails
+cannot be read or does not parse (or, given as an AST, is not one), uses a
+variable that is not bound, or fails
 as it runs; `2` for a usage error (an unknown or malformed option, or no
 program); and whatever the program gives `exit.break(<status>)`, which ends
 it early (0 to 255, so a program may use `1` and `2` too, as it likes).
@@ -167,6 +174,42 @@ whole, whatever the program read before it:
 ```
 $ printf '1\n[2, ]' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]'
 stdin:2:5: Unexpected token `]`; expected a value.
+```
+
+## Running an AST
+
+A program given as its AST (text which begins `fval1:`, from a file, stdin,
+or `--eval`) is read as one FVAL1 value, which must be a
+[Flan AST](../flan/ast.md#asts-from-data) whose root is an expression, as a
+parse's is, and then runs as the program it was parsed from would,
+`--debug-ast` included. So a program can be parsed once, by any
+implementation, and run by another: `fvi` writes a program's AST with
+`--read-format=flan-code`, and `flan` runs it.
+
+```
+$ printf 'fn sq(x) => x * x\ncore.dataFormats.debug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
+49
+```
+
+Text which is not valid FVAL1 is a syntax error, located in it as any FVAL1
+text's is. A value which is not a Flan AST, or whose root is not an
+expression, is an [AST error](../flan/errors.md#flan-ast-errors), reported
+as `<path>: <message>`, the path being the program's name:
+
+```
+$ flan --eval 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
+program: At the root: Expected an expression; got a `VarSet`.
+```
+
+The AST's spans point into the source it was parsed from, which `flan` does
+not have, so a runtime error, and an unbound variable, is located by the
+span itself, as
+[`<path>@<start>+<length>`](../flan/errors.md#runtime-errors), the path being
+the source's as the AST names it (or else the program's name):
+
+```
+$ printf '=> [1][5]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
+stdin@3+6: Index 5 out of range (length 1).
 ```
 
 ## Writing the AST

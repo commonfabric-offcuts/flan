@@ -71,6 +71,15 @@ payload does. No node keeps its source text; its span stands in for it.
 `FlanAst.withPath()` one whose span names a path, for a node taken out of a
 tree it inherited its path from.
 
+`FlanAst.fromValue()` reads any value as a tree of these nodes: it checks the
+value against the types (each node's tag and fields, their forms, and the
+rules which span fields) and rebuilds it as typed nodes equal to it, so that
+an AST written in a format and read back runs as the parse it came from.
+`FlanAst.expressionFromValue()` does the same, requiring an expression at
+the root. The first problem is a `FabrivalAstError` (from `@this/error`)
+whose message says where in the tree it is; its factories are here, in the
+private `FlanAstErrors`, beside the code which finds the problems.
+
 `@this/flan-parse` makes these trees, and `@this/flan-exec` evaluates them;
 neither of those depends on the other, and this package depends on neither.
 
