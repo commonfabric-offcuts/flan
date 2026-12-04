@@ -38,6 +38,19 @@ export class TextWidth {
   static #PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 
   /**
+   * @type {Map<string, number>} The widths of clusters measured so far, by
+   * their text; see {@link #widthOfCluster}.
+   */
+  static #WIDTHS = new Map();
+
+  /**
+   * @type {number} The most cluster widths {@link #WIDTHS} keeps. A cluster
+   * is a few code units, so this bounds the memory to a few hundred
+   * kilobytes.
+   */
+  static #WIDTHS_MAX = 4096;
+
+  /**
    * Indicates whether a text is all printable ASCII (space through `~`), and
    * so is a cell per character, each one column wide: its width is its
    * length, and any stretch of it is whole cells.
@@ -88,38 +101,6 @@ export class TextWidth {
   }
 
   /**
-   * The cells of a text, found as they are asked for: the grapheme clusters
-   * of each run between escape sequences, and each sequence as a zero-width
-   * cell. Called by {@link #cells} and {@link #cellIterator}, which check the
-   * argument.
-   *
-   * @param {string} text The text.
-   * @yields {TextCell} Each cell, in order.
-   */
-  static *#cellsOf(text) {
-    let runStart = 0;
-
-    for (let i = 0; i < text.length; i++) {
-      if (text.charCodeAt(i) !== 0x1b) {
-        continue;
-      }
-
-      const length = TextWidth.#escapeLengthAt(text, i);
-
-      if (length === 0) {
-        continue;
-      }
-
-      yield* TextWidth.#clustersOf(text.slice(runStart, i));
-      yield new TextCell(text.slice(i, i + length), 0);
-      i += length - 1;
-      runStart = i + 1;
-    }
-
-    yield* TextWidth.#clustersOf(text.slice(runStart));
-  }
-
-  /**
    * Gets the display width of a text, in columns.
    *
    * @param {string} text The text.
@@ -153,6 +134,38 @@ export class TextWidth {
     }
 
     return result + TextWidth.#widthOfClusters(text.slice(runStart));
+  }
+
+  /**
+   * The cells of a text, found as they are asked for: the grapheme clusters
+   * of each run between escape sequences, and each sequence as a zero-width
+   * cell. Called by {@link #cells} and {@link #cellIterator}, which check the
+   * argument.
+   *
+   * @param {string} text The text.
+   * @yields {TextCell} Each cell, in order.
+   */
+  static *#cellsOf(text) {
+    let runStart = 0;
+
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) !== 0x1b) {
+        continue;
+      }
+
+      const length = TextWidth.#escapeLengthAt(text, i);
+
+      if (length === 0) {
+        continue;
+      }
+
+      yield* TextWidth.#clustersOf(text.slice(runStart, i));
+      yield new TextCell(text.slice(i, i + length), 0);
+      i += length - 1;
+      runStart = i + 1;
+    }
+
+    yield* TextWidth.#clustersOf(text.slice(runStart));
   }
 
   /**
@@ -444,19 +457,6 @@ export class TextWidth {
 
     return width;
   }
-
-  /**
-   * @type {Map<string, number>} The widths of clusters measured so far, by
-   * their text; see {@link #widthOfCluster}.
-   */
-  static #WIDTHS = new Map();
-
-  /**
-   * @type {number} The most cluster widths {@link #WIDTHS} keeps. A cluster
-   * is a few code units, so this bounds the memory to a few hundred
-   * kilobytes.
-   */
-  static #WIDTHS_MAX = 4096;
 
   static {
     Object.freeze(this);
