@@ -47,21 +47,6 @@ describe('FabrivalRuntimeError', () => {
     expect(plain.catalogMessage).toBe(plain.message);
   });
 
-  test('`atArg()` locates an error at a method\'s argument, if it is not yet', () => {
-    const plain   = FabrivalRuntimeError.cannotConvert('int', null, '`array`');
-    const located = FabrivalRuntimeError.atArg(plain, 'concat', 2);
-    const spanned = FabrivalRuntimeError.withSpan(plain, { path: 'p', start: 0 });
-    const other   = new Error('x');
-
-    expect(located).toBeInstanceOf(FabrivalRuntimeError);
-    expect(located.message).toBe(plain.message);
-    expect(located.arg).toStrictEqual({ method: 'concat', index: 2 });
-    expect(located.cause).toBe(plain);
-    expect(FabrivalRuntimeError.atArg(located, 'f', 1)).toBe(located);
-    expect(FabrivalRuntimeError.atArg(spanned, 'f', 1)).toBe(spanned);
-    expect(FabrivalRuntimeError.atArg(other, 'f', 1)).toBe(other);
-  });
-
   test('`inComparedPart()` puts a step before a mismatch\'s path', () => {
     const inner = FabrivalRuntimeError.cannotCompareTypes('int', 'string');
     const one   = FabrivalRuntimeError.inComparedPart(inner, '[1]');

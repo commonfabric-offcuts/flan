@@ -1452,29 +1452,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * Gets an error to throw for one which arose from a method's argument, so
-   * that the call locates it at that argument: for a runtime error which has
-   * neither a span nor an argument of its own, a new one with the same
-   * message, the method and argument, and the error as its `cause`; and
-   * otherwise the error itself. A spread's conversion uses this, so that a
-   * spread which cannot be converted is located at the spread.
-   *
-   * @param {*} error The error.
-   * @param {string} method The method's name.
-   * @param {number} index The argument's index, counting from `1`.
-   * @returns {*} The error to throw.
-   */
-  static atArg(error, method, index) {
-    if (!(error instanceof FabrivalRuntimeError)
-        || (error.span !== null) || (error.arg !== null)) {
-      return error;
-    }
-
-    return new FabrivalRuntimeError(error.catalogMessage,
-      { cause: error, arg: { method, index } });
-  }
-
-  /**
    * Gets the error to throw for one found in comparing a part of two
    * compound values in an intra-type comparison: for a mismatch of shapes
    * (from the `cannotCompare*` factories but `cannotCompareTooDeep`), a new

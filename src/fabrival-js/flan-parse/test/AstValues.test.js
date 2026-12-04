@@ -24,6 +24,12 @@ describe('Flan AST nodes as values', () => {
     const one = `#${T}.Literal@1{value:1}`;
     const I   = `#${T}.Intrinsics@1(null)`;
 
+    // A spread's operand `x`, converted as the spread's syntax converts it.
+    const spreadOf = (type) => `#${T}.Call@1{args:[${x},`
+      + `#${T}.Literal@1{value:@${type}}],name:@"infix as",target:${I}}`;
+    const xa = spreadOf('array');
+    const xr = spreadOf('record');
+
     // The block an optional argument, element, or value of `x` is.
     const opt      = `#${T}.VarRef@1{name:@"opt value"}`;
     const optBlock = `#${T}.Block@1{result:#${T}.If@1{`
@@ -43,10 +49,10 @@ describe('Flan AST nodes as values', () => {
       ['a call', 'x(1)',
         `#${T}.Call@1{args:[${one}],name:@"op ()",target:${x}}`],
       ['a method call with a spread: an `Apply`', 'x.f(1, ...x)',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${x}],name:@concat,`
+        `#${T}.Apply@1{args:#${T}.Call@1{args:[${xa}],name:@concat,`
         + `target:#${T}.Literal@1{value:[1]}},name:@f,target:${x}}`],
       ['a call of just a spread: an `Apply` of its operand', 'x(...x)',
-        `#${T}.Apply@1{args:${x},name:@"op ()",target:${x}}`],
+        `#${T}.Apply@1{args:${xa},name:@"op ()",target:${x}}`],
       ['a chain of forms', 'x.a[0]',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
         + `target:#${T}.Call@1{args:[],name:@"get a",target:${x}}}`],
@@ -62,7 +68,7 @@ describe('Flan AST nodes as values', () => {
         '[(x), ...x, (x), x.a]',
         `#${T}.Call@1{args:[${x},`
         + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],name:@append,`
-        + `target:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Call@1{args:[${xa}],name:@concat,`
         + `target:#${T}.Call@1{args:[${x}],name:@array,target:${I}}}}`],
       ['an array of computed elements only: a call of `array`', '[(x), x.a]',
         `#${T}.Call@1{args:[${x},`
@@ -84,19 +90,19 @@ describe('Flan AST nodes as values', () => {
         + `target:#${T}.Literal@1{value:{}}}`],
       ['an array beginning with a spread', '[...x, (x)]',
         `#${T}.Call@1{args:[${x}],name:@append,`
-        + `target:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Call@1{args:[${xa}],name:@concat,`
         + `target:#${T}.Literal@1{value:[]}}}`],
       ['a call with a spread among arguments: `concat` and `append`',
         'x.f(1, ...x, (x))',
         `#${T}.Apply@1{args:#${T}.Call@1{args:[${x}],name:@append,`
-        + `target:#${T}.Call@1{args:[${x}],name:@concat,`
+        + `target:#${T}.Call@1{args:[${xa}],name:@concat,`
         + `target:#${T}.Literal@1{value:[1]}}},name:@f,target:${x}}`],
       ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
         `#${T}.Literal@1{value:[1,[2]]}`],
       ['a record with expressions in it: the calls it desugars to',
         '{ a: (x), b: void, ...x, (x): 1 }',
         `#${T}.Call@1{args:[${x},${one}],name:@with,`
-        + `target:#${T}.Call@1{args:[${x}],name:@overlay,`
+        + `target:#${T}.Call@1{args:[${xr}],name:@overlay,`
         + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b}],name:@without,`
         + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@a},${x}],`
         + `name:@record,target:${I}}}}}`],
@@ -107,7 +113,7 @@ describe('Flan AST nodes as values', () => {
         + `name:@with,target:#${T}.Literal@1{value:{a:1}}}}`],
       ['a record beginning with a spread', '{ ...x, a: void }',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:@a}],name:@without,`
-        + `target:#${T}.Call@1{args:[${x}],name:@overlay,`
+        + `target:#${T}.Call@1{args:[${xr}],name:@overlay,`
         + `target:#${T}.Literal@1{value:{}}}}`],
       ['a record of computed pairs only: a call of `record`', '{ (x): (x) }',
         `#${T}.Call@1{args:[${x},${x}],name:@record,target:${I}}`],
@@ -331,7 +337,11 @@ describe('Flan AST nodes as values', () => {
       ['it.f(1, (it), ...it[2])', [
         'block: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
         'varRef: it', 'call: (1, (it), ...it[2])', 'call: 1, (it)',
-        'literal: 1', 'varRef: it', 'call: it[2]', 'varRef: it', 'literal: 2'
+        'literal: 1', 'varRef: it',
+        // The spread's conversion, `intrinsics."infix as"(it[2], @array)`,
+        // at its operand.
+        'call: it[2]', 'intrinsics', 'call: it[2]', 'varRef: it',
+        'literal: 2', 'literal'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
         'block: const x = [1, (it), void * 2, { a: void, b: it.c }]; '

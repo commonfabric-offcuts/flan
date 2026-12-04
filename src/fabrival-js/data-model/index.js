@@ -1,5 +1,4 @@
 export { BaseFabricValue } from '#x/BaseFabricValue';
-export { Coercion } from '#x/Coercion';
 export { FabricArray } from '#x/FabricArray';
 export { FabricBlob } from '#x/FabricBlob';
 export { FabricBoolean } from '#x/FabricBoolean';

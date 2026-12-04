@@ -580,8 +580,9 @@ export class LanguageValueParser extends BaseValueParser {
     const start      = this._prot_stream.position - 3;
     const expression =
       this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
+    const span       = this._prot_spanOf(start);
 
-    return new SpreadItem(expression, this._prot_spanOf(start));
+    return new SpreadItem(this._prot_spreadOf(expression, type, span), span);
   }
 
   /**
@@ -693,6 +694,34 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _prot_spanOf(start, end = this._prot_stream.position) {
     return this.#sourceText.spanOf(start, end);
+  }
+
+  /**
+   * Gets the expression a spread's operand stands for: its value converted to
+   * the spread's type (`array` or `record`) by the intrinsics object's
+   * `infix as` (`intrinsics."infix as"(x, @array)`), as `x as @array` would,
+   * so that the conversion a spread implies belongs to the syntax, and an
+   * evaluation's intrinsics govern it; methods which take the converted
+   * value (`concat`, `overlay`, a call's arguments) do not convert. An
+   * operand which is a literal of the type already is itself, unconverted,
+   * since converting it would give it back. The call carries the operand's
+   * span (or, if it has none, the spread's), so that a failure to convert is
+   * located at the operand, as the operand's other errors are.
+   *
+   * @param {FlanExpression} expression The operand.
+   * @param {string} type The type: `array` or `record`.
+   * @param {?TextSpan} span The spread's span.
+   * @returns {FlanExpression} The expression.
+   */
+  _prot_spreadOf(expression, type, span) {
+    if ((expression.kind === 'literal')
+        && (/** @type {Literal} */ (expression).value.typeName === type)) {
+      return expression;
+    }
+
+    return Call.of(Intrinsics.of(), Intrinsics.AS_METHOD,
+      [expression, Literal.of(new FabricSymbol(type))],
+      expression.span ?? span);
   }
 
   /**

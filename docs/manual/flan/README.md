@@ -1851,13 +1851,21 @@ program:1:1-11: Cannot convert a value of type `string` to `int`.
 
 #### Spreads and `as`
 
-A spread converts by `as`. An array literal's spread, an argument spread,
-and the elements of `concat` take an `array` as it is, and convert a value
-of any other type to one, as `value as @array` would; a record literal's
-spread, a keyword spread, and the arguments of `overlay` take a `record` as
-it is, and convert anything else to one, as `value as @record` would. A
-value which does not convert is the conversion's runtime error, located at
-the spread's expression. The built-in conversions these use are:
+A spread converts by `as`. An array literal's spread and an argument
+spread take an `array` as it is, and convert a value of any other type to
+one, as `value as @array` would; a record literal's spread and a keyword
+spread take a `record` as it is, and convert anything else to one, as
+`value as @record` would. The conversion is the spread's own: a spread
+`...x` desugars to a call of the intrinsics object's `infix as`,
+`intrinsics."infix as"(x, @array)` (or `@record`), whose result is what the
+desugaring's `concat`, `overlay`, or call takes (see
+[the AST page](./ast.md#from-text-to-nodes)), so the conversion is governed
+by the intrinsics, as the operators are. A spread of a literal array (or,
+for a record spread, a literal record) is taken as it is, with no call.
+The methods themselves convert nothing: `concat` takes arrays and `overlay`
+takes records, and anything else is their argument's type error. A value
+which does not convert is the conversion's runtime error, located at the
+spread's expression. The built-in conversions these use are:
 
 * `string as @array`: the string's code points, each a one-code-point
   `string`, as `[i]` and `forEach` give them (a lone surrogate is one).

@@ -329,35 +329,12 @@ describe('`overlay`', () => {
       expect(record._model_overlay(record)).not.toBe(record);
     });
 
-  test('converts an argument which is not a record by `as`', () => {
-    const pairs = new FabricArray([
-      new FabricRecord([['key', sym('b')], ['value', int(9)]])
-    ]);
-    const result = rec(['a', 1])._model_overlay(pairs);
+  test('throws a runtime error for an argument that is not a record', () => {
+    const array = new FabricArray([]);
 
-    expect(result.size).toBe(2);
-    expect(valueAt(result, 'b')).toBe(9n);
-    expect(rec()._model_overlay(new FabricArray([])).size).toBe(0);
-  });
-
-  test('throws a runtime error for an argument that does not convert', () => {
-    const array = new FabricArray([int(1)]);
-    let   error = null;
-
-    try {
-      rec()._model_overlay(rec(), array);
-    } catch (e) {
-      error = e;
-    }
-
-    const caught = /** @type {FabrivalRuntimeError} */ (error);
-
-    expect(caught).toBeInstanceOf(FabrivalRuntimeError);
-    expect(caught.message).toBe('Cannot convert an `array` to `record`:'
-      + ' element 0 is not a `{ key, value }` record.');
-    expect(caught.arg).toStrictEqual({ method: 'overlay', index: 2 });
-    expect(() => rec()._model_overlay(int(1))).toThrow(
-      'Cannot convert a value of type `int` to `record`.');
+    expect(() => rec()._model_overlay(rec(), array)).toThrow(
+      new FabrivalRuntimeError('Argument 2 of `.overlay()` must be a value of'
+        + ' type `record`; got `array`.'));
   });
 });
 

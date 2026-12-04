@@ -299,7 +299,7 @@ $ fvi --no-read --write-format=compact --load-from=concat.flan
 $ fvi --no-read '[1].concat([2], 3)'
 --
 stderr:
-program:1:17: Cannot convert a value of type `int` to `array`.
+program:1:17: Argument 2 of `.concat()` must be a value of type `array`; got `int`.
 --
 exit 1
 

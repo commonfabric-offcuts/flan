@@ -1,34 +1,19 @@
+import {
+  BaseFabricValue, FabricClass, FabricObject, FabricSymbol
+} from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
-import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricClass } from '#x/FabricClass';
-import { FabricObject } from '#x/FabricObject';
-import { FabricSymbol } from '#x/FabricSymbol';
-
 /**
- * The coercion protocol, the meaning of the coercion operator (`x as T`,
- * which calls the intrinsics object's `infix as`), and of the conversion of
- * a spread's value to an array or a record. It is here, in the data model,
- * so that the data model's own methods which take a spread (an array's
- * `concat`, a record's `overlay`) convert by the same protocol as the
- * operator.
+ * The coercion protocol: the meaning of the intrinsics object's `infix as`,
+ * which the coercion operator (`x as T`) and the spreads (`[...x]`,
+ * `{ ...x }`, `f(...x)`, `f(...: x)`, each converting its value with a call
+ * of it) desugar to. Coercion is the syntax's, through the intrinsics, not
+ * the methods': the data model's methods convert nothing for themselves.
  */
 export class Coercion {
   //
   // Static members
   //
-
-  /**
-   * @type {FabricSymbol} The type `symbol` of an array, as a spread's value
-   * converts to.
-   */
-  static #ARRAY = new FabricSymbol('array');
-
-  /**
-   * @type {FabricSymbol} The type `symbol` of a record, as a record spread's
-   * value converts to.
-   */
-  static #RECORD = new FabricSymbol('record');
 
   /**
    * Converts a value to a type or class, as `value as type` does. `type` is
@@ -80,34 +65,6 @@ export class Coercion {
     }
 
     return answer.result;
-  }
-
-  /**
-   * Gets the value of a spread as an array: an array itself, and anything
-   * else converted to `array` by the protocol ({@link #coerce}).
-   *
-   * @param {BaseFabricValue} value The spread's value.
-   * @returns {BaseFabricValue} The array (of type `array`).
-   * @throws {FabrivalRuntimeError} Thrown if the value cannot be converted.
-   */
-  static spreadArrayOf(value) {
-    return (value.typeName === 'array')
-      ? value
-      : Coercion.coerce(value, Coercion.#ARRAY);
-  }
-
-  /**
-   * Gets the value of a record spread as a record: a record itself, and
-   * anything else converted to `record` by the protocol ({@link #coerce}).
-   *
-   * @param {BaseFabricValue} value The spread's value.
-   * @returns {BaseFabricValue} The record (of type `record`).
-   * @throws {FabrivalRuntimeError} Thrown if the value cannot be converted.
-   */
-  static spreadRecordOf(value) {
-    return (value.typeName === 'record')
-      ? value
-      : Coercion.coerce(value, Coercion.#RECORD);
   }
 
   /**

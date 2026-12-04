@@ -1,7 +1,6 @@
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { Coercion } from '#x/Coercion';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
@@ -367,20 +366,17 @@ export class FabricArray extends BaseFabricValue {
    * The method `concat`: makes an array of this one's elements and holes
    * followed by those of each argument, in order. It takes any number of
    * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
-   * an `array`, or a value which converts to one by the coercion protocol
-   * (`Coercion.spreadArrayOf()`), as a spread's value does: so an array
-   * literal's spread of a `string`, a `blob`, or a `record` spreads its
-   * elements. A hole stays a hole, and adjacent runs of holes join, so the
+   * an `array`; it does not convert other values (a spread's conversion is
+   * the syntax's, before the call). A hole stays a hole, and adjacent runs
+   * of holes join, so the
    * time taken is in proportion to the elements and runs, however long the
    * arrays. Where the result is equal to one of the arrays given (when every
    * other one is empty), it is that array, not a copy.
    *
-   * @param {...BaseFabricValue} arrays The arrays to follow this one, or
-   *   values which convert to arrays.
+   * @param {...BaseFabricValue} arrays The arrays to follow this one.
    * @returns {FabricArray} The concatenation.
-   * @throws {FabrivalRuntimeError} Thrown if an argument is not an `array`
-   *   and does not convert to one (the conversion's error, located at the
-   *   argument), or if the result would be longer than an array may be.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not an `array`,
+   *   or if the result would be longer than an array may be.
    */
   _model_concat(...arrays) {
     // A program's values, so checked: what they are is not known by
@@ -391,19 +387,18 @@ export class FabricArray extends BaseFabricValue {
     /** @type {?FabricArray} The one non-empty array so far, if just one. */
     let nonEmpty = (length === 0) ? null : this;
 
-    /** @type {Array<FabricArray>} The arguments, each as an array. */
-    const pieces = [];
-
     for (let i = 0; i < arrays.length; i++) {
-      const array = FabricArray.#spreadArg(arrays[i], 'concat', i + 1);
+      const array = arrays[i];
 
-      if (array.length !== 0) {
+      if (!(array instanceof FabricArray)) {
+        throw FabrivalRuntimeError.methodArgType(
+          'concat', i + 1, 'array', array.typeName);
+      } else if (array.length !== 0) {
         nonEmpty = array;
         count++;
       }
 
       length += array.length;
-      pieces.push(array);
     }
 
     if (count === 0) {
@@ -419,8 +414,8 @@ export class FabricArray extends BaseFabricValue {
 
     builder.addArray(this);
 
-    for (let i = 0; i < pieces.length; i++) {
-      builder.addArray(pieces[i]);
+    for (let i = 0; i < arrays.length; i++) {
+      builder.addArray(/** @type {FabricArray} */ (arrays[i]));
     }
 
     return builder.build();
@@ -960,13 +955,13 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * The method `op as`, an array's side of the coercion protocol (see
-   * `Coercion.coerce()`): the array as a `string` (every element a
-   * one-code-point `string`, joined), a `blob` (every element an `int` from
-   * `0` through `255`, a byte), or a `record` (every element a record of
-   * exactly the two properties `key`, a `symbol`, and `value`, the keys
-   * all different). These are exact: an element which does not fit,
-   * including a hole, is an error. Any other target is no answer.
+   * The method `op as`, an array's side of the coercion protocol (see the
+   * intrinsics object's `infix as`): the array as a `string` (every element a
+   * one-code-point `string`, joined), a `blob` (every element an `int` from `0`
+   * through `255`, a byte), or a `record` (every element a record of exactly
+   * the two properties `key`, a `symbol`, and `value`, the keys all different).
+   * These are exact: an element which does not fit, including a hole, is an
+   * error. Any other target is no answer.
    *
    * @param {BaseFabricValue} type The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
@@ -1509,31 +1504,6 @@ export class FabricArray extends BaseFabricValue {
    */
   static #notConvertible(target, why) {
     return FabrivalRuntimeError.cannotConvertExactly('an `array`', target, why);
-  }
-
-  /**
-   * Gets a method's argument which takes a spread's value as an array: an
-   * array itself, and anything else converted to one by the coercion
-   * protocol (`Coercion.spreadArrayOf()`), a failure being located at the
-   * argument.
-   *
-   * @param {BaseFabricValue} arg The argument.
-   * @param {string} name The method's name, for an error.
-   * @param {number} index The argument's index, counting from `1`.
-   * @returns {FabricArray} The array.
-   * @throws {FabrivalRuntimeError} Thrown if the argument is not an array
-   *   and does not convert to one.
-   */
-  static #spreadArg(arg, name, index) {
-    if (arg instanceof FabricArray) {
-      return arg;
-    }
-
-    try {
-      return /** @type {FabricArray} */ (Coercion.spreadArrayOf(arg));
-    } catch (e) {
-      throw FabrivalRuntimeError.atArg(e, name, index);
-    }
   }
 
   /**

@@ -1,9 +1,11 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  Coercion, FabricArray, FabricBlob, FabricInt, FabricRecord, FabricString,
+  FabricArray, FabricBlob, FabricInt, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
+
+import { Coercion } from '#p/Coercion';
 
 const sym   = (s) => new FabricSymbol(s);
 const value = (text) => Fval1Parser.parseOne(text);
@@ -116,44 +118,22 @@ describe('coerce()', () => {
   });
 });
 
-describe('spreadArrayOf() and spreadRecordOf()', () => {
-  test('an array, or a record, is itself', () => {
-    const array  = value('[1]');
-    const record = value('{ a: 1 }');
-
-    expect(Coercion.spreadArrayOf(array)).toBe(array);
-    expect(Coercion.spreadRecordOf(record)).toBe(record);
-  });
-
-  test('anything else converts, or fails to', () => {
-    expectValue(Coercion.spreadArrayOf(value('"ab"')), '["a", "b"]');
-    expectValue(
-      Coercion.spreadRecordOf(value('[{ key: @a, value: 1 }]')), '{ a: 1 }');
-    expect(() => Coercion.spreadArrayOf(value('1')))
-      .toThrow('Cannot convert a value of type `int` to `array`.');
-    expect(() => Coercion.spreadRecordOf(value('"x"')))
-      .toThrow('Cannot convert a value of type `string` to `record`.');
-  });
-});
-
-describe('array `concat` and record `overlay` take spreads', () => {
-  test('`concat` converts a non-array argument, locating a failure at it', () => {
+describe('array `concat` and record `overlay` do not convert', () => {
+  test('`concat` takes arrays only', () => {
     const array = /** @type {FabricArray} */ (value('[0]'));
 
-    expectValue(array._model_concat(value('"ab"'), value('#0x[07]')),
-      '[0, "a", "b", 7]');
-
-    const error = thrownBy(() => array._model_concat(value('[1]'), value('2')));
-
-    expect(error.message)
-      .toBe('Cannot convert a value of type `int` to `array`.');
-    expect(error.arg).toStrictEqual({ method: 'concat', index: 2 });
+    expectValue(array._model_concat(value('[1]')), '[0, 1]');
+    expect(() => array._model_concat(value('"ab"')))
+      .toThrow('Argument 1 of `.concat()` must be a value of type `array`; '
+        + 'got `string`.');
   });
 
-  test('`overlay` converts a non-record argument', () => {
+  test('`overlay` takes records only', () => {
     const record = /** @type {FabricRecord} */ (value('{ a: 1 }'));
 
-    expectValue(record._model_overlay(value('[{ key: @b, value: 2 }]')),
-      '{ a: 1, b: 2 }');
+    expectValue(record._model_overlay(value('{ b: 2 }')), '{ a: 1, b: 2 }');
+    expect(() => record._model_overlay(value('[{ key: @b, value: 2 }]')))
+      .toThrow('Argument 1 of `.overlay()` must be a value of type `record`; '
+        + 'got `array`.');
   });
 });

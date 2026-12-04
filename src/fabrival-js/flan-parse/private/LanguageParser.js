@@ -2699,7 +2699,9 @@ export class LanguageParser extends LanguageValueParser {
 
       const spreadSpan = this.#spanOf(token.position);
 
-      args.push(new SpreadItem(this.expressionOf(parsed), spreadSpan));
+      args.push(new SpreadItem(
+        this._prot_spreadOf(this.expressionOf(parsed), 'array', spreadSpan),
+        spreadSpan));
       spans.push(spreadSpan);
 
       // The expression ended at a `,` or the closing delimiter.
@@ -2845,10 +2847,14 @@ export class LanguageParser extends LanguageValueParser {
 
       if (key === null) {
         // A keyword spread: the record's entries, overlaid as a record
-        // literal's spread is.
+        // literal's spread is, its value converted to a record as a record
+        // spread's is.
+        const spreadSpan = this.#spanOf(keyStart, valueEnd);
+
         parts.push(/** @type {*} */ (new SpreadItem(
-          /** @type {FlanExpression} */ (value),
-          this.#spanOf(keyStart, valueEnd))));
+          this._prot_spreadOf(
+            /** @type {FlanExpression} */ (value), 'record', spreadSpan),
+          spreadSpan)));
         continue;
       }
 

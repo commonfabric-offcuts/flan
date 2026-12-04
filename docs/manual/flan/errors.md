@@ -962,12 +962,19 @@ evaluated:
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
-  of a construct whose result is of the wrong type. (A spread is not one:
-  an argument spread, an array or record literal's spread, and a keyword
-  spread convert a value of another type by `as`, so `f(...1)`, `[...1]`,
-  and `{ ...1 }` report the conversion's error, ``Cannot convert a value of
-  type `int` to `array`.`` or ``…to `record`.``, at the spread's
-  expression; see [spreads and `as`](./README.md#spreads-and-as). An array
+  of a construct whose result is of the wrong type. An `Apply` built
+  otherwise than by parsing whose `args` is not an `array` reports
+  `<Part>` as `Arguments`, and one whose `keywords` is not a `record` as
+  `Keyword arguments`, at that expression. (A spread is not such a part: an
+  argument spread, an array or record literal's spread, and a keyword
+  spread convert a value of another type with the intrinsics object's
+  `infix as` first, so `f(...1)`, `[...1]`, and `{ ...1 }` report the
+  conversion's error, ``Cannot convert a value of type `int` to `array`.``
+  or ``…to `record`.``, at the spread's expression; see
+  [spreads and `as`](./README.md#spreads-and-as). Called directly, `concat`
+  and `overlay` convert nothing: `[1].concat(2)` reports
+  `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``
+  at the argument. An array
   or record literal's computed keys and hole counts are arguments of the
   methods the literal desugars to, whose own messages report them:
   `{ (1): 1 }` reports

@@ -431,10 +431,10 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `op as`, a string's side of the coercion protocol (see
-   * `Coercion.coerce()`): the string as an `array` of its code points, each
-   * a one-code-point `string`, as `[i]` and `forEach` give them (a lone
-   * surrogate is one). Any other target is no answer.
+   * The method `op as`, a string's side of the coercion protocol (see the
+   * intrinsics object's `infix as`): the string as an `array` of its code
+   * points, each a one-code-point `string`, as `[i]` and `forEach` give them (a
+   * lone surrogate is one). Any other target is no answer.
    *
    * @param {BaseFabricValue} type The target.
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.

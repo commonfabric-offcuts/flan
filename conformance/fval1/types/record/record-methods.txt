@@ -230,7 +230,7 @@ $ fvi --no-read --write-format=compact --load-from=overlay.flan
 $ fvi --no-read '{ a: 1 }.overlay({}, [1])'
 --
 stderr:
-program:1:22-24: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+program:1:22-24: Argument 2 of `.overlay()` must be a value of type `record`; got `array`.
 --
 exit 1
 

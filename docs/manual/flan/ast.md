@@ -121,8 +121,9 @@ optional argument among its positional arguments, or with an optional
 [keyword argument](./README.md#keyword-arguments) (`k: ?e`, `:?k`); its
 `name` is the one its form is defined as calling (as for a [`Call`](#call)).
 A call whose shape is known as written, plain keyword arguments included,
-is a `Call`. Its `args` is the spread's operand if the arguments are
-just one spread, and otherwise the node an
+is a `Call`. Its `args` is the spread's conversion,
+`intrinsics."infix as"(e, @array)` (see [Arrays](#arrays)), if the
+arguments are just one spread, `...e`, and otherwise the node an
 [array literal](#arrays) of the same items is, with the argument list's span,
 from its `(` through its `)`:
 
@@ -602,7 +603,7 @@ text:
 |:-----------------------------------------------------|:-------------------------------------------|
 | literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
 | other elements, `e1, e2`                             | the elements                               |
-| a spread, `...e`                                     | `e`                                        |
+| a spread, `...e`                                     | `intrinsics."infix as"(e, @array)`         |
 | an optional element, `?e`                            | the `Block` of an [optional argument](#apply) of `e` |
 | a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
 | indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
@@ -634,7 +635,14 @@ with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `[].concat(y).append(x)`; `[...y]` is `[].concat(y)`; and
 `[...y, 0: (a), 3: void, (n): ?b]` is
 `[].concat(y).with(0, a).without(3)` followed by an `Apply` of `with` to
-`n` and `?b`. An optional element is a spread of an array of its operand's
+`n` and `?b`, each `y` in these standing for its spread's conversion. A
+spread's piece is its operand converted to an array by the intrinsics
+object's `infix as` (as the [coercion operator](./README.md#spreads-and-as)
+converts), a `Call` of `infix as` with the operand and the `Literal`
+`@array`, carrying the operand's span: so `[...y]` is
+`[].concat(intrinsics."infix as"(y, @array))`. The conversion is the
+syntax's: `concat` itself converts nothing. A spread of a `Literal` array
+is the `Literal` itself, which needs no conversion. An optional element is a spread of an array of its operand's
 value or of none, as an optional argument is: so `[a, ?b]` is
 `intrinsics.array(a).concat(<the Block>)`. The pieces are evaluated left to right,
 which is the order of the text, each call being made before the pieces after
@@ -655,7 +663,7 @@ text:
 | entries with a literal key and a literal value    | a `Literal` of the record they make     |
 | other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
 | `void` entries, `k1: void, (k2): void`            | the keys, `@k1, k2`                     |
-| spreads, `...e1, ...e2`                           | `e1, e2`                                |
+| spreads, `...e1, ...e2`                           | each `e` converted to a record (below)  |
 | an optional entry, `k: ?e`                        | the key and the optional value (below)  |
 
 A literal key is a `Literal` of the `symbol` of its name, and a computed key
@@ -671,7 +679,13 @@ keys and values is the literal's node itself. Spans are as for arrays. So
 `{ a: 1, b: (x), ...r, c: void }` is
 `{ a: 1 }.with(@b, x).overlay(r).without(@c)`; `{ (k): v }` is
 `intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
-`{}.overlay(r, { a: 1 })`. Each piece wins over the ones
+`{}.overlay(r, { a: 1 })`, each `r` in these standing for its spread's
+conversion, as an array spread's is: a `Call` of the intrinsics object's
+`infix as` with the operand and `@record`, so `{ ...r }` is
+`{}.overlay(intrinsics."infix as"(r, @record))`, and `overlay` itself
+converts nothing. A spread of a `Literal` record is the `Literal` itself.
+A [keyword spread](./README.md#keyword-arguments), `...: e`, is converted
+the same way. Each piece wins over the ones
 before it, as the literal's entries do: a later entry with a key replaces an
 earlier one's value, a `void` entry removes its key, and a spread's
 properties replace those of the same keys before it. A literal whose values

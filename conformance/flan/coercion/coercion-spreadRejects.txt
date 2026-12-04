@@ -97,9 +97,28 @@ program:1:26-28: Cannot convert an `array` to `record`: element 0 is not a `{ ke
 --
 exit 1
 
+#
+# Called directly, `concat` and `overlay` convert nothing: their arguments'
+# type errors.
+#
+
+$ fvi --no-read '[0].concat("ab")'
+--
+stderr:
+program:1:12-15: Argument 1 of `.concat()` must be a value of type `array`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '{}.overlay([{ key: @a, value: 1 }])'
+--
+stderr:
+program:1:12-34: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.
+--
+exit 1
+
 $ fvi --no-read '[1].concat([2], 3)'
 --
 stderr:
-program:1:17: Cannot convert a value of type `int` to `array`.
+program:1:17: Argument 2 of `.concat()` must be a value of type `array`; got `int`.
 --
 exit 1

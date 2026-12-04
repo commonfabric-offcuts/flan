@@ -1,11 +1,12 @@
 import {
-  BaseFabricValue, Coercion, FabricArray, FabricBoolean, FabricClass,
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass,
   FabricFunction, FabricInstance, FabricInt, FabricIota, FabricObject,
   FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
+import { Coercion } from '#p/Coercion';
 import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
@@ -343,9 +344,10 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * The method `infix as`, which the coercion operator calls (`x as T` is
-   * `intrinsics."infix as"(x, T)`): the value converted to a type or class,
-   * by the coercion protocol (see `Coercion.coerce()`, which spreads use as
-   * well).
+   * `intrinsics."infix as"(x, T)`), and so do the spreads, to convert their
+   * values (`[...x]` converts with `intrinsics."infix as"(x, @array)`): the
+   * value converted to a type or class, by the coercion protocol (see
+   * `Coercion.coerce()`).
    *
    * @param {BaseFabricValue} value The value to convert.
    * @param {BaseFabricValue} type What to convert it to: a type's `symbol`

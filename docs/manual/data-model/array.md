@@ -122,7 +122,8 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   `[void * 3]`, and holes that come together from either side of a spread
   entry are one run, as adjacent holes always are: `[void, ...[void], void]`
   is `[void * 3]`. A value of another type is converted to an array by
-  [`as`](../flan/README.md#spreads-and-as) first, so `[..."ab"]` is
+  [`as`](../flan/README.md#spreads-and-as) first, the spread's own
+  conversion (`intrinsics."infix as"(x, @array)`), so `[..."ab"]` is
   `["a", "b"]`; one which does not convert is that runtime error, located at
   the spread's expression: ``Cannot convert a value of type `int` to
   `array`.``
@@ -229,8 +230,8 @@ an array's `.type` is `@array`, an array has:
   error.
 * `.concat(array, ...)` -- Makes an array of this one's elements and holes
   followed by those of each argument, in order. It takes any number of
-  arguments, none included, each an array or a value which converts to one
-  by [`as`](../flan/README.md#spreads-and-as), as a spread's does; a hole
+  arguments, none included, each of which must be an array (it converts
+  nothing: a spread's conversion is the syntax's, before the call); a hole
   stays a hole, and an array within one is an element, not flattened. A
   result longer
   than an array may be (see [limits](../limits.md)) is an error.

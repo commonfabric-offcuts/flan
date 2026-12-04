@@ -91,12 +91,25 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
   },
   keywords: #core.flan.ast.Call@1 {
     args: [
-      #core.flan.ast.VarRef@1 {
-        name: @s,
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @s,
+            span: {
+              length: 1,
+              start: 24
+            }
+          },
+          #core.flan.ast.Literal@1 {
+            value: @record
+          }
+        ],
+        name: @"infix as",
         span: {
           length: 1,
           start: 24
-        }
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
       },
       #core.flan.ast.Literal@1 {
         span: {

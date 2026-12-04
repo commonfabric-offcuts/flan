@@ -26,8 +26,9 @@ $ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [
 
 #
 # Spreads convert: a `string`, `blob`, or `record` spreads into an array
-# literal, a call's arguments, and `concat`; an array of `{ key, value }`
-# pairs into a record literal, a keyword spread, and `overlay`.
+# literal and a call's arguments; an array of `{ key, value }` pairs into a
+# record literal and a keyword spread. The conversion is the spread's own,
+# through the intrinsics object's `infix as` (see the end of this file).
 #
 
 $ fvi --no-read --write-format=compact '[..."ab", ...#0x[07], ...{ k: 1 }, ...[]]'
@@ -52,7 +53,7 @@ $ flan --eval 'fn f(...xs) => xs; => [f(..."ab"), f(0, ...#0x[0102]), f(..."a", 
 ]
 --
 
-$ fvi --no-read --write-format=compact '[0].concat("ab", #0x[ff])'
+$ fvi --no-read --write-format=compact '[0, ..."ab", ...#0x[ff]]'
 [0,"a","b",255]
 --
 
@@ -73,10 +74,192 @@ $ flan --eval 'fn g(:x, :y) => [x, y]; => [g(...: [{ key: @x, value: 1 }, { key:
 ]
 --
 
-$ fvi --no-read --write-format=compact '{ a: 1 }.overlay([{ key: @a, value: 9 }])'
+$ fvi --no-read --write-format=compact '{ a: 1, ...[{ key: @a, value: 9 }] }'
 {a:9}
 --
 
 $ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => i == 1 ? "B" : c) as @string'
 "aBc"
+--
+
+#
+# The desugaring: each spread's operand converted by a call of the
+# intrinsics object's `infix as`, at the operand; a spread of a literal
+# array or record taken as it is.
+#
+
+$ flan --debug-ast --eval '[...xs, ...[1]]'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @xs,
+          span: {
+            length: 2,
+            start: 4
+          }
+        },
+        #core.flan.ast.Literal@1 {
+          value: @array
+        }
+      ],
+      name: @"infix as",
+      span: {
+        length: 2,
+        start: 4
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    },
+    #core.flan.ast.Literal@1 {
+      span: {
+        length: 3,
+        start: 11
+      },
+      value: [
+        1
+      ]
+    }
+  ],
+  name: @concat,
+  span: {
+    length: 15,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Literal@1 {
+    value: []
+  }
+}
+--
+
+$ flan --debug-ast --eval '{ ...r }'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @r,
+          span: {
+            length: 1,
+            start: 5
+          }
+        },
+        #core.flan.ast.Literal@1 {
+          value: @record
+        }
+      ],
+      name: @"infix as",
+      span: {
+        length: 1,
+        start: 5
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    }
+  ],
+  name: @overlay,
+  span: {
+    length: 8,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Literal@1 {
+    value: {}
+  }
+}
+--
+
+$ flan --debug-ast --eval 'f(...xs)'
+#core.flan.ast.Apply@1 {
+  args: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.VarRef@1 {
+        name: @xs,
+        span: {
+          length: 2,
+          start: 5
+        }
+      },
+      #core.flan.ast.Literal@1 {
+        value: @array
+      }
+    ],
+    name: @"infix as",
+    span: {
+      length: 2,
+      start: 5
+    },
+    target: #core.flan.ast.Intrinsics@1(null)
+  },
+  name: @"op ()",
+  span: {
+    length: 8,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.VarRef@1 {
+    name: @f,
+    span: {
+      length: 1,
+      start: 0
+    }
+  }
+}
+--
+
+$ flan --debug-ast --eval 'f(...: r)'
+#core.flan.ast.Apply@1 {
+  args: #core.flan.ast.Literal@1 {
+    span: {
+      length: 8,
+      start: 1
+    },
+    value: []
+  },
+  keywords: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @r,
+            span: {
+              length: 1,
+              start: 7
+            }
+          },
+          #core.flan.ast.Literal@1 {
+            value: @record
+          }
+        ],
+        name: @"infix as",
+        span: {
+          length: 1,
+          start: 7
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    ],
+    name: @overlay,
+    span: {
+      length: 8,
+      start: 1
+    },
+    target: #core.flan.ast.Literal@1 {
+      value: {}
+    }
+  },
+  name: @"op ()",
+  span: {
+    length: 9,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.VarRef@1 {
+    name: @f,
+    span: {
+      length: 1,
+      start: 0
+    }
+  }
+}
 --

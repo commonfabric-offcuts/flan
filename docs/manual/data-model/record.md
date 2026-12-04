@@ -146,7 +146,8 @@ spread   ::= "..." expression
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. A value of another type is converted to a record by
-  [`as`](../flan/README.md#spreads-and-as) first, so a spread of an array
+  [`as`](../flan/README.md#spreads-and-as) first, the spread's own
+  conversion (`intrinsics."infix as"(x, @record)`), so a spread of an array
   of `{ key, value }` pairs places their properties; one which does not
   convert (an instance with a record payload included) is that runtime
   error: ``Cannot convert a value of type `int` to `record`.``
@@ -245,8 +246,8 @@ a record's `.type` is `@record`, a record has:
 * `.overlay(record, ...)` -- Makes a record of this one's properties with
   each argument's laid over them, in order, so that a later record's property
   wins over an earlier one's of the same key. It takes any number of
-  arguments, none included, each a record or a value which converts to one
-  by [`as`](../flan/README.md#spreads-and-as), as a record spread's does.
+  arguments, none included, each of which must be a record (it converts
+  nothing: a record spread's conversion is the syntax's, before the call).
 * `.size` -- Gets the count of properties.
 * `.with(key, value, ...)` -- Makes a record of this one's properties with the
   given ones laid over them. The arguments are pairs, a key (a `symbol`, or a

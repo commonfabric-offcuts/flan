@@ -1,4 +1,4 @@
-import { FabricArray, FabricInt } from '@this/data-model';
+import { FabricArray, FabricInt, FabricSymbol } from '@this/data-model';
 import { FabrivalArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
@@ -67,11 +67,15 @@ describe('Apply', () => {
     const parse = (text) =>
       FlanAst.withoutSpans(FlanParser.parseExpression(text));
 
-    test('with just a spread, its operand is the arguments', () => {
+    test('with just a spread, its conversion is the arguments', () => {
+      // `intrinsics."infix as"(xs, @array)`: the spread's own conversion.
+      const asArray = Call.of(Intrinsics.of(), Intrinsics.AS_METHOD,
+        [VarRef.of('xs'), Literal.of(new FabricSymbol('array'))]);
+
       expect(parse('f(...xs)').equals(
-        Apply.of(VarRef.of('f'), 'op ()', VarRef.of('xs')))).toBe(true);
+        Apply.of(VarRef.of('f'), 'op ()', asArray))).toBe(true);
       expect(parse('t.m(...xs)').equals(
-        Apply.of(VarRef.of('t'), 'm', VarRef.of('xs')))).toBe(true);
+        Apply.of(VarRef.of('t'), 'm', asArray))).toBe(true);
     });
 
     test('otherwise, the arguments are as an array literal of them', () => {
@@ -136,14 +140,20 @@ describe('Apply', () => {
         .toThrow('p@4+14: Arguments must not have holes; index 1 is a hole.');
       expect(run(Apply.of(Intrinsics.of(), 'array', Literal.of(new FabricInt(1n)),
         { path: 'p', start: 0, length: 5 })))
-        .toThrow('p@0+5: Cannot convert a value of type `int` to `array`.');
+        .toThrow('p@0+5: Arguments must be a value of type `array`; got `int`.');
     });
 
     test('requiring the arguments to produce a value', () => {
-      expect(run(FlanParser.parseExpression('iota(...iota().name)')))
+      // Built directly: a parsed spread's `void` operand is first an
+      // argument of its conversion, `infix as`.
+      const name = FlanParser.parseExpression('iota().name');
+
+      expect(run(Apply.of(VarRef.of('iota'), 'op ()', name)))
         .toThrow('Cannot use an expression which produces `void` as the arguments of a call.');
-      expect(run(FlanParser.parseExpression('[1].f(...iota().name)')))
+      expect(run(Apply.of(Literal.of(new FabricArray([])), 'f', name)))
         .toThrow('Cannot use an expression which produces `void` as the arguments of a method call.');
+      expect(run(FlanParser.parseExpression('iota(...iota().name)')))
+        .toThrow('Cannot use an expression which produces `void` as a method argument.');
     });
   });
 });
