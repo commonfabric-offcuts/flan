@@ -126,6 +126,24 @@ describe('a top-level program', () => {
     expect(statement.name).toBe('op ()');
   });
 
+  test('runs many times through one runner, in any environments', () => {
+    const prepared = FlanRuntime.prepareTopLevelProgram(
+      FlanParser.parseTopLevelProgram('[x, it]', null, 'it'));
+    const results  = [];
+    const runner   = prepared.runnerFor((r) => { results.push(r); });
+    const env1     = env();
+    const env2     = new Vat().globalEnvironment.with('x', new FabricInt(8n));
+    const values   = () => results.map((r) => r.getElseNull(0).value);
+
+    runner(env1, new FabricInt(1n));
+    runner(env1, new FabricInt(2n));
+    runner(env2, new FabricInt(3n));
+    runner(env1, new FabricInt(4n));
+    expect(values()).toStrictEqual([7n, 7n, 8n, 7n]);
+    expect(results.map((r) => r.getElseNull(1).value))
+      .toStrictEqual([1n, 2n, 3n, 4n]);
+  });
+
   test('can reach its emit function by `#ident()`', () => {
     expect(run('1; #ident("emit result")(2); 3')).toStrictEqual([1n, 2n, 3n]);
     expect(run('#ident("emit result")()')).toStrictEqual([]);

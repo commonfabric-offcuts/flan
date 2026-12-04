@@ -159,6 +159,16 @@ export class PreparedTopLevelProgram {
     const body     = this.#body;
     const itemName = this.#item;
 
+    // The environment last run in, and it with the emit function bound: a
+    // runner is usually run many times in one environment (once per value
+    // read, by `fvi`), and binding a name copies the environment's bindings,
+    // so the emit function's binding is made once per environment, not once
+    // per run.
+    /** @type {?Environment} */
+    let lastEnv  = null;
+    /** @type {?Environment} */
+    let withEmit = null;
+
     return (env, item = null) => {
       if (!(env instanceof Environment)) {
         throw FabrivalArgError.mustBe('env', 'Environment');
@@ -167,7 +177,12 @@ export class PreparedTopLevelProgram {
           (itemName === null) ? 'null' : 'BaseFabricValue');
       }
 
-      let inner = env.with(FunctionNode.EMIT_NAME, emit);
+      if (env !== lastEnv) {
+        lastEnv  = env;
+        withEmit = env.with(FunctionNode.EMIT_NAME, emit);
+      }
+
+      let inner = /** @type {Environment} */ (withEmit);
 
       if (itemName !== null) {
         inner = inner.with(itemName, /** @type {BaseFabricValue} */ (item));
