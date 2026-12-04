@@ -89,23 +89,6 @@ export class AstPayload {
   }
 
   /**
-   * Gets the names a statement of a statement sequence declares, for its
-   * check that no name is declared twice: a `VarDef`'s name, or the names of
-   * a `FunctionDefs`' functions.
-   *
-   * @param {*} statement The statement.
-   * @returns {?ReadonlyArray<string>} The names, or `null` if the statement
-   *   is no declaration.
-   */
-  static declaredNamesOf(statement) {
-    switch (statement?.kind) {
-      case 'varDef':       return [statement.name];
-      case 'functionDefs': return statement.names;
-      default:             return null;
-    }
-  }
-
-  /**
    * Makes an `int` from a JS number.
    *
    * @param {number} value The value, a safe integer.

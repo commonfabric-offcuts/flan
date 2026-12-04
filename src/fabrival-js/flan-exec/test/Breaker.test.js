@@ -190,13 +190,13 @@ describe('a block with a breaker', () => {
         '{ const escape = 1; const escaper = 2; => escape + escaper }'))
         .toBe(3n);
       expect(messageOf(
-        () => FlanParser.parseStatementSequence('const breaker = 1'),
+        () => FlanParser.parseTopLevelProgram('const breaker = 1'),
         FabrivalSyntaxError)).toMatch(/breaker/);
     });
 
     test('`block` is reserved', () => {
       expect(messageOf(
-        () => FlanParser.parseStatementSequence('const block = 1'),
+        () => FlanParser.parseTopLevelProgram('const block = 1'),
         FabrivalSyntaxError)).toMatch(/block/);
     });
 

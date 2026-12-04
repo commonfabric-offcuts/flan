@@ -3,7 +3,7 @@ import {
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, Function as FunctionNode, FunctionDefs, If,
+  Apply, Block, Call, FlanAst, Function as FunctionNode, If,
   Intrinsics, IsVoid, Literal, Loop, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
@@ -18,6 +18,11 @@ import { SpreadItem } from '#p/SpreadItem';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /** @typedef {import('#p/VoidItem').VoidItem} VoidItem */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
+/**
+ * @typedef {{ name: string, kind: 'required' }} FunctionParam A parameter
+ * of a function this parser makes up (see {@link
+ * LanguageParser#topLevelProgramOf}).
+ */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
@@ -27,8 +32,10 @@ import { SpreadItem } from '#p/SpreadItem';
  */
 
 /**
- * @typedef {FlanExpression|VarDef|FunctionDefs|VarSet} FlanStatement A
- * statement.
+ * @typedef {FlanExpression|VarDef|VarSet} FlanStatement A statement as
+ * parsed: an expression (a function statement among them, a named `fn`
+ * which {@link LanguageParser#isFunctionStatement} tells apart), a
+ * declaration, or an assignment.
  */
 
 /**
@@ -48,8 +55,9 @@ import { SpreadItem } from '#p/SpreadItem';
  */
 
 /**
- * Parser for Flan text: a statement sequence, and the expressions and `const`
- * declarations which are its statements, or one expression alone. It is
+ * Parser for Flan text: a top-level program or a block, and the statements
+ * (expressions, declarations, and assignments) which are theirs, or one
+ * expression alone. It is
  * Flan's value parser ({@link LanguageValueParser}), so that a literal can be
  * parsed as a value with the same tokenizer over the same stream, with Flan's
  * broad tag forms and its constructions; and it reads the expressions inside
@@ -108,7 +116,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {WeakSet<FlanFunction>} The function statements this parser has
-   * parsed, which {@link #groupStatements} makes runs of.
+   * parsed, which {@link #blockOf} makes a block's `funcs`.
    */
   #functionStatements = new WeakSet();
 
@@ -168,8 +176,8 @@ export class LanguageParser extends LanguageValueParser {
    * begins with that word, and otherwise an expression, through the `;`,
    * line break, or end of text that ends it, which is left unconsumed. An
    * expression which is a named `fn` and nothing else is a function
-   * statement, which defines its name (see {@link #statementOf}); the caller
-   * makes runs of those with {@link #groupStatements}.
+   * statement, which defines its name (see {@link #statementOf}); {@link
+   * #blockOf} and {@link #topLevelProgramOf} give each statement its place.
    *
    * @returns {FlanStatement} The statement.
    */
@@ -190,48 +198,6 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return this.#parseExpressionStatement(first, null);
-  }
-
-  /**
-   * Makes the statements of a list or block from those parsed one by one:
-   * each maximal run of adjacent function statements becomes one
-   * `FunctionDefs`, whose span covers the run, and the other statements are
-   * as they were.
-   *
-   * @param {Array<FlanStatement>} statements The statements, as parsed by
-   *   this parser.
-   * @returns {Array<FlanStatement>} The statements, with the runs made.
-   */
-  groupStatements(statements) {
-    /** @type {Array<FlanStatement>} */
-    const result = [];
-    /** @type {Array<FlanFunction>} */
-    let   run    = [];
-
-    const endRun = () => {
-      if (run.length !== 0) {
-        const first = this.#namedFunctions.get(run[0]);
-        const last  = this.#namedFunctions.get(run[run.length - 1]);
-
-        result.push(FunctionDefs.of(run,
-          this.#spanOf(first?.start ?? null, last?.end)));
-        run = [];
-      }
-    };
-
-    for (const statement of statements) {
-      if ((statement.kind === 'function')
-          && this.#functionStatements.has(statement)) {
-        run.push(statement);
-      } else {
-        endRun();
-        result.push(statement);
-      }
-    }
-
-    endRun();
-
-    return result;
   }
 
   /**
@@ -260,7 +226,7 @@ export class LanguageParser extends LanguageValueParser {
     const vars  = [];
     /** @type {Array<FlanFunction>} */
     const funcs = [];
-    /** @type {Array<FlanStatement>} */
+    /** @type {Array<FlanExpression|VarSet>} */
     const body  = [];
 
     for (let at = 0; at < statements.length; at++) {
@@ -283,7 +249,7 @@ export class LanguageParser extends LanguageValueParser {
       } else if (isFunc) {
         funcs.push(/** @type {FlanFunction} */ (statement));
       } else {
-        body.push(statement);
+        body.push(/** @type {FlanExpression|VarSet} */ (statement));
       }
     }
 
@@ -300,6 +266,55 @@ export class LanguageParser extends LanguageValueParser {
   isFunctionStatement(statement) {
     return (statement.kind === 'function')
       && this.#functionStatements.has(statement);
+  }
+
+  /**
+   * Makes the function a top-level program is, per the manual's Flan page,
+   * from its statements as parsed one by one ({@link #parseStatement}): a
+   * function whose parameters are the function to call with each result to
+   * emit (bound under `Function.EMIT_NAME`), and then, if there is one, the
+   * value the program runs against (bound under the given name, `it` for
+   * `fvi`); and whose body is the block of the statements (see {@link
+   * #blockOf}), each expression statement `<expr>` made the call of the
+   * emit function with the optional argument `?<expr>`: so a result is
+   * emitted, and one which produces `void` is not. The `?` adds nothing to
+   * where `<expr>` is: it accepts `void` only if it is a marked statement
+   * (`?<expr>`), which the parser has already put in such a position.
+   * Definitions and assignments emit nothing. Each node made for a
+   * statement has the statement's span; the function and its block have
+   * the given one.
+   *
+   * @param {Array<FlanStatement>} statements The statements, as parsed.
+   * @param {?TextSpan} span The program's span, or `null` for none.
+   * @param {?string} item The name of the parameter for the value the
+   *   program runs against, or `null` for none.
+   * @returns {FlanFunction} The function.
+   */
+  topLevelProgramOf(statements, span, item) {
+    const emit = FunctionNode.EMIT_NAME;
+    const body = statements.map((statement) => {
+      if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
+          || this.isFunctionStatement(statement)) {
+        return statement;
+      }
+
+      const itemSpan = /** @type {?TextSpan} */ (statement.span);
+
+      return Apply.of(VarRef.of(emit, itemSpan), Call.CALL_METHOD,
+        this.#optArrayOf(new OptItem(
+          /** @type {FlanExpression} */ (statement), itemSpan)),
+        itemSpan);
+    });
+
+    /** @type {Array<FunctionParam>} */
+    const params = [{ name: emit, kind: 'required' }];
+
+    if (item !== null) {
+      params.push({ name: item, kind: 'required' });
+    }
+
+    return FunctionNode.of(null, params, this.blockOf(body, null, span),
+      span);
   }
 
   /**
@@ -1435,7 +1450,7 @@ export class LanguageParser extends LanguageValueParser {
    * braces, before what ends the expression (the end, a `;`, a closing
    * delimiter with no opener read, or a `,` where a `,` ends it): whether a
    * conditional whose `?` was just read has its `:`. A line break which ends
-   * the text inside a delimiter (in a statement sequence, where only the
+   * the text inside a delimiter (in a list of statements, where only the
    * parser's handling of the delimiter would carry on past it) is taken as
    * a `:` to come, leaving the error, if any, to the parse proper. Reads
    * ahead and rewinds; consumes nothing.

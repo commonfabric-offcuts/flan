@@ -3,7 +3,7 @@ import {
   FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Block, FlanAst, FreeVariables, Literal, StatementSequence, VarDef, VarRef,
+  Block, FlanAst, FreeVariables, Literal, VarDef, VarRef,
   VarSet
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Variable, Vat } from '@this/flan-exec';
@@ -34,18 +34,21 @@ const run = (text) => {
 };
 
 /**
- * Evaluates a statement sequence in a new vat's standard global environment,
- * giving each result as text, or `null` for one which produces `void`.
+ * Runs a top-level program in a new vat's standard global environment,
+ * giving each result it emits as text.
  *
  * @param {string} text The statements.
- * @returns {Array<?string>} The results.
+ * @returns {Array<string>} The results.
  */
 const runList = (text) => {
   const vat = new Vat();
+  /** @type {Array<string>} */
+  const results = [];
 
-  return [...FlanRuntime.prepareStatementSequence(
-    FlanParser.parseStatementSequence(text)).results(vat.globalEnvironment)]
-    .map((r) => ((r === null) ? null : textOf(r)));
+  FlanRuntime.prepareTopLevelProgram(FlanParser.parseTopLevelProgram(text))
+    .run(vat.globalEnvironment, (r) => { results.push(textOf(r)); });
+
+  return results;
 };
 
 /**
@@ -188,11 +191,10 @@ describe('the AST', () => {
       .toThrow(FabrivalArgError);
   });
 
-  test('a `VarSet` is a statement of a block and a statement sequence', () => {
+  test('a `VarSet` is a statement of a block', () => {
     const set = VarSet.of('x', Literal.of(new FabricInt(1n)));
 
     expect(Block.of([set]).statements).toStrictEqual([set]);
-    expect(StatementSequence.of([set]).statements).toStrictEqual([set]);
     expect(() => Block.of([], /** @type {*} */ (set)))
       .toThrow(FabrivalArgError);
   });
@@ -233,7 +235,7 @@ describe('evaluation', () => {
     expect(run(text)).toBe(expected);
   });
 
-  test('an assignment yields no result in a statement sequence', () => {
+  test('an assignment emits no result in a top-level program', () => {
     expect(runList('let x = 1; x = 2; x')).toStrictEqual(['2']);
   });
 

@@ -257,7 +257,7 @@ describe('while', () => {
   test('`while`, `break`, and `continue` are reserved', () => {
     for (const word of ['while', 'break', 'continue']) {
       expect(messageOf(
-        () => FlanParser.parseStatementSequence(`const ${word} = 1`),
+        () => FlanParser.parseTopLevelProgram(`const ${word} = 1`),
         FabrivalSyntaxError))
         .toBe(`1:7: Cannot declare \`${word}\`: it is a reserved word.`);
     }

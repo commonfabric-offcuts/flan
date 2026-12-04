@@ -74,10 +74,15 @@ describe('FabricIntrinsics', () => {
   test('operators and computed literals are calls of its methods', () => {
     const vat = newVat();
 
-    const program = FlanRuntime.prepareStatementSequence(
-      FlanParser.parseStatementSequence(
+    const program = FlanRuntime.prepareTopLevelProgram(
+      FlanParser.parseTopLevelProgram(
         'const intrinsics = 5; [intrinsics, 1 :<: 2]'));
-    const [result] = [...program.results(vat.globalEnvironment)];
+    /** @type {Array<*>} */
+    const results = [];
+
+    program.run(vat.globalEnvironment, (r) => { results.push(r); });
+
+    const [result] = results;
 
     expect(/** @type {*} */ (result).equals(evaluate(vat, '[5, true]')))
       .toBe(true);

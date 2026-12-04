@@ -192,7 +192,7 @@ $ fvi --no-read --write-format=compact 'const n = -5; [n, -n, +n]'
 --
 
 #
-# In a statement sequence, an operator's operand is on its line, unless inside a
+# In a list of statements, an operator's operand is on its line, unless inside a
 # delimiter; a line which begins with an operator begins a statement.
 #
 

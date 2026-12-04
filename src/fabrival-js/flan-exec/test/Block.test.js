@@ -56,7 +56,8 @@ describe('Block', () => {
     test('rejects two declarations of one name', () => {
       const def = VarDef.of('a', Literal.of(new FabricInt(1n)));
 
-      expect(() => Block.of([def, def])).toThrow(FabrivalArgError);
+      expect(() => Block.of([], null, null, null, [def, def]))
+        .toThrow(FabrivalArgError);
     });
 
     test('rejects a result which is not an expression', () => {
@@ -133,7 +134,7 @@ describe('Block', () => {
     });
 
     test('rejects a `=>` statement outside a block', () => {
-      expect(() => FlanParser.parseStatementSequence('1; => 2'))
+      expect(() => FlanParser.parseTopLevelProgram('1; => 2'))
         .toThrow('Cannot use a `=>` statement outside a block.');
     });
 
@@ -157,7 +158,7 @@ describe('Block', () => {
     });
 
     test('reads what follows a block in a list as before it', () => {
-      const seq = FlanParser.parseStatementSequence('f({ => 1 },\n 2)\nx');
+      const seq = FlanParser.parseBlock('f({ => 1 },\n 2)\nx');
 
       expect(seq.statements.length).toBe(2);
     });

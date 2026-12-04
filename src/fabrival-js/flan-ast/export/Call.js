@@ -8,7 +8,6 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Function').Function} FlanFunction */
-/** @typedef {import('#x/FunctionDefs').FunctionDefs} FunctionDefs */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
@@ -28,10 +27,8 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * @typedef {FlanExpression|VarDef|FunctionDefs|VarSet} FlanStatement
- * A statement of a statement sequence or a block: an expression, a
- * declaration (`const` or `let`), a run of function definitions, or an
- * assignment.
+ * @typedef {FlanExpression|VarSet} FlanStatement
+ * A statement of a block: an expression or an assignment.
  */
 
 /**

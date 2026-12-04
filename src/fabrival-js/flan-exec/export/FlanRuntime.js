@@ -1,5 +1,5 @@
 import { PreparedExpression } from '#x/PreparedExpression';
-import { PreparedStatementSequence } from '#x/PreparedStatementSequence';
+import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
@@ -10,7 +10,6 @@ import { PreparedStatementSequence } from '#x/PreparedStatementSequence';
 /** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
-/** @typedef {import('@this/flan-ast').StatementSequence} StatementSequence */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
@@ -41,14 +40,14 @@ export class FlanRuntime {
   }
 
   /**
-   * Prepares a parsed statement sequence for evaluation.
+   * Prepares a parsed top-level program for running.
    *
-   * @param {StatementSequence} program The program, as
-   *   `FlanParser.parseStatementSequence()` gives it.
-   * @returns {PreparedStatementSequence} The program, ready to evaluate.
+   * @param {FlanFunction} program The program, as
+   *   `FlanParser.parseTopLevelProgram()` gives it.
+   * @returns {PreparedTopLevelProgram} The program, ready to run.
    */
-  static prepareStatementSequence(program) {
-    return new PreparedStatementSequence(program);
+  static prepareTopLevelProgram(program) {
+    return new PreparedTopLevelProgram(program);
   }
 
   static {

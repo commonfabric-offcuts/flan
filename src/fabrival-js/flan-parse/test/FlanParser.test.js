@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Call, FreeVariables, StatementSequence, VarDef, VarRef
+  Apply, Call, FreeVariables, Function as FunctionNode, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
@@ -34,7 +34,7 @@ describe('FlanParser', () => {
         .toThrow('1:1: Cannot use `const` except to begin a statement.');
     });
 
-    test('rejects a statement sequence', () => {
+    test('rejects a list of statements', () => {
       expect(() => FlanParser.parseExpression('1; 2'))
         .toThrow(FabrivalSyntaxError);
     });
@@ -56,38 +56,44 @@ describe('FlanParser', () => {
     });
   });
 
-  describe('parseStatementSequence()', () => {
-    test('parses a statement sequence, declarations included', () => {
-      const program = FlanParser.parseStatementSequence('const a = 1; a\nx');
+  describe('parseTopLevelProgram()', () => {
+    test('parses a program, declarations included, to a function', () => {
+      const program = FlanParser.parseTopLevelProgram('const a = 1; a\nx');
+      const body    = /** @type {*} */ (program.expr);
 
-      expect(program).toBeInstanceOf(StatementSequence);
-      expect(program.statements).toHaveLength(3);
-      expect(program.statements[0]).toBeInstanceOf(VarDef);
-      expect(program.statements[1]).toBeInstanceOf(VarRef);
-      expect(program.statements[2]).toBeInstanceOf(VarRef);
+      expect(program).toBeInstanceOf(FunctionNode);
+      expect(program.params.map((p) => p.name))
+        .toStrictEqual([FunctionNode.EMIT_NAME]);
+      expect(body.vars).toHaveLength(1);
+      expect(body.vars[0]).toBeInstanceOf(VarDef);
+      expect(body.statements).toHaveLength(2);
+      expect(body.statements[0]).toBeInstanceOf(Apply);
       expect(FreeVariables.of(program)).toStrictEqual(['x']);
     });
 
-    test('parses a single expression as a list of one', () => {
-      const program = FlanParser.parseStatementSequence('x.length');
+    test('binds the item, if it is given a name for it', () => {
+      const program = FlanParser.parseTopLevelProgram('it.length', null, 'it');
 
-      expect(program.statements).toHaveLength(1);
-      expect(program.statements[0]).toBeInstanceOf(Call);
+      expect(program.params.map((p) => p.name))
+        .toStrictEqual([FunctionNode.EMIT_NAME, 'it']);
+      expect(FreeVariables.of(program)).toStrictEqual([]);
+      expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it.length')))
+        .toStrictEqual(['it']);
     });
 
     test('locates an error in the given path', () => {
-      expect(() => FlanParser.parseStatementSequence('1;;', 'some/file'))
+      expect(() => FlanParser.parseTopLevelProgram('1;;', 'some/file'))
         .toThrow(/^some\/file:1:3: /);
-      expect(() => FlanParser.parseStatementSequence('1;;'))
+      expect(() => FlanParser.parseTopLevelProgram('1;;'))
         .toThrow(/^1:3: /);
     });
 
     test('parses the same in small chunks as in one', () => {
       const text   = 'const a = [1, 2]\na.length; x';
-      const whole  = FlanParser.parseStatementSequence(text);
-      const chunky = FlanParser.parseStatementSequence(chunkySource(text));
+      const whole  = FlanParser.parseTopLevelProgram(text);
+      const chunky = FlanParser.parseTopLevelProgram(chunkySource(text));
 
-      expect(chunky.statements).toHaveLength(whole.statements.length);
+      expect(chunky.equals(whole)).toBe(true);
       expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
     });
   });

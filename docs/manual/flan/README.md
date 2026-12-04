@@ -41,7 +41,7 @@ the [`flan` manual](../flan-cmd/README.md).
 ## Programs
 
 A **program** is statements, evaluated in order: a
-[statement sequence](#statement-sequences), as `fvi` takes on its command
+[top-level program](#top-level-programs), as `fvi` takes on its command
 line, or the statements of a [block](#blocks) without its braces, as `flan`
 runs from a file. A statement is an [expression](#expressions), a
 [`const` declaration](#const-declarations), a
@@ -53,18 +53,35 @@ what is evaluated (blocks, [`if`](#if),
 describes along with the statements, ahead of the
 [expressions](#expressions) in general.
 
-### Statement sequences
+### Top-level programs
 
-A `statementSequence` is one or more **statements**, each ended by a line break
-or by a `;`; it is what a context that evaluates a program (such as `fvi`'s
-command line) accepts, and its statements are evaluated in order. A statement
-is an expression, a [`const` declaration](#const-declarations), a
-[`let` declaration or an assignment](#let-declarations-and-assignments), or
-a [function statement](#function-statements). An expression statement may be
-marked with a `?` before it, as `?<operand>`, which puts the expression in a
-position that [accepts `void`](#producing-void). The rules of this section are the
-same for all of them; they are stated for an expression, and a declaration
-ends where its expression does.
+A `topLevelProgram` is one or more **statements**, each ended by a line break
+or by a `;`; it is what a context that runs a program against values (such
+as `fvi`'s command line) accepts, and its statements are evaluated in order.
+A statement is an expression, a [`const` declaration](#const-declarations),
+a [`let` declaration or an assignment](#let-declarations-and-assignments),
+or a [function statement](#function-statements). An expression statement
+may be marked with a `?` before it, as `?<operand>`, which puts the
+expression in a position that [accepts `void`](#producing-void).
+
+Each expression statement's value is **emitted**, as the program's result
+for it: `fvi` writes it out. An expression which produces `void` emits
+nothing. A top-level program is a function: of the function it emits its
+results with, and, when it runs against a value (as `fvi` runs it against
+each value read), of that value, its parameter `it`, which the program
+refers to as it does any variable. The statements are its body, a block,
+each expression statement `<expr>` in it a call of the emit function with
+the optional argument `?<expr>` (see
+[the AST page](./ast.md#from-text-to-nodes)). The emit function's
+parameter name is `emit result`, which no identifier can write, so a
+program refers to it only as `#ident("emit result")`, and then gets the
+natural result of what it does with it: `#ident("emit result")(5)` emits
+`5`, as the statement `5` would. The `?` puts nothing in a position which
+accepts `void`; only a marked statement is in one.
+
+The rest of this section's rules hold for a top-level program and for the
+statements of a block alike; they are stated for an expression, and a
+declaration ends where its expression does.
 
 Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
 inside a comment or a string ends the statement, and stands for a `;`. Nothing else is
@@ -94,7 +111,7 @@ parentheses. So:
   bracket form's key, a method call's or a call's arguments, a form's payload,
   and every array
   and record literal, a line break ends nothing. A parenthesized expression or
-  a part holds one expression, never a statement sequence.
+  a part holds one expression, never a list of statements.
 * A line break inside a `/* ... */` comment is inside the comment, and ends
   nothing. The one that ends a `//` comment is not inside it, and ends the
   expression.
@@ -304,7 +321,7 @@ program:1:14: Cannot assign to `c`: it is a `const`.
 ### Blocks
 
 A **block** is an expression made of statements: a `{`, statements ended as
-a [statement sequence](#statement-sequences)'s are (by a line break outside
+a [top-level program](#top-level-programs)'s are (by a line break outside
 every delimiter and comment, or by a `;`), and a `}`. Its last statement may be a
 **result**, `=>` and an expression:
 
@@ -318,10 +335,10 @@ result produces none, the block [produces `void`](#producing-void). A
 result marked with a `?`, `=> ?<operand>`, is in a position which
 [accepts `void`](#producing-void). The
 statements' own values are not used. A `=>` statement anywhere but last in a
-block is a syntax error, and so is one in a statement sequence, which has no
+block is a syntax error, and so is one in a top-level program, which has no
 result. A block holds at least a statement or a result: `{}` is the empty
 record, and an empty element (`{ ; }`) is a syntax error, as in a
-statement sequence. A block that does nothing is written `{ void }`, or
+top-level program. A block that does nothing is written `{ void }`, or
 simply `void`, which is the same.
 
 A block is a scope of its own: a name it declares (by a `const`, a
@@ -371,7 +388,7 @@ The expressions which begin with a reserved word, `if` and `else`, `block`,
   is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
   block. A block is required there, but for `fn`, which takes `=>` and an
   expression in its place as well.
-* **One line.** Where a line break ends a statement (in a statement sequence or
+* **One line.** Where a line break ends a statement (in a top-level program or
   a block, outside every delimiter), it ends these forms too, so a `{` of
   theirs, and an `else`, must be on the same line as what comes before them:
   `} else {`, not `else` at the start of a line. Inside parentheses,
@@ -803,7 +820,7 @@ It is not an expression, and yields no result of its own: like a
 function, for the statements after it in its list or block, the result of a
 block included. As for a `const`, a statement before it does not see the
 name (there is no hoisting, unlike JS's function declarations), a name is
-declared once per statement sequence or block, by a function statement, a
+declared once per top-level program or block, by a function statement, a
 `const`, or a `let`, and a second declaration is a syntax error, and the name may hide a binding of the
 same name outside the block. A function statement is evaluated when its turn
 comes, making a new function each time, as a function expression does.
@@ -1073,14 +1090,14 @@ page.
   calls of that object's and arrays' or records' methods (see
   [arrays](./ast.md#arrays) and [records](./ast.md#records) on the page on
   Flan AST types), evaluated left to right.
-* A **parenthesized expression** is `(` then a single expression (not a
-  statement sequence, so a `;` inside the parentheses is a syntax error, as is an empty
-  `()`) then `)`. It evaluates to that expression's result, and what follows
-  the `)` applies to that: `(it["a"]).length`, `((1)).type`. Inside the
-  parentheses, a variable is the reference it is anywhere else. Where an
-  expression may begin, a `(` always opens a parenthesized expression; an
-  instance and a `blob`, `hash`, or `quant` value begin with a `#`, so a lone
-  `[` there always begins an array. A `/` begins nothing but a comment.
+* A **parenthesized expression** is `(` then a single expression (not a list of
+  statements, so a `;` inside the parentheses is a syntax error, as is an empty
+  `()`) then `)`. It evaluates to that expression's result, and what follows the
+  `)` applies to that: `(it["a"]).length`, `((1)).type`. Inside the parentheses,
+  a variable is the reference it is anywhere else. Where an expression may
+  begin, a `(` always opens a parenthesized expression; an instance and a
+  `blob`, `hash`, or `quant` value begin with a `#`, so a lone `[` there always
+  begins an array. A `/` begins nothing but a comment.
 * What follows a literal applies to the literal's value, as a whole: after an
   instance with an array or record payload, a getter call applies to the
   instance, not the payload (see
@@ -1245,9 +1262,9 @@ expression operator is what may follow an expression to go on with it.
   an object; calling anything else is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
   `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In a
-  [statement sequence](#statement-sequences), a `(` at the start of a line
-  begins a new expression, as anything at the start of a line does, so a
-  call's `(` is on the line of what it calls.
+  [top-level program](#top-level-programs) or a block, a `(` at the start
+  of a line begins a new expression, as anything at the start of a line
+  does, so a call's `(` is on the line of what it calls.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
@@ -1363,7 +1380,7 @@ about; a `?` *before* a name marks one that may be `void`, as an
   an operand (a word, a number, a string, a symbol, a `(`, `[`, `{`, or
   `#`, or a prefix operator), and otherwise the test. So `a ? 1 : 2` and
   `a ? -1 : 1` are conditionals, and `a? && b`, `a? == true`, and
-  `a? ? 1 : 2` begin with a test. In a statement sequence, a `?` at the end
+  `a? ? 1 : 2` begin with a test. In a list of statements, a `?` at the end
   of a line is the test, since a conditional is on one line.
 * `??` is one token, so the test of a test is written `(a?)?` or `a? ?`,
   and `a??` is the start of a `void` wrangler.
@@ -1691,7 +1708,7 @@ operand, and otherwise the [presence test](#the--operator): `a ? b? : c`
 is a conditional whose second part is `b?`, and `a? ? b : c` one whose
 test is `a?`. As for
 every operator, the line-break rule of
-[statement sequences](#statement-sequences) holds: in a statement sequence,
+[top-level programs](#top-level-programs) holds: in a list of statements,
 outside parentheses, a conditional is on one line.
 
 ### Bitwise operators
@@ -2105,9 +2122,9 @@ chapter specifies them. The additions:
   not directly before a number is an invalid number.
 * **Statements.** Several statements, one per line or separated by `;`,
   are evaluated in order: `it.type; it.length`. A statement is an
-  expression, a declaration, or a function statement. In a statement
-  sequence and in a block, a line break outside every delimiter and comment
-  ends a statement, as the [statement sequences](#statement-sequences)
+  expression, a declaration, or a function statement. In a top-level
+  program and in a block, a line break outside every delimiter and comment
+  ends a statement, as the [top-level programs](#top-level-programs)
   section describes; everywhere else, it is whitespace, as in FVAL1.
 * **Declarations.** `const <name> = <expression>` is a statement which binds
   a name to a value for the statements after it, as the
@@ -2220,13 +2237,14 @@ FVAL1 rather than a part of a program.
   may take optional arguments after its required ones, as a stream's
   `printStr` does, and keyword arguments, as a data format's `write` does;
   its page says so.
-* In a statement sequence, the statements are evaluated in order, each once. An
-  expression is evaluated in the sequence's environment as it then stands, and
-  yields its own result, or none. A
-  [`const` declaration](#const-declarations) evaluates its expression in that
-  environment, and the statements after it are evaluated in an environment
-  which is that one with the declaration's name bound to the value, in place
-  of any binding the name had. A declaration yields no result.
+* In a top-level program, the statements are evaluated in order, each once,
+  as in a block. An expression is evaluated in the program's environment as
+  it then stands, and emits its own result, or nothing if it produces
+  `void`. A [`const` declaration](#const-declarations) evaluates its
+  expression in that environment, and the statements after it are evaluated
+  in an environment which is that one with the declaration's name bound to
+  the value, in place of any binding the name had. A declaration emits
+  nothing.
 
 ### Producing `void`
 
@@ -2369,8 +2387,8 @@ An error anywhere in an expression (in a variable, in any expression or
 spread entry of a construction, in any getter call, method call, bracket
 form, or call, or in an operand of a `void` wrangler which is evaluated) is
 an error for the whole expression; nothing after it is evaluated.
-In a statement sequence, evaluation stops at the failing statement: the
-results of the statements before it stand, and none after it is evaluated.
+In a top-level program, evaluation stops at the failing statement: the
+results emitted before it stand, and no statement after it is evaluated.
 An error in a declaration's expression names the declaration's value, as
 ``In `const` value `<text>`: ...``.
 The exact text of every runtime error is specified in the
@@ -2396,7 +2414,7 @@ parenthesized expression; `property` also takes `"void"` as its value, a
 parentheses.
 
 ```
-statementSequence  ::= statement (";" statement)* ";"?
+topLevelProgram ::= statement (";" statement)* ";"?
 statement      ::= declaration | assignment | functionStmt | expression
                  | "?" operand
 declaration    ::= ("const" | "let") "?"? variable "=" expression
@@ -2545,9 +2563,9 @@ negative. As in FVAL1, an instance's tag, a
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.
 
-In a `statementSequence` and in a `block`, a line break outside every unclosed
+In a `topLevelProgram` and in a `block`, a line break outside every unclosed
 delimiter and every comment ends the statement it follows and stands for a
-`;` (see [statement sequences](#statement-sequences)); every other line break is
+`;` (see [top-level programs](#top-level-programs)); every other line break is
 whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](#blocks) section states,
 except in the [keyword forms](#keyword-forms) (an `ifExpr`, a

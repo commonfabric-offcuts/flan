@@ -13,10 +13,11 @@ import { ResultsOutput } from '#p/ResultsOutput';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
+/** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/fabrival').Environment} Environment */
 /**
- * @typedef {import('@this/fabrival').PreparedStatementSequence}
- * PreparedStatementSequence
+ * @typedef {import('@this/fabrival').PreparedTopLevelProgram}
+ * PreparedTopLevelProgram
  */
 /** @typedef {import('#p/Options').Options} Options */
 
@@ -45,27 +46,18 @@ export class FviRunner {
   #options;
 
   /**
-   * @type {PreparedStatementSequence} The program, ready to evaluate: the
-   *   statements to evaluate.
+   * @type {(env: Environment, item: ?BaseFabricValue) => void} What runs
+   * the program, against a value or none, printing each result it emits as
+   * it is produced (see {@link #writeResults}) with the results' printer
+   * (the printer for the format which the options and the facts about the
+   * output resolve to, `Options#printOptions()`, like the one a program's
+   * `write()` call gets for its own options) to where the run prints;
+   * made once, for every run.
    */
-  #program;
-
-  /**
-   * @type {ValuePrinter} What prints the results: the printer for the format
-   * which the options and the facts about the output resolve to
-   * (`Options#printOptions()`). It is a printer like the one a program's
-   * `write()` call gets for its own options.
-   */
-  #printer;
+  #runProgram;
 
   /** @type {RunEnvironment} The environment of the run. */
   #runEnv;
-
-  /**
-   * @type {ResultsOutput} Where the run prints: the results, and what a
-   * program prints to the vat's streams.
-   */
-  #results;
 
   /**
    * Constructs an instance, the state of one run, from what the command line
@@ -77,7 +69,7 @@ export class FviRunner {
    * @param {Destination} output Where the results go.
    * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
-   * @param {PreparedStatementSequence} program The program, ready to evaluate.
+   * @param {PreparedTopLevelProgram} program The program, ready to evaluate.
    * @param {ValuePrinter} printer What prints the results.
    * @param {RunEnvironment} runEnv The environment of the run.
    * @param {ResultsOutput} results Where the run prints.
@@ -88,10 +80,11 @@ export class FviRunner {
     this.#output  = output;
     this.#buffer  = buffer;
     this.#options = options;
-    this.#program = program;
-    this.#printer = printer;
     this.#runEnv  = runEnv;
-    this.#results = results;
+
+    this.#runProgram = program.runnerFor((result) => {
+      results.printValue(ResultsOutput.RESULTS, printer, result);
+    });
   }
 
   //
@@ -122,9 +115,9 @@ export class FviRunner {
     const options = this.#options;
     const runEnv  = this.#runEnv;
 
-    // With `--no-read`, the list is evaluated exactly once.
+    // With `--no-read`, the program is run exactly once, against no value.
     if (options.noRead) {
-      this.#writeResults(runEnv.base, null);
+      this.#writeResults(runEnv.base, null, null);
       return 0;
     }
 
@@ -143,7 +136,7 @@ export class FviRunner {
         const values = InputReader.valuesOf(text, source, readFormat);
 
         for (const value of values) {
-          this.#writeResults(runEnv.withItem(value), source.name);
+          this.#writeResults(runEnv.base, value, source.name);
         }
       } catch (e) {
         if (e instanceof FabrivalError) {
@@ -158,30 +151,26 @@ export class FviRunner {
   }
 
   /**
-   * Evaluates each expression in an environment, printing each result as it
-   * is produced, to where the results go, by `ResultsOutput#printValue()`:
-   * the call a program's data format `write()` comes to, with the results'
-   * printer.
-   * Reports a runtime error, which ends the run with status 1. A call of
-   * `exit.break(...)` ends the run at once, with the status it gives.
+   * Runs the program in an environment, against a value read (or against
+   * none, with `--no-read`), printing each result it emits as it is
+   * produced, to where the results go, by `ResultsOutput#printValue()`: the
+   * call a program's data format `write()` comes to, with the results'
+   * printer. Reports a runtime error, which ends the run with status 1. A
+   * call of `exit.break(...)` ends the run at once, with the status it
+   * gives.
    *
    * @param {Environment} env The environment: the standard global
-   *   environment, with `globals` bound, and `it` bound to the value read
-   *   (not with `--no-read`).
+   *   environment, with `globals` bound.
+   * @param {?BaseFabricValue} item The value read, which the program's `it`
+   *   is bound to, or `null` with `--no-read`.
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
    */
-  #writeResults(env, sourceName) {
-    const printer = this.#printer;
-
+  #writeResults(env, item, sourceName) {
     try {
-      // A declaration yields nothing, and an expression which produces
-      // `void` yields `null`: either way there is nothing to write.
-      for (const result of this.#program.results(env)) {
-        if (result !== null) {
-          this.#results.printValue(ResultsOutput.RESULTS, printer, result);
-        }
-      }
+      // An expression which produces `void` emits nothing, and a definition
+      // or an assignment emits nothing either.
+      this.#runProgram(env, item);
     } catch (e) {
       const status = this.#runEnv.exitStatusOf(e);
 
@@ -251,8 +240,9 @@ export class FviRunner {
     try {
       // A program from the command line has no path, so its errors are
       // located in `program`, as an input's are in its source.
-      program = FlanParser.parseStatementSequence(
-        options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL);
+      program = FlanParser.parseTopLevelProgram(
+        options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL,
+        options.noRead ? null : RunEnvironment.ITEM_VARIABLE);
     } catch (e) {
       if (e instanceof FabrivalError) {
         // A syntax error in the program has a location to cite, and so no
@@ -263,10 +253,10 @@ export class FviRunner {
     }
 
     // The whole run is one vat. The environment is its standard global
-    // environment, in which we always bind `globals`, and bind `it` to
-    // each value read, or not at all with `--no-read`. Every variable the
-    // expressions mention must be one of those, which we check before
-    // reading any input.
+    // environment, in which we always bind `globals`; the program binds
+    // `it` to each value read, as its parameter, or not at all with
+    // `--no-read`. Every variable the program mentions must be one of
+    // those, which we check before reading any input.
     //
     // The vat's streams print through the run's output, which does not exist
     // until the output is open, so their print sinks reach it through `late`.
@@ -324,7 +314,7 @@ export class FviRunner {
 
     // The program is translated once, here, for every input it runs over.
     return new FviRunner(bufferedIo, output, buffer, options,
-      FlanRuntime.prepareStatementSequence(program), printer, runEnv, results);
+      FlanRuntime.prepareTopLevelProgram(program), printer, runEnv, results);
   }
 
   /**

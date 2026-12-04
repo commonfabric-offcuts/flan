@@ -8,6 +8,7 @@ import { Call } from '#x/Call';
 import { Literal } from '#x/Literal';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
+import { VarSet } from '#x/VarSet';
 
 /**
  * Parses the text of an expression and prepares it for evaluation.
@@ -119,8 +120,8 @@ describe('Call', () => {
     // @ts-expect-error: a value, not a `Literal`, for a target, on purpose
     expect(() => Call.of(new FabricInt(1n), 'f', []))
       .toThrow(FabrivalArgError);
-    // @ts-expect-error: a `StatementSequence` for a target, on purpose
-    expect(() => Call.of(FlanParser.parseStatementSequence('a'), 'f', []))
+    // @ts-expect-error: a `VarSet` for a target, on purpose
+    expect(() => Call.of(VarSet.of('v', VarRef.of('a')), 'f', []))
       .toThrow(FabrivalArgError);
   });
 

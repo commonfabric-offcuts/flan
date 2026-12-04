@@ -1,4 +1,4 @@
-import { FlanAst, StatementSequence } from '@this/flan-ast';
+import { FlanAst } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
@@ -19,14 +19,12 @@ import { LanguageParser } from '#p/LanguageParser';
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|IsVoid} FlanExpression An expression node.
  */
-/**
- * @typedef {StatementSequence|FlanExpression} ParseRoot What a parse can
- * produce.
- */
+/** @typedef {FlanExpression} ParseRoot What a parse can produce. */
 
 /**
- * The parsing of Flan text, per the manual's Flan page: a statement sequence,
- * which is what a program is, or the text of one expression. Each method
+ * The parsing of Flan text, per the manual's Flan page: a top-level program,
+ * as `fvi` runs one; a block without braces, as `flan` runs one; or the text
+ * of one expression. Each method
  * parses one text; a syntax error in it throws a `FabrivalSyntaxError`,
  * located in the text. Every node of the result has a span (see the
  * manual's page on Flan AST types); the source's path, if it has one, is in
@@ -39,8 +37,8 @@ export class FlanParser {
 
   /**
    * Parses the text of one expression. A line break in it is whitespace like
-   * any other, since only a statement sequence ends an expression at one (see
-   * {@link #parseStatementSequence}). A `const` declaration is a statement and
+   * any other, since only a list of statements ends an expression at one (see
+   * {@link #parseTopLevelProgram}). A `const` declaration is a statement and
    * not an expression, so its text is a syntax error here.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
@@ -59,22 +57,29 @@ export class FlanParser {
   }
 
   /**
-   * Parses statement-sequence text, per the manual's Flan page: one or more
-   * statements, each an expression or a `const` declaration, each ended by a
-   * `;` or by a line break outside every delimiter and comment, with a single
-   * `;` allowed at the end. Line breaks between statements are whitespace. An
-   * empty list, an empty element, and a second declaration of a name are
-   * syntax errors.
+   * Parses the text of a top-level program, as `fvi` runs one, per the
+   * manual's Flan page: one or more statements, each an expression, a
+   * declaration, or an assignment, each ended by a `;` or by a line break
+   * outside every delimiter and comment, with a single `;` allowed at the
+   * end. Line breaks between statements are whitespace. An empty program, an
+   * empty element, a second declaration of a name, and a `=>` statement are
+   * syntax errors. The program is a function (see
+   * `LanguageParser#topLevelProgramOf`): of the function to emit its results
+   * with, and of the value it runs against, if it has one, under the given
+   * name; each expression statement emits its value, unless it produces
+   * `void`.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @returns {StatementSequence} The parsed program.
+   * @param {?string} [item] The name the value the program runs against is
+   *   bound to, or `null` (the default) if it runs against none.
+   * @returns {FlanFunction} The parsed program.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
-   *   valid statement sequence.
+   *   valid top-level program.
    */
-  static parseStatementSequence(source, path = null) {
+  static parseTopLevelProgram(source, path = null, item = null) {
     const parser     = new LanguageParser(source, path);
     const statements = [];
 
@@ -85,8 +90,8 @@ export class FlanParser {
 
       if (!parser.consumeSeparator()) {
         return FlanParser.#rooted(
-          StatementSequence.of(parser.groupStatements(statements),
-            FlanParser.#spanCovering(statements)),
+          parser.topLevelProgramOf(statements,
+            FlanParser.#spanCovering(statements), item),
           path);
       }
     }
@@ -94,7 +99,7 @@ export class FlanParser {
 
   /**
    * Parses the text of a block without its braces, per the manual's Flan
-   * page: statements, ended as a statement sequence's are, and optionally a
+   * page: statements, ended as a top-level program's are, and optionally a
    * final `=>` statement, whose expression is the block's result. A program
    * that `flan` runs is one. An empty text, an empty element, a second
    * declaration of a name, and a `=>` statement anywhere but last are syntax

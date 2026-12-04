@@ -6,42 +6,34 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
-/** @typedef {import('#x/FunctionDefs').FunctionDefs} FunctionDefs */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
-/**
- * @typedef {import('#x/StatementSequence').StatementSequence}
- * StatementSequence
- */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|FlanFunction|FunctionDefs|If|Intrinsics|IsVoid
- *   |Literal|Loop|StatementSequence|VarDef|VarRef|VarSet|VoidWrangler}
+ * @typedef {Apply|Block|Call|FlanFunction|If|Intrinsics|IsVoid|Literal|Loop
+ *   |VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
 
 /**
- * The analysis of which variables a parsed program or expression refers to:
- * the names that the environment it is evaluated in must bind. For an
- * expression, those are the names of the variables it refers to, anywhere in
- * it: in a call's target or arguments, or in a `void` wrangler. For a
- * program, they are each name which a statement refers to with no
- * declaration of it in a statement before that one (a declaration's own
- * expression is before its binding, so a name it refers to is one of these
- * unless an earlier statement declares it; a run of function definitions
- * binds its names in its own functions too), which is Flan's scoping rule
- * applied to the text alone. Get their names with {@link FreeVariables.of},
- * or the first occurrence of each, as a variable node (with the span of
- * where it is written, if it has one), with
- * {@link FreeVariables.occurrencesOf}; each makes an instance to gather them
- * in.
+ * The analysis of which variables a parsed program or expression refers to: the
+ * names that the environment it is evaluated in must bind. For an expression,
+ * those are the names of the variables it refers to, anywhere in it: in a
+ * call's target or arguments, or in a `void` wrangler, but for those a block or
+ * function inside it binds by Flan's scoping rule (a block's variable
+ * definition sees those before it; its functions, and its statements and
+ * result, see all of its names; a function's parameters, and its own name, are
+ * bound in its expression), applied to the text alone. Get their names with
+ * {@link FreeVariables.of}, or the first occurrence of each, as a variable node
+ * (with the span of where it is written, if it has one), with {@link
+ * FreeVariables.occurrencesOf}; each makes an instance to gather them in.
  */
 export class FreeVariables {
   /**
@@ -58,7 +50,8 @@ export class FreeVariables {
 
   /**
    * Adds the names a node refers to, in order of first appearance, to those
-   * gathered so far, applying the scoping rule to a program's statements.
+   * gathered so far, applying the scoping rule to the blocks and functions in
+   * it.
    *
    * @param {FlanNode} node The node.
    */
@@ -134,23 +127,6 @@ export class FreeVariables {
         break;
       }
 
-      case 'functionDefs': {
-        // The names the run binds are bound in its functions, all of them.
-        const inner = new FreeVariables();
-        const bound = new Set(node.names);
-
-        for (const f of node.functions) {
-          inner.#add(f);
-        }
-
-        for (const [name, variable] of inner.#variables) {
-          if (!bound.has(name) && !this.#variables.has(name)) {
-            this.#variables.set(name, variable);
-          }
-        }
-        break;
-      }
-
       case 'if': {
         this.#add(node.test);
         this.#add(node.then);
@@ -174,11 +150,6 @@ export class FreeVariables {
 
       case 'intrinsics':
       case 'literal': {
-        break;
-      }
-
-      case 'statementSequence': {
-        this.#addScope(node.statements, null);
         break;
       }
 
@@ -257,39 +228,6 @@ export class FreeVariables {
 
     if (node.result !== null) {
       addPart(node.result);
-    }
-  }
-
-  /**
-   * Adds the names a statement sequence's statements refer to: each
-   * statement's, and the result's, but for those a statement before it in
-   * the scope declares.
-   *
-   * @param {ReadonlyArray<FlanNode>} statements The statements, in order.
-   * @param {?FlanNode} result The result, or `null` for none.
-   */
-  #addScope(statements, result) {
-    const declared = new Set();
-    const parts    = (result === null) ? statements : [...statements, result];
-
-    for (const part of parts) {
-      const inner = new FreeVariables();
-
-      inner.#add(part);
-
-      for (const [name, variable] of inner.#variables) {
-        if (!declared.has(name) && !this.#variables.has(name)) {
-          this.#variables.set(name, variable);
-        }
-      }
-
-      if (part.kind === 'varDef') {
-        declared.add(part.name);
-      } else if (part.kind === 'functionDefs') {
-        for (const name of part.names) {
-          declared.add(name);
-        }
-      }
     }
   }
 

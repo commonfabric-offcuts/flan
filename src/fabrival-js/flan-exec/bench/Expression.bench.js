@@ -1,6 +1,6 @@
 /**
  * Benchmark cases for Flan expressions, reading a document as a program: a
- * statement sequence, one expression per value, each ending with `;`, parsed
+ * list of statements, one expression per value, each ending with `;`, parsed
  * and then evaluated in the empty environment. `lang-literal-read` writes
  * each value as its literal, which is parsed once into the value (the fast
  * path: evaluating it does nothing more); `lang-construction-read` writes
@@ -76,16 +76,17 @@ function constructionOf(value) {
 }
 
 /**
- * Parses a statement sequence whose statements are all expressions.
+ * Parses a list of statements (a block without braces) which are all
+ * expressions.
  *
- * @param {string} text The statement sequence.
+ * @param {string} text The statements.
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseBlock(text).statements);
 
 /**
- * Parses a statement sequence and evaluates each expression.
+ * Parses a list of statements and evaluates each expression.
  *
  * @param {string} text The text.
  * @returns {number} How many expressions were evaluated.
@@ -102,7 +103,7 @@ function readAll(text) {
 }
 
 /**
- * Writes an identifier-dense program: a statement sequence of 100
+ * Writes an identifier-dense program: a list of 100
  * expressions, each a variable followed by getter calls and method calls, every
  * name taken in turn from the given ones.
  *

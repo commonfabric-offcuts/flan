@@ -42,7 +42,7 @@ Usage: fvi [<option> ...] [--] [<statements> [<arg> ...]]
        fvi --help
        fvi --version
 
-Reads FabricValue text, evaluates a statement sequence (default: \`it\`, the
+Reads FabricValue text, runs a program of statements (default: \`it\`, the
 value itself) against each value, and writes each expression's result. The
 arguments after the statements (with \`--load-from\`, all the non-option
 arguments) are \`globals.args\`.
@@ -65,8 +65,8 @@ Input:
                             \`flan-code\`.
 
 Evaluation:
-  --load-from=<path>        Load the statement sequence from this file instead
-                            of taking it from the arguments.
+  --load-from=<path>        Load the statements from this file instead of
+                            taking them from the arguments.
 
 Output:
   --write-format=<format>[:<variants>]

@@ -287,22 +287,6 @@ without one which a `keyword` parameter takes.
   `name`, and no two with the same `key`.
 * `expr`: an expression.
 
-### FunctionDefs
-
-`core.flan.ast.FunctionDefs@1`: a run of
-[function statements](./README.md#function-statements), adjacent in a
-statement sequence (a block has its `funcs` instead). It is not an
-expression: like a `VarDef`, it binds names for the statements after it in
-its scope. Evaluating it makes a
-new function from each `Function`, in order, as evaluating that `Function`
-would, and binds each function's `name` to it, all of them together: each
-function closes over the environment the node is evaluated in with all the
-run's names bound, so that each can call any of them, itself included
-(`letrec`).
-
-* `functions`: an `array` of `Function`s, in order, at least one, each with
-  a `name`; no two with the same `name`.
-
 ### If
 
 `core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
@@ -363,18 +347,6 @@ anything.
 
 There is no syntax for a `Loop` alone: a [`while`](./README.md#while) is
 made of one, as [below](#from-text-to-nodes).
-
-### StatementSequence
-
-`core.flan.ast.StatementSequence@1`: a
-[statement sequence](./README.md#statement-sequences), such as `fvi`'s
-program, whose statements are evaluated in order in one scope and each of whose expressions'
-values is used by what evaluates it, one by one. It is not an expression, and
-has no result.
-
-* `statements`: an `array` of expressions and `VarDef`, `FunctionDefs`, and
-  `VarSet` nodes, in order, at least one; no name declared twice among them
-  (by a `VarDef`, or by a `Function` of a `FunctionDefs`).
 
 ### VarDef
 
@@ -437,11 +409,18 @@ with `??` between each and the next.
 
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
-* A statement sequence is a `StatementSequence`, each statement in it an
-  expression, a `VarDef` (for `const` or `let`), or a `VarSet` (for an
-  assignment), except that each run of adjacent function
-  statements is one `FunctionDefs`, holding the run's `Function`s, with the
-  span from the start of the first through the end of the last. An
+* A [top-level program](./README.md#top-level-programs) is a `Function`
+  with no `name`, whose `params` are the `required` parameter
+  `emit result`, the function it emits its results with, and, when it runs
+  against a value (`fvi`'s `it`), a `required` parameter of that value's
+  name; and whose `expr` is the `Block` of its statements, made as a
+  block's are (below), but with each expression statement `<expr>` made
+  the call of the emit function with the optional argument `?<expr>`: an
+  `Apply` of `op ()` on the `VarRef` of `emit result`, whose `args` is
+  what `f(?<expr>)` gives (see optional arguments, below). The `?` adds no
+  acceptance of `void` to `<expr>`'s position; a marked statement
+  (`?<operand>`) has that already. Each node made for a statement has the
+  statement's span; the `Function` and its `Block` have the program's. An
   expression parsed by itself, not as a statement, is that expression's
   node.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
@@ -480,7 +459,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `VarRef` of `break return`, with no argument or with the expression as
   its one argument. A body which does not use `return` has no such
   `Block`. A function statement is the same `Function`, in a `Block`'s
-  `funcs` (or, in a statement sequence, a `FunctionDefs`).
+  `funcs`.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.
@@ -520,7 +499,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `Block`'s `breaker` binds: `break <name>`, `break break`,
   `break continue`, or `break return`. None of these names is an
   identifier, so no declaration written with an identifier binds one; a
-  `VarDef`, a parameter, or a `Function` in a `FunctionDefs` may still bind
+  `VarDef`, a parameter, or a `Function` in a `Block`'s `funcs` may still bind
   one (written with `#ident()`, or given in an AST), and then the escapes in
   its scope call `break` on whatever it binds, as any `Call` would.
 * `void` as an expression (anywhere but an array element or a record
@@ -698,23 +677,14 @@ the values they apply to (`op !`, `op []`, `op ?[]`, `op ()`,
 
 ## Example
 
-The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
+The program `const n = it.length; [n, void * (n), n.f(1)]`, as a block
+without braces (as `flan` parses a program file), parses to this AST
 (written in FVAL1, with the spans left out); its array is
 `intrinsics.array(n).concat(intrinsics.emptyArray(n)).append(n.f(1))`:
 
 ```
-#core.flan.ast.StatementSequence@1 {
+#core.flan.ast.Block@1 {
   statements: [
-    #core.flan.ast.VarDef@1 {
-      expr: #core.flan.ast.Call@1 {
-        args: [],
-        name: @"get length",
-        target: #core.flan.ast.VarRef@1 {
-          name: @it
-        }
-      },
-      name: @n
-    },
     #core.flan.ast.Call@1 {
       args: [
         #core.flan.ast.Call@1 {
@@ -754,6 +724,22 @@ The program `const n = it.length; [n, void * (n), n.f(1)]` parses to this AST
         }
       }
     }
+  ],
+  vars: [
+    #core.flan.ast.VarDef@1 {
+      expr: #core.flan.ast.Call@1 {
+        args: [],
+        name: @"get length",
+        target: #core.flan.ast.VarRef@1 {
+          name: @it
+        }
+      },
+      name: @n
+    }
   ]
 }
 ```
+
+As `fvi`'s top-level program, the same text is a `Function` of
+`emit result` and `it` whose `expr` is that `Block`, but with its statement
+an `Apply` of `op ()` on the `VarRef` of `emit result`, emitting the array.

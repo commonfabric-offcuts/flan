@@ -726,8 +726,8 @@ $ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
 --
 
 #
-# Function statements: each run of adjacent ones is a `FunctionDefs` with the
-# run's `Function`s, whose span covers the run.
+# Function statements: each run of adjacent ones is a block's `funcs`; a
+# `const` after a run begins a nested block, the outer one's result.
 #
 
 $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'

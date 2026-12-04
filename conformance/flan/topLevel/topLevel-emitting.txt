@@ -1,0 +1,82 @@
+#
+# A top-level program emits each expression statement's result, as it is
+# produced, and `fvi` writes it: the program is a function of the emit
+# function (`#ident("emit result")`) and of `it`, the value read.
+#
+
+#
+# One result per expression statement, in order, for each value; what a
+# statement prints comes between the results on either side of it.
+#
+
+ints.fval:
+1 2
+--
+
+records.fval:
+{a: 1} {b: 2} {a: 3}
+--
+
+$ fvi --write-format=compact --read-from=ints.fval 'it; stdout.printStr("-\n"); it * 10'
+1
+-
+10
+2
+-
+20
+--
+
+#
+# A statement which produces `void` emits nothing; definitions and
+# assignments emit nothing either, and are in scope for what follows.
+#
+
+$ fvi --write-format=compact --read-from=ints.fval 'const a = it + 1; let b = a; b = b * 2; fn f() => b; iota().name; f()'
+4
+6
+--
+
+#
+# A marked statement, `?<operand>`, puts its operand where `void` is
+# accepted, so a missing key emits nothing; unmarked, the lookup is strict.
+#
+
+$ fvi --write-format=compact --read-from=records.fval '?it[@a]'
+1
+3
+--
+
+$ fvi --write-format=compact --read-from=records.fval 'it[@a]'
+1
+--
+stderr:
+records.fval: program:1:1-6: No such key: `a`.
+--
+exit 1
+
+#
+# The emit function is reachable as `#ident("emit result")`, with the usual
+# caveat: calling it emits what it is given, and calling it with nothing
+# emits nothing.
+#
+
+$ fvi --no-read --write-format=compact '1; #ident("emit result")(2); #ident("emit result")(); 3'
+1
+2
+3
+--
+
+$ fvi --no-read --write-format=compact '#ident("emit result").class.name'
+@Function
+--
+
+#
+# With `--no-read`, the program has no `it` parameter.
+#
+
+$ fvi --no-read 'it'
+--
+stderr:
+program:1:1-2: Unbound variable: `it` (there is no input with `--no-read`).
+--
+exit 2

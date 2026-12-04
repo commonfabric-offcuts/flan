@@ -17,8 +17,8 @@ export class ProgramChecks {
    * `FreeVariables.occurrencesOf()` gives them), and gives its error.
    *
    * @param {Parameters<typeof FreeVariables.occurrencesOf>[0]} program The
-   *   program: a statement sequence, or an expression (a block among
-   *   them).
+   *   program: an expression (a block or a top-level program's function
+   *   among them).
    * @param {Iterable<string>} bound The names the run binds.
    * @param {(name: string) => string} [hintOf] Function that gives text to
    *   add to the message for a name, just before its final period (`''`,

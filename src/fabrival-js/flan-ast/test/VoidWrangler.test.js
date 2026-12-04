@@ -52,13 +52,14 @@ const wranglerOf = (text) =>
   /** @type {VoidWrangler} */ (FlanParser.parseExpression(text));
 
 /**
- * Parses a statement sequence whose statements are all expressions.
+ * Parses a list of statements (a block without braces) which are all
+ * expressions.
  *
- * @param {string|Iterator<string>} text The statement sequence.
+ * @param {string|Iterator<string>} text The statements.
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseBlock(text).statements);
 
 describe('VoidWrangler', () => {
   test('checks its arguments', () => {

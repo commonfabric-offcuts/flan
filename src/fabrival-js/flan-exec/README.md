@@ -2,12 +2,11 @@
 ===============
 
 Flan's evaluation, of the AST of `@this/flan-ast`. `FlanRuntime` prepares a
-parsed program or expression for evaluation: `prepareStatementSequence()`
-makes a `PreparedStatementSequence`, whose `results(env)` evaluates the
-statements in order,
-yielding each expression's result (`null` for one which produces `void`)
-and nothing for a declaration, whose name is bound for the statements after
-it by threading the environment from statement to statement; and
+parsed program or expression for evaluation: `prepareTopLevelProgram()`
+makes a `PreparedTopLevelProgram`, whose `run(env, onResult, item)` runs
+the program as a call of it would (binding its emit function and its item,
+and taking no `iota` of its own), handing each result the program emits to
+`onResult` (none for one which produces `void`, nor for a declaration); and
 `prepareExpression()` makes a `PreparedExpression`, whose `evaluate(env)`
 requires the expression to produce a value and whose `evaluateElseNull(env)`
 returns `null` for one which produces none, as the top level of a program
@@ -25,9 +24,10 @@ mutable cell a `let` makes, which every environment made from that one
 shares, closures included, so that each sees what an assignment, a
 `VarSetExec`, gives it), with nothing of Flan's syntax in it, and the
 `IotaFactory` of the vat it is of, if any, which a `BreakerExec` makes its
-breaker's `iota` with, and a `FunctionExec` its function's (a `FunctionDefsExec`, for a run of function
-statements, makes its functions with `FunctionExec`s and then binds them
-all, closing each over the environment which binds them: `letrec`). `Vat`
+breaker's `iota` with, and a `FunctionExec` its function's (a `FuncsExec`,
+for a block's `funcs`, makes its functions with `FunctionExec`s and then
+binds them all, closing each over the environment which binds them:
+`letrec`). `Vat`
 makes the
 standard global environment (the bindings of the built-in objects, from
 `@this/std-core`'s `BuiltIns`, the streams `stdout` and `stderr` among them

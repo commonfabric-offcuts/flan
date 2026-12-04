@@ -5,14 +5,14 @@ import { FabricGlobals, ValuePrinter, Vat } from '@this/fabrival';
 /** @typedef {import('@this/fabrival').Environment} Environment */
 /** @typedef {import('@this/fabrival').PrintFormat} PrintFormat */
 /** @typedef {import('@this/fabrival').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/fabrival').StatementSequence} StatementSequence */
+/** @typedef {import('@this/fabrival').Function} FlanFunction */
 /** @typedef {import('#p/ResultsOutput').ResultsOutput} ResultsOutput */
 
 /**
  * The environment of a run of `fvi`. The whole run is one vat, and the
- * environment is its standard global environment, in which `globals` is
- * always bound, with `it` bound over that to each value read (or not at all
- * with `--no-read`). The vat's streams print through the run's output, and
+ * environment is its standard global environment, in which `globals` is always
+ * bound; the program binds `it`, its parameter, to each value read (and has no
+ * `it` with `--no-read`). The vat's streams print through the run's output, and
  * its exit breaker (`exit`) ends the whole run.
  */
 export class RunEnvironment {
@@ -70,24 +70,14 @@ export class RunEnvironment {
     this.#vat.finish();
   }
 
-  /**
-   * Gets the environment for evaluating against one value read: {@link #base},
-   * with `it` bound to the value.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {Environment} The environment.
-   */
-  withItem(value) {
-    return this.#base.with(RunEnvironment.ITEM_VARIABLE, value);
-  }
-
   //
   // Static members
   //
 
   /**
-   * @type {string} The name of the variable bound to each value read, which
-   * is also the statement sequence when none is given.
+   * @type {string} The name of the variable bound to each value read (the
+   * program's parameter for it), which is also the program when none is
+   * given.
    */
   static ITEM_VARIABLE = 'it';
 
@@ -124,10 +114,11 @@ export class RunEnvironment {
 
   /**
    * Checks that every variable a program mentions is one the run binds: one
-   * of the standard global environment's, `globals`, or `it` (unless there is
-   * no input). This is checked before reading any input.
+   * of the standard global environment's, `globals`, or `it`, which the
+   * program binds itself unless there is no input. This is checked before
+   * reading any input.
    *
-   * @param {StatementSequence} program The program.
+   * @param {FlanFunction} program The program.
    * @param {Environment} globalEnv The standard global environment.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
    * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}
@@ -137,7 +128,7 @@ export class RunEnvironment {
    */
   static unboundOf(program, globalEnv, noRead) {
     const item  = RunEnvironment.ITEM_VARIABLE;
-    const bound = [...globalEnv.names, 'globals', ...(noRead ? [] : [item])];
+    const bound = [...globalEnv.names, 'globals'];
 
     return ProgramChecks.unboundOf(program, bound, (name) =>
       ((noRead && (name === item))

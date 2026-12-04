@@ -148,7 +148,7 @@ describe('If', () => {
     test('rejects a line-start `else`, and a stray one', () => {
       const prog = 'if (true) {\n  => 1\n}\nelse {\n  => 2\n}';
 
-      expect(messageOf(() => FlanParser.parseStatementSequence(prog),
+      expect(messageOf(() => FlanParser.parseTopLevelProgram(prog),
         FabrivalSyntaxError))
         .toContain('Cannot use `else` except after the `}` of an `if`, '
           + 'on the same line.');
@@ -184,7 +184,7 @@ describe('If', () => {
       ${'const if = 1'}
       ${'const else = 1'}
     `('rejects $text', ({ text }) => {
-      expect(() => FlanParser.parseStatementSequence(text))
+      expect(() => FlanParser.parseTopLevelProgram(text))
         .toThrow(FabrivalSyntaxError);
     });
   });

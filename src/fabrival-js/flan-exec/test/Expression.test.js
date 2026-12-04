@@ -29,13 +29,14 @@ const evaluate = (expr, text) =>
   prepare(expr).evaluate(env(text));
 
 /**
- * Parses a statement sequence whose statements are all expressions.
+ * Parses a list of statements (a block without braces) which are all
+ * expressions.
  *
- * @param {string|Iterator<string>} text The statement sequence.
+ * @param {string|Iterator<string>} text The statements.
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
-  /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text).statements);
+  /** @type {Array<*>} */ (FlanParser.parseBlock(text).statements);
 
 /**
  * Gets the name of the variable an expression begins with.
@@ -122,7 +123,7 @@ describe('parse()', () => {
   });
 });
 
-describe('a statement sequence (`FlanParser.parseStatementSequence()`)', () => {
+describe('a list of statements (`FlanParser.parseBlock()`)', () => {
   test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
     expect(expressionsOf('value').map((e) => chainLength(e)))
       .toStrictEqual([0]);
@@ -162,7 +163,7 @@ describe('a statement sequence (`FlanParser.parseStatementSequence()`)', () => {
   });
 });
 
-describe('line breaks in a statement sequence', () => {
+describe('line breaks in a list of statements', () => {
   /**
    * Parses a list and gets the text of each expression's result, compact.
    *
@@ -170,7 +171,7 @@ describe('line breaks in a statement sequence', () => {
    * @returns {Array<string>} The results.
    */
   const results = (text) => spanText(text, () =>
-    /** @type {Array<*>} */ (FlanParser.parseStatementSequence(text, 'test')
+    /** @type {Array<*>} */ (FlanParser.parseBlock(text, 'test')
       .statements).map((e) =>
       Fval1Stringifier.stringify(FlanRuntime.prepareExpression(e).evaluate(env('{ a: [1, 2], b: "xy" }')),
         Fval1Stringifier.COMPACT)));
@@ -977,7 +978,7 @@ describe('calls', () => {
     expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
-  test('in a statement sequence, a `(` on a new line begins an expression', () => {
+  test('in a list of statements, a `(` on a new line begins an expression', () => {
     expect(expressionsOf('f\n(1)').map((e) => chainLength(e)))
       .toStrictEqual([0, 0]);
     expect(expressionsOf('f (1)').map((e) => chainLength(e)))

@@ -36,7 +36,7 @@ export function spanText(source, fn) {
 
 /**
  * Wraps a prepared expression or program (`FlanRuntime.prepareExpression()`
- * or `prepareStatementSequence()`) so that what evaluating it throws is
+ * or `prepareTopLevelProgram()`) so that what evaluating it throws is
  * rewritten as {@link spanText} rewrites it.
  *
  * @template {object} T
@@ -44,7 +44,7 @@ export function spanText(source, fn) {
  *   from (see {@link spanText}).
  * @param {T} prepared The prepared expression or program.
  * @returns {T} The same methods (`evaluate()`, `evaluateElseNull()`, or
- *   `results()`), with errors rewritten.
+ *   `run()` and `item`), with errors rewritten.
  */
 export function withSpanText(source, prepared) {
   const it = /** @type {*} */ (prepared);
@@ -54,18 +54,11 @@ export function withSpanText(source, prepared) {
       spanText(source, () => it.evaluate(env)),
     evaluateElseNull: (/** @type {*} */ env) =>
       spanText(source, () => it.evaluateElseNull(env)),
-    *results(/** @type {*} */ env) {
-      const results = it.results(env);
-
-      for (;;) {
-        const { done, value } = spanText(source, () => results.next());
-
-        if (done) {
-          return;
-        }
-
-        yield value;
-      }
+    run: (/** @type {*} */ env, /** @type {*} */ onResult,
+        /** @type {*} */ item = null) =>
+      spanText(source, () => it.run(env, onResult, item)),
+    get item() {
+      return it.item;
     }
   }));
 }

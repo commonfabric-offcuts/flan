@@ -116,6 +116,9 @@ changes no existing number or case:
   (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
   `FileSystem` (`-13`).
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
+* Then the function a top-level program emits its results with (`-16`),
+  made for each run of it, and bound under the parameter name
+  `emit result`, not in the global environment.
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS

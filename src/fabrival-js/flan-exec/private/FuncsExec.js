@@ -6,14 +6,13 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * The executable form of a block's `funcs` (or a statement sequence's run of
- * function definitions): what making them does, which is to make each of its
- * functions, in order, and then bind all their names together, with `letrec`
- * semantics: every function closes over the one environment which binds them
- * all (the environment they are made in, plus those bindings), so that each
- * can call any of them, itself included. One of the internal objects that
- * `Translator` makes from a parsed program or expression; the block (or
- * statement sequence) which holds one evaluates what follows in the
+ * The executable form of a block's `funcs`: what making them does, which is
+ * to make each of its functions, in order, and then bind all their names
+ * together, with `letrec` semantics: every function closes over the one
+ * environment which binds them all (the environment they are made in, plus
+ * those bindings), so that each can call any of them, itself included. One of
+ * the internal objects that `Translator` makes from a parsed program or
+ * expression; the block which holds one evaluates what follows in the
  * environment {@link #bind} gives.
  */
 export class FuncsExec {

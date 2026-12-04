@@ -3,19 +3,22 @@
 
 Flan's parsed form: the AST, the program's desugared form. A parsed program
 or expression is a tree of nodes which are data and do nothing, each with a
-`kind` naming what it is and a static factory, `of()`. `StatementSequence`
-is a parsed statement sequence, each statement an expression, a
-declaration (a `VarDef`, with a `name` and the `expr` whose value the name
-is bound to, `mutable` for a `let`, whose variable an assignment may change,
-and `opt` for one which may bind it to `void`, which an optional
-argument desugars to), an assignment (a `VarSet`, with the `name` of a
-`let`'s variable, the `expr` whose value it is given, and `opt` for one
-which may give it `void`), or a run of function statements (a
-`FunctionDefs`, whose named `functions` are bound together, `letrec`). An expression is one of:
+`kind` naming what it is and a static factory, `of()`. A declaration is a
+`VarDef`, with a `name` and the `expr` whose value the name is bound to,
+`mutable` for a `let`, whose variable an assignment may change, and `opt`
+for one which may bind it to `void`, which an optional argument desugars
+to; an assignment is a `VarSet`, with the `name` of a `let`'s variable, the
+`expr` whose value it is given, and `opt` for one which may give it `void`.
+A top-level program (`fvi`'s) is a `Function` of the function it emits its
+results with (`Function.EMIT_NAME`) and, if it runs against a value, that
+value. An expression is one of:
 
-* `Block`: statements in a scope of their own, an optional `result` (the
-  expression of a final `=>` statement), and an optional `breaker`, a name
-  bound to a new breaker for the block, whose `break` ends the block early.
+* `Block`: definitions and statements in a scope of their own: its `vars`
+  (`VarDef`s, each seeing those before it), then its `funcs` (named
+  `Function`s, bound together, `letrec`), then its statements (expressions
+  and `VarSet`s), an optional `result` (the expression of a final `=>`
+  statement), and an optional `breaker`, a name bound to a new breaker for
+  the block, whose `break` ends the block early.
 * `VarRef`: a name the environment must bind, written as an identifier or as
   `#ident("<name>")`; its static `referenceTextOf()` gives that written
   form.

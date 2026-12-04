@@ -1,5 +1,5 @@
 #
-# Statement sequences that are syntax errors, where line breaks bear on it.
+# Top-level programs that are syntax errors, where line breaks bear on it.
 #
 
 value.fval:

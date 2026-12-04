@@ -64,7 +64,7 @@ $ fvi --no-read --write-format=debug:compact \
 --
 
 #
-# In a statement sequence, a `(` at the start of a line begins an expression,
+# In a list of statements, a `(` at the start of a line begins an expression,
 # and one after a value on the same line is a call of it. Inside a
 # delimiter, a line break before the `(` is whitespace.
 #

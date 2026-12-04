@@ -14,10 +14,10 @@ import { Variable } from '#x/Variable';
  * value (unless the declaration is optional, where `void` binds the name to
  * `void`), for the value its name is to be bound to; a mutable declaration
  * (`let`) binds the name to a new {@link Variable} holding the value, made
- * each time the declaration is evaluated. Binding the name is the
- * work of whatever runs the statements (`StatementSequenceExec`), since the
- * binding is for the statements which follow this one and not for this one. One
- * of the internal objects that `Translator` makes from a parsed program.
+ * each time the declaration is evaluated. Binding the name is the work of
+ * the block which holds it (`BlockExec`, by {@link #bind}), since the binding
+ * is for what follows this definition and not for this one. One of the
+ * internal objects that `Translator` makes from a parsed program.
  */
 export class VarDefExec {
   /** @type {string} The name, which may be any string. */

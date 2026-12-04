@@ -373,7 +373,7 @@ export class DiffOptions {
 
   /**
    * Gets the programs of a programs file: blocks of lines separated by blank
-   * lines, each block one program (a statement sequence, in which a line break
+   * lines, each block one program (a top-level program, in which a line break
    * ends an expression), with lines whose first non-blank character is `#`
    * left out.
    *

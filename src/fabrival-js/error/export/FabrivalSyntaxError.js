@@ -433,7 +433,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A `=>` statement outside every block: in a statement sequence, whose
+   * A `=>` statement outside every block: in a top-level program, whose
    * statements produce their values one by one and which has no result.
    *
    * @param {object} location Where the `=>` is.

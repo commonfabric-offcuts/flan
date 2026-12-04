@@ -7,30 +7,29 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * Tokenizer for a program's statement sequence, whose expressions a line
- * break can end: the ordinary tokenizer ({@link ValueTokenizer}), with a
- * **line mode** that the parser turns on ({@link #endAtLineBreaks}) where the
- * expression is outside every delimiter. In line mode the tokenizer skips the
- * whitespace and comments before a token only within the line, and a line
- * break which is not inside a comment (one in the whitespace, or the one that
- * ends a `//` comment) ends the text: the token there is an `end` token, at
- * the line break, which is left unconsumed (made by the fallback tokenizer,
- * {@link LineEndTokenizer}, which the ordinary tokenizer hands the line break
- * as text it does not recognize). A line break inside a block comment is
- * skipped with the comment. Inside a delimiter a line break is whitespace, so
- * an opening `(`, `[`, or `{` turns the mode off (noted as the whitespace
- * before it is skipped, so peeking at the opener does too), and the parser
- * turns it back on where it is again outside every delimiter
+ * Tokenizer for a list of statements (a program's or a block's), whose
+ * expressions a line break can end: the ordinary tokenizer ({@link
+ * ValueTokenizer}), with a **line mode** that the parser turns on ({@link
+ * #endAtLineBreaks}) where the expression is outside every delimiter. In line
+ * mode the tokenizer skips the whitespace and comments before a token only
+ * within the line, and a line break which is not inside a comment (one in the
+ * whitespace, or the one that ends a `//` comment) ends the text: the token
+ * there is an `end` token, at the line break, which is left unconsumed (made by
+ * the fallback tokenizer, {@link LineEndTokenizer}, which the ordinary
+ * tokenizer hands the line break as text it does not recognize). A line break
+ * inside a block comment is skipped with the comment. Inside a delimiter a line
+ * break is whitespace, so an opening `(`, `[`, or `{` turns the mode off (noted
+ * as the whitespace before it is skipped, so peeking at the opener does too),
+ * and the parser turns it back on where it is again outside every delimiter
  * ({@link #resumeAtLineBreaks} after a closing `)` that `LanguageValueParser`
- * reads, and {@link #endAtLineBreaks} after anything else).
- * Outside line mode it reads exactly as the ordinary tokenizer does, except
- * that its punctuation includes Flan's `...`, `??`, `=`, the comparison,
- * arithmetic, and bitwise operators, and the prefix operators
- * ({@link #PUNCTUATION_SET}),
- * and that a sign (`+` or `-`) is an operator's token, not the start of a
- * number token, where it is not directly before a number, or where it
- * directly follows a token that ends an operand ({@link #_impl_next}); the
- * ordinary tokenizer reads every sign as the start of a number token.
+ * reads, and {@link #endAtLineBreaks} after anything else). Outside line mode
+ * it reads exactly as the ordinary tokenizer does, except that its punctuation
+ * includes Flan's `...`, `??`, `=`, the comparison, arithmetic, and bitwise
+ * operators, and the prefix operators ({@link #PUNCTUATION_SET}), and that a
+ * sign (`+` or `-`) is an operator's token, not the start of a number token,
+ * where it is not directly before a number, or where it directly follows a
+ * token that ends an operand ({@link #_impl_next}); the ordinary tokenizer
+ * reads every sign as the start of a number token.
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**

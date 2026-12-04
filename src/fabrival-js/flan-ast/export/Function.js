@@ -146,6 +146,14 @@ export class Function extends FabricInstance {
   // Static members
   //
 
+  /**
+   * @type {string} The name of a top-level program's first parameter, the
+   * function it calls with each result to emit (see
+   * `FlanParser.parseTopLevelProgram()`): no identifier, so a program can
+   * refer to it only by `#ident()`.
+   */
+  static EMIT_NAME = 'emit result';
+
   /** @type {string} The word which begins a function. */
   static KEYWORD = 'fn';
 

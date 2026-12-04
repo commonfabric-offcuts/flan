@@ -5,12 +5,10 @@ import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function } from '#x/Function';
-import { FunctionDefs } from '#x/FunctionDefs';
 import { If } from '#x/If';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
-import { StatementSequence } from '#x/StatementSequence';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -33,7 +31,7 @@ export class FlanAst {
 
   /**
    * @type {ReadonlyArray<string>} The kinds of node which are expressions:
-   * every kind but `statementSequence`, `varDef`, and `functionDefs`.
+   * every kind but `varDef` and `varSet`.
    */
   static EXPRESSION_KINDS = AstPayload.EXPRESSION_KINDS;
 
@@ -142,11 +140,6 @@ export class FlanAst {
           /** @type {*} */ (map(node.expr)), span);
       }
 
-      case 'functionDefs': {
-        return FunctionDefs.of(/** @type {*} */ (mapAll(node.functions)),
-          span);
-      }
-
       case 'if': {
         return If.of(/** @type {*} */ (map(node.test)),
           /** @type {*} */ (map(node.then)),
@@ -178,11 +171,6 @@ export class FlanAst {
 
       case 'literal': {
         return Literal.of(node.value, span);
-      }
-
-      case 'statementSequence': {
-        return StatementSequence.of(
-          /** @type {*} */ (mapAll(node.statements)), span);
       }
 
       case 'varRef': {

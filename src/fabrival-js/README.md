@@ -126,28 +126,26 @@ order, each depending only on those before it:
   variables.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (an instance tagged
-  `core.flan.ast.<ClassName>@1`). `StatementSequence` (a parsed statement
-  sequence, of expressions, declarations (`const` and `let`), each a
-  `VarDef`, assignments, each a `VarSet`, and runs of function statements,
-  each a `FunctionDefs`), `Block` (which may have a
-  breaker), `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`,
+  `core.flan.ast.<ClassName>@1`). `Block` (whose `vars` are declarations,
+  `const` and `let`, each a `VarDef`; whose `funcs` are function statements;
+  whose statements are expressions and assignments, each a `VarSet`; and
+  which may have a breaker), `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`,
   `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each with a `kind` and a
   static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
 * `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
-  text (`parseStatementSequence()`, `parseExpression()`, `parseBlock()`,
+  text (`parseTopLevelProgram()`, `parseExpression()`, `parseBlock()`,
   `parseExpressionOrBlock()`, by the private
   `LanguageParser`). An expression's literals are read by the private
   `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag
   forms (any quoted tag, and an unquoted tag with a prefix and no version).
 * `flan-exec/` (`@this/flan-exec`): Flan's evaluation. `FlanRuntime`
   prepares an AST for evaluation, translating it once into private internal
-  objects which carry the behavior: `prepareStatementSequence()` makes a
-  `PreparedStatementSequence`, whose `results(env)` evaluates the statements
-  in order
-  and yields each expression's result, and `prepareExpression()` makes a
+  objects which carry the behavior: `prepareTopLevelProgram()` makes a
+  `PreparedTopLevelProgram`, whose `run(env, onResult, item)` evaluates the
+  statements in order and emits each expression's result to `onResult`, and `prepareExpression()` makes a
   `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
   the expression produces none, and whose `evaluateElseNull(env)` returns
   `null` then, for a caller which accepts that. An `Environment` holds the

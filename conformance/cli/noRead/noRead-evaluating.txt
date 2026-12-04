@@ -1,6 +1,6 @@
 #
 # `--no-read`: no input is read, the environment binds no variable, and the
-# statement sequence is evaluated exactly once, every expression standing on a
+# top-level program is run exactly once, every expression standing on a
 # literal.
 #
 

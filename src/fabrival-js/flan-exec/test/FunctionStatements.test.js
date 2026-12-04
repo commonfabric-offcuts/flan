@@ -3,8 +3,7 @@ import {
   FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Block, FlanAst, FreeVariables, Function, FunctionDefs, Literal,
-  StatementSequence, VarDef, VarRef
+  Block, FlanAst, FreeVariables, Function, Literal, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -32,17 +31,21 @@ const run = (text) => {
 };
 
 /**
- * Evaluates a statement sequence in a new vat's standard global environment,
- * giving each result, or `null` for one which produces `void`.
+ * Runs a top-level program in a new vat's standard global environment,
+ * giving each result it emits.
  *
  * @param {string} text The statements.
  * @returns {Array<*>} The results.
  */
-const runList = (text) => {
+const runProgram = (text) => {
   const vat = new Vat();
+  /** @type {Array<*>} */
+  const results = [];
 
-  return [...FlanRuntime.prepareStatementSequence(
-    FlanParser.parseStatementSequence(text)).results(vat.globalEnvironment)];
+  FlanRuntime.prepareTopLevelProgram(FlanParser.parseTopLevelProgram(text))
+    .run(vat.globalEnvironment, (r) => { results.push(r); });
+
+  return results;
 };
 
 /**
@@ -99,79 +102,64 @@ const messageOf = (fn, errorClass) => {
  */
 const fnNode = (name) => Function.of(name, [], Literal.of(new FabricInt(1n)));
 
-describe('FunctionDefs', () => {
-  describe('constructor', () => {
-    test('makes a node of named functions', () => {
+describe('function statements', () => {
+  describe('a block\'s `funcs`', () => {
+    test('are named functions', () => {
       const f    = fnNode('f');
       const g    = fnNode('g');
-      const node = FunctionDefs.of([f, g]);
+      const node = Block.of([], null, null, null, [], [f, g]);
 
-      expect(node.kind).toBe('functionDefs');
-      expect(node.functions).toEqual([f, g]);
-      expect(node.names).toEqual(['f', 'g']);
-      expect(node.span).toBeNull();
-      expect(FlanAst.isExpression(node)).toBe(false);
-    });
-
-    test('is the instance `core.flan.ast.FunctionDefs@1`', () => {
-      const node    = FunctionDefs.of([fnNode('f')], { start: 0, length: 9 });
-      const payload = /** @type {*} */ (node.payload);
-
-      expect(node.tag.string).toBe('core.flan.ast.FunctionDefs@1');
-      expect([...payload.keys()]).toEqual(['functions', 'span']);
+      expect(node.funcs).toEqual([f, g]);
+      expect(node.vars).toEqual([]);
+      expect(Object.isFrozen(node.funcs)).toBe(true);
+      expect([...(/** @type {*} */ (node.payload)).keys()])
+        .toEqual(['funcs', 'statements']);
     });
 
     test.each([
       ['not an array', 'x'],
-      ['empty', []],
       ['not all functions', [fnNode('f'), VarRef.of('g')]],
       ['an anonymous function', [fnNode(null)]],
       ['two functions of one name', [fnNode('f'), fnNode('f')]]
-    ])('rejects functions that are %s', (label_unused, functions) => {
-      expect(() => FunctionDefs.of(/** @type {*} */ (functions)))
+    ])('are rejected when %s', (label_unused, funcs) => {
+      expect(() => Block.of([], null, null, null, [], /** @type {*} */ (funcs)))
         .toThrow(FabrivalArgError);
     });
 
-    test('survives `withoutSpans()`', () => {
-      const node = FunctionDefs.of([fnNode('f')], { start: 0, length: 9 });
-      const bare = FlanAst.withoutSpans(node);
+    test('share no name with the block\'s `vars`', () => {
+      const one = Literal.of(new FabricInt(1n));
 
-      expect(bare).toBeInstanceOf(FunctionDefs);
-      expect(bare.span).toBeNull();
-      expect(bare.names).toEqual(['f']);
-    });
-
-    test('makes a list or block reject a name declared twice', () => {
-      const one  = Literal.of(new FabricInt(1n));
-      const defs = FunctionDefs.of([fnNode('f')]);
-
-      expect(() => StatementSequence.of([VarDef.of('f', one), defs]))
-        .toThrow(FabrivalArgError);
       expect(() => Block.of([], null, null, null, [VarDef.of('f', one)],
         [fnNode('f')]))
-        .toThrow(FabrivalArgError);
-      expect(() => Block.of([], null, null, null, [],
-        [fnNode('f'), fnNode('f')]))
         .toThrow(FabrivalArgError);
       expect(() => Block.of([], null, null, null, [VarDef.of('g', one)],
         [fnNode('f')])).not.toThrow();
     });
+
+    test('survive `withoutSpans()`', () => {
+      const node = Block.of([], null, { start: 0, length: 9 }, null, [],
+        [Function.of('f', [], Literal.of(new FabricInt(1n)),
+          { start: 0, length: 9 })]);
+      const bare = FlanAst.withoutSpans(node);
+
+      expect(bare.span).toBeNull();
+      expect(bare.funcs[0].span).toBeNull();
+      expect(bare.funcs[0].name).toBe('f');
+    });
   });
 
   describe('parsing', () => {
-    test('makes each run of function statements one node', () => {
-      const list  = FlanParser.parseStatementSequence(
-        'fn a() => 1; fn b() => 2\nconst c = 3; fn d() => 4; d()');
-      const kinds = list.statements.map((s) => s.kind);
+    test('makes each run of function statements a block\'s `funcs`', () => {
+      const block = /** @type {*} */ (FlanParser.parseBlock(
+        'fn a() => 1; fn b() => 2\nconst c = 3; fn d() => 4; d()'));
 
-      expect(kinds).toEqual(['functionDefs', 'varDef', 'functionDefs', 'call']);
+      expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
+      expect(block.statements).toEqual([]);
 
-      const [first, , second] =
-        /** @type {Array<FunctionDefs>} */ (list.statements);
-
-      expect(first.names).toEqual(['a', 'b']);
-      expect(first.span).toEqual({ start: 0, length: 24 });
-      expect(second.names).toEqual(['d']);
+      // The `const` after the run begins a nested block.
+      expect(block.result.vars.map((v) => v.name)).toEqual(['c']);
+      expect(block.result.funcs.map((f) => f.name)).toEqual(['d']);
+      expect(block.result.statements.map((s) => s.kind)).toEqual(['call']);
     });
 
     test('makes runs in a block too', () => {
@@ -187,9 +175,10 @@ describe('FunctionDefs', () => {
       ['with something after it', '(fn f() => 1)()'],
       ['anonymous', 'fn () => 1']
     ])('keeps a `fn` %s as an expression', (label_unused, text) => {
-      const list = FlanParser.parseStatementSequence(text);
+      const block = FlanParser.parseBlock(text);
 
-      expect(FlanAst.isExpression(list.statements[0])).toBe(true);
+      expect(block.funcs).toEqual([]);
+      expect(FlanAst.isExpression(block.statements[0])).toBe(true);
     });
 
     test.each([
@@ -198,7 +187,7 @@ describe('FunctionDefs', () => {
       ['fn f() => 1; const f = 2', 20],
       ['{ fn f() => 1; f(); fn f() => 2 }', 24]
     ])('rejects `%s`, at the second name', (text, column) => {
-      const error = errorOf(() => FlanParser.parseStatementSequence(text),
+      const error = errorOf(() => FlanParser.parseBlock(text),
         FabrivalSyntaxError);
 
       expect(error.message).toContain('Cannot declare `f` twice.');
@@ -208,17 +197,17 @@ describe('FunctionDefs', () => {
 
   describe('free variables', () => {
     test('bind the run\'s names in all its functions', () => {
-      const list = FlanParser.parseStatementSequence(
+      const block = FlanParser.parseBlock(
         'fn a() => [b, c]; fn b() => a; [a, d]');
 
-      expect([...FreeVariables.of(list)]).toEqual(['c', 'd']);
+      expect([...FreeVariables.of(block)]).toEqual(['c', 'd']);
     });
 
     test('do not bind the names before the run', () => {
-      const list = FlanParser.parseStatementSequence(
+      const block = FlanParser.parseBlock(
         'f; fn f() => 1; fn g() => h; const x = 1; fn h() => 2');
 
-      expect([...FreeVariables.of(list)]).toEqual(['f', 'h']);
+      expect([...FreeVariables.of(block)]).toEqual(['f', 'h']);
     });
   });
 
@@ -227,8 +216,8 @@ describe('FunctionDefs', () => {
       expect(run('fn sq(x) => x * x; => sq(7)').value).toBe(49n);
     });
 
-    test('yields no result in a statement sequence', () => {
-      const results = runList('fn f() => 1; f()');
+    test('emits no result in a top-level program', () => {
+      const results = runProgram('fn f() => 1; f()');
 
       expect(results.map((r) => r.value)).toEqual([1n]);
     });

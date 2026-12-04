@@ -110,8 +110,8 @@ The location is a 1-based line and column within the text being parsed.
     follows: an `Expected ...` message at the end of the text, or an
     unterminated string. This is the position past the last character,
     including any trailing whitespace and comments.
-    In a statement sequence, a line break that ends an expression (see
-    [statement sequences](./README.md#statement-sequences)) is the end of that
+    In a list of statements, a line break that ends an expression (see
+    [top-level programs](./README.md#top-level-programs)) is the end of that
     expression's text: something required and missing there is reported in
     the `Expected` form, located at the line break, past any whitespace and
     comments before it on its line.
@@ -136,7 +136,7 @@ it reports depends on whether a token is present in its place:
   the report when a wrong token is present, even when what was required is a
   single specific token (`{a}` reports ``Unexpected token `}`; expected `:`.``).
 * `Expected <what>.` -- Nothing is present: the text ends where something is
-  required (or, in a statement sequence, a line break ends the expression
+  required (or, in a list of statements, a line break ends the expression
   there). Also used for the cases of something missing right after a
   marker (after `@` in a symbol, after `#` in an instance, and after `\u`),
   where the text that follows is not what the marker needs.
@@ -188,7 +188,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     reserved word, so this arises only for punctuation that opens no value,
     such as `;`, or the `)` of `()`).
   * `an expression operator or end of statement` -- after a statement of a
-    [statement sequence](./README.md#statement-sequences), when what follows
+    [list of statements](./README.md#top-level-programs), when what follows
     neither goes on with its expression, as an
     [expression operator](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
     does (`.`, `[`, `(`, `??`, or a comparison operator such as `:==:`), nor
@@ -244,8 +244,8 @@ between the backticks instead, so a string shows with its double quotes, as in
   FVJ1 alike. Located at the start of the token. (A closing delimiter there
   is `Unmatched`, below.)
 * `Unexpected token `<token>` after the expression.` -- The same, after the
-  one expression, where a single expression is required and not a statement
-  sequence (in the library; `fvi` takes a statement sequence).
+  one expression, where a single expression is required and not a list of
+  statements (in the library; `fvi` takes a top-level program).
 * `Unmatched `<closer>`.` -- A `)`, `]`, or `}` outside every delimiter,
   where nothing is open for it to close: where a statement, an expression, or
   a value would begin (`)`, `1 ?? ]`), or after a complete one (`1 )`,
@@ -475,7 +475,7 @@ Each of these is located at the start of the offending token.
   anything but an optional `;` and the block's `}` (or the end of the text,
   for a block without braces). Located at what follows.
 * ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
-  statement sequence, which has no result. Located at the `=>`.
+  top-level program, which has no result. Located at the `=>`.
 * ``Cannot use `else` except after the `}` of an `if`, on the same line.``
   -- The word `else` anywhere but directly after the `}` of an
   [`if`](./README.md#if)'s block on the same line: in particular, one which

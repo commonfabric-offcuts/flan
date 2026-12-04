@@ -3,7 +3,7 @@ import {
   FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  FlanAst, FreeVariables, StatementSequence, VarDef
+  Apply, FlanAst, FreeVariables, Function as FunctionNode, VarDef
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -13,16 +13,36 @@ import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
 
 /**
- * Parses the text of a statement sequence, from a source named `test`, and
- * prepares it for evaluation; a runtime error from it says, in its message,
- * what text its span covers (see `withSpanText()`).
+ * Parses the text of a top-level program with no item, from a source named
+ * `test`, and prepares it for running; a runtime error from it says, in its
+ * message, what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareStatementSequence>} The
+ * @returns {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} The
  *   prepared program, as `withSpanText()` wraps it.
  */
-const prepareStatementSequence = (text) => withSpanText(text,
-  FlanRuntime.prepareStatementSequence(FlanParser.parseStatementSequence(text, 'test')));
+const prepareTopLevelProgram = (text) => withSpanText(text,
+  FlanRuntime.prepareTopLevelProgram(
+    FlanParser.parseTopLevelProgram(text, 'test')));
+
+/**
+ * Runs a prepared program in an environment, and gives the results it
+ * emits.
+ *
+ * @param {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} prepared
+ *   The program.
+ * @param {Environment} environment The environment.
+ * @param {*} [item] The item, if the program has one.
+ * @returns {Array<*>} The results, in order.
+ */
+const resultsOf = (prepared, environment, item = null) => {
+  /** @type {Array<*>} */
+  const results = [];
+
+  prepared.run(environment, (r) => { results.push(r); }, item);
+
+  return results;
+};
 
 /**
  * Evaluates a declaration, as its program does, for the value its name is to
@@ -46,65 +66,120 @@ const evaluateDeclaration = (declaration, env) =>
 const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
 
 /**
- * Evaluates a statement sequence, and gives each result as its JS value, or
- * `null` for `void`.
+ * Runs a top-level program with no item, and gives each result it emits as
+ * its JS value.
  *
- * @param {string} text The statement sequence.
+ * @param {string} text The program.
  * @returns {Array<*>} The results.
  */
-const run = (text) => [...prepareStatementSequence(text).results(env())].map(
-  (result) => ((result === null) ? null : /** @type {*} */ (result).value));
+const run = (text) => resultsOf(prepareTopLevelProgram(text), env()).map(
+  (result) => /** @type {*} */ (result).value);
 
-describe('StatementSequence', () => {
-  test('checks its arguments', () => {
-    const one  = FlanParser.parseExpression('1');
-    const decl = new VarDef('a', one);
-    const bad  = (/** @type {*} */ thing) => thing;
+describe('a top-level program', () => {
+  test('is prepared and run with checked arguments', () => {
+    const bad     = (/** @type {*} */ thing) => thing;
+    const program = FlanParser.parseTopLevelProgram('1');
 
-    expect(() => new StatementSequence([])).toThrow(FabrivalArgError);
-    expect(() => new StatementSequence(bad('1'))).toThrow(FabrivalArgError);
-    expect(() => new StatementSequence([bad(new FabricInt(1n))]))
-      .toThrow(FabrivalArgError);
-    expect(() => new StatementSequence([decl, new VarDef('a', one)]))
+    expect(() => FlanRuntime.prepareTopLevelProgram(
+      bad(FlanParser.parseExpression('1')))).toThrow(FabrivalArgError);
+    expect(() => FlanRuntime.prepareTopLevelProgram(
+      bad(FlanParser.parseExpression('fn (a) => a'))))
       .toThrow(FabrivalArgError);
 
-    const program = new StatementSequence([decl, one]);
+    const prepared = FlanRuntime.prepareTopLevelProgram(program);
+    const withItem = FlanRuntime.prepareTopLevelProgram(
+      FlanParser.parseTopLevelProgram('it', null, 'it'));
 
-    expect(program.statements).toStrictEqual([decl, one]);
-    expect(Object.isFrozen(program)).toBe(true);
-    expect(Object.isFrozen(program.statements)).toBe(true);
-    const prepared = FlanRuntime.prepareStatementSequence(program);
+    expect(prepared.item).toBeNull();
+    expect(withItem.item).toBe('it');
+    const ignore = () => null;
 
-    expect(() => [...prepared.results(bad({}))])
+    expect(() => prepared.run(bad({}), ignore)).toThrow(FabrivalArgError);
+    expect(() => prepared.run(env(), bad(1))).toThrow(FabrivalArgError);
+    expect(() => prepared.run(env(), ignore, new FabricInt(1n)))
       .toThrow(FabrivalArgError);
+    expect(() => withItem.run(env(), ignore)).toThrow(FabrivalArgError);
+    expect(resultsOf(withItem, env(), new FabricInt(5n))
+      .map((r) => r.value)).toStrictEqual([5n]);
+    expect(Object.isFrozen(prepared)).toBe(true);
+  });
+
+  test('is a function of the emit function and the item', () => {
+    const program  = FlanParser.parseTopLevelProgram('1', 'p', 'it');
+    const noItem   = FlanParser.parseTopLevelProgram('1', 'p');
+    const [emit]   = program.params;
+
+    expect(program).toBeInstanceOf(FunctionNode);
+    expect(program.name).toBeNull();
+    expect(emit).toStrictEqual({ name: FunctionNode.EMIT_NAME, kind: 'required' });
+    expect(FunctionNode.EMIT_NAME).toBe('emit result');
+    expect(program.params[1]).toStrictEqual({ name: 'it', kind: 'required' });
+    expect(noItem.params).toHaveLength(1);
+
+    // An expression statement is a call of the emit function, with its
+    // value as an optional argument.
+    const body      = /** @type {*} */ (program.expr);
+    const statement = body.statements[0];
+
+    expect(statement).toBeInstanceOf(Apply);
+    expect(statement.target.name).toBe(FunctionNode.EMIT_NAME);
+    expect(statement.name).toBe('op ()');
+  });
+
+  test('can reach its emit function by `#ident()`', () => {
+    expect(run('1; #ident("emit result")(2); 3')).toStrictEqual([1n, 2n, 3n]);
+    expect(run('#ident("emit result")()')).toStrictEqual([]);
+  });
+
+  test('passes on what the result handler throws, as it was thrown', () => {
+    const prepared = prepareTopLevelProgram('1; 2');
+    const thrown   = new Error('no');
+
+    expect(() => prepared.run(env(), () => { throw thrown; })).toThrow(thrown);
+  });
+
+  test('takes no `iota` sequence number of its own', () => {
+    const vat = new Vat();
+
+    resultsOf(prepareTopLevelProgram('1'), vat.globalEnvironment);
+    expect(vat.makeIota().sequence).toBe(0n);
   });
 
   test('parses expressions and declarations, in order', () => {
-    const { statements } =
-      FlanParser.parseStatementSequence('const a = x.type; a; const b = 2\nb', 'p');
+    const program = FlanParser.parseTopLevelProgram(
+      'const a = x.type; a; const b = 2\nb', 'p');
+    const body    = /** @type {*} */ (program.expr);
 
-    expect(statements).toHaveLength(4);
-    expect(statements[0]).toBeInstanceOf(VarDef);
-    expect(FlanAst.isExpression(statements[1])).toBe(true);
-    expect(statements[2]).toBeInstanceOf(VarDef);
-    expect(FlanAst.isExpression(statements[3])).toBe(true);
+    expect(body.vars.map((v) => v.name)).toStrictEqual(['a']);
+    expect(body.statements).toHaveLength(1);
+    expect(body.result.vars.map((v) => v.name)).toStrictEqual(['b']);
+    expect(body.result.statements).toHaveLength(1);
 
-    const first = /** @type {VarDef} */ (statements[0]);
+    const first = /** @type {VarDef} */ (body.vars[0]);
 
-    expect(first.name).toBe('a');
+    expect(first).toBeInstanceOf(VarDef);
     // The path is the program's alone, which its nodes inherit.
-    expect(FlanParser.parseStatementSequence('a', 'p').span)
+    expect(FlanParser.parseTopLevelProgram('a', 'p').span)
       .toStrictEqual({ path: 'p', start: 0, length: 1 });
     expect(first.expr.span).toStrictEqual({ start: 10, length: 6 });
     expect(first.expr.kind).toBe('call');
+    expect(FlanAst.isExpression(program)).toBe(true);
   });
 
-  test('yields each expression\'s result, and nothing for a declaration', () => {
+  test('emits each expression\'s result, and nothing for a declaration', () => {
     expect(run('1; 2')).toStrictEqual([1n, 2n]);
     expect(run('const a = 1; a; const b = 2; b; a')).toStrictEqual([1n, 2n, 1n]);
     expect(run('const a = 1')).toStrictEqual([]);
+    expect(run('let a = 1; a = 2; a')).toStrictEqual([2n]);
+    expect(run('fn f() => 3; f()')).toStrictEqual([3n]);
+  });
+
+  test('emits nothing for an expression which produces `void`', () => {
     expect(run('iota().name; const a = 5; iota().name ?? a'))
-      .toStrictEqual([null, 5n]);
+      .toStrictEqual([5n]);
+    expect(run('?{}[@a]; ?{ a: 1 }[@a]')).toStrictEqual([1n]);
+    // Only a marked statement accepts `void` where a bracket form is.
+    expect(() => run('{}[@a]')).toThrow('No such key: `a`.');
   });
 
   test('binds a name for the statements after its declaration only', () => {
@@ -123,7 +198,7 @@ describe('StatementSequence', () => {
     expect(run('const #ident("") = 8; #ident("")')).toStrictEqual([8n]);
     expect(run('const #ident("n") = 7; n; const m = 9; #ident("m")'))
       .toStrictEqual([7n, 9n]);
-    expect(FreeVariables.of(FlanParser.parseStatementSequence('const #ident("a b") = 1; #ident("a b"); c'))).toStrictEqual(['c']);
+    expect(FreeVariables.of(FlanParser.parseTopLevelProgram('const #ident("a b") = 1; #ident("a b"); c'))).toStrictEqual(['c']);
     expect(() => run('const #ident("a b") = 1; const #ident("a b") = 2'))
       .toThrow('Cannot declare `#ident("a b")` twice.');
     expect(() => run('const x = 1; const #ident("x") = 2'))
@@ -138,9 +213,9 @@ describe('StatementSequence', () => {
   });
 
   test('binds a value of any type, an object included', () => {
-    const results = [...prepareStatementSequence(
+    const results = resultsOf(prepareTopLevelProgram(
       'const make = iota; const a = make(); const b = make(); a; b; a'
-    ).results(env())];
+    ), env());
 
     expect(results).toHaveLength(3);
     expect(results[0]).toBeInstanceOf(FabricIota);
@@ -155,20 +230,25 @@ describe('StatementSequence', () => {
   });
 
   test('evaluates a statement when its turn comes, and each once', () => {
-    const vat     = new Vat();
-    const program = FlanParser.parseStatementSequence('const a = iota(); a.sequence; iota().sequence');
-    const prepared = FlanRuntime.prepareStatementSequence(program);
-    const results  = prepared.results(vat.globalEnvironment);
+    const vat      = new Vat();
+    const program  = FlanParser.parseTopLevelProgram(
+      'const a = iota(); a.sequence; iota().sequence');
+    const prepared = FlanRuntime.prepareTopLevelProgram(program);
+    /** @type {Array<bigint>} */
+    const seen     = [];
 
     expect(vat.makeIota().sequence).toBe(0n);
-    expect(/** @type {*} */ (results.next().value).value).toBe(1n);
-    expect(vat.makeIota().sequence).toBe(2n);
-    expect(/** @type {*} */ (results.next().value).value).toBe(3n);
-    expect(results.next().done).toBe(true);
 
-    // Each evaluation of the program evaluates its declarations again.
-    expect([...prepared.results(vat.globalEnvironment)]
-      .map((r) => /** @type {*} */ (r).value)).toStrictEqual([4n, 5n]);
+    // Each result is emitted before the statement after it is evaluated.
+    prepared.run(vat.globalEnvironment, (r) => {
+      seen.push(/** @type {*} */ (r).value, vat.makeIota().sequence);
+    });
+
+    expect(seen).toStrictEqual([1n, 2n, 3n, 4n]);
+
+    // Each run of the program evaluates its declarations again.
+    expect(resultsOf(prepared, vat.globalEnvironment)
+      .map((r) => /** @type {*} */ (r).value)).toStrictEqual([5n, 6n]);
   });
 
   test('requires a declaration\'s expression to produce a value', () => {
@@ -181,15 +261,19 @@ describe('StatementSequence', () => {
   });
 
   test('stops at the statement which fails', () => {
-    const results = prepareStatementSequence('1; x[0]; 3').results(env());
+    const prepared = prepareTopLevelProgram('1; x[0]; 3');
+    /** @type {Array<*>} */
+    const results  = [];
 
-    expect(/** @type {*} */ (results.next().value).value).toBe(1n);
-    expect(() => results.next()).toThrow(FabrivalRuntimeError);
+    expect(() => prepared.run(env(),
+      (r) => { results.push(/** @type {*} */ (r).value); }))
+      .toThrow(FabrivalRuntimeError);
+    expect(results).toStrictEqual([1n]);
   });
 
   test('gives the names the environment must bind, by scope', () => {
     const free = (/** @type {string} */ text) =>
-      FreeVariables.of(FlanParser.parseStatementSequence(text));
+      FreeVariables.of(FlanParser.parseTopLevelProgram(text));
 
     expect(free('1')).toStrictEqual([]);
     expect(free('b; a; b')).toStrictEqual(['b', 'a']);
@@ -201,6 +285,9 @@ describe('StatementSequence', () => {
     expect(free('const a = 1; #ident("a"); #ident("b c"); #ident("b c")'))
       .toStrictEqual(['b c']);
     expect(free('#ident("a"); const a = 1; a')).toStrictEqual(['a']);
+    expect(free('it; x')).toStrictEqual(['it', 'x']);
+    expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it; x', null, 'it')))
+      .toStrictEqual(['x']);
     expect(Object.isFrozen(free('a'))).toBe(true);
   });
 
@@ -235,28 +322,28 @@ describe('StatementSequence', () => {
     ${'1 =< 2'}                       | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
     ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
-    expect(() => FlanParser.parseStatementSequence(text)).toThrow(message);
-    expect(() => FlanParser.parseStatementSequence(text))
+    expect(() => FlanParser.parseTopLevelProgram(text)).toThrow(message);
+    expect(() => FlanParser.parseTopLevelProgram(text))
       .toThrow(FabrivalSyntaxError);
   });
 
   test('rejects a name which is a word but not an identifier', () => {
     const long = 'a'.repeat(101);
 
-    expect(() => FlanParser.parseStatementSequence(`const ${long} = 1`))
+    expect(() => FlanParser.parseTopLevelProgram(`const ${long} = 1`))
       .toThrow(`1:7: Not an identifier: \`${long}\`.`);
   });
 
   test('notes a declared name only once its declaration is complete', () => {
     // The first declaration fails, so nothing is declared twice.
-    expect(() => FlanParser.parseStatementSequence('const a = ; const a = 1'))
+    expect(() => FlanParser.parseTopLevelProgram('const a = ; const a = 1'))
       .toThrow('Unexpected token `;`; expected an expression.');
   });
 
   test('takes `const` as a name after a `.`, as a key, and in a symbol', () => {
     expect(run('{ const: 1 }["const"]')).toStrictEqual([1n]);
-    expect(/** @type {*} */ ([...prepareStatementSequence('@const')
-      .results(env())][0]).string).toBe('const');
+    expect(/** @type {*} */ (resultsOf(prepareTopLevelProgram('@const'),
+      env())[0]).string).toBe('const');
     expect(() => run('x.const')).toThrow('Cannot get `.const`');
   });
 });

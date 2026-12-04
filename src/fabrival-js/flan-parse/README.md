@@ -2,7 +2,7 @@
 ================
 
 Flan's parsing, into the AST of `@this/flan-ast`. `FlanParser` parses Flan text:
-`parseStatementSequence()` for a statement sequence, `parseExpression()` for one
+`parseTopLevelProgram()` for a top-level program, `parseExpression()` for one
 expression, `parseBlock()` for a block without its braces (a program `flan`
 runs), and `parseExpressionOrBlock()` for either (`flan --eval`'s text), by the
 private `LanguageParser`, which extends `LanguageValueParser` and builds every
@@ -28,7 +28,7 @@ Its tokenizer is `StatementTokenizer` (private), `@this/fval-syntax`'s
 boolean, arithmetic, bitwise, and prefix operators (a `+` or `-` being a sign
 where it is directly before a number and does not follow an operand), and a line
 mode, in which a line break outside every delimiter and comment ends the text,
-as it ends a statement of a statement sequence or a block; the FVAL1 reader's
+as it ends a statement of a top-level program or a block; the FVAL1 reader's
 tokenizer has none of those.
 
 The nodes are values of the data model, and `BaseValueParser` tells the

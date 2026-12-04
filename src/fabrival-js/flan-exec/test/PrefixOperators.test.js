@@ -17,16 +17,17 @@ const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Parses the text of a statement sequence, from a source named `test`, and
- * prepares it for evaluation; a runtime error from it says, in its message,
+ * Parses the text of a top-level program, from a source named `test`, and
+ * prepares it for running; a runtime error from it says, in its message,
  * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareStatementSequence>} The
+ * @returns {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} The
  *   prepared program, as `withSpanText()` wraps it.
  */
-const prepareStatementSequence = (text) => withSpanText(text,
-  FlanRuntime.prepareStatementSequence(FlanParser.parseStatementSequence(text, 'test')));
+const prepareTopLevelProgram = (text) => withSpanText(text,
+  FlanRuntime.prepareTopLevelProgram(
+    FlanParser.parseTopLevelProgram(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -59,9 +60,15 @@ const run = (text) => prepare(text).evaluateElseNull(
  * @param {string} text The program.
  * @returns {Array<*>} The results' JS values.
  */
-const runProgram = (text) =>
-  [...prepareStatementSequence(text).results(newVat().globalEnvironment)]
-    .map((v) => /** @type {*} */ (v).value);
+const runProgram = (text) => {
+  /** @type {Array<*>} */
+  const results = [];
+
+  prepareTopLevelProgram(text).run(newVat().globalEnvironment,
+    (v) => { results.push(/** @type {*} */ (v).value); });
+
+  return results;
+};
 
 describe('the prefix operators', () => {
   test.each`
@@ -197,7 +204,7 @@ describe('the prefix operators', () => {
     expect(value('-n == -5')).toBe(true);
   });
 
-  test('are expressions of a statement sequence, on one line or in delimiters', () => {
+  test('are expressions of a top-level program, on one line or in delimiters', () => {
     expect(runProgram('const x = !true; x; ~x.type.string.length'))
       .toStrictEqual([false, -8n]);
     expect(runProgram('true\n!false\n~1')).toStrictEqual([true, true, -2n]);
@@ -261,7 +268,7 @@ describe('the prefix operators', () => {
     ${'-\n1'}       | ${'1:2: Expected an expression.'}
     ${'+ // c\n1'}  | ${'1:7: Expected an expression.'}
   `('end at a line break in a list, like any expression: $source', ({ source, message }) => {
-    expect(() => FlanParser.parseStatementSequence(source)).toThrow(message);
+    expect(() => FlanParser.parseTopLevelProgram(source)).toThrow(message);
   });
 
   test.each`

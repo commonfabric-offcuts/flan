@@ -19,16 +19,17 @@ const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Parses the text of a statement sequence, from a source named `test`, and
- * prepares it for evaluation; a runtime error from it says, in its message,
+ * Parses the text of a top-level program, from a source named `test`, and
+ * prepares it for running; a runtime error from it says, in its message,
  * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareStatementSequence>} The
+ * @returns {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} The
  *   prepared program, as `withSpanText()` wraps it.
  */
-const prepareStatementSequence = (text) => withSpanText(text,
-  FlanRuntime.prepareStatementSequence(FlanParser.parseStatementSequence(text, 'test')));
+const prepareTopLevelProgram = (text) => withSpanText(text,
+  FlanRuntime.prepareTopLevelProgram(
+    FlanParser.parseTopLevelProgram(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -59,9 +60,15 @@ const run = (text) => prepare(text).evaluateElseNull(
  * @param {string} text The program.
  * @returns {Array<*>} The results' JS values.
  */
-const runProgram = (text) =>
-  [...prepareStatementSequence(text).results(newVat().globalEnvironment)]
-    .map((v) => /** @type {*} */ (v).value);
+const runProgram = (text) => {
+  /** @type {Array<*>} */
+  const results = [];
+
+  prepareTopLevelProgram(text).run(newVat().globalEnvironment,
+    (v) => { results.push(/** @type {*} */ (v).value); });
+
+  return results;
+};
 
 describe('the comparison operators', () => {
   test.each`
@@ -177,14 +184,14 @@ describe('the comparison operators', () => {
   });
 
   test('end at a line break in a list, like any expression', () => {
-    expect(() => FlanParser.parseStatementSequence('1 :==:\n2'))
+    expect(() => FlanParser.parseTopLevelProgram('1 :==:\n2'))
       .toThrow('1:7: Expected an expression.');
-    expect(() => FlanParser.parseStatementSequence('1\n:==: 2'))
+    expect(() => FlanParser.parseTopLevelProgram('1\n:==: 2'))
       .toThrow('2:1: Unexpected token `:==:`; expected an expression.');
-    expect(() => FlanParser.parseStatementSequence('1 :==: 2 3'))
+    expect(() => FlanParser.parseTopLevelProgram('1 :==: 2 3'))
       .toThrow('1:10: Unexpected token `3`; expected an expression operator '
         + 'or end of statement.');
-    expect(FlanParser.parseStatementSequence('(1 :==:\n2)\n3 :!=: 4; 5').statements)
+    expect(FlanParser.parseBlock('(1 :==:\n2)\n3 :!=: 4; 5').statements)
       .toHaveLength(3);
     expect(runProgram('[1 :==:\n1][0]\n2 :!=: [\n2\n].length'))
       .toStrictEqual([true, true]);
@@ -196,7 +203,7 @@ describe('the comparison operators', () => {
       .toStrictEqual([false, true]);
     expect(runProgram('1 :==: 1\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FreeVariables.of(FlanParser.parseStatementSequence('1 :==: 2; it :!=: 3')))
+    expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 :==: 1')
       .evaluate(Environment.EMPTY)).value).toBe(true);
@@ -334,7 +341,7 @@ describe('the ordering operators', () => {
       .toStrictEqual([true, false]);
     expect(runProgram('1 :<: 2\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FreeVariables.of(FlanParser.parseStatementSequence('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
+    expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 :<=>: 1')
       .evaluate(Environment.EMPTY)).string).toBe('==');
@@ -453,11 +460,11 @@ describe('the intra-type equality operators', () => {
     expect(runProgram('const a =1; a')).toStrictEqual([1n]);
     expect(runProgram('const a = 1 == 1; a')).toStrictEqual([true]);
     expect(runProgram('const a = 1 != 1; a')).toStrictEqual([false]);
-    expect(() => FlanParser.parseStatementSequence('const a == 1'))
+    expect(() => FlanParser.parseTopLevelProgram('const a == 1'))
       .toThrow('1:9: Unexpected token `==`; expected `=`.');
-    expect(() => FlanParser.parseStatementSequence('const a ==1'))
+    expect(() => FlanParser.parseTopLevelProgram('const a ==1'))
       .toThrow('1:9: Unexpected token `==`; expected `=`.');
-    expect(() => FlanParser.parseStatementSequence('const a != 1'))
+    expect(() => FlanParser.parseTopLevelProgram('const a != 1'))
       .toThrow('1:9: Unexpected token `!=`; expected `=`.');
   });
 
@@ -467,7 +474,7 @@ describe('the intra-type equality operators', () => {
       .toStrictEqual([false, true]);
     expect(runProgram('1 == 1\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FreeVariables.of(FlanParser.parseStatementSequence('1 == 2; it != 3')))
+    expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 == 2; it != 3')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 == 1')
       .evaluate(Environment.EMPTY)).value).toBe(true);
@@ -624,7 +631,7 @@ describe('the intra-type ordering operators', () => {
       .toStrictEqual([true, false]);
     expect(runProgram('1 < 2\nconst intrinsics = iota\n2'))
       .toStrictEqual([true, 2n]);
-    expect(FreeVariables.of(FlanParser.parseStatementSequence('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
+    expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 <=> 1')
       .evaluate(Environment.EMPTY)).string).toBe('==');
