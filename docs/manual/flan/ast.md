@@ -146,11 +146,13 @@ spread (see [Arrays](#arrays)).
 
 An `Apply`'s keyword arguments, if the call has any, are its `keywords`,
 the node a [record literal](#records) of the same entries is (an optional
-keyword argument being an optional entry), with the argument list's span. A
+keyword argument being an optional entry, and a keyword spread, `...: e`,
+a spread), with the argument list's span. A
 call with keyword arguments and no positional ones has an `args` of the
 `Literal` empty array. So `f(1, k: x, j: ?y)` is `f` with `args` `Literal
 [1]` and `keywords` `intrinsics.record(@k, x)` with `with(@j, ?y)` applied,
-as `{ k: x, j: ?y }` is.
+as `{ k: x, j: ?y }` is, and `f(...: r, k: x)` has the `keywords` of
+`{ ...r, k: x }`.
 
 The target is evaluated, then `args`, then `keywords`, then the method is
 looked up and its argument count checked against the array's length, as
@@ -210,8 +212,8 @@ expression produces `void` is a runtime error, located at the expression.
 
 `f(1, k: x, :y)` is `f` with `args` `[Literal 1]` and `keywords` `[@k,
 VarRef x, @y, VarRef y]`. A call or method call whose shape is decided only
-as it runs, with an argument spread, an optional argument, or an optional
-keyword argument, is an [`Apply`](#apply) instead.
+as it runs, with an argument spread, an optional argument, an optional
+keyword argument, or a keyword spread, is an [`Apply`](#apply) instead.
 
 Each [form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
 which applies to a value is a `Call`, with the name it is defined as calling:
@@ -252,21 +254,24 @@ environment the node is evaluated in. A call of the function evaluates
 one to the positional argument in its place if the call gives one, and
 otherwise to `void`, so that a `VarRef` of it produces `void`; a `rest` one
 to an array of the positional arguments after those; a `keyword` one to
-the keyword argument of its `key`; and an `optKeyword` one to that if
-the call gives it, and otherwise to `void`) and, if there is a `name`, so
+the keyword argument of its `key`; an `optKeyword` one to that if
+the call gives it, and otherwise to `void`; and a `keywordRest` one to a
+record of the keyword arguments of no `key` among the parameters, empty if
+there are none) and, if there is a `name`, so
 is the function itself under it; it produces what `expr` produces, a value
 or `void`. A call with too few positional arguments, or with too many and
 no `rest` parameter, is a runtime error, as is one with a keyword argument
-of no `key` among the parameters, or without one which a `keyword`
-parameter takes.
+of no `key` among the parameters (with no `keywordRest` parameter), or
+without one which a `keyword` parameter takes.
 
 * `name`: optional; a `symbol`, the function's name.
 * `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
   the parameter binds; `kind`, `@required`, `@opt`, `@rest`,
-  `@keyword`, or `@optKeyword`; and, for the last two kinds only,
-  `key`, a `symbol`, the keyword. The `required` ones come first, then the
-  `opt` ones, then at most one `rest`, then the keyword ones in any
-  order; no two with the same `name`, and no two with the same `key`.
+  `@keyword`, `@optKeyword`, or `@keywordRest`; and, for `@keyword` and
+  `@optKeyword` only, `key`, a `symbol`, the keyword. The `required` ones
+  come first, then the `opt` ones, then at most one `rest`, then the keyword
+  ones in any order, then at most one `keywordRest`; no two with the same
+  `name`, and no two with the same `key`.
 * `expr`: an expression.
 
 ### FunctionDefs
@@ -506,8 +511,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   is a `Call`, as [above](#call),
   with its plain keyword arguments, if any, as its `keywords`; except that
   a method call or a call with an argument written with `...` or `?`, or
-  with a keyword argument written with `?` (`k: ?e`, `:?k`), is an
-  `Apply`, as [above](#apply). A bracket form's `Call` names
+  with a keyword argument written with `?` (`k: ?e`, `:?k`) or a keyword
+  spread (`...: e`), is an `Apply`, as [above](#apply). A bracket form's `Call` names
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
   [Producing `void`](./README.md#producing-void)); the parser decides which

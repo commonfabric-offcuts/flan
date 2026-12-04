@@ -626,7 +626,8 @@ those come the **keyword** parameters (see [keyword
 arguments](#keyword-arguments)), in any order: a required one, `<keyword>:
 <name>`, and an optional one, `<keyword>: ?<name>`, with the shorthands
 `:<name>` and `:?<name>` for a keyword which is the same as the name it
-binds. A `?` before a name marks what may be `void`, here a parameter the
+binds. Last of all may come a **keyword rest** parameter, `...: <name>`. A
+`?` before a name marks what may be `void`, here a parameter the
 call may omit; a `?` after an operand asks whether it has a value (see [the
 `?` operator](#the--operator)). No two parameters bind the same name, no two
 keyword ones have the same keyword, and neither a name nor a keyword is a
@@ -647,12 +648,15 @@ argument in its place, if the call gives one, and otherwise to
 [`void`](#producing-void); the rest parameter, if there is one, to an array
 of the positional arguments after those (empty if there are none); and each
 keyword parameter to the keyword argument of its keyword, an optional one
-to `void` if the call gives none. The call produces
+to `void` if the call gives none; and the keyword rest parameter, if there
+is one, to a record of the keyword arguments no keyword parameter takes
+(empty if there are none). The call produces
 what the block produces (its `=>` value, or `void` without one), or what
 the expression produces. A call with fewer arguments than there are required
 parameters, or, with no rest parameter, more than there are required and
 optional ones together, is a runtime error, as is a call which gives a
-keyword argument the function has no parameter for, or leaves out one which
+keyword argument the function has no parameter for (unless it has a
+keyword rest parameter, which takes any keyword), or leaves out one which
 a required keyword parameter takes. A named function is bound to its
 own name in that scope too, so that it can call itself; the name is bound
 nowhere else, unless the function is a [function
@@ -712,6 +716,29 @@ box(1)'
 [2,3,@in,"door"]
 [1,1,@mm,"tile"]
 program:4:1-6: Function requires the keyword argument `unit`.
+```
+
+Among the keyword arguments, a **keyword spread**, `...: <expression>`,
+gives the entries of the record the expression produces as keyword
+arguments, each entry's key the keyword. Spreads and the other keyword
+arguments may come in any order, and a keyword given more than once that
+way is no error: as in a [record literal](../data-model/record.md), a later
+one replaces an earlier one. A value which is not a record is a runtime
+error, as a record literal's spread of one is. A keyword rest parameter and
+a keyword spread together let a function pass on the keyword arguments it
+does not take itself:
+
+```
+$ fvi --no-read --write-format=compact 'const opts = fn (x, ...: more) => [x, more]
+opts(1); opts(1, b: 2, a: 3)
+const box = fn (w, unit: u, label: ?l) => [w, u, l ?? @none]
+const wrap = fn (w, ...: rest) => box(w, unit: @cm, ...: rest)
+wrap(2); wrap(2, label: "lid"); wrap(2, unit: @in)'
+[1,{}]
+[1,{a:3,b:2}]
+[2,@cm,@none]
+[2,@cm,"lid"]
+[2,@in,@none]
 ```
 
 Methods take keyword arguments too: a method call's arguments are written
@@ -982,7 +1009,9 @@ page.
   an optional argument's); `:<name>` and `:?<name>` are shorthands for
   `<name>: <name>` and `<name>: ?<name>`: `f(1, unit: @cm, :?label)`. A
   keyword is an identifier, not a reserved word, and the `:` may be written
-  right after it (`unit:@cm`). See [keyword arguments](#keyword-arguments).
+  right after it (`unit:@cm`). Among the keyword arguments, `...: ` and an
+  expression is a **keyword spread**, which gives the entries of a record
+  as keyword arguments. See [keyword arguments](#keyword-arguments).
 * In an array literal, `?` and one operand is an **optional element**,
   anywhere among the elements, and in a record literal, a key, `:`, `?`, and
   one operand is an **optional entry**: the element, or the entry, where
@@ -2180,8 +2209,9 @@ FVAL1 rather than a part of a program.
   it is evaluated (see [Flan AST types](./ast.md#apply)). Keyword
   arguments are evaluated after all the positional ones, left to right as
   written, and together make a record, as the record literal of the same
-  entries would (an optional keyword argument being an optional entry),
-  whose entries are the keyword arguments the method gets.
+  entries would (an optional keyword argument being an optional entry, and
+  a keyword spread a spread), whose entries are the keyword arguments the
+  method gets.
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
   The methods Flan defines, and what each accepts, are listed on the type
@@ -2386,8 +2416,10 @@ whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" (result | "void")? | "continue"
                  | "return" (result | "void")?
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" result)
-params         ::= positionals ("," keywordParam)*
-                 | keywordParam ("," keywordParam)*
+params         ::= positionals ("," keywordParam)* ("," keywordRest)?
+                 | keywordParam ("," keywordParam)* ("," keywordRest)?
+                 | keywordRest
+keywordRest    ::= "..." ":" identifier
 positionals    ::= param ("," param)* ("," "..." identifier)?
                  | "..." identifier
 param          ::= "?"? identifier
@@ -2425,6 +2457,7 @@ arguments      ::= argument ("," argument)* ("," keywordArg)*
 argument       ::= expression | spread | "?" operand
 keywordArg     ::= identifier ":" (expression | "?" operand)
                  | ":" "?"? identifier
+                 | "..." ":" expression
 
 part           ::= "(" expression ")"
 spread         ::= "..." expression
@@ -2535,8 +2568,8 @@ that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block (a `functionExpr` in between included), one that is a `return` is
 inside a `functionExpr`'s body, and `continue` has no `expression`. A `functionExpr`'s
 `identifier`s (its name, parameters, and keywords) are not reserved words,
-no two of its parameters bind the same name, no two `keywordParam`s have
-the same keyword (the first `identifier`, or the only one in the
+no two of its parameters bind the same name (a `keywordRest` included), no
+two `keywordParam`s have the same keyword (the first `identifier`, or the only one in the
 shorthand), and its optional parameters (each a `param` with a `?`) come
 after its required ones; the same goes for a
 `functionStmt`, which is a statement that is a named `functionExpr` and

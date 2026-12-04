@@ -14,7 +14,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {{ name: string,
- *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword',
+ *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
  *   key?: string }}
  *   FunctionParam
  * A function's parameter: the name it binds, its kind, and, for a keyword
@@ -25,7 +25,10 @@ import { AstPayload } from '#p/AstPayload';
  * those the others take. A `keyword` parameter binds the keyword argument
  * of its keyword, which the call must give; an `optKeyword` one binds
  * it if the call gives it, and otherwise binds its name to `void`. Keyword
- * parameters come after all the positional ones.
+ * parameters come after all the positional ones. A `keywordRest` one, the
+ * last parameter if there is one, binds a record of the keyword arguments
+ * which no keyword parameter takes (empty if there are none), and lets a call
+ * give keywords the function does not otherwise take.
  */
 
 /**
@@ -41,8 +44,8 @@ import { AstPayload } from '#p/AstPayload';
  * As a value, it is the instance `core.flan.ast.Function@1 { name?, params,
  * expr }`, whose `name` is a `symbol` and whose `params` is an array of
  * records `{ name, kind, key? }`, each `name` a `symbol`, each `kind` the
- * symbol `@required`, `@opt`, `@rest`, `@keyword`, or
- * `@optKeyword`, and each `key` (a keyword parameter's only) a `symbol`
+ * symbol `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
+ * `@keywordRest`, and each `key` (a keyword parameter's only) a `symbol`
  * (see the manual's page on Flan AST types); the getters give the names as
  * strings.
  */
@@ -66,8 +69,9 @@ export class Function extends FabricInstance {
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order:
    *   the `required` ones, then the `optional` ones, then at most one
-   *   `rest`, then the `keyword` and `optKeyword` ones in any order; no
-   *   two with the same name, and no two keyword ones with the same key.
+   *   `rest`, then the `keyword` and `optKeyword` ones in any order, then
+   *   at most one `keywordRest`; no two with the same name, and no two
+   *   keyword ones with the same key.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
@@ -159,11 +163,13 @@ export class Function extends FabricInstance {
   static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * @type {ReadonlyArray<string>} The kinds of parameter, in the order they
-   * come in (the two keyword kinds being of one rank).
+   * @type {ReadonlyMap<string, number>} The kinds of parameter, each with its
+   * rank in the order they come in (the two keyword kinds being of one rank).
    */
-  static #KINDS = Object.freeze(
-    ['required', 'opt', 'rest', 'keyword', 'optKeyword']);
+  static #KIND_RANKS = new Map([
+    ['required', 0], ['opt', 1], ['rest', 2], ['keyword', 3],
+    ['optKeyword', 3], ['keywordRest', 4]
+  ]);
 
   /**
    * Makes an instance.
@@ -187,10 +193,11 @@ export class Function extends FabricInstance {
    */
   static #checkParams(params) {
     const what = 'array of `{ name: string, kind: '
-      + '\'required\'|\'optional\'|\'rest\'|\'keyword\''
-      + '|\'optKeyword\', key?: string }`, in that order of kind '
-      + '(keyword kinds mixed), at most one `rest`, `key` for exactly the '
-      + 'keyword kinds, no name or key twice';
+      + '\'required\'|\'opt\'|\'rest\'|\'keyword\''
+      + '|\'optKeyword\'|\'keywordRest\', key?: string }`, in that order '
+      + 'of kind (keyword kinds mixed), at most one `rest` and one '
+      + '`keywordRest`, `key` for exactly the keyword kinds, no name or key '
+      + 'twice';
 
     if (!Array.isArray(params)) {
       throw FabrivalArgError.mustBe('params', what);
@@ -201,12 +208,13 @@ export class Function extends FabricInstance {
     let   order  = 0;
     const result = params.map((param) => {
       const { name, kind, key } = param ?? {};
-      const kindOrder = Math.min(Function.#KINDS.indexOf(kind), 3);
+      const kindOrder = Function.#KIND_RANKS.get(kind) ?? -1;
       const isKeyword = (kindOrder === 3);
 
       if ((typeof name !== 'string') || (kindOrder < 0)
           || names.has(name) || (kindOrder < order)
           || ((kind === 'rest') && (order === 2))
+          || ((kind === 'keywordRest') && (order === 4))
           || (isKeyword
             ? ((typeof key !== 'string') || keys.has(key))
             : (key !== undefined))) {

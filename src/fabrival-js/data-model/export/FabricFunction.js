@@ -10,9 +10,10 @@ import { FabricObject } from '#x/FabricObject';
  * @typedef {(...args: Array<*>) => ?BaseFabricValue}
  * FunctionBody The JS function which a function calls: it takes the
  * positional arguments, and returns the result, or `null` if the call
- * produces `void`. A function with keyword parameters calls it with one more
- * argument after those: the keyword arguments the call gave, a `Map` from
- * each keyword's name to its value (empty if it gave none).
+ * produces `void`. A function with keyword parameters, or with a keyword rest
+ * parameter, calls it with one more argument after those: the keyword
+ * arguments the call gave, a `Map` from each keyword's name to its value
+ * (empty if it gave none).
  */
 
 /**
@@ -51,9 +52,15 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @type {?ReadonlyArray<KeywordParam>} The keyword parameters, or `null`
-   * for a function which has none.
+   * for a function which has none and no keyword rest parameter.
    */
   #keywords;
+
+  /**
+   * @type {boolean} Whether a call may give keywords that are not among the
+   * keyword parameters, for a function with a keyword rest parameter.
+   */
+  #hasKeywordRest;
 
   /**
    * Constructs an instance.
@@ -70,9 +77,12 @@ export class FabricFunction extends FabricObject {
    * @param {?ReadonlyArray<KeywordParam>} [keywords] The keyword parameters,
    *   with no keyword twice; or `null` (the default) for none, as for an
    *   empty array.
+   * @param {boolean} [hasKeywordRest] Whether a call may give keywords that
+   *   are not among `keywords`, for a function with a keyword rest
+   *   parameter; default `false`.
    */
   constructor(iota, arity, body, hasRest = false, optCount = 0,
-      keywords = null) {
+      keywords = null, hasKeywordRest = false) {
     super(iota);
 
     if (!Number.isInteger(arity) || (arity < 0)) {
@@ -84,15 +94,19 @@ export class FabricFunction extends FabricObject {
     } else if (!Number.isInteger(optCount) || (optCount < 0)) {
       throw FabrivalArgError.mustBe('optCount',
         'non-negative integer');
+    } else if (typeof hasKeywordRest !== 'boolean') {
+      throw FabrivalArgError.mustBe('hasKeywordRest', 'boolean');
     }
 
-    const theKeywords = FabricFunction.#checkKeywords(keywords);
+    const theKeywords = FabricFunction.#checkKeywords(keywords)
+      ?? (hasKeywordRest ? FabricFunction.#NO_KEYWORDS : null);
 
     this.#arity         = arity;
     this.#body          = body;
     this.#hasRest       = hasRest;
     this.#optCount = optCount;
     this.#keywords      = theKeywords;
+    this.#hasKeywordRest = hasKeywordRest;
   }
 
   //
@@ -113,6 +127,14 @@ export class FabricFunction extends FabricObject {
    */
   get hasRest() {
     return this.#hasRest;
+  }
+
+  /**
+   * @returns {boolean} Whether a call may give keywords that are not among
+   * {@link #keywords}: whether the function has a keyword rest parameter.
+   */
+  get hasKeywordRest() {
+    return this.#hasKeywordRest;
   }
 
   /**
@@ -205,23 +227,27 @@ export class FabricFunction extends FabricObject {
 
   /**
    * Checks the keyword arguments of a call against this function's keyword
-   * parameters (which it has): each must be one of them, and each one which
-   * is not optional must be given.
+   * parameters (or keyword rest parameter, which it has): each must be one of
+   * them, unless the function has a keyword rest parameter, and each one
+   * which is not optional must be given.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
    * @returns {ReadonlyMap<string, BaseFabricValue>} The keyword arguments,
    *   as a map (empty for none).
    * @throws {FabrivalRuntimeError} Thrown if a keyword is not one of the
-   *   parameters, or a required one is missing.
+   *   parameters (for a function with no keyword rest parameter), or a
+   *   required one is missing.
    */
   #checkedKeywords(keywords) {
     const params = /** @type {ReadonlyArray<KeywordParam>} */ (this.#keywords);
     const given  = keywords ?? FabricFunction.#EMPTY_MAP;
 
-    for (const key of given.keys()) {
-      if (!params.some((p) => (p.key === key))) {
-        throw FabrivalRuntimeError.functionNoKeyword(this.name, key);
+    if (!this.#hasKeywordRest) {
+      for (const key of given.keys()) {
+        if (!params.some((p) => (p.key === key))) {
+          throw FabrivalRuntimeError.functionNoKeyword(this.name, key);
+        }
       }
     }
 

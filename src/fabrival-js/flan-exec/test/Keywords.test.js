@@ -242,3 +242,97 @@ describe('`FabricFunction` keyword parameters', () => {
     expect(BaseFabricValue.keywordArgsOf(member)).toBe(null);
   });
 });
+
+describe('keyword rest parameters and keyword spreads', () => {
+  /**
+   * Gets the keys and JS numbers of a record value of `int`s, in key order.
+   *
+   * @param {*} value The record value.
+   * @returns {Array<*>} The `[key, number]` pairs.
+   */
+  const entriesOf = (value) => {
+    const result = [];
+
+    for (const [key, v] of value.entries()) {
+      result.push([key, Number(v.value)]);
+    }
+
+    return result;
+  };
+
+  test.each([
+    ['fn f(k: x, ...: r) => r; => f(k: 1)', []],
+    ['fn f(k: x, ...: r) => r; => f(k: 1, b: 2, a: 3)', [['a', 3], ['b', 2]]],
+    ['fn f(...: r) => r; => f(...: { a: 1 }, a: 2)', [['a', 2]]],
+    ['fn f(...: r) => r; => f(a: 2, ...: { a: 1, b: 3 })', [['a', 1], ['b', 3]]],
+    ['fn f(...: r) => r; => f(...: {})', []]
+  ])('binds the keyword rest: %s', (text, expected) => {
+    expect(entriesOf(run(text))).toStrictEqual(expected);
+  });
+
+  test('forwards keyword arguments through a rest and a spread', () => {
+    const result = run('fn inner(k: x, j: y) => [x, y]; '
+      + 'fn wrap(...: rest) => inner(k: 1, ...: rest); => wrap(j: 2)');
+
+    expect(elementsOf(result)).toStrictEqual([1, 2]);
+  });
+
+  test('a call with a keyword spread is an `Apply`', () => {
+    expect(FlanParser.parseExpression('f(...: r)')).toBeInstanceOf(Apply);
+    expect(FlanParser.parseExpression('f(k: 1, ...: r)')).toBeInstanceOf(Apply);
+  });
+
+  test('a `Function` node holds a keyword rest parameter', () => {
+    const fn = Function.of(null, [
+      { name: 'a', kind: 'rest' },
+      { name: 'v', kind: 'keyword', key: 'k' },
+      { name: 'r', kind: 'keywordRest' }
+    ], VarRef.of('a'));
+
+    expect(fn.params[2]).toStrictEqual({ name: 'r', kind: 'keywordRest' });
+  });
+
+  test.each([
+    [[{ name: 'r', kind: 'keywordRest' }, { name: 'v', kind: 'keyword', key: 'k' }]],
+    [[{ name: 'r', kind: 'keywordRest' }, { name: 's', kind: 'keywordRest' }]],
+    [[{ name: 'r', kind: 'keywordRest', key: 'k' }]],
+    [[{ name: 'r', kind: 'keywordRest' }, { name: 'a', kind: 'required' }]]
+  ])('a `Function` node rejects parameters %j', (params) => {
+    expect(() => Function.of(null, /** @type {*} */ (params), VarRef.of('a')))
+      .toThrow(FabrivalArgError);
+  });
+
+  test.each([
+    ['fn f(...: r, a) => 1', 'Unexpected token `a`; expected `)`.'],
+    ['fn f(...: r, ...: s) => 1', 'Unexpected token `...`; expected `)`.'],
+    ['fn f(a, ...: a) => 1', 'Cannot declare `a` twice.'],
+    ['f(...: r, 1)', 'Cannot put a positional argument after a keyword argument.']
+  ])('rejects %s', (text, message) => {
+    expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),
+      FabrivalSyntaxError)).toMatch(message);
+  });
+
+  test('a `FabricFunction` with a keyword rest takes any keyword', () => {
+    const iota = new FabricIota(-1n, 'f');
+    /** @type {Array<*>} */
+    let got = [];
+    const f = new FabricFunction(iota, 0, (...args) => {
+      got = args;
+      return new FabricInt(0n);
+    }, false, 0, null, true);
+
+    expect(f.hasKeywordRest).toBe(true);
+    f.call([], new Map([['z', new FabricInt(1n)]]));
+    expect(got[0]).toBeInstanceOf(Map);
+    expect(got[0].get('z')).toStrictEqual(new FabricInt(1n));
+    expect(() => new FabricFunction(iota, 0, () => null, false, 0, null,
+      /** @type {*} */ ('yes'))).toThrow(FabrivalArgError);
+  });
+
+  test('a function without a keyword rest rejects a spread\'s extra keyword',
+    () => {
+      expect(messageOf(() => run('fn f(k: x) => x; => f(...: { k: 1, z: 2 })'),
+        FabrivalRuntimeError))
+        .toMatch('Function `f` takes no keyword argument `z`.');
+    });
+});

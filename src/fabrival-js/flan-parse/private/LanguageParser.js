@@ -993,15 +993,18 @@ export class LanguageParser extends LanguageValueParser {
       const isStatic   =
         !positional.some((arg) =>
           (arg instanceof SpreadItem) || (arg instanceof OptItem))
-        && !keywords.some((kw) => (kw.value instanceof OptItem));
+        && !keywords.some((kw) =>
+          (kw.key === null) || (kw.value instanceof OptItem));
 
       if (isStatic) {
         node = Call.of(node, name, /** @type {*} */ (positional),
           this.#spanOf(start),
           (keywords.length === 0)
             ? null
-            : keywords.flatMap((kw) => [kw.key,
-              /** @type {FlanExpression} */ (kw.value)]));
+            : keywords.flatMap((kw) => [
+              /** @type {string} */ (kw.key),
+              /** @type {FlanExpression} */ (kw.value)
+            ]));
       } else if (keywords.length !== 0) {
         const span = this.#spanOf(argsStart);
 
@@ -1878,20 +1881,51 @@ export class LanguageParser extends LanguageValueParser {
 
     /**
      * @type {Array<{ name: string,
-     *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword',
+     *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
      *   key?: string }>}
      */
-    const params      = [];
-    const names       = new Set();
-    const keys        = new Set();
-    let   hadOpt = false;
-    let   hadRest     = false;
+    const params         = [];
+    const names          = new Set();
+    const keys           = new Set();
+    let   hadOpt         = false;
+    let   hadRest        = false;
+    let   hadKeywordRest = false;
 
     for (;;) {
       let token = this._prot_next();
 
       if (token.isPunctuation(')')) {
         break;
+      } else if (hadKeywordRest) {
+        // The keyword rest parameter is the last one.
+        throw this._prot_mismatch(token, '`)`');
+      }
+
+      if (token.isPunctuation('...') && this._prot_peek().isPunctuation(':')) {
+        // The keyword rest parameter, `...: <name>`.
+        this._prot_next();
+
+        const nameToken = this._prot_next();
+        const restName  = this.#parameterNameOf(nameToken);
+
+        if (names.has(restName)) {
+          throw FabrivalSyntaxError.redeclaration(restName,
+            nameToken.location);
+        }
+
+        names.add(restName);
+        params.push({ name: restName, kind: 'keywordRest' });
+        hadKeywordRest = true;
+
+        const after = this._prot_next();
+
+        if (after.isPunctuation(')')) {
+          break;
+        } else if (!after.isPunctuation(',')) {
+          throw this._prot_mismatch(after, '`,` or `)`');
+        }
+
+        continue;
       }
 
       const keywordParam = this.#keywordParameterFrom(token);
@@ -2558,6 +2592,22 @@ export class LanguageParser extends LanguageValueParser {
       if (!commaEnds) {
         // A bracket form holds one expression.
         throw FabrivalSyntaxError.spreadInBracketForm(token.location);
+      } else if (this._prot_peek().isPunctuation(':')) {
+        // A keyword spread, `...: <expression>`.
+        this._prot_next();
+
+        const valueStart = this._prot_stream.position;
+        const value      = this.expressionOf(
+          this.parseExpression(false, closer, true));
+        const valueEnd   = this._prot_stream.position;
+
+        args.push(new KeywordItem(null, value, {
+          keyStart: token.position, keyEnd: valueStart, valueStart, valueEnd
+        }));
+        spans.push(this.#spanOf(token.position, valueEnd));
+
+        // The expression ended at a `,` or the closing delimiter.
+        return this._prot_next().isPunctuation(closer);
       }
 
       const parsed = this.parseExpression(false, closer, true);
@@ -2706,9 +2756,18 @@ export class LanguageParser extends LanguageValueParser {
 
     for (const item of items) {
       const { keyStart, keyEnd, valueStart, valueEnd } = item.positions;
-      const { value } = item;
+      const { key, value } = item;
 
-      parts.push([item.key,
+      if (key === null) {
+        // A keyword spread: the record's entries, overlaid as a record
+        // literal's spread is.
+        parts.push(/** @type {*} */ (new SpreadItem(
+          /** @type {FlanExpression} */ (value),
+          this.#spanOf(keyStart, valueEnd))));
+        continue;
+      }
+
+      parts.push([key,
         (value instanceof OptItem) ? value : new NodeBox(value)]);
       keys.push(keyStart, keyEnd);
       values.push(valueStart, valueEnd);
@@ -2789,13 +2848,14 @@ export class LanguageParser extends LanguageValueParser {
    * the `)`. Each argument is an expression or a spread (see
    * {@link #parseArgInto}), which a `,` or the `)` ends.
    *
-   * @returns {{ args: Array<FlanExpression|SpreadItem>,
+   * @returns {{ args: Array<FlanExpression|SpreadItem|OptItem|KeywordItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
   #parseArgs() {
-    const args  = [];
-    const spans = [];
-    const keys  = new Set();
+    const args       = [];
+    const spans      = [];
+    const keys       = new Set();
+    let   hadKeyword = false;
 
     if (this._prot_consumePunctuation(')') === null) {
       for (;;) {
@@ -2803,13 +2863,19 @@ export class LanguageParser extends LanguageValueParser {
         const arg   = args[args.length - 1];
 
         if (arg instanceof KeywordItem) {
-          if (keys.has(arg.key)) {
-            throw FabrivalSyntaxError.keywordArgTwice(arg.key,
-              this._prot_stream.locationAt(arg.positions.keyStart));
+          // A keyword spread (with no key of its own) may give a keyword
+          // that an explicit one also gives; the later one wins.
+          if (arg.key !== null) {
+            if (keys.has(arg.key)) {
+              throw FabrivalSyntaxError.keywordArgTwice(arg.key,
+                this._prot_stream.locationAt(arg.positions.keyStart));
+            }
+
+            keys.add(arg.key);
           }
 
-          keys.add(arg.key);
-        } else if (keys.size !== 0) {
+          hadKeyword = true;
+        } else if (hadKeyword) {
           // The location is made only for the error: making one costs a scan
           // of the text before it.
           const span = /** @type {TextSpan} */ (spans[spans.length - 1]);
