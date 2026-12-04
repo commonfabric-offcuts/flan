@@ -12,8 +12,10 @@ import { AnsiRenderer } from '#x/AnsiRenderer';
  * the whole line, so we render a line when it ends: each piece of text goes
  * into the line in progress (as `SpanSink` would make it a span, a line end
  * and an indentation included), and each finished line goes on, rendered,
- * with its line end. This is the rendering `AnsiRenderer.render()` makes of
- * the same spans, which is this one run to its end and joined, byte for byte.
+ * with its line end, a part at a time rather than joined, so that a long line
+ * costs no copy of its text. This is the rendering `AnsiRenderer.render()`
+ * makes of the same spans, which is this one run to its end and joined, byte
+ * for byte.
  *
  * The rendered text goes on in batches, as `TextPassSink` passes text on: of
  * about `TextPassSink.BATCH_LENGTH` UTF-16 code units, or the length

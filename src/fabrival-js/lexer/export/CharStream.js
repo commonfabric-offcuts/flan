@@ -29,8 +29,12 @@ import { MinimalLocator } from '#p/MinimalLocator';
  * read in time and memory in proportion to its length: each chunk is copied a
  * bounded number of times, and the strings the stream gives out (a run, a
  * token's text) are made of pieces of the chunks rather than of copies of
- * everything held. Only rewinding into the held text (to a mark, or to the
- * start of the token) joins it back into the buffer.
+ * everything held. Rewinding into the held text (to a mark, or to the start
+ * of the token) joins it back into the buffer when the result is within
+ * `StringUtil.MAX_LENGTH`; when it would be longer, it joins nothing: the
+ * held piece rewound into becomes the buffer, and the text after it is read
+ * again, piece by piece, before the source is, so no string longer than the
+ * limit is made.
  *
  * **Long tokens.** A token's text is a string, and no string is longer than
  * `@this/util`'s `StringUtil.MAX_LENGTH`. The stream throws a syntax error for
@@ -97,6 +101,15 @@ export class CharStream {
 
   /** @type {number} The absolute position of the first held character. */
   #heldStart = 0;
+
+  /**
+   * @type {Array<string>} Text to read again before pulling from the source:
+   * after a rewind into the held text, the held pieces after the one rewound
+   * into and the buffer as it was, as a stack, the next to read last. The
+   * text runs from the end of the buffer on; {@link #pull} takes from here
+   * first.
+   */
+  #replay = [];
 
   /** @type {boolean} Whether the source has delivered its last chunk. */
   #exhausted = false;
@@ -473,7 +486,24 @@ export class CharStream {
    * @returns {number} The buffered length, in UTF-16 code units.
    */
   _testing_bufferLength() {
-    return (this.#bufferStart - this.#heldStart) + this.#buffer.length;
+    let replayed = 0;
+
+    for (let i = 0; i < this.#replay.length; i++) {
+      replayed += this.#replay[i].length;
+    }
+
+    return (this.#bufferStart - this.#heldStart) + this.#buffer.length
+      + replayed;
+  }
+
+  /**
+   * Gets the length of the buffer string itself, held and replayed text not
+   * included. For unit tests, which check that a rewind joins nothing.
+   *
+   * @returns {number} The buffer's length, in UTF-16 code units.
+   */
+  _testing_bufferStringLength() {
+    return this.#buffer.length;
   }
 
   /**
@@ -566,6 +596,13 @@ export class CharStream {
    *   is exhausted.
    */
   #pull() {
+    if (this.#replay.length !== 0) {
+      // Text read before a rewind, to read again first.
+      this.#trim();
+      this.#buffer += this.#replay.pop();
+      return true;
+    }
+
     if (this.#exhausted) {
       return false;
     }
@@ -608,11 +645,45 @@ export class CharStream {
    * @param {number} position The absolute position.
    */
   #rewind(position) {
-    if (position < this.#bufferStart) {
+    const joined = (this.#bufferStart - this.#heldStart) + this.#buffer.length;
+
+    if ((position < this.#bufferStart) && (joined <= this.#maxLength)) {
       // Back into the held text, which goes back into the buffer.
       this.#buffer      = this.#held.join('') + this.#buffer;
       this.#bufferStart = this.#heldStart;
       this.#held        = [];
+    } else if (position < this.#bufferStart) {
+      // Back into held text too long to join into one string (a string may
+      // be no longer than `StringUtil.MAX_LENGTH`). The piece holding the
+      // position becomes the buffer, the pieces before it stay held, and the
+      // pieces after it, then the buffer as it was, are read again before the
+      // source is (see `#pull()`).
+      const held = this.#held;
+      let   at   = this.#heldStart;
+      let   i    = 0;
+
+      while ((at + held[i].length) <= position) {
+        at += held[i].length;
+        i++;
+      }
+
+      const replay = this.#replay;
+
+      if (this.#buffer !== '') {
+        replay.push(this.#buffer);
+      }
+
+      for (let j = held.length - 1; j > i; j--) {
+        replay.push(held[j]);
+      }
+
+      this.#buffer      = held[i];
+      this.#bufferStart = at;
+      this.#held        = held.slice(0, i);
+
+      if (i === 0) {
+        this.#heldStart = at;
+      }
     }
 
     this.#index = position - this.#bufferStart;

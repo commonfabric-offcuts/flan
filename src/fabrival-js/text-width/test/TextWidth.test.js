@@ -237,6 +237,47 @@ describe('escape sequences', () => {
     expect(TextWidth.cells(text)).toHaveLength(60_000);
   });
 
+  test('measures the same clusters the same, past the widths kept', () => {
+    // Cluster widths are kept, up to a few thousand, starting over when full:
+    // measuring more distinct clusters than that gives the same widths.
+    const wide   = Array.from({ length: 6000 },
+      (_unused, i) => String.fromCodePoint(0x4e00 + i)).join('');
+    const narrow = Array.from({ length: 6000 },
+      (_unused, i) => String.fromCodePoint(0x100 + (i % 0x100))).join('');
+
+    expect(TextWidth.of(wide)).toBe(12_000);
+    expect(TextWidth.of(narrow)).toBe(6000);
+    expect(TextWidth.of(wide)).toBe(12_000);
+    expect(TextWidth.cells(wide).every((c) => c.width === 2)).toBe(true);
+  });
+
+  test('takes printable ASCII as a one-column cell per character', () => {
+    const ascii = ' !09AZaz~'.repeat(3);
+
+    expect(TextWidth.isPrintableAscii(ascii)).toBe(true);
+    expect(TextWidth.isPrintableAscii('')).toBe(true);
+    expect(TextWidth.isPrintableAscii('a\tb')).toBe(false);
+    expect(TextWidth.isPrintableAscii('a\x7f')).toBe(false);
+    expect(TextWidth.isPrintableAscii('ae\u0301')).toBe(false);
+    expect(TextWidth.of(ascii)).toBe(ascii.length);
+    expect(TextWidth.cells(ascii).map((c) => [c.text, c.width]))
+      .toStrictEqual([...ascii].map((c) => [c, 1]));
+    // @ts-expect-error: a number for a string, on purpose
+    expect(() => TextWidth.isPrintableAscii(1)).toThrow(FabrivalArgError);
+  });
+
+  test('gives the same cells one at a time as all at once', () => {
+    const text = `a字é\u{1F1FA}\u{1F1F8}${ESC}[1mx${ESC}]0;t${BEL}e\u0301`;
+    const iter = TextWidth.cellIterator(text);
+
+    expect([...{ [Symbol.iterator]: () => iter }]
+      .map((c) => [c.text, c.width]))
+      .toStrictEqual(TextWidth.cells(text).map((c) => [c.text, c.width]));
+    expect(TextWidth.cellIterator('').next().done).toBe(true);
+    // @ts-expect-error: `null` for a string, on purpose
+    expect(() => TextWidth.cellIterator(null)).toThrow(FabrivalArgError);
+  });
+
   test('measures many unfinished intermediate sequences in one text', () => {
     const text = `${ESC}(`.repeat(20_000) + `${ESC}(\n\t`.repeat(20_000)
       + `${ESC}!!!`.repeat(20_000);

@@ -125,11 +125,13 @@ export class AnsiRendering {
     }
 
     const border = this.#border;
-    const last   = this.#lineText();
 
-    this.#write((border === null)
-      ? last
-      : `${last}${AnsiRendering.#NEWLINE}${this.#spaces(border, this.#width)}`);
+    this.#writeLine();
+
+    if (border !== null) {
+      this.#write(AnsiRendering.#NEWLINE);
+      this.#write(this.#spaces(border, this.#width));
+    }
   }
 
   /**
@@ -138,46 +140,57 @@ export class AnsiRendering {
    */
   newline() {
     this.#start();
-    this.#write(`${this.#lineText()}${AnsiRendering.#NEWLINE}`);
+    this.#writeLine();
+    this.#write(AnsiRendering.#NEWLINE);
     this.#line = new RenderedLine();
   }
 
   /**
-   * Renders the line in progress: wraps it at the content width, and renders
-   * each piece, with its padding and border, joined by line ends.
-   *
-   * @returns {string} The rendered text, with no final line end.
+   * Renders the line in progress and passes it on: wraps it at the content
+   * width, and renders each piece, with its padding and border, separated by
+   * line ends, with no final line end. The rendered text is passed on a part
+   * at a time, not joined, so that a long line costs no copy of its text and
+   * makes no string longer than its longest part and the part's style
+   * sequences.
    */
-  #lineText() {
+  #writeLine() {
     const renderer = this.#renderer;
     const border   = this.#border;
     const inner    = this.#inner;
-    const lines    = this.#line.wrapped(inner, this.#wrap);
+    const write    = this.#write;
+    let   first    = true;
 
-    return lines.map((line) => {
-      const lineParts = [];
+    for (const line of this.#line.wrapped(inner, this.#wrap)) {
       const shortfall = inner - line.columns;
 
+      if (!first) {
+        write(AnsiRendering.#NEWLINE);
+      }
+
+      first = false;
+
       if (border !== null) {
-        lineParts.push(this.#spaces(border, 1));
+        write(this.#spaces(border, 1));
       }
 
       for (const { style, text } of line.parts) {
-        lineParts.push(style.isEmpty
-          ? text
-          : `${renderer.sequenceFor(style)}${text}${AnsiRendering.RESET}`);
+        if (style.isEmpty) {
+          write(text);
+        } else {
+          write(renderer.sequenceFor(style));
+          write(text);
+          write(AnsiRendering.RESET);
+        }
       }
 
       if (this.#padded && (shortfall > 0)) {
-        lineParts.push(this.#spaces(this.#margin, shortfall));
+        write(this.#spaces(this.#margin, shortfall));
       }
 
       if (border !== null) {
-        lineParts.push(this.#spaces(border, 1));
+        write(this.#spaces(border, 1));
       }
-
-      return lineParts.join('');
-    }).join(AnsiRendering.#NEWLINE);
+    }
   }
 
   /**

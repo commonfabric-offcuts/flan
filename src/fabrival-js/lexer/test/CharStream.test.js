@@ -3,6 +3,7 @@ import { FabrivalArgError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
+import { StringUtil } from '@this/util';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 const tokensOf = (text) => {
@@ -551,6 +552,52 @@ describe('CharStream over a token longer than a chunk', () => {
     const textMark = again.mark();
     again.advance(3000);
     expect(textMark.textSince()).toBe(text.slice(5, 3005));
+  });
+
+  test('rewinds into held text too long to join without joining it', () => {
+    // Joining the held text back into the buffer would make a string longer
+    // than any string may be (`StringUtil.MAX_LENGTH`, lowered here), so the
+    // buffer string stays about a piece long, and the rest is read again
+    // piece by piece. Rewinds nest: a mark early on, rewound to twice, from
+    // farther on each time, reads the same text both times.
+    const stream = StringUtil._testing_withMaxLength(100,
+      () => new CharStream(chunkySource(text)));
+
+    stream.advance(2);
+    const outer = stream.mark();
+    stream.advance(500);
+    const inner = stream.mark();
+    stream.advance(2000);
+    expect(stream._testing_bufferLength()).toBeGreaterThan(2000);
+    inner.reset();
+    expect(stream.position).toBe(502);
+    expect(stream._testing_bufferStringLength()).toBeLessThan(20);
+    stream.advance(100);
+    outer.reset();
+    expect(stream.position).toBe(2);
+    expect(stream._testing_bufferStringLength()).toBeLessThan(20);
+
+    const reread = [];
+
+    for (let i = 0; i < 2 * run.length + 2; i++) {
+      reread.push(stream.peek());
+      stream.advance();
+    }
+
+    expect(reread.join('')).toBe(text.slice(2));
+    expect(stream.peek()).toBe('');
+  });
+
+  test('joins held text back into the buffer when it fits', () => {
+    const stream = new CharStream(chunkySource(text));
+
+    stream.advance(2);
+    stream.startToken();
+    stream.skipRun(/[abc]*/y);
+    stream.resetToken();
+    expect(stream._testing_bufferStringLength())
+      .toBeGreaterThanOrEqual(run.length);
+    expect(stream.scanRun(/[abc]*/y)).toBe(run);
   });
 
   test('peeks at a long token and then reads it', () => {

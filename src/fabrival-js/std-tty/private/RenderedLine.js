@@ -36,7 +36,10 @@ export class RenderedLine {
    * leading indentation, unless fewer than `wrap.minRoom` columns would then
    * remain, in which case there is none. A cell is never split: a two-column
    * cell which would straddle a cut moves whole to the next line, leaving the
-   * line before it a column short. Returns a line within the width as is.
+   * line before it a column short. Gives a line within the width as is. The
+   * lines are made as they are asked for, so that a caller which passes each
+   * on before asking for the next holds one at a time, however many there
+   * are.
    *
    * @param {number} width The width: an integer of at least 3, or
    *   `Infinity`.
@@ -47,23 +50,24 @@ export class RenderedLine {
    *   With the width and `minRoom` each at least 3, every continued piece
    *   has room for the marker and two more columns, and no cell is wider
    *   than two, so each piece takes some text and the wrapping ends.
-   * @returns {Array<RenderedLine>} The lines.
+   * @yields {RenderedLine} Each line, in order.
    */
-  wrapped(width, wrap) {
+  *wrapped(width, wrap) {
     if (this.columns <= width) {
-      return [this];
+      yield this;
+      return;
     }
 
     const first   = this.parts[0];
     const hangFor = (first.kind === SpanKind.INDENT) ? first.columns : 0;
     const hang    = ((width - hangFor) < wrap.minRoom) ? 0 : hangFor;
-    const lines   = [];
     const rest    = new PartCursor(this.parts, this.columns);
+    let   leading = true;
 
     for (;;) {
       const line = new RenderedLine();
 
-      if ((lines.length !== 0) && (hang > 0)) {
+      if (!leading && (hang > 0)) {
         line.#addPart(
           new LinePart(SpanKind.INDENT, wrap.indent, ' '.repeat(hang)));
       }
@@ -73,8 +77,8 @@ export class RenderedLine {
       if (rest.columns <= room) {
         // Everything left fits: this is the last line, with no marker.
         line.#addParts(rest.takeAll());
-        lines.push(line);
-        break;
+        yield line;
+        return;
       }
 
       // More follows, so the line ends with the marker, which takes a
@@ -82,10 +86,9 @@ export class RenderedLine {
       line.#addParts(rest.take(room - 1));
       line.#addPart(
         new LinePart(SpanKind.CONTINUATION, wrap.continuation, wrap.marker));
-      lines.push(line);
+      yield line;
+      leading = false;
     }
-
-    return lines;
   }
 
   /**

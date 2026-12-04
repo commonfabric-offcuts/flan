@@ -106,7 +106,7 @@ describe('AnsiPassSink', () => {
       .toBe(renderedSample(renderer));
   });
 
-  test('passes on each line when it ends, and the last when the rendering ends', () => {
+  test('passes on each finished line by a flush, and the last when the rendering ends', () => {
     const writes = [];
     const out    = new AnsiPassSink(new AnsiRenderer(PLAIN),
       (text) => writes.push(text), { batchLength: 1 });
@@ -116,18 +116,22 @@ describe('AnsiPassSink', () => {
     expect(writes).toStrictEqual([]);
 
     out.newline('  ');
-    expect(writes).toStrictEqual(['[\n']);
+    out.flush();
+    expect(writes.join('')).toBe('[\n');
 
     out.emit(SpanKind.INT, '1');
     out.newline('');
-    expect(writes).toStrictEqual(['[\n', '  \x1b[34m1\x1b[0m\n']);
+    out.flush();
+    expect(writes.join('')).toBe('[\n  \x1b[34m1\x1b[0m\n');
+
+    const before = writes.length;
 
     out.emit(SpanKind.DELIMITER, ']');
     out.flush();
-    expect(writes.length).toBe(2);
+    expect(writes.length).toBe(before);
 
     out.end();
-    expect(writes).toStrictEqual(['[\n', '  \x1b[34m1\x1b[0m\n', ']']);
+    expect(writes.join('')).toBe('[\n  \x1b[34m1\x1b[0m\n]');
   });
 
   test('passes on the top border with the first piece, and the bottom one at the end', () => {
@@ -138,11 +142,11 @@ describe('AnsiPassSink', () => {
     const across = ' '.repeat(50);
 
     out.emit(SpanKind.INT, '1');
-    expect(writes).toStrictEqual([`${across}\n`]);
+    expect(writes.join('')).toBe(`${across}\n`);
 
     out.end();
-    expect(writes)
-      .toStrictEqual([`${across}\n`, ` 1${' '.repeat(48)}\n${across}`]);
+    expect(writes.join(''))
+      .toBe(`${across}\n 1${' '.repeat(48)}\n${across}`);
   });
 
   test('passes on nothing at all for nothing written', () => {
@@ -154,13 +158,19 @@ describe('AnsiPassSink', () => {
     expect(writes).toStrictEqual([]);
   });
 
-  test('passes on batches of the rendered text, one per line when the batch length is short', () => {
+  test('passes on batches of the rendered text, piece by piece when the batch length is short', () => {
+    // A line is passed on a part at a time, not joined, so that a long line
+    // costs no copy of its text: with a batch length too short to hold any
+    // two pieces, each piece is a batch of its own, and no batch spans a line
+    // end (but the first, which may be the top border with its line end).
     const renderer = new AnsiRenderer(MIXED, { width: 50 });
     const batched  = passedSample(renderer);
     const short    = passedSample(renderer, { batchLength: 1 });
 
     expect(batched.length).toBe(1);
     expect(short.length).toBeGreaterThan(5);
-    expect(short.slice(0, -1).every((w) => w.endsWith('\n'))).toBe(true);
+    expect(short.join('')).toBe(batched[0]);
+    expect(short.slice(1).every((w) => (w === '\n') || !w.includes('\n')))
+      .toBe(true);
   });
 });
