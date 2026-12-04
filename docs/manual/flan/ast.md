@@ -113,11 +113,13 @@ record.
 * `keywords`: optional; an expression, whose value is the keyword
   arguments: a `record`, each of whose keys is a keyword, with its value.
 
-A method call or a call with an
-[argument spread](./README.md#expressions), an optional argument, or a
-[keyword argument](./README.md#keyword-arguments) among its arguments is an
-`Apply`, with the `name` its form is defined as calling (as
-for a [`Call`](#call)). Its `args` is the spread's operand if the arguments are
+A method call or a call whose shape is decided only as it runs is an
+`Apply`: one with an [argument spread](./README.md#expressions) or an
+optional argument among its positional arguments, or with an optional
+[keyword argument](./README.md#keyword-arguments) (`k: ?e`, `:?k`); its
+`name` is the one its form is defined as calling (as for a [`Call`](#call)).
+A call whose shape is known as written, plain keyword arguments included,
+is a `Call`. Its `args` is the spread's operand if the arguments are
 just one spread, and otherwise the node an
 [array literal](#arrays) of the same items is, with the argument list's span,
 from its `(` through its `)`:
@@ -142,10 +144,10 @@ expr: VarRef @"opt value" }, then: [], else: intrinsics.array(VarRef
 The operand is evaluated once. An optional array element is the same
 spread (see [Arrays](#arrays)).
 
-A call's keyword arguments are its `keywords`, the node a
-[record literal](#records) of the same entries is (an optional keyword
-argument being an optional entry), with the argument list's span. A call
-with keyword arguments and no positional ones has an `args` of the
+An `Apply`'s keyword arguments, if the call has any, are its `keywords`,
+the node a [record literal](#records) of the same entries is (an optional
+keyword argument being an optional entry), with the argument list's span. A
+call with keyword arguments and no positional ones has an `args` of the
 `Literal` empty array. So `f(1, k: x, j: ?y)` is `f` with `args` `Literal
 [1]` and `keywords` `intrinsics.record(@k, x)` with `with(@j, ?y)` applied,
 as `{ k: x, j: ?y }` is.
@@ -193,10 +195,23 @@ no breaker makes none.
 
 * `target`: an expression, whose value's method is called.
 * `name`: a `symbol`, the method's name.
-* `args`: an `array` of the arguments, in order, each an expression.
+* `args`: an `array` of the positional arguments, in order, each an
+  expression.
+* `keywords`: optional; an `array` of the keyword arguments as pairs, in
+  the order written: each keyword, a `symbol`, followed by its expression,
+  as [`.with()`](../data-model/record.md#methods) takes its arguments. An
+  even number of elements, with no keyword twice. Not present if the call
+  has none.
 
-A call or method call with an argument spread among its arguments is an
-[`Apply`](#apply) instead.
+The target is evaluated, then each of `args`, then each expression of
+`keywords`, in order; then the method is looked up and called, with the
+keywords checked against those it takes. A keyword argument whose
+expression produces `void` is a runtime error, located at the expression.
+
+`f(1, k: x, :y)` is `f` with `args` `[Literal 1]` and `keywords` `[@k,
+VarRef x, @y, VarRef y]`. A call or method call whose shape is decided only
+as it runs, with an argument spread, an optional argument, or an optional
+keyword argument, is an [`Apply`](#apply) instead.
 
 Each [form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
 which applies to a value is a `Call`, with the name it is defined as calling:
@@ -489,8 +504,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * Each getter call, method call, bracket form, and call, each prefix
   operator, and each comparison, arithmetic, and bitwise operator,
   is a `Call`, as [above](#call),
-  except that a method call or a call with an argument written with `...`
-  or `?`, or with a keyword argument, is an `Apply`, as [above](#apply). A bracket form's `Call` names
+  with its plain keyword arguments, if any, as its `keywords`; except that
+  a method call or a call with an argument written with `...` or `?`, or
+  with a keyword argument written with `?` (`k: ?e`, `:?k`), is an
+  `Apply`, as [above](#apply). A bracket form's `Call` names
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
   [Producing `void`](./README.md#producing-void)); the parser decides which

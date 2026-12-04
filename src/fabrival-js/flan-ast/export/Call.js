@@ -46,13 +46,20 @@ import { AstPayload } from '#p/AstPayload';
  * calling; and a comparison operator, or an instance literal with an
  * expression in it, of the intrinsics object's method it is defined as
  * calling, with an {@link Intrinsics} node as the target. Each argument is an
- * expression node; a call or method call with a spread among its arguments
- * is an {@link Apply} instead. Make one with {@link Call.of}.
+ * expression node. A call may also have plain keyword arguments
+ * ({@link #keywords}): keywords with their expressions, which are evaluated
+ * after the positional arguments, in the order written. A call whose shape
+ * is decided only as it runs (a spread, an optional argument `?<operand>`,
+ * or an optional keyword argument `<name>: ?<operand>`) is an
+ * {@link Apply} instead. Make one with {@link Call.of}.
  *
- * As a value, it is the instance `core.flan.ast.Call@1 { target, name, args }`
- * (see the manual's page on Flan AST types), whose `name` is a `symbol`; the
- * getter {@link #name} gives it as a plain JS string, as {@link Call.of}
- * takes it.
+ * As a value, it is the instance `core.flan.ast.Call@1 { target, name, args,
+ * keywords? }` (see the manual's page on Flan AST types), whose `name` is a
+ * `symbol`, and whose `keywords`, present only when there are keyword
+ * arguments, is an array of pairs, each keyword's `symbol` followed by its
+ * expression, as `.with()` takes its arguments; the getter {@link #name}
+ * gives the name as a plain JS string, as {@link Call.of} takes it, and
+ * {@link #keywords} gives the keywords as plain JS strings likewise.
  */
 export class Call extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -73,6 +80,13 @@ export class Call extends FabricInstance {
   #argsAreLiterals;
 
   /**
+   * @type {?ReadonlyArray<string|FlanExpression>} The keyword arguments, as
+   * pairs of a keyword and its expression, in the order written; or `null`
+   * for none.
+   */
+  #keywords;
+
+  /**
    * Constructs an instance. Use {@link Call.of} rather than calling this
    * directly.
    *
@@ -81,8 +95,12 @@ export class Call extends FabricInstance {
    * @param {Array<FlanExpression>} args The arguments, each an expression
    *   node.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?Array<string|FlanExpression>} [keywords] The keyword arguments,
+   *   as pairs of a keyword (a string) and its expression node, in the order
+   *   written, no keyword twice; or `null` (the default) or an empty array
+   *   for none.
    */
-  constructor(target, name, args, span = null) {
+  constructor(target, name, args, span = null, keywords = null) {
     if (!AstPayload.isExpression(target)) {
       throw FabrivalArgError.mustBe('target', Call.#EXPRESSION_TYPES);
     } else if (typeof name !== 'string') {
@@ -91,21 +109,36 @@ export class Call extends FabricInstance {
         || !args.every((arg) => AstPayload.isExpression(arg))) {
       throw FabrivalArgError.mustBe(
         'args', `Array<${Call.#EXPRESSION_TYPES}>`);
+    } else if ((keywords !== null) && !Call.#isKeywords(keywords)) {
+      throw FabrivalArgError.mustBe('keywords',
+        `pairs of string and ${Call.#EXPRESSION_TYPES}, no key twice, or null`);
     }
 
-    const theArgs = Object.freeze([...args]);
-    const theSpan = AstPayload.spanOf(span);
+    const theArgs     = Object.freeze([...args]);
+    const theKeywords = ((keywords === null) || (keywords.length === 0))
+      ? null
+      : Object.freeze([...keywords]);
+    const theSpan     = AstPayload.spanOf(span);
 
-    super(Call.TAG, AstPayload.payload([
-      ['args',   AstPayload.array(theArgs)],
-      ['name',   AstPayload.symbol(name)],
-      ['target', target]
-    ], theSpan));
+    /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
+    const fields = [['args', AstPayload.array(theArgs)]];
+
+    if (theKeywords !== null) {
+      fields.push(['keywords', AstPayload.array(theKeywords.map((k, i) =>
+        ((i % 2) === 0)
+          ? AstPayload.symbol(/** @type {string} */ (k))
+          : /** @type {FlanExpression} */ (k)))]);
+    }
+
+    fields.push(['name', AstPayload.symbol(name)], ['target', target]);
+
+    super(Call.TAG, AstPayload.payload(fields, theSpan));
 
     this.#target          = target;
     this.#name            = name;
     this.#args            = theArgs;
     this.#argsAreLiterals = theArgs.every((a) => a.kind === 'literal');
+    this.#keywords        = theKeywords;
     this.#span            = theSpan;
   }
 
@@ -127,6 +160,15 @@ export class Call extends FabricInstance {
    */
   get argsAreLiterals() {
     return this.#argsAreLiterals;
+  }
+
+  /**
+   * @returns {?ReadonlyArray<string|FlanExpression>} The keyword arguments,
+   * as pairs of a keyword and its expression, in the order written; or
+   * `null` for none. Frozen.
+   */
+  get keywords() {
+    return this.#keywords;
   }
 
   /** @returns {'call'} The kind of node this is. */
@@ -185,10 +227,42 @@ export class Call extends FabricInstance {
    * @param {string} name The name of the method.
    * @param {Array<FlanExpression>} args The arguments.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?Array<string|FlanExpression>} [keywords] The keyword arguments,
+   *   as pairs of a keyword and its expression, or `null` (the default) or
+   *   an empty array for none.
    * @returns {Call} The instance.
    */
-  static of(target, name, args, span = null) {
-    return new Call(target, name, args, span);
+  static of(target, name, args, span = null, keywords = null) {
+    return new Call(target, name, args, span, keywords);
+  }
+
+  /**
+   * Tells whether something is keyword arguments as the constructor takes
+   * them: an array of pairs, each a string (the keyword) followed by an
+   * expression node, with no keyword twice.
+   *
+   * @param {*} keywords The thing.
+   * @returns {boolean} Whether it is.
+   */
+  static #isKeywords(keywords) {
+    if (!Array.isArray(keywords) || ((keywords.length % 2) !== 0)) {
+      return false;
+    }
+
+    const seen = new Set();
+
+    for (let i = 0; i < keywords.length; i += 2) {
+      const key = keywords[i];
+
+      if ((typeof key !== 'string') || seen.has(key)
+          || !AstPayload.isExpression(keywords[i + 1])) {
+        return false;
+      }
+
+      seen.add(key);
+    }
+
+    return true;
   }
 
   static {

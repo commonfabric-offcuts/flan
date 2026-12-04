@@ -119,11 +119,18 @@ export class Translator {
       }
 
       case 'call': {
+        const { keywords } = node;
+
         return new CallExec(
           Translator.translateExpression(node.target, inner),
           node.name,
           node.args.map((arg) => Translator.translateExpression(arg, inner)),
-          span);
+          span,
+          (keywords === null)
+            ? null
+            : keywords.map((k, i) => ((i % 2) === 0)
+              ? /** @type {string} */ (k)
+              : Translator.translateExpression(/** @type {*} */ (k), inner)));
       }
 
       case 'function': {

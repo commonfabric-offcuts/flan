@@ -12,9 +12,11 @@ import { MethodCaller } from '#p/MethodCaller';
 /**
  * The executable form of a `Call`: what calling a method with its arguments
  * written one by one does. The target is evaluated, then each argument, left
- * to right, and then the method is looked up on the target's value, the
- * receiver, and called with the arguments' values (see `MethodCaller`, which
- * this shares with `ApplyExec`); the value classes do the rest of the
+ * to right, then each keyword argument, if any, in the order written, and
+ * then the method is looked up on the target's value, the receiver, and
+ * called with the arguments' values, the keyword arguments' as a map after
+ * them (see `MethodCaller`, which this shares with `ApplyExec`); the value
+ * classes do the rest of the
  * checking and throw the other runtime errors. One of the internal objects
  * that `Translator` makes from a parsed program or expression.
  */
@@ -38,6 +40,19 @@ export class CallExec {
   /** @type {string} What an argument's value is for, as an error says. */
   #argUse;
 
+  /**
+   * @type {?ReadonlyArray<string>} The keywords of the keyword arguments, in
+   * the order written, or `null` for none.
+   */
+  #keywordNames;
+
+  /**
+   * @type {?ReadonlyArray<ExpressionExec>} The keyword arguments'
+   * expressions, translated, parallel to {@link #keywordNames}; or `null`
+   * for none.
+   */
+  #keywordExecs;
+
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
@@ -49,8 +64,11 @@ export class CallExec {
    * @param {Array<ExpressionExec>} args The arguments, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {?Array<string|ExpressionExec>} [keywords] The keyword arguments,
+   *   as pairs of a keyword and its expression, translated, in the order
+   *   written; or `null` (the default) for none.
    */
-  constructor(target, name, args, span) {
+  constructor(target, name, args, span, keywords = null) {
     const caller = new MethodCaller(name);
 
     this.#target        = target;
@@ -61,8 +79,29 @@ export class CallExec {
       : null;
     this.#argUse        = Evaluation.withArticle(caller.argName);
     this.#span          = span;
+
+    if (keywords === null) {
+      this.#keywordNames = null;
+      this.#keywordExecs = null;
+    } else {
+      const names = [];
+      const execs = [];
+
+      for (let i = 0; i < keywords.length; i += 2) {
+        names.push(/** @type {string} */ (keywords[i]));
+        execs.push(/** @type {ExpressionExec} */ (keywords[i + 1]));
+      }
+
+      this.#keywordNames = Object.freeze(names);
+      this.#keywordExecs = Object.freeze(execs);
+    }
+
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /**
    * @returns {?FlanSpan} The span an error about this call carries, or `null`
@@ -117,12 +156,47 @@ export class CallExec {
         args = values;
       }
 
+      if (this.#keywordExecs !== null) {
+        return caller.invoke(receiver, args, this.#keywordsMap(env));
+      }
+
       const method = caller.methodFor(receiver, args.length);
 
       return method.apply(receiver, args);
     } catch (e) {
       throw FabrivalRuntimeError.withSpan(e, this.#spanFor(e));
     }
+  }
+
+  /**
+   * Evaluates the keyword arguments' expressions, in the order written, after
+   * the positional arguments (as written, they come after those).
+   *
+   * @param {Environment} env The environment.
+   * @returns {Map<string, BaseFabricValue>} The keyword arguments, from each
+   *   keyword to its value.
+   * @throws {FabrivalRuntimeError} Thrown if an expression fails or produces
+   *   `void`.
+   */
+  #keywordsMap(env) {
+    const names = /** @type {ReadonlyArray<string>} */ (this.#keywordNames);
+    const execs =
+      /** @type {ReadonlyArray<ExpressionExec>} */ (this.#keywordExecs);
+    const map   = new Map();
+
+    for (let i = 0; i < execs.length; i++) {
+      const exec  = execs[i];
+      const value = exec.evaluateElseNull(env);
+
+      if (value === null) {
+        throw FabrivalRuntimeError.withSpan(
+          FabrivalRuntimeError.voidFor(CallExec.#KEYWORD_ARG_USE), exec.span);
+      }
+
+      map.set(names[i], value);
+    }
+
+    return map;
   }
 
   /**
@@ -147,6 +221,13 @@ export class CallExec {
 
     return arg?.span ?? this.#span;
   }
+
+  //
+  // Static members
+  //
+
+  /** @type {string} What a keyword argument's value is for, in an error. */
+  static #KEYWORD_ARG_USE = Evaluation.withArticle('keyword argument');
 
   static {
     Object.freeze(this);

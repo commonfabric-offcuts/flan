@@ -101,6 +101,16 @@ export class FreeVariables {
             this.#add(arg);
           }
         }
+
+        const { keywords } = node;
+
+        if (keywords !== null) {
+          // The keyword arguments' expressions, the odd elements of the
+          // pairs, in the order written.
+          for (let i = 1; i < keywords.length; i += 2) {
+            this.#add(/** @type {*} */ (keywords[i]));
+          }
+        }
         break;
       }
 

@@ -5,7 +5,7 @@ import {
   FabrivalArgError, FabrivalRuntimeError, FabrivalSyntaxError
 } from '@this/error';
 import {
-  Apply, FlanAst, FreeVariables, Function, Literal, VarRef
+  Apply, Call, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -110,9 +110,37 @@ describe('keyword parameters and arguments', () => {
       FabrivalSyntaxError)).toContain(message);
   });
 
-  test('a call with keyword arguments is an `Apply` with `keywords`', () => {
+  test('a call with plain keyword arguments is a `Call` with `keywords`',
+    () => {
+      const node = /** @type {Call} */ (FlanAst.withoutSpans(
+        FlanParser.parseExpression('f(1, k: x, :y)')));
+
+      expect(node).toBeInstanceOf(Call);
+      const keywords = /** @type {ReadonlyArray<*>} */ (node.keywords);
+
+      expect(keywords.length).toBe(4);
+      expect(keywords[0]).toBe('k');
+      expect(keywords[1].equals(VarRef.of('x'))).toBe(true);
+      expect(keywords[2]).toBe('y');
+      expect(keywords[3].equals(VarRef.of('y'))).toBe(true);
+      expect(FreeVariables.of(node)).toStrictEqual(['f', 'x', 'y']);
+      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...node.args],
+        null, ['k', VarRef.of('x'), 'y', VarRef.of('y')]))).toBe(true);
+      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...node.args])))
+        .toBe(false);
+    });
+
+  test('a `Call` with no keyword arguments has none as a value', () => {
+    const node = Call.of(VarRef.of('f'), 'op ()', [], null, []);
+
+    expect(node.keywords).toBe(null);
+    expect(node.equals(Call.of(VarRef.of('f'), 'op ()', []))).toBe(true);
+  });
+
+  test('a call with an optional keyword argument is an `Apply` with '
+    + '`keywords`', () => {
     const node = /** @type {Apply} */ (FlanAst.withoutSpans(
-      FlanParser.parseExpression('f(1, k: x)')));
+      FlanParser.parseExpression('f(1, k: ?x)')));
 
     expect(node).toBeInstanceOf(Apply);
     expect(node.keywords).not.toBe(null);
@@ -122,6 +150,24 @@ describe('keyword parameters and arguments', () => {
       node.keywords))).toBe(true);
     expect(node.equals(Apply.of(VarRef.of('f'), 'op ()', node.args)))
       .toBe(false);
+  });
+
+  test('a call with a spread and plain keywords is an `Apply`', () => {
+    const node = FlanParser.parseExpression('f(...xs, k: 1)');
+
+    expect(node).toBeInstanceOf(Apply);
+  });
+
+  test.each([
+    ['not an array',   'k'],
+    ['an odd length',  ['k', VarRef.of('x'), 'j']],
+    ['a non-string key', [VarRef.of('k'), VarRef.of('x')]],
+    ['a non-node value', ['k', 1]],
+    ['a repeated key', ['k', VarRef.of('x'), 'k', VarRef.of('y')]]
+  ])('a `Call` checks its keywords: %s', (label_unused, keywords) => {
+    // @ts-expect-error: bad keywords, on purpose
+    expect(() => Call.of(VarRef.of('f'), 'm', [], null, keywords))
+      .toThrow(FabrivalArgError);
   });
 
   test('an `Apply` checks that its keywords are an expression', () => {

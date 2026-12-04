@@ -93,49 +93,170 @@ $ fvi --no-read --write-format=compact 'fn g(k: v) => v; [1, 2].map(fn (i, x) =>
 --
 
 #
-# What a call with keyword arguments parses to: an `Apply`, whose `keywords`
-# is the record of the keyword arguments, as a record literal of the same
-# entries.
+# What a call with keyword arguments parses to. With plain keyword arguments
+# only, its shape is known as written, so it is a `Call` whose `keywords` are
+# pairs of each keyword and its expression, in the order written.
 #
 
-$ flan --debug-ast --eval 'f(1, k: x)'
+$ flan --debug-ast --eval 'f(1, k: x, :y)'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.Literal@1 {
+      span: {
+        length: 1,
+        start: 2
+      },
+      value: 1
+    }
+  ],
+  keywords: [
+    @k,
+    #core.flan.ast.VarRef@1 {
+      name: @x,
+      span: {
+        length: 1,
+        start: 8
+      }
+    },
+    @y,
+    #core.flan.ast.VarRef@1 {
+      name: @y,
+      span: {
+        length: 1,
+        start: 12
+      }
+    }
+  ],
+  name: @"op ()",
+  span: {
+    length: 14,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.VarRef@1 {
+    name: @f,
+    span: {
+      length: 1,
+      start: 0
+    }
+  }
+}
+--
+
+#
+# With an optional keyword argument, whether that keyword is passed is decided
+# only as it runs, so it is an `Apply`, whose `keywords` is the record of the
+# keyword arguments, as a record literal of the same entries.
+#
+
+$ flan --debug-ast --eval 'f(1, k: ?x)'
 #core.flan.ast.Apply@1 {
   args: #core.flan.ast.Literal@1 {
     span: {
-      length: 9,
+      length: 10,
       start: 1
     },
     value: [
       1
     ]
   },
-  keywords: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
+  keywords: #core.flan.ast.Apply@1 {
+    args: #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.Block@1 {
+          result: #core.flan.ast.If@1 {
+            else: #core.flan.ast.Call@1 {
+              args: [
+                #core.flan.ast.VarRef@1 {
+                  name: @"opt value",
+                  span: {
+                    length: 2,
+                    start: 8
+                  }
+                }
+              ],
+              name: @array,
+              span: {
+                length: 2,
+                start: 8
+              },
+              target: #core.flan.ast.Intrinsics@1(null)
+            },
+            span: {
+              length: 2,
+              start: 8
+            },
+            test: #core.flan.ast.IsVoid@1 {
+              expr: #core.flan.ast.VarRef@1 {
+                name: @"opt value",
+                span: {
+                  length: 2,
+                  start: 8
+                }
+              },
+              span: {
+                length: 2,
+                start: 8
+              }
+            },
+            then: #core.flan.ast.Literal@1 {
+              span: {
+                length: 2,
+                start: 8
+              },
+              value: []
+            }
+          },
+          span: {
+            length: 2,
+            start: 8
+          },
+          statements: [
+            #core.flan.ast.VarDef@1 {
+              expr: #core.flan.ast.VarRef@1 {
+                name: @x,
+                span: {
+                  length: 1,
+                  start: 9
+                }
+              },
+              name: @"opt value",
+              opt: true,
+              span: {
+                length: 2,
+                start: 8
+              }
+            }
+          ]
+        }
+      ],
+      name: @concat,
+      span: {
+        length: 5,
+        start: 5
+      },
+      target: #core.flan.ast.Literal@1 {
         span: {
           length: 1,
           start: 5
         },
-        value: @k
-      },
-      #core.flan.ast.VarRef@1 {
-        name: @x,
-        span: {
-          length: 1,
-          start: 8
-        }
+        value: [
+          @k
+        ]
       }
-    ],
-    name: @record,
+    },
+    name: @with,
     span: {
-      length: 9,
+      length: 10,
       start: 1
     },
-    target: #core.flan.ast.Intrinsics@1(null)
+    target: #core.flan.ast.Literal@1 {
+      value: {}
+    }
   },
   name: @"op ()",
   span: {
-    length: 10,
+    length: 11,
     path: "program",
     start: 0
   },
