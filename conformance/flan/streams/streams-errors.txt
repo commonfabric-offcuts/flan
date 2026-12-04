@@ -158,10 +158,24 @@ program:1:1-55: Cannot use the keyword argument `prefixed` with the format `debu
 --
 exit 1
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, prefixed: true)'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, prefixed: false)'
 --
 stderr:
-program:1:1-55: Cannot use the keyword argument `prefixed` with the format `debug`.
+program:1:1-56: Cannot use the keyword argument `prefixed` with the format `debug`.
+--
+exit 1
+
+$ fvi --no-read 'core.dataFormats.fvj1.write(stdout, 1, prefixed: false)'
+--
+stderr:
+program:1:1-55: Cannot use the keyword argument `prefixed` with the format `fvj1`.
+--
+exit 1
+
+$ fvi --no-read 'core.dataFormats.json.write(stdout, 1.5, prefixed: false)'
+--
+stderr:
+program:1:1-57: Cannot use the keyword argument `prefixed` with the format `json`.
 --
 exit 1
 

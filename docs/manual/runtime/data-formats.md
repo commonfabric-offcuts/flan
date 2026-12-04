@@ -278,8 +278,8 @@ In detail:
   JSONC prefix, `// -*- jsonc -*-`, on a line of its own before a `jsonc`
   value, each time one is printed.
   The formats `fvj1`, `json`, and `debug` have no prefix to choose, and
-  `prefixed: true` with one of them is an error (FVJ1 text always begins
-  `fvj1:`).
+  `prefixed` with one of them is an error, whatever its value, as `layout`
+  is with `fvj1` (FVJ1 text always begins `fvj1:`).
 * **`incrementalWrites`** says how the text is written, and has no part in
   what the text is. When `false`, the whole text, with its trailing newline,
   is made and then written to the stream in a single write, never split

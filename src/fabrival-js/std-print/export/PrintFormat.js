@@ -282,9 +282,11 @@ export class PrintFormat {
    * options come to. Every key is optional: with no `format` (where it may
    * be given), the format is `debug`; with no `layout`, the layout is the
    * indented one (and `fvj1` has none); with no `prefixed`, there is no
-   * prefix; with no `incrementalWrites`, the text is made whole and then
-   * written; with no `width`, or with `width: @none`, the text is not laid
-   * out; and with no `palette`, the output is plain. With a `palette`, the
+   * prefix (and only `fval1` and `jsonc` take `prefixed`: for the others it
+   * is an error, whatever its value, as `layout` is for `fvj1`); with no
+   * `incrementalWrites`, the text is made whole and then written; with no
+   * `width`, or with `width: @none`, the text is not laid out; and with no
+   * `palette`, the output is plain. With a `palette`, the
    * output is styled by it. What these values name (a well-formed palette,
    * a width in range) is checked where the value is rendered: see
    * {@link PrintStyle}.
@@ -311,7 +313,8 @@ export class PrintFormat {
     const fixed  = format !== null;
     let   name   = format ?? PrintFormat.DEFAULT.format;
     let   layout = null;
-    let prefixed = false;
+    /** @type {?boolean} As given, or `null` if not. */
+    let prefixed = null;
     let incrementalWrites = false;
 
     // As given: `undefined` for a key the record lacks.
@@ -394,7 +397,7 @@ export class PrintFormat {
     if ((name === PrintFormat.FVJ1) && (layout !== null)) {
       throw FabrivalRuntimeError.optionNotForFormat(
         PrintFormat.KEY_LAYOUT, name, subject);
-    } else if (prefixed && !PrintFormat.#takesPrefix(name)) {
+    } else if ((prefixed !== null) && !PrintFormat.#takesPrefix(name)) {
       throw FabrivalRuntimeError.optionNotForFormat(
         PrintFormat.KEY_PREFIXED, name, subject);
     }
@@ -410,7 +413,7 @@ export class PrintFormat {
       ...((width === undefined) ? [PrintFormat.KEY_WIDTH] : [])
     ];
 
-    return new PrintFormat(name, indented, prefixed, style, width,
+    return new PrintFormat(name, indented, prefixed ?? false, style, width,
       incrementalWrites, unspecified);
   }
 

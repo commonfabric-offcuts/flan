@@ -195,28 +195,28 @@ describe('TtyOptions', () => {
       const options = new TtyOptions();
 
       expect(resolved(options, 'fval1', facts(false))).toBe(
-        '{format:@fval1,layout:@indented,prefixed:false,width:@none}');
+        '{format:@fval1,layout:@indented,width:@none}');
       expect(resolved(options, 'fval1:compact,prefixed', facts(false))).toBe(
         '{format:@fval1,layout:@compact,prefixed:true,width:@none}');
       expect(resolved(options, 'jsonc:prefixed', facts(false))).toBe(
         '{format:@jsonc,layout:@indented,prefixed:true,width:@none}');
       expect(resolved(options, 'debug:compact', facts(false))).toBe(
-        '{format:@debug,layout:@compact,prefixed:false,width:@none}');
+        '{format:@debug,layout:@compact,width:@none}');
     });
 
     test('gives no layout for `fvj1`', () => {
       expect(resolved(new TtyOptions(), 'fvj1', facts(false)))
-        .toBe('{format:@fvj1,prefixed:false,width:@none}');
+        .toBe('{format:@fvj1,width:@none}');
     });
 
     test('gives a terminal\'s width with or without color', () => {
       const plain = new TtyOptions({ color: 'none' });
 
       expect(resolved(plain, 'fval1:compact', facts(true, {}, 72))).toBe(
-        '{format:@fval1,layout:@compact,prefixed:false,width:72}');
+        '{format:@fval1,layout:@compact,width:72}');
       expect(resolved(new TtyOptions(), 'fval1:compact',
         facts(true, { NO_COLOR: '1' }, 72))).toBe(
-        '{format:@fval1,layout:@compact,prefixed:false,width:72}');
+        '{format:@fval1,layout:@compact,width:72}');
     });
 
     test('gives, for color, the whole palette of the mode, resolved for the depth', () => {
@@ -334,7 +334,7 @@ describe('TtyOptions', () => {
       const plain = new TtyOptions({ color: 'none', paletteOverrides: overrides });
 
       expect(resolved(plain, 'fvj1', facts(false)))
-        .toBe('{format:@fvj1,prefixed:false,width:@none}');
+        .toBe('{format:@fvj1,width:@none}');
     });
 
     test('checks its argument', () => {

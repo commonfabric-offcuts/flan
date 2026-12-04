@@ -221,7 +221,9 @@ export class TtyOptions {
    * Resolves a write format, these options, and the facts about where the
    * results go into the options record which a data format's `write()`
    * takes, by which the results are printed: `format`; `layout` (not for
-   * `fvj1`, which has none); `prefixed`; `width`, a number of columns or
+   * `fvj1`, which has none); `prefixed`, only when the write format has the
+   * prefix (the formats without a prefix choice take no `prefixed` at all);
+   * `width`, a number of columns or
    * `@none` ({@link #widthFor}); and, when the results are colored
    * ({@link #depthFor}), `palette`, the whole palette: the default palette
    * of the color mode with the overrides for that mode laid over it, each
@@ -255,8 +257,6 @@ export class TtyOptions {
     /** @type {Array<[string, BaseFabricValue]>} */
     const entries = [
       [PrintFormat.KEY_FORMAT, new FabricSymbol(format)],
-      [PrintFormat.KEY_PREFIXED,
-        prefixed ? FabricBoolean.TRUE : FabricBoolean.FALSE],
       [PrintFormat.KEY_WIDTH, (width === AnsiRenderer.UNLIMITED_WIDTH)
         ? new FabricSymbol(PrintFormat.NO_WIDTH_NAME)
         : FabricInt.from(width)]
@@ -266,6 +266,10 @@ export class TtyOptions {
       entries.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(indented
         ? PrintFormat.INDENTED
         : PrintFormat.COMPACT)]);
+    }
+
+    if (prefixed) {
+      entries.push([PrintFormat.KEY_PREFIXED, FabricBoolean.TRUE]);
     }
 
     if (palette !== null) {

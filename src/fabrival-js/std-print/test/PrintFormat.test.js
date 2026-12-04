@@ -91,13 +91,12 @@ describe('PrintFormat', () => {
     ${'{ format: @fval1, layout: @indented }'}              | ${'fval1'} | ${true}  | ${false}
     ${'{ format: @fval1, prefixed: true }'}                 | ${'fval1'} | ${true}  | ${true}
     ${'{ format: @fvj1 }'}                                  | ${'fvj1'}  | ${false} | ${false}
-    ${'{ format: @fvj1, prefixed: false }'}                 | ${'fvj1'}  | ${false} | ${false}
     ${'{ format: @json }'}                                  | ${'json'}  | ${true}  | ${false}
     ${'{ format: @json, layout: @compact }'}                | ${'json'}  | ${false} | ${false}
     ${'{ format: @jsonc, layout: @compact, prefixed: true }'} | ${'jsonc'} | ${false} | ${true}
     ${'{ format: @debug, layout: @compact }'}               | ${'debug'} | ${false} | ${false}
     ${'{ layout: @compact }'}                               | ${'debug'} | ${false} | ${false}
-    ${'{ prefixed: false }'}                                | ${'debug'} | ${true}  | ${false}
+    ${'{ format: @fval1, prefixed: false }'}                | ${'fval1'} | ${true}  | ${false}
   `('reads the options $text', ({ text, format, indented, prefixed }) => {
     const result = from(text);
 
@@ -215,6 +214,9 @@ describe('PrintFormat', () => {
     ${'{ format: @json, prefixed: true }'}       | ${'Cannot use the print option `prefixed` with the format `json`.'}
     ${'{ format: @debug, prefixed: true }'}      | ${'Cannot use the print option `prefixed` with the format `debug`.'}
     ${'{ prefixed: true }'}                      | ${'Cannot use the print option `prefixed` with the format `debug`.'}
+    ${'{ format: @fvj1, prefixed: false }'}      | ${'Cannot use the print option `prefixed` with the format `fvj1`.'}
+    ${'{ format: @json, prefixed: false }'}      | ${'Cannot use the print option `prefixed` with the format `json`.'}
+    ${'{ prefixed: false }'}                     | ${'Cannot use the print option `prefixed` with the format `debug`.'}
   `('refuses the options $text', ({ text, message }) => {
     expect(() => from(text)).toThrow(FabrivalRuntimeError);
     expect(() => from(text)).toThrow(message);
@@ -224,7 +226,7 @@ describe('PrintFormat', () => {
     format     | text                        | indented
     ${'fval1'} | ${'{}'}                     | ${true}
     ${'json'}  | ${'{ layout: @compact }'}   | ${false}
-    ${'debug'} | ${'{ prefixed: false }'}    | ${true}
+    ${'debug'} | ${'{ width: 40 }'}          | ${true}
   `('with a format given, takes it: $format, $text', ({ format, text, indented }) => {
     const result = PrintFormat.fromOptions(
       Fval1Parser.parseOne(text), format, 'print');

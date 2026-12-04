@@ -126,6 +126,20 @@ program:1:4-29: Cannot use the keyword argument `layout` with the format `fvj1`.
 --
 exit 1
 
+$ fvi --no-read '`a $fvj1{1, prefixed: false} b`'
+--
+stderr:
+program:1:4-28: Cannot use the keyword argument `prefixed` with the format `fvj1`.
+--
+exit 1
+
+$ fvi --no-read '`a $json{1.5, prefixed: false} b`'
+--
+stderr:
+program:1:4-30: Cannot use the keyword argument `prefixed` with the format `json`.
+--
+exit 1
+
 $ fvi --no-read '`a $fval1{1, layout: @bogus} b`'
 --
 stderr:

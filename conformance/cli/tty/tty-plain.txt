@@ -263,6 +263,6 @@ $ fvi --tty='{ color: @none }' --write-format=debug:compact < record.fval
 --
 
 $ fvi --tty=none --write-format=fvj1 "core.dataFormats.debug.write(stdout, it, \
-    layout: @compact, prefixed: false, width: @none)" < record.fval
+    layout: @compact, width: @none)" < record.fval
 {deep:{deeper:{deepest:"0123456789 0123456789 0123456789 0123456789"}},list:[1,2,"0123456789 0123456789 0123456789 0123456789 0123456789 0123"],name:"a record with one long line in it, which is wrapped"}
 --

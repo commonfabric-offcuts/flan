@@ -170,7 +170,7 @@ $ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], layout:
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], layout: @compact, prefixed: false)'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], layout: @compact)'
 [1,#object(iota)]
 --
 
