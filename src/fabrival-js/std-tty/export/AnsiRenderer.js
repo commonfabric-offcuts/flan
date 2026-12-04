@@ -2,6 +2,7 @@ import { FabrivalArgError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 
 import { AnsiRendering } from '#p/AnsiRendering';
+import { TextChunks } from '#p/TextChunks';
 import { Palette } from '#x/Palette';
 import { Style } from '#x/Style';
 
@@ -101,14 +102,17 @@ export class AnsiRenderer {
 
   /**
    * Renders spans to text: the rendering an `AnsiPassSink` makes a line at a
-   * time, made whole. A span whose text is a newline ends a line.
+   * time, made whole. A span whose text is a newline ends a line. The text is
+   * held in chunks as it is made, not in its many short pieces (see
+   * `TextChunks`), so that a long wrapped text costs memory in proportion to
+   * its length.
    *
    * @param {Iterable<Span>} spans The spans.
    * @returns {string} The text.
    */
   render(spans) {
-    const pieces    = [];
-    const rendering = new AnsiRendering(this, (text) => pieces.push(text));
+    const chunks    = new TextChunks();
+    const rendering = new AnsiRendering(this, (text) => chunks.add(text));
 
     for (const span of spans) {
       if (!(span instanceof Span)) {
@@ -124,7 +128,7 @@ export class AnsiRenderer {
 
     rendering.end();
 
-    return pieces.join('');
+    return chunks.text();
   }
 
   /**
