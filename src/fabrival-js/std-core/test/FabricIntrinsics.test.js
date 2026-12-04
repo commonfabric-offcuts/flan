@@ -5,6 +5,7 @@ import {
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricIntrinsics } from '@this/std-core';
+import { StringUtil } from '@this/util';
 
 /**
  * Parses the text of an expression and prepares it for evaluation.
@@ -841,6 +842,18 @@ describe('FabricIntrinsics', () => {
           + ' `incrementalWrites`.');
       expect(() => evaluate(vat, '`$json{1}`')).toThrow(
         'Cannot write a value of type `int` as JSON.');
+    });
+
+    test('rejects text longer than a string may be, before making it', () => {
+      const vat = newVat();
+
+      StringUtil._testing_withMaxLength(10, () => {
+        expect(textOf('`${"abc", minWidth: 8}|`')).toBe('abc     |');
+        expect(() => evaluate(vat, '`${"abc", minWidth: 11}`')).toThrow(
+          'Text too long: more than 10 UTF-16 code units.');
+        expect(() => evaluate(vat, '`abcdef${"ghijk"}`')).toThrow(
+          'Text too long: more than 10 UTF-16 code units.');
+      });
     });
 
     test('rejects pieces and holes no template makes', () => {

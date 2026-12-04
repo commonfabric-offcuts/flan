@@ -1246,7 +1246,11 @@ compare values of different types: `int`, `symbol`.`` See
   `` Keyword argument `<key>` must be a value of type `int`; got
   `<actual>`. `` and `` Keyword argument `<key>` must not be negative; got
   `<value>`. ``; and `` Keyword argument `maxWidth` must not be less than
-  `minWidth` (`<min>`); got `<max>`. `` A hole's value which produces
+  `minWidth` (`<min>`); got `<max>`. `` A `minWidth` which would pad the
+  hole's text past the [bound on strings](../limits.md#sizes) is
+  `` Text too long: more than <max> UTF-16 code units. ``, located at the
+  hole; a template whose whole text would pass it is the same error,
+  located at the template. A hole's value which produces
   `void`, where the hole does not ask for that, is the error of a method
   argument which produces `void`, located at the value.
 * `` Method `.interpolate()` needs one more piece than holes; got <pieces>

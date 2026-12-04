@@ -5,6 +5,7 @@ import {
 import { FabrivalRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
 import { TextWidth } from '@this/text-width';
+import { StringUtil } from '@this/util';
 
 /**
  * The built-in interpolator: what the intrinsics object's method
@@ -63,7 +64,8 @@ export class TemplateRenderer {
    * @returns {FabricString} The text.
    * @throws {FabrivalRuntimeError} Thrown if a hole's directive is unknown,
    *   it has a keyword its directive does not take, or its value cannot be
-   *   rendered as asked; or if the arguments are not as a template makes
+   *   rendered as asked; if the text would be longer than a string may be;
+   *   or if the arguments are not as a template makes
    *   them (in an AST made otherwise than by parsing).
    */
   static interpolate(pieces, holes) {
@@ -73,11 +75,20 @@ export class TemplateRenderer {
       throw FabrivalRuntimeError.templateHoleCount(texts.length, holes.length);
     }
 
-    let result = texts[0];
+    const max    = StringUtil.MAX_LENGTH;
+    let   result = texts[0];
 
     for (let i = 0; i < holes.length; i++) {
       // The hole is argument `i + 2`: the pieces are the first.
-      result += TemplateRenderer.#render(holes[i], i + 2) + texts[i + 1];
+      const rendered = TemplateRenderer.#render(holes[i], i + 2);
+      const next     = texts[i + 1];
+
+      if ((result.length + rendered.length + next.length) > max) {
+        // Past the bound on strings, which the engine would reach first.
+        throw FabrivalRuntimeError.textTooLong(max);
+      }
+
+      result += rendered + next;
     }
 
     return new FabricString(result);
@@ -157,10 +168,19 @@ export class TemplateRenderer {
     }
 
     if (min !== null) {
-      const width = TextWidth.of(text);
+      const width = BigInt(TextWidth.of(text));
 
       if (width < min) {
-        text += ' '.repeat(Number(min) - width);
+        const padding = min - width;
+
+        if ((BigInt(text.length) + padding) > BigInt(StringUtil.MAX_LENGTH)) {
+          // Past the bound on strings, which padding would reach.
+          throw FabrivalRuntimeError.forArg(
+            FabrivalRuntimeError.textTooLong(StringUtil.MAX_LENGTH),
+            TemplateRenderer.#METHOD, index);
+        }
+
+        text += ' '.repeat(Number(padding));
       }
     }
 

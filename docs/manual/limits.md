@@ -375,6 +375,10 @@ carry its state from one time round to the next.
     `string:multi`, or a program with `--load-from`) is an error as soon as that
     much has been read: `Text too long: more than 536870888 UTF-16 code units.`
     (for input, a value error; for a program, a usage error).
+  * A [template](./flan/README.md#templates) whose text would be longer,
+    or a hole whose `minWidth` would pad its text past the bound, is a
+    runtime error, reported before the string is made: `Text too long: more
+    than 536870888 UTF-16 code units.`
   * With `--incremental-writes=off` (the default when the output is not a
     terminal), a value whose written text would be longer is a runtime error,
     reported before any of it is written: `Cannot write the value: its text
