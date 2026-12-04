@@ -655,14 +655,14 @@ export class BaseFabricValue {
     if (from === undefined) {
       return absent;
     } else if (from.typeName !== 'int') {
-      throw FabrivalRuntimeError.printOptionType(
+      throw FabrivalRuntimeError.optionType(
         'from', ['int'], from.typeName, 'keyword');
     }
 
     const value = /** @type {bigint} */ (/** @type {*} */ (from).value);
 
     if (value < 0n) {
-      throw FabrivalRuntimeError.printOptionNegative('from', value, 'keyword');
+      throw FabrivalRuntimeError.optionNegative('from', value, 'keyword');
     } else if (value > BigInt(length)) {
       return length;
     }

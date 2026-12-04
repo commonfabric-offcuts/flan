@@ -186,7 +186,7 @@ export class FabricFileSystem extends FabricObject {
     if (value === undefined) {
       return false;
     } else if (value.typeName !== 'boolean') {
-      throw FabrivalRuntimeError.printOptionType(
+      throw FabrivalRuntimeError.optionType(
         FabricFileSystem.#KEY_APPEND, ['boolean'], value.typeName, 'keyword');
     }
 

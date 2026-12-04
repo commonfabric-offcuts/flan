@@ -54,7 +54,7 @@ export class PrintTextStyle {
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @param {string} [subject] What the options are of, for errors (see
-   *   `FabrivalRuntimeError.printOptionType()`): `print` (the default), or
+   *   `FabrivalRuntimeError.optionType()`): `print` (the default), or
    *   `keyword` for `printStr()`'s keyword arguments.
    * @returns {?PrintTextStyle} The style, or `null` for plain text.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
@@ -77,7 +77,7 @@ export class PrintTextStyle {
       switch (key) {
         case PrintTextStyle.KEY_STYLE: {
           if (value.typeName !== 'record') {
-            throw FabrivalRuntimeError.printOptionType(
+            throw FabrivalRuntimeError.optionType(
               key, ['record'], value.typeName, subject);
           }
           style = value;
@@ -85,7 +85,7 @@ export class PrintTextStyle {
         }
 
         default: {
-          throw FabrivalRuntimeError.unknownPrintOption(key, subject);
+          throw FabrivalRuntimeError.unknownOption(key, subject);
         }
       }
     }

@@ -170,7 +170,7 @@ export class ReadOptions {
    *   for none.
    * @param {string} format The format, one of {@link ReadOptions.FORMATS}.
    * @param {string} [subject] What the options are of, for errors (see
-   *   `FabrivalRuntimeError.printOptionType()`): `read` (the default), or
+   *   `FabrivalRuntimeError.optionType()`): `read` (the default), or
    *   `keyword` for a data format's `read()`'s keyword arguments.
    * @returns {ReadOptions} The instance.
    * @throws {FabrivalRuntimeError} Thrown if the options are not as
@@ -209,7 +209,7 @@ export class ReadOptions {
 
         case ReadOptions.KEY_TO_END: {
           if (value.typeName !== 'boolean') {
-            throw FabrivalRuntimeError.printOptionType(
+            throw FabrivalRuntimeError.optionType(
               key, ['boolean'], value.typeName, subject);
           }
 
@@ -219,16 +219,16 @@ export class ReadOptions {
         }
 
         default: {
-          throw FabrivalRuntimeError.unknownPrintOption(key, subject);
+          throw FabrivalRuntimeError.unknownOption(key, subject);
         }
       }
     }
 
     if ((split !== null) && (format !== ReadOptions.STRING)) {
-      throw FabrivalRuntimeError.printOptionNotForFormat(
+      throw FabrivalRuntimeError.optionNotForFormat(
         ReadOptions.KEY_SPLIT, format, subject);
     } else if ((split !== null) && toEnd) {
-      throw FabrivalRuntimeError.printOptionWithOption(
+      throw FabrivalRuntimeError.optionWithOption(
         ReadOptions.KEY_SPLIT, `${ReadOptions.KEY_TO_END}: true`, subject);
     }
 

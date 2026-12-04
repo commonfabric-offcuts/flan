@@ -367,7 +367,7 @@ export class TtyOptions {
 
   /**
    * @type {string} What the options are of, as the errors for an option
-   * name it (see `FabrivalRuntimeError.printOptionType()`).
+   * name it (see `FabrivalRuntimeError.optionType()`).
    */
   static SUBJECT = 'tty';
 
@@ -476,7 +476,7 @@ export class TtyOptions {
 
         case TtyOptions.KEY_PALETTE_OVERRIDES: {
           if (member.typeName !== 'record') {
-            throw FabrivalRuntimeError.printOptionType(
+            throw FabrivalRuntimeError.optionType(
               key, ['record'], member.typeName, subject);
           }
 
@@ -484,7 +484,7 @@ export class TtyOptions {
             parts.paletteOverrides = PaletteOverride.fromValue(member);
           } catch (e) {
             if (e instanceof FabrivalArgError) {
-              throw FabrivalRuntimeError.printOptionValue(
+              throw FabrivalRuntimeError.optionValue(
                 key, 'a palette record or a per-mode record', e.message, ':',
                 subject);
             }
@@ -495,7 +495,7 @@ export class TtyOptions {
         }
 
         default: {
-          throw FabrivalRuntimeError.unknownPrintOption(key, subject);
+          throw FabrivalRuntimeError.unknownOption(key, subject);
         }
       }
     }
@@ -547,7 +547,7 @@ export class TtyOptions {
 
     if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
-      throw FabrivalRuntimeError.printOptionValue(key,
+      throw FabrivalRuntimeError.optionValue(key,
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, \`@none\`, or \`@auto\``,
         `got ${width}.`, ';', subject);

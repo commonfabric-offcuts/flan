@@ -294,7 +294,7 @@ export class PrintFormat {
    *   which the options then may not name; or `null` (the default) for the
    *   options to name it.
    * @param {string} [subject] What the options are of, for errors (see
-   *   `FabrivalRuntimeError.printOptionType()`): `print` (the default), or
+   *   `FabrivalRuntimeError.optionType()`): `print` (the default), or
    *   `keyword` for a data format's `write()`'s keyword arguments.
    * @returns {PrintFormat} The format.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
@@ -328,7 +328,7 @@ export class PrintFormat {
         case PrintFormat.KEY_FORMAT: {
           if (fixed) {
             // The format is the data format whose `write()` was called.
-            throw FabrivalRuntimeError.unknownPrintOption(key, subject);
+            throw FabrivalRuntimeError.unknownOption(key, subject);
           }
 
           name = PrintFormat.symbolOption(key, value, subject);
@@ -352,7 +352,7 @@ export class PrintFormat {
 
         case PrintFormat.KEY_PREFIXED: {
           if (value.typeName !== 'boolean') {
-            throw FabrivalRuntimeError.printOptionType(
+            throw FabrivalRuntimeError.optionType(
               key, ['boolean'], value.typeName, subject);
           }
 
@@ -362,7 +362,7 @@ export class PrintFormat {
 
         case PrintFormat.KEY_INCREMENTAL_WRITES: {
           if (value.typeName !== 'boolean') {
-            throw FabrivalRuntimeError.printOptionType(
+            throw FabrivalRuntimeError.optionType(
               key, ['boolean'], value.typeName, subject);
           }
 
@@ -372,7 +372,7 @@ export class PrintFormat {
 
         case PrintStyle.KEY_PALETTE: {
           if (value.typeName !== 'record') {
-            throw FabrivalRuntimeError.printOptionType(
+            throw FabrivalRuntimeError.optionType(
               key, ['record'], value.typeName, subject);
           }
 
@@ -386,16 +386,16 @@ export class PrintFormat {
         }
 
         default: {
-          throw FabrivalRuntimeError.unknownPrintOption(key, subject);
+          throw FabrivalRuntimeError.unknownOption(key, subject);
         }
       }
     }
 
     if ((name === PrintFormat.FVJ1) && (layout !== null)) {
-      throw FabrivalRuntimeError.printOptionNotForFormat(
+      throw FabrivalRuntimeError.optionNotForFormat(
         PrintFormat.KEY_LAYOUT, name, subject);
     } else if (prefixed && !PrintFormat.#takesPrefix(name)) {
-      throw FabrivalRuntimeError.printOptionNotForFormat(
+      throw FabrivalRuntimeError.optionNotForFormat(
         PrintFormat.KEY_PREFIXED, name, subject);
     }
 
@@ -422,13 +422,13 @@ export class PrintFormat {
    * @param {string} key The option's key.
    * @param {*} value The option's value.
    * @param {string} [subject] What the options are of, for the error (see
-   *   `FabrivalRuntimeError.printOptionType()`).
+   *   `FabrivalRuntimeError.optionType()`).
    * @returns {string} The symbol's string.
    * @throws {FabrivalRuntimeError} Thrown if the value is not a symbol.
    */
   static symbolOption(key, value, subject = 'print') {
     if (value.typeName !== 'symbol') {
-      throw FabrivalRuntimeError.printOptionType(
+      throw FabrivalRuntimeError.optionType(
         key, ['symbol'], value.typeName, subject);
     }
 
@@ -444,7 +444,7 @@ export class PrintFormat {
    * @param {string} key The option's key.
    * @param {*} value The option's value.
    * @param {string} [subject] What the options are of, for the error (see
-   *   `FabrivalRuntimeError.printOptionType()`).
+   *   `FabrivalRuntimeError.optionType()`).
    * @returns {number} The width.
    * @throws {FabrivalRuntimeError} Thrown if the value is neither.
    */
@@ -468,7 +468,7 @@ export class PrintFormat {
       }
 
       default: {
-        throw FabrivalRuntimeError.printOptionType(
+        throw FabrivalRuntimeError.optionType(
           key, ['int', 'symbol'], value.typeName, subject);
       }
     }

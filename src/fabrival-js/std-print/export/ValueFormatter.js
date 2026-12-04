@@ -70,7 +70,7 @@ export class ValueFormatter {
       spanStyle = Palette.styleFromValue(style.style);
     } catch (e) {
       if (e instanceof FabrivalArgError) {
-        throw FabrivalRuntimeError.printOptionValue(
+        throw FabrivalRuntimeError.optionValue(
           'style', 'a style record', e.message, ':');
       }
       throw e;
@@ -122,7 +122,7 @@ export class ValueFormatter {
 
     if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
-      throw FabrivalRuntimeError.printOptionValue('width',
+      throw FabrivalRuntimeError.optionValue('width',
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, or \`@none\``,
         `got ${width}.`);
@@ -139,7 +139,7 @@ export class ValueFormatter {
       palette = Palette.fromValue(style.palette);
     } catch (e) {
       if (e instanceof FabrivalArgError) {
-        throw FabrivalRuntimeError.printOptionValue(
+        throw FabrivalRuntimeError.optionValue(
           'palette', 'a palette record', e.message, ':');
       }
       throw e;
