@@ -1,0 +1,162 @@
+#
+# Directives: a hole may be named, `$<name>{...}`, for how its value is
+# rendered. `quote` renders a `string` as an FVAL1 string literal. Each data
+# format's name (`fval1`, `fvj1`, `json`, `jsonc`, `debug`) renders the
+# value as that format's `write` would, compact unless the hole gives a
+# `layout`, and takes that `write`'s keyword arguments (but
+# `incrementalWrites`) besides the widths, which apply after it renders.
+#
+
+$ fvi --no-read --write-format=compact '`$quote{"a\"b"} | $quote{"tab\there"} | $quote{""}`'
+"\"a\\\"b\" | \"tab\\there\" | \"\""
+--
+
+$ fvi --no-read --write-format=compact \
+  '`$fval1{[1, "x", @y]}|$fvj1{[1, 2.5]}|$json{{ a: [1.5, null] }}|$jsonc{[true]}|$debug{[void, iota()]}`'
+"[1,\"x\",@y]|fvj1:[{\"/BigInt@1\":\"AQ\"},2.5]|{\"a\":[1.5,null]}|[true]|[void,#iota(0)]"
+--
+
+#
+# A data format renders a `string` as its literal, where a hole without a
+# directive renders its content.
+#
+
+$ fvi --no-read --write-format=compact '`$fval1{"s"} $json{"s"} $debug{"s"} ${"s"}`'
+"\"s\" \"s\" \"s\" s"
+--
+
+#
+# Each data format's keyword arguments: `layout` (not for `fvj1`),
+# `prefixed`, `palette`, and `width`.
+#
+
+$ fvi --no-read --write-format=compact \
+  '`$fval1{{ a: [1] }, layout: @indented}|$debug{[1, 2], layout: @indented}|`'
+"{\n  a: [\n    1\n  ]\n}|[\n  1,\n  2\n]|"
+--
+
+$ fvi --no-read --write-format=compact \
+  '`$fval1{1, prefixed: true} $jsonc{[1.5], layout: @compact} $fval1{"x", palette: {}}`'
+"fval1:1 [1.5] \"x\""
+--
+
+$ fvi --no-read --write-format=compact \
+  '`$fval1{[123456789, 123456789, 123456789, 123456789, 123456789], layout: @indented, width: 50}`'
+"[\n  123456789,\n  123456789,\n  123456789,\n  123456789,\n  123456789\n]"
+--
+
+#
+# The widths apply after a directive renders.
+#
+
+$ fvi --no-read --write-format=compact \
+  '`[$quote{"x", minWidth: 5}] [$quote{"abc", maxWidth: 3}] [$fval1{[1, 2, 3], maxWidth: 4}]`'
+"[\"x\"  ] [\"ab] [[1,2]"
+--
+
+#
+# A directive's hole may ask for `void` as any other may; with none, it
+# renders as nothing.
+#
+
+$ fvi --no-read --write-format=compact '`[$quote{?void}] [$fval1{?{}[@a], minWidth: 2}]`'
+"[] [  ]"
+--
+
+#
+# Rejected, located at the hole: an unknown directive (names are
+# case-sensitive), a keyword its directive does not take, `quote` of a value
+# which is not a `string`, a keyword's value the format's `write` rejects,
+# and a value the format cannot write.
+#
+
+$ fvi --no-read '`a $nope{1} b`'
+--
+stderr:
+program:1:4-11: Unknown template directive: `nope`.
+--
+exit 1
+
+$ fvi --no-read '`a $Quote{"x"} b`'
+--
+stderr:
+program:1:4-14: Unknown template directive: `Quote`.
+--
+exit 1
+
+$ fvi --no-read '`a $nope{1, minWidth: 2} b`'
+--
+stderr:
+program:1:4-24: Unknown template directive: `nope`.
+--
+exit 1
+
+$ fvi --no-read '`a $quote{"x", layout: @compact} b`'
+--
+stderr:
+program:1:4-32: Template directive `quote` takes no keyword argument `layout`.
+--
+exit 1
+
+$ fvi --no-read '`a $debug{1, foo: 1} b`'
+--
+stderr:
+program:1:4-20: Template directive `debug` takes no keyword argument `foo`.
+--
+exit 1
+
+$ fvi --no-read '`a $fval1{1, incrementalWrites: true} b`'
+--
+stderr:
+program:1:4-37: Template directive `fval1` takes no keyword argument `incrementalWrites`.
+--
+exit 1
+
+$ fvi --no-read '`a $quote{5} b`'
+--
+stderr:
+program:1:4-12: Template directive `quote` needs a `string`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '`a $fvj1{1, layout: @compact} b`'
+--
+stderr:
+program:1:4-29: Cannot use the keyword argument `layout` with the format `fvj1`.
+--
+exit 1
+
+$ fvi --no-read '`a $fval1{1, layout: @bogus} b`'
+--
+stderr:
+program:1:4-28: Unknown print layout: `bogus`.
+--
+exit 1
+
+$ fvi --no-read '`a $fval1{1, layout: "indented"} b`'
+--
+stderr:
+program:1:4-32: Keyword argument `layout` must be a value of type `symbol`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '`a $fval1{1, width: 4} b`'
+--
+stderr:
+program:1:4-22: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4.
+--
+exit 1
+
+$ fvi --no-read '`a $json{1} b`'
+--
+stderr:
+program:1:4-11: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --no-read '`a $json{iota()} b`'
+--
+stderr:
+program:1:4-16: Cannot write a value of type `iota` as JSON.
+--
+exit 1

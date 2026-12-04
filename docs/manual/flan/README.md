@@ -2066,6 +2066,23 @@ const greeting = ```
   past it, and then `minWidth` pads it with spaces on the right. A
   `maxWidth` less than the `minWidth` is an error, and so is a keyword the
   hole does not take.
+* **Directives.** A hole may be named, `$<name>{...}`, the name an
+  identifier directly after the `$`, for how its value is rendered:
+
+  * `quote` renders a `string` as an FVAL1 string literal, quotes and
+    escapes included; a value of another type is an error.
+  * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`, the names of the
+    [data formats](../runtime/data-formats.md), render the value as that
+    format's `write` writes it, compact unless the hole gives a `layout`.
+    Such a hole takes that `write`'s keyword arguments, `layout`,
+    `prefixed`, `palette`, and `width` (but `incrementalWrites`, which
+    means nothing for text made whole), with the same meanings and errors:
+    `$fval1{x, layout: @indented}`. A value the format cannot write is
+    that format's error.
+
+  A hole without a name renders a `string` as its content, where
+  `$debug{...}` renders it quoted. Any other name is an error, and names
+  are case-sensitive. The widths apply after the directive renders.
 * **`void`.** A hole whose expression produces `void` is the usual error for
   an expression which produces `void` as a method argument, unless the hole
   asks for it, with `?` before its value, as an
@@ -2106,6 +2123,18 @@ program:1:6-9: Cannot use an expression which produces `void` as a method argume
 
 $ fvi --no-read '`a ${1, minWidth: 5, maxWidth: 2} b`'
 program:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
+
+$ fvi --no-read --write-format=compact '`$quote{"a\"b"} $fval1{[1, "x"]} $json{{ a: [1.5] }} $debug{"s"} ${"s"}`'
+"\"a\\\"b\" [1,\"x\"] {\"a\":[1.5]} \"s\" s"
+
+$ fvi --no-read --write-format=compact '`$fval1{{ a: [1] }, layout: @indented}`'
+"{\n  a: [\n    1\n  ]\n}"
+
+$ fvi --no-read '`$quote{5}`'
+program:1:2-10: Template directive `quote` needs a `string`; got a value of type `int`.
+
+$ fvi --no-read '`$nope{5}`'
+program:1:2-9: Unknown template directive: `nope`.
 ```
 
 ### Operator clusters

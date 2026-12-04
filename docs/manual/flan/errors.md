@@ -1232,8 +1232,14 @@ compare values of different types: `int`, `symbol`.`` See
 * The errors of a [template](./README.md#templates)'s holes, each located
   at the hole (from its `$` through its `}`), the argument of the
   intrinsics object's `interpolate` which the hole is:
-  `` A template hole without a directive takes no keyword argument
-  `<key>`. `` for a keyword the hole does not take; for its widths,
+  `` Unknown template directive: `<name>`. `` for a directive name which
+  names none; `` A template hole without a directive takes no keyword
+  argument `<key>`. `` and `` Template directive `<name>` takes no
+  keyword argument `<key>`. `` for a keyword the hole does not take;
+  `` Template directive `quote` needs a `string`; got <what it is>. `` for
+  `quote` of another value; a data format's own errors, from its `write`,
+  for a directive which names one (a keyword's value it rejects, or a value
+  it cannot write); for its widths,
   `` Keyword argument `<key>` must be a value of type `int`; got
   `<actual>`. `` and `` Keyword argument `<key>` must not be negative; got
   `<value>`. ``; and `` Keyword argument `maxWidth` must not be less than

@@ -40,7 +40,8 @@ export class TemplateRenderer {
    * which means nothing for text made whole.
    */
   static #FORMAT_KEYWORDS = new Set([
-    PrintFormat.KEY_LAYOUT, PrintFormat.KEY_PREFIXED, 'palette', 'width'
+    PrintFormat.KEY_LAYOUT, PrintFormat.KEY_PREFIXED, 'palette',
+    PrintFormat.KEY_WIDTH
   ]);
 
   /** @type {Set<string>} The keys a hole's record may have. */

@@ -815,6 +815,34 @@ describe('FabricIntrinsics', () => {
           + ' (`2`); got `1`.');
     });
 
+    test('renders by a hole\'s directive', () => {
+      expect(textOf('`$quote{"a\\"b"}`')).toBe('"a\\"b"');
+      expect(textOf('`$fval1{[1, "x"]}|$json{[1.5]}|$debug{"s"}|${"s"}`'))
+        .toBe('[1,"x"]|[1.5]|"s"|s');
+      expect(textOf('`$fval1{[1], layout: @indented}`')).toBe('[\n  1\n]');
+      expect(textOf('`$fval1{1, prefixed: true, minWidth: 9}|`'))
+        .toBe('fval1:1  |');
+      expect(textOf('intrinsics.interpolate(["", ""],'
+        + ' { value: "x", name: @quote })')).toBe('"x"');
+    });
+
+    test('rejects an unknown directive, or a keyword or value it does not take', () => {
+      const vat = newVat();
+
+      expect(() => evaluate(vat, '`$nope{1}`')).toThrow(
+        'Unknown template directive: `nope`.');
+      expect(() => evaluate(vat, '`$quote{1}`')).toThrow(
+        'Template directive `quote` needs a `string`; got a value of type'
+          + ' `int`.');
+      expect(() => evaluate(vat, '`$quote{"x", layout: @compact}`')).toThrow(
+        'Template directive `quote` takes no keyword argument `layout`.');
+      expect(() => evaluate(vat, '`$fval1{1, incrementalWrites: true}`'))
+        .toThrow('Template directive `fval1` takes no keyword argument'
+          + ' `incrementalWrites`.');
+      expect(() => evaluate(vat, '`$json{1}`')).toThrow(
+        'Cannot write a value of type `int` as JSON.');
+    });
+
     test('rejects pieces and holes no template makes', () => {
       const vat = newVat();
 
