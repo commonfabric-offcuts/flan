@@ -961,21 +961,18 @@ evaluated:
   `blob`, and `fid1` only for data: `<type>` is then the type of the
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
-* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- The
-  arguments of a call with an argument spread, whose result is of a type
-  other than `array`: `<Part>` is `Arguments`, so `f(...1)` reports
-  `` Arguments must be a value of type `array`; got `int`. `` at the `1`.
-  An `Apply` built otherwise than by parsing whose `keywords` is not a
-  `record` reports `<Part>` as `Keyword arguments`, at the `keywords`.
-  (An array or record literal's spreads, computed keys, and hole counts are
-  arguments of the methods the literal desugars to, whose own messages
-  report them: `[...1]` reports
-  `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``,
-  `{ ...[] }`, and likewise a keyword spread `f(...: [])`, reports
-  `` Argument 1 of `.overlay()` must be a value of type `record`; got `array`. ``,
-  and `{ (1): 1 }` reports
+* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
+  of a construct whose result is of the wrong type. (A spread is not one:
+  an argument spread, an array or record literal's spread, and a keyword
+  spread convert a value of another type by `as`, so `f(...1)`, `[...1]`,
+  and `{ ...1 }` report the conversion's error, ``Cannot convert a value of
+  type `int` to `array`.`` or ``…to `record`.``, at the spread's
+  expression; see [spreads and `as`](./README.md#spreads-and-as). An array
+  or record literal's computed keys and hole counts are arguments of the
+  methods the literal desugars to, whose own messages report them:
+  `{ (1): 1 }` reports
   `` Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`. ``,
-  each at the argument.) The
+  at the argument.) The
   [method `instance`](../data-model/instance.md#the-method-instance)
   reports a tag which is not a `symbol` the same way, as `Instance tag`, at
   the call: `#(1)(2)` reports
@@ -1010,7 +1007,10 @@ evaluated:
 * ``Cannot convert <value> to <target>.`` -- The
   [coercion operator](./README.md#the-coercion-operator-as) `as` (or the
   intrinsics object's method `infix as`), when neither the value's method
-  `op as` nor the target class's method `op as from` converts the value.
+  `op as` nor the target class's method `op as from` converts the value;
+  and a spread of a value which does not convert to an `array` (or, for a
+  record or keyword spread, a `record`), located at the spread's
+  expression (see [spreads and `as`](./README.md#spreads-and-as)).
   `<value>` is ``a value of type `<type>` `` or ``an object of class
   `<class>` ``, and `<target>` is ``` `<type>` ``` or ``class `<class>` ``:
   ``Cannot convert a value of type `string` to `int`.``
@@ -1019,6 +1019,13 @@ evaluated:
   too large to be exact.`` -- A coercion between `int` and `float` which is
   not exact: a `float` which is not integral, or is `nan` or an infinity, to
   `int`; or an `int` which a `float` does not hold exactly, to `float`.
+* ``Cannot convert an `array` to `<type>`: <why>.`` -- An array which
+  `as` converts to a `string`, a `blob`, or a `record`, one of whose
+  elements does not fit, `<why>` saying which and how, counting from `0`:
+  ``element 1 is a hole``, ``element 0 is not a one-code-point `string` ``,
+  ``element 2 is not an `int` from 0 to 255``, ``element 0 is not a
+  `{ key, value }` record``, ``the `key` of element 1 is not a `symbol` ``,
+  or ``elements 0 and 3 have the same `key` ``.
 * ``The type of an `as` must be a type's `symbol` or a class; got
   <value>.`` -- A coercion whose right-hand side is neither a type's
   `symbol` (`@int`) nor a class: `5 as 7`. Located at the right-hand side.

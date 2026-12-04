@@ -121,9 +121,11 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   `[...[1, void, 2], 3]` is `[1, void, 2, 3]`, `[...[void * 3]]` is
   `[void * 3]`, and holes that come together from either side of a spread
   entry are one run, as adjacent holes always are: `[void, ...[void], void]`
-  is `[void * 3]`. Any other result is a runtime error, that of arrays'
-  `.concat()` (see below): `` Argument 1 of `.concat()` must be a value of
-  type `array`; got `string`. ``
+  is `[void * 3]`. A value of another type is converted to an array by
+  [`as`](../flan/README.md#spreads-and-as) first, so `[..."ab"]` is
+  `["a", "b"]`; one which does not convert is that runtime error, located at
+  the spread's expression: ``Cannot convert a value of type `int` to
+  `array`.``
 * An element may be an optional element, `[1, ?x]`, which is the element
   where its operand produces a value, and no element at all, not a hole,
   where it produces `void`: `[1, ?void, 2]` is `[1, 2]`.
@@ -195,6 +197,21 @@ an array's `.type` is `@array`, an array has:
   it stands in a position which
   [accepts `void`](../flan/README.md#producing-void) (as in `it[i] ?? d`);
   it has no syntax of its own.
+* `<value> as @string`, `<value> as @blob`, `<value> as @record` -- The
+  method `op as`, of one argument, which the [coercion operator](../flan/README.md#the-coercion-operator-as)
+  `as` calls: given `@string`, the elements, every one a one-code-point
+  `string`, joined (`["a", "😀"] as @string` is `"a😀"`); given `@blob`,
+  the elements, every one an `int` from 0 through 255, as bytes; given
+  `@record`, a record of the elements' properties, every element a record
+  of exactly the two properties `key`, a `symbol`, and `value`, no two with
+  the same key (`[{ key: @a, value: 1 }] as @record` is `{ a: 1 }`). The
+  conversions are exact: an element which does not fit, a hole included, is
+  a runtime error saying which and why (``Cannot convert an `array` to
+  `blob`: element 1 is not an `int` from 0 to 255.``). Given anything else,
+  `op as` produces `void`, which is no answer. A
+  [record spread](../flan/README.md#spreads-and-as) of an array uses
+  `as @record`: `{ ...pairs }`. (The reverses are `string`'s, `blob`'s,
+  and `record`'s `as @array`.)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
   which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
   call: make a array of this one's elements and holes (a hole stays a hole, renumbered from `0`) from index `start` through
@@ -212,8 +229,10 @@ an array's `.type` is `@array`, an array has:
   error.
 * `.concat(array, ...)` -- Makes an array of this one's elements and holes
   followed by those of each argument, in order. It takes any number of
-  arguments, none included, each of which must be an array; a hole stays a
-  hole, and an array within one is an element, not flattened. A result longer
+  arguments, none included, each an array or a value which converts to one
+  by [`as`](../flan/README.md#spreads-and-as), as a spread's does; a hole
+  stays a hole, and an array within one is an element, not flattened. A
+  result longer
   than an array may be (see [limits](../limits.md)) is an error.
 * `.filter(function)` -- Makes an array of the elements for which the
   function, called as `forEach` calls it, yields `true`, in order and with no

@@ -1,0 +1,82 @@
+#
+# Coercions between arrays and the types whose elements or entries an
+# array holds, and the spreads which convert by them.
+#
+
+#
+# Arrays, and back: `string`, `blob`, and `record` to `array`, and the exact
+# reverses.
+#
+
+$ fvi --no-read --write-format=compact '["a😀b" as @array, "" as @array, #0x[01ff] as @array, { b: 2, a: 1 } as @array]'
+[["a","😀","b"],[],[1,255],[{key:@a,value:1},{key:@b,value:2}]]
+--
+
+$ fvi --no-read --write-format=compact '[["a", "😀"] as @string, [] as @string, [0, 255] as @blob, [{ key: @a, value: [1] }, { value: 2, key: @b }] as @record, [] as @record]'
+["a😀","",#0x[00ff],{a:[1],b:2},{}]
+--
+
+$ fvi --no-read --write-format=compact '[("x\u{dc00}y" as @array).length, (("x\u{dc00}y" as @array) as @string) == "x\u{dc00}y"]'
+[3,true]
+--
+
+$ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [2] }].map(fn (i, v) => ((v as @array) as v.type) == v)'
+[true,true,true]
+--
+
+#
+# Spreads convert: a `string`, `blob`, or `record` spreads into an array
+# literal, a call's arguments, and `concat`; an array of `{ key, value }`
+# pairs into a record literal, a keyword spread, and `overlay`.
+#
+
+$ fvi --no-read --write-format=compact '[..."ab", ...#0x[07], ...{ k: 1 }, ...[]]'
+["a","b",7,{key:@k,value:1}]
+--
+
+$ flan --eval 'fn f(...xs) => xs; => [f(..."ab"), f(0, ...#0x[0102]), f(..."a", ?void, ..."b")]'
+[
+  [
+    "a",
+    "b"
+  ],
+  [
+    0,
+    1,
+    2
+  ],
+  [
+    "a",
+    "b"
+  ]
+]
+--
+
+$ fvi --no-read --write-format=compact '[0].concat("ab", #0x[ff])'
+[0,"a","b",255]
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1, ...[{ key: @b, value: 2 }], ...[] }'
+{a:1,b:2}
+--
+
+$ flan --eval 'fn g(:x, :y) => [x, y]; => [g(...: [{ key: @x, value: 1 }, { key: @y, value: 2 }]), g(y: 3, ...: [{ key: @x, value: 4 }])]'
+[
+  [
+    1,
+    2
+  ],
+  [
+    4,
+    3
+  ]
+]
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1 }.overlay([{ key: @a, value: 9 }])'
+{a:9}
+--
+
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => i == 1 ? "B" : c) as @string'
+"aBc"
+--

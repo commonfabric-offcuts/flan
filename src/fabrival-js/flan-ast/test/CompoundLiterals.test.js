@@ -690,7 +690,7 @@ describe('spread entries', () => {
     expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
       .toThrow('`x [5]`: Index 5 out of range (length 1).');
     expect(() => run('{ ...x }', { x: '1' }))
-      .toThrow('`x`: Argument 1 of `.overlay()` must be a value of type `record`; got `int`.');
+      .toThrow('`x`: Cannot convert a value of type `int` to `record`.');
   });
 
   describe('in records', () => {
@@ -717,6 +717,9 @@ describe('spread entries', () => {
       ${'#Abc@1({ ...s })'}             | ${'#Abc@1{b:3,c:4}'}
       ${'{ ...(r) }'}                   | ${'{a:1,b:2}'}
       ${'{ ...r }.size'}                | ${'2'}
+      ${'{ ...[{ key: @x, value: 1 }] }'} | ${'{x:1}'}
+      ${'{ ...r, ...[{ key: @a, value: 9 }] }'} | ${'{a:9,b:2}'}
+      ${'{ ...e }'}                     | ${'{}'}
     `('$text evaluates to $expected', ({ text, expected }) => {
       expect(run(text, { ...bindings, k: '"a"' })).toBe(expected);
     });
@@ -755,6 +758,10 @@ describe('spread entries', () => {
       ${'#Abc@1([...h, 1])'}                | ${'#Abc@1[void*3,1]'}
       ${'[...(a)]'}                         | ${'[1,void,2]'}
       ${'[...a].length'}                    | ${'3'}
+      ${'[..."a😀b"]'}                       | ${'["a","😀","b"]'}
+      ${'[...#0x[01ff]]'}                   | ${'[1,255]'}
+      ${'[...r]'}                           | ${'[{key:@a,value:1},{key:@b,value:2}]'}
+      ${'[0, ..."ab", ...o]'}               | ${'[0,"a","b"]'}
       ${'[...a].size'}                      | ${'2'}
       ${'[1, ...a][3]'}                     | ${'2'}
     `('$text evaluates to $expected', ({ text, expected }) => {
@@ -787,28 +794,26 @@ describe('spread entries', () => {
 
   test.each`
     text                                     | message
-    ${'[...r]'}                              | ${'`r`: Argument 1 of `.concat()` must be a value of type `array`; got `record`.'}
-    ${'[..."abc"]'}                          | ${'`"abc"`: Argument 1 of `.concat()` must be a value of type `array`; got `string`.'}
-    ${'[...#0x[01]]'}                        | ${'`#0x[01]`: Argument 1 of `.concat()` must be a value of type `array`; got `blob`.'}
-    ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Argument 1 of `.concat()` must be a value of type `array`; got `instance`.'}
-    ${'[...null]'}                           | ${'`null`: Argument 1 of `.concat()` must be a value of type `array`; got `null`.'}
-    ${'[...undefined]'}                      | ${'`undefined`: Argument 1 of `.concat()` must be a value of type `array`; got `undefined`.'}
-    ${'[....5]'}                             | ${'`.5`: Argument 1 of `.concat()` must be a value of type `array`; got `float`.'}
-    ${'{ ...a }'}                            | ${'`a`: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.'}
-    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Argument 1 of `.overlay()` must be a value of type `record`; got `instance`.'}
-    ${'{ ...null }'}                         | ${'`null`: Argument 1 of `.overlay()` must be a value of type `record`; got `null`.'}
-    ${'{ ...undefined }'}                    | ${'`undefined`: Argument 1 of `.overlay()` must be a value of type `record`; got `undefined`.'}
-    ${'{ ..."x" }'}                          | ${'`"x"`: Argument 1 of `.overlay()` must be a value of type `record`; got `string`.'}
+    ${'[...n]'}                              | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `instance` to `array`.'}
+    ${'[...null]'}                           | ${'`null`: Cannot convert a value of type `null` to `array`.'}
+    ${'[...undefined]'}                      | ${'`undefined`: Cannot convert a value of type `undefined` to `array`.'}
+    ${'[....5]'}                             | ${'`.5`: Cannot convert a value of type `float` to `array`.'}
+    ${'{ ...a }'}                            | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
+    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `instance` to `record`.'}
+    ${'{ ...null }'}                         | ${'`null`: Cannot convert a value of type `null` to `record`.'}
+    ${'{ ...undefined }'}                    | ${'`undefined`: Cannot convert a value of type `undefined` to `record`.'}
+    ${'{ ..."x" }'}                          | ${'`"x"`: Cannot convert a value of type `string` to `record`.'}
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
     ${'[...a[1]]'}                           | ${'`a[1]`: Cannot get index 1: it is a hole.'}
     ${'{ ...r["x"] }'}                       | ${'`r["x"]`: No such key: `x`.'}
-    ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Argument 1 of `.overlay()` must be a value of type `record`; got `symbol`.'}
+    ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Cannot convert a value of type `symbol` to `record`.'}
     ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot get index 1: it is a hole.'}
-    ${'[[...r]]'}                            | ${'`r`: Argument 1 of `.concat()` must be a value of type `array`; got `record`.'}
-    ${'[1, ...r]'}                           | ${'`r`: Argument 1 of `.concat()` must be a value of type `array`; got `record`.'}
-    ${'[1, ...a, ...r]'}                     | ${'`r`: Argument 2 of `.concat()` must be a value of type `array`; got `record`.'}
+    ${'[[...n]]'}                            | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[1, ...n]'}                           | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[1, ...a, ...n]'}                     | ${'`n`: Cannot convert a value of type `int` to `array`.'}
     ${'{ x: (1 .x), ...a }'}                 | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
-    ${'{ ...a, x: (1 .x) }'}                 | ${'`a`: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.'}
+    ${'{ ...a, x: (1 .x) }'}                 | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[...b, ...b]'}                        | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}
     ${'[1, ...c]'}                           | ${'`[1, ...c]`: Array too long: more than 4294967295 elements.'}
     ${'[...c, void]'}                        | ${'`[...c, void]`: Array too long: more than 4294967295 elements.'}

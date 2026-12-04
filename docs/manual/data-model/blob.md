@@ -143,6 +143,13 @@ its `.type` is `@blob`, a `blob` has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
+* `<value> as @array` -- The method `op as`, of one argument, which the
+  [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
+  calls, and a [spread](../flan/README.md#spreads-and-as) of a blob uses:
+  given `@array`, the blob's bytes, in order, each an `int`, as `[i]` and
+  `forEach` give them, so `#0x[01ff] as @array` is `[1, 255]`. Given
+  anything else, `op as` produces `void`, which is no answer. (An array of
+  bytes converts back with `as @blob`; see [`array`](./array.md#methods).)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
   which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
   call: make a blob of this one's bytes from index `start` through

@@ -145,9 +145,11 @@ spread   ::= "..." expression
   is `{ a: 1 }`.
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
-  entry's place. Any other result, an instance with a record payload
-  included, is a runtime error: ``Argument 1 of `.overlay()` must be a value
-  of type `record`; got `array`.``
+  entry's place. A value of another type is converted to a record by
+  [`as`](../flan/README.md#spreads-and-as) first, so a spread of an array
+  of `{ key, value }` pairs places their properties; one which does not
+  convert (an instance with a record payload included) is that runtime
+  error: ``Cannot convert a value of type `int` to `record`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
   for a key wins: a property sets it, a `void` entry removes it, if it is
@@ -243,7 +245,8 @@ a record's `.type` is `@record`, a record has:
 * `.overlay(record, ...)` -- Makes a record of this one's properties with
   each argument's laid over them, in order, so that a later record's property
   wins over an earlier one's of the same key. It takes any number of
-  arguments, none included, each of which must be a record.
+  arguments, none included, each a record or a value which converts to one
+  by [`as`](../flan/README.md#spreads-and-as), as a record spread's does.
 * `.size` -- Gets the count of properties.
 * `.with(key, value, ...)` -- Makes a record of this one's properties with the
   given ones laid over them. The arguments are pairs, a key (a `symbol`, or a
@@ -258,6 +261,14 @@ a record's `.type` is `@record`, a record has:
   of the given keys (each a `symbol`, or a `string` naming the key). It takes
   any number of arguments, none included; a key the record lacks is no
   matter.
+* `<value> as @array` -- The method `op as`, of one argument, which the
+  [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
+  calls, and an [array spread](../flan/README.md#spreads-and-as) of a
+  record uses: given `@array`, the record's properties, in key order, each
+  a record `{ key: <symbol>, value: <value> }`, so `{ b: 2, a: 1 } as
+  @array` is `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given
+  anything else, `op as` produces `void`, which is no answer. (Such an
+  array converts back with `as @record`; see [`array`](./array.md#methods).)
 
 The intrinsics object's [`record()`](../runtime/intrinsics.md) makes a record
 from pairs as `.with()` does, starting from an empty record.

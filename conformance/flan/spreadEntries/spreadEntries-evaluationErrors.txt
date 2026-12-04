@@ -1,9 +1,11 @@
 #
 # Evaluation errors in spread entries. A spread in an array takes an `array`
-# and one in a record a `record`; any other result is a runtime error of the
-# method the literal desugars to (`concat` or `overlay`), located at the
-# spread's operand. An instance is not its payload, so an instance with an
-# array or record payload is an error too.
+# and one in a record a `record`, and converts a value of another type by
+# `as` (a `string`, `blob`, or `record` spreads into an array; an array of
+# `{ key, value }` pairs into a record). A value which does not convert is
+# the conversion's runtime error, located at the spread's operand. An
+# instance is not its payload, so an instance with an array or record payload
+# does not convert.
 #
 
 values.fval:
@@ -14,126 +16,125 @@ values.fval:
 --
 
 $ fvi '[...it["s"]]' < values.fval
+[
+  "a",
+  "b",
+  "c"
+]
 --
-stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `string`.
---
-exit 1
 
 $ fvi '[...it["r"]]' < values.fval
+[
+  {
+    key: @a,
+    value: 1
+  }
+]
 --
-stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `record`.
---
-exit 1
 
 $ fvi '[...it["b"]]' < values.fval
+[
+  1
+]
 --
-stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `blob`.
---
-exit 1
 
 $ fvi '[...it["i"]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `instance`.
+stdin: program:1:5-11: Cannot convert a value of type `instance` to `array`.
 --
 exit 1
 
 $ fvi '[...it["n"]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `null`.
+stdin: program:1:5-11: Cannot convert a value of type `null` to `array`.
 --
 exit 1
 
 $ fvi '[...it["u"]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `undefined`.
+stdin: program:1:5-11: Cannot convert a value of type `undefined` to `array`.
 --
 exit 1
 
 $ fvi '[...it["x"]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `int`.
+stdin: program:1:5-11: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 
 $ fvi '[...it["y"]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Argument 1 of `.concat()` must be a value of type `array`; got `symbol`.
+stdin: program:1:5-11: Cannot convert a value of type `symbol` to `array`.
 --
 exit 1
 
 $ fvi '{ ...it["a"] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.
+stdin: program:1:6-12: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
 $ fvi '{ ...it["j"] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `instance`.
+stdin: program:1:6-12: Cannot convert a value of type `instance` to `record`.
 --
 exit 1
 
 $ fvi '{ ...it["s"] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `string`.
+stdin: program:1:6-12: Cannot convert a value of type `string` to `record`.
 --
 exit 1
 
 $ fvi '{ ...it["n"] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `null`.
+stdin: program:1:6-12: Cannot convert a value of type `null` to `record`.
 --
 exit 1
 
 $ fvi '{ ...it["u"] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `undefined`.
+stdin: program:1:6-12: Cannot convert a value of type `undefined` to `record`.
 --
 exit 1
 
 $ fvi '{ ...it["f"] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `float`.
+stdin: program:1:6-12: Cannot convert a value of type `float` to `record`.
 --
 exit 1
 
 #
-# A spread's literal operand, and three dots run into a number, `....5`, which
-# is `...` and the number `.5`: an error when evaluated, not when parsed.
+# A spread's literal operand (an empty record spreads into an array as no
+# elements, and an empty array into a record as no properties), and three
+# dots run into a number, `....5`, which is `...` and the number `.5`: an
+# error when evaluated, not when parsed.
 #
 
 $ fvi --no-read '[...{}]; [...[]]'
+[]
+[]
 --
-stderr:
-program:1:5-6: Argument 1 of `.concat()` must be a value of type `array`; got `record`.
---
-exit 1
 
 $ fvi --no-read '{ ...[] }'
+{}
 --
-stderr:
-program:1:6-7: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.
---
-exit 1
 
 $ fvi --no-read '[....5]'
 --
 stderr:
-program:1:5-6: Argument 1 of `.concat()` must be a value of type `array`; got `float`.
+program:1:5-6: Cannot convert a value of type `float` to `array`.
 --
 exit 1
 
@@ -181,16 +182,20 @@ exit 1
 $ fvi '{ ...it["a"], a: (it["q"]) }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.
+stdin: program:1:6-12: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
 $ fvi '[[...it["r"]]]' < values.fval
+[
+  [
+    {
+      key: @a,
+      value: 1
+    }
+  ]
+]
 --
-stderr:
-stdin: program:1:6-12: Argument 1 of `.concat()` must be a value of type `array`; got `record`.
---
-exit 1
 
 #
 # Limits: an array made with spreads may be no longer than any other, and its

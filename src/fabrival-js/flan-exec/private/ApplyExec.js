@@ -1,3 +1,4 @@
+import { Coercion } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
 import { ArgListExec } from '#p/ArgListExec';
@@ -15,12 +16,15 @@ import { MethodCaller } from '#p/MethodCaller';
 /**
  * The executable form of an `Apply`: what calling a method with its arguments
  * given as one array does. The target is evaluated, then the arguments'
- * expression, which must yield an array with no holes; then the method is
- * looked up on the target's value, the receiver, its argument count checked
- * against the array's length, and the method called with the array's
- * elements, and, if it has keyword arguments, their expression's value, which
- * must be a record, as the keyword arguments: each key a keyword, with its
- * value (see `MethodCaller`, which this shares with `CallExec`). Where the
+ * expression, which must yield an array with no holes (a spread's value: a
+ * non-array converts by the coercion protocol, `Coercion.spreadArrayOf()`);
+ * then the method is looked up on the target's value, the receiver, its
+ * argument count checked against the array's length, and the method called
+ * with the array's elements, and, if it has keyword arguments, their
+ * expression's value, which must be a record (or convert to one,
+ * `Coercion.spreadRecordOf()`), as the keyword arguments: each key a
+ * keyword, with its value (see `MethodCaller`, which this shares with
+ * `CallExec`). Where the
  * arguments' expression is the parser's desugaring of plain and optional
  * arguments only (`f(a, ?x)`), `Translator` gives the arguments as an
  * {@link ArgListExec} instead, which evaluates them directly, to the same
@@ -139,28 +143,29 @@ export class ApplyExec {
   }
 
   /**
-   * Evaluates the arguments' expression, and checks that the result is an
-   * array with no holes. An array with none has as many elements as its
-   * length, so the check costs nothing then; otherwise we walk its items to
-   * the first run of holes, each run being one item however long it is.
+   * Evaluates the arguments' expression, which is a spread's value (an array,
+   * or a value which converts to one by the coercion protocol, see
+   * `Coercion.spreadArrayOf()`), and checks that the array has no holes. An
+   * array with none has as many elements as its length, so the check costs
+   * nothing then; otherwise we walk its items to the first run of holes,
+   * each run being one item however long it is.
    *
    * @param {Environment} env The environment.
    * @returns {FabricArray} The array.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or produces
-   *   `void`, or its value is not an array with no holes.
+   *   `void`, its value does not convert to an array, or the array has a
+   *   hole.
    */
   #argsArray(env) {
     const exec  = /** @type {ExpressionExec} */ (this.#args);
     const value = Evaluation.valueOf(exec, env, this.#argsUse);
+    let   array;
 
-    if (value.typeName !== 'array') {
-      throw FabrivalRuntimeError.withSpan(
-        FabrivalRuntimeError.partWrongType(
-          'arguments', 'array', value.typeName),
-        exec.span);
+    try {
+      array = /** @type {FabricArray} */ (Coercion.spreadArrayOf(value));
+    } catch (e) {
+      throw FabrivalRuntimeError.withSpan(e, exec.span);
     }
-
-    const array = /** @type {FabricArray} */ (value);
 
     if (array.size !== array.length) {
       const items = array.items();
@@ -181,13 +186,15 @@ export class ApplyExec {
 
   /**
    * Evaluates the keyword arguments' expression, if there is one, which must
-   * yield a record, or the keyword arguments as a list.
+   * yield a record or a value which converts to one by the coercion protocol
+   * (a keyword spread's value, see `Coercion.spreadRecordOf()`), or the
+   * keyword arguments as a list.
    *
    * @param {Environment} env The environment.
    * @returns {?Map<string, BaseFabricValue>} The keyword arguments, from each
    *   keyword's name to its value, or `null` if the call has none.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails, produces
-   *   `void`, or yields a value which is not a record.
+   *   `void`, or yields a value which does not convert to a record.
    */
   #keywordsMap(env) {
     const exec = this.#keywords;
@@ -201,14 +208,15 @@ export class ApplyExec {
     const value = Evaluation.valueOf(exec, env,
       `the keyword arguments of a ${this.#caller.formName}`);
 
-    if (value.typeName !== 'record') {
-      throw FabrivalRuntimeError.withSpan(
-        FabrivalRuntimeError.partWrongType(
-          'keyword arguments', 'record', value.typeName),
-        exec.span);
+    let record;
+
+    try {
+      record = /** @type {FabricRecord} */ (Coercion.spreadRecordOf(value));
+    } catch (e) {
+      throw FabrivalRuntimeError.withSpan(e, exec.span);
     }
 
-    return new Map(/** @type {FabricRecord} */ (value).entries());
+    return new Map(record.entries());
   }
 
   /**

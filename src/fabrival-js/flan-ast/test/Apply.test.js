@@ -136,7 +136,7 @@ describe('Apply', () => {
         .toThrow('p@4+14: Arguments must not have holes; index 1 is a hole.');
       expect(run(Apply.of(Intrinsics.of(), 'array', Literal.of(new FabricInt(1n)),
         { path: 'p', start: 0, length: 5 })))
-        .toThrow('p@0+5: Arguments must be a value of type `array`; got `int`.');
+        .toThrow('p@0+5: Cannot convert a value of type `int` to `array`.');
     });
 
     test('requiring the arguments to produce a value', () => {

@@ -273,7 +273,9 @@ exit 1
 #
 # The method `concat`: this array's elements and holes, then each
 # argument's; a hole stays a hole, adjacent runs of holes join, and an array
-# within an argument is an element, not flattened.
+# within an argument is an element, not flattened. An argument which is not
+# an array converts by `as`, as a spread's value does (see
+# `flan/spreadEntries/`); one which does not convert is that error.
 #
 
 concat.flan:
@@ -297,7 +299,7 @@ $ fvi --no-read --write-format=compact --load-from=concat.flan
 $ fvi --no-read '[1].concat([2], 3)'
 --
 stderr:
-program:1:17: Argument 2 of `.concat()` must be a value of type `array`; got `int`.
+program:1:17: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 

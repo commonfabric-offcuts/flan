@@ -208,7 +208,9 @@ exit 1
 
 #
 # The method `overlay`: this record's properties with each argument's laid
-# over them, in order, a later record winning.
+# over them, in order, a later record winning. An argument which is not a
+# record converts by `as`, as a record spread's value does; one which does
+# not convert is that error.
 #
 
 overlay.flan:
@@ -228,7 +230,7 @@ $ fvi --no-read --write-format=compact --load-from=overlay.flan
 $ fvi --no-read '{ a: 1 }.overlay({}, [1])'
 --
 stderr:
-program:1:22-24: Argument 2 of `.overlay()` must be a value of type `record`; got `array`.
+program:1:22-24: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 

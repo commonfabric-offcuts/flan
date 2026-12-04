@@ -60,6 +60,8 @@ describe('array literals with expressions in them', () => {
     ${'[...x, (n), ...x]'}                | ${'[1,void,2,2,1,void,2]'}
     ${'[(n), ...[], (n)]'}                | ${'[2,2]'}
     ${'[[(n)], [...x]]'}                  | ${'[[2],[1,void,2]]'}
+    ${'[...s]'}                           | ${'["s"]'}
+    ${'[1, ...s, ...r]'}                  | ${'[1,"s"]'}
   `('$text evaluates to $expected', ({ text, expected }) => {
     expect(run(text, bindings)).toBe(expected);
   });
@@ -73,9 +75,9 @@ describe('array literals with expressions in them', () => {
 
   test.each`
     text                         | message
-    ${'[...s]'}                  | ${'`s`: Argument 1 of `.concat()` must be a value of type `array`; got `string`.'}
-    ${'[1, ...s]'}               | ${'`s`: Argument 1 of `.concat()` must be a value of type `array`; got `string`.'}
-    ${'[(n), ...x, ...r]'}       | ${'`r`: Argument 2 of `.concat()` must be a value of type `array`; got `record`.'}
+    ${'[...n]'}                  | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[1, ...n]'}               | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[(n), ...x, ...n]'}       | ${'`n`: Cannot convert a value of type `int` to `array`.'}
     ${'[void * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[1, void * ([-1][0])]'}   | ${'`[-1][0]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
   `('$text fails with: $message', ({ text, message }) => {
@@ -123,7 +125,7 @@ describe('errors about a method argument', () => {
 
   test('are located at the argument, inside any parentheses', () => {
     expect(() => run('[1].concat([2], (3))'))
-      .toThrow('`3`: Argument 2 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`3`: Cannot convert a value of type `int` to `array`.');
     expect(() => run('[1].hash(("x"))'))
       .toThrow('`"x"`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
   });
@@ -131,17 +133,17 @@ describe('errors about a method argument', () => {
   test('with a spread among the arguments, are located at the arguments', () => {
     // The call is an `Apply`, whose arguments are one expression.
     expect(() => run('[1].concat([2], ...[[3], 4])'))
-      .toThrow('`([2], ...[[3], 4])`: Argument 3 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`([2], ...[[3], 4])`: Cannot convert a value of type `int` to `array`.');
     expect(() => run('[1].concat(...[[2]], 5)'))
-      .toThrow('`(...[[2]], 5)`: Argument 2 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`(...[[2]], 5)`: Cannot convert a value of type `int` to `array`.');
     expect(() => run('[1].concat(...[5])'))
-      .toThrow('`[5]`: Argument 1 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`[5]`: Cannot convert a value of type `int` to `array`.');
   });
 
   test('from another method are not this call\'s argument\'s', () => {
     // The inner call's error has its span already, which no outer call
     // replaces.
     expect(() => run('[1].concat([2].concat(3))'))
-      .toThrow('`3`: Argument 1 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`3`: Cannot convert a value of type `int` to `array`.');
   });
 });

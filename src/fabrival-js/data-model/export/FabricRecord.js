@@ -2,6 +2,7 @@ import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { Coercion } from '#x/Coercion';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
@@ -366,6 +367,31 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
+   * The method `op as`, a record's side of the coercion protocol (see
+   * `Coercion.coerce()`): the record as an `array` of its properties, in key
+   * order, each a record `{ key: <symbol>, value: <value> }`. Any other
+   * target is no answer.
+   *
+   * @param {BaseFabricValue} type The target.
+   * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
+   */
+  ['_model_op as'](type) {
+    if (!((type instanceof FabricSymbol) && (type.string === 'array'))) {
+      return null;
+    }
+
+    const elements = [];
+
+    for (const [key, value] of this.#properties) {
+      elements.push(new FabricRecord([
+        ['key', new FabricSymbol(key)], ['value', value]
+      ]));
+    }
+
+    return new FabricArray(elements);
+  }
+
+  /**
    * The method `filter`: makes a record of the properties for which the
    * given function, called once for each property in key order (that of
    * {@link #keys}) with two arguments, the key (a `symbol`) and the value,
@@ -479,12 +505,18 @@ export class FabricRecord extends BaseFabricValue {
    * argument's laid over them, in order, so that a later record's property
    * wins over an earlier one's of the same key. It takes any number of
    * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
-   * a `record`. Where the result is equal to one of the records given (when
+   * a `record`, or a value which converts to one by the coercion protocol
+   * (`Coercion.spreadRecordOf()`), as a record spread's value does: so a
+   * record literal's spread of an array of `{ key, value }` pairs lays its
+   * pairs over. Where the result is equal to one of the records given (when
    * every other one is empty), it is that record, not a copy.
    *
-   * @param {...BaseFabricValue} records The records to lay over this one.
+   * @param {...BaseFabricValue} records The records to lay over this one, or
+   *   values which convert to records.
    * @returns {FabricRecord} The record.
-   * @throws {FabrivalRuntimeError} Thrown if an argument is not a `record`.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not a `record`
+   *   and does not convert to one (the conversion's error, located at the
+   *   argument).
    */
   _model_overlay(...records) {
     // A program's values, so checked: what they are is not known by
@@ -494,16 +526,18 @@ export class FabricRecord extends BaseFabricValue {
     /** @type {?FabricRecord} The one non-empty record so far, if just one. */
     let nonEmpty = (count === 0) ? null : this;
 
-    for (let i = 0; i < records.length; i++) {
-      const record = records[i];
+    /** @type {Array<FabricRecord>} The arguments, each as a record. */
+    const pieces = [];
 
-      if (!(record instanceof FabricRecord)) {
-        throw FabrivalRuntimeError.methodArgType(
-          'overlay', i + 1, 'record', record.typeName);
-      } else if (record.size !== 0) {
+    for (let i = 0; i < records.length; i++) {
+      const record = FabricRecord.#spreadArg(records[i], 'overlay', i + 1);
+
+      if (record.size !== 0) {
         nonEmpty = record;
         count++;
       }
+
+      pieces.push(record);
     }
 
     if (count === 0) {
@@ -515,10 +549,8 @@ export class FabricRecord extends BaseFabricValue {
 
     const entries = [...this.#properties];
 
-    for (const record of records) {
-      const that = /** @type {FabricRecord} */ (record);
-
-      entries.push(...that.#properties);
+    for (const record of pieces) {
+      entries.push(...record.#properties);
     }
 
     return new FabricRecord(entries);
@@ -640,6 +672,31 @@ export class FabricRecord extends BaseFabricValue {
       default: {
         return null;
       }
+    }
+  }
+
+  /**
+   * Gets a method's argument which takes a record spread's value as a record:
+   * a record itself, and anything else converted to one by the coercion
+   * protocol (`Coercion.spreadRecordOf()`), a failure being located at the
+   * argument.
+   *
+   * @param {BaseFabricValue} arg The argument.
+   * @param {string} name The method's name, for an error.
+   * @param {number} index The argument's index, counting from `1`.
+   * @returns {FabricRecord} The record.
+   * @throws {FabrivalRuntimeError} Thrown if the argument is not a record and
+   *   does not convert to one.
+   */
+  static #spreadArg(arg, name, index) {
+    if (arg instanceof FabricRecord) {
+      return arg;
+    }
+
+    try {
+      return /** @type {FabricRecord} */ (Coercion.spreadRecordOf(arg));
+    } catch (e) {
+      throw FabrivalRuntimeError.atArg(e, name, index);
     }
   }
 

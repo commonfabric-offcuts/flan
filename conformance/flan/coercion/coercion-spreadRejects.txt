@@ -1,0 +1,105 @@
+#
+# Coercions between arrays and other types rejected, and spreads which do
+# not convert.
+#
+
+#
+# An array which does not fit the type it is converted to: which element,
+# and why.
+#
+
+$ fvi --no-read '["ab"] as @string'
+--
+stderr:
+program:1:1-17: Cannot convert an `array` to `string`: element 0 is not a one-code-point `string`.
+--
+exit 1
+
+$ fvi --no-read '["a", void] as @string'
+--
+stderr:
+program:1:1-22: Cannot convert an `array` to `string`: element 1 is a hole.
+--
+exit 1
+
+$ fvi --no-read '[1, 256] as @blob'
+--
+stderr:
+program:1:1-17: Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.
+--
+exit 1
+
+$ fvi --no-read '[-1] as @blob'
+--
+stderr:
+program:1:1-13: Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.
+--
+exit 1
+
+$ fvi --no-read '[1] as @record'
+--
+stderr:
+program:1:1-14: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+--
+exit 1
+
+$ fvi --no-read '[{ key: @a, value: 1, x: 2 }] as @record'
+--
+stderr:
+program:1:1-40: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+--
+exit 1
+
+$ fvi --no-read '[{ key: "a", value: 1 }] as @record'
+--
+stderr:
+program:1:1-35: Cannot convert an `array` to `record`: the `key` of element 0 is not a `symbol`.
+--
+exit 1
+
+$ fvi --no-read '[{ key: @a, value: 1 }, { key: @a, value: 2 }] as @record'
+--
+stderr:
+program:1:1-57: Cannot convert an `array` to `record`: elements 0 and 1 have the same `key`.
+--
+exit 1
+
+#
+# A spread which does not convert: the conversion's error, at the spread's
+# operand.
+#
+
+$ fvi --no-read '[...5]'
+--
+stderr:
+program:1:5: Cannot convert a value of type `int` to `array`.
+--
+exit 1
+
+$ fvi --no-read '{ ..."x" }'
+--
+stderr:
+program:1:6-8: Cannot convert a value of type `string` to `record`.
+--
+exit 1
+
+$ flan --eval 'fn f(...xs) => xs; => f(...@sym)'
+--
+stderr:
+program:1:28-31: Cannot convert a value of type `symbol` to `array`.
+--
+exit 1
+
+$ flan --eval 'fn g(:x) => x; => g(...: [1])'
+--
+stderr:
+program:1:26-28: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+--
+exit 1
+
+$ fvi --no-read '[1].concat([2], 3)'
+--
+stderr:
+program:1:17: Cannot convert a value of type `int` to `array`.
+--
+exit 1

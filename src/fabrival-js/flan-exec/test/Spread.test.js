@@ -67,7 +67,7 @@ describe('spreads', () => {
       .toStrictEqual(['x']);
     expect(run('{ ...x }')).toThrow(FabrivalRuntimeError);
     expect(run('{ ...x }'))
-      .toThrow('Argument 1 of `.overlay()` must be a value of type `record`; got `int`.');
+      .toThrow('Cannot convert a value of type `int` to `record`.');
 
     const result = /** @type {FabricRecord} */ (run('{ ...r, b: 3 }')());
 
@@ -91,20 +91,21 @@ describe('spreads', () => {
     expect(value('{ a: void, ...{ a: 1 } }').size).toBe(1);
   });
 
-  test('in an array literal, the array\'s items, which must be an array', () => {
+  test('in an array literal, the array\'s items, which must be an array or convert to one', () => {
     const env = new Vat().globalEnvironment.with('x', new FabricInt(1n));
     const run = (text) => runner(text, env);
 
     // In an array literal, a spread's array is an argument of the `concat`
-    // call the literal desugars to.
+    // call the literal desugars to, which converts a non-array by `as`.
     expect(run('[...x]'))
-      .toThrow('Argument 1 of `.concat()` must be a value of type `array`');
+      .toThrow('Cannot convert a value of type `int` to `array`.');
     expect(run('{ ...x }'))
-      .toThrow('Argument 1 of `.overlay()` must be a value of type `record`');
+      .toThrow('Cannot convert a value of type `int` to `record`.');
     // Among a call's arguments, a spread's operand is the arguments of the
-    // `Apply` the call is.
+    // `Apply` the call is, converted the same way.
     expect(run('[1].f(...x)'))
-      .toThrow('Arguments must be a value of type `array`');
+      .toThrow('Cannot convert a value of type `int` to `array`.');
+    expect(/** @type {FabricArray} */ (run('[..."ab"]')()).length).toBe(2);
   });
 
   test.each`

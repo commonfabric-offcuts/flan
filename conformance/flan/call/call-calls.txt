@@ -216,7 +216,7 @@ exit 1
 $ fvi 'iota(...1)' < value.fval
 --
 stderr:
-stdin: program:1:9: Arguments must be a value of type `array`; got `int`.
+stdin: program:1:9: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 
