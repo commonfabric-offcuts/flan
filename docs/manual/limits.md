@@ -458,7 +458,7 @@ carry its state from one time round to the next.
   beyond the string and the output in progress: a string of 128 million
   ASCII characters writes in about 1 second and 0.8 GiB at an unlimited
   [output width](./fvi/fvi-tty.md#the-output-width) (the default when the
-  output is not a terminal), and in about 2.5 seconds and 0.9 GiB at a width
+  output is not a terminal), and in about 2 seconds and 0.9 GiB at a width
   of 80; one of 8 million characters outside ASCII, at a width of 80, in
   about 2 seconds and 0.3 GiB. A value printed with a
   [style](./runtime/data-formats.md#the-style-keyword-arguments) costs the
