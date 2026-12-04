@@ -10,9 +10,7 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
 /** @typedef {import('#p/LoopExec').LoopExec} LoopExec */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
-/**
- * @typedef {import('#p/FunctionDefsExec').FunctionDefsExec} FunctionDefsExec
- */
+/** @typedef {import('#p/FuncsExec').FuncsExec} FuncsExec */
 /** @typedef {import('#p/VarDefExec').VarDefExec} VarDefExec */
 /** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 /** @typedef {import('#p/VarRefExec').VarRefExec} VarRefExec */
@@ -36,7 +34,7 @@ import { FabrivalRuntimeError } from '@this/error';
  */
 
 /**
- * @typedef {ExpressionExec|VarDefExec|FunctionDefsExec|VarSetExec}
+ * @typedef {ExpressionExec|VarDefExec|FuncsExec|VarSetExec}
  *   StatementExec
  * A statement, translated: an expression; a definition (a declaration or a
  * run of function definitions), which has `bind(env)`, giving the

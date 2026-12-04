@@ -1,6 +1,6 @@
 import { FabrivalRuntimeError } from '@this/error';
 
-import { FunctionDefsExec } from '#p/FunctionDefsExec';
+import { FuncsExec } from '#p/FuncsExec';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarSetExec } from '#p/VarSetExec';
 
@@ -70,7 +70,7 @@ export class StatementSequenceExec {
 
       try {
         if ((statement instanceof VarDefExec)
-            || (statement instanceof FunctionDefsExec)) {
+            || (statement instanceof FuncsExec)) {
           current = statement.bind(current);
           continue;
         } else if (statement instanceof VarSetExec) {

@@ -42,10 +42,9 @@ export class AstPayload {
 
   /**
    * @type {string} The types of the statement nodes (the expression nodes
-   * and the definitions), as argument errors name what a node must be.
+   * and assignments), as argument errors name what a node must be.
    */
-  static STATEMENT_TYPES =
-    `${AstPayload.EXPRESSION_TYPES}|VarDef|FunctionDefs|VarSet`;
+  static STATEMENT_TYPES = `${AstPayload.EXPRESSION_TYPES}|VarSet`;
 
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = 'core.flan.ast';
@@ -54,8 +53,7 @@ export class AstPayload {
    * @type {ReadonlyArray<string>} The kinds of node which are statements
    * but not expressions.
    */
-  static #STATEMENT_ONLY_KINDS =
-    Object.freeze(['varDef', 'functionDefs', 'varSet']);
+  static #STATEMENT_ONLY_KINDS = Object.freeze(['varSet']);
 
   /**
    * Tells whether something is an expression node, one of the kinds
@@ -69,9 +67,8 @@ export class AstPayload {
   }
 
   /**
-   * Tells whether something is a statement node: an expression node, or one
-   * of the kinds which are statements only (a declaration, a run of function
-   * definitions, or an assignment).
+   * Tells whether something is a statement node: an expression node, or an
+   * assignment.
    *
    * @param {*} node The thing.
    * @returns {boolean} Whether it is.
@@ -92,9 +89,9 @@ export class AstPayload {
   }
 
   /**
-   * Gets the names a statement declares, for a statement sequence's or a
-   * block's check that no name is declared twice: a `VarDef`'s name, or the
-   * names of a `FunctionDefs`' functions.
+   * Gets the names a statement of a statement sequence declares, for its
+   * check that no name is declared twice: a `VarDef`'s name, or the names of
+   * a `FunctionDefs`' functions.
    *
    * @param {*} statement The statement.
    * @returns {?ReadonlyArray<string>} The names, or `null` if the statement

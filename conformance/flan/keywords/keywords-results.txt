@@ -211,7 +211,8 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
             length: 2,
             start: 8
           },
-          statements: [
+          statements: [],
+          vars: [
             #core.flan.ast.VarDef@1 {
               expr: #core.flan.ast.VarRef@1 {
                 name: @x,
@@ -272,43 +273,30 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
 
 $ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
 #core.flan.ast.Block@1 {
-  span: {
-    length: 23,
-    path: "program",
-    start: 0
-  },
-  statements: [
-    #core.flan.ast.FunctionDefs@1 {
-      functions: [
-        #core.flan.ast.Function@1 {
-          expr: #core.flan.ast.VarRef@1 {
-            name: @a,
-            span: {
-              length: 1,
-              start: 22
-            }
-          },
-          name: @f,
-          params: [
-            {
-              kind: @required,
-              name: @a
-            },
-            {
-              key: @k,
-              kind: @keyword,
-              name: @b
-            },
-            {
-              key: @c,
-              kind: @optKeyword,
-              name: @c
-            }
-          ],
-          span: {
-            length: 23,
-            start: 0
-          }
+  funcs: [
+    #core.flan.ast.Function@1 {
+      expr: #core.flan.ast.VarRef@1 {
+        name: @a,
+        span: {
+          length: 1,
+          start: 22
+        }
+      },
+      name: @f,
+      params: [
+        {
+          kind: @required,
+          name: @a
+        },
+        {
+          key: @k,
+          kind: @keyword,
+          name: @b
+        },
+        {
+          key: @c,
+          kind: @optKeyword,
+          name: @c
         }
       ],
       span: {
@@ -316,6 +304,12 @@ $ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
         start: 0
       }
     }
-  ]
+  ],
+  span: {
+    length: 23,
+    path: "program",
+    start: 0
+  },
+  statements: []
 }
 --

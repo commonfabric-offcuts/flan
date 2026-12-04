@@ -58,7 +58,8 @@ $ flan --eval 'core.dataFormats.flanCode.read(stdin)' < prog.flan
     path: "stdin",
     start: 0
   },
-  statements: [
+  statements: [],
+  vars: [
     #core.flan.ast.VarDef@1 {
       expr: #core.flan.ast.Literal@1 {
         span: {
@@ -169,7 +170,8 @@ $ flan --eval 'core.dataFormats.flanCode.read(stdin)' < prog.flan
     path: "stdin",
     start: 0
   },
-  statements: [
+  statements: [],
+  vars: [
     #core.flan.ast.VarDef@1 {
       expr: #core.flan.ast.Literal@1 {
         span: {

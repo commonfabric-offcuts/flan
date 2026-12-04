@@ -137,8 +137,8 @@ export class FunctionExec {
    * Makes a new function, whose calls evaluate its expression in a scope
    * inside an environment given later, in the given holder, which must be
    * set before the function is first called: the environment it closes over.
-   * This is how a run of function definitions (see `FunctionDefsExec`) makes
-   * functions which close over the environment binding them all.
+   * This is how a block's functions (see `FuncsExec`) make functions which
+   * close over the environment binding them all.
    *
    * @param {Environment} env The environment the function is made in, which
    *   must be of a vat (which it takes its `iota` from).

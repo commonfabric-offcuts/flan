@@ -1355,7 +1355,7 @@ describe('bracket forms where `void` is accepted', () => {
       ? [node.name]
       : [];
     const parts = ['target', 'args', 'test', 'then', 'else', 'result',
-      'statements', 'operands', 'expr', 'functions'];
+      'vars', 'funcs', 'statements', 'operands', 'expr', 'functions'];
 
     return [
       ...parts.flatMap((part) => {

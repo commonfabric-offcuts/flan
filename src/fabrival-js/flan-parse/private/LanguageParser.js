@@ -235,6 +235,74 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Makes the block for statements parsed one by one, as {@link
+   * #parseBlockBody} gives them, with the given result, span, and breaker,
+   * per the manual's page on Flan AST types: its leading `const` and `let`
+   * declarations are its `vars`, the function statements right after them its
+   * `funcs`, and the statements after those its `statements`. At the first
+   * declaration after a statement, or `const` or `let` after a function
+   * statement, a block nested in it begins, which has the rest (and the
+   * result) and is its result in turn, and so on: the nesting gives each
+   * definition the scope it has in the text. A nested block's span runs from
+   * its first definition to the end of the whole block's; it is marked as
+   * passing its result through (see {@link #transparentForms}), as the whole
+   * one is by whoever made it.
+   *
+   * @param {Array<FlanStatement>} statements The statements, as parsed.
+   * @param {?FlanExpression} result The result, or `null` for none.
+   * @param {?TextSpan} span The whole block's span, or `null` for none.
+   * @param {?string} [breaker] The name the whole block's breaker is bound
+   *   to, or `null` (the default) for none.
+   * @returns {Block} The block.
+   */
+  blockOf(statements, result, span, breaker = null) {
+    /** @type {Array<VarDef>} */
+    const vars  = [];
+    /** @type {Array<FlanFunction>} */
+    const funcs = [];
+    /** @type {Array<FlanStatement>} */
+    const body  = [];
+
+    for (let at = 0; at < statements.length; at++) {
+      const statement = statements[at];
+      const isVar     = (statement.kind === 'varDef');
+      const isFunc    = !isVar && (statement.kind === 'function')
+        && this.#functionStatements.has(statement);
+
+      if ((isVar && ((funcs.length !== 0) || (body.length !== 0)))
+          || (isFunc && (body.length !== 0))) {
+        const rest     = statements.slice(at);
+        const restSpan = LanguageParser.#restSpanOf(statement, span);
+        const inner    = this.blockOf(rest, result, restSpan);
+
+        this.#transparentForms.add(inner);
+
+        return Block.of(body, inner, span, breaker, vars, funcs);
+      } else if (isVar) {
+        vars.push(/** @type {VarDef} */ (statement));
+      } else if (isFunc) {
+        funcs.push(/** @type {FlanFunction} */ (statement));
+      } else {
+        body.push(statement);
+      }
+    }
+
+    return Block.of(body, result, span, breaker, vars, funcs);
+  }
+
+  /**
+   * Tells whether a statement as parsed (see {@link #parseBlockBody}) is a
+   * function statement: a named `fn` standing alone, which defines its name.
+   *
+   * @param {FlanStatement} statement The statement.
+   * @returns {boolean} Whether it is.
+   */
+  isFunctionStatement(statement) {
+    return (statement.kind === 'function')
+      && this.#functionStatements.has(statement);
+  }
+
+  /**
    * Parses one expression: through the end of the text; or, when in a
    * list, through the `;`, line break, or end of text that ends it; or,
    * when inside a delimiter, through the closing delimiter that ends it
@@ -403,9 +471,7 @@ export class LanguageParser extends LanguageValueParser {
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
       }
 
-      return {
-        statements: this.groupStatements(statements), result, separated
-      };
+      return { statements, result, separated };
     } finally {
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
@@ -517,7 +583,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_restoreLineMode(lineMode, open.position);
 
-    const node = Block.of(statements, result, this.#spanOf(open.position));
+    const node = this.blockOf(statements, result, this.#spanOf(open.position));
 
     this.#transparentForms.add(node);
 
@@ -1570,8 +1636,8 @@ export class LanguageParser extends LanguageValueParser {
       this.#blockNames.pop();
     }
 
-    const node = Block.of(/** @type {*} */ (body.statements), body.result,
-      this.#spanOf(keyword.position), name);
+    const node = Block.of([...body.statements], body.result,
+      this.#spanOf(keyword.position), name, [...body.vars], [...body.funcs]);
 
     this.#bareForms.set(node,
       { word: Block.KEYWORD, location: keyword.location });
@@ -2817,10 +2883,10 @@ export class LanguageParser extends LanguageValueParser {
    * `[<name>]` by an `If` on an `IsVoid` of it:
    *
    * ```
-   * Block { statements: [VarDef { name: "opt value", expr: <operand>,
-   *   opt: true }], result: If { test: IsVoid { expr: VarRef { name:
-   *   "opt value" } }, then: Literal [], else: <array of the VarRef>
-   *   } }
+   * Block { vars: [VarDef { name: "opt value", expr: <operand>,
+   *   opt: true }], statements: [], result: If { test: IsVoid { expr:
+   *   VarRef { name: "opt value" } }, then: Literal [], else: <array of
+   *   the VarRef> } }
    * ```
    *
    * Each node has the span of the item, from its `?`.
@@ -2833,14 +2899,15 @@ export class LanguageParser extends LanguageValueParser {
     const name     = LanguageParser.#OPT_VALUE_NAME;
 
     return Block.of(
-      [VarDef.of(name, /** @type {*} */ (item.expression), span, true)],
+      [],
       If.of(
         IsVoid.of(VarRef.of(name, span), span),
         Literal.of(new FabricArray([]), span),
         this._prot_arrayNodeOf(
           [new NodeBox(VarRef.of(name, span))], [span], span),
         span),
-      span);
+      span, null,
+      [VarDef.of(name, /** @type {*} */ (item.expression), span, true)]);
   }
 
   /**
@@ -2942,7 +3009,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (blockResult !== node.result) {
         result = Block.of([...node.statements], blockResult, node.span,
-          node.breaker);
+          node.breaker, [...node.vars], [...node.funcs]);
       }
     }
 
@@ -3218,6 +3285,26 @@ export class LanguageParser extends LanguageValueParser {
    * base must not begin with a sign (see {@link #parseLeveled}).
    */
   static #POWER_OPERATOR = '**';
+
+  /**
+   * Gets the span of a nested block made by {@link #blockOf}: from the start
+   * of its first statement to the end of the block it is nested in.
+   *
+   * @param {FlanStatement} first Its first statement.
+   * @param {?TextSpan} outer The span of the block it is nested in, or
+   *   `null` for none.
+   * @returns {?TextSpan} The span, or `null` if either has none.
+   */
+  static #restSpanOf(first, outer) {
+    const start = first.span?.start;
+
+    if ((outer === null) || (start === undefined)
+        || (outer.start === undefined) || (outer.length === undefined)) {
+      return null;
+    }
+
+    return { start, length: (outer.start + outer.length) - start };
+  }
 
   /**
    * Indicates whether a token, the first of an operand, begins it with a sign

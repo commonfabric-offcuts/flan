@@ -147,11 +147,14 @@ describe('FunctionDefs', () => {
 
       expect(() => StatementSequence.of([VarDef.of('f', one), defs]))
         .toThrow(FabrivalArgError);
-      expect(() => Block.of([defs, VarDef.of('f', one)]))
+      expect(() => Block.of([], null, null, null, [VarDef.of('f', one)],
+        [fnNode('f')]))
         .toThrow(FabrivalArgError);
-      expect(() => Block.of([defs, FunctionDefs.of([fnNode('f')])]))
+      expect(() => Block.of([], null, null, null, [],
+        [fnNode('f'), fnNode('f')]))
         .toThrow(FabrivalArgError);
-      expect(() => Block.of([defs, VarDef.of('g', one)])).not.toThrow();
+      expect(() => Block.of([], null, null, null, [VarDef.of('g', one)],
+        [fnNode('f')])).not.toThrow();
     });
   });
 
@@ -175,7 +178,8 @@ describe('FunctionDefs', () => {
       const block = /** @type {Block} */ (
         FlanParser.parseExpression('{ fn a() => 1; fn b() => 2; => a }'));
 
-      expect(block.statements.map((s) => s.kind)).toEqual(['functionDefs']);
+      expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
+      expect(block.statements).toEqual([]);
     });
 
     test.each([

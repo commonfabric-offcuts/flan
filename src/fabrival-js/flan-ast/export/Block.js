@@ -7,36 +7,43 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 /** @typedef {import('#x/Call').FlanStatement} FlanStatement */
+/** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/VarDef').VarDef} VarDef */
 
 /**
- * A block, per the manual's Flan page: an expression made of statements,
- * each an expression, a `const` declaration, or a run of function
- * definitions, evaluated in order in a scope of its own, and optionally a
- * result, the expression of a final `=>` statement. The block produces its
- * result's value, or `void` if it has no result (or its result produces
- * none); the statements' own values are not used. Make one directly with
- * {@link Block.of}.
+ * A block, per the manual's Flan page: an expression made of definitions and
+ * statements, evaluated in a scope of its own, and optionally a result, the
+ * expression of a final `=>` statement. The block produces its result's value,
+ * or `void` if it has no result (or its result produces none); the
+ * statements' own values are not used. Make one directly with {@link
+ * Block.of}.
  *
- * A block is one scope, as a statement sequence is: a name it declares is in
- * scope from the statement after the declaration to the end of the block,
- * the result included (and, for a name a run of function definitions binds,
- * in the run's functions too), and hides a binding of the same name outside
- * the block. A block declares a name at most once.
+ * A block's bindings are stated up front, in two sections evaluated before its
+ * statements: `vars`, its `VarDef`s (`const` and `let` declarations),
+ * evaluated in order, each seeing only those before it; then `funcs`, its
+ * named `Function`s, made all together (`letrec`), each seeing all of the
+ * block's `vars` and `funcs`, itself included. Then the statements (each an
+ * expression or an assignment) are evaluated in order, and then the result,
+ * all with every one of the block's names bound. A block binds a name at most
+ * once, and its names hide bindings of the same names outside it. Text whose
+ * definitions come after a statement, or whose `const` or `let` comes after a
+ * `fn`, is parsed as blocks nested in one another, each inner one the result
+ * of the one around it (see the manual's page on Flan AST types).
  *
  * A block may also have a breaker: then evaluating it makes a new breaker
  * (an object whose method `break` ends the block's evaluation early), bound
- * under the block's `breaker` name for its statements and result, and the
- * block produces at once whatever a call of the breaker's `break` gives it,
- * if one is made while the block is being evaluated. The syntax `block
- * <name> { ... }` makes such a block, binding the breaker under the name
- * `break <name>` (which the forms `break <name> => ...` and `breaker <name>`
- * refer to); the node itself binds whatever name it holds.
+ * under the block's `breaker` name for its definitions, statements, and
+ * result, and the block produces at once whatever a call of the breaker's
+ * `break` gives it, if one is made while the block is being evaluated. The
+ * syntax `block <name> { ... }` makes such a block, binding the breaker under
+ * the name `break <name>` (which the forms `break <name> => ...` and `breaker
+ * <name>` refer to); the node itself binds whatever name it holds.
  *
  * As a value, it is the instance
- * `core.flan.ast.Block@1 { breaker, statements, result }`, `breaker` and
- * `result` only if there are such (see the manual's page on Flan AST types);
- * `breaker` is a `symbol`, which the getter {@link #breaker} gives as a
- * string.
+ * `core.flan.ast.Block@1 { breaker, vars, funcs, statements, result }`,
+ * `breaker` and `result` only if there are such and `vars` and `funcs` only if
+ * not empty (see the manual's page on Flan AST types); `breaker` is a
+ * `symbol`, which the getter {@link #breaker} gives as a string.
  */
 export class Block extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -44,6 +51,12 @@ export class Block extends FabricInstance {
 
   /** @type {?string} The name the breaker is bound to, or `null` for none. */
   #breaker;
+
+  /** @type {ReadonlyArray<VarDef>} The variable definitions, in order. */
+  #vars;
+
+  /** @type {ReadonlyArray<FlanFunction>} The functions, in order. */
+  #funcs;
 
   /**
    * @type {ReadonlyArray<FlanStatement>} The statements, in order.
@@ -57,52 +70,67 @@ export class Block extends FabricInstance {
    * Constructs an instance. Use {@link Block.of} (or `FlanParser`) rather
    * than calling this directly.
    *
-   * @param {Array<FlanStatement>} statements The statements, in
-   *   order, possibly none, no two of them declarations of one name.
+   * @param {Array<FlanStatement>} statements The statements, in order,
+   *   possibly none: expressions and assignments.
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [breaker] The name the block's breaker is bound to, or
    *   `null` (the default) for a block with no breaker.
+   * @param {Array<VarDef>} [vars] The variable definitions, in order,
+   *   possibly none (the default).
+   * @param {Array<FlanFunction>} [funcs] The functions, in order, each with
+   *   a name, possibly none (the default). No name may be both a variable's
+   *   and a function's, nor any one's twice.
    */
-  constructor(statements, result = null, span = null, breaker = null) {
-    if (!Array.isArray(statements)) {
+  constructor(statements, result = null, span = null, breaker = null,
+      vars = [], funcs = []) {
+    if (!Array.isArray(statements)
+        || !statements.every((s) => AstPayload.isStatement(s))) {
       throw FabrivalArgError.mustBe('statements', Block.#STATEMENTS);
-    }
-
-    const declared = new Set();
-
-    for (const statement of statements) {
-      const names = AstPayload.declaredNamesOf(statement);
-
-      if (names !== null) {
-        for (const name of names) {
-          if (declared.has(name)) {
-            throw FabrivalArgError.mustBe(
-              'statements', 'without two declarations of one name');
-          }
-          declared.add(name);
-        }
-      } else if (!AstPayload.isStatement(statement)) {
-        throw FabrivalArgError.mustBe('statements', Block.#STATEMENTS);
-      }
-    }
-
-    if ((result !== null) && !AstPayload.isExpression(result)) {
+    } else if (!Array.isArray(vars)
+        || !vars.every((v) => v?.kind === 'varDef')) {
+      throw FabrivalArgError.mustBe('vars', 'Array<VarDef>');
+    } else if (!Array.isArray(funcs)
+        || !funcs.every((f) => (f?.kind === 'function') && (f.name !== null))) {
+      throw FabrivalArgError.mustBe('funcs', 'Array<Function>, each named');
+    } else if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FabrivalArgError.mustBe('result', Block.#RESULT);
     } else if ((breaker !== null) && (typeof breaker !== 'string')) {
       throw FabrivalArgError.mustBe('breaker', 'string|null');
     }
 
+    const declared = new Set();
+
+    for (const { name } of [...vars, ...funcs]) {
+      if (declared.has(name)) {
+        throw FabrivalArgError.mustBe(
+          'vars and funcs', 'without two definitions of one name');
+      }
+      declared.add(name);
+    }
+
+    const theVars       = Object.freeze([...vars]);
+    const theFuncs      = Object.freeze([...funcs]);
     const theStatements = Object.freeze([...statements]);
     const theSpan       = AstPayload.spanOf(span);
 
     /** @type {Array<[string, *]>} */
-    const fields = [['statements', AstPayload.array(theStatements)]];
+    const fields = [];
 
     if (breaker !== null) {
-      fields.unshift(['breaker', AstPayload.symbol(breaker)]);
+      fields.push(['breaker', AstPayload.symbol(breaker)]);
     }
+
+    if (theVars.length !== 0) {
+      fields.push(['vars', AstPayload.array(theVars)]);
+    }
+
+    if (theFuncs.length !== 0) {
+      fields.push(['funcs', AstPayload.array(theFuncs)]);
+    }
+
+    fields.push(['statements', AstPayload.array(theStatements)]);
 
     if (result !== null) {
       fields.push(['result', result]);
@@ -110,6 +138,8 @@ export class Block extends FabricInstance {
 
     super(Block.TAG, AstPayload.payload(fields, theSpan));
 
+    this.#vars       = theVars;
+    this.#funcs      = theFuncs;
     this.#statements = theStatements;
     this.#result     = result;
     this.#span       = theSpan;
@@ -126,6 +156,14 @@ export class Block extends FabricInstance {
    */
   get breaker() {
     return this.#breaker;
+  }
+
+  /**
+   * @returns {ReadonlyArray<FlanFunction>} The functions, in order, each
+   * with a name.
+   */
+  get funcs() {
+    return this.#funcs;
   }
 
   /** @returns {'block'} The kind of node this is. */
@@ -149,6 +187,11 @@ export class Block extends FabricInstance {
    */
   get statements() {
     return this.#statements;
+  }
+
+  /** @returns {ReadonlyArray<VarDef>} The variable definitions, in order. */
+  get vars() {
+    return this.#vars;
   }
 
   //
@@ -199,17 +242,22 @@ export class Block extends FabricInstance {
   /**
    * Makes an instance.
    *
-   * @param {Array<FlanStatement>} statements The statements, in
-   *   order, possibly none, no two of them declarations of one name.
+   * @param {Array<FlanStatement>} statements The statements, in order,
+   *   possibly none: expressions and assignments.
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [breaker] The name the block's breaker is bound to, or
    *   `null` (the default) for a block with no breaker.
+   * @param {Array<VarDef>} [vars] The variable definitions, in order,
+   *   possibly none (the default).
+   * @param {Array<FlanFunction>} [funcs] The functions, in order, each with
+   *   a name, possibly none (the default).
    * @returns {Block} The instance.
    */
-  static of(statements, result = null, span = null, breaker = null) {
-    return new Block(statements, result, span, breaker);
+  static of(statements, result = null, span = null, breaker = null,
+      vars = [], funcs = []) {
+    return new Block(statements, result, span, breaker, vars, funcs);
   }
 
   static {

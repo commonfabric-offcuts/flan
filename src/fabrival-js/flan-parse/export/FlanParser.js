@@ -1,7 +1,8 @@
-import { Block, FlanAst, StatementSequence } from '@this/flan-ast';
+import { FlanAst, StatementSequence } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
+/** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
@@ -113,8 +114,8 @@ export class FlanParser {
   static parseBlock(source, path = null, options = {}) {
     const parser = new LanguageParser(source, path, options);
 
-    return FlanParser.#rooted(FlanParser.#blockOf(parser.parseBlockBody(null)),
-      path);
+    return FlanParser.#rooted(
+      FlanParser.#blockOf(parser, parser.parseBlockBody(null)), path);
   }
 
   /**
@@ -139,9 +140,10 @@ export class FlanParser {
     const { statements, result, separated } = body;
 
     const root = ((result === null) && !separated && (statements.length === 1)
-        && FlanAst.isExpression(statements[0]))
+        && FlanAst.isExpression(statements[0])
+        && !parser.isFunctionStatement(statements[0]))
       ? /** @type {FlanExpression} */ (statements[0])
-      : FlanParser.#blockOf(body);
+      : FlanParser.#blockOf(parser, body);
 
     return FlanParser.#rooted(root, path);
   }
@@ -150,14 +152,15 @@ export class FlanParser {
    * Makes the block for a parsed block without braces, whose span covers its
    * statements and result.
    *
+   * @param {LanguageParser} parser The parser which parsed it.
    * @param {{ statements: Array<*>, result: ?FlanExpression }} body The
    *   parsed statements and result.
    * @returns {Block} The block.
    */
-  static #blockOf({ statements, result }) {
+  static #blockOf(parser, { statements, result }) {
     const parts = (result === null) ? statements : [...statements, result];
 
-    return Block.of(statements, result,
+    return parser.blockOf(statements, result,
       (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
   }
 

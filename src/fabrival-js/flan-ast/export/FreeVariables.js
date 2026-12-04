@@ -77,12 +77,12 @@ export class FreeVariables {
 
       case 'block': {
         if (node.breaker === null) {
-          this.#addScope(node.statements, node.result);
+          this.#addBlock(node);
         } else {
           // The breaker's name is bound in the block only.
           const inner = new FreeVariables();
 
-          inner.#addScope(node.statements, node.result);
+          inner.#addBlock(node);
 
           for (const [name, variable] of inner.#variables) {
             if ((name !== node.breaker) && !this.#variables.has(name)) {
@@ -215,9 +215,55 @@ export class FreeVariables {
   }
 
   /**
-   * Adds the names a scope's statements (a statement sequence's, or a
-   * block's) and its result refer to: each statement's, and the result's,
-   * but for those a statement before it in the scope declares.
+   * Adds the names a block's parts refer to, by its scoping rule: each
+   * variable definition's expression's, but for the variables defined before
+   * it; each function's, but for all of the block's variables and
+   * functions; and each statement's, and the result's, but for all of the
+   * block's names. (The breaker is for the caller to account for.)
+   *
+   * @param {Block} node The block.
+   */
+  #addBlock(node) {
+    const declared = new Set();
+
+    const addPart = (/** @type {FlanNode} */ part) => {
+      const inner = new FreeVariables();
+
+      inner.#add(part);
+
+      for (const [name, variable] of inner.#variables) {
+        if (!declared.has(name) && !this.#variables.has(name)) {
+          this.#variables.set(name, variable);
+        }
+      }
+    };
+
+    for (const v of node.vars) {
+      addPart(v.expr);
+      declared.add(v.name);
+    }
+
+    for (const f of node.funcs) {
+      declared.add(/** @type {string} */ (f.name));
+    }
+
+    for (const f of node.funcs) {
+      addPart(f);
+    }
+
+    for (const statement of node.statements) {
+      addPart(statement);
+    }
+
+    if (node.result !== null) {
+      addPart(node.result);
+    }
+  }
+
+  /**
+   * Adds the names a statement sequence's statements refer to: each
+   * statement's, and the result's, but for those a statement before it in
+   * the scope declares.
    *
    * @param {ReadonlyArray<FlanNode>} statements The statements, in order.
    * @param {?FlanNode} result The result, or `null` for none.

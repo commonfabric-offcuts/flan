@@ -1,0 +1,160 @@
+#
+# A block's definitions: its leading `const`s and `let`s (`vars`), then
+# the function statements after them (`funcs`), each section evaluated
+# before the statements. A definition after a statement, or a `const` or
+# `let` after a function statement, begins a block nested in it, so that
+# each definition has the scope it has in the text.
+#
+
+#
+# A run of function statements is mutually visible, and sees the `const`s
+# and `let`s before it.
+#
+
+$ flan --eval 'const base = 10; fn isEven(n) => (n == 0) ? true : isOdd(n - 1); fn isOdd(n) => (n == 0) ? false : isEven(n - 1); => [isEven(base), isOdd(base)]'
+[
+  true,
+  false
+]
+--
+
+#
+# A `const` after a function statement may use the function; the function
+# is defined in a scope around the `const`'s.
+#
+
+$ flan --eval 'fn f() => 1; const x = f() + 1; => x'
+2
+--
+
+#
+# A `const`'s value can't use a function defined after it in the text.
+#
+
+$ flan --eval 'const x = f(); fn f() => 1; => x'
+--
+stderr:
+program:1:11: Unbound variable: `f`.
+--
+exit 1
+
+#
+# Functions separated by a `const` are not mutually visible: the second run
+# sees the first, but not the other way around.
+#
+
+$ flan --eval 'fn f() => g(); const x = 1; fn g() => 2; => f()'
+--
+stderr:
+program:1:11: Unbound variable: `g`.
+--
+exit 1
+
+$ flan --eval 'fn f() => 1; const x = 1; fn g() => f() + x; => g()'
+2
+--
+
+#
+# Statements between definitions: what comes after a statement is in scope
+# only from there on.
+#
+
+$ flan --eval 'let n = 1; n = n + 1; const m = n * 10; stdout.printStr("hi\n"); fn get() => m + n; => get()'
+hi
+22
+--
+
+#
+# The nesting, as `--debug-ast` shows it: each nested block is
+# the result of the one around it.
+#
+
+$ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
+#core.flan.ast.Block@1 {
+  result: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Function@1 {
+        expr: #core.flan.ast.VarRef@1 {
+          name: @a,
+          span: {
+            length: 1,
+            start: 29
+          }
+        },
+        name: @g,
+        params: [],
+        span: {
+          length: 11,
+          start: 19
+        }
+      }
+    ],
+    result: #core.flan.ast.Call@1 {
+      args: [],
+      name: @"op ()",
+      span: {
+        length: 3,
+        start: 35
+      },
+      target: #core.flan.ast.VarRef@1 {
+        name: @g,
+        span: {
+          length: 1,
+          start: 35
+        }
+      }
+    },
+    span: {
+      length: 19,
+      start: 19
+    },
+    statements: []
+  },
+  span: {
+    length: 38,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @a,
+          span: {
+            length: 1,
+            start: 15
+          }
+        }
+      ],
+      name: @"op ()",
+      span: {
+        length: 4,
+        start: 13
+      },
+      target: #core.flan.ast.VarRef@1 {
+        name: @f,
+        span: {
+          length: 1,
+          start: 13
+        }
+      }
+    }
+  ],
+  vars: [
+    #core.flan.ast.VarDef@1 {
+      expr: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 10
+        },
+        value: 1
+      },
+      name: @a,
+      span: {
+        length: 11,
+        start: 0
+      }
+    }
+  ]
+}
+--

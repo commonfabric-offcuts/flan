@@ -89,7 +89,8 @@ describe('Block', () => {
         FlanParser.parseExpression('{ const a = 1; x; => a }'));
 
       expect(block.kind).toBe('block');
-      expect(block.statements.map((s) => s.kind)).toEqual(['varDef', 'varRef']);
+      expect(block.vars.map((v) => v.name)).toEqual(['a']);
+      expect(block.statements.map((s) => s.kind)).toEqual(['varRef']);
       expect(block.result?.kind).toBe('varRef');
     });
 
@@ -286,8 +287,8 @@ describe('Block', () => {
       const block = /** @type {*} */ (
         FlanParser.parseExpression('{ const ?a = 1; const b = 2 }'));
 
-      expect(block.statements[0].opt).toBe(true);
-      expect(block.statements[1].opt).toBe(false);
+      expect(block.vars[0].opt).toBe(true);
+      expect(block.vars[1].opt).toBe(false);
     });
 
     test.each`

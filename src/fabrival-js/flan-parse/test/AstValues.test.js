@@ -29,7 +29,7 @@ describe('Flan AST nodes as values', () => {
     const optBlock = `#${T}.Block@1{result:#${T}.If@1{`
       + `else:#${T}.Call@1{args:[${opt}],name:@array,target:${I}},`
       + `test:#${T}.IsVoid@1{expr:${opt}},then:#${T}.Literal@1{value:[]}},`
-      + `statements:[#${T}.VarDef@1{expr:${x},name:@"opt value",`
+      + `statements:[],vars:[#${T}.VarDef@1{expr:${x},name:@"opt value",`
       + 'opt:true}]}';
 
     test.each([
@@ -321,8 +321,8 @@ describe('Flan AST nodes as values', () => {
 
       visit(node);
 
-      for (const key of ['statements', 'expr', 'target', 'args',
-        'operands']) {
+      for (const key of ['vars', 'funcs', 'statements', 'result', 'expr',
+        'target', 'args', 'operands']) {
         walk(node[key], visit);
       }
     };

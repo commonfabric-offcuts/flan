@@ -5,7 +5,7 @@ import { ApplyExec } from '#p/ApplyExec';
 import { BlockExec } from '#p/BlockExec';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
-import { FunctionDefsExec } from '#p/FunctionDefsExec';
+import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
@@ -34,6 +34,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').StatementExec} StatementExec */
+/** @typedef {import('#p/BlockExec').BlockStatementExec} BlockStatementExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
@@ -99,20 +100,25 @@ export class Translator {
         const result = (node.result === null)
           ? null
           : Translator.translateExpression(node.result, inner);
+        const onlyResult = (node.vars.length === 0)
+          && (node.funcs.length === 0) && (node.statements.length === 0)
+          && (result !== null);
 
         if (node.breaker === null) {
-          return new BlockExec(
-            Translator.#translateStatements(node.statements, inner),
+          return new BlockExec(Translator.#translateVars(node.vars, inner),
+            Translator.#translateFuncs(node.funcs, span, inner),
+            Translator.#blockStatements(node.statements, inner),
             result, span);
         }
 
-        // A block with no statements and a result is only its result, in
-        // the scope the breaker is bound in (the shape `while` and `return`
+        // A block with nothing but a result is only its result, in the
+        // scope the breaker is bound in (the shape `while` and `return`
         // give).
-        const body = ((node.statements.length === 0) && (result !== null))
-          ? result
-          : new BlockExec(
-            Translator.#translateStatements(node.statements, inner),
+        const body = onlyResult
+          ? /** @type {ExpressionExec} */ (result)
+          : new BlockExec(Translator.#translateVars(node.vars, inner),
+            Translator.#translateFuncs(node.funcs, span, inner),
+            Translator.#blockStatements(node.statements, inner),
             result, span);
 
         return new BreakerExec(node.breaker, body, span);
@@ -200,6 +206,51 @@ export class Translator {
   }
 
   /**
+   * Translates a block's statements: expressions and assignments.
+   *
+   * @param {ReadonlyArray<FlanStatement>} statements The statements.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {Array<BlockStatementExec>} Their translations.
+   */
+  static #blockStatements(statements, path) {
+    return /** @type {Array<BlockStatementExec>} */ (
+      Translator.#translateStatements(statements, path));
+  }
+
+  /**
+   * Translates a block's `funcs`.
+   *
+   * @param {ReadonlyArray<FlanFunction>} funcs The functions.
+   * @param {?FlanSpan} span The block's span, to report errors with.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {?FuncsExec} Their translation, or `null` if there are none.
+   */
+  static #translateFuncs(funcs, span, path) {
+    return (funcs.length === 0)
+      ? null
+      : new FuncsExec(funcs.map((f) =>
+        /** @type {FunctionExec} */ (Translator.translateExpression(f, path))),
+      span);
+  }
+
+  /**
+   * Translates a block's `vars`.
+   *
+   * @param {ReadonlyArray<VarDef>} vars The variable definitions.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {Array<VarDefExec>} Their translations.
+   */
+  static #translateVars(vars, path) {
+    return vars.map((v) => {
+      const defSpan = Translator.#spanOf(v, path);
+
+      return new VarDefExec(v.name,
+        Translator.translateExpression(v.expr, defSpan?.path ?? path),
+        defSpan, v.opt, v.mutable);
+    });
+  }
+
+  /**
    * Translates the statements of a scope (a statement sequence's or a
    * block's).
    *
@@ -227,7 +278,7 @@ export class Translator {
         const defSpan = Translator.#spanOf(statement, path);
         const inner   = defSpan?.path ?? path;
 
-        return new FunctionDefsExec(
+        return new FuncsExec(
           statement.functions.map((f) =>
             /** @type {FunctionExec} */ (
               Translator.translateExpression(f, inner))),

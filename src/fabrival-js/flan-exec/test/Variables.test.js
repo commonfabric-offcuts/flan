@@ -134,8 +134,14 @@ describe('Environment and variables', () => {
 
 describe('the AST', () => {
   test('`let` parses to a mutable `VarDef`, and an assignment to a `VarSet`', () => {
-    const block = FlanParser.parseBlock('let x = 1; x = 2; let ?y; y = ?3');
-    const [letX, setX, letY, setY] = /** @type {*} */ (block).statements;
+    // `let ?y` after the statement `x = 2` begins a nested block, the
+    // outer block's result.
+    const block = /** @type {*} */ (
+      FlanParser.parseBlock('let x = 1; x = 2; let ?y; y = ?3'));
+    const [letX]  = block.vars;
+    const [setX]  = block.statements;
+    const [letY]  = block.result.vars;
+    const [setY]  = block.result.statements;
 
     expect(letX).toBeInstanceOf(VarDef);
     expect(letX.mutable).toBe(true);
@@ -152,7 +158,7 @@ describe('the AST', () => {
   test('`const` is not mutable', () => {
     const block = FlanParser.parseBlock('const x = 1; x');
 
-    expect(/** @type {*} */ (block).statements[0].mutable).toBe(false);
+    expect(/** @type {*} */ (block).vars[0].mutable).toBe(false);
   });
 
   test('`VarDef` and `VarSet` carry `mutable` and `optional` as values', () => {
@@ -195,9 +201,9 @@ describe('the AST', () => {
     const block = FlanParser.parseBlock('let ?x = 1; x = ?2');
     const bare  = /** @type {*} */ (FlanAst.withoutSpans(block));
 
-    expect(bare.statements[0].mutable).toBe(true);
-    expect(bare.statements[1]).toBeInstanceOf(VarSet);
-    expect(bare.statements[1].opt).toBe(true);
+    expect(bare.vars[0].mutable).toBe(true);
+    expect(bare.statements[0]).toBeInstanceOf(VarSet);
+    expect(bare.statements[0].opt).toBe(true);
   });
 
   test('an assignment refers to its variable, for `FreeVariables`', () => {
@@ -258,10 +264,9 @@ describe('evaluation', () => {
 
   test('an AST optional assignment of `void` to a non-optional variable fails', () => {
     const vat   = new Vat();
-    const block = Block.of([
-      VarDef.of('x', Literal.of(new FabricInt(1n)), null, false, true),
-      VarSet.of('x', Block.of([]), null, true)
-    ]);
+    const block = Block.of(
+      [VarSet.of('x', Block.of([]), null, true)], null, null, null,
+      [VarDef.of('x', Literal.of(new FabricInt(1n)), null, false, true)]);
 
     const e = errorOf(() =>
       FlanRuntime.prepareExpression(block)

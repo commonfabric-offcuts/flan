@@ -110,7 +110,7 @@ export class StatementSequence extends FabricInstance {
 
   /** @type {string} What the statements must be, for argument errors. */
   static #STATEMENTS =
-    `non-empty Array<${AstPayload.STATEMENT_TYPES}>`;
+    `non-empty Array<${AstPayload.STATEMENT_TYPES}|VarDef|FunctionDefs>`;
 
   /**
    * Makes an instance.

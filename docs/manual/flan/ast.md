@@ -166,28 +166,41 @@ with `name` `@"op ()"` is a call with spread arguments: `f(...xs)` calls
 
 ### Block
 
-`core.flan.ast.Block@1`: a [block](./README.md#blocks), an expression whose
-statements are evaluated in order in a scope of its own, and which produces
-its result's value, or `void` if it has none. A program that `flan` runs
-is one, without its braces.
+`core.flan.ast.Block@1`: a [block](./README.md#blocks), an expression made of
+definitions and statements, evaluated in a scope of its own, which produces
+its result's value, or `void` if it has none. A program that `flan` runs is
+one, without its braces.
+
+A block states its bindings up front, in two sections evaluated before its
+statements: first its `vars`, in order, each seeing only those before it;
+then its `funcs`, made all together, each closing over the block's scope
+with all of the block's names bound, so that each can call any of them,
+itself included (`letrec`). Then its statements are evaluated in order, and
+then its result, with all of the block's names bound. Making a function from
+a `Function` in `funcs` is what evaluating that `Function` would do, but for
+its name, which is bound in the block (not only in the function's own
+expression).
 
 A block may have a **breaker**, as a
 [`block <name> { ... }`](./README.md#named-blocks-and-break) does: then
 evaluating it first makes a new breaker (an
 [identity-bearing object](../runtime/breaker.md), so it takes the next
 `iota` sequence number), bound under the `breaker` name in the block's
-scope (its statements and its result). If the breaker's method `break` is
-called while the block is being evaluated, the block produces at once what
-that call gives it, a value or `void`; otherwise it produces what it
-otherwise would. A runtime error in the block is not caught. A block with
-no breaker makes none.
+scope (its definitions, its statements, and its result). If the breaker's
+method `break` is called while the block is being evaluated, the block
+produces at once what that call gives it, a value or `void`; otherwise it
+produces what it otherwise would. A runtime error in the block is not
+caught. A block with no breaker makes none.
 
 * `breaker`: a `symbol`, the name the block's breaker is bound to, any
   name. Not present if the block has no breaker. The syntax binds it under
   the name `break <name>`; the node itself binds whatever name it holds.
-* `statements`: an `array` of expressions and `VarDef`, `FunctionDefs`, and
-  `VarSet` nodes, in order, possibly none; no name declared twice among them
-  (by a `VarDef`, or by a `Function` of a `FunctionDefs`).
+* `vars`: an `array` of `VarDef`s, in order. Not present if there are none.
+* `funcs`: an `array` of `Function`s, in order, each with a `name`. Not
+  present if there are none. No name is both a `VarDef`'s and a
+  `Function`'s, nor any one's twice.
+* `statements`: an `array` of expressions and `VarSet`s, in order, possibly
+  none.
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
 
@@ -278,8 +291,9 @@ without one which a `keyword` parameter takes.
 
 `core.flan.ast.FunctionDefs@1`: a run of
 [function statements](./README.md#function-statements), adjacent in a
-statement sequence or a block. It is not an expression: like a `VarDef`, it
-binds names for the statements after it in its scope. Evaluating it makes a
+statement sequence (a block has its `funcs` instead). It is not an
+expression: like a `VarDef`, it binds names for the statements after it in
+its scope. Evaluating it makes a
 new function from each `Function`, in order, as evaluating that `Function`
 would, and binds each function's `name` to it, all of them together: each
 function closes over the environment the node is evaluated in with all the
@@ -430,11 +444,26 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   span from the start of the first through the end of the last. An
   expression parsed by itself, not as a statement, is that expression's
   node.
-* A block is a `Block`, each of its statements but a `=>` one an expression,
-  a `VarDef`, a `VarSet`, or (for a run of function statements) a
-  `FunctionDefs`, as in a statement sequence, and its `=>` statement's
-  expression its `result`. A program that `flan` runs is a `Block` too,
-  whose text has no braces.
+* A block is a `Block` whose `vars` are its leading `const` and `let`
+  declarations, whose `funcs` are the function statements right after
+  those, whose `statements` are the statements after those (expressions
+  and assignments), and whose `result` is its `=>` statement's expression.
+  A declaration after a statement, or a `const` or `let` after a function
+  statement, begins a `Block` nested in it, which has all the rest (that
+  declaration onward, and the `=>` statement's expression as its own
+  `result`) and is the outer one's `result`, and so on; each nested
+  `Block`'s span runs from its first definition to the end of the outer
+  one's. The nesting gives each definition the scope it has in the text: a
+  `const` or `let` is in scope from the next statement on, and a run of
+  adjacent function statements for the whole run and what follows it. So
+  `{ const a = 1; f(a); fn g() => a; => g() }` is:
+
+  ```
+  Block { vars: [VarDef @a ...], statements: [<f(a)>], result:
+    Block { funcs: [Function @g ...], statements: [], result: <g()> } }
+  ```
+
+  A program that `flan` runs is a `Block` too, whose text has no braces.
 * `const <name> = <expression>` is a `VarDef`, and `let <name> =
   <expression>` one with `mutable`; `?` before the name gives it
   `opt`. `let ?<name>` alone is a mutable, optional `VarDef` whose
@@ -450,8 +479,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `return void`) and `return <expression>` are `Call`s of `break` on the
   `VarRef` of `break return`, with no argument or with the expression as
   its one argument. A body which does not use `return` has no such
-  `Block`. A function statement is the same `Function`, in a
-  `FunctionDefs`.
+  `Block`. A function statement is the same `Function`, in a `Block`'s
+  `funcs` (or, in a statement sequence, a `FunctionDefs`).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.

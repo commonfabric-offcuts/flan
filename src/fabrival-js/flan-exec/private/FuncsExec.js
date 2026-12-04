@@ -6,17 +6,17 @@ import { FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * The executable form of a `FunctionDefs`: what evaluating a run of function
- * definitions does, which is to make each of its functions, in order, and
- * then bind all their names together, with `letrec` semantics: every
- * function closes over the one environment which binds them all (the
- * environment the run is evaluated in, plus those bindings), so that each
+ * The executable form of a block's `funcs` (or a statement sequence's run of
+ * function definitions): what making them does, which is to make each of its
+ * functions, in order, and then bind all their names together, with `letrec`
+ * semantics: every function closes over the one environment which binds them
+ * all (the environment they are made in, plus those bindings), so that each
  * can call any of them, itself included. One of the internal objects that
- * `Translator` makes from a parsed program or expression; a statement sequence
- * or block which holds one evaluates the statements after it in the
+ * `Translator` makes from a parsed program or expression; the block (or
+ * statement sequence) which holds one evaluates what follows in the
  * environment {@link #bind} gives.
  */
-export class FunctionDefsExec {
+export class FuncsExec {
   /** @type {ReadonlyArray<FunctionExec>} The functions, translated. */
   #functions;
 
@@ -40,10 +40,10 @@ export class FunctionDefsExec {
   /**
    * Makes the functions and binds their names.
    *
-   * @param {Environment} env The environment the run is evaluated in, which
-   *   must be of a vat.
+   * @param {Environment} env The environment they are made in, which must be
+   *   of a vat.
    * @returns {Environment} That environment with the functions' names
-   *   bound, for the statements after the run.
+   *   bound, for what follows them.
    */
   bind(env) {
     /** @type {FunctionScope} */
