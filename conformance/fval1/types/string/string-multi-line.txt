@@ -1,5 +1,5 @@
 #
-# Multi-line strings: what each text reads as, and where the simple indented
+# Multi-line strings: what each text reads as, and where the indented
 # form writes one.
 #
 
@@ -367,7 +367,7 @@ $ printf '"""\r\na\r\nb\r\n-"""' | fvi --write-format=compact
 --
 
 #
-# The simple indented form writes a string with a newline in it as a
+# The indented form writes a string with a newline in it as a
 # multi-line string, its lines and closing run one level in from the line it
 # starts on, and unindented when the string is the whole value. One that
 # does not end with a newline has a `-` before its closing run, and no

@@ -29,12 +29,12 @@ export class DebugStringifier {
   /** @type {string} Format name: compact single-line form, FVAL1's. */
   static COMPACT = Fval1Stringifier.COMPACT;
 
-  /** @type {string} Format name: simple indented form, FVAL1's. */
-  static SIMPLE_INDENTED = Fval1Stringifier.SIMPLE_INDENTED;
+  /** @type {string} Format name: indented form, FVAL1's. */
+  static INDENTED = Fval1Stringifier.INDENTED;
 
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
-    DebugStringifier.COMPACT, DebugStringifier.SIMPLE_INDENTED
+    DebugStringifier.COMPACT, DebugStringifier.INDENTED
   ]);
 
   /**
@@ -42,10 +42,10 @@ export class DebugStringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link #SIMPLE_INDENTED}.
+   *   Default {@link #INDENTED}.
    * @returns {string} The text, with no trailing newline.
    */
-  static stringify(value, format = DebugStringifier.SIMPLE_INDENTED) {
+  static stringify(value, format = DebugStringifier.INDENTED) {
     const out = new TextSink();
 
     DebugStringifier.#write(value, format, out);
@@ -58,10 +58,10 @@ export class DebugStringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link #SIMPLE_INDENTED}.
+   *   Default {@link #INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
    */
-  static spans(value, format = DebugStringifier.SIMPLE_INDENTED) {
+  static spans(value, format = DebugStringifier.INDENTED) {
     const out = new SpanSink();
 
     DebugStringifier.#write(value, format, out);
@@ -119,7 +119,7 @@ export class DebugStringifier {
    * @param {string} tag The tag's text, its symbol's string.
    * @param {string} kind The kind of tag: `instance`, `hash`, or
    *   `quantUnit`.
-   * @param {boolean} spaced Whether the output is simple indented.
+   * @param {boolean} spaced Whether the output is indented.
    * @returns {string} The text.
    */
   static #tagText(tag, kind, spaced) {

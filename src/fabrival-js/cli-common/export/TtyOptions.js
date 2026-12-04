@@ -264,7 +264,7 @@ export class TtyOptions {
 
     if (format !== WriteFormat.FVJ1) {
       entries.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(indented
-        ? PrintFormat.SIMPLE_INDENTED
+        ? PrintFormat.INDENTED
         : PrintFormat.COMPACT)]);
     }
 

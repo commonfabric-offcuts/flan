@@ -188,7 +188,7 @@ export const CASES = Object.freeze([
     name:  'fval1-read-indented',
     kind:  'read',
     write: (v) =>
-      Fval1Stringifier.stringify(v, Fval1Stringifier.SIMPLE_INDENTED),
+      Fval1Stringifier.stringify(v, Fval1Stringifier.INDENTED),
     read:  (text, stream) => readAll(text, stream, {})
   },
   {

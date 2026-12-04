@@ -69,7 +69,7 @@ describe('stringify()', () => {
     const float = new FabricFloat(value);
     expect(Fval1Stringifier.stringify(float, Fval1Stringifier.COMPACT))
       .toBe(expected);
-    expect(Fval1Stringifier.stringify(float, Fval1Stringifier.SIMPLE_INDENTED))
+    expect(Fval1Stringifier.stringify(float, Fval1Stringifier.INDENTED))
       .toBe(expected);
   });
 
@@ -82,7 +82,7 @@ describe('stringify()', () => {
     expect(Fval1Stringifier.stringify(int, Fval1Stringifier.COMPACT))
       .toBe(expected);
     expect(
-      Fval1Stringifier.stringify(int, Fval1Stringifier.SIMPLE_INDENTED))
+      Fval1Stringifier.stringify(int, Fval1Stringifier.INDENTED))
       .toBe(expected);
   });
 
@@ -128,7 +128,7 @@ describe('stringify()', () => {
 
     expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT))
       .toBe(`{${expected}:1}`);
-    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.SIMPLE_INDENTED))
+    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.INDENTED))
       .toBe(`{\n  ${expected}: 1\n}`);
     expect(Fval1Parser.parseOne(`{${expected}:1}`).equals(record)).toBe(true);
   });
@@ -364,13 +364,13 @@ describe('stringify()', () => {
     const value = Fval1Parser.parseOne('[1, 2]');
 
     expect(Fval1Stringifier.FORMATS).toStrictEqual([
-      'compact', 'simple-indented', 'compact:prefixed',
-      'simple-indented:prefixed'
+      'compact', 'indented', 'compact:prefixed',
+      'indented:prefixed'
     ]);
     expect(Fval1Stringifier.stringify(value, 'compact:prefixed')).toBe('fval1:[1,2]');
-    expect(Fval1Stringifier.stringify(value, 'simple-indented:prefixed'))
+    expect(Fval1Stringifier.stringify(value, 'indented:prefixed'))
       .toBe('fval1: [\n  1,\n  2\n]');
-    expect(kindsOf('1', 'simple-indented:prefixed'))
+    expect(kindsOf('1', 'indented:prefixed'))
       .toStrictEqual(['prefix:fval1:', 'whitespace: ', 'int:1']);
     expect(kindsOf('1', 'compact:prefixed'))
       .toStrictEqual(['prefix:fval1:', 'int:1']);
@@ -671,7 +671,7 @@ describe('spans()', () => {
   });
 
   test('gives each piece its kind, indented', () => {
-    expect(kindsOf('{ a: [void, void], b: #base64[h: AQ] }', 'simple-indented'))
+    expect(kindsOf('{ a: [void, void], b: #base64[h: AQ] }', 'indented'))
       .toStrictEqual([
         'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:a',
         'punctuation::', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
@@ -683,18 +683,18 @@ describe('spans()', () => {
         'punctuation::', 'whitespace: ', 'blob:AQ', 'delimiter:]',
         'whitespace:\n', 'delimiter:}'
       ]);
-    expect(kindsOf('#0x[0102030405]', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('#0x[0102030405]', 'indented')).toStrictEqual([
       'keyword:#0x', 'delimiter:[', 'blob:01020304',
       'whitespace: ', 'blob:05', 'delimiter:]'
     ]);
-    expect(kindsOf('#0x[]', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('#0x[]', 'indented')).toStrictEqual([
       'keyword:#0x', 'delimiter:[', 'delimiter:]'
     ]);
-    expect(kindsOf('#base64[h:]', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('#base64[h:]', 'indented')).toStrictEqual([
       'keyword:#base64', 'delimiter:[', 'type:h',
       'punctuation::', 'delimiter:]'
     ]);
-    expect(kindsOf(`#0x[${'01'.repeat(33)}]`, 'simple-indented'))
+    expect(kindsOf(`#0x[${'01'.repeat(33)}]`, 'indented'))
       .toStrictEqual([
         'keyword:#0x', 'delimiter:[', 'whitespace:\n',
         'indent:  ',
@@ -702,26 +702,26 @@ describe('spans()', () => {
         'blob:01010101', 'whitespace:\n', 'indent:  ', 'blob:01',
         'whitespace:\n', 'delimiter:]'
       ]);
-    expect(kindsOf('#Unavailable@1 { reason: "pending" }', 'simple-indented'))
+    expect(kindsOf('#Unavailable@1 { reason: "pending" }', 'indented'))
       .toStrictEqual([
         'type:#Unavailable@1', 'whitespace: ', 'delimiter:{', 'whitespace:\n',
         'indent:  ', 'key:reason', 'punctuation::', 'whitespace: ',
         'string:"pending"', 'whitespace:\n', 'delimiter:}'
       ]);
-    expect(kindsOf('#quant[a.b@1: nan]', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('#quant[a.b@1: nan]', 'indented')).toStrictEqual([
       'keyword:#quant', 'delimiter:[', 'type:a.b@1', 'punctuation::',
       'whitespace: ', 'float:nan', 'delimiter:]'
     ]);
-    expect(kindsOf('{ q: #quant[x: -0.] }', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('{ q: #quant[x: -0.] }', 'indented')).toStrictEqual([
       'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:q', 'punctuation::',
       'whitespace: ', 'keyword:#quant', 'delimiter:[', 'type:x',
       'punctuation::', 'whitespace: ', 'float:-0.', 'delimiter:]',
       'whitespace:\n', 'delimiter:}'
     ]);
-    expect(kindsOf('#T@1(1)', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('#T@1(1)', 'indented')).toStrictEqual([
       'type:#T@1', 'delimiter:(', 'int:1', 'delimiter:)'
     ]);
-    expect(kindsOf('#T@1 { a: 1 }', 'simple-indented')).toStrictEqual([
+    expect(kindsOf('#T@1 { a: 1 }', 'indented')).toStrictEqual([
       'type:#T@1', 'whitespace: ', 'delimiter:{', 'whitespace:\n',
       'indent:  ', 'key:a', 'punctuation::', 'whitespace: ', 'int:1',
       'whitespace:\n', 'delimiter:}'

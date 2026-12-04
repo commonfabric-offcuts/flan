@@ -108,6 +108,6 @@ source-13.fval:
 #quant[epochDay:7]
 --
 
-$ fvi --write-format=simple-indented < source-13.fval
+$ fvi --write-format=indented < source-13.fval
 #quant[epochDay: 7]
 --

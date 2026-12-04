@@ -192,7 +192,7 @@ stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the
 
 ## Canonical output syntax
 
-A string is written as a single-line string, except where the simple indented
+A string is written as a single-line string, except where the indented
 form writes it as a multi-line string (below).
 
 * Characters are output unescaped, except for ASCII control characters
@@ -202,7 +202,7 @@ form writes it as a multi-line string (below).
   that is escaped is written in a `\u{...}` escape, with the minimal number of
   lower case hex digits (e.g. `\u{1}`, `\u{7f}`, `\u{d800}`), and one escape
   holds each run of such characters in a row. Its code points are separated
-  by `,` in the compact form and by `, ` in the simple indented form
+  by `,` in the compact form and by `, ` in the indented form
   (`\u{0,7f}`, `\u{0, 7f}`). Any other character ends a run, a `\t` or a
   raw C1 control as much as a letter.
 
@@ -217,7 +217,7 @@ $ fvi --write-format=compact <<<'"\u{0}\u{7F}\u{9}\u{1}"'
 "\u{0,7f}\t\u{1}"
 ```
 
-The simple indented form writes a string which has a newline in it as a
+The indented form writes a string which has a newline in it as a
 multi-line string, wherever the string is a value: at the top level, as an
 array's element, as a record's value, or as an instance's payload. (A record
 key and a symbol's name are always single-line strings, and so is every string

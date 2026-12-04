@@ -7,7 +7,7 @@ write-only stringification which never fails. `fvi` writes it with
 with `DebugStringifier`.
 
 It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
-written exactly as FVAL1 writes it, in the same two layouts, simple indented
+written exactly as FVAL1 writes it, in the same two layouts, indented
 (the default) and compact. It has no `fval1:` prefix, since it is not FVAL1.
 
 Where writing a value as FVAL1 is an error, `debug` writes it anyway, in the

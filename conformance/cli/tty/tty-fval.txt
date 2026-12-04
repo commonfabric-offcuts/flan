@@ -1267,7 +1267,7 @@ continuation-red-indent-cyan.ansi16.w50.fval:
 --
 
 #
-# The test palette at each depth, in compact and simple indented form.
+# The test palette at each depth, in compact and indented form.
 #
 
 $ fvi --write-format=compact --tty=@test-palette.ansi16.fval < types.fval | \
@@ -1316,7 +1316,7 @@ $ fvi --write-format=compact --tty=@test-palette.rgb.fval < types.fval | quote
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@test-palette.ansi16.fval \
+$ fvi --write-format=indented --tty=@test-palette.ansi16.fval \
     < types.fval | quote
 """
 \e[1m{\e[0m
@@ -1341,7 +1341,7 @@ $ fvi --write-format=simple-indented --tty=@test-palette.ansi16.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@test-palette.xterm256.fval \
+$ fvi --write-format=indented --tty=@test-palette.xterm256.fval \
     < types.fval | quote
 """
 \e[1m{\e[0m
@@ -1367,7 +1367,7 @@ AQID\e[0m\e[1m]\e[0m\e[2m,\e[0m
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@test-palette.rgb.fval < types.fval \
+$ fvi --write-format=indented --tty=@test-palette.rgb.fval < types.fval \
     | quote
 """
 \e[1m{\e[0m
@@ -1489,7 +1489,7 @@ $ fvi --write-format=compact --tty=@key-red.ansi16.dark.fval < k-s.fval | quote
 # unset; `default` properties are layered per property.
 #
 
-$ fvi --write-format=simple-indented --tty=@default-bg-white.ansi16.w80.fval \
+$ fvi --write-format=indented --tty=@default-bg-white.ansi16.w80.fval \
     < a-list.fval | quote
 """
 \e[1;47m{\e[0m\e[47m\
@@ -1510,7 +1510,7 @@ $ fvi --write-format=simple-indented --tty=@default-bg-white.ansi16.w80.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@default-black-on-gray.rgb.w80.fval \
+$ fvi --write-format=indented --tty=@default-black-on-gray.rgb.w80.fval \
     < a-list.fval | quote
 """
 \e[1;38;2;0;0;0;48;2;229;229;229m{\e[0m\e[38;2;0;0;0;48;2;229;229;229m\
@@ -1536,7 +1536,7 @@ $ fvi --write-format=simple-indented --tty=@default-black-on-gray.rgb.w80.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@whitespace-cyan.ansi16.fval \
+$ fvi --write-format=indented --tty=@whitespace-cyan.ansi16.fval \
     < hash.fval | quote
 """
 \e[1;2m#base64\e[0m\e[1m[\e[0m\e[94mfid1\e[0m\e[2m:\e[0m\e[46m \e[0m\e[35m\
@@ -1561,7 +1561,7 @@ $ fvi --write-format=compact --tty=@whitespace-cyan.ansi16.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@whitespace-cyan.ansi16.fval \
+$ fvi --write-format=indented --tty=@whitespace-cyan.ansi16.fval \
     < instance-first.fval | quote
 """
 \e[1m[\e[0m
@@ -1572,7 +1572,7 @@ $ fvi --write-format=simple-indented --tty=@whitespace-cyan.ansi16.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@default-bg-white.ansi16.fval \
+$ fvi --write-format=indented --tty=@default-bg-white.ansi16.fval \
     < a-list-3.fval | quote
 """
 \e[1;47m{\e[0m
@@ -1698,7 +1698,7 @@ $ fvi --write-format=compact --tty=@test-palette.ansi16.no-width.fval \
 """
 --
 
-$ fvi --write-format=simple-indented \
+$ fvi --write-format=indented \
     --tty=@default-bg-white.ansi16.no-width.fval < a-list.fval | quote
 """
 \e[1;47m{\e[0m
@@ -1782,7 +1782,7 @@ $ fvi --write-format=compact --tty=@test-palette.ansi16.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@default-bg-white.ansi16.fval \
+$ fvi --write-format=indented --tty=@default-bg-white.ansi16.fval \
     < a-list.fval | quote
 """
 \e[1;47m{\e[0m
@@ -1810,7 +1810,7 @@ $ fvi --write-format=compact --tty=@border-white.none.fval < a-list.fval
 # The width and the right margin.
 #
 
-$ fvi --write-format=simple-indented --tty=@margin-white.ansi16.w50.fval \
+$ fvi --write-format=indented --tty=@margin-white.ansi16.w50.fval \
     < a-list.fval | quote
 """
 \e[1m{\e[0m\e[47m                                                 \e[0m
@@ -1824,7 +1824,7 @@ $ fvi --write-format=simple-indented --tty=@margin-white.ansi16.w50.fval \
 """
 --
 
-$ fvi --write-format=simple-indented \
+$ fvi --write-format=indented \
     --tty=@indent-cyan-margin-250.xterm256.w64.fval < a-list.fval | quote
 """
 \e[1m{\e[0m\e[48;5;250m\
@@ -1842,7 +1842,7 @@ $ fvi --write-format=simple-indented \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@margin-bold.ansi16.w50.fval \
+$ fvi --write-format=indented --tty=@margin-bold.ansi16.w50.fval \
     < a-list.fval | quote
 """
 \e[1m{\e[0m
@@ -1866,7 +1866,7 @@ $ fvi --write-format=compact --tty=@margin-white.ansi16.w50.fval \
 # The border.
 #
 
-$ fvi --write-format=simple-indented --tty=@border-white.ansi16.w50.fval \
+$ fvi --write-format=indented --tty=@border-white.ansi16.w50.fval \
     < a-list.fval | quote
 """
 \e[47m                                                  \e[0m
@@ -1886,7 +1886,7 @@ $ fvi --write-format=simple-indented --tty=@border-white.ansi16.w50.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@border-white.rgb.w50.fval \
+$ fvi --write-format=indented --tty=@border-white.rgb.w50.fval \
     < a-list.fval | quote
 """
 \e[48;2;229;229;229m                                                  \e[0m
@@ -1906,7 +1906,7 @@ $ fvi --write-format=simple-indented --tty=@border-white.rgb.w50.fval \
 """
 --
 
-$ fvi --write-format=simple-indented \
+$ fvi --write-format=indented \
     --tty=@border-blue-margin-white.ansi16.w50.fval < a-list.fval | quote
 """
 \e[44m                                                  \e[0m
@@ -1999,7 +1999,7 @@ $ fvi --tty=@border-white-margin-cyan.ansi16.w50.fval < wide.fval | quote
 # would remain after it, in which case it starts flush left.
 #
 
-$ fvi --write-format=simple-indented --tty=@border-white.ansi16.w50.fval \
+$ fvi --write-format=indented --tty=@border-white.ansi16.w50.fval \
     < long.fval | quote
 """
 \e[47m                                                  \e[0m
@@ -2021,7 +2021,7 @@ $ fvi --write-format=simple-indented --tty=@border-white.ansi16.w50.fval \
 """
 --
 
-$ fvi --write-format=simple-indented \
+$ fvi --write-format=indented \
     --tty=@continuation-red-indent-cyan.ansi16.w50.fval < long.fval | quote
 """
 \e[1m{\e[0m
@@ -2036,7 +2036,7 @@ $ fvi --write-format=simple-indented \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@test-palette.ansi16.w51.fval \
+$ fvi --write-format=indented --tty=@test-palette.ansi16.w51.fval \
     < long-deep.fval | quote
 """
 \e[1m[\e[0m
@@ -2077,7 +2077,7 @@ $ fvi --write-format=simple-indented --tty=@test-palette.ansi16.w51.fval \
 """
 --
 
-$ fvi --write-format=simple-indented --tty=@test-palette.ansi16.w52.fval \
+$ fvi --write-format=indented --tty=@test-palette.ansi16.w52.fval \
     < long-deep.fval | quote
 """
 \e[1m[\e[0m

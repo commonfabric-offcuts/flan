@@ -109,7 +109,7 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @simpleIndented)'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @indented)'
 [
   1,
   {

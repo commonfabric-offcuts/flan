@@ -75,7 +75,7 @@ $ fvi --read-format=fvj1 --write-format=compact < state-5.fvj1
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-5.fvj1
 -- < state-5.fvj1
 
-$ fvi --read-format=fvj1 --write-format=simple-indented < state-2.fvj1
+$ fvi --read-format=fvj1 --write-format=indented < state-2.fvj1
 #KeyPair@1 {
   algorithm: "Ed25519",
   privateKey: #0x[03],

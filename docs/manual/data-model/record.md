@@ -82,7 +82,7 @@ Examples:
   [JSON](../formats/json.md) or [FVJ1](../formats/fvj1.md) as `"x@1"` is
   written `x@1`.
 * In compact form, there are no spaces: `{a:[1,2],b:undefined}`.
-* In simple indented form, `{` ends its line, each property starts a new line
+* In indented form, `{` ends its line, each property starts a new line
   at one deeper indentation level as `key: value` (with a single space after
   the colon) and is followed by a comma unless it is the last property, and `}`
   is on its own line.

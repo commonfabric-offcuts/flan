@@ -88,12 +88,12 @@ stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
   base is always `base64`.
 * In compact form there is no whitespace: `#base64[tag:payload]`, and
   `#base64[tag:]` for a hash of no bytes.
-* In simple indented form, nothing comes between the base and the `[`, as
+* In indented form, nothing comes between the base and the `[`, as
   for a [`blob`](blob.md#canonical-output-syntax), and a space
   separates the `:` from the payload, as a record's `:` from its value. With
   a payload of 48 characters or fewer, the value is on a single line:
   `#base64[tag: payload]`, and `#base64[tag:]` for a hash of no bytes.
-* In simple indented form, with a payload of more than 48 characters:
+* In indented form, with a payload of more than 48 characters:
   * `#base64[tag:` ending the first line.
   * Payload lines at one deeper indentation level, with up to 48 characters
     per line.

@@ -21,7 +21,7 @@ $ fvi --read-format=fval1 --write-format=compact < value.fval
 --
 
 #
-# A format alone means its default variant: `simple-indented` for every
+# A format alone means its default variant: `indented` for every
 # format but `fvj1`.
 #
 
@@ -59,7 +59,7 @@ $ fvi --write-format=fval1:compact,prefixed < value.fval
 fval1:{a:[1,2]}
 --
 
-$ fvi --write-format=fval1:prefixed,simple-indented < value.fval
+$ fvi --write-format=fval1:prefixed,indented < value.fval
 fval1: {
   a: [
     1,
@@ -83,7 +83,7 @@ $ fvi --write-format=jsonc:prefixed < float.fval
 --
 
 #
-# `debug`, the form that never fails, takes `simple-indented` (the default)
+# `debug`, the form that never fails, takes `indented` (the default)
 # and `compact`, as `fval1` does, but not `prefixed`.
 #
 
@@ -96,7 +96,7 @@ $ fvi --write-format=debug < value.fval
 }
 --
 
-$ fvi --write-format=debug:simple-indented < value.fval
+$ fvi --write-format=debug:indented < value.fval
 {
   a: [
     1,
@@ -117,7 +117,7 @@ $ fvi --write-format=compact < value.fval
 {a:[1,2]}
 --
 
-$ fvi --write-format=simple-indented < value.fval
+$ fvi --write-format=indented < value.fval
 {
   a: [
     1,
@@ -185,10 +185,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --write-format=simple-indented,compact < value.fval
+$ fvi --write-format=indented,compact < value.fval
 --
 stderr:
-fvi: `--write-format` cannot combine `simple-indented` with `compact`.
+fvi: `--write-format` cannot combine `indented` with `compact`.
 Try `fvi --help`.
 --
 exit 2

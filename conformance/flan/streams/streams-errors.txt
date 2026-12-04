@@ -109,10 +109,10 @@ program:1:1-58: Keyword argument `layout` must be a value of type `symbol`; got 
 --
 exit 1
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, layout: @indented)'
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, layout: @pretty)'
 --
 stderr:
-program:1:1-58: Unknown print layout: `indented`.
+program:1:1-56: Unknown print layout: `pretty`.
 --
 exit 1
 

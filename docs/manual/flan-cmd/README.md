@@ -216,7 +216,7 @@ stdin@3+6: Index 5 out of range (length 1).
 
 With `--debug-ast`, `flan` parses the program and writes its AST, the
 [Flan AST types](../flan/ast.md) value parsing produces, as one FVAL1 value
-in the [simple indented form](../formats/fval1/README.md#output-forms), with
+in the [indented form](../formats/fval1/README.md#output-forms), with
 spans (the root's naming the program), and runs nothing. A program that does
 not parse is reported as when running it.
 

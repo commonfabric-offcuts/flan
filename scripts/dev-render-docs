@@ -5,7 +5,7 @@
 #     scripts/dev-render-docs
 #
 # Renders `docs/manual/fvi/style-demo.fval` through the built `fvi` (in prefixed
-# simple indented form, so the `prefix` style shows), once
+# indented form, so the `prefix` style shows), once
 # in each default color mode with a `default` background added, into
 # `docs/manual/fvi/style-demo-light.png` and `style-demo-dark.png`,
 # through `scripts/dev-render-png`, against a fresh `--js` build. Likewise

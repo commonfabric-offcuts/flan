@@ -70,7 +70,7 @@ Output:
 
 * `--write-format=<format>[:<variants>]`: How results are written. The
   formats are `fval1` (the default), `fvj1`, `json`, `jsonc`, and `debug`;
-  the variants, comma-separated, are `simple-indented` (the default for every
+  the variants, comma-separated, are `indented` (the default for every
   format but `fvj1`), `compact`, and `prefixed`. Variants alone mean `fval1:`
   and those variants, so `compact` is `fval1:compact`. See
   [Output](#output).
@@ -577,9 +577,9 @@ The form is selected with `--write-format=<format>[:<variants>]`:
 
 * `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
   [`debug`](../formats/debug.md).
-* `<variants>` is a comma-separated list drawn from `simple-indented`,
+* `<variants>` is a comma-separated list drawn from `indented`,
   `compact`, and `prefixed`. The first two are mutually exclusive, and
-  `simple-indented` is what a format without variants gets. `prefixed`
+  `indented` is what a format without variants gets. `prefixed`
   precedes each FVAL value with `fval1:`, and each `jsonc` value with the
   JSONC prefix, on a line of its own; neither `json` nor `debug` takes it,
   and `fvj1` (which always carries its own prefix) takes no variants at all.
@@ -597,10 +597,10 @@ A result FVAL1 cannot write, a value with an instance tag outside the
 reported like an access error and stopping the run; `--write-format=debug`
 writes it.
 
-### Simple indented form (the default)
+### Indented form (the default)
 
-Also selectable with `--write-format=simple-indented` (that is,
-`fval1:simple-indented`). Unstructured values
+Also selectable with `--write-format=indented` (that is,
+`fval1:indented`). Unstructured values
 take one line, except that a string with a newline in it is written as a
 [multi-line string](../data-model/string.md#canonical-output-syntax);
 structured values are spread across lines with two-space indentation.
@@ -665,7 +665,7 @@ another program line by line, or compared textually.
 `--write-format=debug` writes each result in the [`debug`
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
 write, and otherwise the same layout with the tags FVAL1 cannot carry written
-anyway. It takes `simple-indented` (the default) and `compact`, but not
+anyway. It takes `indented` (the default) and `compact`, but not
 `prefixed`.
 
 ```
@@ -700,8 +700,8 @@ access error and stopping the run.
 ### JSON
 
 `--write-format=json` writes each result as plain
-[JSON](../formats/json.md), in an indented form like the simple indented
-form, and `json:compact` in a compact form with no whitespace at all;
+[JSON](../formats/json.md), in an indented form like FVAL1's,
+and `json:compact` in a compact form with no whitespace at all;
 `--write-format=jsonc` writes exactly the same text, and `jsonc:prefixed`
 writes the JSONC prefix, the comment `// -*- jsonc -*-`, on a line of its own
 before each result, as `fval1:prefixed` writes `fval1:` before each. A result JSON has no form for, an `int` included, is a
@@ -935,7 +935,7 @@ A usage error (status `2`) is any of:
   `--read-from` with `--no-read`),
   `--read-format` or `--write-format` is malformed (an unknown format or
   variant, a variant alone on `--read-format`, an empty or repeated variant,
-  `simple-indented` with `compact`, `multi` with `whole-file`, two splitting
+  `indented` with `compact`, `multi` with `whole-file`, two splitting
   variants, a splitting variant on anything but `string` with `multi`,
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
   `--incremental-writes` has a malformed value, or `--tty` is repeated or is

@@ -911,7 +911,7 @@ Runs the JavaScript benchmarks against the built tree `out/fabrival-js`. A
 package's benchmark cases live in its `bench/` directory, beside `test/`, as
 `<Subject>.bench.js` files that each export `CASES`. A writing case has a
 name, whether it is the styled path, and a function that writes a value;
-those are the writers: FVAL1 compact and simple indented
+those are the writers: FVAL1 compact and indented
 (`@this/codec-fval1`), FVJ1 (`@this/codec-fvj1`), and JSON compact and
 indented (`@this/codec-json`). A reading case (`kind: 'read'`) has a name, a
 function that writes the text it reads (once, before timing), optionally a

@@ -171,7 +171,7 @@ export class ValueFormatter {
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
         const spans = JsonStringifier.spans(value,
-          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
+          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT);
 
         return prefixed
           ? Object.freeze([
@@ -184,7 +184,7 @@ export class ValueFormatter {
 
       case PrintFormat.DEBUG: {
         return DebugStringifier.spans(value, indented
-          ? Fval1Stringifier.SIMPLE_INDENTED
+          ? Fval1Stringifier.INDENTED
           : Fval1Stringifier.COMPACT);
       }
 
@@ -213,14 +213,14 @@ export class ValueFormatter {
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
         const text = JsonStringifier.stringify(value,
-          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
+          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT);
 
         return prefixed ? `${JsonStringifier.JSONC_PREFIX}\n${text}` : text;
       }
 
       case PrintFormat.DEBUG: {
         return DebugStringifier.stringify(value, indented
-          ? Fval1Stringifier.SIMPLE_INDENTED
+          ? Fval1Stringifier.INDENTED
           : Fval1Stringifier.COMPACT);
       }
 
@@ -257,14 +257,14 @@ export class ValueFormatter {
         }
 
         JsonStringifier.write(value,
-          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT,
+          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT,
           out);
         return;
       }
 
       case PrintFormat.DEBUG: {
         DebugStringifier.write(value, indented
-          ? Fval1Stringifier.SIMPLE_INDENTED
+          ? Fval1Stringifier.INDENTED
           : Fval1Stringifier.COMPACT, out);
         return;
       }
@@ -286,8 +286,8 @@ export class ValueFormatter {
   static #fvalFormatName(indented, prefixed) {
     if (indented) {
       return prefixed
-        ? Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
-        : Fval1Stringifier.SIMPLE_INDENTED;
+        ? Fval1Stringifier.INDENTED_PREFIXED
+        : Fval1Stringifier.INDENTED;
     } else {
       return prefixed
         ? Fval1Stringifier.COMPACT_PREFIXED

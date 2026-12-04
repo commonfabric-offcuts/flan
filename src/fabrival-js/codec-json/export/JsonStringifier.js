@@ -35,14 +35,14 @@ export class JsonStringifier {
   //
 
   /** @type {string} Form name: the indented form. */
-  static SIMPLE_INDENTED = 'simple-indented';
+  static INDENTED = 'indented';
 
   /** @type {string} Form name: the compact form, with no whitespace at all. */
   static COMPACT = 'compact';
 
   /** @type {ReadonlyArray<string>} The form names. */
   static FORMS = Object.freeze([
-    JsonStringifier.SIMPLE_INDENTED, JsonStringifier.COMPACT
+    JsonStringifier.INDENTED, JsonStringifier.COMPACT
   ]);
 
   /**
@@ -58,11 +58,11 @@ export class JsonStringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [form] The form, one of {@link #FORMS}. Default
-   *   {@link #SIMPLE_INDENTED}.
+   *   {@link #INDENTED}.
    * @returns {string} The text, with no trailing newline.
    * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
-  static stringify(value, form = JsonStringifier.SIMPLE_INDENTED) {
+  static stringify(value, form = JsonStringifier.INDENTED) {
     const out = new TextSink();
 
     JsonStringifier.#write(value, form, out);
@@ -75,11 +75,11 @@ export class JsonStringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [form] The form, one of {@link #FORMS}. Default
-   *   {@link #SIMPLE_INDENTED}.
+   *   {@link #INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
    * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
-  static spans(value, form = JsonStringifier.SIMPLE_INDENTED) {
+  static spans(value, form = JsonStringifier.INDENTED) {
     const out = new SpanSink();
 
     JsonStringifier.#write(value, form, out);
@@ -131,7 +131,7 @@ export class JsonStringifier {
     BaseFabricValue.mustBeValue(value);
 
     switch (form) {
-      case JsonStringifier.SIMPLE_INDENTED: {
+      case JsonStringifier.INDENTED: {
         new JsonWriter(out).writeIndented(value);
         return;
       }

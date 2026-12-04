@@ -8,7 +8,7 @@ package fabrival:fabrival@0.0.1;
 interface inspector {
     /// Output format, as the `fvi` CLI's `--write-format` option names it.
     enum format {
-        simple-indented,
+        indented,
         compact,
     }
 

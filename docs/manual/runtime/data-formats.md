@@ -262,8 +262,8 @@ The keyword arguments of `write`, each optional, are these, and the
 [style keyword arguments](#the-style-keyword-arguments). The format is not
 among them: it is the format whose `write` is called.
 
-* `layout`: A symbol: `@compact` or `@simpleIndented`. Without it:
-  `@simpleIndented`.
+* `layout`: A symbol: `@compact` or `@indented`. Without it:
+  `@indented`.
 * `prefixed`: A boolean: whether to write the format's prefix. Without it:
   `false`.
 * `incrementalWrites`: A boolean: whether to write the text as it is made.
@@ -271,7 +271,7 @@ among them: it is the format whose `write` is called.
 
 In detail:
 
-* **`layout`** is `@simpleIndented` for the simple indented layout, a member
+* **`layout`** is `@indented` for the indented layout, a member
   to a line, or `@compact` for the compact one, with no whitespace. FVJ1 has
   one layout, so `layout` with `fvj1` is an error.
 * **`prefixed`**, when `true`, writes `fval1:` before an FVAL1 value, and the
@@ -306,8 +306,7 @@ wrong type, or a symbol which names no layout, is a
 [runtime error](../flan/errors.md#runtime-error-catalog) too.
 
 The format and the keyword arguments say what `--write-format` says. A word
-of the option is the symbol of the same name, with a word that has a hyphen
-written in camel case: `simple-indented` is `@simpleIndented`.
+of the option is the symbol of the same name: `compact` is `@compact`.
 
 | `--write-format=`            | Format   | Keyword arguments                    |
 |:-----------------------------|:---------|:-------------------------------------|

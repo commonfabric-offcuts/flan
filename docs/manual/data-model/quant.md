@@ -143,7 +143,7 @@ stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
   [`debug` form](../formats/debug.md) writes it, quoted where the unquoted
   syntax does not fit.
 * In compact form there is no whitespace: `#quant[epochDay:7]`.
-* In simple indented form, nothing comes between the `quant` and the `[`, and
+* In indented form, nothing comes between the `quant` and the `[`, and
   a space separates the `:` from the value, as a record's `:` from its value:
   `#quant[epochDay: 7]`.
 

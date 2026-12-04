@@ -14,7 +14,7 @@ source-2.fval:
 [void, void, 1]
 --
 
-$ fvi --write-format=simple-indented < source-2.fval
+$ fvi --write-format=indented < source-2.fval
 [
   void * 2,
   1
@@ -41,6 +41,6 @@ source-5.fval:
 [ ]
 --
 
-$ fvi --write-format=simple-indented < source-5.fval
+$ fvi --write-format=indented < source-5.fval
 []
 --

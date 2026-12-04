@@ -25,12 +25,12 @@ export const CASES = Object.freeze([
     styled: false,
     json:   true,
     write:  (v) =>
-      JsonStringifier.stringify(v, JsonStringifier.SIMPLE_INDENTED)
+      JsonStringifier.stringify(v, JsonStringifier.INDENTED)
   },
   {
     name:   'json-indented-spans',
     styled: true,
     json:   true,
-    write:  (v) => JsonStringifier.spans(v, JsonStringifier.SIMPLE_INDENTED)
+    write:  (v) => JsonStringifier.spans(v, JsonStringifier.INDENTED)
   }
 ].map((c) => Object.freeze(c)));

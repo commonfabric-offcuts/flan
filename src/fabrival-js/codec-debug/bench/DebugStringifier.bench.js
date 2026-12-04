@@ -23,7 +23,7 @@ export const CASES = Object.freeze([
     name:   'debug-indented',
     styled: false,
     write:  (v) =>
-      DebugStringifier.stringify(v, DebugStringifier.SIMPLE_INDENTED)
+      DebugStringifier.stringify(v, DebugStringifier.INDENTED)
   },
   {
     name:   'debug-compact-spans',
@@ -33,6 +33,6 @@ export const CASES = Object.freeze([
   {
     name:   'debug-indented-spans',
     styled: true,
-    write:  (v) => DebugStringifier.spans(v, DebugStringifier.SIMPLE_INDENTED)
+    write:  (v) => DebugStringifier.spans(v, DebugStringifier.INDENTED)
   }
 ].map((c) => Object.freeze(c)));

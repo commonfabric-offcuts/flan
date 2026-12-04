@@ -6,7 +6,7 @@ import { FormatSpec } from '#x/FormatSpec';
  * The `--write-format` option, parsed: `<format>[:<variants>]`, where
  * `<variants>` is a comma-separated list. The formats are `fval1` (the
  * default), `fvj1`, `json`, `jsonc`, and `debug`; the variants are
- * `simple-indented` (the default for every format but `fvj1`), `compact`,
+ * `indented` (the default for every format but `fvj1`), `compact`,
  * and `prefixed`. A variant list with no format means `fval1:` and that
  * list. `fvj1` takes no variants, and neither `json` nor `debug` takes
  * `prefixed` (`jsonc` does: each value then has the JSONC prefix on a line
@@ -106,7 +106,7 @@ export class WriteFormat {
   ]);
 
   /** @type {string} Variant: the indented form. */
-  static SIMPLE_INDENTED = 'simple-indented';
+  static INDENTED = 'indented';
 
   /** @type {string} Variant: the compact form. */
   static COMPACT = 'compact';
@@ -116,10 +116,10 @@ export class WriteFormat {
 
   /** @type {ReadonlyArray<string>} The variants. */
   static VARIANTS = Object.freeze([
-    WriteFormat.SIMPLE_INDENTED, WriteFormat.COMPACT, WriteFormat.PREFIXED
+    WriteFormat.INDENTED, WriteFormat.COMPACT, WriteFormat.PREFIXED
   ]);
 
-  /** @type {WriteFormat} The default: `fval1:simple-indented`. */
+  /** @type {WriteFormat} The default: `fval1:indented`. */
   static DEFAULT = new WriteFormat(WriteFormat.FVAL1, true, false);
 
   /**
@@ -145,9 +145,9 @@ export class WriteFormat {
     let   prefixed = false;
 
     if (spec.hasVariants) {
-      if (spec.has(WriteFormat.SIMPLE_INDENTED)
+      if (spec.has(WriteFormat.INDENTED)
           && spec.has(WriteFormat.COMPACT)) {
-        throw problem('`--write-format` cannot combine `simple-indented` with `compact`.');
+        throw problem('`--write-format` cannot combine `indented` with `compact`.');
       } else if (format === WriteFormat.FVJ1) {
         throw problem('`fvj1` takes no `--write-format` variants.');
       }

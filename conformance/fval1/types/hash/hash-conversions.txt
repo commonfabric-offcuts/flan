@@ -14,7 +14,7 @@ source-2.fval:
 #base64[x:AA]
 --
 
-$ fvi --write-format=simple-indented < source-2.fval
+$ fvi --write-format=indented < source-2.fval
 #base64[x: AA]
 --
 
@@ -22,7 +22,7 @@ source-3.fval:
 #0x [x: FF]
 --
 
-$ fvi --write-format=simple-indented < source-3.fval
+$ fvi --write-format=indented < source-3.fval
 #base64[x: _w]
 --
 
@@ -30,7 +30,7 @@ source-4.fval:
 [#base64 [x: AA]]
 --
 
-$ fvi --write-format=simple-indented < source-4.fval
+$ fvi --write-format=indented < source-4.fval
 [
   #base64[x: AA]
 ]
@@ -115,7 +115,7 @@ source-12.fval:
 #base64 [ fid1 : ]
 --
 
-$ fvi --write-format=simple-indented < source-12.fval
+$ fvi --write-format=indented < source-12.fval
 #base64[fid1:]
 --
 

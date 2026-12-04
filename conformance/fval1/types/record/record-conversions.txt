@@ -14,7 +14,7 @@ source-2.fval:
 { "b": 1, a: 2, 10: 3, 2: 4 }
 --
 
-$ fvi --write-format=simple-indented < source-2.fval
+$ fvi --write-format=indented < source-2.fval
 {
   10: 3,
   2: 4,

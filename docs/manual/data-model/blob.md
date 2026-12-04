@@ -90,11 +90,11 @@ Examples:
   digits in lower case.
 * In compact form there is no whitespace: `#0x[01ab99275678]`, and `#0x[]`
   for the empty `blob`.
-* In simple indented form, as in compact form, nothing comes between the
+* In indented form, as in compact form, nothing comes between the
   base and the `[` or just inside the brackets. With 32 bytes or fewer, the
   value is on a single line, with a space every four bytes:
   `#0x[01ab9927 5678]`, and `#0x[]` for the empty `blob`.
-* In simple indented form, with more than 32 bytes:
+* In indented form, with more than 32 bytes:
   * `#0x[` ending the first line.
   * Content lines at one deeper indentation level, with up to 32 bytes per
     line and a space every four bytes.

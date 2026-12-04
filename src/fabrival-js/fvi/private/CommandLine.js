@@ -72,7 +72,7 @@ Output:
   --write-format=<format>[:<variants>]
                             Formats: \`fval1\` (default), \`fvj1\`, \`json\`,
                             \`jsonc\`, or \`debug\`. Variants, comma-separated:
-                            \`simple-indented\` (default), \`compact\`, and
+                            \`indented\` (default), \`compact\`, and
                             \`prefixed\`; variants alone mean \`fval1:\` and them.
   --write-to=<path>         Write the results to this file instead of stdout
                             (\`-\`), emptying it first.

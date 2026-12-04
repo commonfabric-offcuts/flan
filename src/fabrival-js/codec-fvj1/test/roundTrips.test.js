@@ -51,7 +51,7 @@ describe('round trips', () => {
       for (const value of values) {
         const texts = [
           Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT),
-          Fval1Stringifier.stringify(value, Fval1Stringifier.SIMPLE_INDENTED)
+          Fval1Stringifier.stringify(value, Fval1Stringifier.INDENTED)
         ];
         const fvj1  = Fvj1Stringifier.stringify(value);
 

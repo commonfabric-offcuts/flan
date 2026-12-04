@@ -213,15 +213,15 @@ export class PrintFormat {
   static COMPACT = 'compact';
 
   /**
-   * @type {string} Layout: the simple indented one. The name is that of the
-   * `simple-indented` variant of `fvi`'s `--write-format`, in camel case, as
+   * @type {string} Layout: the indented one. The name is that of the
+   * `indented` variant of `fvi`'s `--write-format`, in camel case, as
    * every name here which has such a counterpart is.
    */
-  static SIMPLE_INDENTED = 'simpleIndented';
+  static INDENTED = 'indented';
 
   /** @type {ReadonlyArray<string>} The layouts. */
   static LAYOUTS =
-    Object.freeze([PrintFormat.COMPACT, PrintFormat.SIMPLE_INDENTED]);
+    Object.freeze([PrintFormat.COMPACT, PrintFormat.INDENTED]);
 
   /** @type {string} Options key: the format, a symbol. */
   static KEY_FORMAT = 'format';

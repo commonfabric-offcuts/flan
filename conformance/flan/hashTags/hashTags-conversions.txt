@@ -24,7 +24,7 @@ source-2.flan:
 #0x ["x": FF]
 --
 
-$ fvi --no-read --write-format=simple-indented --load-from=source-2.flan
+$ fvi --no-read --write-format=indented --load-from=source-2.flan
 #base64[x: _w]
 --
 
