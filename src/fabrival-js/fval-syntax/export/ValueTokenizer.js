@@ -188,8 +188,29 @@ export class ValueTokenizer extends BaseTokenizer {
    *   valid number.
    */
   #scanNumber() {
-    const text = this.#scanNumberText();
+    const text  = this.#scanNumberText();
+    const value = this.#numberValueOf(text);
 
+    if ((value === null) && text.includes('..')) {
+      // The text took a `.` which another `.` directly follows, which is no
+      // part of a number (see `#scanNumberText()`). Such a text is never a
+      // valid number, so only an invalid one is checked, and the valid ones
+      // cost nothing for it.
+      this._prot_stream.resetToken();
+      return this.#numberValueOf(this.#scanCarefulNumberText());
+    }
+
+    return value;
+  }
+
+  /**
+   * Converts the text of a number token to its value.
+   *
+   * @param {string} text The text.
+   * @returns {bigint|number|null} The value, or `null` if the text is not a
+   *   valid number.
+   */
+  #numberValueOf(text) {
     return (text.length <= this.#sureNumberLength)
       ? ValueTokenizer.#numberFromText(text)
       : this.#longNumberFromText(text);
@@ -224,6 +245,13 @@ export class ValueTokenizer extends BaseTokenizer {
    * `+1`). An exponent is only possible in decimal (non-prefixed) form, since
    * `e` is a digit in hex, so `0x1e+5` is the token `0x1e` and then `+5`.
    *
+   * A `.` which another `.` directly follows is not a number character, so
+   * that `0..3` is `0`, `..`, and `3` (Flan's slice forms). The run is
+   * scanned here by one regex, which takes every `.`; {@link #scanNumber}
+   * scans the token again, the careful way (see
+   * {@link #scanCarefulNumberText}), where the text is not a valid number and
+   * has a `..` in it, which keeps the common case as fast as a regex alone.
+   *
    * @returns {string} The text.
    */
   #scanNumberText() {
@@ -236,7 +264,7 @@ export class ValueTokenizer extends BaseTokenizer {
       stream.advance();
     }
 
-    text += this.#scanNumberRun();
+    text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
 
     const last = text[text.length - 1];
 
@@ -245,7 +273,39 @@ export class ValueTokenizer extends BaseTokenizer {
         && ValueTokenizer.#TO_EXPONENT_REGEX.test(text)) {
       text += stream.peek();
       stream.advance();
-      text += this.#scanNumberRun();
+      text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
+    }
+
+    return text;
+  }
+
+  /**
+   * Scans the text of a number token as {@link #scanNumberText} does, but
+   * with its runs of number characters scanned carefully (see
+   * {@link #scanCarefulNumberRun}).
+   *
+   * @returns {string} The text.
+   */
+  #scanCarefulNumberText() {
+    const stream = this._prot_stream;
+    const first  = stream.peek();
+    let   text   = '';
+
+    if ((first === '+') || (first === '-')) {
+      text = first;
+      stream.advance();
+    }
+
+    text += this.#scanCarefulNumberRun();
+
+    const last = text[text.length - 1];
+
+    if (((last === 'e') || (last === 'E'))
+        && ((stream.peek() === '+') || (stream.peek() === '-'))
+        && ValueTokenizer.#TO_EXPONENT_REGEX.test(text)) {
+      text += stream.peek();
+      stream.advance();
+      text += this.#scanCarefulNumberRun();
     }
 
     return text;
@@ -253,15 +313,15 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * Scans a maximal run of the characters that can be in a number, other
-   * than a sign: word characters, and each `.` that another `.` does not
-   * directly follow (which begins a `..` token instead, for Flan's slice
-   * forms). The `.` is checked by peeking rather than in a regex, since a
-   * run regex resumes at the start of each chunk of input, with no sight of
-   * what came before.
+   * than a sign, but for a `.` which another `.` directly follows (which
+   * begins a `..` token instead): word characters, and each other `.`. The
+   * `.` is checked by peeking rather than in a regex, since a run regex
+   * resumes at the start of each chunk of input, with no sight of what came
+   * before.
    *
    * @returns {string} The run.
    */
-  #scanNumberRun() {
+  #scanCarefulNumberRun() {
     const stream = this._prot_stream;
     let   text   = this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX);
 
@@ -380,6 +440,12 @@ export class ValueTokenizer extends BaseTokenizer {
    * of this package use it too.
    */
   static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
+
+  /**
+   * @type {RegExp} Run regex for the characters that can be in a number,
+   * other than a sign, every `.` included (see {@link #scanNumberText}).
+   */
+  static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.]*/y;
 
   /**
    * @type {RegExp} Matcher for the text of a decimal number up to and
