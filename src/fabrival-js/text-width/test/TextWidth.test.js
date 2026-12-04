@@ -262,6 +262,7 @@ describe('escape sequences', () => {
     expect(TextWidth.of(ascii)).toBe(ascii.length);
     expect(TextWidth.cells(ascii).map((c) => [c.text, c.width]))
       .toStrictEqual([...ascii].map((c) => [c, 1]));
+    // @ts-expect-error: a number for a string, on purpose
     expect(() => TextWidth.isPrintableAscii(1)).toThrow(FabrivalArgError);
   });
 
@@ -273,6 +274,7 @@ describe('escape sequences', () => {
       .map((c) => [c.text, c.width]))
       .toStrictEqual(TextWidth.cells(text).map((c) => [c.text, c.width]));
     expect(TextWidth.cellIterator('').next().done).toBe(true);
+    // @ts-expect-error: `null` for a string, on purpose
     expect(() => TextWidth.cellIterator(null)).toThrow(FabrivalArgError);
   });
 
