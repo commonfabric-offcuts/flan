@@ -3,7 +3,7 @@ import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
 
 const parse = (text) => Fval1Parser.parseOne(text);
-const from  = (text) => PrintTextStyle.fromOptions(parse(text));
+const from  = (text) => PrintTextStyle.fromOptions(parse(text), 'print');
 
 describe('PrintTextStyle', () => {
   test('holds a style record', () => {
@@ -28,9 +28,9 @@ describe('PrintTextStyle', () => {
     // @ts-expect-error: a string for a value, on purpose
     expect(() => new PrintTextStyle('rgb')).toThrow(FabrivalArgError);
     // @ts-expect-error: `null` for a value, on purpose
-    expect(() => PrintTextStyle.fromOptions(null))
+    expect(() => PrintTextStyle.fromOptions(null, 'print'))
       .toThrow(FabrivalArgError);
-    expect(() => PrintTextStyle.fromOptions(parse('[1]')))
+    expect(() => PrintTextStyle.fromOptions(parse('[1]'), 'print'))
       .toThrow(FabrivalArgError);
   });
 

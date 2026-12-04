@@ -888,52 +888,55 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An option (print or read) which the chosen format does not take.
+   * An option (print, or a keyword argument) which the chosen format does
+   * not take.
    *
    * @param {string} key The option's key.
    * @param {string} format The format's name.
-   * @param {string} [subject] What the options are of: `print` (the
-   *   default) or `read`.
+   * @param {string} subject What the options are of (see
+   *   {@link FabrivalRuntimeError.optionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static optionNotForFormat(key, format, subject = 'print') {
+  static optionNotForFormat(key, format, subject) {
     return new FabrivalRuntimeError(
       `Cannot use the ${FabrivalRuntimeError.#optionNoun(subject)}`
       + ` \`${key}\` with the format \`${format}\`.`);
   }
 
   /**
-   * An option (print or read) which another option given excludes.
+   * An option (print, or a keyword argument) which another option given
+   * excludes.
    *
    * @param {string} key The option's key.
    * @param {string} other The other option, as written in the message (a
    *   key, or a key and its value, such as `toEnd: true`).
-   * @param {string} [subject] What the options are of: `print` (the
-   *   default) or `read`.
+   * @param {string} subject What the options are of (see
+   *   {@link FabrivalRuntimeError.optionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static optionWithOption(key, other, subject = 'print') {
+  static optionWithOption(key, other, subject) {
     return new FabrivalRuntimeError(
       `Cannot use the ${FabrivalRuntimeError.#optionNoun(subject)}`
       + ` \`${key}\` with \`${other}\`.`);
   }
 
   /**
-   * An option (print, read, `--tty`, or a keyword argument) whose value is
-   * of the wrong type.
+   * An option (print, `--tty`, or a keyword argument) whose value is of the
+   * wrong type.
    *
    * @param {string} key The option's key.
    * @param {Array<string>} expectedTypeNames The types the value may have,
    *   one or two.
    * @param {string} actualTypeName The type it has.
-   * @param {string} [subject] What the options are of, as it reads before
-   *   "option": `print` for a stream's print methods, which is the default;
-   *   another options record read by the same rules names its own, which
-   *   is written as it is, after "The", where it starts a sentence.
+   * @param {string} subject What the options are of, which every caller
+   *   states: `print` for print options (`fvi`'s and `flan`'s own, and those
+   *   checked as a value is printed), `keyword` for a method's keyword
+   *   arguments, or another name for another options record read by the
+   *   same rules (`tty`, for `--tty`), written as it is, after "The", where
+   *   it starts a sentence.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static optionType(key, expectedTypeNames, actualTypeName,
-      subject = 'print') {
+  static optionType(key, expectedTypeNames, actualTypeName, subject) {
     const expected = expectedTypeNames.map((n) => `\`${n}\``).join(' or ');
 
     return new FabrivalRuntimeError(
@@ -951,13 +954,12 @@ export class FabrivalRuntimeError extends FabrivalError {
    *   "must be".
    * @param {string} problem What is wrong with the value given, as it reads
    *   after a semicolon or a colon: `got 12` or a palette's problem.
-   * @param {string} [joiner] What joins the two: `;` or `:`.
-   * @param {string} [subject] What the options are of (see
+   * @param {string} joiner What joins the two: `;` or `:`.
+   * @param {string} subject What the options are of (see
    *   {@link FabrivalRuntimeError.optionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static optionValue(key, expected, problem, joiner = ';',
-      subject = 'print') {
+  static optionValue(key, expected, problem, joiner, subject) {
     return new FabrivalRuntimeError(
       `${FabrivalRuntimeError.#optionStart(subject)} \`${key}\` must`
       + ` be ${expected}${joiner} ${problem}`);
@@ -971,11 +973,11 @@ export class FabrivalRuntimeError extends FabrivalError {
    *
    * @param {string} key The option's key.
    * @param {bigint} value The value given.
-   * @param {string} [subject] What the options are of (see
+   * @param {string} subject What the options are of (see
    *   {@link FabrivalRuntimeError.optionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static optionNegative(key, value, subject = 'print') {
+  static optionNegative(key, value, subject) {
     return new FabrivalRuntimeError(
       `${FabrivalRuntimeError.#optionStart(subject)} \`${key}\` must not`
       + ` be negative; got \`${value}\`.`);
@@ -1012,11 +1014,11 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A print width given as a symbol which is not the one there is.
    *
    * @param {string} name The name given.
-   * @param {string} [subject] What the options are of (see
+   * @param {string} subject What the options are of (see
    *   {@link FabrivalRuntimeError.optionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unknownPrintWidth(name, subject = 'print') {
+  static unknownPrintWidth(name, subject) {
     return new FabrivalRuntimeError(
       `Unknown ${FabrivalRuntimeError.#subjectWord(subject)}width:`
       + ` \`${name}\`.`);
@@ -1043,14 +1045,15 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An option (print, read, or `--tty`) which is not one there is.
+   * An option (print, `--tty`, or a keyword argument) which is not one there
+   * is.
    *
    * @param {string} key The key given.
-   * @param {string} [subject] What the options are of (see
+   * @param {string} subject What the options are of (see
    *   {@link FabrivalRuntimeError.optionType}).
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unknownOption(key, subject = 'print') {
+  static unknownOption(key, subject) {
     return new FabrivalRuntimeError(
       `Unknown ${FabrivalRuntimeError.#optionNoun(subject)}: \`${key}\`.`);
   }
@@ -1553,10 +1556,9 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * Gets the start of a message about one option of an options record:
-   * `Print option` for a stream's print methods, `Read option` for a data
-   * format's `read`; for another subject,
-   * `The <subject> option`, the subject being a name which is written as it
-   * is.
+   * `Print option` for print options, `Keyword argument` for a method's
+   * keyword arguments; for another subject, `The <subject> option`, the
+   * subject being a name which is written as it is.
    *
    * @param {string} subject What the options are of.
    * @returns {string} The start of the message.
@@ -1569,10 +1571,6 @@ export class FabrivalRuntimeError extends FabrivalError {
 
       case 'print': {
         return 'Print option';
-      }
-
-      case 'read': {
-        return 'Read option';
       }
 
       default: {

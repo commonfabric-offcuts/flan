@@ -290,18 +290,18 @@ export class PrintFormat {
    * {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
-   * @param {?string} [format] The format, one of {@link PrintFormat.FORMATS},
-   *   which the options then may not name; or `null` (the default) for the
-   *   options to name it.
-   * @param {string} [subject] What the options are of, for errors (see
-   *   `FabrivalRuntimeError.optionType()`): `print` (the default), or
-   *   `keyword` for a data format's `write()`'s keyword arguments.
+   * @param {?string} format The format, one of {@link PrintFormat.FORMATS},
+   *   which the options then may not name; or `null` for the options to name
+   *   it.
+   * @param {string} subject What the options are of, for errors (see
+   *   `FabrivalRuntimeError.optionType()`): `print`, or `keyword` for a data
+   *   format's `write()`'s keyword arguments.
    * @returns {PrintFormat} The format.
    * @throws {FabrivalRuntimeError} Thrown if the record has a key which is
    *   not an option, an option of the wrong type, a name which is not a
    *   format or a layout, or an option the format does not take.
    */
-  static fromOptions(options, format = null, subject = 'print') {
+  static fromOptions(options, format, subject) {
     BaseFabricValue.mustBeValue(options);
 
     if (options.typeName !== 'record') {
@@ -421,12 +421,12 @@ export class PrintFormat {
    *
    * @param {string} key The option's key.
    * @param {*} value The option's value.
-   * @param {string} [subject] What the options are of, for the error (see
+   * @param {string} subject What the options are of, for the error (see
    *   `FabrivalRuntimeError.optionType()`).
    * @returns {string} The symbol's string.
    * @throws {FabrivalRuntimeError} Thrown if the value is not a symbol.
    */
-  static symbolOption(key, value, subject = 'print') {
+  static symbolOption(key, value, subject) {
     if (value.typeName !== 'symbol') {
       throw FabrivalRuntimeError.optionType(
         key, ['symbol'], value.typeName, subject);
@@ -443,12 +443,12 @@ export class PrintFormat {
    *
    * @param {string} key The option's key.
    * @param {*} value The option's value.
-   * @param {string} [subject] What the options are of, for the error (see
+   * @param {string} subject What the options are of, for the error (see
    *   `FabrivalRuntimeError.optionType()`).
    * @returns {number} The width.
    * @throws {FabrivalRuntimeError} Thrown if the value is neither.
    */
-  static widthOption(key, value, subject = 'print') {
+  static widthOption(key, value, subject) {
     switch (value.typeName) {
       case 'int': {
         // An `int` too large to be a finite number is far out of range all

@@ -437,7 +437,8 @@ failed as it ran; 2 for a usage error.`;
         queryBackground
       });
 
-      printer = new ValuePrinter(PrintFormat.fromOptions(record));
+      printer = new ValuePrinter(
+        PrintFormat.fromOptions(record, null, 'print'));
     } catch (e) {
       if (e instanceof FabrivalRuntimeError) {
         FlanRunner.#TOOL.usageError(io, `--tty: ${e.message}`);

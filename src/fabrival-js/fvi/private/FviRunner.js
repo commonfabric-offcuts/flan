@@ -460,7 +460,7 @@ export class FviRunner {
         queryBackground
       });
 
-      return new ValuePrinter(PrintFormat.fromOptions(record));
+      return new ValuePrinter(PrintFormat.fromOptions(record, null, 'print'));
     } catch (e) {
       if (e instanceof FabrivalRuntimeError) {
         return CommandLine.TOOL.usageError(io, `--tty: ${e.message}`);

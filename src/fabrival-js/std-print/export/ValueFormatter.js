@@ -71,7 +71,7 @@ export class ValueFormatter {
     } catch (e) {
       if (e instanceof FabrivalArgError) {
         throw FabrivalRuntimeError.optionValue(
-          'style', 'a style record', e.message, ':');
+          'style', 'a style record', e.message, ':', 'print');
       }
       throw e;
     }
@@ -125,7 +125,7 @@ export class ValueFormatter {
       throw FabrivalRuntimeError.optionValue('width',
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, or \`@none\``,
-        `got ${width}.`);
+        `got ${width}.`, ';', 'print');
     } else if (style === null) {
       // An empty palette makes every span bare.
       return (width === AnsiRenderer.UNLIMITED_WIDTH)
@@ -140,7 +140,7 @@ export class ValueFormatter {
     } catch (e) {
       if (e instanceof FabrivalArgError) {
         throw FabrivalRuntimeError.optionValue(
-          'palette', 'a palette record', e.message, ':');
+          'palette', 'a palette record', e.message, ':', 'print');
       }
       throw e;
     }

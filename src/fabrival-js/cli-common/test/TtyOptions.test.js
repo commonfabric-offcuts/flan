@@ -260,7 +260,7 @@ describe('TtyOptions', () => {
       expect(colors.every((color) => Color.fromValue(color).form === depth))
         .toBe(true);
       // And it is the record a program gives `printValue()`.
-      expect(PrintFormat.fromOptions(record).style?.palette.equals(palette))
+      expect(PrintFormat.fromOptions(record, null, 'print').style?.palette.equals(palette))
         .toBe(true);
     });
 

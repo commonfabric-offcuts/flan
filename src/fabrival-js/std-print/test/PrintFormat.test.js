@@ -10,7 +10,8 @@ import { PrintFormat, PrintStyle } from '@this/std-print';
  * @param {string} text The record, as FVAL1.
  * @returns {PrintFormat} The format.
  */
-const from = (text) => PrintFormat.fromOptions(Fval1Parser.parseOne(text));
+const from = (text) =>
+  PrintFormat.fromOptions(Fval1Parser.parseOne(text), null, 'print');
 
 /**
  * Gets the style of the format made from the text of an options record,
@@ -59,7 +60,8 @@ describe('PrintFormat', () => {
       .toThrow(FabrivalArgError);
     expect(() => new PrintFormat('debug', true, true))
       .toThrow(FabrivalArgError);
-    expect(() => PrintFormat.fromOptions(Fval1Parser.parseOne('[1]')))
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('[1]'), null, 'print'))
       .toThrow(FabrivalArgError);
   });
 
@@ -224,7 +226,8 @@ describe('PrintFormat', () => {
     ${'json'}  | ${'{ layout: @compact }'}   | ${false}
     ${'debug'} | ${'{ prefixed: false }'}    | ${true}
   `('with a format given, takes it: $format, $text', ({ format, text, indented }) => {
-    const result = PrintFormat.fromOptions(Fval1Parser.parseOne(text), format);
+    const result = PrintFormat.fromOptions(
+      Fval1Parser.parseOne(text), format, 'print');
 
     expect(result.format).toBe(format);
     expect(result.indented).toBe(indented);
@@ -232,13 +235,13 @@ describe('PrintFormat', () => {
 
   test('with a format given, refuses a `format` option', () => {
     expect(() => PrintFormat.fromOptions(
-      Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1'))
+      Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1', 'print'))
       .toThrow('Unknown print option: `format`.');
   });
 
   test('with a format given, checks options against it', () => {
     expect(() => PrintFormat.fromOptions(
-      Fval1Parser.parseOne('{ layout: @compact }'), 'fvj1'))
+      Fval1Parser.parseOne('{ layout: @compact }'), 'fvj1', 'print'))
       .toThrow('Cannot use the print option `layout` with the format `fvj1`.');
   });
 });
