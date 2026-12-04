@@ -981,28 +981,40 @@ export class LanguageParser extends LanguageValueParser {
           token, inList, closer, commaEnds);
       }
 
-      const keywords = args.filter((arg) => (arg instanceof KeywordItem));
+      // Keyword arguments come after all the positional ones. A call whose
+      // shape is known as written (no spread, no optional argument, and no
+      // optional keyword argument) is a `Call`, with its keyword arguments
+      // as pairs; any other is an `Apply`, whose arguments and keyword
+      // arguments are each one expression, decided as it runs.
+      const keywords   = /** @type {Array<KeywordItem>} */ (
+        args.filter((arg) => (arg instanceof KeywordItem)));
+      const count      = args.length - keywords.length;
+      const positional = args.slice(0, count);
+      const isStatic   =
+        !positional.some((arg) =>
+          (arg instanceof SpreadItem) || (arg instanceof OptItem))
+        && !keywords.some((kw) => (kw.value instanceof OptItem));
 
-      if (keywords.length !== 0) {
-        // Keyword arguments, which come after all the positional ones.
-        const count = args.length - keywords.length;
-        const span  = this.#spanOf(argsStart);
+      if (isStatic) {
+        node = Call.of(node, name, /** @type {*} */ (positional),
+          this.#spanOf(start),
+          (keywords.length === 0)
+            ? null
+            : keywords.flatMap((kw) => [kw.key,
+              /** @type {FlanExpression} */ (kw.value)]));
+      } else if (keywords.length !== 0) {
+        const span = this.#spanOf(argsStart);
 
         node = Apply.of(node, name,
           (count === 0)
             ? Literal.of(new FabricArray([]), span)
-            : this.#argsNodeOf(args.slice(0, count),
-              argSpans.slice(0, count), span),
+            : this.#argsNodeOf(positional, argSpans.slice(0, count), span),
           this.#spanOf(start),
-          this.#keywordsNodeOf(
-            /** @type {Array<KeywordItem>} */ (keywords), span));
+          this.#keywordsNodeOf(keywords, span));
       } else {
-        node = args.some((arg) =>
-          (arg instanceof SpreadItem) || (arg instanceof OptItem))
-          ? Apply.of(node, name,
-            this.#argsNodeOf(args, argSpans, this.#spanOf(argsStart)),
-            this.#spanOf(start))
-          : Call.of(node, name, args, this.#spanOf(start));
+        node = Apply.of(node, name,
+          this.#argsNodeOf(args, argSpans, this.#spanOf(argsStart)),
+          this.#spanOf(start));
       }
       bare = false;
 
@@ -2835,7 +2847,7 @@ export class LanguageParser extends LanguageValueParser {
       const call = /** @type {Call} */ (node);
 
       return Call.of(call.target, Call.VOID_BRACKET_METHOD, [...call.args],
-        call.span);
+        call.span, call.keywords && [...call.keywords]);
     } else if (node instanceof VoidWrangler) {
       const { operands } = node;
       const last         = operands.length - 1;

@@ -114,7 +114,7 @@ export class MethodCaller {
    * keyword arguments (an empty map counting as none) is a plain call.
    *
    * @param {BaseFabricValue} receiver The receiver.
-   * @param {Array<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, from each keyword's name to its value.
    * @returns {?BaseFabricValue} What the method returns.

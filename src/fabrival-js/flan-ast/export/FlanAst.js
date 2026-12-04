@@ -125,8 +125,15 @@ export class FlanAst {
       }
 
       case 'call': {
+        const { keywords } = node;
+
         return Call.of(/** @type {*} */ (map(node.target)), node.name,
-          /** @type {*} */ (mapAll(node.args)), span);
+          /** @type {*} */ (mapAll(node.args)), span,
+          (keywords === null)
+            ? null
+            : keywords.map((k, i) => ((i % 2) === 0)
+              ? k
+              : /** @type {*} */ (map(/** @type {*} */ (k)))));
       }
 
       case 'function': {

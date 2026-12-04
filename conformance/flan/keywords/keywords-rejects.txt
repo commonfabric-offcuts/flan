@@ -57,6 +57,26 @@ program:1:18-28: Function `f` requires the keyword argument `k`.
 exit 1
 
 #
+# A plain keyword argument whose expression produces `void` is an error, as a
+# plain positional one is; only `k: ?e` passes over a `void`. A bracket form
+# as a plain keyword argument's value is strict, as a plain argument is.
+#
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: {}[@a] ?? void)'
+--
+stderr:
+program:1:23-36: Cannot use an expression which produces `void` as a keyword argument.
+--
+exit 1
+
+$ fvi --no-read 'fn f(k: x) => x; const r = {}; f(k: r[@a])'
+--
+stderr:
+program:1:37-41: No such key: `a`.
+--
+exit 1
+
+#
 # The syntax errors: a positional argument after a keyword argument, a
 # keyword given twice, a positional parameter after a keyword parameter, a
 # keyword parameter twice, a name bound twice, a positional parameter after
