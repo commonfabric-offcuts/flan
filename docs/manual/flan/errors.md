@@ -306,7 +306,9 @@ Each of these is located at the start of the offending token.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
-  reserved word and not a variable. Includes a keyword run together with
+  reserved word and not a variable, and for `as` (`[as]`), the
+  [coercion operator](./README.md#the-coercion-operator-as), which is no
+  operand. Includes a keyword run together with
   more word characters, such as `truefalse`.
 * `Invalid number: `<token>`.` -- A number token which is not a valid `int`
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
@@ -401,7 +403,9 @@ Each of these is located at the start of the offending token.
   expression with binary operators of two clusters and no parentheses to say
   which operands each takes: `??` and a
   [comparison operator](./README.md#comparison-operators), in either order
-  (`a ?? b :==: c`, `a :==: b ?? c`). The operators are named in the order
+  (`a ?? b :==: c`, `a :==: b ?? c`), or the
+  [coercion operator](./README.md#the-coercion-operator-as) `as` and any
+  other (`x as @int + 1`). The operators are named in the order
   written. Located at the second. Also a
   [prefix operator](./README.md#prefix-operators)'s form directly before a
   `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
@@ -452,7 +456,7 @@ Each of these is located at the start of the offending token.
   of function statements or not. Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
   name is `const`, `let`, `if`, `else`, `block`, `breaker`, `while`,
-  `break`, `continue`, `fn`, `return`, `void`, or a keyword value. Located at
+  `break`, `continue`, `fn`, `return`, `as`, `void`, or a keyword value. Located at
   the word.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
@@ -1003,6 +1007,26 @@ evaluated:
   or its method, whose result's magnitude has more bits than an `int` can
   here (see [limits](../limits.md)), as a literal too large is a syntax
   error with the same text.
+* ``Cannot convert <value> to <target>.`` -- The
+  [coercion operator](./README.md#the-coercion-operator-as) `as` (or the
+  intrinsics object's method `infix as`), when neither the value's method
+  `op as` nor the target class's method `op as from` converts the value.
+  `<value>` is ``a value of type `<type>` `` or ``an object of class
+  `<class>` ``, and `<target>` is ``` `<type>` ``` or ``class `<class>` ``:
+  ``Cannot convert a value of type `string` to `int`.``
+* ``Cannot convert a `float` to `int`: it is not integral.``,
+  ``…: it is not finite.``, and ``Cannot convert an `int` to `float`: it is
+  too large to be exact.`` -- A coercion between `int` and `float` which is
+  not exact: a `float` which is not integral, or is `nan` or an infinity, to
+  `int`; or an `int` which a `float` does not hold exactly, to `float`.
+* ``The type of an `as` must be a type's `symbol` or a class; got
+  <value>.`` -- A coercion whose right-hand side is neither a type's
+  `symbol` (`@int`) nor a class: `5 as 7`. Located at the right-hand side.
+* ``Unknown type: `<name>`.`` -- A coercion whose right-hand side is a
+  `symbol` naming no type: `5 as @nope`. Located at the right-hand side.
+* ``The method `"<method>"` converting to <target> produced <value>.`` -- A
+  coercion whose converting method (a value's `op as`, a class's
+  `op as from`) answered with a value not of the target.
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
   (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics

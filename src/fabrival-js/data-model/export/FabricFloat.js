@@ -1,6 +1,7 @@
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `float`: an IEEE 754 64-bit floating-point number,
@@ -188,6 +189,43 @@ export class FabricFloat extends BaseFabricValue {
   ['_model_op **'](other) {
     return new FabricFloat(
       this.#value ** FabricFloat.#otherValue(other, 'exponentiate'));
+  }
+
+  /**
+   * The model method `op as`, which the coercion operator `as` calls (see the
+   * intrinsics object's `infix as`): given the type `symbol` `@int`, this
+   * value as an `int`, exactly, so only a finite, integral value converts
+   * (a lossy conversion is spelled out, as `x.round() as int`); and given
+   * anything else, `void`, which is no answer (the coercion goes on to the
+   * target's side).
+   *
+   * @param {BaseFabricValue} type What to convert to.
+   * @returns {?BaseFabricValue} The `int`, or `null` (`void`) for no
+   *   answer.
+   * @throws {FabrivalRuntimeError} Thrown if the type is `@int` and this
+   *   value is not finite or not integral.
+   */
+  ['_model_op as'](type) {
+    if (!((type instanceof FabricSymbol) && (type.string === 'int'))) {
+      return null;
+    }
+
+    const value = this.#value;
+
+    if (!Number.isFinite(value)) {
+      throw FabrivalRuntimeError.cannotConvertExactly(
+        'a `float`', 'int', 'it is not finite');
+    } else if (!Number.isInteger(value)) {
+      throw FabrivalRuntimeError.cannotConvertExactly(
+        'a `float`', 'int', 'it is not integral');
+    }
+
+    // `FabricInt` imports this class, so this one makes its result by the
+    // type-name registry, as the base class makes strings.
+    const FabricInt = /** @type {*} */ (
+      BaseFabricValue.classForTypeName('int'));
+
+    return new FabricInt(BigInt(value));
   }
 
   /**

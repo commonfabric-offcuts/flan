@@ -162,6 +162,91 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A coercion, `x as T`, of a value to a type or class which neither the
+   * value's side nor the target's side converts it to.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of the value's class, if it is an
+   *   object, else `null`.
+   * @param {string} target What it was to be converted to, as the message
+   *   names it: a type name, or `class <name>`, with its backticks.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotConvert(typeName, className, target) {
+    return new FabrivalRuntimeError(
+      `Cannot convert ${FabrivalRuntimeError.#describeValue(typeName, className)}`
+      + ` to ${target}.`);
+  }
+
+  /**
+   * A coercion, `x as T`, which the value's type has but which this value
+   * cannot be converted by exactly (as a `float` which is not integral cannot
+   * be an `int`).
+   *
+   * @param {string} what The value, as the message names it, with its
+   *   backticks: `a \`float\``, `an \`int\``. The value itself is not
+   *   shown, since an `int` may be enormous.
+   * @param {string} target The type it was to be converted to.
+   * @param {string} why Why not, as a clause: `it is not integral`, and so
+   *   on.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotConvertExactly(what, target, why) {
+    return new FabrivalRuntimeError(
+      `Cannot convert ${what} to \`${target}\`: ${why}.`);
+  }
+
+  /**
+   * The right-hand side of a coercion, `x as T`, which is neither a type's
+   * `symbol` nor a class.
+   *
+   * @param {string} typeName The type name of what was given.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @returns {FabrivalRuntimeError} The error, about the coercion method's
+   *   second argument.
+   */
+  static coercionTypeWanted(typeName, className) {
+    return new FabrivalRuntimeError(
+      'The type of an `as` must be a type\'s `symbol` or a class; got'
+      + ` ${FabrivalRuntimeError.#describeValue(typeName, className)}.`,
+      { arg: { method: 'infix as', index: 2 } });
+  }
+
+  /**
+   * The right-hand side of a coercion, `x as T`, which is a `symbol` naming
+   * no type.
+   *
+   * @param {string} name The symbol's name.
+   * @returns {FabrivalRuntimeError} The error, about the coercion method's
+   *   second argument.
+   */
+  static coercionUnknownType(name) {
+    return new FabrivalRuntimeError(
+      `Unknown type: \`${name}\`.`,
+      { arg: { method: 'infix as', index: 2 } });
+  }
+
+  /**
+   * A coercion, `x as T`, whose converting method (a value's `op as`, or a
+   * class's `op as from`) produced a value which is not of the target type.
+   *
+   * @param {string} methodName The method, as written in Flan with its
+   *   backticks.
+   * @param {string} target What it was to convert to, as the message names
+   *   it, with its backticks.
+   * @param {string} typeName The type name of what the method produced.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static coercionWrongResult(methodName, target, typeName, className) {
+    return new FabrivalRuntimeError(
+      `The method ${methodName} converting to ${target} produced`
+      + ` ${FabrivalRuntimeError.#describeValue(typeName, className)}.`);
+  }
+
+  /**
    * A division whose divisor is zero.
    *
    * @returns {FabrivalRuntimeError} The error.
@@ -1362,6 +1447,22 @@ export class FabrivalRuntimeError extends FabrivalError {
 
     return new FabrivalRuntimeError(error.catalogMessage,
       { cause: error, span });
+  }
+
+  /**
+   * Describes a value by its type, or by its class if it is an object, as a
+   * message names a value it does not show: `a value of type \`<type>\``, or
+   * `an object of class \`<class>\``.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @returns {string} The description.
+   */
+  static #describeValue(typeName, className) {
+    return (className === null)
+      ? `a value of type \`${typeName}\``
+      : `an object of class \`${className}\``;
   }
 
   /**

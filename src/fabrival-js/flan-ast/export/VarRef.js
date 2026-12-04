@@ -7,6 +7,7 @@ import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
+import { Intrinsics } from '#x/Intrinsics';
 import { Loop } from '#x/Loop';
 import { VarDef } from '#x/VarDef';
 
@@ -119,6 +120,7 @@ export class VarRef extends FabricInstance {
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
       && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
       && (name !== Function.RETURN_KEYWORD)
+      && (name !== Intrinsics.AS_KEYWORD)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     if (isBare) {

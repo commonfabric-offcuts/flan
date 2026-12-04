@@ -1,0 +1,117 @@
+#
+# Coercions rejected: a conversion which is not exact, one which neither
+# side makes, a right-hand side which is no type or class, and `as` mixed
+# with another operator without parentheses or used as a name.
+#
+
+$ fvi --no-read '1.5 as @int'
+--
+stderr:
+program:1:1-11: Cannot convert a `float` to `int`: it is not integral.
+--
+exit 1
+
+$ fvi --no-read 'nan as @int'
+--
+stderr:
+program:1:1-11: Cannot convert a `float` to `int`: it is not finite.
+--
+exit 1
+
+$ fvi --no-read '-infinity as @int'
+--
+stderr:
+program:1:1-17: Cannot convert a `float` to `int`: it is not finite.
+--
+exit 1
+
+$ fvi --no-read '9007199254740993 as @float'
+--
+stderr:
+program:1:1-26: Cannot convert an `int` to `float`: it is too large to be exact.
+--
+exit 1
+
+$ fvi --no-read '(2 ** 2000) as @float'
+--
+stderr:
+program:1:1-21: Cannot convert an `int` to `float`: it is too large to be exact.
+--
+exit 1
+
+$ fvi --no-read '"5" as @int'
+--
+stderr:
+program:1:1-11: Cannot convert a value of type `string` to `int`.
+--
+exit 1
+
+$ fvi --no-read '5 as @string'
+--
+stderr:
+program:1:1-12: Cannot convert a value of type `int` to `string`.
+--
+exit 1
+
+$ fvi --no-read '5 as core.Function'
+--
+stderr:
+program:1:1-18: Cannot convert a value of type `int` to class `Function`.
+--
+exit 1
+
+$ fvi --no-read 'stdout as @int'
+--
+stderr:
+program:1:1-14: Cannot convert an object of class `OutputStream` to `int`.
+--
+exit 1
+
+$ fvi --no-read '5 as 7'
+--
+stderr:
+program:1:6: The type of an `as` must be a type's `symbol` or a class; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read '5 as stdout'
+--
+stderr:
+program:1:6-11: The type of an `as` must be a type's `symbol` or a class; got an object of class `OutputStream`.
+--
+exit 1
+
+$ fvi --no-read '5 as @nope'
+--
+stderr:
+program:1:6-10: Unknown type: `nope`.
+--
+exit 1
+
+$ fvi --no-read '5 as @int + 1'
+--
+stderr:
+program:1:11: Cannot mix `as` with `+` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 + 5 as @int'
+--
+stderr:
+program:1:7: Cannot mix `+` with `as` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const as = 1'
+--
+stderr:
+program:1:7: Cannot declare `as`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '[as]'
+--
+stderr:
+program:1:2: Unexpected word: `as`.
+--
+exit 2

@@ -28,7 +28,7 @@ value. An expression is one of:
   `args`, and its plain keyword arguments, if any, as `keywords` (pairs of a
   keyword and its expression, in the order written). Every getter call,
   method call, bracket form, and call, every prefix operator, and every
-  comparison, arithmetic, and bitwise operator is one, and so are computed instance, array, and record
+  comparison, arithmetic, bitwise, and coercion (`as`) operator is one, and so are computed instance, array, and record
   literals, which desugar to calls of the intrinsics object's methods and of
   arrays' `append` and `concat` and records' `with`, `without`, and
   `overlay`. The target of a call of the intrinsics object is an

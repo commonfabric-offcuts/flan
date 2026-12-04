@@ -44,6 +44,18 @@ export class Intrinsics extends FabricInstance {
   // Static members
   //
 
+  /**
+   * @type {string} The word of the coercion operator, `x as T`, which parses
+   * to a call of the intrinsics object's method `infix as`. It is reserved.
+   */
+  static AS_KEYWORD = 'as';
+
+  /**
+   * @type {string} The name of the method on the intrinsics object which the
+   * coercion operator calls.
+   */
+  static AS_METHOD = 'infix as';
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Intrinsics');
 

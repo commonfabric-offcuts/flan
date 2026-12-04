@@ -1,0 +1,72 @@
+#
+# The coercion operator: `x as T` converts a value to a type, named by its
+# `symbol` (`@int`), or to a class (a `Class` object). It is
+# `intrinsics."infix as"(x, T)`, which yields a value already of `T` itself,
+# and otherwise asks the value's method `op as`, then a class's `op as from`.
+#
+
+$ fvi --no-read --write-format=compact '[5 as @float, 4.0 as @int, -0.0 as @int, 2.5e3 as @int]'
+[5.,4,0,2500]
+--
+
+$ fvi --no-read --write-format=compact '[9007199254740992 as @float, -9007199254740992 as @float, 1e300 as @int]'
+[9007199254740992.,-9007199254740992.,1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160]
+--
+
+#
+# A value already of the type, or an instance of the class or a subclass of
+# it, is itself.
+#
+
+$ fvi --no-read --write-format=compact '[5 as @int, 1.5 as @float, "x" as @string, [1] as @array]'
+[5,1.5,"x",[1]]
+--
+
+$ fvi --no-read --write-format=debug:compact '[stdout as core.OutputStream, stdout as core.Base, stdout as @object]'
+[#object(stdout),#object(stdout),#object(stdout)]
+--
+
+#
+# `as` is its own operator cluster; a chain of it joins from the left.
+#
+
+$ fvi --no-read --write-format=compact '[(5 as @float) + 1.0, (4.0 as @int) as @float, 4.0 as @int as @float]'
+[6.,4.,4.]
+--
+
+#
+# The methods `op as` of the numbers, called directly: `void`, no answer,
+# for a type they do not convert to.
+#
+
+$ fvi --no-read --write-format=compact '[(5)."op as"(@float), (5)."op as"(@string) ?? @none, (4.0)."op as"(@int)]'
+[5.,@none,4]
+--
+
+$ flan --debug-ast --eval 'x as @int'
+#core.flan.ast.Call@1 {
+  args: [
+    #core.flan.ast.VarRef@1 {
+      name: @x,
+      span: {
+        length: 1,
+        start: 0
+      }
+    },
+    #core.flan.ast.Literal@1 {
+      span: {
+        length: 4,
+        start: 5
+      },
+      value: @int
+    }
+  ],
+  name: @"infix as",
+  span: {
+    length: 9,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Intrinsics@1(null)
+}
+--

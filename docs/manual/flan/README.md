@@ -165,7 +165,8 @@ one expression is wanted.
   `void`, the keyword values (`true`, `false`, `null`, `undefined`,
   `infinity`, `nan`), and the words of Flan's statements and keyword forms
   (`const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`,
-  `continue`, `fn`, `return`) name no variable. Or it is written
+  `continue`, `fn`, `return`), and the operator word `as`, name no
+  variable. Or it is written
   [`#ident("<name>")`](#expressions), which declares any name at all, those
   included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
   then referred to by the same form.
@@ -1154,13 +1155,14 @@ gives:
   `op ()` with the same arguments.
 
 A [comparison](#comparison-operators),
-[arithmetic](#arithmetic-operators), or [bitwise](#bitwise-operators)
-operator is defined by a transformation too, as a call of a method of the
+[arithmetic](#arithmetic-operators), [bitwise](#bitwise-operators), or
+[coercion](#the-coercion-operator-as) operator is defined by a
+transformation too, as a call of a method of the
 [intrinsics object](../runtime/intrinsics.md) and not of an operand (written
 `intrinsics` here, though the transformation reaches the object without
 looking up any variable): `a :==: b` is defined as
 `intrinsics."infix :==:"(a, b)`, `a + b` as `intrinsics."infix +"(a, b)`,
-and each of the others likewise, its method named `infix`, one space, and
+`x as T` as `intrinsics."infix as"(x, T)`, and each of the others likewise, its method named `infix`, one space, and
 the operator. An arithmetic or bitwise operator's method calls the first
 operand's method of the same operator (`op +`, `op **`, `op &`, and so on)
 with the second; a comparison's compares the two as its section describes.
@@ -1210,8 +1212,9 @@ the **method call operator**, the `[...]` of a bracket form or a slice form
 is the **compound-value access operator**, and the `(...)` of a call is the
 **call operator**. These three, the binary operators (`??`, and the
 [comparison](#comparison-operators), [boolean](#boolean-operators),
-[arithmetic](#arithmetic-operators), and [bitwise](#bitwise-operators)
-operators: `:==:`, `==`, `&&`, `+`, `&`, and the rest), the `?` of the
+[arithmetic](#arithmetic-operators), [bitwise](#bitwise-operators), and
+[coercion](#the-coercion-operator-as) operators: `:==:`, `==`, `&&`, `+`,
+`&`, `as`, and the rest), the `?` of the
 [conditional operator](#the-conditional-operator), and the `?` of the
 [presence test](#the--operator) are the **expression operators**: an
 expression operator is what may follow an expression to go on with it.
@@ -1795,6 +1798,54 @@ $ fvi --no-read '1 & 2 == 2'
 program:1:7: Cannot mix `&` with `==` without parentheses.
 ```
 
+### The coercion operator `as`
+
+The **coercion operator** `as`, written between two expressions as
+`x as T`, converts a value to a type or a class: `T` is a type's `symbol`
+(`@int`, `@float`, and so on, as `.type` gives it) or a class (a `Class`
+object, such as `core.OutputStream`). It is defined, as an arithmetic
+operator is, as a call of a method of the intrinsics object:
+`x as T` is `intrinsics."infix as"(x, T)`, which works by this protocol:
+
+1. A value already of `T` (of that type, or an object of that class or of a
+   subclass of it) is the result itself: `5 as @int` is `5`.
+2. Otherwise the value's own side converts it: its method `op as`, if its
+   type has one, called with `T`. A result other than `void` is the answer;
+   `void` is no answer.
+3. Otherwise, for a class, the target's side: the class's method
+   `op as from`, if it has one, called with the value. Again, `void` is no
+   answer.
+4. With no answer from either side, it is a runtime error naming both
+   (``Cannot convert a value of type `string` to `int`.``).
+
+An answer which is not of `T` is a runtime error, as is a `T` which is
+neither a type's `symbol` nor a class, or a `symbol` naming no type. A side
+which has a conversion but cannot make it for this value says why, in its
+own error. The built-in conversions are between `int` and `float`, both
+exact: a `float` converts to an `int` only if it is finite and integral
+(so a lossy conversion is spelled out, as `x.round() as @int`), and an
+`int` converts to a `float` only if a `float` holds it exactly (see the
+[`int`](../data-model/int.md) and [`float`](../data-model/float.md)
+pages). Converting between text and numbers is not coercion, and `as` does
+not do it.
+
+`as` is its own cluster of operators (see
+[operator clusters](#operator-clusters)), so `x as @int + 1` is a syntax
+error, written `(x as @int) + 1`; a chain of `as` joins from the left
+(`x as @int as @float` is `(x as @int) as @float`). The word `as` is
+reserved, and is no operand.
+
+```
+$ fvi --no-read --write-format=compact '[5 as @float, 4.0 as @int, 1.5 as @float, (2 as @float) / 4.0]'
+[5.,4,1.5,0.5]
+
+$ fvi --no-read '1.5 as @int'
+program:1:1-11: Cannot convert a `float` to `int`: it is not integral.
+
+$ fvi --no-read '"5" as @int'
+program:1:1-11: Cannot convert a value of type `string` to `int`.
+```
+
 ### Prefix operators
 
 There are four **prefix operators**, each written before an expression, its
@@ -1908,7 +1959,8 @@ The binary operators come in **clusters**: `??` (the
 [`void` wrangler](#the-void-wrangler)); the
 [comparison](#comparison-operators) and [boolean](#boolean-operators)
 operators; the [arithmetic](#arithmetic-operators) operators; and the
-[bitwise](#bitwise-operators) operators. Outside
+[bitwise](#bitwise-operators) operators; and the
+[coercion operator](#the-coercion-operator-as) `as`. Outside
 parentheses, the binary operators of an expression are of one cluster; an
 expression with operators of two is a syntax error, which parentheses
 resolve. The one combination allowed is a comparison as an operand of `&&`
@@ -1922,6 +1974,7 @@ parentheses. Within a cluster, from the tightest-binding:
 |:--------|:--------------------------|:--------|
 | arithmetic | `**`; then `*`, `/`, `%`; then `+`, `-` | `**` from the right; the others from the left |
 | bitwise | `<<`, `>>`; then `&`; then `^`; then `|` | from the left |
+| coercion | `as` | from the left |
 | comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
@@ -2149,6 +2202,10 @@ chapter specifies them. The additions:
   are the shifts and the bitwise "and", "exclusive or", and "or" of two
   `int`s, as the [bitwise operators](#bitwise-operators) section describes:
   `it & 0xff`. In FVAL1, none is a token.
+* **The coercion operator.** `x as T` converts a value to a type or class,
+  as the [coercion operator](#the-coercion-operator-as) section describes:
+  `it.length as @float`. The word `as` is reserved. In FVAL1, `as` is a
+  word like any other, and so a syntax error.
 * **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
   bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
   itself of an `int` or a `float`, each a method call on the expression
@@ -2463,7 +2520,7 @@ expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
-                 | sum | bitwise
+                 | sum | bitwise | coercion
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 namedBlock     ::= "block" identifier block
 namedBreak     ::= "break" identifier "=>" (result | "void")
@@ -2494,6 +2551,7 @@ bitOr          ::= bitXor ("|" bitXor)*
 bitXor         ::= bitAnd ("^" bitAnd)*
 bitAnd         ::= shift ("&" shift)*
 shift          ::= operand (("<<" | ">>") operand)*
+coercion       ::= operand ("as" operand)+
 operand        ::= prefixOp operand | postfixed | postfixed "?"
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
@@ -2592,7 +2650,9 @@ one token. A `bitwise` has at least one
 [bitwise operator](#bitwise-operators) (so it is not a lone `operand`),
 each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
 one token, the longest that matches (`&&` and `||` before `&` and `|`,
-`<<` before `<=` and `<`, `>>` before `>=` and `>`). A `+` or `-` directly
+`<<` before `<=` and `<`, `>>` before `>=` and `>`). A `coercion` has at
+least one `as`, each joining from the left; `as` is a reserved word, and no
+`operand`. A `+` or `-` directly
 after the end of an `operand`
 is the binary operator; otherwise, directly before a digit, a `.` and a
 digit, or the word `infinity` or `nan`, it is the sign of a number, part of

@@ -342,6 +342,59 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `infix as`, which the coercion operator calls (`x as T` is
+   * `intrinsics."infix as"(x, T)`): the value converted to a type or class.
+   * `T` is a type's `symbol` (`@int`) or a class (a `Class` object). The
+   * protocol, in order:
+   *
+   * 1. A value already of `T` (of that type, or an instance of that class
+   *    or a subclass of it) is the result itself.
+   * 2. The value's own side: its method `op as`, if its type has one, with
+   *    `T`. A result other than `void` is the answer; `void` is no answer.
+   * 3. The target's side, for a class: its method `op as from`, if it has
+   *    one, with the value. Again, `void` is no answer.
+   * 4. With no answer, an error naming both.
+   *
+   * An answer which is not of `T` is an error. A conversion which a side has
+   * but cannot make (a `float` which is not integral, to `int`) is that
+   * side's error.
+   *
+   * @param {BaseFabricValue} value The value to convert.
+   * @param {BaseFabricValue} type What to convert it to.
+   * @returns {BaseFabricValue} The converted value.
+   * @throws {FabrivalRuntimeError} Thrown if `type` is neither a type's
+   *   `symbol` nor a class, if neither side converts the value, or if a side's
+   *   answer is not of `type`.
+   */
+  ['_model_infix as'](value, type) {
+    const target = FabricIntrinsics.#coercionTargetOf(type);
+
+    if (target.holds(value)) {
+      return value;
+    }
+
+    const answer =
+      FabricIntrinsics.#coercionAnswerElseNull(value, 'op as', type)
+      ?? ((type instanceof FabricClass)
+        ? FabricIntrinsics.#coercionAnswerElseNull(type, 'op as from', value)
+        : null);
+
+    if (answer === null) {
+      throw FabrivalRuntimeError.cannotConvert(
+        value.typeName, FabricIntrinsics.#classNameElseNull(value),
+        target.text);
+    }
+
+    if (!target.holds(answer.result)) {
+      throw FabrivalRuntimeError.coercionWrongResult(
+        `\`"${answer.method}"\``, target.text, answer.result.typeName,
+        FabricIntrinsics.#classNameElseNull(answer.result));
+    }
+
+    return answer.result;
+  }
+
+  /**
    * The method `array`: makes a dense array of the arguments, in order. It
    * takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
@@ -538,6 +591,72 @@ export class FabricIntrinsics extends FabricObject {
     }
 
     return method.call(target, arg);
+  }
+
+  /**
+   * Gets the name of a value's class, if it is an object.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {?string} The name, or `null` if the value is not an object.
+   */
+  static #classNameElseNull(value) {
+    return (value instanceof FabricObject) ? value.className : null;
+  }
+
+  /**
+   * Calls one side's converting method for a coercion (a value's `op as`, a
+   * class's `op as from`), if it has one, and gets its answer.
+   *
+   * @param {BaseFabricValue} target The value whose method it is.
+   * @param {string} name The method's name.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {?{ method: string, result: BaseFabricValue }} The answer, with
+   *   the method's name, or `null` if the side has no such method or it
+   *   produced `void` (no answer).
+   */
+  static #coercionAnswerElseNull(target, name, arg) {
+    const method = /** @type {*} */ (target)[`_model_${name}`];
+
+    if (typeof method !== 'function') {
+      return null;
+    }
+
+    const result = method.call(target, arg);
+
+    return (result === null) ? null : { method: name, result };
+  }
+
+  /**
+   * Gets what a coercion converts to, from its right-hand side: a test for
+   * whether a value is already of it, and its text for a message.
+   *
+   * @param {BaseFabricValue} type The right-hand side.
+   * @returns {{ holds: (v: BaseFabricValue) => boolean, text: string }} The
+   *   target.
+   * @throws {FabrivalRuntimeError} Thrown if `type` is neither a type's
+   *   `symbol` nor a class.
+   */
+  static #coercionTargetOf(type) {
+    if (type instanceof FabricClass) {
+      return {
+        holds: (v) => type.isInstance(v),
+        text:  `class \`${type.classNameString}\``
+      };
+    } else if (type instanceof FabricSymbol) {
+      const name = type.string;
+
+      if (!BaseFabricValue.typeNames.includes(name)) {
+        throw FabrivalRuntimeError.coercionUnknownType(name);
+      }
+
+      return {
+        holds: (v) => v.typeName === name,
+        text:  `\`${name}\``
+      };
+    }
+
+    throw FabrivalRuntimeError.coercionTypeWanted(
+      type.typeName, FabricIntrinsics.#classNameElseNull(type));
   }
 
   /**

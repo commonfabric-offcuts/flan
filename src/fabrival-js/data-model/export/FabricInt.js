@@ -1,6 +1,8 @@
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricFloat } from '#x/FabricFloat';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `int`: a whole number of arbitrary size, held
@@ -273,6 +275,35 @@ export class FabricInt extends BaseFabricValue {
    */
   ['_model_op ~']() {
     return new FabricInt(~this.#value);
+  }
+
+  /**
+   * The model method `op as`, which the coercion operator `as` calls (see the
+   * intrinsics object's `infix as`): given the type `symbol` `@float`, this
+   * value as a `float`, exactly, so only a value which a `float` holds
+   * exactly converts; and given anything else, `void`, which is no answer
+   * (the coercion goes on to the target's side).
+   *
+   * @param {BaseFabricValue} type What to convert to.
+   * @returns {?FabricFloat} The `float`, or `null` (`void`) for no answer.
+   * @throws {FabrivalRuntimeError} Thrown if the type is `@float` and this
+   *   value is too large for a `float` to hold it exactly.
+   */
+  ['_model_op as'](type) {
+    if (!((type instanceof FabricSymbol)
+        && (type.string === FabricFloat.TYPE_NAME))) {
+      return null;
+    }
+
+    const value  = this.#value;
+    const result = Number(value);
+
+    if (!(Number.isFinite(result) && (BigInt(result) === value))) {
+      throw FabrivalRuntimeError.cannotConvertExactly(
+        'an `int`', FabricFloat.TYPE_NAME, 'it is too large to be exact');
+    }
+
+    return new FabricFloat(result);
   }
 
   /**

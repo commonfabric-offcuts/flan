@@ -15,7 +15,8 @@ its own suits evaluation.
 An AST is the program's **desugared** form: a minimal set of node types which
 says what the program means, not how it was written. Every form which applies
 to a value (a getter call, a method call, a bracket form, a call, and a
-prefix, comparison, arithmetic, or bitwise operator) is the one `Call` node
+prefix, comparison, arithmetic, bitwise, or coercion operator) is the one
+`Call` node
 it is defined as; `&&`, `||`, and `?:` are `If`s; and parentheses leave no
 node at all. Two texts which mean the same, such as `a.x` and
 `a."get x"()`, parse to the same nodes; what tells them apart is only where
@@ -246,7 +247,8 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 
 A [comparison operator](./README.md#comparison-operators), `a == b` for
 instance, an [arithmetic operator](./README.md#arithmetic-operators),
-`a + b`, or a [bitwise operator](./README.md#bitwise-operators), `a & b`,
+`a + b`, a [bitwise operator](./README.md#bitwise-operators), `a & b`, or
+the [coercion operator](./README.md#the-coercion-operator-as), `x as T`,
 is the call of the [intrinsics object](#the-intrinsics-object)'s method for
 the operator: a `Call` whose `target` is an `Intrinsics` node,
 whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
@@ -310,7 +312,7 @@ The syntax gives a `Block` as each branch, or an `If` as the `else` (for
 
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
-the comparison, arithmetic, and bitwise operators and the computed
+the comparison, arithmetic, bitwise, and coercion operators and the computed
 instance, array, and record literals parse to. See
 [below](#the-intrinsics-object).
 
@@ -561,7 +563,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * Each getter call, method call, bracket form, and call, each prefix
-  operator, and each comparison, arithmetic, and bitwise operator,
+  operator, and each comparison, arithmetic, bitwise, and coercion
+  operator,
   is a `Call`, as [above](#call),
   with its plain keyword arguments, if any, as its `keywords`; except that
   a method call or a call with an argument written with `...` or `?`, or
@@ -692,8 +695,8 @@ arrays' `with`, for which the index alone is a hole.
 
 ## The intrinsics object
 
-The comparison, arithmetic, and bitwise operators, and the instance, array, and
-record literals with an expression in them, parse to calls of the methods of the
+The comparison, arithmetic, bitwise, and coercion operators, and the instance,
+array, and record literals with an expression in them, parse to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
 node. That node stands for the intrinsics object itself: it is evaluated to it
 without any lookup, so what an environment binds, the name `intrinsics`
@@ -711,6 +714,8 @@ the AST's **intrinsics**:
   [arithmetic operators](./README.md#arithmetic-operators)' methods.
 * `infix <<`, `infix >>`, `infix &`, `infix ^`, `infix |`: the
   [bitwise operators](./README.md#bitwise-operators)' methods.
+* `infix as`: the
+  [coercion operator](./README.md#the-coercion-operator-as)'s method.
 * `instance`: the
   [method `instance`](../data-model/instance.md#the-method-instance).
 * `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and

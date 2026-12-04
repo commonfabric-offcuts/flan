@@ -5,8 +5,9 @@ The **intrinsics object** is the [object](./object.md) whose methods the
 forms of Flan which are not calls of a value's own methods are defined as:
 each [comparison](../flan/README.md#comparison-operators),
 [arithmetic](../flan/README.md#arithmetic-operators), and
-[bitwise operator](../flan/README.md#bitwise-operators) is a call of one of
-its methods, and so is each
+[bitwise operator](../flan/README.md#bitwise-operators), and the
+[coercion operator](../flan/README.md#the-coercion-operator-as) `as`, is a
+call of one of its methods, and so is each
 [instance literal](../data-model/instance.md#flan-syntax) with an expression
 in it, and each array and record literal with an expression, a spread, or
 a `void` entry in it begins with a call of its methods that make arrays and
@@ -33,8 +34,8 @@ $ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name,
 
 ## Methods
 
-Each comparison and arithmetic method, and `instance`, takes two
-arguments, `emptyArray`
+Each comparison, arithmetic, bitwise, and coercion method, and `instance`,
+takes two arguments, `emptyArray`
 takes one, `array` takes any number, and `record` takes any even number;
 each argument must be a value. A call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
@@ -60,6 +61,17 @@ each argument must be a value. A call with another number of arguments is a
   [bitwise operators](../flan/README.md#bitwise-operators)' methods: each
   calls the first argument's method `op <<` (or `op >>`, `op &`, `op ^`,
   `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
+* `."infix as"()` -- The
+  [coercion operator](../flan/README.md#the-coercion-operator-as)'s method,
+  which `as` calls: its first argument converted to its second, a type's
+  `symbol` or a class. A value already of the type or class (an object of a
+  subclass included) is itself; otherwise the value's method `op as`, if
+  its type has one, is called with the type, and then, for a class, the
+  class's method `op as from`, if it has one, with the value. Each side
+  answers with the converted value, or `void` for no answer, so a side
+  without the conversion leaves it to the other; with no answer from
+  either, or an answer not of the type, it is a runtime error. So
+  `intrinsics."infix as"(4.0, @int)` is `4`.
 * `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.

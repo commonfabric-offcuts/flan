@@ -1,4 +1,4 @@
-import { FabricFloat, FabricInt } from '@this/data-model';
+import { FabricFloat, FabricInt, FabricSymbol } from '@this/data-model';
 
 describe('FabricFloat', () => {
   describe('the model method `op +`', () => {
@@ -129,6 +129,41 @@ describe('FabricFloat', () => {
 
       expect(float['_model_round']()).toBe(float);
       expect(float['_model_floor']()).toBe(float);
+    });
+  });
+
+  describe('the model method `op as`', () => {
+    const INT = new FabricSymbol('int');
+
+    test.each`
+    value     | expected
+    ${3}      | ${3n}
+    ${-0}     | ${0n}
+    ${2 ** 60} | ${2n ** 60n}
+    `('converts `$value` to an `int` exactly', ({ value, expected }) => {
+      const result = /** @type {*} */ (new FabricFloat(value))['_model_op as'](INT);
+
+      expect(result).toBeInstanceOf(FabricInt);
+      expect(result.value).toBe(expected);
+    });
+
+    test.each`
+    value        | why
+    ${0.5}       | ${'it is not integral'}
+    ${NaN}       | ${'it is not finite'}
+    ${Infinity}  | ${'it is not finite'}
+    ${-Infinity} | ${'it is not finite'}
+    `('refuses `$value`', ({ value, why }) => {
+      expect(() => /** @type {*} */ (new FabricFloat(value))['_model_op as'](INT))
+        .toThrow(`Cannot convert a \`float\` to \`int\`: ${why}.`);
+    });
+
+    test('gives no answer (`null`) for any other type', () => {
+      const float = /** @type {*} */ (new FabricFloat(1));
+
+      expect(float['_model_op as'](new FabricSymbol('float'))).toBe(null);
+      expect(float['_model_op as'](new FabricSymbol('string'))).toBe(null);
+      expect(float['_model_op as'](new FabricInt(1n))).toBe(null);
     });
   });
 });

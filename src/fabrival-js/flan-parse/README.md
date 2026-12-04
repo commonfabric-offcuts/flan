@@ -29,7 +29,8 @@ boolean, arithmetic, bitwise, and prefix operators (a `+` or `-` being a sign
 where it is directly before a number and does not follow an operand), and a line
 mode, in which a line break outside every delimiter and comment ends the text,
 as it ends a statement of a top-level program or a block; the FVAL1 reader's
-tokenizer has none of those.
+tokenizer has none of those. The coercion operator `as` is a word, which the
+parser takes as a binary operator where one may follow an operand.
 
 The nodes are values of the data model, and `BaseValueParser` tells the
 literal values it reads from what a subclass hands it by whether a thing is a

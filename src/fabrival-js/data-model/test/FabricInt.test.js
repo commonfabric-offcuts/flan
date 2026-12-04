@@ -1,4 +1,6 @@
-import { BaseFabricValue, FabricFloat, FabricInt, FabricString } from '@this/data-model';
+import {
+  BaseFabricValue, FabricFloat, FabricInt, FabricString, FabricSymbol
+} from '@this/data-model';
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 
 describe('FabricInt', () => {
@@ -324,6 +326,42 @@ describe('FabricInt', () => {
           expect(convert()).toBe(value);
         }
       });
+    });
+  });
+
+  describe('the model method `op as`', () => {
+    const FLOAT = new FabricSymbol('float');
+
+    test.each`
+    value             | expected
+    ${0n}             | ${0}
+    ${-7n}            | ${-7}
+    ${2n ** 53n}      | ${2 ** 53}
+    ${-(2n ** 53n)}   | ${-(2 ** 53)}
+    ${2n ** 1000n}    | ${2 ** 1000}
+    `('converts `$value` to a `float` exactly', ({ value, expected }) => {
+      const result = /** @type {*} */ (new FabricInt(value))['_model_op as'](FLOAT);
+
+      expect(result).toBeInstanceOf(FabricFloat);
+      expect(result.value).toBe(expected);
+    });
+
+    test.each`
+    value
+    ${(2n ** 53n) + 1n}
+    ${-(2n ** 53n) - 1n}
+    ${2n ** 1024n}
+    `('refuses `$value`, which a `float` does not hold exactly', ({ value }) => {
+      expect(() => /** @type {*} */ (new FabricInt(value))['_model_op as'](FLOAT))
+        .toThrow('Cannot convert an `int` to `float`: it is too large to be exact.');
+    });
+
+    test('gives no answer (`null`) for any other type', () => {
+      const int = /** @type {*} */ (new FabricInt(1n));
+
+      expect(int['_model_op as'](new FabricSymbol('int'))).toBe(null);
+      expect(int['_model_op as'](new FabricSymbol('string'))).toBe(null);
+      expect(int['_model_op as'](new FabricFloat(1))).toBe(null);
     });
   });
 });

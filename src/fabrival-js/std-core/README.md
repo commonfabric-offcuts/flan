@@ -8,7 +8,7 @@ global environment, given the vat's `IotaFactory`, the print sinks and byte
 source of the streams it has, and the file opener of its file system, if
 any.
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison,
-arithmetic, and bitwise operators and the instance, array, and record
+arithmetic, bitwise, and coercion (`as`) operators and the instance, array, and record
 literals with expressions in them call (each `infix <operator>` method, and
 `instance`, `array`, `emptyArray`, and `record`); it uses no state of a vat, so
 there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as

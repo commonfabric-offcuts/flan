@@ -1152,7 +1152,8 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'arithmetic':
-      case 'bitwise': {
+      case 'bitwise':
+      case 'coercion': {
         return this.#parseLeveled(first, inList, closer, commaEnds);
       }
     }
@@ -2571,7 +2572,10 @@ export class LanguageParser extends LanguageValueParser {
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces `void`: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
-        } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)) {
+        } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)
+            || (token.text === Intrinsics.AS_KEYWORD)) {
+          // A word the value syntax reads (`true` and the rest), or the
+          // operator `as`, which is no operand.
           break;
         } else if (!LanguageParser.#isIdentifier(token)) {
           throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
@@ -3270,8 +3274,9 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #parseOperatorChain}), but that comparison operators may be
    * operands' operators in a boolean chain. The clusters are the `void`
    * wrangler, which is `??` alone; the comparison operators; the boolean
-   * operators `&&` and `||`, which make `If`s; the arithmetic operators; and
-   * the bitwise operators; each comparison, arithmetic, and bitwise operator is
+   * operators `&&` and `||`, which make `If`s; the arithmetic operators; the
+   * bitwise operators; and the coercion operator `as`, which is written as a
+   * word; each comparison, arithmetic, bitwise, and coercion operator is
    * defined as a call of the intrinsics object's method named `infix ` and then
    * the operator.
    */
@@ -3304,7 +3309,9 @@ export class LanguageParser extends LanguageValueParser {
     ['>>',         { cluster: 'bitwise', methodName: 'infix >>', level: 4 }],
     ['&',          { cluster: 'bitwise', methodName: 'infix &', level: 3 }],
     ['^',          { cluster: 'bitwise', methodName: 'infix ^', level: 2 }],
-    ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }]
+    ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }],
+    [Intrinsics.AS_KEYWORD,
+      { cluster: 'coercion', methodName: Intrinsics.AS_METHOD, level: 1 }]
   ]);
 
   /**
@@ -3470,6 +3477,12 @@ export class LanguageParser extends LanguageValueParser {
           || LanguageParser.#PREFIX_OPERATORS.has(token.text);
       }
 
+      case 'word': {
+        // `as` is the one word which is a binary operator, and so cannot
+        // begin an operand.
+        return token.text !== Intrinsics.AS_KEYWORD;
+      }
+
       default: {
         return true;
       }
@@ -3483,8 +3496,20 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff so.
    */
   static #isBinaryOperator(token) {
-    return (token.kind === 'punctuation')
-      && LanguageParser.#BINARY_OPERATORS.has(token.text);
+    switch (token.kind) {
+      case 'punctuation': {
+        return LanguageParser.#BINARY_OPERATORS.has(token.text);
+      }
+
+      case 'word': {
+        // The one binary operator written as a word, `as`.
+        return token.text === Intrinsics.AS_KEYWORD;
+      }
+
+      default: {
+        return false;
+      }
+    }
   }
 
   /**
@@ -3540,6 +3565,7 @@ export class LanguageParser extends LanguageValueParser {
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
       || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
       || (word === FunctionNode.RETURN_KEYWORD)
+      || (word === Intrinsics.AS_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

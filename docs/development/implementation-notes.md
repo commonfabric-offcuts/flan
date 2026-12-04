@@ -83,7 +83,7 @@ implementation, and differ between this project's implementations as they may
 between any others; the AST is what they share.
 
 The forms which are not calls of a value's own methods (the comparison,
-arithmetic, and bitwise operators, and the instance, array, and record
+arithmetic, bitwise, and coercion operators, and the instance, array, and record
 literals with expressions in them) are calls of the intrinsics object's
 methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
