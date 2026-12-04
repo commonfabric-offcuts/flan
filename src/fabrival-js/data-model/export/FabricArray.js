@@ -133,38 +133,42 @@ export class FabricArray extends BaseFabricValue {
     let   at     = 0;
     let   result = true;
 
-    mine.next();
-    theirs.next();
+    try {
+      mine.next();
+      theirs.next();
 
-    while (at < length) {
-      // Move each cursor to the item which covers the index `at`.
-      while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
-        mine.next();
+      while (at < length) {
+        // Move each cursor to the item which covers the index `at`.
+        while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
+          mine.next();
+        }
+
+        while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
+          theirs.next();
+        }
+
+        const element      = mine.element;
+        const theirElement = theirs.element;
+
+        if ((element === null) && (theirElement === null)) {
+          // Holes in both, to the end of the shorter run.
+          at = Math.min(
+            mine.index + mine.holeCount, theirs.index + theirs.holeCount);
+          continue;
+        }
+
+        if ((element === null) || (theirElement === null)) {
+          result = false;
+        } else if (!element.equalsIntraType(theirElement)) {
+          // Not `result &&= ...`: the elements are compared whatever an
+          // earlier index's answer, for their shapes.
+          result = false;
+        }
+
+        at++;
       }
-
-      while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
-        theirs.next();
-      }
-
-      const element      = mine.element;
-      const theirElement = theirs.element;
-
-      if ((element === null) && (theirElement === null)) {
-        // Holes in both, to the end of the shorter run.
-        at = Math.min(
-          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
-        continue;
-      }
-
-      if ((element === null) || (theirElement === null)) {
-        result = false;
-      } else if (!element.equalsIntraType(theirElement)) {
-        // Not `result &&= ...`: the elements are compared whatever an
-        // earlier index's answer, for their shapes.
-        result = false;
-      }
-
-      at++;
+    } catch (e) {
+      throw FabrivalRuntimeError.inComparedPart(e, `[${at}]`);
     }
 
     return result;
@@ -195,46 +199,50 @@ export class FabricArray extends BaseFabricValue {
     let   at     = 0;
     let   result = 0;
 
-    mine.next();
-    theirs.next();
+    try {
+      mine.next();
+      theirs.next();
 
-    while (at < length) {
-      // Move each cursor to the item which covers the index `at`.
-      while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
-        mine.next();
+      while (at < length) {
+        // Move each cursor to the item which covers the index `at`.
+        while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
+          mine.next();
+        }
+
+        while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
+          theirs.next();
+        }
+
+        const element      = mine.element;
+        const theirElement = theirs.element;
+
+        if ((element === null) && (theirElement === null)) {
+          // Holes in both, to the end of the shorter run.
+          at = Math.min(
+            mine.index + mine.holeCount, theirs.index + theirs.holeCount);
+          continue;
+        }
+
+        let one;
+
+        if (element === null) {
+          one = -1;
+        } else if (theirElement === null) {
+          one = 1;
+        } else {
+          one = element.compareIntraType(theirElement);
+        }
+
+        // The first answer which is not "equal" is the arrays', `NaN`
+        // (unordered) included.
+        if (result === 0) {
+          result = one;
+        }
+
+        at++;
       }
-
-      while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
-        theirs.next();
-      }
-
-      const element      = mine.element;
-      const theirElement = theirs.element;
-
-      if ((element === null) && (theirElement === null)) {
-        // Holes in both, to the end of the shorter run.
-        at = Math.min(
-          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
-        continue;
-      }
-
-      let one;
-
-      if (element === null) {
-        one = -1;
-      } else if (theirElement === null) {
-        one = 1;
-      } else {
-        one = element.compareIntraType(theirElement);
-      }
-
-      // The first answer which is not "equal" is the arrays', `NaN`
-      // (unordered) included.
-      if (result === 0) {
-        result = one;
-      }
-
-      at++;
+    } catch (e) {
+      throw FabrivalRuntimeError.inComparedPart(e, `[${at}]`);
     }
 
     return result;

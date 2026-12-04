@@ -268,7 +268,7 @@ exit 1
 $ fvi --no-read '[1, "x"] > [2, 5]'
 --
 stderr:
-program:1:1-17: Cannot compare values of different types: `string`, `int`.
+program:1:1-17: At `[1]`: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 

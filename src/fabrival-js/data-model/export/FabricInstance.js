@@ -63,7 +63,11 @@ export class FabricInstance extends BaseFabricValue {
         this.#tag.string, tag.string);
     }
 
-    return this.#payload.equalsIntraType(payload);
+    try {
+      return this.#payload.equalsIntraType(payload);
+    } catch (e) {
+      throw FabrivalRuntimeError.inComparedPart(e, '.payload');
+    }
   }
 
   /**
@@ -80,7 +84,11 @@ export class FabricInstance extends BaseFabricValue {
         this.#tag.string, tag.string);
     }
 
-    return this.#payload.compareIntraType(payload);
+    try {
+      return this.#payload.compareIntraType(payload);
+    } catch (e) {
+      throw FabrivalRuntimeError.inComparedPart(e, '.payload');
+    }
   }
 
   /** @override */

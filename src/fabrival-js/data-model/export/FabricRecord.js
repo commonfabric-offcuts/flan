@@ -1,5 +1,5 @@
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
-import { StringUtil } from '@this/util';
+import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
@@ -199,14 +199,21 @@ export class FabricRecord extends BaseFabricValue {
     FabricRecord.#mustHaveSameKeys(this, that);
 
     let result = true;
+    let key    = '';
 
-    for (const [key, value] of this.#properties) {
-      const otherValue = /** @type {BaseFabricValue} */ (
-        that.#properties.get(key));
+    try {
+      for (const entry of this.#properties) {
+        key = entry[0];
 
-      if (!value.equalsIntraType(otherValue)) {
-        result = false;
+        const otherValue = /** @type {BaseFabricValue} */ (
+          that.#properties.get(key));
+
+        if (!entry[1].equalsIntraType(otherValue)) {
+          result = false;
+        }
       }
+    } catch (e) {
+      throw FabrivalRuntimeError.inComparedPart(e, FabricRecord.#keyStep(key));
     }
 
     return result;
@@ -226,17 +233,24 @@ export class FabricRecord extends BaseFabricValue {
     FabricRecord.#mustHaveSameKeys(this, that);
 
     let result = 0;
+    let key    = '';
 
-    for (const [key, value] of this.#properties) {
-      const otherValue = /** @type {BaseFabricValue} */ (
-        that.#properties.get(key));
-      const one        = value.compareIntraType(otherValue);
+    try {
+      for (const entry of this.#properties) {
+        key = entry[0];
 
-      // The first answer which is not "equal" is the records', `NaN`
-      // (unordered) included.
-      if (result === 0) {
-        result = one;
+        const otherValue = /** @type {BaseFabricValue} */ (
+          that.#properties.get(key));
+        const one        = entry[1].compareIntraType(otherValue);
+
+        // The first answer which is not "equal" is the records', `NaN`
+        // (unordered) included.
+        if (result === 0) {
+          result = one;
+        }
       }
+    } catch (e) {
+      throw FabrivalRuntimeError.inComparedPart(e, FabricRecord.#keyStep(key));
     }
 
     return result;
@@ -627,6 +641,38 @@ export class FabricRecord extends BaseFabricValue {
         return null;
       }
     }
+  }
+
+  /**
+   * Gets the step of a comparison mismatch's path (see
+   * `FabrivalRuntimeError.inComparedPart()`) for the property of a key: the
+   * key as a Flan bracket form, `[@<name>]` for a name which is an
+   * identifier, and `[@"<name>"]` with the string escapes otherwise.
+   *
+   * @param {string} name The key's name.
+   * @returns {string} The step.
+   */
+  static #keyStep(name) {
+    if (IdentifierUtil.isIdentifier(name)) {
+      return `[@${name}]`;
+    }
+
+    let quoted = '';
+
+    for (const ch of name) {
+      const code = /** @type {number} */ (ch.codePointAt(0));
+
+      if ((ch === '"') || (ch === '\\')) {
+        quoted += `\\${ch}`;
+      } else if ((code < 0x20) || (code === 0x7f)
+          || ((code >= 0xd800) && (code <= 0xdfff))) {
+        quoted += `\\u{${code.toString(16)}}`;
+      } else {
+        quoted += ch;
+      }
+    }
+
+    return `[@"${quoted}"]`;
   }
 
   /**

@@ -196,7 +196,9 @@ and any two strings are of one shape, as are any two `blob`s.
 An intra-type comparison of two values of different shapes is an error,
 wherever in the two values the difference is and whatever else differs
 between them. So the comparison of `[1, "x"]` and `[2, 5]` is an error,
-although the first elements already differ.
+although the first elements already differ. The error says where in the
+two values the difference is (``At `[1]`: …``; see
+[comparison](../runtime/comparison.md#the-intra-type-comparisons)).
 
 ### Equality within a shape
 

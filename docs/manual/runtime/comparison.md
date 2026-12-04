@@ -362,7 +362,13 @@ The parts of two values are compared by these same comparisons' rule, each
 by the method of the part of the first value. So a difference of shape
 between two parts is the error it would be for the parts alone, wherever
 the parts are; and it is the error whatever else is so of the two values,
-an earlier part which already differs included.
+an earlier part which already differs included. The message of a
+difference found among the parts begins with where in the two values the
+parts are, ``At `<path>`: ``, the path being the steps from the values to
+the parts, written as Flan writes them: `[<index>]` for an array element,
+`[@<key>]` for a record property (the key quoted, `[@"<key>"]`, if it is
+not an identifier), and `.payload` for an instance's payload. A difference
+between the two values themselves has no such beginning.
 
 ```
 $ fvi --no-read '[1, 2] == [1, 2, 3]'
@@ -372,7 +378,13 @@ $ fvi --no-read '{ a: 1, c: 2 } == { a: 1, b: 2, c: 3 }'
 program:1:1-38: Cannot compare records of different keys: only one has `b`.
 
 $ fvi --no-read '[1, "x"] == [2, 5]'
-program:1:1-18: Cannot compare values of different types: `string`, `int`.
+program:1:1-18: At `[1]`: Cannot compare values of different types: `string`, `int`.
+
+$ fvi --no-read '[{ a: [1, 2] }] < [{ a: [1, @b] }]'
+program:1:1-34: At `[0][@a][1]`: Cannot compare values of different types: `int`, `symbol`.
+
+$ fvi --no-read '[#T@1{ b: 1 }] == [#T@1{ c: 1 }]'
+program:1:1-32: At `[0].payload`: Cannot compare records of different keys: only one has `b`.
 
 $ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
 program:1:1-30: Cannot compare quants of different units: `m`, `s`.

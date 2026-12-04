@@ -268,7 +268,7 @@ exit 1
 $ fvi --no-read '[1] != [1.]'
 --
 stderr:
-program:1:1-11: Cannot compare values of different types: `int`, `float`.
+program:1:1-11: At `[0]`: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 

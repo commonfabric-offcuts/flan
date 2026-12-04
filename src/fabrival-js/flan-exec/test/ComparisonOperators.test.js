@@ -642,7 +642,7 @@ describe('the intra-type ordering operators', () => {
     ${'1 < 1.'}                        | ${'`1 < 1.`: Cannot compare values of different types: `int`, `float`.'}
     ${'1. <=> 1'}                      | ${'`1. <=> 1`: Cannot compare values of different types: `float`, `int`.'}
     ${'[1] <= [1, 2]'}                 | ${'`[1] <= [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'[1, "x"] > [2, 5]'}             | ${'`[1, "x"] > [2, 5]`: Cannot compare values of different types: `string`, `int`.'}
+    ${'[1, "x"] > [2, 5]'}             | ${'`[1, "x"] > [2, 5]`: At `[1]`: Cannot compare values of different types: `string`, `int`.'}
     ${'{ a: 1 } >= { b: 1 }'}          | ${'`{ a: 1 } >= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
     ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`#quant[m: 1.] < #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `OutputStream`, `Function`.'}
