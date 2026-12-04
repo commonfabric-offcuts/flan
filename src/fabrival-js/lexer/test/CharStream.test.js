@@ -553,6 +553,42 @@ describe('CharStream over a token longer than a chunk', () => {
     expect(textMark.textSince()).toBe(text.slice(5, 3005));
   });
 
+  test('joins nothing when it rewinds into the held text', () => {
+    // Joining the held text back into one string would make a string as long
+    // as everything held, which, near the string limit, is longer than any
+    // string may be. So the buffer string stays about a piece long, and the
+    // rest is read again piece by piece.
+    const stream = new CharStream(chunkySource(text));
+
+    stream.advance(2);
+    stream.startToken();
+    stream.skipRun(/[abc]*/y);
+    expect(stream._testing_bufferLength()).toBeGreaterThanOrEqual(run.length);
+    stream.resetToken();
+    expect(stream._testing_bufferStringLength()).toBeLessThan(20);
+    expect(stream.scanRun(/[abc]*/y)).toBe(run);
+    expect(stream.tokenText()).toBe(run);
+
+    // Rewinds nest: a mark early in the token, rewound to twice, from
+    // farther on each time, reads the same text both times.
+    const again = new CharStream(chunkySource(text));
+    again.advance(2);
+    const outer = again.mark();
+    again.advance(500);
+    const inner = again.mark();
+    again.advance(2000);
+    inner.reset();
+    expect(again._testing_bufferStringLength()).toBeLessThan(20);
+    again.advance(100);
+    outer.reset();
+    expect(again._testing_bufferStringLength()).toBeLessThan(20);
+    expect(again.scanRun(/[abc]*/y)).toBe(run);
+    expect(again.peek()).toBe('!');
+    again.advance();
+    expect(again.scanRun(/[abc]*/y)).toBe(run);
+    expect(again.peek()).toBe('?');
+  });
+
   test('peeks at a long token and then reads it', () => {
     const literal   = `"${run}\\n${run}"`;
     const tokenizer = new ValueTokenizer(new CharStream(chunkySource(`${literal} 1`)));
