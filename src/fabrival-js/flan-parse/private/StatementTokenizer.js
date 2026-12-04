@@ -239,26 +239,28 @@ export class StatementTokenizer extends ValueTokenizer {
    */
   static #LONGER_TOKENS = new Map([
     [':', [':<=>:', ':==:', ':!=:', ':<=:', ':>=:', ':<:', ':>:']],
-    ['.', ['...']],
+    ['.', ['...', '..!', '..']],
     ['*', ['**']]
   ]);
 
   /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`, which
-   * begins a spread entry; `??`, the operator of a `void` wrangler; `?`,
-   * which with FVAL's `:` makes the conditional operator; the boolean
-   * operators `&&` and `||`; the comparison operators (`:==:`, `:!=:`, `:<:`,
-   * `:<=:`, `:>:`, `:>=:`, `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
-   * `<=>`); `=`, which follows the name in a `const` declaration; `=>`, which
-   * begins a block's result; the prefix operators, `!`, `~`, `+`, and `-`,
-   * which with `/`, `**`, and FVAL's `*` are also the arithmetic operators (a
-   * sign directly before a number being part of the number's token instead,
+   * begins a spread entry; `..` and `..!`, which separate a slice form's
+   * start from its end; `??`, the operator of a `void` wrangler; `?`, which
+   * with FVAL's `:` makes the conditional operator; the boolean operators
+   * `&&` and `||`; the comparison operators (`:==:`, `:!=:`, `:<:`, `:<=:`,
+   * `:>:`, `:>=:`, `:<=>:`, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`);
+   * `=`, which follows the name in a `const` declaration; `=>`, which begins
+   * a block's result; the prefix operators, `!`, `~`, `+`, and `-`, which
+   * with `/`, `**`, and FVAL's `*` are also the arithmetic operators (a sign
+   * directly before a number being part of the number's token instead,
    * unless it follows an operand; see {@link #_impl_next}); and the bitwise
-   * operators `<<`, `>>`, `&`, `^`, and `|`. A longer token is tried before one
-   * it begins with (a `...` before a `.`, `**` before `*`, a comparison
-   * operator before a `:`, `==` and `=>` before `=`, `!=` before `!`, `<=>` and
-   * `<<` before `<=` before `<`, `>>` before `>=` before `>`, `&&` before `&`,
-   * `||` before `|`, `??` before `?`), so that it is one token. Otherwise the
+   * operators `<<`, `>>`, `&`, `^`, and `|`. A longer token is tried before
+   * one it begins with (`...` and `..!` before `..` before `.`, `**` before
+   * `*`, a comparison operator before a `:`, `==` and `=>` before `=`, `!=`
+   * before `!`, `<=>` and `<<` before `<=` before `<`, `>>` before `>=`
+   * before `>`, `&&` before `&`, `||` before `|`, `??` before `?`), so that
+   * it is one token. Otherwise the
    * order of the operators among themselves does not matter. Flan's own
    * tokens which begin with an FVAL token are tried just before that token,
    * and so after the tokens that come before that one, which are the ones

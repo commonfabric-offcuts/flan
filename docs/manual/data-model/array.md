@@ -169,6 +169,16 @@ $ fvi --write-format=compact '[...it, 0: @first, (it.length + 1): @after]' <<<'[
 [@first,2,3,void,@after]
 ```
 
+After an expression, `[start..end]` and `[start..!end]` are the
+[slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+(see the methods `op [..]` and `op [..!]` below); at the start of an
+expression, `[` always begins an array literal.
+
+```
+$ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [void, 1, void * 2][1..]]' <<<'[10, 20, 30]'
+[[20,30],[20],[30],[10],[1,void*2]]
+```
+
 ## Methods
 
 Besides the [universal methods](README.md#universal-methods), under which
@@ -185,6 +195,14 @@ an array's `.type` is `@array`, an array has:
   it stands in a position which
   [accepts `void`](../flan/README.md#producing-void) (as in `it[i] ?? d`);
   it has no syntax of its own.
+* `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
+  which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  call: make a array of this one's elements and holes (a hole stays a hole, renumbered from `0`) from index `start` through
+  `end`, `end` included (`..`) or not (`..!`). With the start alone (written
+  `[start..]` or `[start..!]`), the slice runs to the end. The start must be
+  a non-negative `int` and the end an `int` not less than the start (each
+  an error otherwise); see [slices](README.md#methods) for how the ends are
+  clamped. A slice of the whole value is the value itself.
 * `.length` -- Gets the length, which includes holes.
 * `.size` -- Gets the count of elements, which _does not_ include holes.
 * `.append(item, ...)` -- Makes an array of this one's elements and holes

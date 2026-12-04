@@ -76,6 +76,18 @@ describe('ValueTokenizer', () => {
     expect(tokensOf('.')[0].kind).toBe('punctuation');
   });
 
+  test('ends a number before a `.` which another `.` directly follows', () => {
+    expect(summarize(tokensOf('1..2'))).toStrictEqual([
+      'number:1@1:1', 'punctuation:.@1:2', 'number:.2@1:3', 'end:@1:5'
+    ]);
+    expect(summarize(tokensOf('1.5..'))).toStrictEqual([
+      'number:1.5@1:1', 'punctuation:.@1:4', 'punctuation:.@1:5', 'end:@1:6'
+    ]);
+    expect(summarize(tokensOf('1. 2.e5'))).toStrictEqual([
+      'number:1.@1:1', 'number:2.e5@1:4', 'end:@1:8'
+    ]);
+  });
+
   test('begins a number token with every sign, as FVAL has no sign punctuation', () => {
     expect(summarize(tokensOf('-x + 1 -(1) --1 -'))).toStrictEqual([
       'number:-x@1:1', 'number:+@1:4', 'number:1@1:6', 'number:-@1:8',

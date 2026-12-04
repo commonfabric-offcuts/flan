@@ -119,7 +119,14 @@ $ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its
 brackets is a value position: its digits are never a
 [part](../flan/README.md#expressions), and a `(` among them is a syntax
-error.
+error. After an expression, `[start..end]` and `[start..!end]` are the
+[slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+(see the methods `op [..]` and `op [..!]` below).
+
+```
+$ fvi --no-read --write-format=compact '[#0x[01020304][1..2], #0x[01020304][..!1]]'
+[#0x[0203],#0x[01]]
+```
 
 ## Methods
 
@@ -136,6 +143,14 @@ its `.type` is `@blob`, a `blob` has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
+* `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
+  which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  call: make a blob of this one's bytes from index `start` through
+  `end`, `end` included (`..`) or not (`..!`). With the start alone (written
+  `[start..]` or `[start..!]`), the slice runs to the end. The start must be
+  a non-negative `int` and the end an `int` not less than the start (each
+  an error otherwise); see [slices](README.md#methods) for how the ends are
+  clamped. A slice of the whole value is the value itself.
 * `.endsWith(item)`, `.endsWithSeq(blob)` -- Whether this blob ends with the
   given byte (an `int` from 0 to 255) or the bytes of the given blob, a
   `boolean`. Every blob ends with `#0x[]`.

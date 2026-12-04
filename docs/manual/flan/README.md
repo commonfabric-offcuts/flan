@@ -1203,11 +1203,12 @@ error is the core form's.
 
 ### Getter calls, method calls, bracket forms, and calls
 
-Each of these four forms follows an expression and applies to its value, the
-receiver. What each is written with is an operator: the `.` of a method call
-or a getter call is the **method call operator**, the `[...]` of a bracket
-form is the **compound-value access operator**, and the `(...)` of a call is
-the **call operator**. These three, the binary operators (`??`, and the
+Each of these four forms (with the slice forms, a kind of bracket form)
+follows an expression and applies to its value, the receiver. What each is
+written with is an operator: the `.` of a method call or a getter call is
+the **method call operator**, the `[...]` of a bracket form or a slice form
+is the **compound-value access operator**, and the `(...)` of a call is the
+**call operator**. These three, the binary operators (`??`, and the
 [comparison](#comparison-operators), [boolean](#boolean-operators),
 [arithmetic](#arithmetic-operators), and [bitwise](#bitwise-operators)
 operators: `:==:`, `==`, `&&`, `+`, `&`, and the rest), the `?` of the
@@ -1253,6 +1254,42 @@ expression operator is what may follow an expression to go on with it.
   calls is decided by where it is written, and nothing else; `op ?[]` has no
   syntax of its own, and is called by name like any method
   (`it."op ?[]"(k)`).
+* `[start..end]` and `[start..!end]` are the **slice forms**, which stand
+  for `."op [..]"(start, end)` and `."op [..!]"(start, end)`: on an
+  [array](../data-model/array.md), a [string](../data-model/string.md), or
+  a [`blob`](../data-model/blob.md), each yields a value of the receiver's
+  type holding its elements (code points, bytes) from index `start` through
+  `end`, included with `..` and not included with `..!`. With no end
+  (`[start..]`, `[start..!]`), the slice runs to the end of the value, and
+  the method is called with the start alone; with no start (`[..end]`,
+  `[..!end]`), the start is `0`. A slice with neither (`[..]`, `[..!]`)
+  is a syntax error, since it would be the value itself. The start and the
+  end are each one expression, which a `..`, a `..!`, or the `]` ends, so
+  `it[n - 1..n + 1]` needs no parentheses; `..` and `..!` are each one
+  token, and not operators, so an inclusive end which is a negation is
+  written in parentheses (`it[0..(!x)]`). The start must be a non-negative
+  `int`, and the end an `int` not less than the start; both ends are
+  clamped to the length, as the [data model](../data-model/README.md#methods-of-each-type)
+  defines them. A slice form is never in a position which
+  [accepts `void`](#producing-void) on its own account: it has no form
+  which produces `void`.
+
+  A number does not take a `.` which another `.` directly follows: `0..3`
+  is `0`, `..`, and `3`. The reason is that FVAL1 accepts both `1.` and
+  `.5` as floats, so reading the longest number would take `x[0..3]` as
+  `0.` and `.3` (a syntax error), `x[2..]` as `2.`, `.`, and `]` (a syntax
+  error), and `x[0..n]` as `(0.).n`, which is no syntax error at all but a
+  runtime error about `.n` on a `float`, located at something the program
+  did not mean. The rule is one character of lookahead, which keeps the
+  tokenizer simple. `...` always tokenizes as the ellipsis (the
+  [spread](#expressions) token): in `1...2`, the number stops before the
+  first `.`, since another `.` follows, and then `...` is read, so
+  `x[1...2]` is a syntax error at the `...`.
+
+  ```
+  $ fvi --no-read --write-format=compact '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'
+  [[20,30],"cd",#0x[0203],[1,2]]
+  ```
 * `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
   calls the receiver, as the method `op ()` does, so `iota()` and
   `iota."op ()"()` are the same method call. The arguments are a method's:
@@ -2463,6 +2500,8 @@ postfixed      ::= primary
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
                  | postfixed "[" key "]"
+                 | postfixed "[" key? (".." | "..!") key "]"
+                 | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" arguments? ")"
 primary        ::= variable | literal | "(" expression ")" | block
                  | "breaker" identifier
@@ -2535,7 +2574,10 @@ space or parentheses (`a? ?`, `(a?)?`). In each `"?" operand` (a
 value), the `operand` stands alone, so that a binary operator or a
 conditional there needs parentheses; it is in a position which
 [accepts `void`](#producing-void), and which of `op []` and `op ?[]` a
-`postfixed "[" key "]"` calls is as that section states.
+`postfixed "[" key "]"` calls is as that section states. In a slice form,
+each `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are
+each one token, and a number does not take a `.` which another `.`
+directly follows (see [the slice forms](#getter-calls-method-calls-bracket-forms-and-calls)).
 A `comparison` has one
 [comparison operator](#comparison-operators), and none follows its second
 `operand` (but a [boolean operator](#boolean-operators) may, making the

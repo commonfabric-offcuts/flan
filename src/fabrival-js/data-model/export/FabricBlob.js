@@ -437,6 +437,37 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
+   * The model method `op [..]`, which the slice form `[<start>..<end>]`
+   * calls: the blob of the bytes of the indexes from `start`
+   * through `end`, both included, or from `start` to the end with no `end`.
+   * See `BaseFabricValue._prot_sliceRange()` for the bounds and their
+   * clamping; a slice of the whole value is the value itself.
+   *
+   * @param {BaseFabricValue} start The start, a non-negative `int`.
+   * @param {?BaseFabricValue} [end] The end, an `int` not less than the
+   *   start, or `null` for none.
+   * @returns {FabricBlob} The slice.
+   */
+  ['_model_op [..]'](start, end = null) {
+    return this.#sliced('op [..]', start, end);
+  }
+
+  /**
+   * The model method `op [..!]`, which the slice form `[<start>..!<end>]`
+   * calls: the blob of the bytes of the indexes from `start`
+   * up to but not including `end`, or from `start` to the end with no `end`.
+   * As `op [..]` otherwise.
+   *
+   * @param {BaseFabricValue} start The start, a non-negative `int`.
+   * @param {?BaseFabricValue} [end] The end, an `int` not less than the
+   *   start, or `null` for none.
+   * @returns {FabricBlob} The slice.
+   */
+  ['_model_op [..!]'](start, end = null) {
+    return this.#sliced('op [..!]', start, end);
+  }
+
+  /**
    * Lends out this instance's buffer: the array that holds its bytes,
    * itself, not a copy. **Unsafe.** The array is writable (JS has no read-only
    * `Uint8Array`, and a `subarray()` of it would be just as writable), and
@@ -456,6 +487,24 @@ export class FabricBlob extends BaseFabricValue {
    */
   _unsafe_borrowBuffer() {
     return this.#bytes;
+  }
+
+  /**
+   * Makes a slice of this blob, for `op [..]` and `op [..!]`: its bytes from
+   * one index to another, copied.
+   *
+   * @param {string} name The method's name.
+   * @param {BaseFabricValue} start The start.
+   * @param {?BaseFabricValue} end The end, or `null` for none.
+   * @returns {FabricBlob} The slice.
+   */
+  #sliced(name, start, end) {
+    const bytes        = this.#bytes;
+    const { from, to } = this._prot_sliceRange(name, start, end, bytes.length);
+
+    return ((from === 0) && (to === bytes.length))
+      ? this
+      : new FabricBlob(bytes.subarray(from, to));
   }
 
   //
@@ -637,6 +686,8 @@ export class FabricBlob extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_optArgs('op [..]', 1);
+    this._prot_optArgs('op [..!]', 1);
     this._prot_keywordArgs('locate', ['from']);
     this._prot_keywordArgs('locateLast', ['from']);
     this._prot_keywordArgs('locateLastSeq', ['from']);

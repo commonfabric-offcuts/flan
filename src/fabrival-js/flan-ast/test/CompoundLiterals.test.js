@@ -644,8 +644,8 @@ describe('spread entries', () => {
     ${'[...a; 1]'}          | ${'1:6: Unexpected token `;`; expected `,` or `]`.'}
     ${'[...a,]'}            | ${'1:7: Unexpected token `]`; expected a value.'}
     ${'{ ...r, }'}          | ${'1:9: Unexpected token `}`; expected a record key.'}
-    ${'[..a]'}              | ${'1:2: Unexpected token `.`; expected a value.'}
-    ${'{ z: 0, ..r }'}            | ${'1:9: Unexpected token `.`; expected a record key.'}
+    ${'[..a]'}              | ${'1:2: Unexpected token `..`; expected a value.'}
+    ${'{ z: 0, ..r }'}            | ${'1:9: Unexpected token `..`; expected a record key.'}
     ${'[....a]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
     ${'[... ...a]'}         | ${'1:6: Unexpected token `...`; expected an expression.'}
     ${'[1 ...a]'}           | ${'1:4: Unexpected token `...`; expected `,` or `]`.'}

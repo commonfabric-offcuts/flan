@@ -1178,12 +1178,13 @@ export class FabrivalRuntimeError extends FabrivalError {
    * methods an object has is a matter of the object and not of its type, so
    * the message names the object, if it has a name, and the method.
    *
-   * @param {string} kind What was applied: `getter`, `method`, `bracket`, or
-   *   `call`.
+   * @param {string} kind What was applied: `getter`, `method`, `bracket`,
+   *   `slice`, or `call`.
    * @param {?string} objectName The object's name, or `null` if it has
    *   none.
    * @param {?string} name For a getter call and a method call, the name as
-   *   written, as a message writes it; otherwise `null`.
+   *   written, as a message writes it; for a slice form, the method's name
+   *   (`op [..]` or `op [..!]`); otherwise `null`.
    * @returns {FabrivalRuntimeError} The error.
    */
   static objectLacksMethod(kind, objectName, name) {
@@ -1209,11 +1210,72 @@ export class FabrivalRuntimeError extends FabrivalError {
           `Cannot call ${object}${lacks} no method \`op ()\`.`);
       }
 
+      case 'slice': {
+        return new FabrivalRuntimeError(
+          `Cannot slice ${object}${lacks} no method \`${name}\`.`);
+      }
+
       default: {
         return new FabrivalRuntimeError(
           `Cannot call \`.${name}()\` on ${object}${lacks} no such method.`);
       }
     }
+  }
+
+  /**
+   * A slice form on a value whose type has no slice form.
+   *
+   * @param {string} typeName The value's type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static notSliceable(typeName) {
+    return new FabrivalRuntimeError(
+      `Cannot slice a value of type \`${typeName}\`.`);
+  }
+
+  /**
+   * A slice's end which is less than its start.
+   *
+   * @param {string} name The method name (`op [..]` or `op [..!]`).
+   * @param {bigint} start The start.
+   * @param {bigint} end The end.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static sliceEndBeforeStart(name, start, end) {
+    return new FabrivalRuntimeError(
+      `Slice end must not be less than its start (\`${start}\`); got`
+      + ` \`${end}\`.`,
+      { arg: { method: name, index: 2 } });
+  }
+
+  /**
+   * A slice's start or end which is not an `int`.
+   *
+   * @param {string} name The method name (`op [..]` or `op [..!]`).
+   * @param {number} index Which bound: 1 for the start, 2 for the end.
+   * @param {string} typeName The bound's type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static sliceNotInt(name, index, typeName) {
+    const which = (index === 1) ? 'start' : 'end';
+
+    return new FabrivalRuntimeError(
+      `Slice ${which} must be an \`int\`; got a value of type`
+      + ` \`${typeName}\`.`,
+      { arg: { method: name, index } });
+  }
+
+  /**
+   * A slice's start which is negative.
+   *
+   * @param {string} name The method name (`op [..]` or `op [..!]`).
+   * @param {bigint} start The start.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static sliceStartNegative(name, start) {
+    return new FabrivalRuntimeError(
+      `Slice start must not be negative; got \`${start}\`.`,
+      { arg: { method: name, index: 1 } });
   }
 
   /**

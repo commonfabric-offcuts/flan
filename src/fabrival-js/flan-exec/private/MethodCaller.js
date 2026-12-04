@@ -11,8 +11,9 @@ import { IdentifierUtil, StringUtil } from '@this/util';
  * `BaseFabricValue`), and its argument count is checked against the member's
  * declared arity. A method whose member the receiver lacks is a runtime
  * error, in the words of the form the method name is the sugar for (a getter
- * call, the bracket form, a call, or a method call), as are a wrong count and
- * a receiver which is `void`. Shared by `CallExec` and `ApplyExec`.
+ * call, the bracket form, a slice form, a call, or a method call), as are a
+ * wrong count and a receiver which is `void`. Shared by `CallExec` and
+ * `ApplyExec`.
  */
 export class MethodCaller {
   /** @type {string} The name of the method. */
@@ -20,7 +21,7 @@ export class MethodCaller {
 
   /**
    * @type {string} The form the method name is the sugar for: `getter`,
-   * `bracket`, `call`, or `method`.
+   * `bracket`, `slice`, `call`, or `method`.
    */
   #form;
 
@@ -216,12 +217,19 @@ export class MethodCaller {
 
     if (typeName === 'object') {
       // Which methods an object has is a matter of the object, not of its
-      // type, so we name the object and the method it lacks.
+      // type, so we name the object and the method it lacks: as written for
+      // a getter call or a method call, and as the method's own name for a
+      // slice form (`op [..]` or `op [..!]`).
+      let lacked = null;
+
+      if ((form === 'getter') || (form === 'method')) {
+        lacked = MethodCaller.#nameText(name);
+      } else if (form === 'slice') {
+        lacked = name;
+      }
+
       return FabrivalRuntimeError.objectLacksMethod(
-        form, /** @type {*} */ (value).name,
-        ((form === 'getter') || (form === 'method'))
-          ? MethodCaller.#nameText(name)
-          : null);
+        form, /** @type {*} */ (value).name, lacked);
     }
 
     switch (form) {
@@ -232,6 +240,10 @@ export class MethodCaller {
 
       case 'bracket': {
         return FabrivalRuntimeError.notIndexable(typeName);
+      }
+
+      case 'slice': {
+        return FabrivalRuntimeError.notSliceable(typeName);
       }
 
       case 'call': {
@@ -256,6 +268,7 @@ export class MethodCaller {
   static #ARG_NAMES = Object.freeze({
     getter:  'method argument',
     bracket: 'bracket key',
+    slice:   'slice bound',
     call:    'call argument',
     method:  'method argument'
   });
@@ -267,6 +280,7 @@ export class MethodCaller {
   static #FORM_NAMES = Object.freeze({
     getter:  'getter call',
     bracket: 'bracket form',
+    slice:   'slice form',
     call:    'call',
     method:  'method call'
   });
@@ -280,8 +294,8 @@ export class MethodCaller {
 
   /**
    * Gets the form a method name is the sugar for: `bracket` for `op []` and
-   * `op ?[]`, `call` for `op ()`, `getter` for a name beginning `get `, and
-   * `method` for any other.
+   * `op ?[]`, `slice` for `op [..]` and `op [..!]`, `call` for `op ()`,
+   * `getter` for a name beginning `get `, and `method` for any other.
    *
    * @param {string} name The method name.
    * @returns {string} The form.
@@ -289,6 +303,9 @@ export class MethodCaller {
   static #formOf(name) {
     if ((name === Call.BRACKET_METHOD) || (name === Call.VOID_BRACKET_METHOD)) {
       return 'bracket';
+    } else if ((name === Call.SLICE_METHOD)
+        || (name === Call.EXCLUSIVE_SLICE_METHOD)) {
+      return 'slice';
     } else if (name === Call.CALL_METHOD) {
       return 'call';
     } else if (name.startsWith(Call.GETTER_PREFIX)) {

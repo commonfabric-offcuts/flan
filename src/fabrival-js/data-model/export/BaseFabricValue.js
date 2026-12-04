@@ -618,6 +618,57 @@ export class BaseFabricValue {
   }
 
   /**
+   * Gets the range of indexes a slice form of an array-like type (the methods
+   * `op [..]` and `op [..!]`) takes, given its arguments: the start, a
+   * non-negative `int`, and the end, an `int` not less than the start, which
+   * is the last index taken (inclusive) or the first index not taken
+   * (exclusive); with no end, the range runs to the end of the value. Both
+   * ends are clamped to the length, so that an end past the last index takes
+   * the rest of the value, and a start at or past the length takes nothing.
+   *
+   * @param {string} name The method's name (`op [..]` or `op [..!]`).
+   * @param {BaseFabricValue} start The start.
+   * @param {?BaseFabricValue|undefined} end The end, or `null` or
+   *   `undefined` for none.
+   * @param {number} length The length of the value sliced.
+   * @returns {{ from: number, to: number }} The range, `from` inclusive and
+   *   `to` exclusive, with `0 <= from <= to <= length`.
+   * @throws {FabrivalRuntimeError} Thrown if a bound is not an `int`, the
+   *   start is negative, or the end is less than the start.
+   */
+  _prot_sliceRange(name, start, end, length) {
+    const startValue = BaseFabricValue.#intKeyValueOf(start,
+      () => FabrivalRuntimeError.sliceNotInt(name, 1, start.typeName));
+
+    if (startValue < 0n) {
+      throw FabrivalRuntimeError.sliceStartNegative(name, startValue);
+    }
+
+    const bigLength = BigInt(length);
+    const from      = Number((startValue < bigLength) ? startValue : bigLength);
+
+    if ((end === null) || (end === undefined)) {
+      return { from, to: length };
+    }
+
+    const endValue = BaseFabricValue.#intKeyValueOf(end,
+      () => FabrivalRuntimeError.sliceNotInt(name, 2, end.typeName));
+
+    if (endValue < startValue) {
+      throw FabrivalRuntimeError.sliceEndBeforeStart(
+        name, startValue, endValue);
+    }
+
+    // The exclusive end, then clamped to the length.
+    const stop = (name === BaseFabricValue.#INCLUSIVE_SLICE)
+      ? (endValue + 1n)
+      : endValue;
+    const to   = Number((stop < bigLength) ? stop : bigLength);
+
+    return { from, to };
+  }
+
+  /**
    * Makes a `string` value of the given text, from the class registered for
    * the type. This is for the classes which `FabricString` itself depends on
    * (through `FabricFunction` and `FabricClass`), namely `FabricSymbol` and
@@ -673,6 +724,12 @@ export class BaseFabricValue {
   //
   // Static members
   //
+
+  /**
+   * @type {string} The name of the slice method whose end is inclusive (the
+   * one with an exclusive end being `op [..!]`).
+   */
+  static #INCLUSIVE_SLICE = 'op [..]';
 
   /**
    * @type {boolean} Whether this class's values are containers, each of which

@@ -275,6 +275,16 @@ string's content as what is meant: a quoted member name after a `.`
 (`it."length"` is `it.length`), and a quoted tag of an
 [instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax).
 
+After an expression, `[start..end]` and `[start..!end]` are the
+[slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls),
+which slice a string by code points (see the methods `op [..]` and
+`op [..!]` below).
+
+```
+$ fvi --no-read --write-format=compact '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f600}b"[1..]]'
+["bcd","ab","😀b"]
+```
+
 ## Methods
 
 Besides the [universal methods](README.md#universal-methods), under which
@@ -290,6 +300,14 @@ a string's `.type` is `@string`, a string has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
+* `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
+  which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  call: make a string of this one's code points (counting code points as `[index]` does, so that a slice never splits a surrogate pair) from index `start` through
+  `end`, `end` included (`..`) or not (`..!`). With the start alone (written
+  `[start..]` or `[start..!]`), the slice runs to the end. The start must be
+  a non-negative `int` and the end an `int` not less than the start (each
+  an error otherwise); see [slices](README.md#methods) for how the ends are
+  clamped. A slice of the whole value is the value itself.
 * `.forEach(function)` -- Calls the function once for each code point, in
   order, with two arguments: the index (an `int`, counting code points, as
   `[index]` does) and the code point (as `[index]` gives it, a string of

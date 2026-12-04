@@ -236,6 +236,9 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 |:----------------|:-------------------|:--------------------|
 | `t.x`           | `@"get x"`         | none                |
 | `t[k]`          | `@"op []"`, or `@"op ?[]"` where `void` is accepted | `k` |
+| `t[a..b]`, `t[a..!b]` | `@"op [..]"`, `@"op [..!]"` | `a`, `b` |
+| `t[a..]`, `t[a..!]` | `@"op [..]"`, `@"op [..!]"` | `a`           |
+| `t[..b]`, `t[..!b]` | `@"op [..]"`, `@"op [..!]"` | `0`, `b`      |
 | `t(a, b)`       | `@"op ()"`         | `a`, `b`            |
 | `t.m(a, b)`     | `@m`               | `a`, `b`            |
 | `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
@@ -567,7 +570,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
   [Producing `void`](./README.md#producing-void)); the parser decides which
-  from the syntax around the form, and an AST may name either.
+  from the syntax around the form, and an AST may name either. A slice
+  form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
+  and the end as its `args`, the start alone where no end is written, and a
+  `Literal` of `0` with no span where no start is written.
 * `a?` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
   the `Call` and the `IsVoid` each with the span of the whole `a?`.
 * `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
@@ -715,8 +721,9 @@ a record literal records' own methods `with`, `without`, and `overlay`,
 which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
-the values they apply to (`op !`, `op []`, `op ?[]`, `op ()`,
-`get <name>`, and so on), which the data model's types define.
+the values they apply to (`op !`, `op []`, `op ?[]`, `op [..]`,
+`op [..!]`, `op ()`, `get <name>`, and so on), which the data model's types
+define.
 
 ## Example
 

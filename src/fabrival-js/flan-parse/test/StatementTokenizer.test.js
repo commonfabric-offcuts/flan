@@ -215,7 +215,7 @@ describe('StatementTokenizer', () => {
 
   test('reads a `...` before any `.`, and a number or a symbol before a `...`', () => {
     expect(tokensOf('..x')).toStrictEqual(
-      ['punctuation:.@0', 'punctuation:.@1', 'word:x@2', 'end:@3']);
+      ['punctuation:..@0', 'word:x@2', 'end:@3']);
     expect(tokensOf('....x')).toStrictEqual(
       ['punctuation:...@0', 'punctuation:.@3', 'word:x@4', 'end:@5']);
     expect(tokensOf('......')).toStrictEqual(
@@ -224,11 +224,32 @@ describe('StatementTokenizer', () => {
       'punctuation:...@0', 'number:.5@3', 'punctuation:...@6', 'number:5@9',
       'number:.5@11', 'end:@13'
     ]);
-    expect(tokensOf('1... @a...b')).toStrictEqual(
-      ['number:1...@0', 'symbol:@a@5', 'punctuation:...@7', 'word:b@10', 'end:@11']);
+    expect(tokensOf('1... @a...b')).toStrictEqual([
+      'number:1@0', 'punctuation:...@1', 'symbol:@a@5', 'punctuation:...@7',
+      'word:b@10', 'end:@11'
+    ]);
     expect(tokensOf('#a...b')).toStrictEqual([
       'punctuation:#@0', 'word:a@1', 'punctuation:...@2', 'word:b@5', 'end:@6'
     ]);
+  });
+
+  test('reads `..` and `..!` as one token each, which a number does not take', () => {
+    expect(tokensOf('0..3')).toStrictEqual(
+      ['number:0@0', 'punctuation:..@1', 'number:3@3', 'end:@4']);
+    expect(tokensOf('0..n')).toStrictEqual(
+      ['number:0@0', 'punctuation:..@1', 'word:n@3', 'end:@4']);
+    expect(tokensOf('2..]')).toStrictEqual(
+      ['number:2@0', 'punctuation:..@1', 'punctuation:]@3', 'end:@4']);
+    expect(tokensOf('0..!3')).toStrictEqual(
+      ['number:0@0', 'punctuation:..!@1', 'number:3@4', 'end:@5']);
+    expect(tokensOf('..!x')).toStrictEqual(
+      ['punctuation:..!@0', 'word:x@3', 'end:@4']);
+    expect(tokensOf('1.5..2.5')).toStrictEqual(
+      ['number:1.5@0', 'punctuation:..@3', 'number:2.5@5', 'end:@8']);
+    expect(tokensOf('1...2')).toStrictEqual(
+      ['number:1@0', 'punctuation:...@1', 'number:2@4', 'end:@5']);
+    expect(tokensOf('1. .5')).toStrictEqual(
+      ['number:1.@0', 'number:.5@3', 'end:@5']);
   });
 
   test('turns line mode off at an opening delimiter, peeking too', () => {

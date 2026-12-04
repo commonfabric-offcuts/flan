@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInt
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
@@ -974,6 +974,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if ((inList && next.isPunctuation(';'))
           || ((closer !== null) && next.isPunctuation(closer))
+          || ((closer === ']') && LanguageParser.#isSliceToken(next))
           || (commaEnds && next.isPunctuation(','))
           || (next.isPunctuation('?') && !this.#presenceTestAhead())) {
         // A `?` which begins no presence test is a conditional's, which
@@ -1008,8 +1009,7 @@ export class LanguageParser extends LanguageValueParser {
           node, bare, operator: null, start, end: this._prot_stream.position
         };
       } else if (token.isPunctuation('[')) {
-        name = Call.BRACKET_METHOD;
-        args = [this.#parseKey()];
+        ({ name, args } = this.#parseBracketRest());
       } else if (token.isPunctuation('.')) {
         const written = this.#parseName();
         const open    = this._prot_consumePunctuation('(');
@@ -3124,19 +3124,109 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses a bracket form's key, after the `[`, through the `]`: the one
-   * argument of the method `op []`, which the bracket form calls, read as a
-   * method's argument is (see {@link #parseArgInto}).
+   * Parses the rest of a bracket form or a slice form, after the `[`,
+   * through the `]`. A bracket form (`[<key>]`) calls `op []` with the key.
+   * A slice form (`[<start>..<end>]` or `[<start>..!<end>]`) calls
+   * `op [..]` or `op [..!]` with the start and the end; with no end
+   * (`[<start>..]`), with the start alone; and with no start (`[..<end>]`),
+   * with `0` and the end. A slice with neither is a syntax error. The key,
+   * the start, and the end are each an expression, which a `..` or `..!`
+   * ends as well as the `]` (see {@link #parseOperand}).
    *
-   * @returns {FlanExpression} The key.
+   * @returns {{ name: string, args: Array<FlanExpression> }} The method's
+   *   name and its arguments.
    */
-  #parseKey() {
-    const args = [];
+  #parseBracketRest() {
+    const first = this._prot_peek();
 
-    this.#parseArgInto(args, [], ']', false);
+    if (first.isPunctuation('...')) {
+      // A bracket form holds one expression.
+      throw FabrivalSyntaxError.spreadInBracketForm(first.location);
+    } else if (LanguageParser.#isSliceToken(first)) {
+      // A slice with no start, which is `0`.
+      this._prot_next();
 
-    // A bracket form's key is never a spread.
-    return /** @type {FlanExpression} */ (args[0]);
+      const name = LanguageParser.#sliceMethodOf(first);
+
+      if (this._prot_peek().isPunctuation(']')) {
+        throw FabrivalSyntaxError.sliceWithoutBounds(
+          first.text, first.location);
+      }
+
+      const end = this.#parseBracketPart();
+
+      this.#expectBracketEnd();
+
+      return {
+        name,
+        args: [Literal.of(LanguageParser.#ZERO, null), end]
+      };
+    }
+
+    const start = this.#parseBracketPart();
+    const after = this._prot_next();
+
+    if (after.isPunctuation(']')) {
+      return { name: Call.BRACKET_METHOD, args: [start] };
+    }
+
+    // `parseOperand()` ends an expression in a bracket form only at a `]`
+    // or a `..` or `..!`.
+    const name = LanguageParser.#sliceMethodOf(after);
+
+    if (this._prot_peek().isPunctuation(']')) {
+      // A slice with no end, which runs to the end of the value.
+      this._prot_next();
+      return { name, args: [start] };
+    }
+
+    const end = this.#parseBracketPart();
+
+    this.#expectBracketEnd();
+
+    return { name, args: [start, end] };
+  }
+
+  /**
+   * Parses one expression of a bracket form or a slice form (its key, its
+   * start, or its end), up to but not including what ends it: a `]`, `..`,
+   * or `..!`. A literal followed directly by one of those is taken as is,
+   * without the expression grammar.
+   *
+   * @returns {FlanExpression} The expression.
+   */
+  #parseBracketPart() {
+    this._prot_skipWhitespace();
+
+    const token   = this._prot_next();
+    const primary = this.#primaryFrom(token, ']', false, false);
+
+    if (primary.kind === 'literal') {
+      const next = this._prot_peek();
+
+      if (next.isPunctuation(']') || LanguageParser.#isSliceToken(next)) {
+        return primary;
+      }
+    }
+
+    this.#noteSigned(token);
+
+    return this.expressionOf(
+      this.parseExpression(false, ']', false, primary, token.position));
+  }
+
+  /**
+   * Consumes the `]` which ends a slice form, after its end.
+   *
+   * @throws {FabrivalSyntaxError} Thrown if what follows is not a `]` (such
+   *   as a second `..`).
+   */
+  #expectBracketEnd() {
+    const token = this._prot_next();
+
+    if (!token.isPunctuation(']')) {
+      throw this._prot_mismatch(token, '`]`');
+    }
   }
 
   /**
@@ -3216,6 +3306,12 @@ export class LanguageParser extends LanguageValueParser {
     ['^',          { cluster: 'bitwise', methodName: 'infix ^', level: 2 }],
     ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }]
   ]);
+
+  /**
+   * @type {FabricInt} The start of a slice form written with none
+   * (`x[..<end>]`): `0`.
+   */
+  static #ZERO = FabricInt.from(0);
 
   /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
@@ -3489,6 +3585,30 @@ export class LanguageParser extends LanguageValueParser {
       return FabrivalSyntaxError.unexpectedTokenAfter(
         text, 'the expression', location);
     }
+  }
+
+  /**
+   * Indicates whether a token separates a slice form's start from its end:
+   * `..` or `..!`.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isSliceToken(token) {
+    return token.isPunctuation('..') || token.isPunctuation('..!');
+  }
+
+  /**
+   * Gets the slice method a slice form's separator calls: `op [..]` for
+   * `..`, and `op [..!]` for `..!`.
+   *
+   * @param {Token} token The separator.
+   * @returns {string} The method's name.
+   */
+  static #sliceMethodOf(token) {
+    return token.isPunctuation('..')
+      ? Call.SLICE_METHOD
+      : Call.EXCLUSIVE_SLICE_METHOD;
   }
 
   /**

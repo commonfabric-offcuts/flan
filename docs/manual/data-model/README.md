@@ -560,6 +560,17 @@ means the same wherever it applies:
   at the length. An empty run occurs at every index from `0` through the
   length, so it is found at `from` (or `0` forward, or the length
   backward), and every value starts and ends with it.
+* The slice forms, on the array-like types, `[start..end]` and
+  `[start..!end]`, call the methods `op [..]` and `op [..!]`, which make a
+  value of the receiver's type of its elements (code points, bytes) from
+  index `start` through `end`, `end` included with `op [..]` and not with
+  `op [..!]`; with the start alone, a slice runs to the end. The start must
+  be a non-negative `int`, and the end an `int` not less than the start
+  (each an error otherwise). Both ends are clamped to the length: an end
+  past the last index takes the rest of the value, and a start at or past
+  the length takes nothing, so the result is empty. A slice of the whole
+  value is the value itself. Written with no start (`[..end]`), a slice
+  starts at `0`.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s

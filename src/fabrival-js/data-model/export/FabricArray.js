@@ -913,6 +913,84 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The model method `op [..]`, which the slice form `[<start>..<end>]`
+   * calls: the array of the elements and holes of the indexes from `start`
+   * through `end`, both included, or from `start` to the end with no `end`.
+   * See `BaseFabricValue._prot_sliceRange()` for the bounds and their
+   * clamping; a slice of the whole value is the value itself.
+   *
+   * @param {BaseFabricValue} start The start, a non-negative `int`.
+   * @param {?BaseFabricValue} [end] The end, an `int` not less than the
+   *   start, or `null` for none.
+   * @returns {FabricArray} The slice.
+   */
+  ['_model_op [..]'](start, end = null) {
+    return this.#sliced('op [..]', start, end);
+  }
+
+  /**
+   * The model method `op [..!]`, which the slice form `[<start>..!<end>]`
+   * calls: the array of the elements and holes of the indexes from `start`
+   * up to but not including `end`, or from `start` to the end with no `end`.
+   * As `op [..]` otherwise.
+   *
+   * @param {BaseFabricValue} start The start, a non-negative `int`.
+   * @param {?BaseFabricValue} [end] The end, an `int` not less than the
+   *   start, or `null` for none.
+   * @returns {FabricArray} The slice.
+   */
+  ['_model_op [..!]'](start, end = null) {
+    return this.#sliced('op [..!]', start, end);
+  }
+
+  /**
+   * Makes a slice of this array, for `op [..]` and `op [..!]`: its elements
+   * and holes from one index to another, in time in proportion to the
+   * elements and runs of holes before the slice's end.
+   *
+   * @param {string} name The method's name.
+   * @param {BaseFabricValue} start The start.
+   * @param {?BaseFabricValue} end The end, or `null` for none.
+   * @returns {FabricArray} The slice.
+   */
+  #sliced(name, start, end) {
+    const length       = this.#elements.length;
+    const { from, to } = this._prot_sliceRange(name, start, end, length);
+
+    if ((from === 0) && (to === length)) {
+      return this;
+    }
+
+    const builder = new FabricArray.Builder();
+    const items   = this.items();
+    let   at      = 0;
+
+    while ((at < to) && items.next()) {
+      const element = items.element;
+
+      if (element === null) {
+        const count = items.holeCount;
+        const low   = (at > from) ? at : from;
+        const high  = ((at + count) < to) ? (at + count) : to;
+
+        if (high > low) {
+          builder.addHoles(high - low);
+        }
+
+        at += count;
+      } else {
+        if (at >= from) {
+          builder.addElement(element);
+        }
+
+        at++;
+      }
+    }
+
+    return builder.build();
+  }
+
+  /**
    * Indicates whether the given elements occur in this array at an index,
    * which leaves room for all of them: each index holds an element (not a
    * hole) equal to the corresponding one.
@@ -1578,6 +1656,8 @@ export class FabricArray extends BaseFabricValue {
     this._prot_variadic('overlay');
     this._prot_variadic('with');
     this._prot_variadic('without');
+    this._prot_optArgs('op [..]', 1);
+    this._prot_optArgs('op [..!]', 1);
     this._prot_keywordArgs('locate', ['from']);
     this._prot_keywordArgs('locateLast', ['from']);
     this._prot_keywordArgs('locateLastSeq', ['from']);

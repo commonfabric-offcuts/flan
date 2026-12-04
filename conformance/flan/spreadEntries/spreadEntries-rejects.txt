@@ -82,14 +82,14 @@ exit 2
 $ fvi '[..value]' < null.fval
 --
 stderr:
-program:1:2: Unexpected token `.`; expected a value.
+program:1:2: Unexpected token `..`; expected a value.
 --
 exit 2
 
 $ fvi '{ z: 0, ..value }' < null.fval
 --
 stderr:
-program:1:9: Unexpected token `.`; expected a record key.
+program:1:9: Unexpected token `..`; expected a record key.
 --
 exit 2
 

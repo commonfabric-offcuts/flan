@@ -388,6 +388,10 @@ Each of these is located at the start of the offending token.
   [indexed entry](./README.md#expressions) whose index is a negative `int`
   literal, as in `[-1: 1]`. A computed one is the runtime error of arrays'
   `.with()` instead. Located at the index.
+* ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
+  itself.`` -- A [slice form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  with neither a start nor an end (`it[..]`, `it[..!]`). `<separator>` is
+  `..` or `..!`, as written. Located at the separator.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an
@@ -794,6 +798,20 @@ evaluated:
   `."op []"(key)` reports the method entry below instead.)
 * `Index must be an `int`; got a value of type `<keyType>`.` -- A
   bracket form on an array, string, or `blob` whose key is not an `int`.
+* `Cannot slice a value of type `<type>`.` -- A
+  [slice form](./README.md#getter-calls-method-calls-bracket-forms-and-calls),
+  or a call of the method `op [..]` or `op [..!]`, on a value whose type has
+  no such method (one which is not an array, a string, or a `blob`).
+* ``Slice start must be an `int`; got a value of type `<type>`.``,
+  ``Slice end must be an `int`; got a value of type `<type>`.`` -- A slice
+  of an array, string, or `blob` whose start or end is not an `int`.
+  Located at that bound.
+* ``Slice start must not be negative; got `<start>`.`` -- A slice whose
+  start is less than `0`. Located at the start.
+* ``Slice end must not be less than its start (`<start>`); got `<end>`.``
+  -- A slice whose end is less than its start, with either separator (so
+  an inclusive slice is never empty, and an exclusive one is empty where
+  the two are equal). Located at the end.
 * `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal. (A bracket form in a position

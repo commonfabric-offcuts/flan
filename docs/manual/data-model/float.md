@@ -47,7 +47,11 @@ A float is a token: no whitespace is allowed inside it.
 * A finite float must include either a dot or an exponent. (Otherwise it is
   either an `int` or a syntax error.)
 * The dot may be at the start or the end of the number: `.5` and `5.` are both
-  accepted. A lone `.` is not.
+  accepted. A lone `.` is not. A `.` which another `.` directly follows is
+  never part of a number, so `1..2` is not one (bad) number but `1`, and
+  then whatever the dots begin: in Flan, the `..` of a
+  [slice form](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  (`it[0..3]`), and in FVAL1, a syntax error.
 * `eNNN`, `e+NNN`, or `e-NNN` for exponents. `e` and `E` are both accepted. The
   exponent digits are required (`1e` and `1e+` are syntax errors).
 * `-` prefix for negative numbers. Optional `+` prefix for positive numbers.

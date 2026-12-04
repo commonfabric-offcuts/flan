@@ -17,7 +17,9 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  *
  * A number token is scanned greedily and then classified (a `+` or `-`
  * being part of one only as its leading sign or its exponent's, so that any
- * other sign ends it); one that is not a
+ * other sign ends it, and a `.` being part of one only where another `.`
+ * does not directly follow it, so that `0..3` is `0`, `..`, and `3` for
+ * Flan's slice forms rather than one bad number); one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
  * value, so that the parser can report it in whatever way fits the context (a
  * bad number where a value is expected, a bad record key, and so on). An
@@ -234,7 +236,7 @@ export class ValueTokenizer extends BaseTokenizer {
       stream.advance();
     }
 
-    text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
+    text += this.#scanNumberRun();
 
     const last = text[text.length - 1];
 
@@ -243,7 +245,30 @@ export class ValueTokenizer extends BaseTokenizer {
         && ValueTokenizer.#TO_EXPONENT_REGEX.test(text)) {
       text += stream.peek();
       stream.advance();
-      text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
+      text += this.#scanNumberRun();
+    }
+
+    return text;
+  }
+
+  /**
+   * Scans a maximal run of the characters that can be in a number, other
+   * than a sign: word characters, and each `.` that another `.` does not
+   * directly follow (which begins a `..` token instead, for Flan's slice
+   * forms). The `.` is checked by peeking rather than in a regex, since a
+   * run regex resumes at the start of each chunk of input, with no sight of
+   * what came before.
+   *
+   * @returns {string} The run.
+   */
+  #scanNumberRun() {
+    const stream = this._prot_stream;
+    let   text   = this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX);
+
+    while ((stream.peek() === '.') && (stream.peek(1) !== '.')) {
+      stream.advance();
+      text += '.';
+      text += this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX);
     }
 
     return text;
@@ -355,12 +380,6 @@ export class ValueTokenizer extends BaseTokenizer {
    * of this package use it too.
    */
   static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
-
-  /**
-   * @type {RegExp} Run regex for the characters that can be in a number,
-   * other than a sign.
-   */
-  static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.]*/y;
 
   /**
    * @type {RegExp} Matcher for the text of a decimal number up to and

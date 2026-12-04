@@ -364,6 +364,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A slice form with neither a start nor an end (`x[..]`, `x[..!]`), which
+   * would be the value itself.
+   *
+   * @param {string} separator The separator as written: `..` or `..!`.
+   * @param {object} location Where: the separator.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static sliceWithoutBounds(separator, location) {
+    return new FabrivalSyntaxError(
+      `A slice needs a start, an end, or both; \`x[${separator}]\` would be`
+      + ' `x` itself.', location);
+  }
+
+  /**
    * A spread in a bracket form, which holds one expression; a spread argument
    * is written in a method call of `op []` instead.
    *

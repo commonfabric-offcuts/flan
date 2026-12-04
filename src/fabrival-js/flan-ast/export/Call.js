@@ -37,7 +37,10 @@ import { AstPayload } from '#p/AstPayload';
  * the values of {@link #args} as its arguments. Every form which applies to a
  * value is one of these, as the manual defines it: a getter call `.<name>` is
  * a call of the method `get <name>` with no arguments; the bracket form
- * `[<key>]`, of the method `op []` with the key; a call `(<arguments>)`, of
+ * `[<key>]`, of the method `op []` with the key; the slice forms
+ * `[<start>..<end>]` and `[<start>..!<end>]`, of the methods `op [..]` and
+ * `op [..!]` with the start and the end (or the start alone for an open end,
+ * and `0` for an open start); a call `(<arguments>)`, of
  * the method `op ()`; a method call `.<name>(<arguments>)`, of the method it
  * names; a prefix operator, of the operand's method it is defined as
  * calling; and a comparison operator, or an instance literal with an
@@ -201,6 +204,18 @@ export class Call extends FabricInstance {
    * `op []` fails for a missing key. No syntax names it directly.
    */
   static VOID_BRACKET_METHOD = 'op ?[]';
+
+  /**
+   * @type {string} The name of the method which the slice form with an
+   * inclusive end (`x[a..b]`) calls.
+   */
+  static SLICE_METHOD = 'op [..]';
+
+  /**
+   * @type {string} The name of the method which the slice form with an
+   * exclusive end (`x[a..!b]`) calls.
+   */
+  static EXCLUSIVE_SLICE_METHOD = 'op [..!]';
 
   /** @type {string} The name of the method which a call calls. */
   static CALL_METHOD = 'op ()';

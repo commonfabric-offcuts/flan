@@ -349,6 +349,68 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * The model method `op [..]`, which the slice form `[<start>..<end>]`
+   * calls: the string of the code points of the indexes from `start`
+   * through `end`, both included, or from `start` to the end with no `end`.
+   * See `BaseFabricValue._prot_sliceRange()` for the bounds and their
+   * clamping; a slice of the whole value is the value itself.
+   *
+   * @param {BaseFabricValue} start The start, a non-negative `int`.
+   * @param {?BaseFabricValue} [end] The end, an `int` not less than the
+   *   start, or `null` for none.
+   * @returns {FabricString} The slice.
+   */
+  ['_model_op [..]'](start, end = null) {
+    return this.#sliced('op [..]', start, end);
+  }
+
+  /**
+   * The model method `op [..!]`, which the slice form `[<start>..!<end>]`
+   * calls: the string of the code points of the indexes from `start`
+   * up to but not including `end`, or from `start` to the end with no `end`.
+   * As `op [..]` otherwise.
+   *
+   * @param {BaseFabricValue} start The start, a non-negative `int`.
+   * @param {?BaseFabricValue} [end] The end, an `int` not less than the
+   *   start, or `null` for none.
+   * @returns {FabricString} The slice.
+   */
+  ['_model_op [..!]'](start, end = null) {
+    return this.#sliced('op [..!]', start, end);
+  }
+
+  /**
+   * Makes a slice of this string, for `op [..]` and `op [..!]`: its code
+   * points from one index to another, never splitting a surrogate pair.
+   *
+   * @param {string} name The method's name.
+   * @param {BaseFabricValue} start The start.
+   * @param {?BaseFabricValue} end The end, or `null` for none.
+   * @returns {FabricString} The slice.
+   */
+  #sliced(name, start, end) {
+    const value        = this.#value;
+    const length       = this.length;
+    const { from, to } = this._prot_sliceRange(name, start, end, length);
+
+    if ((from === 0) && (to === length)) {
+      return this;
+    } else if (!FabricString.#SURROGATE_REGEX.test(value)) {
+      return new FabricString(value.slice(from, to));
+    }
+
+    // Walk to the start, then on to the end, in code points.
+    const unitFrom = FabricString.#unitsBefore(value, from);
+    let   unitTo   = unitFrom;
+
+    for (let i = from; i < to; i++) {
+      unitTo += FabricString.#isPairAt(value, unitTo) ? 2 : 1;
+    }
+
+    return new FabricString(value.slice(unitFrom, unitTo));
+  }
+
+  /**
    * Gets the code point at the given code-point index, as a string.
    *
    * @param {number} index The index, in `0 <= index < length`.
@@ -657,6 +719,8 @@ export class FabricString extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_optArgs('op [..]', 1);
+    this._prot_optArgs('op [..!]', 1);
     this._prot_keywordArgs('locate', ['from']);
     this._prot_keywordArgs('locateLast', ['from']);
     this._prot_keywordArgs('locateLastSeq', ['from']);
