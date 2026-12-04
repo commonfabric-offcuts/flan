@@ -1,0 +1,225 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import {
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInstance, FabricInt,
+  FabricNull, FabricRecord, FabricString, FabricSymbol, IotaFactory
+} from '@this/data-model';
+import { FabrivalAstError } from '@this/error';
+import { FlanAst } from '@this/flan-ast';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Makes an AST node as a plain value: an instance of a tag in the Flan AST
+ * namespace, whose payload is a record of the given fields.
+ *
+ * @param {string} type The type's name.
+ * @param {object} fields The fields, plain JS values converted as
+ *   {@link v} converts them.
+ * @returns {FabricInstance} The node.
+ */
+function node(type, fields) {
+  return new FabricInstance(new FabricSymbol(`core.flan.ast.${type}@1`),
+    v(fields));
+}
+
+/**
+ * Converts plain JS to a value: a string starting `@` to a symbol, another
+ * string to a string, a number to an `int`, a boolean to a `boolean`, an
+ * array to an array, a plain object to a record; a value as itself.
+ *
+ * @param {*} x The thing.
+ * @returns {*} The value.
+ */
+function v(x) {
+  if (x instanceof BaseFabricValue) {
+    return x;
+  } else if (typeof x === 'string') {
+    return x.startsWith('@') ? new FabricSymbol(x.slice(1)) : new FabricString(x);
+  } else if (typeof x === 'number') {
+    return new FabricInt(BigInt(x));
+  } else if (typeof x === 'boolean') {
+    return x ? FabricBoolean.TRUE : FabricBoolean.FALSE;
+  } else if (Array.isArray(x)) {
+    return new FabricArray(x.map(v));
+  } else if (x === null) {
+    return FabricNull.INSTANCE;
+  }
+
+  return new FabricRecord(Object.entries(x).map(([k, e]) => [k, v(e)]));
+}
+
+const lit   = (value) => node('Literal', { value: v(value) });
+const ref   = (name) => node('VarRef', { name: `@${name}` });
+const intr  = () => new FabricInstance(
+  new FabricSymbol('core.flan.ast.Intrinsics@1'), FabricNull.INSTANCE);
+
+/**
+ * Makes an array of two literals with a hole between them.
+ *
+ * @returns {FabricArray} The array.
+ */
+function withHole() {
+  const elements = [lit(1)];
+
+  elements[2] = lit(2);
+
+  return new FabricArray(elements);
+}
+
+/**
+ * Reads a value with {@link FlanAst.fromValue}, expecting an AST error, and
+ * gives its message.
+ *
+ * @param {*} value The value.
+ * @param {Function} [read] The reader, {@link FlanAst.fromValue} by default.
+ * @returns {string} The message.
+ */
+function errorOf(value, read = (x) => FlanAst.fromValue(x)) {
+  try {
+    read(value);
+  } catch (e) {
+    expect(e).toBeInstanceOf(FabrivalAstError);
+    expect(/** @type {Error} */ (e).name).toBe('FabrivalAstError');
+    return /** @type {Error} */ (e).message;
+  }
+
+  throw new Error('Expected an AST error.');
+}
+
+describe('FlanAst.fromValue()', () => {
+  describe('reads a parsed program back as an equal tree of typed nodes', () => {
+    test.each([
+      ['literals and references', '1; "x"; @a; [1, 2]; { a: 1 }; x'],
+      ['calls and keywords', 'f(1, k: 2, :x); a.b[c]; t.m(1); !x; -y; a + b'],
+      ['applies', 'f(...xs, k: 1); g(?x, k: ?y); h(...: r, a: 1)'],
+      ['blocks with definitions', 'const a = 1; let ?b; fn f(x) => g(x); fn g(y) => f(y); b = ?a; => a'],
+      ['nested blocks', 'fn f() => 1; const x = f(); x; const y = 2; => y'],
+      ['named blocks and loops', 'block k { while (true) { break k => 1 } }'],
+      ['functions of every parameter kind', 'fn (a, ?b, ...c, k: d, j: ?e, :f, ...: g) => [a, c]'],
+      ['ifs, wranglers, and tests', 'if (x) { 1 } else if (y) { 2 } else { 3 }; a ?? b ?? c; x?; c ? 1 : 2'],
+      ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],
+      ['returns', 'fn f(x) { if (x) { return ?x[0] }; => 1 }']
+    ])('%s', (label_unused, text) => {
+      const ast    = FlanParser.parseBlock(text, 'prog.flan');
+      const asText = Fval1Stringifier.stringify(ast);
+      const read   = FlanAst.fromValue(Fval1Parser.parseOne(asText));
+
+      expect(read.equals(ast)).toBe(true);
+      expect(read.kind).toBe('block');
+      expect(read.constructor).toBe(ast.constructor);
+      expect(Fval1Stringifier.stringify(read)).toBe(asText);
+    });
+
+    test('a top-level program, a `Function`', () => {
+      const ast  = FlanParser.parseTopLevelProgram('const a = 1; a; ?a', 'p', 'it');
+      const read = FlanAst.fromValue(Fval1Parser.parseOne(
+        Fval1Stringifier.stringify(ast)));
+
+      expect(read.kind).toBe('function');
+      expect(read.equals(ast)).toBe(true);
+    });
+
+    test('a typed tree, as itself or an equal one', () => {
+      const ast = FlanParser.parseExpression('a + b');
+
+      expect(FlanAst.fromValue(ast).equals(ast)).toBe(true);
+    });
+  });
+
+  test('reads each type of node, its spans included', () => {
+    const span = { path: 'p', start: 3, length: 2 };
+    const tree = node('Block', {
+      vars:       [node('VarDef', { name: '@a', expr: lit(1), mutable: true, opt: true, span })],
+      funcs:      [node('Function', { name: '@f', params: [{ name: '@x', kind: '@required' }], expr: ref('x') })],
+      statements: [
+        node('VarSet', { name: '@a', expr: lit(2), opt: true }),
+        node('Loop', { expr: node('IsVoid', { expr: ref('a') }) }),
+        node('If', { test: ref('a'), then: lit(1), else: lit(2) }),
+        node('VoidWrangler', { operands: [ref('a'), lit(0)] }),
+        node('Apply', { target: ref('f'), name: '@op ()', args: ref('xs'), keywords: ref('r') }),
+        node('Call', { target: intr(), name: '@infix +', args: [lit(1), lit(2)], keywords: ['@k', lit(3)] })
+      ],
+      result:  ref('a'),
+      breaker: '@out',
+      span
+    });
+    const read = /** @type {*} */ (FlanAst.fromValue(tree));
+
+    expect(read.equals(tree)).toBe(true);
+    expect(read.vars[0].span).toStrictEqual(span);
+    expect(read.vars[0].opt).toBe(true);
+    expect(read.vars[0].mutable).toBe(true);
+    expect(read.funcs[0].params).toStrictEqual([{ name: 'x', kind: 'required' }]);
+    expect(read.statements[5].keywords).toStrictEqual(['k', read.statements[5].keywords[1]]);
+    expect(read.breaker).toBe('out');
+  });
+
+  test.each([
+    ['not an instance', lit(1), (x) => x.payload, 'At the root: Expected a Flan AST node; got a value of type `record`.'],
+    ['an instance of another namespace', node('Literal', { value: 1 }), () => new FabricInstance(new FabricSymbol('foo.Bar@1'), FabricNull.INSTANCE), 'At the root: Expected a Flan AST node; got an instance tagged `foo.Bar@1`.'],
+    ['an unknown type', null, () => node('Nope', {}), 'At the root: Unknown Flan AST type `core.flan.ast.Nope@1`.'],
+    ['an unknown version', null, () => new FabricInstance(new FabricSymbol('core.flan.ast.Literal@2'), v({ value: 1 })), 'At the root: Unknown Flan AST type `core.flan.ast.Literal@2`.'],
+    ['a payload that is not a record', null, () => new FabricInstance(new FabricSymbol('core.flan.ast.VarRef@1'), v([1])), 'At the root: Expected the payload of a `VarRef` to be a `record`; got a value of type `array`.'],
+    ['an `Intrinsics` payload that is not `null`', null, () => node('Intrinsics', {}), 'At the root: Expected the payload of a `Intrinsics` to be `null`; got a value of type `record`.'],
+    ['a missing field', null, () => node('VarRef', {}), 'At the root: Missing field `name` of a `VarRef`.'],
+    ['an unexpected field', null, () => node('VarRef', { name: '@x', nope: 1 }), 'At the root: Unexpected field `nope` in a `VarRef`.'],
+    ['a field of the wrong form', null, () => node('VarRef', { name: 'x' }), 'At `name`: Expected a `symbol`; got a value of type `string`.'],
+    ['a flag that is not `true`', null, () => node('VarDef', { name: '@x', expr: lit(1), opt: false }), 'At `opt`: Expected `true` (or no such field); got `false`.'],
+    ['a statement where an expression must be', null, () => node('If', { test: node('VarSet', { name: '@x', expr: lit(1) }), then: lit(1) }), 'At `test`: Expected an expression; got a `VarSet`.'],
+    ['a deep path', null, () => node('Block', { statements: [lit(1), node('Call', { target: ref('f'), name: '@m', args: [lit(1), node('VarRef', { name: 1 })] })] }), 'At `statements[1].args[1].name`: Expected a `symbol`; got a value of type `int`.'],
+    ['a hole in a node array', null, () => node('Block', { statements: withHole() }), 'At `statements[1]`: Expected an element (no hole); got a hole.'],
+    ['an empty `vars`', null, () => node('Block', { vars: [], statements: [] }), 'At `vars`: Expected a non-empty `array` of `VarDef`s (or no such field); got an empty `array`.'],
+    ['a non-`VarDef` in `vars`', null, () => node('Block', { vars: [ref('x')], statements: [] }), 'At `vars[0]`: Expected a `VarDef`; got a `VarRef`.'],
+    ['an unnamed function in `funcs`', null, () => node('Block', { funcs: [node('Function', { params: [], expr: lit(1) })], statements: [] }), 'At `funcs[0]`: Expected a `Function` with a `name`; got one without.'],
+    ['two definitions of one name', null, () => node('Block', { vars: [node('VarDef', { name: '@a', expr: lit(1) })], funcs: [node('Function', { name: '@a', params: [], expr: lit(1) })], statements: [] }), 'At `funcs[0]`: Cannot declare `a` twice.'],
+    ['two parameters of one name', null, () => node('Function', { params: [{ name: '@a', kind: '@required' }, { name: '@a', kind: '@opt' }], expr: lit(1) }), 'At `params[1]`: Cannot declare `a` twice.'],
+    ['parameters out of order', null, () => node('Function', { params: [{ name: '@a', kind: '@opt' }, { name: '@b', kind: '@required' }], expr: lit(1) }), 'At `params[1]`: Cannot put a parameter of kind `@required` after one of kind `@opt`.'],
+    ['two rest parameters', null, () => node('Function', { params: [{ name: '@a', kind: '@rest' }, { name: '@b', kind: '@rest' }], expr: lit(1) }), 'At `params[1]`: Cannot put a parameter of kind `@rest` after one of kind `@rest`.'],
+    ['an unknown parameter kind', null, () => node('Function', { params: [{ name: '@a', kind: '@nope' }], expr: lit(1) }), 'At `params[0].kind`: Expected one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, and `@keywordRest`; got a value of type `symbol`.'],
+    ['a keyword parameter without a key', null, () => node('Function', { params: [{ name: '@a', kind: '@keyword' }], expr: lit(1) }), 'At `params[0]`: Missing field `key` of a `parameter`.'],
+    ['a key on a positional parameter', null, () => node('Function', { params: [{ name: '@a', kind: '@required', key: '@k' }], expr: lit(1) }), 'At `params[0].key`: Expected no `key` (only a keyword parameter has one); got a value of type `symbol`.'],
+    ['two keyword parameters of one key', null, () => node('Function', { params: [{ name: '@a', kind: '@keyword', key: '@k' }, { name: '@b', kind: '@optKeyword', key: '@k' }], expr: lit(1) }), 'At `params[1]`: Cannot declare the keyword parameter `k` twice.'],
+    ['unpaired keywords', null, () => node('Call', { target: ref('f'), name: '@op ()', args: [], keywords: ['@k'] }), 'At `keywords`: Expected keyword pairs (an even number of elements); got 1.'],
+    ['a keyword given twice', null, () => node('Call', { target: ref('f'), name: '@op ()', args: [], keywords: ['@k', lit(1), '@k', lit(2)] }), 'At `keywords[2]`: Cannot give the keyword argument `k` twice.'],
+    ['too few operands', null, () => node('VoidWrangler', { operands: [lit(1)] }), 'At `operands`: Expected at least two operands; got 1.'],
+    ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
+    ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
+    ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of type `iota`.']
+  ])('reports %s', (label_unused, base, make, message) => {
+    const value = (base === null) ? make() : make(base);
+
+    if (message === null) {
+      expect(() => FlanAst.fromValue(value)).toThrow(FabrivalAstError);
+    } else {
+      expect(errorOf(value)).toBe(message);
+    }
+  });
+
+  test('reports the first problem in depth-first field order', () => {
+    const tree = node('Call', {
+      target: node('VarRef', { name: 1 }),
+      name:   '@m',
+      args:   [node('VarRef', { name: 2 })]
+    });
+
+    expect(errorOf(tree)).toBe(
+      'At `target.name`: Expected a `symbol`; got a value of type `int`.');
+  });
+
+  test('holds a literal\'s value as data, AST or not', () => {
+    const inner = node('Nope', {});
+
+    expect(/** @type {*} */ (FlanAst.fromValue(lit(inner))).value).toBe(inner);
+  });
+});
+
+describe('FlanAst.expressionFromValue()', () => {
+  test('reads an expression', () => {
+    expect(FlanAst.expressionFromValue(lit(1)).kind).toBe('literal');
+  });
+
+  test('rejects a root which is not an expression', () => {
+    expect(errorOf(node('VarSet', { name: '@x', expr: lit(1) }),
+      (x) => FlanAst.expressionFromValue(x)))
+      .toBe('At the root: Expected an expression; got a `VarSet`.');
+  });
+});

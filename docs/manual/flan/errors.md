@@ -1,14 +1,16 @@
 Errors of the formats and Flan
 ==============================
 
-Two kinds of error are part of the formats and Flan: a **syntax error**,
-reported when text does not parse as a value or as a program, and a
+Three kinds of error are part of the formats and Flan: a **syntax error**,
+reported when text does not parse as a value or as a program; an **AST
+error**, reported when a value given as a program's AST is not one; and a
 **runtime error**, reported when a program cannot be evaluated, or a value
-cannot be written in a format. This page specifies both, for all of them,
+cannot be written in a format. This page specifies them, for all of them,
 since FVAL1 and Flan share one syntax, and the formats and Flan one data
 model: when each error arises, where it is located, and the exact text of
 every message. It has the [syntax errors](#syntax-errors) of FVAL1 and Flan,
-which share one catalog; the [syntax errors of JSON](#json-syntax-errors)
+which share one catalog; the [Flan AST errors](#flan-ast-errors); the
+[syntax errors of JSON](#json-syntax-errors)
 and FVJ1; the [runtime errors](#runtime-errors) of Flan, and the encoding
 errors of writing a value in FVAL1, FVJ1, or JSON; and how `fvi` reports
 them all ([in `fvi`](#in-fvi)). The `flan` command's reports are in its
@@ -554,6 +556,69 @@ Each of these is located at the start of the offending token.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
+## Flan AST errors
+
+A program may be given not as text but as its [AST](./ast.md), a value
+(see [ASTs from data](./ast.md#asts-from-data)), as `flan` takes a file of
+FVAL1 text which begins `fval1:`. Before it runs, the value is checked
+against the [Flan AST types](./ast.md#types), node by node, depth first, each
+node's fields in the order its type lists them, and the first problem found
+is an **AST error**. Its message begins with where in the tree the problem
+is: ``At `<path>`: ``, the path being the fields and array indexes from the
+root to the place, the fields joined by `.` and each index written
+`[<index>]` (`` At `statements[1].args[0]`: ``), or `At the root: ` for the
+root itself. A host reports it as it does a syntax error, at the source the
+value was read from (see the [`flan` manual](../flan-cmd/README.md)).
+
+What follows `At <path>: `, as `<type>` names a node's type, `<field>` a
+field, `<what>` a value's description (``a value of type `<type>` ``, or
+`` `true` `` or `` `false` `` for a `boolean`), and `<name>` and `<key>` a
+name and a keyword:
+
+* `Expected a Flan AST node; got <what>.` -- a value which is not an
+  `instance`; or ``... got an instance tagged `<tag>`.`` for an instance
+  whose tag is not in the `core.flan.ast` namespace.
+* ``Unknown Flan AST type `<tag>`.`` -- an instance of a tag in the
+  namespace which names no type, or another version of one.
+* ``Expected an expression; got a `<type>`.`` -- a `VarDef` or a `VarSet`
+  where an expression must be, the root of a program to run included; also
+  ``Expected an expression or a `VarSet`; ...`` for a block's statement, and
+  ``Expected a `VarDef`; ...`` for one of its `vars`.
+* ``Expected a `Function` with a `name`; got one without.`` -- one of a
+  block's `funcs` with no `name`.
+* ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
+  `` `null` `` for an `Intrinsics`).
+* ``Missing field `<field>` of a `<type>`.`` -- a required field absent;
+  also ``... of a `parameter`.`` for a function's parameter record, and its
+  `key` for a keyword parameter.
+* ``Unexpected field `<field>` in a `<type>`.`` (or ``in a span.``) -- a
+  field the type does not have.
+* `Expected <form>; got <what>.` -- a field whose value is not of its
+  form, located at the field: `` a `symbol` ``; `` `true` (or no such
+  field) `` for a flag such as `opt`; an `array` of the nodes it holds;
+  `an element (no hole); got a hole.` for a hole in one; a non-empty array
+  for a block's `vars` or `funcs`, which are absent when empty; a parameter
+  record, and one of the kinds of parameter for its `kind`; a span record,
+  a `string` for its `path`, and a non-negative `int` for its `start` and
+  `length`.
+* ``Cannot declare `<name>` twice.`` -- two of a block's `vars` and
+  `funcs` with one name, or two of a function's parameters; located at the
+  second.
+* ``Cannot declare the keyword parameter `<key>` twice.`` -- two keyword
+  parameters of one keyword.
+* ``Cannot put a parameter of kind `@<kind>` after one of kind `@<kind>`.``
+  -- a function's parameters out of their order (`required`, `opt`, at most
+  one `rest`, the keyword ones, at most one `keywordRest`).
+* `Expected keyword pairs (an even number of elements); got <count>.` -- a
+  `Call`'s `keywords` of an odd count of elements, or none.
+* ``Cannot give the keyword argument `<key>` twice.`` -- a `Call`'s
+  `keywords` with one keyword twice; located at the second.
+* `Expected at least two operands; got <count>.` -- a `VoidWrangler` with
+  fewer than two.
+* ``A `Literal` cannot hold a value of type `<type>`.`` -- a literal whose
+  value is, or holds at any depth, an `object` or an `iota`, which have
+  identity and so are never data written as itself; located at that value.
+
 ## JSON syntax errors
 
 Text read as [JSON or JSONC](../formats/json.md), or as

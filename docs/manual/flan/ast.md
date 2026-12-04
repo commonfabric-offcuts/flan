@@ -34,7 +34,8 @@ The tag of each type is `core.flan.ast.<name>@1`, in the
 the system's. The `@1` is the version of the type's definition on this page.
 These are type tags like any other, so [FVAL1](../formats/fval1/README.md) and
 [FVJ1](../formats/fvj1.md) carry them; nothing reads a node specially because
-of its tag, apart from the evaluation of a parsed program.
+of its tag, apart from the evaluation of a parsed program, and the reading of
+a value as a program's AST ([below](#asts-from-data)).
 
 ## Spans
 
@@ -383,8 +384,7 @@ made of one, as [below](#from-text-to-nodes).
 
 `core.flan.ast.VarSet@1`: an
 [assignment](./README.md#let-declarations-and-assignments). It is not an
-expression: like a `VarDef`, it stands only as a statement of a statement
-sequence or a block, and has no value.
+expression: it stands only as a statement of a block, and has no value.
 
 * `name`: a `symbol`, the name of the variable assigned, which may be any
   string. It must be bound, where the assignment is evaluated, to the
@@ -404,6 +404,49 @@ sequence or a block, and has no value.
 with `??` between each and the next.
 
 * `operands`: an `array` of expressions, in order, at least two.
+
+## ASTs from data
+
+A program can be given as its AST: a value, made by a parse in this or
+another implementation, written in a format and read back, or built by any
+other means. Before it is evaluated, the value is checked against the types
+above and read as their nodes:
+
+* Every node is an `instance` of one of the tags above, whose payload is a
+  `record` (`null` for an `Intrinsics`) with exactly the type's fields: each
+  required one, any of the optional ones, and `span`, and no others.
+* Each field holds what its type says: a `symbol` for a name, an `array`
+  (with no holes) of the nodes it lists, a node of a kind which may stand
+  there (an expression where an expression must be, a `VarDef` in a block's
+  `vars`, a `Function` with a `name` in its `funcs`), and so on.
+* An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
+  `mutable`, a `VarSet`'s `opt`) is absent or `true`, never `false`; and one
+  which is "not present if there are none" (a block's `vars` and `funcs`, a
+  `Call`'s `keywords`) is absent or non-empty. So a valid AST has one way to
+  be written, the way a parse writes it.
+* The rules which span fields hold: no name defined twice in a block's
+  `vars` and `funcs`; a function's parameters in their order, no name or
+  keyword twice; a `Call`'s `keywords` in pairs, no keyword twice; a
+  `VoidWrangler`'s two or more operands; and no `object` or `iota` in a
+  `Literal`'s value, at any depth, since those have identity and are never
+  data written as itself. A literal's value is otherwise not looked into: an
+  AST held in one is data.
+* A span, where there is one, is a `record` of a `string` `path` and
+  non-negative `int`s `start` and `length`, each optional, and nothing else.
+
+The nodes are checked depth first, each node's fields in the order its type
+lists them above, and the first problem is a
+[Flan AST error](./errors.md#flan-ast-errors), whose message says where in
+the tree it is. A value which passes is read as nodes equal to it: an AST
+written in a format and read back is the AST it was, spans included, and is
+evaluated as the parse it came from would be. For a program to run, the root
+must be an expression; `flan` [runs](../flan-cmd/README.md) a file of
+FVAL1 text which begins `fval1:` this way.
+
+A runtime error of a program given as an AST is located by its spans, which
+point into the source it was parsed from, if any. A host without that source
+gives the location as the span's `<path>@<start>+<length>` (see
+[runtime errors](./errors.md#runtime-errors)).
 
 ## From text to nodes
 

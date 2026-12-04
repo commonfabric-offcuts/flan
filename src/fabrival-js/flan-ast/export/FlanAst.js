@@ -1,6 +1,7 @@
 import { FabrivalInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { AstReader } from '#p/AstReader';
 import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
@@ -37,6 +38,39 @@ export class FlanAst {
 
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = AstPayload.NAMESPACE;
+
+  /**
+   * Reads a value as an expression AST: as {@link FlanAst.fromValue} does,
+   * with the further rule that the root must be an expression (not a
+   * `VarDef` nor a `VarSet`), as the root of a program to evaluate must.
+   *
+   * @param {import('@this/data-model').BaseFabricValue} value The value.
+   * @returns {FlanNode} The tree, as typed nodes; an expression node.
+   * @throws {import('@this/error').FabrivalAstError} Thrown if the value is
+   *   not a Flan AST, or its root is not an expression.
+   */
+  static expressionFromValue(value) {
+    return AstReader.readExpression(value);
+  }
+
+  /**
+   * Reads a value as a Flan AST, per the manual's page on Flan AST types:
+   * checks the value tree (instances tagged in {@link FlanAst.NAMESPACE},
+   * whose payloads are records of the types' fields) and rebuilds it as
+   * typed nodes, equal to it as values. The first problem found, depth
+   * first in each node's field order, is reported as a `FabrivalAstError`
+   * whose message says where in the tree it is (``At `<path>`: ``, the path
+   * being fields and array indexes from the root, e.g.
+   * `statements[1].args[0]`, or `At the root: `).
+   *
+   * @param {import('@this/data-model').BaseFabricValue} value The value.
+   * @returns {FlanNode} The tree, as typed nodes.
+   * @throws {import('@this/error').FabrivalAstError} Thrown if the value is
+   *   not a Flan AST.
+   */
+  static fromValue(value) {
+    return AstReader.read(value);
+  }
 
   /**
    * Tells whether something is an expression node: one which evaluates to a
