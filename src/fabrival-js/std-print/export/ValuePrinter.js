@@ -70,8 +70,16 @@ export class ValuePrinter {
    * Prints a value to a function, followed by a newline, in the way the
    * format says: with `incrementalWrites`, a piece at a time as the text is
    * made ({@link #writeTo}); without, the text made whole and then written
-   * ({@link #textOf}), so that a value which cannot be written in the format
-   * writes nothing.
+   * ({@link #textOf}) in a single call to `write`, so that a value which
+   * cannot be written in the format writes nothing, and one which can is
+   * written as one unit.
+   *
+   * The single call is part of the contract (see "Whole writes" in
+   * `docs/development/implementation-notes.md`): it is not to be split into
+   * several calls, even to avoid holding or joining the whole text, which is
+   * the accepted price. Only a text as long as a string can be, which the
+   * newline cannot be appended to, goes out as two calls, the text and then
+   * the newline.
    *
    * @param {BaseFabricValue} value The value.
    * @param {(text: string) => void} write Function which takes the text, a

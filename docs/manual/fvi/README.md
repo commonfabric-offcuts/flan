@@ -768,7 +768,8 @@ $ cat out.txt
 `--incremental-writes=<mode>` specifies how each result's text is written:
 
 * `on`: Incremental: the result's text is written as it is made.
-* `off`: Whole: the result's whole text is made, and then written.
+* `off`: Whole: the result's whole text, with its newline, is made, and then
+  written in a single write.
 * `auto`: `on` when the output is treated as a terminal, and `off` otherwise.
   Default.
 
@@ -787,9 +788,12 @@ a newline, and the text written for a result is the same, byte for byte. With
 `on`, a result's text goes out in batches as it is made, so that the start
 of a large result is written before its end has been made. With color, output
 is made a line at a time, since a line is [wrapped](./fvi-tty.md#wrapping) as
-a whole: each line goes out when it is complete. With `off`, it is each
-result that is made whole, not the run: the results before one that cannot be
-written stay written under either setting.
+a whole: each line goes out when it is complete. With `off`, a result's text
+goes out in one write, never split into several, so that a reader of the
+output sees each result as a unit as far as the operating system allows
+(POSIX makes a pipe write indivisible only up to `PIPE_BUF` bytes). It is
+each result that is made whole, not the run: the results before one that
+cannot be written stay written under either setting.
 
 The two settings differ when a result cannot be written: when it nests too deep,
 has a tag the format cannot carry, has no form in JSON, or has text too long for

@@ -178,6 +178,23 @@ the sugar, and the AST stays the plain desugared form; where the location
 alone would not make a problem clear, the remedy is a better span, not a
 message about syntax.
 
+## Whole writes
+
+A value printed with incremental writes off (`incrementalWrites: false`, or
+`fvi --incremental-writes=off`, the default when the output is not a
+terminal) is made whole, with its trailing newline, and then written in a
+single write. An implementation must not split that write into several, not
+even to save memory: holding the whole text, and joining its pieces into one
+string, is the accepted price of the write being one unit. Whether the
+operating system then delivers it in one piece (POSIX promises that only for
+a pipe write of up to `PIPE_BUF` bytes) is outside the contract; the
+implementation's part is to make one write. (The one exception is forced
+by the engine: in JS, a text exactly as long as a string can be has no room
+for the newline, which then follows in a second write.) A value that cannot
+be written in the format writes nothing. With incremental writes on, the text is
+written in pieces as it is made, and a failure partway leaves what was
+written before it.
+
 ## Parsers
 
 Parsers are hand-written recursive descent over tokens, with no parser

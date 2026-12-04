@@ -281,8 +281,13 @@ In detail:
   `prefixed: true` with one of them is an error (FVJ1 text always begins
   `fvj1:`).
 * **`incrementalWrites`** says how the text is written, and has no part in
-  what the text is. When `false`, the whole text is made and then written,
-  so that a value which the format cannot write prints nothing. When `true`,
+  what the text is. When `false`, the whole text, with its trailing newline,
+  is made and then written to the stream in a single write, never split
+  into several: a value which the format cannot write prints nothing, and
+  one which it can is written as one unit. Whether the operating system
+  then delivers that write in one piece (POSIX promises it only for a pipe
+  write of up to `PIPE_BUF` bytes) is between the system and the reader of
+  the output. When `true`,
   the text is written as it is made: the start of a long text is written
   before its end is made, the text has no limit on its length, and the text
   made of a value before it is found that the format cannot write it is

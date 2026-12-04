@@ -334,7 +334,9 @@ carry its state from one time round to the next.
   of text with a character outside Latin-1): about a twentieth of what the run
   takes beyond the start when written compact, and about a fourteenth when
   written indented. The text is put together from pieces, and writing it makes
-  it one string first, so while it is written it is held twice: for a value
+  it one string first (a value's text is written in a single write; see
+  [incremental writing](./fvi/README.md#incremental-writing)), so while it
+  is written it is held twice: for a value
   whose text is one long token, such as a `blob` value of 64 MiB written as
   compact FVAL1 (128 MiB of text), that second copy is about a quarter of the
   540 MiB the run takes. The value and the input text it keeps take about half, and most
