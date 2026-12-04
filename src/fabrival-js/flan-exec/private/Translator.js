@@ -11,6 +11,7 @@ import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
+import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
 import { MethodCaller } from '#p/MethodCaller';
@@ -21,6 +22,8 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
+/** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
@@ -38,6 +41,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/BlockExec').BlockStatementExec} BlockStatementExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ArgListExec').ArgPiece} ArgPiece */
+/** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
@@ -96,7 +100,8 @@ export class Translator {
           span,
           (node.keywords === null)
             ? null
-            : Translator.translateExpression(node.keywords, inner));
+            : (Translator.#keywordListOf(node.keywords, inner)
+              ?? Translator.translateExpression(node.keywords, inner)));
       }
 
       case 'block': {
@@ -322,6 +327,175 @@ export class Translator {
         return false;
       }
     }
+  }
+
+  /**
+   * Gets the keyword arguments of an `Apply` as a list to evaluate directly
+   * (see {@link KeywordListExec}), if its keywords' expression is the
+   * parser's desugaring of plain and optional keyword arguments only: a
+   * record literal or an `intrinsics.record(...)` of keyword-value pairs,
+   * then calls of `with` (plain pairs) and `overlay` (of record literals,
+   * which are plain keywords with literal values), and `Apply`s of `with`
+   * whose arguments are the shape {@link #argListOf} takes of one literal
+   * keyword and one optional value. Each of those makes a record, and so has
+   * the records' own `with` and `overlay` to call, which are what the list
+   * does, without making the records. Any other shape (a keyword spread, say)
+   * is left to the expression.
+   *
+   * @param {FlanExpression} node The keywords' expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @returns {?KeywordListExec} The keyword arguments, or `null` if the
+   *   expression is not of that shape.
+   */
+  static #keywordListOf(node, path) {
+    /** @type {Array<KeywordPiece>} */
+    const pieces = [];
+
+    return Translator.#addKeywordPieces(node, path, pieces)
+      ? new KeywordListExec(pieces, Translator.#spanOf(node, path))
+      : null;
+  }
+
+  /**
+   * Adds the keyword arguments an expression of the shape
+   * {@link #keywordListOf} takes makes, in the order evaluating it evaluates
+   * them, to a list.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {Array<KeywordPiece>} pieces The list.
+   * @returns {boolean} Whether the expression was of that shape. If not, the
+   *   list may have had some keyword arguments added.
+   */
+  static #addKeywordPieces(node, path, pieces) {
+    const span  = Translator.#spanOf(node, path);
+    const inner = span?.path ?? path;
+
+    switch (node.kind) {
+      case 'literal': {
+        return Translator.#addLiteralKeywordPieces(node.value, span, pieces);
+      }
+
+      case 'call': {
+        const { target, name, args } = node;
+
+        if (node.keywords !== null) {
+          return false;
+        } else if ((target.kind === 'intrinsics') && (name === 'record')) {
+          // The start of the chain.
+        } else if ((name !== 'with') && (name !== 'overlay')) {
+          return false;
+        } else if (!Translator.#addKeywordPieces(target, inner, pieces)) {
+          return false;
+        }
+
+        if (name === 'overlay') {
+          return args.every((arg) => (arg.kind === 'literal')
+            && Translator.#addLiteralKeywordPieces(
+              arg.value, Translator.#spanOf(arg, inner), pieces));
+        }
+
+        if ((args.length % 2) !== 0) {
+          return false;
+        }
+
+        const use = Translator.#argUseOf(name);
+
+        for (let i = 0; i < args.length; i += 2) {
+          const key = Translator.#keywordOf(args[i]);
+
+          if (key === null) {
+            return false;
+          }
+
+          pieces.push({
+            key,
+            exec: Translator.translateExpression(args[i + 1], inner),
+            opt:  false,
+            use,
+            span
+          });
+        }
+
+        return true;
+      }
+
+      case 'apply': {
+        // An optional keyword: `<record>.with(...[@k].concat(<optional>))`.
+        if ((node.name !== 'with') || (node.keywords !== null)
+            || !Translator.#addKeywordPieces(node.target, inner, pieces)) {
+          return false;
+        }
+
+        /** @type {Array<ArgPiece>} */
+        const args = [];
+
+        if (!Translator.#addArgPieces(node.args, inner, args)
+            || (args.length !== 2) || args[0].opt || !args[1].opt
+            || !(args[0].exec instanceof LiteralExec)
+            || (args[0].exec.value.typeName !== 'symbol')) {
+          return false;
+        }
+
+        const { exec, span: valueSpan } = args[1];
+
+        pieces.push({
+          key:  /** @type {FabricSymbol} */ (args[0].exec.value).string,
+          exec,
+          opt:  true,
+          use:  null,
+          span: valueSpan
+        });
+
+        return true;
+      }
+
+      default: {
+        return false;
+      }
+    }
+  }
+
+  /**
+   * Adds the entries of a record literal, as plain keyword arguments of
+   * constant values, to a list (see {@link #addKeywordPieces}).
+   *
+   * @param {BaseFabricValue} value The literal's value.
+   * @param {?FlanSpan} span The literal's span.
+   * @param {Array<KeywordPiece>} pieces The list.
+   * @returns {boolean} Whether the value was a record.
+   */
+  static #addLiteralKeywordPieces(value, span, pieces) {
+    if (value.typeName !== 'record') {
+      return false;
+    }
+
+    const record = /** @type {FabricRecord} */ (value);
+
+    for (const [key, entry] of record.entries()) {
+      pieces.push({
+        key,
+        exec: new LiteralExec(entry, span),
+        opt:  false,
+        use:  null,
+        span
+      });
+    }
+
+    return true;
+  }
+
+  /**
+   * Gets the keyword a node of a keyword pair names: a literal `symbol`.
+   *
+   * @param {FlanExpression} node The node.
+   * @returns {?string} The keyword, or `null` if the node is not a literal
+   *   `symbol`.
+   */
+  static #keywordOf(node) {
+    return ((node.kind === 'literal') && (node.value.typeName === 'symbol'))
+      ? /** @type {FabricSymbol} */ (node.value).string
+      : null;
   }
 
   /**
