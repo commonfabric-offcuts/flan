@@ -2,6 +2,7 @@ import { FabrivalRuntimeError } from '@this/error';
 
 import { ArgListExec } from '#p/ArgListExec';
 import { Evaluation } from '#p/Evaluation';
+import { KeywordListExec } from '#p/KeywordListExec';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -23,8 +24,11 @@ import { MethodCaller } from '#p/MethodCaller';
  * arguments' expression is the parser's desugaring of plain and optional
  * arguments only (`f(a, ?x)`), `Translator` gives the arguments as an
  * {@link ArgListExec} instead, which evaluates them directly, to the same
- * effect, without building the array. One of the internal objects that
- * `Translator` makes from a parsed program or expression.
+ * effect, without building the array; and likewise, where the keyword
+ * arguments' expression is the desugaring of plain and optional keyword
+ * arguments only (`f(k: a, j: ?b)`), a {@link KeywordListExec}, without
+ * building the record. One of the internal objects that `Translator` makes
+ * from a parsed program or expression.
  */
 export class ApplyExec {
   /** @type {ExpressionExec} The target, translated. */
@@ -43,8 +47,9 @@ export class ApplyExec {
   #argsUse;
 
   /**
-   * @type {?ExpressionExec} The keyword arguments' expression, translated,
-   * or `null` for none.
+   * @type {?(ExpressionExec|KeywordListExec)} The keyword arguments'
+   * expression, translated, or the keyword arguments as a list to evaluate
+   * directly, or `null` for none.
    */
   #keywords;
 
@@ -60,8 +65,9 @@ export class ApplyExec {
    *   translated, or the arguments as a list to evaluate directly.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
-   * @param {?ExpressionExec} [keywords] The keyword arguments' expression,
-   *   translated, or `null` (the default) for none.
+   * @param {?(ExpressionExec|KeywordListExec)} [keywords] The keyword
+   *   arguments' expression, translated, or the keyword arguments as a list
+   *   to evaluate directly, or `null` (the default) for none.
    */
   constructor(target, name, args, span, keywords = null) {
     const caller = new MethodCaller(name);
@@ -175,7 +181,7 @@ export class ApplyExec {
 
   /**
    * Evaluates the keyword arguments' expression, if there is one, which must
-   * yield a record.
+   * yield a record, or the keyword arguments as a list.
    *
    * @param {Environment} env The environment.
    * @returns {?Map<string, BaseFabricValue>} The keyword arguments, from each
@@ -188,6 +194,8 @@ export class ApplyExec {
 
     if (exec === null) {
       return null;
+    } else if (exec instanceof KeywordListExec) {
+      return exec.mapOf(env);
     }
 
     const value = Evaluation.valueOf(exec, env,
