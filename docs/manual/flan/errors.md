@@ -1045,7 +1045,9 @@ evaluated:
   `<actual>`. `` Each is located at the method call.
 * For the keyword argument `from` of the search methods of the array-like
   types (`locate` and its kin), `` Keyword argument `from` must be a value
-  of type `int`; got `<actual>`. `` Located at the method call.
+  of type `int`; got `<actual>`. `` and, for a negative one, `` Keyword
+  argument `from` must not be negative; got `<value>`. `` Each is located
+  at the method call.
 * ``Cannot `break`: its block has finished.`` -- A call of a
   [breaker](../runtime/breaker.md)'s method `break` once the `block` which
   made it has finished. Located at the call. The wording follows only the

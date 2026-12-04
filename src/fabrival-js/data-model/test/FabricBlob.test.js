@@ -359,6 +359,12 @@ describe('FabricBlob search methods', () => {
     expect(blob._model_locateSeq(sub(2, 2))).toBeNull();
   });
 
+  test('`from` must not be negative', () => {
+    expect(() => blob._model_locateLast(FabricInt.from(1), from(-1)))
+      .toThrow(new FabrivalRuntimeError(
+        'Keyword argument `from` must not be negative; got `-1`.'));
+  });
+
   test('the ends', () => {
     expect(blob._model_startsWith(FabricInt.from(1)).value).toBe(true);
     expect(blob._model_endsWith(FabricInt.from(1)).value).toBe(false);

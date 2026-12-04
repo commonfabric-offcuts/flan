@@ -33,15 +33,16 @@ $ fvi --no-read --write-format=compact '[#0x[01020102].locate(2), #0x[01020102].
 --
 
 #
-# `from:`, clamped to the range 0 through the length: forward searches start
-# at it, backward ones find the last match starting at or before it.
+# `from:`, which may not be negative, and is clamped to the length: forward
+# searches start at it, backward ones find the last match starting at or
+# before it.
 #
 
 $ fvi --no-read --write-format=compact '[[1, 2, 1, 2].locate(1, from: 1), [1, 2, 1, 2].locateLast(1, from: 1), [1, 2, 1, 2].locateSeq([1, 2], from: 1), [1, 2, 1, 2].locateLastSeq([1, 2], from: 1)]'
 [2,0,2,0]
 --
 
-$ fvi --no-read --write-format=compact '["abab".locate("a", from: -5), "abab".locate("a", from: 9) ?? @none, "abab".locateLast("a", from: -5), "abab".locateLast("b", from: 99)]'
+$ fvi --no-read --write-format=compact '["abab".locate("a", from: 0), "abab".locate("a", from: 9) ?? @none, "abab".locateLast("a", from: 0), "abab".locateLast("b", from: 99)]'
 [0,@none,0,3]
 --
 
@@ -172,6 +173,20 @@ $ fvi --no-read '"abc".locate("b", from: "x")'
 --
 stderr:
 program:1:1-28: Keyword argument `from` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '"abc".locate("b", from: -1)'
+--
+stderr:
+program:1:1-27: Keyword argument `from` must not be negative; got `-1`.
+--
+exit 1
+
+$ fvi --no-read '[1, 2].locateLastSeq([1], from: -3)'
+--
+stderr:
+program:1:1-35: Keyword argument `from` must not be negative; got `-3`.
 --
 exit 1
 
