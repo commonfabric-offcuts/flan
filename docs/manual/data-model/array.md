@@ -62,7 +62,7 @@ Examples:
 * An empty array is always written as `[]`, no matter the output form.
 * In compact form, elements are comma-separated with no spaces:
   `[1,"x",null]`.
-* In simple indented form, `[` ends its line, each element starts a new line
+* In indented form, `[` ends its line, each element starts a new line
   at one deeper indentation level and is followed by a comma unless it is the
   last element, and `]` is on its own line.
 * Holes are written as `void` for a single hole and `void * <N>` for a run

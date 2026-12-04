@@ -6,7 +6,7 @@ import { Fval1Writer } from '#x/Fval1Writer';
 
 /**
  * Converter from `FabricValue`s to FVAL1 text, per the manual's FVAL1 chapter:
- * compact single-line form and simple indented form, each optionally with the
+ * compact single-line form and indented form, each optionally with the
  * `fval1:` prefix. The text comes either plain
  * ({@link Fval1Stringifier.stringify}) or as a sequence of spans
  * ({@link Fval1Stringifier.spans}), each a piece of text with its kind, which a
@@ -30,22 +30,22 @@ export class Fval1Stringifier {
   /** @type {string} Format name: compact single-line form. */
   static COMPACT = 'compact';
 
-  /** @type {string} Format name: simple indented form. */
-  static SIMPLE_INDENTED = 'simple-indented';
+  /** @type {string} Format name: indented form. */
+  static INDENTED = 'indented';
 
   /** @type {string} Format name: compact form with the `fval1:` prefix. */
   static COMPACT_PREFIXED = 'compact:prefixed';
 
   /**
-   * @type {string} Format name: simple indented form with the `fval1:`
+   * @type {string} Format name: indented form with the `fval1:`
    * prefix.
    */
-  static SIMPLE_INDENTED_PREFIXED = 'simple-indented:prefixed';
+  static INDENTED_PREFIXED = 'indented:prefixed';
 
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
-    Fval1Stringifier.COMPACT, Fval1Stringifier.SIMPLE_INDENTED,
-    Fval1Stringifier.COMPACT_PREFIXED, Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
+    Fval1Stringifier.COMPACT, Fval1Stringifier.INDENTED,
+    Fval1Stringifier.COMPACT_PREFIXED, Fval1Stringifier.INDENTED_PREFIXED
   ]);
 
   /** @type {string} The format prefix, written only by a prefixed format. */
@@ -56,12 +56,12 @@ export class Fval1Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link #SIMPLE_INDENTED}.
+   *   Default {@link #INDENTED}.
    * @returns {string} The text, with no trailing newline.
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside its
    *   syntax.
    */
-  static stringify(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
+  static stringify(value, format = Fval1Stringifier.INDENTED) {
     const out = new TextSink();
 
     Fval1Stringifier.#write(value, format, out);
@@ -74,12 +74,12 @@ export class Fval1Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link #SIMPLE_INDENTED}.
+   *   Default {@link #INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside its
    *   syntax.
    */
-  static spans(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
+  static spans(value, format = Fval1Stringifier.INDENTED) {
     const out = new SpanSink();
 
     Fval1Stringifier.#write(value, format, out);
@@ -125,7 +125,7 @@ export class Fval1Stringifier {
         return;
       }
 
-      case Fval1Stringifier.SIMPLE_INDENTED: {
+      case Fval1Stringifier.INDENTED: {
         new Fval1Writer(out).writeIndented(value);
         return;
       }
@@ -136,7 +136,7 @@ export class Fval1Stringifier {
         return;
       }
 
-      case Fval1Stringifier.SIMPLE_INDENTED_PREFIXED: {
+      case Fval1Stringifier.INDENTED_PREFIXED: {
         out.emit(SpanKind.PREFIX, Fval1Stringifier.#PREFIX);
         out.emit(SpanKind.WHITESPACE, ' ');
         new Fval1Writer(out).writeIndented(value);

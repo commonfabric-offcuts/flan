@@ -211,7 +211,7 @@ source-26.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"decode"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=simple-indented < source-26.fvj1
+$ fvi --read-format=fvj1 --write-format=indented < source-26.fvj1
 #Unavailable@1 {
   errorKind: "decode",
   reason: "error"

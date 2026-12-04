@@ -43,16 +43,16 @@ const program = (text) =>
 const parsed  = (text) => compact(program(text));
 
 describe('DebugStringifier', () => {
-  test('has the compact and simple indented forms, and no prefixed ones', () => {
+  test('has the compact and indented forms, and no prefixed ones', () => {
     expect(DebugStringifier.FORMATS)
-      .toStrictEqual(['compact', 'simple-indented']);
+      .toStrictEqual(['compact', 'indented']);
     expect(DebugStringifier.COMPACT).toBe(Fval1Stringifier.COMPACT);
-    expect(DebugStringifier.SIMPLE_INDENTED)
-      .toBe(Fval1Stringifier.SIMPLE_INDENTED);
+    expect(DebugStringifier.INDENTED)
+      .toBe(Fval1Stringifier.INDENTED);
 
     const one = new FabricInt(1n);
 
-    for (const format of ['compact:prefixed', 'simple-indented:prefixed', 'x']) {
+    for (const format of ['compact:prefixed', 'indented:prefixed', 'x']) {
       expect(() => DebugStringifier.stringify(one, format))
         .toThrow(FabrivalArgError);
       expect(() => DebugStringifier.spans(one, format))

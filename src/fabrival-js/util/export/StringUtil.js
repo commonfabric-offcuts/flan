@@ -142,7 +142,7 @@ export class StringUtil {
    *
    * @param {string} string The string.
    * @param {boolean} [spaced] Whether to separate the code points of an
-   *   escape with `, ` rather than `,`, as simple indented output does.
+   *   escape with `, ` rather than `,`, as indented output does.
    *   Default `false`.
    * @returns {string} The escaped content.
    */

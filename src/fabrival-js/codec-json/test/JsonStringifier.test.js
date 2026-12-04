@@ -186,7 +186,7 @@ describe('compact form', () => {
   test('throws an argument error for an unknown form', () => {
     expect(() => JsonStringifier.spans(Fval1Parser.parseOne('1.'), 'tight'))
       .toThrow(FabrivalArgError);
-    expect(JsonStringifier.FORMS).toStrictEqual(['simple-indented', 'compact']);
+    expect(JsonStringifier.FORMS).toStrictEqual(['indented', 'compact']);
   });
 });
 

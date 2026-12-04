@@ -54,7 +54,7 @@ source-7.fval:
 1e-7
 --
 
-$ fvi --write-format=simple-indented < source-7.fval
+$ fvi --write-format=indented < source-7.fval
 1e-7
 --
 

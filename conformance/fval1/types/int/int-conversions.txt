@@ -38,6 +38,6 @@ source-5.fval:
 0X_ff
 --
 
-$ fvi --write-format=simple-indented < source-5.fval
+$ fvi --write-format=indented < source-5.fval
 255
 --

@@ -14,12 +14,12 @@ import {
  *   TypeTagText Function that makes the output text of a tag of the given
  *   kind: `instance` for an instance type tag, `hash` for a hash algorithm
  *   tag, or `quantUnit` for a quant's unit; `spaced` says whether the output
- *   is simple indented (and so a `\u{...}` escape of more than one code point
+ *   is indented (and so a `\u{...}` escape of more than one code point
  *   in it is written with `, ` between them, and otherwise with `,`).
  */
 
 /**
- * Writer of a value in FVAL1's layout, compact or simple indented, per the
+ * Writer of a value in FVAL1's layout, compact or indented, per the
  * manual's FVAL1 chapter, to an {@link IntfOutputSink}. An instance is the
  * state of one write. `Fval1Stringifier` is the entry point for FVAL1 text and
  * spans; this class is exported so that another form can use the layout and
@@ -101,7 +101,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a value in simple indented form, its first line placed by the
+   * Writes a value in indented form, its first line placed by the
    * caller.
    *
    * @param {BaseFabricValue} value The value.
@@ -219,7 +219,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a value in simple indented form, at the given indentation. The
+   * Writes a value in indented form, at the given indentation. The
    * first line written carries no indentation (the caller places it);
    * subsequent lines are indented relative to `indent`.
    *
@@ -375,7 +375,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a `hash` value in simple indented form: on one line if its
+   * Writes a `hash` value in indented form: on one line if its
    * payload is short enough, otherwise with the payload broken into lines,
    * each one level in. A space separates the `:` from a payload on the same
    * line, as it separates a record's key from its value.
@@ -414,7 +414,7 @@ export class Fval1Writer {
    * piece (as a symbol's `@` is part of its piece).
    *
    * @param {BaseFabricValue} instance The instance.
-   * @param {boolean} spaced Whether the output is simple indented.
+   * @param {boolean} spaced Whether the output is indented.
    * @returns {string} The text.
    * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written.
    */
@@ -447,7 +447,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes an instance in simple indented form: as {@link #compactInstance},
+   * Writes an instance in indented form: as {@link #compactInstance},
    * with a space between the tag text and an array or record payload, and
    * the payload at the value's own level.
    *
@@ -474,11 +474,11 @@ export class Fval1Writer {
 
   /**
    * Writes a `quant` value, always on one line: `#quant[<unit>:<value>]`,
-   * with a space after the `:` in simple indented form, as a record's `:`
+   * with a space after the `:` in indented form, as a record's `:`
    * has.
    *
    * @param {FabricQuant} quant The quant.
-   * @param {boolean} spaced Whether the output is simple indented, which
+   * @param {boolean} spaced Whether the output is indented, which
    *   spaces after the `:`.
    */
   #quant(quant, spaced) {
@@ -502,7 +502,7 @@ export class Fval1Writer {
    * one code point.
    *
    * @param {BaseFabricValue} value The value.
-   * @param {boolean} spaced Whether the output is simple indented.
+   * @param {boolean} spaced Whether the output is indented.
    */
   #atom(value, spaced) {
     const out = this.#out;
@@ -569,7 +569,7 @@ export class Fval1Writer {
    * @param {BaseFabricValue} value The value, an `iota` or an `object`.
    * @param {FabricIota} iota The value's `iota`: the value itself, or an
    *   object's.
-   * @param {boolean} spaced Whether the output is simple indented.
+   * @param {boolean} spaced Whether the output is indented.
    * @throws {FabrivalRuntimeError} Thrown if this writer does not write
    *   them.
    */
@@ -618,7 +618,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a `blob` value in simple indented form: on one line if it is
+   * Writes a `blob` value in indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
    * the bytes go in groups of four. We write the lines of a long value a
    * slice of them at a time, making each slice's digits at once and leaving
@@ -703,7 +703,7 @@ export class Fval1Writer {
 
   /**
    * @type {number} How many bytes of a `blob` value fit on one line in
-   * simple indented form: a value of this many or fewer is written on a
+   * indented form: a value of this many or fewer is written on a
    * single line, and a longer one is broken into lines of this many.
    */
   static #BYTES_PER_LINE = 32;
@@ -717,7 +717,7 @@ export class Fval1Writer {
 
   /**
    * @type {number} How many base64 characters of a hash payload go on one
-   * line in simple indented form, and the most a payload may have while
+   * line in indented form, and the most a payload may have while
    * staying on the form's single line.
    */
   static #HASH_CHARS_PER_LINE = 48;
@@ -866,7 +866,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Gets the content of a value which the simple indented form writes as a
+   * Gets the content of a value which the indented form writes as a
    * multi-line string: a `string` with a newline in it.
    *
    * @param {BaseFabricValue} value The value.
@@ -890,7 +890,7 @@ export class Fval1Writer {
    * otherwise.
    *
    * @param {string} key The key.
-   * @param {boolean} spaced Whether the output is simple indented.
+   * @param {boolean} spaced Whether the output is indented.
    * @returns {string} The text.
    */
   static #keyText(key, spaced) {
@@ -903,7 +903,7 @@ export class Fval1Writer {
    * Converts a string to its quoted-and-escaped output text.
    *
    * @param {string} string The string.
-   * @param {boolean} spaced Whether the output is simple indented, which
+   * @param {boolean} spaced Whether the output is indented, which
    *   writes `, ` between the code points of a `\u{...}` escape, where
    *   compact output writes `,`.
    * @returns {string} The text.
@@ -919,7 +919,7 @@ export class Fval1Writer {
    * `@core.Globals`), and `@` and the string quoted otherwise.
    *
    * @param {string} string The symbol's string.
-   * @param {boolean} spaced Whether the output is simple indented.
+   * @param {boolean} spaced Whether the output is indented.
    * @returns {string} The text.
    */
   static #symbolText(string, spaced) {

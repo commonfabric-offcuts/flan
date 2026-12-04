@@ -125,7 +125,7 @@ output syntax".
 
 * **Compact single-line form** is always output as a single line, and omits
   all spaces other than those in quoted strings.
-* **Simple indented form** represents unstructured values (and "barely
+* **Indented form** represents unstructured values (and "barely
   structured" values, i.e. symbols) the same as compact form. Structured values
   are represented with the opening indicator ending the line it started on,
   followed by each element starting a new line, and finally the closing
@@ -133,11 +133,11 @@ output syntax".
   indentation by the defined indentation amount (which is fixed at two spaces,
   as of this writing).
 
-The types fall into three groups by the way the simple indented form treats
+The types fall into three groups by the way the indented form treats
 them:
 
 * **Structured** types contain other values or elements: `array`, `record`,
-  `instance`, and `blob`. In simple indented form these are spread across
+  `instance`, and `blob`. In indented form these are spread across
   multiple lines, unless empty.
 * **Barely structured**: `symbol`, which has a name but no elements, and is
   written identically in both forms.
@@ -145,7 +145,7 @@ them:
   forms.
 
 There are refinements to the "structured means multiple lines" rule of the
-simple indented form:
+indented form:
 
 * An empty structured value (`[]`, `{}`, and `#0x[]`) is written the same way
   in both forms.
@@ -163,9 +163,9 @@ simple indented form:
 
 Neither form writes the [format prefix](#format-prefix) by default. Either may
 be asked to (`fvi --write-format=compact,prefixed` or `--write-format=prefixed`
-for the simple indented form), in which case each value's text is preceded by
+for the indented form), in which case each value's text is preceded by
 `fval1:` with no space in compact form (`fval1:[1,2]`) and by `fval1:` and a
-single space in simple indented form (`fval1: [` and then the indented lines,
+single space in indented form (`fval1: [` and then the indented lines,
 or `fval1: 1` for a scalar).
 
 A value with an instance tag outside the type tag syntax, or a hash tag or a

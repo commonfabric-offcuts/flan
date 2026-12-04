@@ -240,7 +240,7 @@ fval1: {
 --
 
 $ fvi --tty=none --write-format=fvj1 "core.dataFormats.fval1.write(stdout, it, \
-    layout: @simpleIndented, prefixed: true, width: 60)" < record.fval
+    layout: @indented, prefixed: true, width: 60)" < record.fval
 fval1: {
   deep: {
     deeper: {

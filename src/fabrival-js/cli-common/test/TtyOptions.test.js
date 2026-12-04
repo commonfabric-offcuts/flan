@@ -195,11 +195,11 @@ describe('TtyOptions', () => {
       const options = new TtyOptions();
 
       expect(resolved(options, 'fval1', facts(false))).toBe(
-        '{format:@fval1,layout:@simpleIndented,prefixed:false,width:@none}');
+        '{format:@fval1,layout:@indented,prefixed:false,width:@none}');
       expect(resolved(options, 'fval1:compact,prefixed', facts(false))).toBe(
         '{format:@fval1,layout:@compact,prefixed:true,width:@none}');
       expect(resolved(options, 'jsonc:prefixed', facts(false))).toBe(
-        '{format:@jsonc,layout:@simpleIndented,prefixed:true,width:@none}');
+        '{format:@jsonc,layout:@indented,prefixed:true,width:@none}');
       expect(resolved(options, 'debug:compact', facts(false))).toBe(
         '{format:@debug,layout:@compact,prefixed:false,width:@none}');
     });

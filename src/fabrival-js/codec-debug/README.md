@@ -2,7 +2,7 @@
 =================
 
 The `debug` output form, a write-only stringification which never fails:
-`DebugStringifier` writes a value in the compact or simple indented form, as
+`DebugStringifier` writes a value in the compact or indented form, as
 plain text or as `@this/output` `Span`s. It writes with `@this/codec-fval1`'s
 `Fval1Writer`, given its own way of writing a tag and no limit on depth: where
 FVAL1 throws for a tag outside the tag syntax, this writes it as it is if it

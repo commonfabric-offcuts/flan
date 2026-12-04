@@ -129,7 +129,7 @@ source-14.fval:
 #base64 []
 --
 
-$ fvi --write-format=simple-indented < source-14.fval
+$ fvi --write-format=indented < source-14.fval
 #0x[]
 --
 
@@ -145,7 +145,7 @@ source-16.fval:
 #base64 [AAECAwQFBgcICQoLDA0ODxAREhM]
 --
 
-$ fvi --write-format=simple-indented < source-16.fval
+$ fvi --write-format=indented < source-16.fval
 #0x[00010203 04050607 08090a0b 0c0d0e0f 10111213]
 --
 

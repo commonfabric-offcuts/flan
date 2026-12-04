@@ -127,7 +127,7 @@ stdin:1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type
   in parentheses.
 * In compact form, there are no spaces outside the payload: `#Zoop@1(@boop)`,
   `#Bag@1[1,2]`, `#Bag@1[]`.
-* In simple indented form, a payload in parentheses follows the tag directly,
+* In indented form, a payload in parentheses follows the tag directly,
   with no space inside the parentheses; an array or record payload follows
   the tag and a single space. Either way the payload is written at the
   instance's own level, so its lines break as they would with no instance

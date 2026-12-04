@@ -31,7 +31,7 @@ describe('WriteFormat', () => {
       .toThrow(FabrivalArgError);
   });
 
-  test('has the default `fval1:simple-indented`', () => {
+  test('has the default `fval1:indented`', () => {
     expect(parts(WriteFormat.DEFAULT)).toStrictEqual(
       { format: 'fval1', indented: true, prefixed: false });
   });
@@ -39,27 +39,27 @@ describe('WriteFormat', () => {
   test.each`
     text                               | format     | indented | prefixed
     ${'fval1'}                         | ${'fval1'} | ${true}  | ${false}
-    ${'fval1:simple-indented'}         | ${'fval1'} | ${true}  | ${false}
+    ${'fval1:indented'}         | ${'fval1'} | ${true}  | ${false}
     ${'fval1:compact'}                 | ${'fval1'} | ${false} | ${false}
     ${'fval1:prefixed'}                | ${'fval1'} | ${true}  | ${true}
     ${'fval1:compact,prefixed'}        | ${'fval1'} | ${false} | ${true}
     ${'fval1:prefixed,compact'}        | ${'fval1'} | ${false} | ${true}
-    ${'fval1:simple-indented,prefixed'}| ${'fval1'} | ${true}  | ${true}
-    ${'simple-indented'}               | ${'fval1'} | ${true}  | ${false}
+    ${'fval1:indented,prefixed'}| ${'fval1'} | ${true}  | ${true}
+    ${'indented'}               | ${'fval1'} | ${true}  | ${false}
     ${'compact'}                       | ${'fval1'} | ${false} | ${false}
     ${'prefixed'}                      | ${'fval1'} | ${true}  | ${true}
     ${'compact,prefixed'}              | ${'fval1'} | ${false} | ${true}
-    ${'prefixed,simple-indented'}      | ${'fval1'} | ${true}  | ${true}
+    ${'prefixed,indented'}      | ${'fval1'} | ${true}  | ${true}
     ${'fvj1'}                          | ${'fvj1'}  | ${false} | ${false}
     ${'json'}                          | ${'json'}  | ${true}  | ${false}
-    ${'json:simple-indented'}          | ${'json'}  | ${true}  | ${false}
+    ${'json:indented'}          | ${'json'}  | ${true}  | ${false}
     ${'json:compact'}                  | ${'json'}  | ${false} | ${false}
     ${'jsonc'}                         | ${'jsonc'} | ${true}  | ${false}
     ${'jsonc:compact'}                 | ${'jsonc'} | ${false} | ${false}
     ${'jsonc:prefixed'}                | ${'jsonc'} | ${true}  | ${true}
     ${'jsonc:compact,prefixed'}        | ${'jsonc'} | ${false} | ${true}
     ${'debug'}                         | ${'debug'} | ${true}  | ${false}
-    ${'debug:simple-indented'}         | ${'debug'} | ${true}  | ${false}
+    ${'debug:indented'}         | ${'debug'} | ${true}  | ${false}
     ${'debug:compact'}                 | ${'debug'} | ${false} | ${false}
   `('parses `$text`', ({ text, format, indented, prefixed }) => {
     expect(parts(WriteFormat.parse(text)))
@@ -82,8 +82,8 @@ describe('WriteFormat', () => {
     ${'compact,'}                     | ${'`--write-format` has an empty variant: `compact,`.'}
     ${'fval1:compact,compact'}        | ${'`--write-format` repeats `compact`.'}
     ${'prefixed,prefixed'}            | ${'`--write-format` repeats `prefixed`.'}
-    ${'fval1:simple-indented,compact'}| ${'`--write-format` cannot combine `simple-indented` with `compact`.'}
-    ${'compact,simple-indented'}      | ${'`--write-format` cannot combine `simple-indented` with `compact`.'}
+    ${'fval1:indented,compact'}| ${'`--write-format` cannot combine `indented` with `compact`.'}
+    ${'compact,indented'}      | ${'`--write-format` cannot combine `indented` with `compact`.'}
     ${'fvj1:compact'}                 | ${'`fvj1` takes no `--write-format` variants.'}
     ${'fvj1:prefixed'}                | ${'`fvj1` takes no `--write-format` variants.'}
     ${'json:prefixed'}                | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}

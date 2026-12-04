@@ -12,7 +12,7 @@ string or an iterator of chunks), a path for error locations, and the read
 options, of which `errors` is `located` (the default) or `minimal`: minimal
 errors have the message without the line and column, and keep the parser from
 holding the text of the value being read (see `@this/lexer`). `Fval1Stringifier`
-writes a `FabricValue` in the compact or simple indented output form, optionally
+writes a `FabricValue` in the compact or indented output form, optionally
 with the `fval1:` prefix, either as plain text or as a sequence of
 `@this/output` `Span`s for a renderer to style. Its layout code writes each
 piece of text, with its kind, to an `@this/output` `IntfOutputSink`, and the two
@@ -28,7 +28,7 @@ form with FVAL1's layout.
 
 * The manual's `docs/manual/formats/fval1/README.md` and the per-type pages
   under `docs/manual/data-model/` (each one's "Canonical output syntax"): the
-  output forms (compact and simple indented), the line layout of `blob` and
+  output forms (compact and indented), the line layout of `blob` and
   `hash` values, record key order and quoting, and string escaping, which
   this package implements.
 * ECMA-262 [`Number::toString(x, 10)`

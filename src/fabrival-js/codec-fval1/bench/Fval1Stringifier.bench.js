@@ -22,7 +22,7 @@ export const CASES = Object.freeze([
     name:   'fval1-indented',
     styled: false,
     write:  (v) =>
-      Fval1Stringifier.stringify(v, Fval1Stringifier.SIMPLE_INDENTED)
+      Fval1Stringifier.stringify(v, Fval1Stringifier.INDENTED)
   },
   {
     name:   'fval1-compact-spans',
@@ -32,6 +32,6 @@ export const CASES = Object.freeze([
   {
     name:   'fval1-indented-spans',
     styled: true,
-    write:  (v) => Fval1Stringifier.spans(v, Fval1Stringifier.SIMPLE_INDENTED)
+    write:  (v) => Fval1Stringifier.spans(v, Fval1Stringifier.INDENTED)
   }
 ].map((c) => Object.freeze(c)));
