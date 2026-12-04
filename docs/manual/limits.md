@@ -454,14 +454,15 @@ carry its state from one time round to the next.
   about 2 bytes more per character of the string, and about 2.5 more per
   byte of the integer.
 * **Heap and engine bounds reached first.** A few paths reach other bounds
-  before these. Writing a string with color takes about 100
-  bytes of heap per character at an [output
-  width](./fvi/fvi-tty.md#the-output-width) which is a number of columns, and
-  about 75 at an unlimited width: at a width of 80, a string of 64 million
-  characters exhausts the heap, and at an unlimited width (the default when
-  the output is not a terminal), it writes in about 11 seconds and 3.5 GiB.
-  A value printed with a [style](./runtime/data-formats.md#the-style-keyword-arguments)
-  costs the same.
+  before these. Writing a string with color keeps no data per character
+  beyond the string and the output in progress: a string of 128 million
+  ASCII characters writes in about 1 second and 0.8 GiB at an unlimited
+  [output width](./fvi/fvi-tty.md#the-output-width) (the default when the
+  output is not a terminal), and in about 2.5 seconds and 1.3 GiB at a width
+  of 80; one of 8 million characters outside ASCII, at a width of 80, in
+  about 2 seconds and 0.3 GiB. A value printed with a
+  [style](./runtime/data-formats.md#the-style-keyword-arguments) costs the
+  same.
   And an error message that quotes a token in full cannot be made for a
   token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.

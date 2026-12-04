@@ -30,6 +30,30 @@ export class TextWidth {
   static #SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
   /**
+   * @type {RegExp} Matches a text all of printable ASCII (space through `~`).
+   * Each such character is a grapheme cluster of its own (no ASCII character
+   * extends another, and the one ASCII pair that forms a cluster, CR LF, is
+   * not printable) one column wide, so such a text needs no segmenting.
+   */
+  static #PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+
+  /**
+   * Indicates whether a text is all printable ASCII (space through `~`), and
+   * so is a cell per character, each one column wide: its width is its
+   * length, and any stretch of it is whole cells.
+   *
+   * @param {string} text The text.
+   * @returns {boolean} `true` iff it is.
+   */
+  static isPrintableAscii(text) {
+    if (typeof text !== 'string') {
+      throw FabrivalArgError.mustBe('text', 'string');
+    }
+
+    return TextWidth.#PRINTABLE_ASCII.test(text);
+  }
+
+  /**
    * Gets the cells of a text: its grapheme clusters, each with its width,
    * and any standard terminal escape sequence (recognized by its general
    * form; see {@link TextWidth.#escapeLengthAt}) as a zero-width cell holding
@@ -44,8 +68,36 @@ export class TextWidth {
       throw FabrivalArgError.mustBe('text', 'string');
     }
 
-    const result   = [];
-    let   runStart = 0;
+    return [...TextWidth.#cellsOf(text)];
+  }
+
+  /**
+   * Gets the cells of a text as {@link TextWidth.cells} does, one at a time:
+   * an iterator which finds each cell as it is asked for, so that walking a
+   * long text holds no more than the cell at hand, however long the text is.
+   *
+   * @param {string} text The text.
+   * @returns {Iterator<TextCell>} The cells, in order.
+   */
+  static cellIterator(text) {
+    if (typeof text !== 'string') {
+      throw FabrivalArgError.mustBe('text', 'string');
+    }
+
+    return TextWidth.#cellsOf(text);
+  }
+
+  /**
+   * The cells of a text, found as they are asked for: the grapheme clusters
+   * of each run between escape sequences, and each sequence as a zero-width
+   * cell. Called by {@link #cells} and {@link #cellIterator}, which check the
+   * argument.
+   *
+   * @param {string} text The text.
+   * @yields {TextCell} Each cell, in order.
+   */
+  static *#cellsOf(text) {
+    let runStart = 0;
 
     for (let i = 0; i < text.length; i++) {
       if (text.charCodeAt(i) !== 0x1b) {
@@ -58,14 +110,13 @@ export class TextWidth {
         continue;
       }
 
-      TextWidth.#pushClusters(result, text.slice(runStart, i));
-      result.push(new TextCell(text.slice(i, i + length), 0));
+      yield* TextWidth.#clustersOf(text.slice(runStart, i));
+      yield new TextCell(text.slice(i, i + length), 0);
       i += length - 1;
       runStart = i + 1;
     }
 
-    TextWidth.#pushClusters(result, text.slice(runStart));
-    return result;
+    yield* TextWidth.#clustersOf(text.slice(runStart));
   }
 
   /**
@@ -105,20 +156,29 @@ export class TextWidth {
   }
 
   /**
-   * Appends the grapheme clusters of a run of text, each with its width.
+   * The grapheme clusters of a run of text, each as a cell with its width.
    *
-   * @param {Array<TextCell>} result The cells to append to.
    * @param {string} run The text, holding no recognized escape sequence.
+   * @yields {TextCell} Each cluster's cell, in order.
    */
-  static #pushClusters(result, run) {
+  static *#clustersOf(run) {
     // Segmenting even an empty run costs more than the rest of measuring a
     // short escape sequence, and runs between adjacent sequences are empty.
     if (run === '') {
       return;
     }
 
+    if (TextWidth.#PRINTABLE_ASCII.test(run)) {
+      // A cell per character, one column wide, with no segmenting.
+      for (let i = 0; i < run.length; i++) {
+        yield new TextCell(run[i], 1);
+      }
+
+      return;
+    }
+
     for (const { segment } of TextWidth.#SEGMENTER.segment(run)) {
-      result.push(new TextCell(segment, TextWidth.#widthOfCluster(segment)));
+      yield new TextCell(segment, TextWidth.#widthOfCluster(segment));
     }
   }
 
@@ -130,9 +190,10 @@ export class TextWidth {
    * @returns {number} The width.
    */
   static #widthOfClusters(run) {
-    // As in `#pushClusters()`, an empty run is not segmented.
-    if (run === '') {
-      return 0;
+    // As in `#clustersOf()`, an empty run is not segmented, and nor is one
+    // of printable ASCII.
+    if (TextWidth.#PRINTABLE_ASCII.test(run)) {
+      return run.length;
     }
 
     let result = 0;
@@ -354,18 +415,48 @@ export class TextWidth {
    * displays, and which Alacritty and WezTerm do not. The sources are
    * listed in this package's `README.md`, under "References".
    *
+   * A cluster's width depends on its text alone, and measuring it is most of
+   * the cost of measuring text, while text repeats a small set of clusters;
+   * so the widths found are kept, up to {@link TextWidth.#WIDTHS_MAX} of
+   * them, starting over when that many are kept.
+   *
    * @param {string} cluster The cluster.
    * @returns {number} The width, `0`, `1`, or `2`.
    */
   static #widthOfCluster(cluster) {
-    if (cluster === '\x1a') {
-      return 1;
+    const widths = TextWidth.#WIDTHS;
+    const known  = widths.get(cluster);
+
+    if (known !== undefined) {
+      return known;
     }
 
-    const width = stringWidth(cluster, { countAnsiEscapeCodes: true });
+    const width = (cluster === '\x1a')
+      ? 1
+      : Math.min(
+        Math.max(stringWidth(cluster, { countAnsiEscapeCodes: true }), 0), 2);
 
-    return Math.min(Math.max(width, 0), 2);
+    if (widths.size >= TextWidth.#WIDTHS_MAX) {
+      widths.clear();
+    }
+
+    widths.set(cluster, width);
+
+    return width;
   }
+
+  /**
+   * @type {Map<string, number>} The widths of clusters measured so far, by
+   * their text; see {@link #widthOfCluster}.
+   */
+  static #WIDTHS = new Map();
+
+  /**
+   * @type {number} The most cluster widths {@link #WIDTHS} keeps. A cluster
+   * is a few code units, so this bounds the memory to a few hundred
+   * kilobytes.
+   */
+  static #WIDTHS_MAX = 4096;
 
   static {
     Object.freeze(this);

@@ -4,9 +4,11 @@ import { TextWidth } from '@this/text-width';
 /** @typedef {import('#x/Style').Style} Style */
 
 /**
- * One part of a line, for `AnsiRenderer`: a span kind, a style, and the text
- * written in it, as the cells the text takes, each a grapheme cluster with its
- * display width.
+ * One part of a line, for `AnsiRenderer`: a span kind, a style, the text
+ * written in it, and the columns the text takes. The text's cells (its
+ * grapheme clusters, each with its display width) are not kept: a part
+ * costs memory in proportion to its text, not to its cells, and wrapping
+ * walks the cells as it needs them (see `PartCursor`).
  */
 export class LinePart {
   /** @type {SpanKind} The kind. */
@@ -18,9 +20,6 @@ export class LinePart {
   /** @type {string} The text. */
   text;
 
-  /** @type {Array<import('@this/text-width').TextCell>} The text's cells. */
-  cells;
-
   /** @type {number} The columns the text takes. */
   columns;
 
@@ -30,35 +29,34 @@ export class LinePart {
    * @param {SpanKind} kind The kind.
    * @param {Style} style The style.
    * @param {string} text The text.
-   * @param {Array<import('@this/text-width').TextCell>} [cells] The text's
-   *   cells, when already known.
+   * @param {number} [columns] The columns the text takes, when already
+   *   known.
    */
-  constructor(kind, style, text, cells = TextWidth.cells(text)) {
+  constructor(kind, style, text, columns = TextWidth.of(text)) {
     this.kind    = kind;
     this.style   = style;
     this.text    = text;
-    this.cells   = cells;
-    this.columns = cells.reduce((sum, cell) => sum + cell.width, 0);
+    this.columns = columns;
     Object.freeze(this);
   }
 
   /**
-   * Gets the part holding a run of this part's cells, in this part's kind
-   * and style: this part itself when the run is all of its cells.
+   * Gets the part holding a stretch of this part's text, in this part's kind
+   * and style: this part itself when the stretch is all of its text. The
+   * stretch starts and ends at cell boundaries.
    *
-   * @param {number} start The index of the run's first cell.
-   * @param {number} end The index just past the run's last cell.
+   * @param {number} start The index of the stretch's first code unit.
+   * @param {number} end The index just past its last code unit.
+   * @param {number} columns The columns the stretch takes.
    * @returns {LinePart} The part.
    */
-  slice(start, end) {
-    if ((start === 0) && (end === this.cells.length)) {
+  slice(start, end, columns) {
+    if ((start === 0) && (end === this.text.length)) {
       return this;
     }
 
-    const cells = this.cells.slice(start, end);
-    const text  = cells.map((cell) => cell.text).join('');
-
-    return new LinePart(this.kind, this.style, text, cells);
+    return new LinePart(
+      this.kind, this.style, this.text.slice(start, end), columns);
   }
 
   static {
