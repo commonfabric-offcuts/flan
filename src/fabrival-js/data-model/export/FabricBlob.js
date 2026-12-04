@@ -5,6 +5,7 @@ import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
@@ -465,6 +466,29 @@ export class FabricBlob extends BaseFabricValue {
    */
   ['_model_op [..!]'](start, end = null) {
     return this.#sliced('op [..!]', start, end);
+  }
+
+  /**
+   * The method `op as`, a blob's side of the coercion protocol (see
+   * `Coercion.coerce()`): the blob as an `array` of its bytes, each an
+   * `int`, as `[i]` and `forEach` give them. Any other target is no answer.
+   *
+   * @param {BaseFabricValue} type The target.
+   * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
+   */
+  ['_model_op as'](type) {
+    if (!((type instanceof FabricSymbol) && (type.string === 'array'))) {
+      return null;
+    }
+
+    const bytes    = this.#bytes;
+    const elements = [];
+
+    for (let i = 0; i < bytes.length; i++) {
+      elements.push(FabricInt.from(bytes[i]));
+    }
+
+    return new FabricArray(elements);
   }
 
   /**

@@ -1,9 +1,11 @@
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { Coercion } from '#x/Coercion';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `array`: an ordered sequence of elements, each a
@@ -365,15 +367,20 @@ export class FabricArray extends BaseFabricValue {
    * The method `concat`: makes an array of this one's elements and holes
    * followed by those of each argument, in order. It takes any number of
    * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
-   * an `array`. A hole stays a hole, and adjacent runs of holes join, so the
+   * an `array`, or a value which converts to one by the coercion protocol
+   * (`Coercion.spreadArrayOf()`), as a spread's value does: so an array
+   * literal's spread of a `string`, a `blob`, or a `record` spreads its
+   * elements. A hole stays a hole, and adjacent runs of holes join, so the
    * time taken is in proportion to the elements and runs, however long the
    * arrays. Where the result is equal to one of the arrays given (when every
    * other one is empty), it is that array, not a copy.
    *
-   * @param {...BaseFabricValue} arrays The arrays to follow this one.
+   * @param {...BaseFabricValue} arrays The arrays to follow this one, or
+   *   values which convert to arrays.
    * @returns {FabricArray} The concatenation.
-   * @throws {FabrivalRuntimeError} Thrown if an argument is not an `array`,
-   *   or if the result would be longer than an array may be.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not an `array`
+   *   and does not convert to one (the conversion's error, located at the
+   *   argument), or if the result would be longer than an array may be.
    */
   _model_concat(...arrays) {
     // A program's values, so checked: what they are is not known by
@@ -384,18 +391,19 @@ export class FabricArray extends BaseFabricValue {
     /** @type {?FabricArray} The one non-empty array so far, if just one. */
     let nonEmpty = (length === 0) ? null : this;
 
-    for (let i = 0; i < arrays.length; i++) {
-      const array = arrays[i];
+    /** @type {Array<FabricArray>} The arguments, each as an array. */
+    const pieces = [];
 
-      if (!(array instanceof FabricArray)) {
-        throw FabrivalRuntimeError.methodArgType(
-          'concat', i + 1, 'array', array.typeName);
-      } else if (array.length !== 0) {
+    for (let i = 0; i < arrays.length; i++) {
+      const array = FabricArray.#spreadArg(arrays[i], 'concat', i + 1);
+
+      if (array.length !== 0) {
         nonEmpty = array;
         count++;
       }
 
       length += array.length;
+      pieces.push(array);
     }
 
     if (count === 0) {
@@ -411,8 +419,8 @@ export class FabricArray extends BaseFabricValue {
 
     builder.addArray(this);
 
-    for (let i = 0; i < arrays.length; i++) {
-      builder.addArray(/** @type {FabricArray} */ (arrays[i]));
+    for (let i = 0; i < pieces.length; i++) {
+      builder.addArray(pieces[i]);
     }
 
     return builder.build();
@@ -952,6 +960,141 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The method `op as`, an array's side of the coercion protocol (see
+   * `Coercion.coerce()`): the array as a `string` (every element a
+   * one-code-point `string`, joined), a `blob` (every element an `int` from
+   * `0` through `255`, a byte), or a `record` (every element a record of
+   * exactly the two properties `key`, a `symbol`, and `value`, the keys
+   * all different). These are exact: an element which does not fit,
+   * including a hole, is an error. Any other target is no answer.
+   *
+   * @param {BaseFabricValue} type The target.
+   * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
+   *   no answer.
+   * @throws {FabrivalRuntimeError} Thrown if the target is one of those
+   *   three but an element does not fit it.
+   */
+  ['_model_op as'](type) {
+    if (!(type instanceof FabricSymbol)) {
+      return null;
+    }
+
+    switch (type.string) {
+      case 'blob':   return this.#asBlob();
+      case 'record': return this.#asRecord();
+      case 'string': return this.#asString();
+      default:       return null;
+    }
+  }
+
+  /**
+   * Converts this array to a `blob`, for `op as`.
+   *
+   * @returns {BaseFabricValue} The `blob`.
+   * @throws {FabrivalRuntimeError} Thrown if an element is not a byte.
+   */
+  #asBlob() {
+    const bytes = new Uint8Array(this.#elements.length);
+    const items = this.items();
+
+    while (items.next()) {
+      const index   = items.index;
+      const element = FabricArray.#elementForAs(items, 'blob');
+      const byte    = (element instanceof FabricInt) ? element.value : -1n;
+
+      if ((byte < 0n) || (byte > 255n)) {
+        throw FabricArray.#notConvertible('blob',
+          `element ${index} is not an \`int\` from 0 to 255`);
+      }
+
+      bytes[index] = Number(byte);
+    }
+
+    const FabricBlob = /** @type {*} */ (
+      BaseFabricValue.classForTypeName('blob'));
+
+    return new FabricBlob(bytes);
+  }
+
+  /**
+   * Converts this array to a `record`, for `op as`.
+   *
+   * @returns {BaseFabricValue} The `record`.
+   * @throws {FabrivalRuntimeError} Thrown if an element is not a
+   *   `{ key, value }` record with a `symbol` key, or two have the same key.
+   */
+  #asRecord() {
+    /** @type {Map<string, number>} Each key so far, to its element's index. */
+    const indices = new Map();
+    const entries = [];
+    const items   = this.items();
+
+    while (items.next()) {
+      const index   = items.index;
+      const element = FabricArray.#elementForAs(items, 'record');
+      const pair    = /** @type {*} */ (element);
+      const key     = (element.typeName === 'record') && (pair.size === 2)
+        ? pair.getElseNull('key')
+        : null;
+      const value   = (key === null) ? null : pair.getElseNull('value');
+
+      if (value === null) {
+        throw FabricArray.#notConvertible('record',
+          `element ${index} is not a \`{ key, value }\` record`);
+      } else if (!(key instanceof FabricSymbol)) {
+        throw FabricArray.#notConvertible('record',
+          `the \`key\` of element ${index} is not a \`symbol\``);
+      }
+
+      const name  = key.string;
+      const first = indices.get(name);
+
+      if (first !== undefined) {
+        throw FabricArray.#notConvertible('record',
+          `elements ${first} and ${index} have the same \`key\``);
+      }
+
+      indices.set(name, index);
+      entries.push([name, value]);
+    }
+
+    const FabricRecord = /** @type {*} */ (
+      BaseFabricValue.classForTypeName('record'));
+
+    return new FabricRecord(entries);
+  }
+
+  /**
+   * Converts this array to a `string`, for `op as`.
+   *
+   * @returns {BaseFabricValue} The `string`.
+   * @throws {FabrivalRuntimeError} Thrown if an element is not a
+   *   one-code-point `string`.
+   */
+  #asString() {
+    const items = this.items();
+    let   text  = '';
+
+    while (items.next()) {
+      const index   = items.index;
+      const element = FabricArray.#elementForAs(items, 'string');
+      const string  = /** @type {*} */ (element);
+
+      if ((element.typeName !== 'string') || (string.length !== 1)) {
+        throw FabricArray.#notConvertible('string',
+          `element ${index} is not a one-code-point \`string\``);
+      }
+
+      text += string.value;
+    }
+
+    const FabricString = /** @type {*} */ (
+      BaseFabricValue.classForTypeName('string'));
+
+    return new FabricString(text);
+  }
+
+  /**
    * Makes a slice of this array, for `op [..]` and `op [..!]`: its elements
    * and holes from one index to another, in time in proportion to the
    * elements and runs of holes before the slice's end.
@@ -1333,6 +1476,64 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return arg.#elements;
+  }
+
+  /**
+   * Gets the current item's element, for an array's `op as`, which takes no
+   * holes.
+   *
+   * @param {InstanceType<typeof FabricArray.ItemCursor>} items The items,
+   *   at an item.
+   * @param {string} target The type converted to, for an error.
+   * @returns {BaseFabricValue} The element.
+   * @throws {FabrivalRuntimeError} Thrown if the item is a run of holes.
+   */
+  static #elementForAs(items, target) {
+    const element = items.element;
+
+    if (element === null) {
+      throw FabricArray.#notConvertible(target,
+        `element ${items.index} is a hole`);
+    }
+
+    return element;
+  }
+
+  /**
+   * Makes the error for an array which cannot be converted to a type, for
+   * `op as`.
+   *
+   * @param {string} target The type.
+   * @param {string} why Why not.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static #notConvertible(target, why) {
+    return FabrivalRuntimeError.cannotConvertExactly('an `array`', target, why);
+  }
+
+  /**
+   * Gets a method's argument which takes a spread's value as an array: an
+   * array itself, and anything else converted to one by the coercion
+   * protocol (`Coercion.spreadArrayOf()`), a failure being located at the
+   * argument.
+   *
+   * @param {BaseFabricValue} arg The argument.
+   * @param {string} name The method's name, for an error.
+   * @param {number} index The argument's index, counting from `1`.
+   * @returns {FabricArray} The array.
+   * @throws {FabrivalRuntimeError} Thrown if the argument is not an array
+   *   and does not convert to one.
+   */
+  static #spreadArg(arg, name, index) {
+    if (arg instanceof FabricArray) {
+      return arg;
+    }
+
+    try {
+      return /** @type {FabricArray} */ (Coercion.spreadArrayOf(arg));
+    } catch (e) {
+      throw FabrivalRuntimeError.atArg(e, name, index);
+    }
   }
 
   /**

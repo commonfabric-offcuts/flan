@@ -51,21 +51,21 @@ program:1:18-39: Function `f` takes no keyword argument `z`.
 exit 1
 
 #
-# A keyword spread of a value which is not a record is an error, as a record
-# literal's spread of one is.
+# A keyword spread of a value which is not a record, and does not convert to
+# one by `as`, is an error, as a record literal's spread of one is.
 #
 
 $ flan --eval 'fn f(...: r) => r; f(...: 5)'
 --
 stderr:
-program:1:27: Argument 1 of `.overlay()` must be a value of type `record`; got `int`.
+program:1:27: Cannot convert a value of type `int` to `record`.
 --
 exit 1
 
 $ flan --eval 'fn f(...: r) => r; f(...: [1])'
 --
 stderr:
-program:1:27-29: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.
+program:1:27-29: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 

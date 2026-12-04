@@ -7,6 +7,7 @@ import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
@@ -427,6 +428,33 @@ export class FabricString extends BaseFabricValue {
    */
   ['_model_op [..!]'](start, end = null) {
     return this.#sliced('op [..!]', start, end);
+  }
+
+  /**
+   * The method `op as`, a string's side of the coercion protocol (see
+   * `Coercion.coerce()`): the string as an `array` of its code points, each
+   * a one-code-point `string`, as `[i]` and `forEach` give them (a lone
+   * surrogate is one). Any other target is no answer.
+   *
+   * @param {BaseFabricValue} type The target.
+   * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
+   */
+  ['_model_op as'](type) {
+    if (!((type instanceof FabricSymbol) && (type.string === 'array'))) {
+      return null;
+    }
+
+    const value    = this.#value;
+    const elements = [];
+
+    for (let at = 0; at < value.length;) {
+      const size = FabricString.#isPairAt(value, at) ? 2 : 1;
+
+      elements.push(new FabricString(value.slice(at, at + size)));
+      at += size;
+    }
+
+    return new FabricArray(elements);
   }
 
   /**

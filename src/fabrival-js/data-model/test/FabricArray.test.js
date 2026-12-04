@@ -398,8 +398,7 @@ describe('`concat`', () => {
     const array = build(int(1));
 
     expect(() => array._model_concat(build(int(2)), int(3))).toThrow(
-      new FabrivalRuntimeError(
-        'Argument 2 of `.concat()` must be a value of type `array`; got `int`.'));
+      'Cannot convert a value of type `int` to `array`.');
   });
 
   test('throws a runtime error for a result past the bound', () => {

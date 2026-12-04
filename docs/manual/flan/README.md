@@ -741,8 +741,9 @@ gives the entries of the record the expression produces as keyword
 arguments, each entry's key the keyword. Spreads and the other keyword
 arguments may come in any order, and a keyword given more than once that
 way is no error: as in a [record literal](../data-model/record.md), a later
-one replaces an earlier one. A value which is not a record is a runtime
-error, as a record literal's spread of one is. A keyword rest parameter and
+one replaces an earlier one. A value which is not a record is converted to
+one by [`as`](#spreads-and-as), as a record literal's spread is, and one
+which does not convert is a runtime error. A keyword rest parameter and
 a keyword spread together let a function pass on the keyword arguments it
 does not take itself:
 
@@ -996,11 +997,12 @@ page.
   syntax error; the method call takes a spread, `it."op []"(...k)`).
 * Among a method call's or a call's arguments, a spread entry is an
   **argument spread**, anywhere among them and any number of times:
-  `it.f(...args)`, `it.f(1, ...a, 2, ...b)`. It spreads an array only:
-  its expression's result must be an `array`, whose elements are arguments
-  in its place, in order. An argument is a value, and a hole is never made
-  one, so an array with a hole is a runtime error there, as is one of
-  another type.
+  `it.f(...args)`, `it.f(1, ...a, 2, ...b)`. It spreads an array: its
+  expression's result is an `array`, or a value converted to one by
+  [`as`](#spreads-and-as), whose elements are arguments in its place, in
+  order. An argument is a value, and a hole is never made one, so an array
+  with a hole is a runtime error there, as is a value which does not
+  convert.
 * Among a method call's or a call's arguments, `?` and one operand is an
   **optional argument**, anywhere among them and any number of times: the
   operand's value as an argument where it produces one, and no argument at
@@ -1826,8 +1828,9 @@ exact: a `float` converts to an `int` only if it is finite and integral
 (so a lossy conversion is spelled out, as `x.round() as @int`), and an
 `int` converts to a `float` only if a `float` holds it exactly (see the
 [`int`](../data-model/int.md) and [`float`](../data-model/float.md)
-pages). Converting between text and numbers is not coercion, and `as` does
-not do it.
+pages), and between arrays and the types whose elements or entries an
+array can hold (see [spreads and `as`](#spreads-and-as)). Converting between
+text and numbers is not coercion, and `as` does not do it.
 
 `as` is its own cluster of operators (see
 [operator clusters](#operator-clusters)), so `x as @int + 1` is a syntax
@@ -1844,6 +1847,47 @@ program:1:1-11: Cannot convert a `float` to `int`: it is not integral.
 
 $ fvi --no-read '"5" as @int'
 program:1:1-11: Cannot convert a value of type `string` to `int`.
+```
+
+#### Spreads and `as`
+
+A spread converts by `as`. An array literal's spread, an argument spread,
+and the elements of `concat` take an `array` as it is, and convert a value
+of any other type to one, as `value as @array` would; a record literal's
+spread, a keyword spread, and the arguments of `overlay` take a `record` as
+it is, and convert anything else to one, as `value as @record` would. A
+value which does not convert is the conversion's runtime error, located at
+the spread's expression. The built-in conversions these use are:
+
+* `string as @array`: the string's code points, each a one-code-point
+  `string`, as `[i]` and `forEach` give them (a lone surrogate is one).
+* `blob as @array`: the blob's bytes, each an `int`.
+* `record as @array`: the record's properties, in key order, each a record
+  `{ key: <symbol>, value: <value> }`.
+
+And back, each exact, an element which does not fit (a hole included)
+being a runtime error that says which and why:
+
+* `array as @string`: every element a one-code-point `string`, joined.
+* `array as @blob`: every element an `int` from 0 through 255.
+* `array as @record`: every element a record of exactly the two properties
+  `key`, a `symbol`, and `value`, no two elements with the same key.
+
+```
+$ fvi --no-read --write-format=compact '[..."a😀b", ...#0x[01ff]]'
+["a","😀","b",1,255]
+
+$ fvi --no-read --write-format=compact '[...{ b: 2, a: 1 }]'
+[{key:@a,value:1},{key:@b,value:2}]
+
+$ fvi --no-read --write-format=compact '{ ...[{ key: @x, value: 1 }], y: 2 }'
+{x:1,y:2}
+
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => i == 1 ? "B" : c) as @string'
+"aBc"
+
+$ fvi --no-read '[...5]'
+program:1:5: Cannot convert a value of type `int` to `array`.
 ```
 
 ### Prefix operators
@@ -2175,8 +2219,8 @@ chapter specifies them. The additions:
   [`record`](../data-model/record.md#flan-syntax) pages describe, and a
   literal with one is a construction too. Among a method call's or a call's
   arguments, the elements of an array may be spread the same way:
-  `it.f(...args)`. In
-  FVAL1, `...` is a syntax error.
+  `it.f(...args)`. A spread of a value of another type converts it first,
+  by [`as`](#spreads-and-as). In FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces `void`](#producing-void): `iota().name ??
   "(unnamed)"`. In FVAL1, a `?` is a syntax error.

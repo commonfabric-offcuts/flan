@@ -203,8 +203,10 @@ exit 1
 
 #
 # Argument spreads: the arguments together, made into one array, must be an
-# `array` with no hole (an argument is a value, and a hole is never made one;
-# the hole named is the first among all the arguments, even in a long run),
+# `array` with no hole (a spread of another type converts by `as`, so a
+# record spreads as its `{ key, value }` pairs; an argument is a value, and a
+# hole is never made one; the hole named is the first among all the
+# arguments, even in a long run),
 # and the count of arguments is that array's length, checked by the method as
 # for any call. Errors are located at the arguments: the spread's operand,
 # when it is the only argument, and otherwise the argument list.
@@ -213,14 +215,14 @@ exit 1
 $ fvi 'it["items"]."op []"(...it)' < value.fval
 --
 stderr:
-stdin: program:1:24-25: Arguments must be a value of type `array`; got `record`.
+stdin: program:1:1-26: Method `."op []"()` takes 1 argument; got 4.
 --
 exit 1
 
 $ fvi 'it["items"]."op []"(...it["n"])' < value.fval
 --
 stderr:
-stdin: program:1:24-30: Arguments must be a value of type `array`; got `int`.
+stdin: program:1:24-30: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 
