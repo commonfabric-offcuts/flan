@@ -1377,14 +1377,35 @@ explained, and, for a block, how many runs in its scope were identical
 anyway, which shows a scope that is wider than it needs to be. An entry that
 explained nothing is marked `unused`, and the unused entries are listed
 together: a file that has gone stale, or whose scopes reach none of the
-inputs it was written for, shows there. The directory
-`src/tester/diff/examples/` holds the expectation files of recent changes,
-each with the `--programs` or `--map` file it was run with beside it, and a
-comment at its top saying what change it is for and how it was run. A file
-there is of use when its change is checked, and for a short while after as a
-pattern for the next one: it is removed about a week after its change landed.
-Nothing reads the directory, and a file in it is left as it was written: a
-later change of syntax or wording does not update it.
+inputs it was written for, shows there.
+
+### Example expectation files
+
+The directory `src/tester/diff/examples/` holds the expectation files of
+recent changes, each with the `--programs` or `--map` file it was run with
+beside it. A file there is of use when its change is checked, and for a short
+while after as a pattern for the next one: it is removed (`git rm`) about a
+week after its change landed. Nothing reads the directory, and a file in it
+is left as it was written: a later change of syntax or wording does not
+update it.
+
+Each file states its own removal date on its first line, as a comment, which
+all three formats allow (each ignores lines whose first non-blank character
+is `#`). The rest of the comment at its top says what change it is for and
+how it was run:
+
+```
+# Remove after 2026-12-11.
+# For `x as T` (2026-12-04); run with --programs=as-coercion-programs.txt.
+```
+
+An expectations file and the `--programs` or `--map` file beside it carry
+the same date, and are removed together. At the start of a work session, the
+files whose date has passed are removed; this lists each file with its date:
+
+```
+grep -r '^# Remove after' src/tester/diff/examples/
+```
 
 ### Inputs for builds that read different texts
 

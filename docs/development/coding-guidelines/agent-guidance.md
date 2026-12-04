@@ -50,7 +50,10 @@ The checks for a change as a whole are `scripts/dev-check`'s everyday set
 once a day, not for each change. A change to syntax, to types, or to output
 is also checked against a build made before it with `scripts/dev-diff` (see
 [comparing two builds' behavior](../building.md#comparing-two-builds-behavior)),
-not with a comparison written for the occasion.
+not with a comparison written for the occasion. An expectations file kept for
+such a check goes in `src/tester/diff/examples/` with its removal date, and
+the files whose date has passed are removed at the start of a work session
+(see [example expectation files](../building.md#example-expectation-files)).
 
 The dev scripts run with networking denied (see [no
 networking](../building.md#no-networking)). In a new checkout or worktree,
