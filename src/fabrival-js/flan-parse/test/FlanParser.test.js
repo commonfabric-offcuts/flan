@@ -172,6 +172,15 @@ describe('FlanParser', () => {
       expect(chunky.equals(whole)).toBe(true);
     });
 
+    test('takes a declared hole marker\'s holes, and its other `$` as text', () => {
+      const call   = callOf('````$$\n  ${a} $$${b} $$q{c} $$\n  -````');
+      const pieces = /** @type {Literal} */ (call.args[0]).value;
+
+      expect(/** @type {*} */ (pieces).equals(new FabricArray(
+        ['${a} $', ' ', ' $$'].map((s) => new FabricString(s))))).toBe(true);
+      expect(FreeVariables.of(call)).toStrictEqual(['b', 'c']);
+    });
+
     test('rejects a hole with no value, two, or a spread', () => {
       expect(() => FlanParser.parseExpression('`${}`'))
         .toThrow('1:2: A template hole must begin with its value.');

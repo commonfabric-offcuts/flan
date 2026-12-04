@@ -332,6 +332,9 @@ Each of these is located at the start of the offending token.
   multi-line string's errors above, for a multi-line template, located
   likewise (with ``with `-` and <count> backticks`` where a `-` is directly
   before the run).
+* ``A declared hole marker must be two or more `$`.`` -- A multi-line
+  [template](./README.md#templates)'s opening backticks followed by a
+  single `$`. Located at the `$`.
 * ``Cannot use a spread as a template hole's value.`` -- A template's hole
   whose value is a spread. Located at the `...`.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,

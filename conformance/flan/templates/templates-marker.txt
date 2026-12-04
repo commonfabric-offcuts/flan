@@ -1,0 +1,106 @@
+#
+# A multi-line template's declared hole marker: a run of two or more `$`
+# directly after the opening backticks, on the opener line. With one of N
+# `$`, the last N `$` of a run of them, directly before `{` (or before an
+# identifier and then `{`), begin a hole, any before them being literal;
+# every other `$` is literal, and `$$` is not special. So text full of `$`
+# needs no escaping.
+#
+
+basic.flan:
+const x = 5
+const t = ```$$
+  ${x} costs $5, and $$ is two dollars.
+  The hole: $${x}; with a dollar before it: $$${x}; with two: $$$${x}.
+  A directive: $$quote{"q"}; and a lone ${x}.
+  ```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=basic.flan
+"${x} costs $5, and $$ is two dollars.\nThe hole: 5; with a dollar before it: $5; with two: $$5.\nA directive: \"q\"; and a lone ${x}.\n"
+--
+
+#
+# A longer marker, and a nested template, whose own marker (here the
+# default) is its own.
+#
+
+longer.flan:
+const x = 1
+const t = ````$$$
+  $${x} $$$${x} $$$${`[${x}] $${x}`}
+  -````
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=longer.flan
+"$${x} $1 $[1] ${x}"
+--
+
+#
+# A run of `$` with no hole after it is literal, whole.
+#
+
+runs.flan:
+const t = ```$$
+  $$$$ $$$x $$ x$$
+  -```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=runs.flan
+"$$$$ $$$x $$ x$$"
+--
+
+#
+# A hole's keyword arguments, and an optional value, are as with the default
+# marker.
+#
+
+keywords.flan:
+const t = ```$$
+  [$${7, minWidth: 3}] [$${?void}]
+  -```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=keywords.flan
+"[7  ] []"
+--
+
+#
+# Rejected: a marker of one `$` (the default already), and anything else on
+# the opener line. A single-line template has no opener line, and so no
+# marker: its `$$` is a literal `$`.
+#
+
+one.flan:
+const t = ```$
+  x
+  ```
+--
+
+$ fvi --no-read --load-from=one.flan
+--
+stderr:
+one.flan:1:14: A declared hole marker must be two or more `$`.
+--
+exit 2
+
+junk.flan:
+const t = ```$$ x
+  x
+  ```
+--
+
+$ fvi --no-read --load-from=junk.flan
+--
+stderr:
+junk.flan:1:16: Expected a line break after the opening backticks of a multi-line template.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '`$$${1}`'
+"$1"
+--

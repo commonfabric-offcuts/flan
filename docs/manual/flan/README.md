@@ -2041,12 +2041,12 @@ $ fvi --no-read --write-format=compact 'const n = 5; `n is ${n}, raw is \n and "
 "n is 5, raw is \\n and \"this\""
 ```
 
-```
+````
 const greeting = ```
   Hello, ${name}!
     This line begins with two spaces.
   -```
-```
+````
 
 * **Holes.** A hole is `$`, then `{`, an expression, and `}`:
   `${a.b + 1}`. Its value is rendered: a `string` as its content, and any
@@ -2093,6 +2093,17 @@ const greeting = ```
   an identifier and then a `{` (a directive's hole). `$$` is a literal `$`,
   and any other `$` is literal too: `` `$5` `` is `"$5"`, and `` `$${x}` ``
   is `"${x}"`.
+* **Declared hole marker.** For text with many `$` in it, a multi-line
+  template may declare its own hole marker: a run of two or more `$`
+  directly after the opening backticks, on the opener line, ` ```$$ `.
+  With a marker of N `$`, the last N `$` of a run of them, directly before
+  a `{` (or before an identifier and then a `{`), begin a hole, and any
+  before them are literal; every other `$` is literal, and `$$` is not
+  special. So in a template opened with ` ```$$ `, `$${x}` is a hole,
+  `$$${x}` is a `$` and then a hole, and `${x}`, `$5`, and `$$` are
+  literal. A marker of one `$` is a syntax error (it is the default
+  already). A template in a hole has its own marker, or the default.
+  A single-line template has no opener line, and so no declared marker.
 * **Where.** A template is an `operand`, like a literal, and is taken
   wherever an expression is; it is not a string literal, and so is not a
   record key, a symbol's string, a quoted name after a `.`, or the name in
@@ -2136,6 +2147,12 @@ program:1:2-10: Template directive `quote` needs a `string`; got a value of type
 $ fvi --no-read '`$nope{5}`'
 program:1:2-9: Unknown template directive: `nope`.
 ```
+
+````
+const price = ```$$
+  ${name} costs $5; the total is $$${total}.
+  -```
+````
 
 ### Operator clusters
 
@@ -2748,8 +2765,8 @@ postfixed      ::= primary
 primary        ::= variable | literal | template | "(" expression ")" | block
                  | "breaker" identifier
 template       ::= "`" (templateText | templateHole)* "`"
-                 | ticks lineBreak templateLine* indentation "-"? ticks
-templateHole   ::= "$" identifier? "{" (expression | "?" operand)
+                 | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
+templateHole   ::= marker identifier? "{" (expression | "?" operand)
                    ("," keywordArg)* "}"
 block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
@@ -2857,10 +2874,13 @@ constructions is as the [expressions](#expressions) section states.
 A `template` is one form, its text read character by character as
 [templates](#templates) states, not as tokens: a `templateText` is a run of
 characters other than a `$` which begins a `templateHole` (one before a
-`{`, or before an `identifier` and a `{`), with `$$` standing for one `$`,
+`{`, or before an `identifier` and a `{`), with `$$` standing for one `$` (but see `marker`),
 and other than a backtick, a line break, and a control character other
-than tab; `ticks` is a run of three or more backticks, the opening and
-closing runs being of one length, the opening run ending its line; a
+than tab; a `marker` is `$`, or a multi-line template's declared hole
+marker (its run of `$` after the opening `ticks`), with which `$$` stands
+for itself and `$` before a `marker` is literal; `ticks` is a run of three
+or more backticks, the opening and closing runs being of one length, the
+opening run (and its marker) ending its line; a
 `templateLine` is a content line, of `templateText` and `templateHole`s,
 with its line break; and `indentation` is spaces and tabs. In a
 `templateHole`, a line break is whitespace.
