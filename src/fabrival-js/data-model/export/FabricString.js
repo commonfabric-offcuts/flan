@@ -308,6 +308,56 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * The method `split`: the substrings of this string between the
+   * occurrences of the given separator, in order, as an array of `string`s,
+   * as JS's `String.prototype.split()` makes them: empty pieces are kept
+   * (between adjacent separators, and before a leading or after a trailing
+   * one), and with no occurrence the result is this string alone. An
+   * occurrence counts only whole code points, so a separator never matches
+   * half of a surrogate pair. An empty separator splits this string into its
+   * code points (a lone surrogate counting as one), so the empty string
+   * splits into no pieces at all. The string is walked once; where nothing
+   * is split off, the one piece is this string, not a copy.
+   *
+   * @param {BaseFabricValue} separator The separator, a `string`.
+   * @returns {FabricArray} The pieces.
+   * @throws {FabrivalRuntimeError} Thrown if `separator` is not a `string`.
+   */
+  _model_split(separator) {
+    const sep   = FabricString.#searchOf('split', separator);
+    const value = this.#value;
+    const parts = [];
+
+    if (sep === '') {
+      for (let at = 0; at < value.length; ) {
+        const size = FabricString.#isPairAt(value, at) ? 2 : 1;
+
+        parts.push(new FabricString(value.slice(at, at + size)));
+        at += size;
+      }
+
+      return new FabricArray(parts);
+    }
+
+    let start = 0;
+    let at    = value.indexOf(sep);
+
+    while (at >= 0) {
+      if (FabricString.#isWholeMatch(value, at, sep.length)) {
+        parts.push(new FabricString(value.slice(start, at)));
+        start = at + sep.length;
+        at    = value.indexOf(sep, start);
+      } else {
+        at = value.indexOf(sep, at + 1);
+      }
+    }
+
+    parts.push((start === 0) ? this : new FabricString(value.slice(start)));
+
+    return new FabricArray(parts);
+  }
+
+  /**
    * The method `startsWith`: whether this string's first code point is the
    * given one-code-point string.
    *

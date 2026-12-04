@@ -1,5 +1,5 @@
 import {
-  FabricFunction, FabricInt, FabricIota, FabricString
+  FabricArray, FabricFunction, FabricInt, FabricIota, FabricString
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 
@@ -172,10 +172,54 @@ describe('FabricString', () => {
     ${'_model_locateLast'}
     ${'_model_locateSeq'}
     ${'_model_locateLastSeq'}
+    ${'_model_split'}
   `('$method rejects a non-string argument', ({ method }) => {
     const s = new FabricString('abc');
 
     expect(() => s[method](FabricInt.from(1))).toThrow(FabrivalRuntimeError);
+  });
+});
+
+describe('FabricString `split`', () => {
+  test.each`
+    label                            | value                     | sep           | pieces
+    ${'between pieces'}              | ${'a,b,c'}                | ${','}        | ${['a', 'b', 'c']}
+    ${'empty pieces kept'}           | ${'a,,b'}                 | ${','}        | ${['a', '', 'b']}
+    ${'leading and trailing'}        | ${',a,'}                  | ${','}        | ${['', 'a', '']}
+    ${'only a separator'}            | ${','}                    | ${','}        | ${['', '']}
+    ${'no occurrence'}               | ${'abc'}                  | ${','}        | ${['abc']}
+    ${'empty string'}                | ${''}                     | ${','}        | ${['']}
+    ${'multi-unit separator'}        | ${'a<>b<>c'}              | ${'<>'}       | ${['a', 'b', 'c']}
+    ${'no overlap'}                  | ${'aaa'}                  | ${'aa'}       | ${['', 'a']}
+    ${'empty separator'}             | ${'a\u{1f600}b'}         | ${''}         | ${['a', '\u{1f600}', 'b']}
+    ${'empty separator, empty'}      | ${''}                     | ${''}         | ${[]}
+    ${'lone surrogate, empty sep'}   | ${'a\ud83db'}            | ${''}         | ${['a', '\ud83d', 'b']}
+    ${'half of a pair is no match'}  | ${'x\u{1f600}y'}         | ${'\ude00'}  | ${['x\u{1f600}y']}
+    ${'a lone surrogate splits'}     | ${'a\ud83db'}            | ${'\ud83d'}  | ${['a', 'b']}
+    ${'a pair as the separator'}     | ${'a\u{1f600}b'}         | ${'\u{1f600}'} | ${['a', 'b']}
+  `('$label', ({ value, sep, pieces }) => {
+    const result = new FabricString(value)._model_split(new FabricString(sep));
+
+    expect(result).toBeInstanceOf(FabricArray);
+    expect(result.length).toBe(pieces.length);
+
+    for (let i = 0; i < pieces.length; i++) {
+      const piece = /** @type {FabricString} */ (result.getElseNull(i));
+
+      expect(piece.value).toBe(pieces[i]);
+    }
+  });
+
+  test('with no occurrence, the one piece is the string itself', () => {
+    const s = new FabricString('abc');
+
+    expect(s._model_split(new FabricString(',')).getElseNull(0)).toBe(s);
+  });
+
+  test('a piece split off is a new string', () => {
+    const s = new FabricString('a,b');
+
+    expect(s._model_split(new FabricString(',')).getElseNull(0)).not.toBe(s);
   });
 });
 

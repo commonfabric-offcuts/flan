@@ -203,3 +203,41 @@ stderr:
 program:1:1-18: Cannot call `.indexOf()` on a value of type `string`.
 --
 exit 1
+
+#
+# `split`, on strings only: the pieces between the occurrences of a
+# separator, as JavaScript's `split()` makes them.
+#
+
+$ fvi --no-read --write-format=compact '["a,b,c".split(","), "a,,b".split(","), ",a,".split(","), ",".split(","), "abc".split(","), "".split(","), "a<>b".split("<>"), "aaa".split("aa")]'
+[["a","b","c"],["a","","b"],["","a",""],["",""],["abc"],[""],["a","b"],["","a"]]
+--
+
+$ fvi --no-read --write-format=compact '["a\u{1f600}b".split(""), "".split(""), "a\u{d83d}b".split(""), "x\u{1f600}y".split("\u{de00}"), "a\u{d83d}b".split("\u{d83d}"), "a\u{1f600}b".split("\u{1f600}")]'
+[["a","😀","b"],[],["a","\u{d83d}","b"],["x😀y"],["a","b"],["a","b"]]
+--
+
+$ fvi --no-read '"a,b".split(1)'
+--
+stderr:
+program:1:13: Argument 1 of `.split()` must be a value of type `string`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '"a,b".split(",", 1)'
+--
+stderr:
+program:1:1-19: Method `.split()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read '[1].split(",")'
+--
+stderr:
+program:1:1-14: Cannot call `.split()` on a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'const fields = "name=dan".split("="); { key: fields[0], value: fields[1] }'
+{key:"name",value:"dan"}
+--

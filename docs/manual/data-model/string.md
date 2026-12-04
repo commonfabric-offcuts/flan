@@ -362,6 +362,16 @@ found in a string holding the whole pair, though an unpaired surrogate is
 found where it stands alone. An item that is not a one-code-point string,
 and a sequence that is not a `string`, are errors.
 
+* `.split(separator)` -- Makes an array of the pieces of this string between
+  the occurrences of `separator`, which must be a `string`, as JavaScript's
+  `split()` does: empty pieces are kept (`"a,,b"` gives `"a"`, `""`, and
+  `"b"`; a leading or trailing separator gives an empty first or last
+  piece), and a string with no occurrence gives itself, alone. As with the
+  search methods, an occurrence counts only whole code points, so a
+  separator never matches half of a surrogate pair. An empty separator
+  splits this string into its code points (an unpaired surrogate counting as
+  one), so `""` gives an empty array. There is no limit argument.
+
 ```
 $ fvi 'it[1]' <<<'"aé🎉"'
 "é"
@@ -401,6 +411,15 @@ $ fvi --write-format=compact 'let n = 0; it.forEach(fn (i, c) { if (c == "l") { 
 
 $ fvi 'it.map(fn (i, c) => (c == "l") ? "L" : c)' <<<'"hello"'
 "heLLo"
+
+$ fvi --write-format=compact 'it.split(",")' <<<'"a,,b,"'
+["a","","b",""]
+
+$ fvi --write-format=compact 'it.split("")' <<<'"aé🎉"'
+["a","é","🎉"]
+
+$ fvi --write-format=compact '[it.split("x"), "".split(","), "".split("")]' <<<'"abc"'
+[["abc"],[""],[]]
 ```
 
 ## References
