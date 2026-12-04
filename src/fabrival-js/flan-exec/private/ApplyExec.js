@@ -1,5 +1,6 @@
 import { FabrivalRuntimeError } from '@this/error';
 
+import { ArgListExec } from '#p/ArgListExec';
 import { Evaluation } from '#p/Evaluation';
 import { MethodCaller } from '#p/MethodCaller';
 
@@ -18,9 +19,12 @@ import { MethodCaller } from '#p/MethodCaller';
  * against the array's length, and the method called with the array's
  * elements, and, if it has keyword arguments, their expression's value, which
  * must be a record, as the keyword arguments: each key a keyword, with its
- * value (see `MethodCaller`, which this shares with `CallExec`). One of the
- * internal objects that `Translator` makes from a parsed program or
- * expression.
+ * value (see `MethodCaller`, which this shares with `CallExec`). Where the
+ * arguments' expression is the parser's desugaring of plain and optional
+ * arguments only (`f(a, ?x)`), `Translator` gives the arguments as an
+ * {@link ArgListExec} instead, which evaluates them directly, to the same
+ * effect, without building the array. One of the internal objects that
+ * `Translator` makes from a parsed program or expression.
  */
 export class ApplyExec {
   /** @type {ExpressionExec} The target, translated. */
@@ -29,7 +33,10 @@ export class ApplyExec {
   /** @type {MethodCaller} The calling of the method. */
   #caller;
 
-  /** @type {ExpressionExec} The arguments' expression, translated. */
+  /**
+   * @type {ExpressionExec|ArgListExec} The arguments' expression, translated,
+   * or the arguments as a list to evaluate directly.
+   */
   #args;
 
   /** @type {string} What the arguments' value is for, as an error says. */
@@ -49,7 +56,8 @@ export class ApplyExec {
    *
    * @param {ExpressionExec} target The target, translated.
    * @param {string} name The name of the method.
-   * @param {ExpressionExec} args The arguments' expression, translated.
+   * @param {ExpressionExec|ArgListExec} args The arguments' expression,
+   *   translated, or the arguments as a list to evaluate directly.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
    * @param {?ExpressionExec} [keywords] The keyword arguments' expression,
@@ -96,14 +104,21 @@ export class ApplyExec {
 
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
-      const array    = this.#argsArray(env);
-      const keywords = this.#keywordsMap(env);
-      const args     = [];
-      const items    = array.items();
+      const argsExec = this.#args;
+      let   args;
 
-      while (items.next()) {
-        args.push(/** @type {BaseFabricValue} */ (items.element));
+      if (argsExec instanceof ArgListExec) {
+        args = argsExec.valuesOf(env);
+      } else {
+        const items = this.#argsArray(env).items();
+
+        args = [];
+        while (items.next()) {
+          args.push(/** @type {BaseFabricValue} */ (items.element));
+        }
       }
+
+      const keywords = this.#keywordsMap(env);
 
       if (keywords !== null) {
         return caller.invoke(receiver, args, keywords);
@@ -129,7 +144,7 @@ export class ApplyExec {
    *   `void`, or its value is not an array with no holes.
    */
   #argsArray(env) {
-    const exec  = this.#args;
+    const exec  = /** @type {ExpressionExec} */ (this.#args);
     const value = Evaluation.valueOf(exec, env, this.#argsUse);
 
     if (value.typeName !== 'array') {

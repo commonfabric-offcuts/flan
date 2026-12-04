@@ -2,20 +2,25 @@ import { FabrivalInternalError } from '@this/error';
 import { FabricIntrinsics } from '@this/std-core';
 
 import { ApplyExec } from '#p/ApplyExec';
+import { ArgListExec } from '#p/ArgListExec';
 import { BlockExec } from '#p/BlockExec';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
+import { Evaluation } from '#p/Evaluation';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
+import { MethodCaller } from '#p/MethodCaller';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
 import { VarSetExec } from '#p/VarSetExec';
 import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
@@ -32,6 +37,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/BlockExec').BlockStatementExec} BlockStatementExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/ArgListExec').ArgPiece} ArgPiece */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
@@ -85,7 +91,8 @@ export class Translator {
         return new ApplyExec(
           Translator.translateExpression(node.target, inner),
           node.name,
-          Translator.translateExpression(node.args, inner),
+          Translator.#argListOf(node.args, inner)
+            ?? Translator.translateExpression(node.args, inner),
           span,
           (node.keywords === null)
             ? null
@@ -185,6 +192,187 @@ export class Translator {
         throw Translator.#unexpected(node);
       }
     }
+  }
+
+  /**
+   * Gets the arguments of an `Apply` as a list to evaluate directly (see
+   * {@link ArgListExec}), if its arguments' expression is the parser's
+   * desugaring of plain and optional arguments only: an array literal with
+   * no holes or an `intrinsics.array(...)`, then calls of `append` (plain
+   * arguments) and `concat` (pieces of the same shape) on that, with each
+   * optional argument a block of the shape {@link #optOperandOf}
+   * recognizes. Each of those makes an array, and so has the arrays' own
+   * `append` and `concat` to call, which are what the list does, without
+   * making the arrays. Any other shape (a spread of a variable, say) is left
+   * to the expression.
+   *
+   * @param {FlanExpression} node The arguments' expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @returns {?ArgListExec} The arguments, or `null` if the expression is not
+   *   of that shape, or has no optional argument (which the parser does not
+   *   make an `Apply` of in the first place).
+   */
+  static #argListOf(node, path) {
+    /** @type {Array<ArgPiece>} */
+    const pieces = [];
+
+    if (!Translator.#addArgPieces(node, path, pieces)
+        || !pieces.some((p) => p.opt)) {
+      return null;
+    }
+
+    return new ArgListExec(pieces, Translator.#spanOf(node, path));
+  }
+
+  /**
+   * Adds the arguments an expression of the shape {@link #argListOf} takes
+   * makes, in the order evaluating it evaluates them, to a list.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {Array<ArgPiece>} pieces The list.
+   * @returns {boolean} Whether the expression was of that shape. If not, the
+   *   list may have had some arguments added.
+   */
+  static #addArgPieces(node, path, pieces) {
+    const span  = Translator.#spanOf(node, path);
+    const inner = span?.path ?? path;
+
+    switch (node.kind) {
+      case 'literal': {
+        // An array literal: its elements, if it has no holes (one with any
+        // is left to the expression, whose arguments must have none).
+        const { value } = node;
+
+        if (value.typeName !== 'array') {
+          return false;
+        }
+
+        const array = /** @type {FabricArray} */ (value);
+
+        if (array.size !== array.length) {
+          return false;
+        }
+
+        const items = array.items();
+
+        while (items.next()) {
+          pieces.push({
+            exec: new LiteralExec(
+              /** @type {BaseFabricValue} */ (items.element), span),
+            opt:  false,
+            use:  null,
+            span
+          });
+        }
+
+        return true;
+      }
+
+      case 'block': {
+        const operand = Translator.#optOperandOf(node);
+
+        if (operand === null) {
+          return false;
+        }
+
+        pieces.push({
+          exec: Translator.translateExpression(operand, inner),
+          opt:  true,
+          use:  null,
+          span
+        });
+
+        return true;
+      }
+
+      case 'call': {
+        const { target, name, args } = node;
+
+        if (node.keywords !== null) {
+          return false;
+        } else if ((target.kind === 'intrinsics') && (name === 'array')) {
+          // The start of the chain.
+        } else if ((name !== 'append') && (name !== 'concat')) {
+          return false;
+        } else if (!Translator.#addArgPieces(target, inner, pieces)) {
+          return false;
+        }
+
+        if (name === 'concat') {
+          return args.every((arg) =>
+            Translator.#addArgPieces(arg, inner, pieces));
+        }
+
+        const use = Translator.#argUseOf(name);
+
+        for (const arg of args) {
+          pieces.push({
+            exec: Translator.translateExpression(arg, inner),
+            opt:  false,
+            use,
+            span
+          });
+        }
+
+        return true;
+      }
+
+      default: {
+        return false;
+      }
+    }
+  }
+
+  /**
+   * Gets what an argument of a call of the method of the given name is for,
+   * as the error for one which produces `void` says (as `CallExec` has it).
+   *
+   * @param {string} name The method's name.
+   * @returns {string} What the argument is for.
+   */
+  static #argUseOf(name) {
+    return Evaluation.withArticle(new MethodCaller(name).argName);
+  }
+
+  /**
+   * Gets the operand of an optional argument or element, as the parser
+   * desugars one: a block which binds the operand's value, which may be
+   * `void`, with an optional definition, and produces, by an `If` on an
+   * `IsVoid` of it, an empty array literal or an `intrinsics.array` of it.
+   *
+   * @param {Block} block The block.
+   * @returns {?FlanExpression} The operand, or `null` if the block is not of
+   *   that shape.
+   */
+  static #optOperandOf(block) {
+    const { result, vars } = block;
+
+    if ((block.breaker !== null) || (block.funcs.length !== 0)
+        || (block.statements.length !== 0) || (vars.length !== 1)
+        || (result === null) || (result.kind !== 'if')) {
+      return null;
+    }
+
+    const def    = vars[0];
+    const name   = def.name;
+    const isRef  = (/** @type {FlanExpression} */ n) =>
+      (n.kind === 'varRef') && (n.name === name);
+    const { test, then, else: elseNode } = result;
+    const isEmpty = (then.kind === 'literal')
+      && (then.value.typeName === 'array')
+      && (/** @type {*} */ (then.value).length === 0);
+
+    if (!def.opt || def.mutable
+        || (test.kind !== 'isVoid') || !isRef(test.expr) || !isEmpty
+        || (elseNode === null) || (elseNode.kind !== 'call')
+        || (elseNode.target.kind !== 'intrinsics')
+        || (elseNode.name !== 'array') || (elseNode.keywords !== null)
+        || (elseNode.args.length !== 1) || !isRef(elseNode.args[0])) {
+      return null;
+    }
+
+    return def.expr;
   }
 
   /**
