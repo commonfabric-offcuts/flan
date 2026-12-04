@@ -440,7 +440,7 @@ lists them above, and the first problem is a
 the tree it is. A value which passes is read as nodes equal to it: an AST
 written in a format and read back is the AST it was, spans included, and is
 evaluated as the parse it came from would be. For a program to run, the root
-must be an expression; `flan` [runs](../flan-cmd/README.md) a file of
+must be an expression; `flan` [runs](../flan-cmd/README.md#running-an-ast) a file of
 FVAL1 text which begins `fval1:` this way.
 
 A runtime error of a program given as an AST is located by its spans, which

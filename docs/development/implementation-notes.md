@@ -159,13 +159,14 @@ before hashing. `Sha256.digest()` stays synchronous either way.
 
 ## Error messages
 
-The text of every language-level error (syntax and access) is specified in the
+The text of every language-level error (syntax, AST, and access) is specified in the
 manual, `docs/manual/flan/errors.md`, down to the character, including where a
 syntax error is located. The conformance suite checks the texts: the cases whose
 commands must fail state the expected message on stderr, and `error` access
 lines state it for a runtime error. So another implementation copies the catalog
 rather than inventing its own wording, and its error classes report stable names
-(`FabrivalError`, `FabrivalSyntaxError`, `FabrivalRuntimeError` in JS, where
+(`FabrivalError`, `FabrivalSyntaxError`, `FabrivalAstError`,
+`FabrivalRuntimeError` in JS, where
 each class holds its name as a literal so that bundling cannot change it).
 
 A runtime error's message describes the operation that failed in the

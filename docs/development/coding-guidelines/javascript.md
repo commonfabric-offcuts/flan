@@ -483,6 +483,8 @@ Everything the library reports goes through its own error classes, all
 subclasses of `FabrivalError`, each with a `static NAME`:
 
 * `FabrivalSyntaxError`: text does not parse. Carries a location.
+* `FabrivalAstError`: a value given as a Flan AST is not one. Its message
+  says where in the tree.
 * `FabrivalRuntimeError`: a program cannot be evaluated, or a value cannot be
   written.
 * `FabrivalArgError`: a caller misused the library's own API (an argument
@@ -491,7 +493,7 @@ subclasses of `FabrivalError`, each with a `static NAME`:
 * `FabrivalInternalError`: a library invariant was violated, which is a bug in
   the library itself.
 
-The first two are the language-level errors whose texts the manual specifies
+The first three are the language-level errors whose texts the manual specifies
 (`docs/manual/flan/errors.md`); the other two are about the JavaScript
 API, and their texts are not specified. The linter forbids `new Error()`,
 `new TypeError()`, and `new RangeError()` in library code (each package's
@@ -504,7 +506,10 @@ distinct situation, named for the situation:
 `FabrivalArgError.mustBe(argName, typeName)`, and so on. Code that
 detects a problem calls the factory with the facts and never writes message
 text itself, so the prose is collated on the error class and stays out of the
-main logic. A syntax-error factory takes the facts followed by a `location`,
+main logic. (`FabrivalAstError` is the one exception to "on the error class":
+its factories are in `flan-ast`'s `FlanAstErrors`, the layer which finds the
+problems, since the facts are about the AST's types.) A syntax-error factory
+takes the facts followed by a `location`,
 `{ path, line, column }`, which a parser gets from `_prot_location()`. A lower
 layer's error is never passed through into a higher layer's message; the higher
 layer detects the condition itself (or asks the lower layer to describe it

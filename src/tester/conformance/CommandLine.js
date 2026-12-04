@@ -99,6 +99,12 @@ export class CommandLine {
   static #ENDS_IN_QUOTE_REGEX = /\|\s*quote\s*$/;
 
   /**
+   * @type {RegExp} Matcher for an unquoted word holding shell syntax outside
+   * the recognized shape.
+   */
+  static #SHELL_CHARS_REGEX = /[<>|;&`$*?()]/;
+
+  /**
    * Tells whether a command line pipes its output through `quote`, which
    * decides how its expected output is compared: through the recognizer for
    * a line of the recognized shape, and by the line's ending otherwise.
@@ -162,7 +168,10 @@ export class CommandLine {
 
       if (!word.quoted && (word.text === '<')) {
         const next = words[i + 1];
-        if ((stdinFile !== null) || !next || next.quoted) {
+        // A file section's name, not other shell syntax (such as a process
+        // substitution, `< <(...)`).
+        if ((stdinFile !== null) || !next || next.quoted
+            || CommandLine.#SHELL_CHARS_REGEX.test(next.text)) {
           return null;
         }
         stdinFile = next.text;
@@ -175,7 +184,8 @@ export class CommandLine {
         }
         quoted = true;
         i += 2;
-      } else if (!word.quoted && /[<>|;&`$*?()]/.test(word.text)) {
+      } else if (!word.quoted
+          && CommandLine.#SHELL_CHARS_REGEX.test(word.text)) {
         return null;
       } else {
         args.push(word.text);

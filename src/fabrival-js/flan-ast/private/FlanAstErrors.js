@@ -87,7 +87,7 @@ export class FlanAstErrors {
    */
   static missingField(path, type, field) {
     return FlanAstErrors.#error(path,
-      `Missing field \`${field}\` of a \`${type}\`.`);
+      `Missing field \`${field}\` of ${FlanAstErrors.#aType(type)}.`);
   }
 
   /**
@@ -141,7 +141,8 @@ export class FlanAstErrors {
    */
   static payloadForm(path, type, expected, got) {
     return FlanAstErrors.#error(path,
-      `Expected the payload of a \`${type}\` to be ${expected}; got ${got}.`);
+      `Expected the payload of ${FlanAstErrors.#aType(type)} to be `
+      + `${expected}; got ${got}.`);
   }
 
   /**
@@ -165,7 +166,7 @@ export class FlanAstErrors {
    * @returns {FabrivalAstError} The error.
    */
   static unexpectedField(path, type, field) {
-    const where = (type === 'span') ? 'a span' : `a \`${type}\``;
+    const where = (type === 'span') ? 'a span' : FlanAstErrors.#aType(type);
 
     return FlanAstErrors.#error(path,
       `Unexpected field \`${field}\` in ${where}.`);
@@ -206,7 +207,7 @@ export class FlanAstErrors {
    */
   static wrongKind(path, expected, type) {
     return FlanAstErrors.#error(path,
-      `Expected ${expected}; got a \`${type}\`.`);
+      `Expected ${expected}; got ${FlanAstErrors.#aType(type)}.`);
   }
 
   /**
@@ -244,6 +245,17 @@ export class FlanAstErrors {
     }
 
     return `\`${text}\``;
+  }
+
+  /**
+   * Gives a type's name in backticks with its article: ``an `If` `` or
+   * ``a `Call` ``.
+   *
+   * @param {string} type The type's name.
+   * @returns {string} The text.
+   */
+  static #aType(type) {
+    return `${/^[AEIOU]/.test(type) ? 'an' : 'a'} \`${type}\``;
   }
 
   /**

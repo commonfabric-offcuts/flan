@@ -18,9 +18,14 @@ export class SpanLocations {
    * `<path>:<line>:<column>-<endColumn>` for one within a line; and
    * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
    * lines, the end being the span's last character; and `<path>` alone for a
-   * span with no start.
+   * span with no start. With no text (a program given as its AST, whose
+   * source the host does not have), it is the span's own
+   * `<path>@<start>+<length>`, as a runtime error's message gives it:
+   * `<path>@<start>` with no length or length `0`, and `<path>` alone with
+   * no start, the path being the span's or else the given one.
    *
-   * @param {string} text The program's text.
+   * @param {?string} text The program's text, or `null` if the host does
+   *   not have it.
    * @param {string} path The program's path, as its spans name it.
    * @param {{ path?: string, start?: number, length?: number }} span The
    *   span. One with no path is taken to be in the program.
@@ -31,7 +36,13 @@ export class SpanLocations {
     const startIndex = span.start ?? null;
     const length     = span.length ?? 0;
 
-    if ((span.path ?? path) !== path) {
+    if (text === null) {
+      const where = span.path ?? path;
+
+      return (startIndex === null)
+        ? where
+        : `${where}@${startIndex}${(length > 0) ? `+${length}` : ''}`;
+    } else if ((span.path ?? path) !== path) {
       return null;
     } else if (startIndex === null) {
       return path;
@@ -58,7 +69,8 @@ export class SpanLocations {
    * any other error is given by its message.
    *
    * @param {Error} error The error.
-   * @param {string} text The program's text.
+   * @param {?string} text The program's text, or `null` if the host does
+   *   not have it (see {@link #locationOf}).
    * @param {string} path The program's path, as its spans name it.
    * @returns {string} The message line.
    */

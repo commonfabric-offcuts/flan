@@ -3,9 +3,9 @@ import {
   TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
-  FabricFileSystem, FabricGlobals, FabricString, FabrivalError,
-  FabrivalRuntimeError,
-  FabrivalSyntaxError, FlanParser, FlanRuntime, PrintFormat, TextPrintSink,
+  FabricFileSystem, FabricGlobals, FabricString, FabrivalAstError,
+  FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError, FlanAst,
+  FlanParser, FlanRuntime, Fval1Parser, PrintFormat, TextPrintSink,
   ValuePrinter, Vat
 } from '@this/fabrival';
 
@@ -34,6 +34,13 @@ export class FlanRunner {
   //
   // Static members
   //
+
+  /**
+   * @type {RegExp} Text which is a program's AST rather than its source:
+   * FVAL1 text beginning with the format prefix `fval1:` (after any
+   * whitespace), which no Flan program can begin with.
+   */
+  static #AST_REGEX = /^\s*fval1:/;
 
   /**
    * @type {string} The name a program given with `--eval` has in locations
@@ -65,7 +72,8 @@ Usage: flan [<option> ...] [--] <program-path> [<arg> ...]
        flan --version
 
 Reads the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\`
-takes <program> as the program's text, and runs it. The arguments after the
+takes <program> as the program's text, and runs it. A program which begins
+\`fval1:\` is the program's AST, as FVAL1. The arguments after the
 program are \`globals.args\`, as strings. Options come before the program;
 everything after it is an argument.
 
@@ -280,22 +288,38 @@ failed as it ran; 2 for a usage error.`;
       ? null
       : StreamStyles.forIo(tty, io, queryBackground);
     const { text, name }  = FlanRunner.#programOf(rest[0], evaluate, io);
+    const isAst           = FlanRunner.#AST_REGEX.test(text);
 
     // A program is a block without braces; with `--eval`, it may instead be
-    // one expression.
+    // one expression. Text which begins `fval1:` is instead a program's
+    // AST, as FVAL1, whose root must be an expression.
     /** @type {FlanExpression} */
     let program;
 
     try {
-      program = evaluate
-        ? FlanParser.parseExpressionOrBlock(text, name)
-        : FlanParser.parseBlock(text, name);
+      if (isAst) {
+        program = /** @type {FlanExpression} */ (FlanAst.expressionFromValue(
+          Fval1Parser.parseOne(text, name)));
+      } else {
+        program = evaluate
+          ? FlanParser.parseExpressionOrBlock(text, name)
+          : FlanParser.parseBlock(text, name);
+      }
     } catch (e) {
       if (e instanceof FabrivalSyntaxError) {
         return FlanRunner.#fail(io, e.message);
+      } else if (e instanceof FabrivalAstError) {
+        return FlanRunner.#fail(io, `${name}: ${e.message}`);
       }
       throw e;
     }
+
+    // Where the program's spans point: into the text, or, for an AST, into
+    // the source it was parsed from, which this run does not have. Its
+    // locations are then the spans' own (`<path>@<start>+<length>`), the
+    // path inherited from the root's span, if it has one.
+    const sourceText = isAst ? null : text;
+    const sourcePath = isAst ? (program.span?.path ?? name) : name;
 
     if (debugAst) {
       FlanRunner.#writeAst(program, tty, io, queryBackground);
@@ -318,7 +342,7 @@ failed as it ran; 2 for a usage error.`;
     if (unbound !== null) {
       const location = (unbound.span === null)
         ? null
-        : SpanLocations.locationOf(text, name, unbound.span);
+        : SpanLocations.locationOf(sourceText, sourcePath, unbound.span);
 
       FlanRunner.#fail(io, (location === null)
         ? `flan: ${unbound.message}`
@@ -354,7 +378,8 @@ failed as it ran; 2 for a usage error.`;
       if (status !== null) {
         return status;
       } else if (e instanceof FabrivalError) {
-        return FlanRunner.#fail(io, SpanLocations.messageOf(e, text, name));
+        return FlanRunner.#fail(io,
+          SpanLocations.messageOf(e, sourceText, sourcePath));
       }
       throw e;
     } finally {

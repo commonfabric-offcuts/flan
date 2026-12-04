@@ -570,10 +570,11 @@ root to the place, the fields joined by `.` and each index written
 root itself. A host reports it as it does a syntax error, at the source the
 value was read from (see the [`flan` manual](../flan-cmd/README.md)).
 
-What follows `At <path>: `, as `<type>` names a node's type, `<field>` a
-field, `<what>` a value's description (``a value of type `<type>` ``, or
-`` `true` `` or `` `false` `` for a `boolean`), and `<name>` and `<key>` a
-name and a keyword:
+What follows `At <path>: `, as ``a `<type>` `` names a node's type with
+its article (``an `If` ``, ``a `Call` ``), `<field>` a field, `<what>` a
+value's description (``a value of type `<type>` ``, or `` `true` `` or
+`` `false` `` for a `boolean`), and `<name>` and `<key>` a name and a
+keyword:
 
 * `Expected a Flan AST node; got <what>.` -- a value which is not an
   `instance`; or ``... got an instance tagged `<tag>`.`` for an instance
