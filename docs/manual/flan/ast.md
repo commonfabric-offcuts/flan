@@ -563,6 +563,27 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
+* A [template](./README.md#templates) is a `Call` of the intrinsics
+  object's method `interpolate`, with the template's span, whose `args` are
+  a `Literal` of the array of its literal pieces (a `string` before each
+  hole, and one after the last, as the text gives them after a multi-line
+  template's indentation and final newline are settled), with no span, and
+  then the node of each hole's record, with the hole's span (from its `$`
+  through its `}`): the node of the record literal
+  `{ value: <expr>, name: @<directive>, keywords: { <keywords> } }`, made as
+  a record literal's are ([below](#records)), without `name` for a hole with
+  no directive and without `keywords` for one with no keyword arguments.
+  `keywords` is the record of the hole's keyword arguments, made as a
+  call's `keywords` are, an `Apply`'s argument where any is written with `?`
+  or `...:`. A hole written `${?<operand>}` has the optional entry
+  `value: ?<operand>`. So `` `a${x}b` `` is:
+
+  ```
+  Call { target: Intrinsics, name: @interpolate, args: [
+    Literal ["a", "b"],
+    Call { target: Intrinsics, name: @record,
+      args: [Literal @value, VarRef @x] } ] }
+  ```
 * Each getter call, method call, bracket form, and call, each prefix
   operator, and each comparison, arithmetic, bitwise, and coercion
   operator,
@@ -709,8 +730,9 @@ arrays' `with`, for which the index alone is a hole.
 
 ## The intrinsics object
 
-The comparison, arithmetic, bitwise, and coercion operators, and the instance,
-array, and record literals with an expression in them, parse to calls of the methods of the
+The comparison, arithmetic, bitwise, and coercion operators, templates, and
+the instance, array, and record literals with an expression in them, parse
+to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
 node. That node stands for the intrinsics object itself: it is evaluated to it
 without any lookup, so what an environment binds, the name `intrinsics`
@@ -732,6 +754,9 @@ the AST's **intrinsics**:
   [coercion operator](./README.md#the-coercion-operator-as)'s method.
 * `instance`: the
   [method `instance`](../data-model/instance.md#the-method-instance).
+* `interpolate`: the method `interpolate` of the
+  [intrinsics object](../runtime/intrinsics.md), which renders a
+  [template](./README.md#templates).
 * `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and
   `record` of the [intrinsics object](../runtime/intrinsics.md).
 

@@ -71,6 +71,10 @@ ordinary syntax are:
   of quotes through its closing run. Its contents are tokenized as runs of
   ordinary characters and escape sequences, so an invalid escape is located
   at its backslash.
+* In a program, a [template](./README.md#templates)'s opening backticks
+  (and, for a multi-line one, the rest of its opener line). The template's
+  text is read character by character after that, and its holes'
+  contents as tokens, so an error in its text is located at the character.
 * A word: the longest run of letters, digits, and `_` starting with a letter
   or `_`, optionally continued by one `@` and more word characters (an
   instance tag with a version is one word). So `_1` is a word, not a number.
@@ -241,6 +245,10 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `a line break after the opening quotes of a multi-line string` -- when
     anything else follows the opening run on its line. Always the `Expected`
     form, located just past the run.
+  * `a line break after the opening backticks of a multi-line template` --
+    the same, for a [template](./README.md#templates). Always the `Expected`
+    form, located just past the run (and its declared hole marker, if
+    any).
 * `Unexpected token `<token>` after the value.` -- A token after the one
   value, where exactly one value is required, in FVAL1, JSON, JSONC, and
   FVJ1 alike. Located at the start of the token. (A closing delimiter there
@@ -263,6 +271,16 @@ between the backticks instead, so a string shows with its double quotes, as in
   line, or a multi-line string with no closing run. Located at the end of
   the line or of the text, where the string would have had to close, or at
   the backslash if the line or the text ends just after one.
+* `Unterminated template.` -- A single-line
+  [template](./README.md#templates) with no closing backtick on its line,
+  or a multi-line one with no closing run. Located at the end of the line
+  or of the text, where the template would have had to close.
+* `A template hole must begin with its value.` -- A template's hole with
+  nothing in it, or whose first argument is a keyword argument. Located at
+  the hole's `$`.
+* `A template hole holds one value, then any keyword arguments.` -- A
+  template's hole with a second argument which is not a keyword argument.
+  Located at the hole's `$`.
 * `Unterminated block comment.` -- A `/*` with no `*/`. Located at the `/*`.
 
 #### Something present but wrong
@@ -303,6 +321,19 @@ Each of these is located at the start of the offending token.
   closing quotes.` -- A line of a multi-line string which holds more than
   spaces and tabs does not begin with the indentation of the closing run.
   Located at the start of the line.
+* `Control character `\u{<hex>}` cannot appear in a template.` -- The same
+  control characters as in a string, raw in a
+  [template](./README.md#templates)'s text, which has no escapes. Located
+  at the character.
+* `Cannot begin a line of a multi-line template with <count> backticks; the
+  template opens with <opening>.`, ``Cannot use `-` to end a multi-line
+  template with no lines.``, and `Cannot begin a line of a multi-line
+  template without the indentation of its closing backticks.` -- The
+  multi-line string's errors above, for a multi-line template, located
+  likewise (with ``with `-` and <count> backticks`` where a `-` is directly
+  before the run).
+* ``Cannot use a spread as a template hole's value.`` -- A template's hole
+  whose value is a spread. Located at the `...`.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
@@ -1198,6 +1229,24 @@ compare values of different types: `int`, `symbol`.`` See
   of type `int`; got `<actual>`. `` and, for a negative one, `` Keyword
   argument `from` must not be negative; got `<value>`. `` Each is located
   at the method call.
+* The errors of a [template](./README.md#templates)'s holes, each located
+  at the hole (from its `$` through its `}`), the argument of the
+  intrinsics object's `interpolate` which the hole is:
+  `` A template hole without a directive takes no keyword argument
+  `<key>`. `` for a keyword the hole does not take; for its widths,
+  `` Keyword argument `<key>` must be a value of type `int`; got
+  `<actual>`. `` and `` Keyword argument `<key>` must not be negative; got
+  `<value>`. ``; and `` Keyword argument `maxWidth` must not be less than
+  `minWidth` (`<min>`); got `<max>`. `` A hole's value which produces
+  `void`, where the hole does not ask for that, is the error of a method
+  argument which produces `void`, located at the value.
+* `` Method `.interpolate()` needs one more piece than holes; got <pieces>
+  and <holes>. `` -- A call of the intrinsics object's method
+  `interpolate` with a count of pieces (its first argument's elements)
+  which is not one more than its count of holes (its other arguments),
+  which no template makes. Located at the first argument. Its other
+  arguments' shapes are checked as any method's are, with ``Argument
+  <index> of `.interpolate()` must be <what>; got <what it is>.``
 * ``Cannot `break`: its block has finished.`` -- A call of a
   [breaker](../runtime/breaker.md)'s method `break` once the `block` which
   made it has finished. Located at the call. The wording follows only the

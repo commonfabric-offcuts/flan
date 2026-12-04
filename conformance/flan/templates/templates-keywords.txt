@@ -1,0 +1,53 @@
+#
+# A hole's keyword arguments, after its value, in every form a call's take:
+# `k: v`, `:name`, `k: ?v`, and `...: <record>`. Every hole takes
+# `minWidth` and `maxWidth`, non-negative `int`s counting display columns,
+# applied after the value renders: `maxWidth` cuts the text at a boundary of
+# its grapheme clusters, never splitting a wide character, and `minWidth`
+# pads it on the right with spaces.
+#
+
+$ fvi --no-read --write-format=compact '`[${7, minWidth: 4}] [${"abcdef", maxWidth: 3}] [${"ab", minWidth: 2, maxWidth: 2}]`'
+"[7   ] [abc] [ab]"
+--
+
+$ fvi --no-read --write-format=compact \
+  'const minWidth = 3; `[${1, :minWidth}] [${2, ...: { minWidth: 2 }}] [${3, minWidth: ?void}] [${4, maxWidth: ?2}]`'
+"[1  ] [2 ] [3] [4]"
+--
+
+$ fvi --no-read --write-format=compact '`[${"x", minWidth: 0}] [${"xyz", maxWidth: 0}] [${"", minWidth: 2}]`'
+"[x] [] [  ]"
+--
+
+#
+# Widths count display columns: a wide character is two, a combining mark
+# none. A cut never splits a cluster: a wide character which would go past
+# the width is left out, and a mark stays with its base.
+#
+
+$ fvi --no-read --write-format=compact '`[${"字字字", maxWidth: 3}] [${"字字", maxWidth: 4}] [${"字", minWidth: 4}]`'
+"[字] [字字] [字  ]"
+--
+
+$ fvi --no-read --write-format=compact '`[${"e\u{301}e\u{301}e\u{301}", maxWidth: 2}] [${"e\u{301}", minWidth: 3}]`'
+"[éé] [é  ]"
+--
+
+#
+# The widths apply to a rendering which is not a `string`'s content, too.
+#
+
+$ fvi --no-read --write-format=compact '`[${[1, 2, 3], maxWidth: 4}] [${@a, minWidth: 4}]`'
+"[[1,2] [@a  ]"
+--
+
+#
+# A hole's value may be `void` only where the hole asks for that, with `?`
+# before its value, as an optional argument does; it then renders as
+# nothing, before the widths apply.
+#
+
+$ fvi --no-read --write-format=compact '`[${?void}] [${?{}[@a]}] [${?{ a: 1 }[@a]}] [${?void, minWidth: 2}]`'
+"[] [] [1] [  ]"
+--

@@ -7,10 +7,13 @@ import { FabrivalRuntimeError } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Coercion } from '#p/Coercion';
+import { TemplateRenderer } from '#p/TemplateRenderer';
 import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
+
+/** @typedef {import('@this/data-model').FabricString} FabricString */
 
 /**
  * The intrinsics object, per the manual's runtime chapter: an `object` of
@@ -360,6 +363,22 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `interpolate`, which a template calls: the template's text,
+   * from its literal pieces and the record of each of its holes (see
+   * `TemplateRenderer`). It takes any number of arguments, the pieces first
+   * (see `BaseFabricValue._prot_variadic()`).
+   *
+   * @param {BaseFabricValue} pieces The literal pieces, an `array` of
+   *   `string`s, one more than the holes.
+   * @param {...BaseFabricValue} holes The holes' records.
+   * @returns {FabricString} The text.
+   * @throws {FabrivalRuntimeError} Thrown if a hole cannot be rendered.
+   */
+  _model_interpolate(pieces, ...holes) {
+    return TemplateRenderer.interpolate(pieces, holes);
+  }
+
+  /**
    * The method `array`: makes a dense array of the arguments, in order. It
    * takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
@@ -575,6 +594,7 @@ export class FabricIntrinsics extends FabricObject {
 
   static {
     this._prot_variadic('array');
+    this._prot_variadic('interpolate');
     this._prot_variadic('record');
     Object.freeze(this);
   }

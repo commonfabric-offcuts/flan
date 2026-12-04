@@ -1,0 +1,127 @@
+#
+# Templates: backtick-quoted strings whose text is raw (no backslash escapes)
+# apart from holes, `${<expr>}`, each of which is replaced by its value's
+# rendering: a `string` as its content, and anything else as the `debug`
+# format writes it, compact. A template is a value expression, and its value
+# is a `string`.
+#
+
+$ fvi --no-read --write-format=compact '`hello`; ``; `a\nb`; `"quoted"`; `tab	here`'
+"hello"
+""
+"a\\nb"
+"\"quoted\""
+"tab\there"
+--
+
+$ fvi --no-read --write-format=compact 'const n = 5; const s = "x"; `n is ${n}, s is ${s}.`'
+"n is 5, s is x."
+--
+
+#
+# Holes at the edges, adjacent holes, and a template of nothing but a hole.
+#
+
+$ fvi --no-read --write-format=compact '`${1}`; `${1}${2}${"three"}`; `${"a"}b${"c"}`'
+"1"
+"12three"
+"abc"
+--
+
+#
+# A value which is not a `string` renders in the `debug` format, compact.
+#
+
+$ fvi --no-read --write-format=compact \
+  '`${[1, "two", @three]} ${{ a: 1.5 }} ${true} ${#0x[0102]}`'
+"[1,\"two\",@three] {a:1.5} true #0x[0102]"
+--
+
+$ fvi --no-read --write-format=compact '`${[void, 1]}`; `${iota()}`; `${#T@1(1)}`'
+"[void,1]"
+"#iota(0)"
+"#T@1(1)"
+--
+
+#
+# A hole's value is any expression, which may span lines; a line break is
+# whitespace there, as inside parentheses. A `}` in a string in it does not
+# end the hole.
+#
+
+$ fvi --no-read --write-format=compact '`${1 + 2 * 3}|${[1, 2, 3].size}|${"}"}|${{ a: 1 }[@a]}|${1 /* c */ }`'
+"7|3|}|1|1"
+--
+
+lines.flan:
+`x${1
+  +
+  2}y`
+--
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+"x3y"
+--
+
+#
+# Templates nest: a hole's value may be a template.
+#
+
+$ fvi --no-read --write-format=compact '`a${`b${`c${1}`}`}d`'
+"abc1d"
+--
+
+#
+# Escaping: a `$` begins a hole only before `{`, or before an identifier and
+# then `{` (see the directives); `$$` is a literal `$`; any other `$` is
+# literal. There are no backslash escapes, so a backslash is itself.
+#
+
+$ fvi --no-read --write-format=compact '`$$${1}`; `$${x}`; `$5 $ $abc a$`; `$`; `$$$`; `\${1}`'
+"$1"
+"${x}"
+"$5 $ $abc a$"
+"$"
+"$$"
+"\\1"
+--
+
+#
+# A template is an operand like any other: methods apply to its value, and
+# operators take it.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[`abc`.length, `a${1}` == "a1", `xy`[1], -`ab`.length, { k: `v` }, (`p`)]'
+[3,true,"y",-2,{k:"v"},"p"]
+--
+
+$ fvi --no-read --write-format=compact 'fn f(x) => `<${x}>`; [f(1), f("a")]'
+["<1>","<a>"]
+--
+
+#
+# The parser's lookaheads read a template whole: a `:` or a `)` inside one
+# is the template's, not the enclosing expression's.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[{ (`k${1}`): 1 }, { (`(${2}`): 2 }, true ? `a${true ? 1 : 2}` : "b", false ? `a: ${1}` : `c: ${2}`]'
+[{k1:1},{"(2":2},"a1","c: 2"]
+--
+
+#
+# A template is a statement's expression like any other; one may begin a
+# line.
+#
+
+statements.flan:
+const a = 1
+`first ${a}`
+`second`
+--
+
+$ fvi --no-read --write-format=compact --load-from=statements.flan
+"first 1"
+"second"
+--

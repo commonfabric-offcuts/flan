@@ -125,6 +125,9 @@ export class FabrivalRuntimeError extends FabrivalError {
   /** @override */
   static NAME = 'FabrivalRuntimeError';
 
+  /** @type {string} The name of the intrinsic a template calls. */
+  static #INTERPOLATE = 'interpolate';
+
   /**
    * An array index that lands on a hole.
    *
@@ -245,6 +248,108 @@ export class FabrivalRuntimeError extends FabrivalError {
     return new FabrivalRuntimeError(
       `Unknown type: \`${name}\`.`,
       { arg: { method: 'infix as', index: 2 } });
+  }
+
+  /**
+   * Gives an error about a method's argument, if it is about none yet and
+   * has no span: for an error thrown by code which knows nothing of the
+   * call (an option reader, say), which the method then attributes to the
+   * argument it was checking, so that the call gives it that argument's
+   * span. Any other error is returned as is.
+   *
+   * @param {*} error The error.
+   * @param {string} method The method's name.
+   * @param {number} index Which argument (1-based).
+   * @returns {*} The error to throw.
+   */
+  static forArg(error, method, index) {
+    if (!(error instanceof FabrivalRuntimeError)
+        || (error.arg !== null) || (error.span !== null)) {
+      return error;
+    }
+
+    return new FabrivalRuntimeError(error.catalogMessage,
+      { cause: error, arg: { method, index } });
+  }
+
+  /**
+   * A template's call of the intrinsic `interpolate` with a count of pieces
+   * which is not one more than its count of holes: possible only in an AST
+   * made otherwise than by parsing.
+   *
+   * @param {number} pieceCount How many literal pieces there are.
+   * @param {number} holeCount How many holes there are.
+   * @returns {FabrivalRuntimeError} The error, about the first argument.
+   */
+  static templateHoleCount(pieceCount, holeCount) {
+    return new FabrivalRuntimeError(
+      `Method \`.${FabrivalRuntimeError.#INTERPOLATE}()\` needs one more piece`
+      + ` than holes; got ${pieceCount} and ${holeCount}.`,
+      { arg: { method: FabrivalRuntimeError.#INTERPOLATE, index: 1 } });
+  }
+
+  /**
+   * A template hole with a keyword argument its directive (or, with none,
+   * the default rendering) does not take.
+   *
+   * @param {?string} directive The hole's directive name, or `null` for none.
+   * @param {string} key The keyword.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FabrivalRuntimeError} The error, about that argument.
+   */
+  static templateKeyword(directive, key, index) {
+    const what = (directive === null)
+      ? 'A template hole without a directive'
+      : `Template directive \`${directive}\``;
+
+    return new FabrivalRuntimeError(
+      `${what} takes no keyword argument \`${key}\`.`,
+      { arg: { method: FabrivalRuntimeError.#INTERPOLATE, index } });
+  }
+
+  /**
+   * A template hole's `maxWidth` which is less than its `minWidth`.
+   *
+   * @param {bigint} max The `maxWidth`.
+   * @param {bigint} min The `minWidth`.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FabrivalRuntimeError} The error, about that argument.
+   */
+  static templateMaxBelowMin(max, min, index) {
+    return new FabrivalRuntimeError(
+      `Keyword argument \`maxWidth\` must not be less than \`minWidth\``
+      + ` (\`${min}\`); got \`${max}\`.`,
+      { arg: { method: FabrivalRuntimeError.#INTERPOLATE, index } });
+  }
+
+  /**
+   * A template hole with the directive `quote` whose value is not a
+   * `string`.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FabrivalRuntimeError} The error, about that argument.
+   */
+  static templateQuoteNotString(typeName, className, index) {
+    return new FabrivalRuntimeError(
+      'Template directive `quote` needs a `string`; got'
+      + ` ${FabrivalRuntimeError.#describeValue(typeName, className)}.`,
+      { arg: { method: FabrivalRuntimeError.#INTERPOLATE, index } });
+  }
+
+  /**
+   * A template hole whose directive name names no directive.
+   *
+   * @param {string} name The name.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FabrivalRuntimeError} The error, about that argument.
+   */
+  static templateUnknownDirective(name, index) {
+    return new FabrivalRuntimeError(
+      `Unknown template directive: \`${name}\`.`,
+      { arg: { method: FabrivalRuntimeError.#INTERPOLATE, index } });
   }
 
   /**

@@ -56,6 +56,12 @@ export class Intrinsics extends FabricInstance {
    */
   static AS_METHOD = 'infix as';
 
+  /**
+   * @type {string} The name of the method on the intrinsics object which a
+   * template calls, with its literal pieces and the records of its holes.
+   */
+  static INTERPOLATE_METHOD = 'interpolate';
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Intrinsics');
 

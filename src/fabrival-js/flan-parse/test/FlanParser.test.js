@@ -1,6 +1,8 @@
+import { FabricArray, FabricString } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
-  Apply, Call, FreeVariables, Function as FunctionNode, VarDef
+  Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
+  VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
@@ -95,6 +97,100 @@ describe('FlanParser', () => {
 
       expect(chunky.equals(whole)).toBe(true);
       expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
+    });
+  });
+
+  describe('a template', () => {
+    /**
+     * Parses an expression which is a template, checking that it is a call
+     * of the intrinsics object's `interpolate`.
+     *
+     * @param {string} text The expression.
+     * @returns {Call} The call.
+     */
+    const callOf = (text) => {
+      const expression = FlanParser.parseExpression(text);
+
+      expect(expression).toBeInstanceOf(Call);
+
+      const call = /** @type {Call} */ (expression);
+
+      expect(call.target).toBeInstanceOf(Intrinsics);
+      expect(call.name).toBe(Intrinsics.INTERPOLATE_METHOD);
+
+      return call;
+    };
+
+    test('parses to a call of `interpolate` with its pieces', () => {
+      const call   = callOf('`a${x}b${y}c`');
+      const pieces = /** @type {Literal} */ (call.args[0]).value;
+
+      expect(call.args).toHaveLength(3);
+      expect(/** @type {*} */ (pieces).equals(new FabricArray(
+        ['a', 'b', 'c'].map((s) => new FabricString(s))))).toBe(true);
+      expect(FreeVariables.of(call)).toStrictEqual(['x', 'y']);
+      expect(call.span).toStrictEqual({ start: 0, length: 13 });
+    });
+
+    test('parses the empty template, and one of no holes', () => {
+      expect(callOf('``').args).toHaveLength(1);
+      expect(callOf('`abc`').args).toHaveLength(1);
+    });
+
+    test('gives each hole the span of its marker through its `}`', () => {
+      const call = callOf('`a $quote{x, minWidth: 2} b`');
+
+      expect(call.args[1].span).toStrictEqual({ start: 3, length: 22 });
+    });
+
+    test('parses a hole\'s keywords in every form', () => {
+      expect(FreeVariables.of(callOf('`${x, :k, m: ?n, ...: r}`')))
+        .toStrictEqual(['x', 'k', 'n', 'r']);
+    });
+
+    test('parses nested templates and lines in a hole', () => {
+      expect(FreeVariables.of(callOf('`${`${x\n+\ny}`}`')))
+        .toStrictEqual(['x', 'y']);
+    });
+
+    test('keeps line mode as it was, after a hole', () => {
+      const program = FlanParser.parseTopLevelProgram(
+        '`${`${1}`\n.length}`\n(`${2}`\n.length)\n`a`');
+      const body    = /** @type {*} */ (program.expr);
+
+      expect(body.statements).toHaveLength(3);
+      expect(/** @type {Call} */
+        (FlanParser.parseExpression('`${1}`\n.length')).name)
+        .toBe('get length');
+    });
+
+    test('parses the same in small chunks as in one', () => {
+      const text   = '```\n  a ${`b${c}`}\n  d $$\n  -```';
+      const whole  = FlanParser.parseExpression(text);
+      const chunky = FlanParser.parseExpression(chunkySource(text));
+
+      expect(chunky.equals(whole)).toBe(true);
+    });
+
+    test('rejects a hole with no value, two, or a spread', () => {
+      expect(() => FlanParser.parseExpression('`${}`'))
+        .toThrow('1:2: A template hole must begin with its value.');
+      expect(() => FlanParser.parseExpression('`${k: 1}`'))
+        .toThrow('1:2: A template hole must begin with its value.');
+      expect(() => FlanParser.parseExpression('`${1, 2}`'))
+        .toThrow('1:2: A template hole holds one value, then any keyword'
+          + ' arguments.');
+      expect(() => FlanParser.parseExpression('`${...x}`'))
+        .toThrow('1:4: Cannot use a spread as a template hole\'s value.');
+    });
+
+    test('is not a record key or a symbol\'s string', () => {
+      expect(() => FlanParser.parseExpression('{ `a`: 1 }'))
+        .toThrow(FabrivalSyntaxError);
+      expect(() => FlanParser.parseExpression('@`a`'))
+        .toThrow(FabrivalSyntaxError);
+      expect(() => FlanParser.parseExpression('x.`a`()'))
+        .toThrow(FabrivalSyntaxError);
     });
   });
 });

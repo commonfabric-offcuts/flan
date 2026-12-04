@@ -662,6 +662,50 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Turns the tokenizer's line mode off, as an opening delimiter does, and
+   * gets the state it had, for {@link #_prot_unsuspendLineMode}: for a
+   * template's hole, whose `{` is read at the character level, and inside
+   * which a line break is whitespace.
+   *
+   * @returns {?{ lineMode: boolean, opener: number }} The state it had, or
+   *   `null` if the tokenizer has no line mode.
+   */
+  _prot_suspendLineMode() {
+    const tokenizer = this.#statementTokenizer;
+
+    if (tokenizer === null) {
+      return null;
+    }
+
+    const state = tokenizer.saveLineMode();
+
+    tokenizer.lineModeOff();
+
+    return state;
+  }
+
+  /**
+   * Restores the tokenizer's line-mode state that
+   * {@link #_prot_suspendLineMode} gave, as it was before the hole.
+   *
+   * @param {?{ lineMode: boolean, opener: number }} state The state.
+   */
+  _prot_unsuspendLineMode(state) {
+    if (state !== null) {
+      this.#statementTokenizer?.restoreLineMode(state);
+    }
+  }
+
+  /**
+   * Notes that an operand ended just now (see `StatementTokenizer`'s
+   * `markOperandEnd()`): after a template, which is read past its opening
+   * token.
+   */
+  _prot_noteOperandEnd() {
+    this.#statementTokenizer?.markOperandEnd();
+  }
+
+  /**
    * Turns on the tokenizer's line mode (see {@link StatementTokenizer}): from
    * the next token on, a line break outside a comment ends the text, until an
    * opening delimiter turns the mode off.

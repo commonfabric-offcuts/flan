@@ -764,4 +764,69 @@ describe('FabricIntrinsics', () => {
       'Argument 1 of `.record()` must be a value of type `symbol` or `string`;'
         + ' got `int`.');
   });
+
+  describe('the method `interpolate`', () => {
+    /**
+     * Evaluates an expression to a JS string, the value of a `string`.
+     *
+     * @param {string} text The expression.
+     * @returns {string} The string.
+     */
+    const textOf = (text) =>
+      /** @type {FabricString} */ (evaluate(newVat(), text)).value;
+
+    test('takes any number of arguments', () => {
+      expect(BaseFabricValue.isVariadic(/** @type {*} */
+        (FabricIntrinsics.INSTANCE)._model_interpolate)).toBe(true);
+    });
+
+    test('joins the pieces with the holes\' renderings', () => {
+      expect(textOf('intrinsics.interpolate(["a", "b", "c"],'
+        + ' { value: "x" }, { value: [1, @y] })')).toBe('axb[1,@y]c');
+      expect(textOf('intrinsics.interpolate([""])')).toBe('');
+      expect(textOf('intrinsics.interpolate(["<", ">"], {})')).toBe('<>');
+    });
+
+    test('applies the widths, by display columns', () => {
+      expect(textOf('`${"ab", minWidth: 4}|`')).toBe('ab  |');
+      expect(textOf('`${"abc", maxWidth: 2}|`')).toBe('ab|');
+      expect(textOf('`${"\u{4e00}\u{4e00}", maxWidth: 3}|`'))
+        .toBe('\u{4e00}|');
+      expect(textOf('`${"\u{4e00}", minWidth: 3}|`')).toBe('\u{4e00} |');
+    });
+
+    test('renders a hole with no value, which asked for that, as nothing', () => {
+      expect(textOf('`[${?void}]`')).toBe('[]');
+      expect(() => evaluate(newVat(), '`[${void}]`')).toThrow(
+        'Cannot use an expression which produces `void` as a method'
+          + ' argument.');
+    });
+
+    test('rejects a keyword or a width it does not take', () => {
+      const vat = newVat();
+
+      expect(() => evaluate(vat, '`${1, foo: 1}`')).toThrow(
+        'A template hole without a directive takes no keyword argument'
+          + ' `foo`.');
+      expect(() => evaluate(vat, '`${1, minWidth: -1}`')).toThrow(
+        'Keyword argument `minWidth` must not be negative; got `-1`.');
+      expect(() => evaluate(vat, '`${1, maxWidth: 1, minWidth: 2}`')).toThrow(
+        'Keyword argument `maxWidth` must not be less than `minWidth`'
+          + ' (`2`); got `1`.');
+    });
+
+    test('rejects pieces and holes no template makes', () => {
+      const vat = newVat();
+
+      expect(() => evaluate(vat, 'intrinsics.interpolate(["a"], {})'))
+        .toThrow('Method `.interpolate()` needs one more piece than holes;'
+          + ' got 1 and 1.');
+      expect(() => evaluate(vat, 'intrinsics.interpolate([1])')).toThrow(
+        'Argument 1 of `.interpolate()` must be an array of `string`s; got'
+          + ' a value of type `int` at index 0.');
+      expect(() => evaluate(vat, 'intrinsics.interpolate(["", ""], 1)'))
+        .toThrow('Argument 2 of `.interpolate()` must be a value of type'
+          + ' `record`; got `int`.');
+    });
+  });
 });

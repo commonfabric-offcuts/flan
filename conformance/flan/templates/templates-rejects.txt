@@ -1,0 +1,296 @@
+#
+# Templates rejected as syntax: one whose text or line ends before its close,
+# a raw control character in its text, a hole with no value, more than one,
+# or a spread, and a template where only a string literal may be (a record
+# key, a symbol's string, a quoted method name, `#ident`'s name). A
+# single-line template cannot hold a backtick, which closes it.
+#
+
+$ fvi --no-read '`abc'
+--
+stderr:
+program:1:5: Unterminated template.
+--
+exit 2
+
+$ fvi --no-read '`a${1}'
+--
+stderr:
+program:1:7: Unterminated template.
+--
+exit 2
+
+$ fvi --no-read '`a` `b`'
+--
+stderr:
+program:1:5: Unexpected token ```; expected an expression operator or end of statement.
+--
+exit 2
+
+$ fvi --no-read '`${}`'
+--
+stderr:
+program:1:2: A template hole must begin with its value.
+--
+exit 2
+
+$ fvi --no-read '`${minWidth: 2}`'
+--
+stderr:
+program:1:2: A template hole must begin with its value.
+--
+exit 2
+
+$ fvi --no-read '`${1, 2}`'
+--
+stderr:
+program:1:2: A template hole holds one value, then any keyword arguments.
+--
+exit 2
+
+$ fvi --no-read '`${...[1]}`'
+--
+stderr:
+program:1:4: Cannot use a spread as a template hole's value.
+--
+exit 2
+
+$ fvi --no-read '`${1`'
+--
+stderr:
+program:1:5: Unexpected token ```; expected `,` or `}`.
+--
+exit 2
+
+$ fvi --no-read '{ `a`: 1 }'
+--
+stderr:
+program:1:6: Unexpected token `:`; expected an expression operator, end of statement, or `}`.
+--
+exit 2
+
+$ fvi --no-read '@`a`'
+--
+stderr:
+program:1:2: Expected an identifier.
+--
+exit 2
+
+$ fvi --no-read '"x".`length`'
+--
+stderr:
+program:1:5: Unexpected token ```; expected an identifier or a string.
+--
+exit 2
+
+$ fvi --no-read '#ident(`it`)'
+--
+stderr:
+program:1:8: Unexpected token ```; expected a string.
+--
+exit 2
+
+$ fvi --no-read "$(printf '`a\001b`')"
+--
+stderr:
+program:1:3: Control character `\u{1}` cannot appear in a template.
+--
+exit 2
+
+line.flan:
+`a
+b`
+--
+
+$ fvi --no-read --load-from=line.flan
+--
+stderr:
+line.flan:1:3: Unterminated template.
+--
+exit 2
+
+#
+# Multi-line templates rejected: an opener line which holds more than the
+# backticks (and a declared hole marker), a content line which does not
+# begin with the closing line's indentation, a line which begins with more
+# backticks than the opening run, a `-` closing a template with no lines,
+# and text which ends before the closing line.
+#
+
+opener.flan:
+const t = ``` x
+  ```
+--
+
+$ fvi --no-read --load-from=opener.flan
+--
+stderr:
+opener.flan:1:14: Expected a line break after the opening backticks of a multi-line template.
+--
+exit 2
+
+indent.flan:
+const t = ```
+  a
+ b
+  ```
+--
+
+$ fvi --no-read --load-from=indent.flan
+--
+stderr:
+indent.flan:3:1: Cannot begin a line of a multi-line template without the indentation of its closing backticks.
+--
+exit 2
+
+ticks.flan:
+const t = ```
+  ````
+  ```
+--
+
+$ fvi --no-read --load-from=ticks.flan
+--
+stderr:
+ticks.flan:2:3: Cannot begin a line of a multi-line template with 4 backticks; the template opens with 3.
+--
+exit 2
+
+dash.flan:
+const t = ```
+  -```
+--
+
+$ fvi --no-read --load-from=dash.flan
+--
+stderr:
+dash.flan:2:3: Cannot use `-` to end a multi-line template with no lines.
+--
+exit 2
+
+unterminated.flan:
+const t = ```
+  x
+--
+
+$ fvi --no-read --load-from=unterminated.flan
+--
+stderr:
+unterminated.flan:3:1: Unterminated template.
+--
+exit 2
+
+after.flan:
+const t = ```
+  a
+  ```x
+--
+
+$ fvi --no-read --load-from=after.flan
+--
+stderr:
+after.flan:3:6: Unexpected token `x`; expected an expression operator or end of statement.
+--
+exit 2
+
+#
+# Rejected as the template is evaluated, each error located at its hole: a
+# hole whose value is `void` and which does not ask for that; a keyword
+# argument a hole does not take; a width which is not an `int`, or is
+# negative; and a `maxWidth` less than the `minWidth`.
+#
+
+$ fvi --no-read '`a ${void} b`'
+--
+stderr:
+program:1:6-9: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read '`a ${{}[@k]} b`'
+--
+stderr:
+program:1:6-11: No such key: `k`.
+--
+exit 1
+
+$ fvi --no-read '`a ${1, foo: 2} b`'
+--
+stderr:
+program:1:4-15: A template hole without a directive takes no keyword argument `foo`.
+--
+exit 1
+
+$ fvi --no-read '`a ${1, minWidth: "x"} b`'
+--
+stderr:
+program:1:4-22: Keyword argument `minWidth` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '`a ${1, maxWidth: -1} b`'
+--
+stderr:
+program:1:4-21: Keyword argument `maxWidth` must not be negative; got `-1`.
+--
+exit 1
+
+$ fvi --no-read '`a ${1, minWidth: 1.5} b`'
+--
+stderr:
+program:1:4-22: Keyword argument `minWidth` must be a value of type `int`; got `float`.
+--
+exit 1
+
+$ fvi --no-read '`a ${1, minWidth: 5, maxWidth: 2} b`'
+--
+stderr:
+program:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
+--
+exit 1
+
+#
+# The intrinsic rejects arguments which no template makes.
+#
+
+$ fvi --no-read 'intrinsics.interpolate(["a"], { value: 1 })'
+--
+stderr:
+program:1:24-28: Method `.interpolate()` needs one more piece than holes; got 1 and 1.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.interpolate("a")'
+--
+stderr:
+program:1:24-26: Argument 1 of `.interpolate()` must be a value of type `array`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.interpolate(["a", 1], { value: 1 })'
+--
+stderr:
+program:1:24-31: Argument 1 of `.interpolate()` must be an array of `string`s; got a value of type `int` at index 1.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { value: 1, other: 2 })'
+--
+stderr:
+program:1:36-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `other`.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { value: 1, name: "q" })'
+--
+stderr:
+program:1:36-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a `name` of type `string`.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], 5)'
+--
+stderr:
+program:1:36: Argument 2 of `.interpolate()` must be a value of type `record`; got `int`.
+--
+exit 1

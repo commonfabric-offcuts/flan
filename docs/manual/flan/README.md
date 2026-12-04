@@ -863,8 +863,8 @@ program:1:17: Cannot declare `f` twice.
 
 ## Expressions
 
-An expression is a variable, a literal, a parenthesized expression, or one
-of the [keyword forms](#keyword-forms) (a block, an `if`, a named block, a
+An expression is a variable, a literal, a [template](#templates), a
+parenthesized expression, or one of the [keyword forms](#keyword-forms) (a block, an `if`, a named block, a
 `while`, a function, and the escapes `break`, `continue`, and `return`); or
 it is an expression followed by a getter call, a method call, a bracket
 form, or a call, which applies to the value of the expression before it, its
@@ -1168,6 +1168,11 @@ looking up any variable): `a :==: b` is defined as
 the operator. An arithmetic or bitwise operator's method calls the first
 operand's method of the same operator (`op +`, `op **`, `op &`, and so on)
 with the second; a comparison's compares the two as its section describes.
+
+A [template](#templates) is defined by a transformation too, as a call of
+the intrinsics object's method `interpolate`, with an array of the
+template's literal pieces and then a record for each of its holes:
+`` `a${x}b` `` is defined as `intrinsics.interpolate(["a", "b"], { value: x })`.
 
 A [prefix operator](#prefix-operators) is defined by a
 transformation too, as a call of a method of its operand, with no
@@ -2005,6 +2010,104 @@ $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
 ```
 
+### Templates
+
+A **template** is a string with **holes** in it, each holding an
+expression whose value is rendered as text there. A template is written in
+backticks, `` `n is ${n}` ``, and is an expression whose value is a
+`string`. Its text is **raw**: there are no backslash escapes, and a `\` or
+a `"` stands for itself. The one special character is `$`, which begins a
+hole.
+
+A **single-line template** is between single backticks, on one line, and
+cannot hold a backtick (which would close it) or a line break. Two
+backticks alone are the empty template. A **multi-line template** opens
+with a run of three or more backticks, which ends its line, and its lines
+are laid out as a
+[multi-line string](../data-model/string.md#multi-line-strings)'s are: they
+run through the closing line, the first which begins, after its spaces and
+tabs, with a run of backticks as long as the opening run, or a `-` and such
+a run; that line's spaces and tabs are the indentation, which every content
+line begins with and which is not content (a line of nothing but spaces and
+tabs being an empty line); each content line stands for its text and a
+newline, however its line break is written; and a `-` before the closing
+run takes the last line's newline off. A line which begins with a shorter
+run of backticks is content, and one which begins with a longer run is a
+syntax error. Unlike a multi-line string's, a template's line has no
+escape: a `\` at the end of a line is content.
+
+```
+$ fvi --no-read --write-format=compact 'const n = 5; `n is ${n}, raw is \n and "this"`'
+"n is 5, raw is \\n and \"this\""
+```
+
+```
+const greeting = ```
+  Hello, ${name}!
+    This line begins with two spaces.
+  -```
+```
+
+* **Holes.** A hole is `$`, then `{`, an expression, and `}`:
+  `${a.b + 1}`. Its value is rendered: a `string` as its content, and any
+  other value as the [`debug` format](../formats/debug.md) writes it,
+  compact. A hole's expression may span lines, a line break there being
+  whitespace, as inside parentheses; and its line, in a multi-line
+  template, counts for indentation as if the hole's contents were not
+  there, so its continuation lines need no indentation. The text after a
+  hole continues its line. A hole may hold a template, so templates nest.
+* **Keywords.** After its expression, a hole may take keyword arguments, in
+  every form a call's take (see [keyword arguments](#keyword-arguments)):
+  `k: v`, `:name`, `k: ?v`, and `...: record`. Every hole takes `minWidth`
+  and `maxWidth`, each a non-negative `int`, which count display columns
+  (a wide character is two, a combining mark none) and apply after the
+  value is rendered: `maxWidth` cuts the text to that width at a boundary
+  of its grapheme clusters, leaving out a wide character which would go
+  past it, and then `minWidth` pads it with spaces on the right. A
+  `maxWidth` less than the `minWidth` is an error, and so is a keyword the
+  hole does not take.
+* **`void`.** A hole whose expression produces `void` is the usual error for
+  an expression which produces `void` as a method argument, unless the hole
+  asks for it, with `?` before its value, as an
+  [optional argument](#expressions) does: `${?x}` renders as nothing
+  where `x` produces `void`, before its widths apply. As for an optional
+  argument, the `?` takes one `operand`.
+* **Escaping.** A `$` begins a hole only directly before a `{`, or before
+  an identifier and then a `{` (a directive's hole). `$$` is a literal `$`,
+  and any other `$` is literal too: `` `$5` `` is `"$5"`, and `` `$${x}` ``
+  is `"${x}"`.
+* **Where.** A template is an `operand`, like a literal, and is taken
+  wherever an expression is; it is not a string literal, and so is not a
+  record key, a symbol's string, a quoted name after a `.`, or the name in
+  `#ident(...)`. A part takes one as it takes any expression:
+  ``{ (`k${n}`): 1 }``.
+
+A template is a call of the [intrinsics object](../runtime/intrinsics.md)'s
+method `interpolate` (see
+[core syntax and transformations](#core-syntax-and-transformations)): its
+first argument is an array of the template's literal pieces, one `string`
+before each hole and one after the last, and the rest are its holes, each
+a record of the hole's `value`, its directive's `name` (a symbol), if it has
+one, and its `keywords` (a record), if it has any. The record is what a
+record literal would build, so a `${?x}` hole's record has no `value` where
+`x` produces `void`. The template's text is the pieces, with each hole's
+rendering between the pieces on either side of it; an error about a hole
+is located at it.
+
+```
+$ fvi --no-read --write-format=compact '`[${"ab", minWidth: 4}] [${"abcdef", maxWidth: 3}] [${[1, 2]}] [${?{}[@k]}]`'
+"[ab  ] [abc] [[1,2]] []"
+
+$ fvi --no-read --write-format=compact '`$$${1} $5 $${x}`'
+"$1 $5 ${x}"
+
+$ fvi --no-read '`a ${void} b`'
+program:1:6-9: Cannot use an expression which produces `void` as a method argument.
+
+$ fvi --no-read '`a ${1, minWidth: 5, maxWidth: 2} b`'
+program:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
+```
+
 ### Operator clusters
 
 The binary operators come in **clusters**: `??` (the
@@ -2613,8 +2716,12 @@ postfixed      ::= primary
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" arguments? ")"
-primary        ::= variable | literal | "(" expression ")" | block
+primary        ::= variable | literal | template | "(" expression ")" | block
                  | "breaker" identifier
+template       ::= "`" (templateText | templateHole)* "`"
+                 | ticks lineBreak templateLine* indentation "-"? ticks
+templateHole   ::= "$" identifier? "{" (expression | "?" operand)
+                   ("," keywordArg)* "}"
 block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 key            ::= expression
@@ -2642,6 +2749,7 @@ quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a.name   is defined as  a."get name"()
+`a${x}b` is defined as  intrinsics.interpolate(["a", "b"], { value: x })
 a[k]     is defined as  a."op []"(k), or as a."op ?[]"(k) where void is accepted
 f(x, y)  is defined as  f."op ()"(x, y)
 a :==: b is defined as  intrinsics."infix :==:"(a, b)
@@ -2716,6 +2824,17 @@ negative. As in FVAL1, an instance's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.
+
+A `template` is one form, its text read character by character as
+[templates](#templates) states, not as tokens: a `templateText` is a run of
+characters other than a `$` which begins a `templateHole` (one before a
+`{`, or before an `identifier` and a `{`), with `$$` standing for one `$`,
+and other than a backtick, a line break, and a control character other
+than tab; `ticks` is a run of three or more backticks, the opening and
+closing runs being of one length, the opening run ending its line; a
+`templateLine` is a content line, of `templateText` and `templateHole`s,
+with its line break; and `indentation` is spaces and tabs. In a
+`templateHole`, a line break is whitespace.
 
 In a `topLevelProgram` and in a `block`, a line break outside every unclosed
 delimiter and every comment ends the statement it follows and stands for a

@@ -278,4 +278,46 @@ describe('StatementTokenizer', () => {
     tokenizer.resumeAtLineBreaks(0);
     expect(tokenizer.next().kind).toBe('end');
   });
+
+  test('reads a template\'s opener as one token, with what it says', () => {
+    const stream    = new CharStream('x = ```$$\nrest');
+    const tokenizer = new StatementTokenizer(stream);
+
+    tokenizer.endAtLineBreaks();
+    tokenizer.next();
+    tokenizer.next();
+
+    const token = tokenizer.next();
+
+    expect(token.kind).toBe('templateOpen');
+    expect(token.text).toBe('```');
+    expect(token.position).toBe(4);
+    expect(token.value).toStrictEqual(
+      { count: 3, marker: 2, multiLine: true, empty: false });
+    expect(stream.peek()).toBe('r');
+  });
+
+  test('after a template, takes a sign as an operator', () => {
+    const stream    = new CharStream('`a`-1');
+    const tokenizer = new StatementTokenizer(stream);
+
+    expect(tokenizer.next().kind).toBe('templateOpen');
+    stream.advance(2);
+    tokenizer.markOperandEnd();
+    expect(tokenizer.next().text).toBe('-');
+  });
+
+  test('turns line mode off for a template\'s hole, and back on', () => {
+    const tokenizer = new StatementTokenizer(new CharStream('a\nb\nc'));
+
+    tokenizer.endAtLineBreaks();
+
+    const state = tokenizer.saveLineMode();
+
+    tokenizer.lineModeOff();
+    expect(tokenizer.next().text).toBe('a');
+    expect(tokenizer.next().text).toBe('b');
+    tokenizer.restoreLineMode(state);
+    expect(tokenizer.next().kind).toBe('end');
+  });
 });

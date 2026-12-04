@@ -619,6 +619,15 @@ export class BaseValueParser extends BaseParser {
       }
 
       return parsed;
+    } else if (token.kind !== 'end') {
+      // A token of a kind this grammar does not make, which a subclass's
+      // tokenizer does (a template's opener, in Flan's): the subclass's, at
+      // a value position.
+      const parsed = this.#atValuePosition(token, position);
+
+      if (parsed !== null) {
+        return parsed;
+      }
     }
 
     if ((stack.length === 0) && (position === null) && token.isCloser()) {

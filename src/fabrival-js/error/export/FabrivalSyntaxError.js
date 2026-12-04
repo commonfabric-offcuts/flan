@@ -786,6 +786,121 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A line of a multi-line template which begins with `-` and a closing run of
+   * backticks, where the template has no lines for it to take a newline off.
+   *
+   * @param {object} location Where the `-` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineTemplateDashNoLines(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use `-` to end a multi-line template with no lines.', location);
+  }
+
+  /**
+   * A content line of a multi-line template which does not begin with the
+   * indentation of the template's closing line.
+   *
+   * @param {object} location Where the line begins.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineTemplateIndentation(location) {
+    return new FabrivalSyntaxError(
+      'Cannot begin a line of a multi-line template without the indentation of its closing backticks.',
+      location);
+  }
+
+  /**
+   * A line of a multi-line template which begins with more backticks than its
+   * opening run has.
+   *
+   * @param {number} count How many backticks the line begins with.
+   * @param {number} opening How many the opening run has.
+   * @param {boolean} hasDash Whether a `-` comes before them.
+   * @param {object} location Where the line's `-` or backticks begin.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static multiLineTemplateTicks(count, opening, hasDash, location) {
+    const begins = hasDash ? `\`-\` and ${count} backticks` : `${count} backticks`;
+
+    return new FabrivalSyntaxError(
+      `Cannot begin a line of a multi-line template with ${begins}; the template opens with ${opening}.`,
+      location);
+  }
+
+  /**
+   * A raw control character (other than tab, and a line break in a
+   * multi-line template) in a template's text, which has no escapes.
+   *
+   * @param {number} codePoint The character's code point.
+   * @param {object} location Where it is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static templateControlCharacter(codePoint, location) {
+    return new FabrivalSyntaxError(
+      `Control character \`\\u{${codePoint.toString(16)}}\` cannot appear in a template.`,
+      location);
+  }
+
+  /**
+   * A template hole with no value: nothing in it, or a keyword argument
+   * first.
+   *
+   * @param {object} location Where the hole begins.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static templateHoleNoValue(location) {
+    return new FabrivalSyntaxError(
+      'A template hole must begin with its value.', location);
+  }
+
+  /**
+   * A template hole with more than one value.
+   *
+   * @param {object} location Where the hole begins.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static templateHoleOneValue(location) {
+    return new FabrivalSyntaxError(
+      'A template hole holds one value, then any keyword arguments.',
+      location);
+  }
+
+  /**
+   * A template hole whose value is a spread.
+   *
+   * @param {object} location Where the spread is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static templateHoleSpread(location) {
+    return new FabrivalSyntaxError(
+      'Cannot use a spread as a template hole\'s value.', location);
+  }
+
+  /**
+   * A multi-line template's declared hole marker of a single `$`, which is
+   * the default marker already.
+   *
+   * @param {object} location Where the `$` is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static templateMarkerTooShort(location) {
+    return new FabrivalSyntaxError(
+      'A declared hole marker must be two or more `$`.', location);
+  }
+
+  /**
+   * A template whose text ends (or, for a single-line one, whose line ends)
+   * before its close.
+   *
+   * @param {object} location Where the text or the line ends.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unterminatedTemplate(location) {
+    return new FabrivalSyntaxError('Unterminated template.', location);
+  }
+
+  /**
    * A keyword argument given twice in one call.
    *
    * @param {string} key The keyword.

@@ -1,0 +1,167 @@
+#
+# Multi-line templates: a run of three or more backticks ends its line, and
+# the template's lines run through the closing line, the first that begins,
+# after its indentation, with as many backticks. The lines are laid out as a
+# multi-line string's are: the closing line's indentation is taken off each
+# content line, a line of nothing but whitespace is an empty line, the last
+# content line keeps its newline, and a `-` directly before the closing
+# backticks takes that newline off. The text is raw, as a single-line
+# template's is, and may hold backticks.
+#
+
+basic.flan:
+const name = "Dan"
+stdout.printStr(```
+  Hello, ${name}!
+    indented
+  "quoted" and \raw\ and `ticks` and ``more``
+
+  last
+  ```)
+stdout.printStr("|\n")
+--
+
+$ fvi --no-read --load-from=basic.flan
+Hello, Dan!
+  indented
+"quoted" and \raw\ and `ticks` and ``more``
+
+last
+|
+--
+
+dash.flan:
+stdout.printStr(```
+    no final newline
+    -```)
+stdout.printStr("|\n")
+--
+
+$ fvi --no-read --load-from=dash.flan
+no final newline|
+--
+
+#
+# A template with no lines is empty, as is one whose one line is empty and
+# whose `-` takes its newline off.
+#
+
+empty.flan:
+const a = ```
+  ```
+const b = ```
+
+  -```
+[a, b]
+--
+
+$ fvi --no-read --write-format=compact --load-from=empty.flan
+["",""]
+--
+
+#
+# The closing line's indentation is taken off each line; the closing line
+# may be indented less than the lines, but no line less than it. A line of
+# nothing but whitespace is empty, whatever its indentation.
+#
+
+indentation.flan:
+const t = ```
+        deep
+      shallower
+    ```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=indentation.flan
+"    deep\n  shallower\n"
+--
+
+blank.flan:
+const t = ```
+    a
+ 
+	  
+    b
+    ```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=blank.flan
+"a\n\n\nb\n"
+--
+
+#
+# A hole may span lines; its line counts, for indentation, as if the hole's
+# contents were not there, so the lines inside it need no indentation. The
+# text after a hole continues its line.
+#
+
+spanning.flan:
+const t = ```
+    before ${[
+  1,
+2].size} after
+    next
+    ```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=spanning.flan
+"before 2 after\nnext\n"
+--
+
+#
+# A line which begins with fewer backticks than the opening run is content;
+# so is a line which begins with a `-` not right before backticks. A
+# template opened with more backticks may hold lines which begin with
+# three.
+#
+
+ticks.flan:
+const t = ````
+  ``` not the end
+  - nor this
+  ``not this``
+  ````
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=ticks.flan
+"``` not the end\n- nor this\n``not this``\n"
+--
+
+#
+# Templates nest, multi-line ones too: a hole may hold one, whose lines are
+# its own.
+#
+
+nested.flan:
+const inner = 5
+const t = ```
+  outer ${```
+    inner ${inner}
+    -```} done
+  ```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=nested.flan
+"outer inner 5 done\n"
+--
+
+#
+# A single-line template inside a multi-line one's hole, and a hole's value
+# after the closing backticks of a nested template on the same line.
+#
+
+mixed.flan:
+const t = ```
+  [${`a${1}` == "a1"}]
+  ```
+t
+--
+
+$ fvi --no-read --write-format=compact --load-from=mixed.flan
+"[true]\n"
+--

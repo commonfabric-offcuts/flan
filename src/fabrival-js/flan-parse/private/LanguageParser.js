@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricInt
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
@@ -13,6 +14,7 @@ import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
+import { TemplateTokenizer } from '#p/TemplateTokenizer';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
@@ -65,6 +67,12 @@ import { SpreadItem } from '#p/SpreadItem';
  * `FlanParser` is the entry point which makes one.
  */
 export class LanguageParser extends LanguageValueParser {
+  /**
+   * @type {?TemplateTokenizer} Tokenizer for templates' literal text, made
+   * for the first template read.
+   */
+  #templateTokenizer = null;
+
   /**
    * @type {Map<string, string>} The names declared so far by the statements
    * of the list or block being parsed (the innermost, for a block inside
@@ -1464,7 +1472,7 @@ export class LanguageParser extends LanguageValueParser {
 
     try {
       for (let depth = 0; /*empty*/; /*empty*/) {
-        const token = this._prot_next();
+        const token = this.#nextPastTemplate();
 
         if (token.kind === 'end') {
           return depth > 0;
@@ -2538,6 +2546,10 @@ export class LanguageParser extends LanguageValueParser {
         throw this._prot_mismatch(token, what);
       }
 
+      case 'templateOpen': {
+        return this.#parseTemplateRest(token);
+      }
+
       case 'word': {
         const prefix = this._prot_consumeFormatPrefix(token);
 
@@ -2634,7 +2646,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   #colonAfterParentheses() {
     for (let depth = 1; depth > 0; /*empty*/) {
-      const token = this._prot_next();
+      const token = this.#nextPastTemplate();
 
       if (token.kind === 'end') {
         return false;
@@ -2646,6 +2658,188 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return this._prot_next().isPunctuation(':');
+  }
+
+  /**
+   * Reads the next token, for a lookahead which scans tokens (see
+   * {@link #colonAhead}): a template's opening token, the template having
+   * been read past whole, its text and its holes, so that what the scan
+   * reads next is what follows the template.
+   *
+   * @returns {Token} The token.
+   */
+  #nextPastTemplate() {
+    const token = this._prot_next();
+
+    if (token.kind === 'templateOpen') {
+      this.#skipTemplateRest(token);
+    }
+
+    return token;
+  }
+
+  /**
+   * Reads past the rest of a template, after its opening token, for a
+   * lookahead (see {@link #nextPastTemplate}): its text, and each hole's
+   * tokens through the `}` which closes it.
+   *
+   * @param {Token} token The `templateOpen` token, just read.
+   */
+  #skipTemplateRest(token) {
+    const opener = /** @type {import('#p/TemplateTokenizer').TemplateOpener} */
+      (token.value);
+
+    if (opener.empty) {
+      return;
+    }
+
+    this.#templateTokenizer ??= new TemplateTokenizer(this._prot_stream);
+
+    const tokenizer = this.#templateTokenizer;
+    const state     = TemplateTokenizer.stateOf(opener);
+
+    while (tokenizer.readPiece(state).close === null) {
+      const lineMode = this._prot_suspendLineMode();
+
+      for (let depth = 1; depth > 0; /*empty*/) {
+        const inner = this.#nextPastTemplate();
+
+        if (inner.kind === 'end') {
+          break;
+        } else if (inner.isPunctuation('(') || inner.isPunctuation('[')
+            || inner.isPunctuation('{')) {
+          depth++;
+        } else if (inner.isCloser()) {
+          depth--;
+        }
+      }
+
+      this._prot_unsuspendLineMode(lineMode);
+    }
+
+    this._prot_noteOperandEnd();
+  }
+
+  /**
+   * Parses the rest of a template, after its opening token: its literal text
+   * (see {@link TemplateTokenizer}) and its holes, through its close. A
+   * template is a call of the intrinsics object's method `interpolate`
+   * with an array of its literal pieces (a `string` before each hole, and
+   * one after the last) and then the record of each hole (see
+   * {@link #parseTemplateHole}), with the template's span.
+   *
+   * @param {Token} token The `templateOpen` token, just read.
+   * @returns {Call} The call.
+   */
+  #parseTemplateRest(token) {
+    const opener = /** @type {import('#p/TemplateTokenizer').TemplateOpener} */
+      (token.value);
+    const pieces = [];
+    const holes  = [];
+
+    if (opener.empty) {
+      pieces.push('');
+    } else {
+      this.#templateTokenizer ??= new TemplateTokenizer(this._prot_stream);
+
+      const tokenizer = this.#templateTokenizer;
+      const state     = TemplateTokenizer.stateOf(opener);
+
+      for (;;) {
+        const piece = tokenizer.readPiece(state);
+
+        pieces.push(piece.text);
+
+        if (piece.close !== null) {
+          if (opener.multiLine) {
+            tokenizer.finishMultiLine(pieces, state, piece.close);
+          }
+
+          break;
+        }
+
+        holes.push(this.#parseTemplateHole(
+          /** @type {{ name: ?string, start: number }} */ (piece.hole)));
+      }
+    }
+
+    this._prot_noteOperandEnd();
+
+    const piecesArray =
+      new FabricArray(pieces.map((text) => new FabricString(text)));
+
+    return Call.of(Intrinsics.of(), Intrinsics.INTERPOLATE_METHOD,
+      [Literal.of(piecesArray), ...holes], this.#spanOf(token.position));
+  }
+
+  /**
+   * Parses a template hole's contents, after its `{`, through its `}`: its
+   * value, an expression, or `?` and one operand (that it may be `void`);
+   * then any keyword arguments, in every form a call's take. The hole is
+   * what a record literal desugars to whose `value` is the value, whose
+   * `name` is the directive name as a symbol, and whose `keywords` is a
+   * record of the keyword arguments, without `name` if the hole has no
+   * directive name and
+   * without `keywords` if it has no keyword arguments; an optional value is
+   * an optional entry, which leaves `value` out where it produces `void`.
+   * The record has the hole's span, from its marker through its `}`. Inside
+   * the hole, a line break is whitespace.
+   *
+   * @param {{ name: ?string, start: number }} hole The hole's directive name
+   *   (or `null`) and the position of its marker.
+   * @returns {FlanExpression} The hole's record.
+   */
+  #parseTemplateHole(hole) {
+    const lineMode = this._prot_suspendLineMode();
+    const { args } = this.#parseArgs('}');
+
+    this._prot_unsuspendLineMode(lineMode);
+
+    const span  = this.#spanOf(hole.start);
+    const value = args[0];
+
+    if ((value === undefined) || (value instanceof KeywordItem)) {
+      throw FabrivalSyntaxError.templateHoleNoValue(
+        this._prot_stream.locationAt(hole.start));
+    } else if (value instanceof SpreadItem) {
+      const spreadSpan = /** @type {TextSpan} */ (value.span);
+
+      throw FabrivalSyntaxError.templateHoleSpread(
+        this._prot_stream.locationAt(spreadSpan.start));
+    }
+
+    const keywords = [];
+
+    for (let i = 1; i < args.length; i++) {
+      const arg = args[i];
+
+      if (!(arg instanceof KeywordItem)) {
+        throw FabrivalSyntaxError.templateHoleOneValue(
+          this._prot_stream.locationAt(hole.start));
+      }
+
+      keywords.push(arg);
+    }
+
+    const end = this._prot_stream.position;
+
+    /** @type {Array<[string, *]>} */
+    const parts = [[LanguageParser.#HOLE_VALUE,
+      (value instanceof OptItem) ? value : new NodeBox(value)]];
+
+    if (hole.name !== null) {
+      parts.push([LanguageParser.#HOLE_NAME, new FabricSymbol(hole.name)]);
+    }
+
+    if (keywords.length !== 0) {
+      parts.push([LanguageParser.#HOLE_KEYWORDS,
+        new NodeBox(this.#keywordsNodeOf(keywords, span))]);
+    }
+
+    const positions = parts.flatMap(() => [hole.start, end]);
+
+    return this._prot_recordNodeOf(parts,
+      { items: positions, keys: positions }, span);
   }
 
   /**
@@ -2937,21 +3131,24 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses a method call's or a call's argument list, after the `(`, through
-   * the `)`. Each argument is an expression or a spread (see
-   * {@link #parseArgInto}), which a `,` or the `)` ends.
+   * the `)`; or a template hole's contents, after its `{`, through its `}`.
+   * Each argument is an expression or a spread (see {@link #parseArgInto}),
+   * which a `,` or the closing delimiter ends.
    *
+   * @param {string} [closer] The closing delimiter: `)` (the default), or
+   *   `}` for a template hole.
    * @returns {{ args: Array<FlanExpression|SpreadItem|OptItem|KeywordItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
-  #parseArgs() {
+  #parseArgs(closer = ')') {
     const args       = [];
     const spans      = [];
     const keys       = new Set();
     let   hadKeyword = false;
 
-    if (this._prot_consumePunctuation(')') === null) {
+    if (this._prot_consumePunctuation(closer) === null) {
       for (;;) {
-        const ended = this.#parseArgInto(args, spans, ')', true);
+        const ended = this.#parseArgInto(args, spans, closer, true);
         const arg   = args[args.length - 1];
 
         if (arg instanceof KeywordItem) {
@@ -3381,6 +3578,15 @@ export class LanguageParser extends LanguageValueParser {
    * entry of a literal is an optional argument of a call of `with`.)
    */
   static #OPT_VALUE_NAME = 'opt value';
+
+  /** @type {string} The key of a template hole's record for its keywords. */
+  static #HOLE_KEYWORDS = 'keywords';
+
+  /** @type {string} The key of a template hole's record for its name. */
+  static #HOLE_NAME = 'name';
+
+  /** @type {string} The key of a template hole's record for its value. */
+  static #HOLE_VALUE = 'value';
 
   /** @type {string} The token which begins a block's result. */
   static #RESULT_ARROW = '=>';

@@ -1,10 +1,9 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { ValueTokenizer } from '@this/fval-syntax';
-import { CharStream, PunctuationSet } from '@this/lexer';
+import { CharStream, PunctuationSet, Token } from '@this/lexer';
 
 import { LineEndTokenizer } from '#p/LineEndTokenizer';
-
-/** @typedef {import('@this/lexer').Token} Token */
+import { TemplateTokenizer } from '#p/TemplateTokenizer';
 
 /**
  * Tokenizer for a list of statements (a program's or a block's), whose
@@ -29,7 +28,11 @@ import { LineEndTokenizer } from '#p/LineEndTokenizer';
  * sign (`+` or `-`) is an operator's token, not the start of a number token,
  * where it is not directly before a number, or where it directly follows a
  * token that ends an operand ({@link #_impl_next}); the ordinary tokenizer
- * reads every sign as the start of a number token.
+ * reads every sign as the start of a number token. A backtick begins a
+ * template: the token is a `templateOpen` of its opening delimiter (see
+ * {@link TemplateTokenizer}), whose value is what the opener says; the
+ * parser then reads the template's text and holes, and calls
+ * {@link #markOperandEnd} after its close.
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**
@@ -76,6 +79,9 @@ export class StatementTokenizer extends ValueTokenizer {
    */
   #operatorSigns = new Set();
 
+  /** @type {TemplateTokenizer} Tokenizer for a template's opener. */
+  #templateTokenizer;
+
   /**
    * Constructs an instance.
    *
@@ -84,6 +90,8 @@ export class StatementTokenizer extends ValueTokenizer {
   constructor(stream) {
     super(stream, new LineEndTokenizer(stream),
       StatementTokenizer.PUNCTUATION_SET);
+
+    this.#templateTokenizer = new TemplateTokenizer(stream);
   }
 
   //
@@ -115,10 +123,33 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
+   * Notes that an operand ended just now, at the stream's position, as a
+   * token which ends one would (see {@link #next}): for a template, which
+   * the parser reads past its `templateOpen` token, so that a sign after it
+   * is an operator.
+   */
+  markOperandEnd() {
+    this.#lastEndsOperand = true;
+    this.#lastEnd         = this._prot_stream.position;
+  }
+
+  /**
+   * Turns line mode off, as an opening delimiter does: for a template's hole,
+   * whose `{` the parser reads at the character level, and inside which a
+   * line break is whitespace. The caller restores the mode after the hole
+   * (see {@link #saveLineMode} and {@link #restoreLineMode}).
+   */
+  lineModeOff() {
+    this.#lineMode       = false;
+    this.#lineModeOpener = -1;
+  }
+
+  /**
    * Gets the line mode's state, for {@link #restoreLineMode}: for a construct
    * between delimiters whose inside turns line mode on and off as a list's
    * statements do (a block), so that what follows the closing delimiter is
-   * read as it was before the opening one.
+   * read as it was before the opening one; or for a template's hole (see
+   * {@link #lineModeOff}).
    *
    * @returns {{ lineMode: boolean, opener: number }} The state.
    */
@@ -171,7 +202,14 @@ export class StatementTokenizer extends ValueTokenizer {
   _impl_next() {
     const stream = this._prot_stream;
 
-    if (StatementTokenizer.#isBareSign(stream) || this.#isOperatorSign()) {
+    if (stream.peek() === '`') {
+      const opener = this.#templateTokenizer.readOpener();
+
+      // The token's text is its backticks, not the rest of the opener line.
+      return new Token('templateOpen', '`'.repeat(opener.count), opener,
+        stream.tokenStart, stream);
+    } else if (StatementTokenizer.#isBareSign(stream)
+        || this.#isOperatorSign()) {
       return /** @type {Token} */ (
         this._prot_punctuation(StatementTokenizer.PUNCTUATION_SET));
     }

@@ -8,6 +8,7 @@ each [comparison](../flan/README.md#comparison-operators),
 [bitwise operator](../flan/README.md#bitwise-operators), and the
 [coercion operator](../flan/README.md#the-coercion-operator-as) `as`, is a
 call of one of its methods, and so is each
+[template](../flan/README.md#templates), each
 [instance literal](../data-model/instance.md#flan-syntax) with an expression
 in it, and each array and record literal with an expression, a spread, or
 a `void` entry in it begins with a call of its methods that make arrays and
@@ -36,7 +37,8 @@ $ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name,
 
 Each comparison, arithmetic, bitwise, and coercion method, and `instance`,
 takes two arguments, `emptyArray`
-takes one, `array` takes any number, and `record` takes any even number;
+takes one, `array` takes any number, `interpolate` takes one or more, and
+`record` takes any even number;
 each argument must be a value. A call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
@@ -72,6 +74,18 @@ each argument must be a value. A call with another number of arguments is a
   without the conversion leaves it to the other; with no answer from
   either, or an answer not of the type, it is a runtime error. So
   `intrinsics."infix as"(4.0, @int)` is `4`.
+* `.interpolate()` -- The text of a
+  [template](../flan/README.md#templates), which a template calls: its
+  first argument is an array of the template's literal pieces, each a
+  `string`, and the rest are its holes, one fewer than the pieces, each a
+  record of the hole's `value` (none for a `${?x}` hole whose `x` produced
+  `void`), its directive's `name`, a `symbol` (none for no directive), and
+  its `keywords`, a record (none for none), and of no other key. Each hole
+  is rendered as the template's section states, and the result is the
+  pieces with each hole's rendering between the two around it:
+  `intrinsics.interpolate(["a", "b"], { value: 1 })` is `"a1b"`. A hole
+  which cannot be rendered, or arguments of another shape, are a runtime
+  error, about the argument at fault.
 * `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
   from a tag and a payload, which an instance literal with an expression in
   it calls.
@@ -121,11 +135,15 @@ program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 
 $ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
 {a:3,b:2}
+
+$ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { value: "x", keywords: { minWidth: 3 } })'
+"a1bx  c"
 ```
 
 ## The operators call it directly
 
-An operator, or an instance literal with an expression in it, calls the
+An operator, a template, or an instance literal with an expression in
+it, calls the
 intrinsics object's method without looking up any variable, so what a
 program binds the name `intrinsics` to (or any other name) has no bearing
 on what the operator does. In a program's

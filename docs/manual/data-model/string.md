@@ -268,7 +268,11 @@ $ fvi --write-format=compact <<<'["x\n", "y"]'
 
 A string literal in a program is FVAL1's, in either form, a single token, and
 its text is never a value position: a string has no interpolation, and a `(`
-inside the quotes is just a character.
+inside the quotes is just a character. Flan's interpolation is the
+[template](../flan/README.md#templates), written in backticks, whose text is
+raw and whose holes hold expressions (`` `n is ${n}` ``): an expression whose
+value is a `string`, not a literal, and not written where a string literal
+is required. No format writes a `string` as a template.
 
 Flan uses the string syntax in places of its own, each time with the
 string's content as what is meant: a quoted member name after a `.`
