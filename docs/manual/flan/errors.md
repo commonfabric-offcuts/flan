@@ -1012,7 +1012,9 @@ evaluated:
   only two values of one shape. So `1 == 1.` reports `` Cannot compare
   values of different types: `int`, `float`. `` The two values may be
   parts of the values compared, at any depth: `[1, "x"] == [2, 5]` reports
-  the error for `"x"` and `5`. (The inter-type comparisons compare values
+  the error for `"x"` and `5`, as ``At `[1]`: Cannot compare values of
+  different types: `string`, `int`.`` (see the note after these entries).
+  (The inter-type comparisons compare values
   of any two types.) The method `op :<=>:` reports the same for an argument
   which is not of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering
   comparisons order values of any two types.)
@@ -1046,6 +1048,18 @@ evaluated:
   different classes, the first object's class first, or of two values with
   such objects as corresponding parts. So `stdout == iota` reports
   `` Cannot compare objects of different classes: `OutputStream`, `Function`. ``
+
+For each of the six errors above (but not the one below), a difference
+found among the parts of the values compared, rather than between the
+values themselves, has a message which begins with where the parts are,
+``At `<path>`: ``, before the text given: the steps from the values to the
+parts, `[<index>]` for an array element, `[@<key>]` for a record property
+(`[@"<key>"]` for a key which is not an identifier), and `.payload` for an
+instance's payload, outermost first. So
+`[{ a: [1, 2] }] < [{ a: [1, @b] }]` reports ``At `[0][@a][1]`: Cannot
+compare values of different types: `int`, `symbol`.`` See
+[comparison](../runtime/comparison.md#the-intra-type-comparisons).
+
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
   A comparison, of either set, or the method `op :==:`, `op :<=>:`,
   `op ==`, or `op <=>`, on two values whose comparison goes more

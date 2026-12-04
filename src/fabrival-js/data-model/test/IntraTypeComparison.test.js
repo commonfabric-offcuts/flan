@@ -115,31 +115,45 @@ describe('compareIntraType()', () => {
     ${'[]'}                 | ${'[1]'}                | ${'Cannot compare arrays of different lengths: 0, 1.'}
     ${'[1, 2, 3]'}          | ${'[1, 2]'}             | ${'Cannot compare arrays of different lengths: 3, 2.'}
     ${'[void]'}             | ${'[]'}                 | ${'Cannot compare arrays of different lengths: 1, 0.'}
-    ${'[1]'}                | ${'[1.]'}               | ${'Cannot compare values of different types: `int`, `float`.'}
-    ${'[1, "x"]'}           | ${'[2, 5]'}             | ${'Cannot compare values of different types: `string`, `int`.'}
-    ${'[nan, "x"]'}         | ${'[nan, 5]'}           | ${'Cannot compare values of different types: `string`, `int`.'}
-    ${'[1, [2]]'}           | ${'[2, [2, 3]]'}        | ${'Cannot compare arrays of different lengths: 1, 2.'}
+    ${'[1]'}                | ${'[1.]'}               | ${'At `[0]`: Cannot compare values of different types: `int`, `float`.'}
+    ${'[1, "x"]'}           | ${'[2, 5]'}             | ${'At `[1]`: Cannot compare values of different types: `string`, `int`.'}
+    ${'[nan, "x"]'}         | ${'[nan, 5]'}           | ${'At `[1]`: Cannot compare values of different types: `string`, `int`.'}
+    ${'[1, [2]]'}           | ${'[2, [2, 3]]'}        | ${'At `[1]`: Cannot compare arrays of different lengths: 1, 2.'}
     ${'{}'}                 | ${'{ a: 1 }'}           | ${'Cannot compare records of different keys: only one has `a`.'}
     ${'{ a: 1 }'}           | ${'{ b: 1 }'}           | ${'Cannot compare records of different keys: only one has `a`.'}
     ${'{ b: 1 }'}           | ${'{ a: 1 }'}           | ${'Cannot compare records of different keys: only one has `a`.'}
     ${'{ a: 1, c: 2 }'}     | ${'{ a: 1, b: 2, c: 3 }'} | ${'Cannot compare records of different keys: only one has `b`.'}
     ${'{ a: 1, b: 2, c: 3 }'} | ${'{ a: 1, b: 2 }'}   | ${'Cannot compare records of different keys: only one has `c`.'}
-    ${'{ a: 1, b: "x" }'}   | ${'{ a: 2, b: 5 }'}     | ${'Cannot compare values of different types: `string`, `int`.'}
-    ${'{ a: { b: 1 } }'}    | ${'{ a: { c: 1 } }'}    | ${'Cannot compare records of different keys: only one has `b`.'}
+    ${'{ a: 1, b: "x" }'}   | ${'{ a: 2, b: 5 }'}     | ${'At `[@b]`: Cannot compare values of different types: `string`, `int`.'}
+    ${'{ a: { b: 1 } }'}    | ${'{ a: { c: 1 } }'}    | ${'At `[@a]`: Cannot compare records of different keys: only one has `b`.'}
     ${'#T@1(1)'}            | ${'#U@1(1)'}            | ${'Cannot compare instances of different tags: `T@1`, `U@1`.'}
     ${'#T@1(1)'}            | ${'#T@2(1)'}            | ${'Cannot compare instances of different tags: `T@1`, `T@2`.'}
-    ${'#T@1(1)'}            | ${'#T@1(1.)'}           | ${'Cannot compare values of different types: `int`, `float`.'}
-    ${'#T@1[1]'}            | ${'#T@1{ a: 1 }'}       | ${'Cannot compare values of different types: `array`, `record`.'}
-    ${'[#T@1(1)]'}          | ${'[#U@1(1)]'}          | ${'Cannot compare instances of different tags: `T@1`, `U@1`.'}
+    ${'#T@1(1)'}            | ${'#T@1(1.)'}           | ${'At `.payload`: Cannot compare values of different types: `int`, `float`.'}
+    ${'#T@1[1]'}            | ${'#T@1{ a: 1 }'}       | ${'At `.payload`: Cannot compare values of different types: `array`, `record`.'}
+    ${'[#T@1(1)]'}          | ${'[#U@1(1)]'}          | ${'At `[0]`: Cannot compare instances of different tags: `T@1`, `U@1`.'}
     ${'#quant[m: 1]'}       | ${'#quant[s: 1]'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
     ${'#quant[m: 1]'}       | ${'#quant[m: 1.]'}      | ${'Cannot compare values of different types: `int`, `float`.'}
-    ${'[#quant[m: 1.]]'}    | ${'[#quant[s: 2.]]'}    | ${'Cannot compare quants of different units: `m`, `s`.'}
+    ${'[#quant[m: 1.]]'}    | ${'[#quant[s: 2.]]'}    | ${'At `[0]`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'[1, [2, 3]]'}        | ${'[1, [2, "x"]]'}      | ${'At `[1][1]`: Cannot compare values of different types: `int`, `string`.'}
+    ${'[{ a: [1, 2] }]'}    | ${'[{ a: [1, @b] }]'}   | ${'At `[0][@a][1]`: Cannot compare values of different types: `int`, `symbol`.'}
+    ${'{ "odd key": [1] }'} | ${'{ "odd key": ["x"] }'} | ${'At `[@"odd key"][0]`: Cannot compare values of different types: `int`, `string`.'}
+    ${'{ "a\\"b": 1 }'}  | ${'{ "a\\"b": "x" }'}  | ${'At `[@"a\\"b"]`: Cannot compare values of different types: `int`, `string`.'}
+    ${'[#T@1{ a: [1] }]'}   | ${'[#T@1{ a: ["s"] }]'} | ${'At `[0].payload[@a][0]`: Cannot compare values of different types: `int`, `string`.'}
+    ${'[[void, [1]]]'}      | ${'[[void, [1, 2]]]'}   | ${'At `[0][1]`: Cannot compare arrays of different lengths: 1, 2.'}
   `('of $one and $two is the error $message', ({ one, two, message }) => {
     const a = parse(one);
     const b = parse(two);
 
     expect(() => a.compareIntraType(b)).toThrow(FabrivalRuntimeError);
     expect(() => a.compareIntraType(b)).toThrow(message);
+
+    // Exactly the message: a mismatch at the top has no path, and one
+    // among the parts has just its own.
+    try {
+      a.equalsIntraType(b);
+    } catch (e) {
+      expect(/** @type {Error} */ (e).message).toBe(message);
+    }
 
     for (const name of METHODS) {
       expect(() => /** @type {*} */ (a)[`_model_op ${name}`](b))

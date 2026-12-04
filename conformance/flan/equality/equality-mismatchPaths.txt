@@ -1,0 +1,84 @@
+#
+# Where in two compared values a difference of shape is: the message of a
+# mismatch found among the parts begins with ``At `<path>`: ``, the steps from
+# the values to the parts as Flan writes them (`[<index>]`, `[@<key>]` or
+# `[@"<key>"]`, `.payload`), outermost first. A mismatch between the values
+# themselves has no path. The same for every intra-type comparison, the
+# ordering ones and `<=>` included; the total-order forms (`:==:`,
+# `:<=>:`) compare any two values, so have no such error.
+#
+
+$ fvi --no-read '[1, [2, 3]] == [1, [2, "x"]]'
+--
+stderr:
+program:1:1-28: At `[1][1]`: Cannot compare values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read '1 == "x"'
+--
+stderr:
+program:1:1-8: Cannot compare values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read '[1, [2, 3]] < [1, [2]]'
+--
+stderr:
+program:1:1-22: At `[1]`: Cannot compare arrays of different lengths: 2, 1.
+--
+exit 1
+
+$ fvi --no-read '{ a: { b: 1 } } != { a: { c: 1 } }'
+--
+stderr:
+program:1:1-34: At `[@a]`: Cannot compare records of different keys: only one has `b`.
+--
+exit 1
+
+$ fvi --no-read '{ "odd key": [1] } == { "odd key": ["x"] }'
+--
+stderr:
+program:1:1-42: At `[@"odd key"][0]`: Cannot compare values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read '[#x.y@1{ a: [1] }] >= [#x.y@1{ a: ["s"] }]'
+--
+stderr:
+program:1:1-42: At `[0].payload[@a][0]`: Cannot compare values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read '[#x.y@1(1)] == [#x.z@1(1)]'
+--
+stderr:
+program:1:1-26: At `[0]`: Cannot compare instances of different tags: `x.y@1`, `x.z@1`.
+--
+exit 1
+
+$ fvi --no-read '{ q: [#quant[m: 1.]] } <=> { q: [#quant[s: 1.]] }'
+--
+stderr:
+program:1:1-49: At `[@q][0]`: Cannot compare quants of different units: `m`, `s`.
+--
+exit 1
+
+$ fvi --no-read '[stdout] == [iota]'
+--
+stderr:
+program:1:1-18: At `[0]`: Cannot compare objects of different classes: `OutputStream`, `Function`.
+--
+exit 1
+
+$ fvi --no-read '[[1]]."op <=>"([[@a]])'
+--
+stderr:
+program:1:1-22: At `[0][0]`: Cannot compare values of different types: `int`, `symbol`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '[1, "x"] :==: [1, 2]; [1, "x"] :<=>: [1, 2]'
+false
+@">"
+--
