@@ -205,7 +205,9 @@ export class TextWidth {
   static #widthOfClusters(run) {
     // As in `#clustersOf()`, an empty run is not segmented, and nor is one
     // of printable ASCII.
-    if (TextWidth.#PRINTABLE_ASCII.test(run)) {
+    if (run === '') {
+      return 0;
+    } else if (TextWidth.#PRINTABLE_ASCII.test(run)) {
       return run.length;
     }
 

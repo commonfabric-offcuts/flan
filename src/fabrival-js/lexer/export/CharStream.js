@@ -30,9 +30,11 @@ import { MinimalLocator } from '#p/MinimalLocator';
  * bounded number of times, and the strings the stream gives out (a run, a
  * token's text) are made of pieces of the chunks rather than of copies of
  * everything held. Rewinding into the held text (to a mark, or to the start
- * of the token) joins nothing either: the held piece rewound into becomes
- * the buffer, and the text after it is read again, piece by piece, before
- * the source is, so no string longer than the pieces is made.
+ * of the token) joins it back into the buffer when the result is within
+ * `StringUtil.MAX_LENGTH`; when it would be longer, it joins nothing: the
+ * held piece rewound into becomes the buffer, and the text after it is read
+ * again, piece by piece, before the source is, so no string longer than the
+ * limit is made.
  *
  * **Long tokens.** A token's text is a string, and no string is longer than
  * `@this/util`'s `StringUtil.MAX_LENGTH`. The stream throws a syntax error for
@@ -643,12 +645,19 @@ export class CharStream {
    * @param {number} position The absolute position.
    */
   #rewind(position) {
-    if (position < this.#bufferStart) {
-      // Back into the held text. The piece holding the position becomes the
-      // buffer, the pieces before it stay held, and the pieces after it, then
-      // the buffer as it was, are read again before the source is (see
-      // `#pull()`). Joining them would make a string as long as everything
-      // held, which can be longer than any string may be.
+    const joined = (this.#bufferStart - this.#heldStart) + this.#buffer.length;
+
+    if ((position < this.#bufferStart) && (joined <= this.#maxLength)) {
+      // Back into the held text, which goes back into the buffer.
+      this.#buffer      = this.#held.join('') + this.#buffer;
+      this.#bufferStart = this.#heldStart;
+      this.#held        = [];
+    } else if (position < this.#bufferStart) {
+      // Back into held text too long to join into one string (a string may
+      // be no longer than `StringUtil.MAX_LENGTH`). The piece holding the
+      // position becomes the buffer, the pieces before it stay held, and the
+      // pieces after it, then the buffer as it was, are read again before the
+      // source is (see `#pull()`).
       const held = this.#held;
       let   at   = this.#heldStart;
       let   i    = 0;

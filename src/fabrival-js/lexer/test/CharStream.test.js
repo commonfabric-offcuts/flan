@@ -3,6 +3,7 @@ import { FabrivalArgError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
+import { StringUtil } from '@this/util';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 const tokensOf = (text) => {
@@ -553,40 +554,50 @@ describe('CharStream over a token longer than a chunk', () => {
     expect(textMark.textSince()).toBe(text.slice(5, 3005));
   });
 
-  test('joins nothing when it rewinds into the held text', () => {
-    // Joining the held text back into one string would make a string as long
-    // as everything held, which, near the string limit, is longer than any
-    // string may be. So the buffer string stays about a piece long, and the
-    // rest is read again piece by piece.
+  test('rewinds into held text too long to join without joining it', () => {
+    // Joining the held text back into the buffer would make a string longer
+    // than any string may be (`StringUtil.MAX_LENGTH`, lowered here), so the
+    // buffer string stays about a piece long, and the rest is read again
+    // piece by piece. Rewinds nest: a mark early on, rewound to twice, from
+    // farther on each time, reads the same text both times.
+    const stream = StringUtil._testing_withMaxLength(100,
+      () => new CharStream(chunkySource(text)));
+
+    stream.advance(2);
+    const outer = stream.mark();
+    stream.advance(500);
+    const inner = stream.mark();
+    stream.advance(2000);
+    expect(stream._testing_bufferLength()).toBeGreaterThan(2000);
+    inner.reset();
+    expect(stream.position).toBe(502);
+    expect(stream._testing_bufferStringLength()).toBeLessThan(20);
+    stream.advance(100);
+    outer.reset();
+    expect(stream.position).toBe(2);
+    expect(stream._testing_bufferStringLength()).toBeLessThan(20);
+
+    const reread = [];
+
+    for (let i = 0; i < 2 * run.length + 2; i++) {
+      reread.push(stream.peek());
+      stream.advance();
+    }
+
+    expect(reread.join('')).toBe(text.slice(2));
+    expect(stream.peek()).toBe('');
+  });
+
+  test('joins held text back into the buffer when it fits', () => {
     const stream = new CharStream(chunkySource(text));
 
     stream.advance(2);
     stream.startToken();
     stream.skipRun(/[abc]*/y);
-    expect(stream._testing_bufferLength()).toBeGreaterThanOrEqual(run.length);
     stream.resetToken();
-    expect(stream._testing_bufferStringLength()).toBeLessThan(20);
+    expect(stream._testing_bufferStringLength())
+      .toBeGreaterThanOrEqual(run.length);
     expect(stream.scanRun(/[abc]*/y)).toBe(run);
-    expect(stream.tokenText()).toBe(run);
-
-    // Rewinds nest: a mark early in the token, rewound to twice, from
-    // farther on each time, reads the same text both times.
-    const again = new CharStream(chunkySource(text));
-    again.advance(2);
-    const outer = again.mark();
-    again.advance(500);
-    const inner = again.mark();
-    again.advance(2000);
-    inner.reset();
-    expect(again._testing_bufferStringLength()).toBeLessThan(20);
-    again.advance(100);
-    outer.reset();
-    expect(again._testing_bufferStringLength()).toBeLessThan(20);
-    expect(again.scanRun(/[abc]*/y)).toBe(run);
-    expect(again.peek()).toBe('!');
-    again.advance();
-    expect(again.scanRun(/[abc]*/y)).toBe(run);
-    expect(again.peek()).toBe('?');
   });
 
   test('peeks at a long token and then reads it', () => {
