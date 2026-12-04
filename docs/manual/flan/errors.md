@@ -1030,6 +1030,19 @@ evaluated:
   which `read` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
+* The messages of a [data format](../runtime/data-formats.md)'s `parse`:
+  for a first argument which is neither a `string` nor a `blob`,
+  `` Argument 1 of `.parse()` must be a value of type `string` or `blob`;
+  got `<type>`. ``; for a keyword argument `path` which is not a `string`,
+  `` Keyword argument `path` must be a value of type `string`; got
+  `<actual>`. ``; and besides the runtime's `` Method `.parse()` takes no
+  keyword argument `<key>`. `` for any other keyword. Each is located at
+  the method call, or at the argument. Text which `parse` cannot parse in
+  its format, a `blob` which is not well-formed UTF-8, and text holding no
+  value or more than one, are the format's syntax errors, located in the
+  text and named by the `path` keyword argument (`text` without it), as
+  `text:1:3:` (see
+  [parsing text](../runtime/data-formats.md#parsing-text)).
 * `` Cannot read from `<stream>`: it is closed. `` and
   `` Cannot write to `<stream>`: it is closed. `` (`an input stream` or
   `an output stream` in place of `` `<stream>` `` for a stream with no

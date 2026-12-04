@@ -37,6 +37,22 @@ export class ValueDataFormat extends FabricDataFormat {
   }
 
   /**
+   * Applies the model method `parse`: parses a whole text as exactly one
+   * value of the format, as a `whole-file` read does (see
+   * {@link FabricDataFormat.parseArgs} for the text and its designation).
+   *
+   * @param {BaseFabricValue} text The text, a `string` or `blob`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
+   * @returns {BaseFabricValue} The value.
+   */
+  _model_parse(text, keywords = null) {
+    const args = FabricDataFormat.parseArgs(text, keywords);
+
+    return this.parseWhole(args.text, args.path);
+  }
+
+  /**
    * Applies the model method `read`: reads the next value of a series from
    * an input stream, or with the keyword argument `toEnd: true`, the whole
    * rest of the input as exactly one value.
@@ -73,6 +89,7 @@ export class ValueDataFormat extends FabricDataFormat {
   }
 
   static {
+    this._prot_keywordArgs('parse', ['path']);
     this._prot_keywordArgs('read', ['toEnd']);
     this._prot_keywordArgs('write',
       ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);

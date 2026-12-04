@@ -19,6 +19,22 @@ export class StringDataFormat extends FabricDataFormat {
   }
 
   /**
+   * Applies the model method `parse`: the whole text as one `string`: a
+   * `string` as it is, or a `blob` decoded as UTF-8 (see
+   * {@link FabricDataFormat.parseArgs}).
+   *
+   * @param {BaseFabricValue} text The text, a `string` or `blob`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
+   * @returns {FabricString} The string.
+   */
+  _model_parse(text, keywords = null) {
+    const args = FabricDataFormat.parseArgs(text, keywords);
+
+    return (text instanceof FabricString) ? text : new FabricString(args.text);
+  }
+
+  /**
    * Applies the model method `read`: reads the next string from an input
    * stream, split as the keyword argument `split` says, or with `toEnd:
    * true`, all the text left.
@@ -40,6 +56,7 @@ export class StringDataFormat extends FabricDataFormat {
   }
 
   static {
+    this._prot_keywordArgs('parse', ['path']);
     this._prot_keywordArgs('read', ['split', 'toEnd']);
     Object.freeze(this);
   }

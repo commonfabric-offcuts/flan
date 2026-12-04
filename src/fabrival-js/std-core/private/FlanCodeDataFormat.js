@@ -31,6 +31,24 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   }
 
   /**
+   * Applies the model method `parse`: parses a whole text as a Flan program
+   * and gives its AST, with spans whose `path` is the text's designation
+   * (see {@link FabricDataFormat.parseArgs}), as a `read` of the same text
+   * would (an empty text, for one, is a syntax error, as it is in a `flan`
+   * program file).
+   *
+   * @param {BaseFabricValue} text The text, a `string` or `blob`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
+   * @returns {BaseFabricValue} The AST: a `Block` node.
+   */
+  _model_parse(text, keywords = null) {
+    const args = FabricDataFormat.parseArgs(text, keywords);
+
+    return this.parseWhole(args.text, args.path);
+  }
+
+  /**
    * Applies the model method `read`: reads the whole rest of an input stream
    * as a Flan program, and gives its AST. The input is then at its end.
    *
@@ -64,6 +82,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   });
 
   static {
+    this._prot_keywordArgs('parse', ['path']);
     Object.freeze(this);
   }
 }

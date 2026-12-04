@@ -1,12 +1,15 @@
 import {
-  BaseFabricValue, FabricInstance, FabricObject, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricBlob, FabricInstance, FabricObject, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
+import { Utf8Decoder } from '@this/util';
 
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
 
+/** @typedef {import('@this/error').FabrivalSyntaxError} FabrivalSyntaxError */
 /** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
 
 /**
@@ -95,6 +98,12 @@ export class FabricDataFormat extends FabricInstance {
   static #NO_OPTIONS = new FabricRecord([]);
 
   /**
+   * @type {string} The designation of the text a `parse` parses, when the
+   * call names none with the keyword argument `path`.
+   */
+  static #DEFAULT_PARSE_PATH = 'text';
+
+  /**
    * Checks that a method argument is an input stream, as a format's `read`
    * needs.
    *
@@ -113,6 +122,50 @@ export class FabricDataFormat extends FabricInstance {
     }
 
     return value;
+  }
+
+  /**
+   * Gets the text a format's `parse` parses, and the designation of its
+   * source, from the method's arguments: the text is a `string` as it is,
+   * or a `blob` decoded as UTF-8 (an invalid sequence being a syntax error
+   * located in it, as a stream's is); the designation is the keyword
+   * argument `path`, a `string`, or with no such keyword, `text`. A syntax
+   * error in the text is located in it, under that designation, as one in a
+   * stream's input is under the stream's name.
+   *
+   * @param {BaseFabricValue} text The text argument, a `string` or `blob`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments (see `BaseFabricValue.keywordArgsOf()`), or `null` for
+   *   none.
+   * @returns {{ text: string, path: string }} The text and its designation.
+   * @throws {FabrivalRuntimeError} Thrown if an argument is not as needed.
+   * @throws {FabrivalSyntaxError} Thrown if a `blob` is not well-formed
+   *   UTF-8.
+   */
+  static parseArgs(text, keywords) {
+    BaseFabricValue.mustBeValue(text);
+
+    const pathValue = keywords?.get('path') ?? null;
+
+    if ((pathValue !== null) && !(pathValue instanceof FabricString)) {
+      throw FabrivalRuntimeError.optionType(
+        'path', ['string'], pathValue.typeName, 'keyword');
+    }
+
+    const path = (pathValue === null)
+      ? FabricDataFormat.#DEFAULT_PARSE_PATH
+      : pathValue.value;
+
+    if (text instanceof FabricString) {
+      return { text: text.value, path };
+    } else if (text instanceof FabricBlob) {
+      const decoder = new Utf8Decoder(path);
+
+      return { text: decoder.decode(text.value) + decoder.finish(), path };
+    }
+
+    throw FabrivalRuntimeError.methodArgType(
+      'parse', 1, ['string', 'blob'], text.typeName);
   }
 
   /**

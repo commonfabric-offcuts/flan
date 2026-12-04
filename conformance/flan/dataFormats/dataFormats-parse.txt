@@ -1,0 +1,156 @@
+#
+# A data format's `parse`: a whole `string` or `blob` as exactly one value
+# of the format, as a `read` with `toEnd: true` reads the rest of a stream.
+# A syntax error is located in the text, under the designation the keyword
+# argument `path` gives (`text` without it).
+#
+
+$ flan --eval 'const f = core.dataFormats; => [f.fval1.parse("[1, @a]"), f.json.parse("{\"a\": [true]}"), f.jsonc.parse("// c\n[1]"), f.fvj1.parse("fvj1:[\"x\"]")]'
+[
+  [
+    1,
+    @a
+  ],
+  {
+    a: [
+      true
+    ]
+  },
+  [
+    1.
+  ],
+  [
+    "x"
+  ]
+]
+--
+
+$ flan --eval 'core.dataFormats.fval1.parse(#0x[5b312c20325d])'
+[
+  1,
+  2
+]
+--
+
+#
+# `string.parse` gives the text itself: a `string` as it is, a `blob`
+# decoded.
+#
+
+$ flan --eval '[core.dataFormats.string.parse("a b"), core.dataFormats.string.parse(#0x[68c3a9])]'
+[
+  "a b",
+  "hé"
+]
+--
+
+#
+# `flanCode.parse` gives a program's AST, with `path` as its spans' path.
+#
+
+$ flan --eval 'const ast = core.dataFormats.flanCode.parse("const x = 1; => x", path: "p"); => [ast.tag, ast.payload[@span][@path]]'
+[
+  @core.flan.ast.Block@1,
+  "p"
+]
+--
+
+$ flan --eval 'core.dataFormats.flanCode.parse("x + ]")'
+--
+stderr:
+text:1:5: Unmatched `]`.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.flanCode.parse("")'
+--
+stderr:
+text:1:1: Expected an expression.
+--
+exit 1
+
+#
+# Text which isn't exactly one well-formed value.
+#
+
+$ flan --eval 'core.dataFormats.fval1.parse("")'
+--
+stderr:
+text:1:1: Expected a value; found none.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.fval1.parse("1 2")'
+--
+stderr:
+text:1:3: Unexpected token `2` after the value.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.fval1.parse("[1")'
+--
+stderr:
+text:1:3: Expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.json.parse("[1,", path: "settings")'
+--
+stderr:
+settings:1:4: Expected a value.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.fval1.parse(#0x[5bff5d])'
+--
+stderr:
+text:1:2: Invalid UTF-8 byte sequence at byte 1.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.string.parse(#0x[ff], path: "data")'
+--
+stderr:
+data:1:1: Invalid UTF-8 byte sequence at byte 0.
+--
+exit 1
+
+#
+# Misuse: a non-text argument, a bad `path`, another keyword, and `debug`,
+# which has no `parse`.
+#
+
+$ flan --eval 'core.dataFormats.fval1.parse(5)'
+--
+stderr:
+program:1:30: Argument 1 of `.parse()` must be a value of type `string` or `blob`; got `int`.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.fval1.parse("1", path: @p)'
+--
+stderr:
+program:1:1-43: Keyword argument `path` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.fval1.parse("1", toEnd: true)'
+--
+stderr:
+program:1:1-46: Method `.parse()` takes no keyword argument `toEnd`.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.string.parse("1", split: @nullTerminated)'
+--
+stderr:
+program:1:1-58: Method `.parse()` takes no keyword argument `split`.
+--
+exit 1
+
+$ flan --eval 'core.dataFormats.debug.parse("1")'
+--
+stderr:
+program:1:1-33: Cannot call `.parse()` on a value of type `instance`.
+--
+exit 1

@@ -4,20 +4,21 @@ Runtime library: data formats
 A **data format** is a way of writing values as text (or of taking text as
 values), which a program reads values from an
 [input stream](./streams.md#input-streams) in, or prints them to an
-[output stream](./streams.md) in. The streams themselves know no format: a
-stream reads and writes bytes and text, and a data format reads a value
-from a stream, or writes one to it, taking the stream as an argument. The formats are in
+[output stream](./streams.md) in, or parses a value from a `string` or
+`blob` in. The streams themselves know no format: a stream reads and
+writes bytes and text, and a data format reads a value from a stream, or
+writes one to it, taking the stream as an argument. The formats are in
 `core.dataFormats`, each by its name:
 
-| Name       | Format                                                    | `read` | `write` |
-|:-----------|:----------------------------------------------------------|:------:|:-------:|
-| `debug`    | The [`debug` form](../formats/debug.md)                   |        | yes     |
-| `flanCode` | [Flan](../flan/README.md) code, read as its AST           | yes    |         |
-| `fval1`    | [FVAL1](../formats/fval1/README.md)                       | yes    | yes     |
-| `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes    | yes     |
-| `json`     | [JSON](../formats/json.md)                                | yes    | yes     |
-| `jsonc`    | JSON with comments                                        | yes    | yes     |
-| `string`   | Text, as [`string`](../data-model/string.md) values       | yes    |         |
+| Name       | Format                                                    | `read`, `parse` | `write` |
+|:-----------|:----------------------------------------------------------|:---------------:|:-------:|
+| `debug`    | The [`debug` form](../formats/debug.md)                   |                 | yes     |
+| `flanCode` | [Flan](../flan/README.md) code, read as its AST           | yes             |         |
+| `fval1`    | [FVAL1](../formats/fval1/README.md)                       | yes             | yes     |
+| `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes             | yes     |
+| `json`     | [JSON](../formats/json.md)                                | yes             | yes     |
+| `jsonc`    | JSON with comments                                        | yes             | yes     |
+| `string`   | Text, as [`string`](../data-model/string.md) values       | yes             |         |
 
 These are the formats of `fvi`'s
 [`--read-format`](../fvi/README.md#the-read-format-and-its-variants) and
@@ -63,6 +64,9 @@ Besides [an instance's](../data-model/instance.md#methods):
   value; with `toEnd: true`, that value is the whole rest of the input.
   `flanCode` takes no keyword arguments, and always reads the whole rest of
   the input: see [reading Flan code](#reading-flan-code).
+* `.parse(<text>, path: <path>)` -- Parses a whole text as exactly one
+  value of the format, as a `read` with `toEnd: true` reads the rest of a
+  stream: see [parsing text](#parsing-text).
 * `.write(<stream>, <value>, <keyword>: <value>, ...)` --
   Prints a value to an output stream, in the format, and then a newline,
   producing `void`. `<stream>` must be an object of class
@@ -218,6 +222,38 @@ $ printf '=> [1, 2]' | flan --eval 'core.dataFormats.flanCode.read(stdin).tag'
 $ printf 'const x = 1
 x + ]' | flan --eval 'core.dataFormats.flanCode.read(stdin)'
 stdin:2:5: Unmatched `]`.
+```
+
+### Parsing text
+
+`parse(<text>, path: <path>)` parses a whole text as exactly one value of
+the format, as a `read` with `toEnd: true` reads the rest of a stream:
+`<text>` is a `string`, or a `blob`, which is decoded as UTF-8 under the
+usual rules (an invalid sequence being a
+[syntax error](../flan/errors.md#syntax-errors)). Text holding no value,
+or more than one, is an error, as for `toEnd`; for `string`, the result is
+the text itself (so `string.parse(<blob>)` decodes a blob); and for
+`flanCode`, it is the program's AST, as from
+[reading Flan code](#reading-flan-code).
+
+The only keyword argument, `path`, optional, is a `string` designating the
+text's source, as a stream's name does: a syntax error in the text is
+located in it, under that designation (`text` without it), as one in a
+stream's input is located under the stream's name; and the spans of a
+`flanCode` AST carry it as their `path`.
+
+```
+$ flan --eval '[core.dataFormats.fval1.parse("[1, 2]"), core.dataFormats.string.parse(#0x[6869])]'
+[
+  [
+    1,
+    2
+  ],
+  "hi"
+]
+
+$ flan --eval 'core.dataFormats.json.parse("[1,", path: "settings")'
+settings:1:4: Expected a value.
 ```
 
 ### The print keyword arguments
