@@ -549,17 +549,17 @@ means the same wherever it applies:
   `void` where there is none (unlike JavaScript's `-1`), so that `??` gives
   a default and `?` makes a test: `s.locateSeq(t)?` is whether `s` holds
   `t`. Elements are compared by the data model's [equality](#equality),
-  which is never an error, values of different types being simply unequal. A hole matches nothing, so a run
-  is never found across one, and a run to look for may not have one. Each
-  `locate` method takes the keyword argument `from:`, an `int`: a forward
-  one (`locate`, `locateSeq`) finds the first match starting at or after
-  it, and a backward one (`locateLast`, `locateLastSeq`) the last match
-  starting at or before it. `from` is clamped to the range `0` through the
-  length (so a negative one is `0`), and without it the forward search
-  starts at `0` and the backward one at the length. An empty run occurs at
-  every index from `0` through the length, so it is found at `from` (or `0`
-  forward, or the length backward), and every value starts and ends with
-  it.
+  which is never an error, values of different types being simply
+  unequal. A hole matches nothing, so a run is never found across one, and
+  a run to look for may not have one. Each `locate` method takes the
+  keyword argument `from:`, an `int`: a forward one (`locate`, `locateSeq`)
+  finds the first match starting at or after it, and a backward one
+  (`locateLast`, `locateLastSeq`) the last match starting at or before it.
+  `from` may not be negative (an error), and one past the length is the
+  length; without it the forward search starts at `0` and the backward one
+  at the length. An empty run occurs at every index from `0` through the
+  length, so it is found at `from` (or `0` forward, or the length
+  backward), and every value starts and ends with it.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s

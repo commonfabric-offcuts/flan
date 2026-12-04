@@ -1154,4 +1154,13 @@ describe('the search methods', () => {
     expect(() => a._model_locate(int(1), new Map([['from', str('x')]])))
       .toThrow(FabrivalRuntimeError);
   });
+
+  test('`from` must not be negative', () => {
+    const a     = new FabricArray([int(1)]);
+    const error = new FabrivalRuntimeError(
+      'Keyword argument `from` must not be negative; got `-2`.');
+
+    expect(() => a._model_locate(int(1), from(-2))).toThrow(error);
+    expect(() => a._model_locateLastSeq(a, from(-2))).toThrow(error);
+  });
 });

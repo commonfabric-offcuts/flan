@@ -858,6 +858,24 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A print option (or another options record read by the same rules, or a
+   * keyword argument) whose value is an integer that may not be negative and
+   * is: the keyword argument `from` of the search methods. The counterpart
+   * of {@link FabrivalRuntimeError.methodArgNegative} for an option.
+   *
+   * @param {string} key The option's key.
+   * @param {bigint} value The value given.
+   * @param {string} [subject] What the options are of (see
+   *   {@link FabrivalRuntimeError.printOptionType}).
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static printOptionNegative(key, value, subject = 'print') {
+    return new FabrivalRuntimeError(
+      `${FabrivalRuntimeError.#optionStart(subject)} \`${key}\` must not`
+      + ` be negative; got \`${value}\`.`);
+  }
+
+  /**
    * A palette which names `border`, to print by at no width limit: a border
    * is drawn at the output width.
    *

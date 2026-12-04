@@ -69,13 +69,12 @@ describe('FabricString', () => {
     expect(asInt(s._model_locateLastSeq(target))).toBe(last);
   });
 
-  // `from` (clamped to `0` through the length): forward searches start
+  // `from` (not negative; clamped to the length): forward searches start
   // there; backward ones find the last match starting at or before it.
   test.each`
     label                   | value              | search      | from    | first   | last
     ${'in range'}           | ${'abab'}          | ${'a'}      | ${1n}   | ${2}    | ${0}
     ${'at the end'}         | ${'abab'}          | ${'b'}      | ${4n}   | ${null} | ${3}
-    ${'negative'}           | ${'abab'}          | ${'a'}      | ${-9n}  | ${0}    | ${0}
     ${'past the end'}       | ${'abab'}          | ${'a'}      | ${99n}  | ${null} | ${2}
     ${'empty search'}       | ${'abab'}          | ${''}       | ${2n}   | ${2}    | ${2}
     ${'after a pair'}       | ${'\u{1f600}x\u{1f600}x'} | ${'x'} | ${2n} | ${3}    | ${1}
@@ -102,6 +101,19 @@ describe('FabricString', () => {
       new FabricString('a'), keywords))
       .toThrow(new FabrivalRuntimeError(
         'Keyword argument `from` must be a value of type `int`; got `string`.'));
+  });
+
+  test('`from` must not be negative', () => {
+    const keywords = new Map([['from', FabricInt.from(-1)]]);
+    const s        = new FabricString('ab');
+    const target   = new FabricString('a');
+    const error    = new FabrivalRuntimeError(
+      'Keyword argument `from` must not be negative; got `-1`.');
+
+    expect(() => s._model_locate(target, keywords)).toThrow(error);
+    expect(() => s._model_locateLast(target, keywords)).toThrow(error);
+    expect(() => s._model_locateSeq(target, keywords)).toThrow(error);
+    expect(() => s._model_locateLastSeq(target, keywords)).toThrow(error);
   });
 
   test.each`
