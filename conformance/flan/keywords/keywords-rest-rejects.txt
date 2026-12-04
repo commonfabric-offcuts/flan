@@ -1,0 +1,93 @@
+#
+# Errors of keyword rest parameters and keyword spreads.
+#
+
+#
+# The keyword rest parameter is the last parameter.
+#
+
+$ flan --eval 'fn f(...: r, a) => 1'
+--
+stderr:
+program:1:14: Unexpected token `a`; expected `)`.
+--
+exit 1
+
+$ flan --eval 'fn f(...: r, k: x) => 1'
+--
+stderr:
+program:1:14: Unexpected token `k`; expected `)`.
+--
+exit 1
+
+$ flan --eval 'fn f(...: r, ...: s) => 1'
+--
+stderr:
+program:1:14: Unexpected token `...`; expected `)`.
+--
+exit 1
+
+#
+# Its name is bound as any parameter's: no two parameters bind one name.
+#
+
+$ flan --eval 'fn f(a, ...: a) => 1'
+--
+stderr:
+program:1:14: Cannot declare `a` twice.
+--
+exit 1
+
+#
+# Without a keyword rest parameter, a keyword the function does not take is
+# an error, as is one a spread gives.
+#
+
+$ flan --eval 'fn f(k: x) => x; f(...: { k: 1, z: 2 })'
+--
+stderr:
+program:1:18-39: Function `f` takes no keyword argument `z`.
+--
+exit 1
+
+#
+# A keyword spread of a value which is not a record is an error, as a record
+# literal's spread of one is.
+#
+
+$ flan --eval 'fn f(...: r) => r; f(...: 5)'
+--
+stderr:
+program:1:27: Argument 1 of `.overlay()` must be a value of type `record`; got `int`.
+--
+exit 1
+
+$ flan --eval 'fn f(...: r) => r; f(...: [1])'
+--
+stderr:
+program:1:27-29: Argument 1 of `.overlay()` must be a value of type `record`; got `array`.
+--
+exit 1
+
+#
+# A keyword spread is a keyword argument: a positional argument may not
+# follow it.
+#
+
+$ flan --eval 'fn f(...: r) => r; f(...: { a: 1 }, 5)'
+--
+stderr:
+program:1:37: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+#
+# A method which takes a set of keywords rejects others a spread gives.
+#
+
+$ flan --eval 'core.dataFormats.fval1.write(stdout, [1], ...: { bogus: 1 })'
+--
+stderr:
+program:1:1-60: Method `.write()` takes no keyword argument `bogus`.
+--
+exit 1

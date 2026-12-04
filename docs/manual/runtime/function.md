@@ -26,9 +26,11 @@ rest parameter, at least the count of its required ones. A call with any
 other number is a runtime error naming the function (or not, for a function
 with no name). A function may also have
 [keyword parameters](../flan/README.md#keyword-arguments), each taking the
-keyword argument of its keyword, required or optional; a call with a
-keyword argument the function has no keyword parameter for, or without one
-a required keyword parameter takes, is a runtime error too. `iota` has no
+keyword argument of its keyword, required or optional, and a keyword rest
+parameter, which takes the keyword arguments no keyword parameter does, as a
+record; a call with a keyword argument the function has no keyword parameter
+for (and no keyword rest parameter), or without one a required keyword
+parameter takes, is a runtime error too. `iota` has no
 keyword parameters. What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
@@ -43,7 +45,8 @@ Besides [an object's](./object.md#methods):
   arguments it does. As with any call, the arguments may include spreads
   (`f(...xs)` calls `f` with the elements of `xs`),
   [`?`-marked arguments](../flan/README.md#producing-void), and
-  [keyword arguments](../flan/README.md#keyword-arguments) (`f(1, k: 2)`).
+  [keyword arguments](../flan/README.md#keyword-arguments) (`f(1, k: 2)`),
+  keyword spreads included (`f(1, ...: opts)`).
 
 ```
 $ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'

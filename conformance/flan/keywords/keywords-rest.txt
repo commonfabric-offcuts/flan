@@ -1,0 +1,146 @@
+#
+# Keyword rest parameters, `...: <name>`, and keyword spreads, `...: <expr>`
+# at a call: the rest binds a record of the keyword arguments no keyword
+# parameter takes; a spread gives a record's entries as keyword arguments.
+#
+
+#
+# A keyword rest parameter binds the keyword arguments no keyword parameter
+# takes, as a record, empty when there are none, and lets the call give
+# keywords the function has no keyword parameter for.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(a, k: x, ...: rest) => [a, x, rest]; f(1, k: 2); f(1, k: 2, z: 3, y: 4); f(1, y: 4, k: 2)'
+[1,2,{}]
+[1,2,{y:4,z:3}]
+[1,2,{y:4}]
+--
+
+#
+# A keyword rest parameter alone, and with a positional rest parameter.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...: r) => r; f(); f(a: 1); fn g(x, ...xs, k: ?v, ...: r) => [x, xs, v ?? @none, r]; g(1); g(1, 2, 3, k: 4, m: 5)'
+{}
+{a:1}
+[1,[],@none,{}]
+[1,[2,3],4,{m:5}]
+--
+
+#
+# A keyword spread gives a record's entries as keyword arguments. It may come
+# anywhere among the keyword arguments, and a keyword given more than once
+# that way is no error: a later one replaces an earlier one, as in a record
+# literal.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...: r) => r; f(...: { a: 1 }); f(...: { a: 1 }, a: 2); f(a: 2, ...: { a: 1, b: 3 }); f(...: { a: 1 }, ...: { a: 4 }); f(...: {})'
+{a:1}
+{a:2}
+{a:1,b:3}
+{a:4}
+{}
+--
+
+#
+# A spread's keywords meet the function's keyword parameters as written ones
+# do: each one taken, a required one which no spread or argument gives
+# missing, and one the function does not take an error.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(k: x, j: ?y) => [x, y ?? @none]; f(...: { k: 1 }); f(...: { j: 2, k: 1 }); f(k: 1, ...: { k: 3 })'
+[1,@none]
+[1,2]
+[3,@none]
+--
+
+#
+# Forwarding: a keyword rest parameter and a keyword spread together pass on
+# the keyword arguments a function does not take itself.
+#
+
+$ fvi --no-read --write-format=compact 'fn inner(x, k: kk, j: ?jj) => [x, kk, jj ?? @none]; fn wrap(x, ...: rest) => inner(x, k: 0, ...: rest); wrap(1); wrap(1, j: 3); wrap(1, k: 2)'
+[1,0,@none]
+[1,0,3]
+[1,2,@none]
+--
+
+#
+# A method takes a keyword spread as it takes keyword arguments.
+#
+
+$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, 2], ...: { layout: @compact }); 3'
+[1,2]
+3
+--
+
+#
+# The keyword rest parameter is a `Function` parameter of the kind
+# `@keywordRest`; a call with a keyword spread is an `Apply`, whose
+# `keywords` is the record literal of the same entries.
+#
+
+$ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
+#core.flan.ast.Apply@1 {
+  args: #core.flan.ast.Literal@1 {
+    span: {
+      length: 14,
+      start: 18
+    },
+    value: []
+  },
+  keywords: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.VarRef@1 {
+        name: @s,
+        span: {
+          length: 1,
+          start: 24
+        }
+      },
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 4,
+          start: 27
+        },
+        value: {
+          k: 1
+        }
+      }
+    ],
+    name: @overlay,
+    span: {
+      length: 14,
+      start: 18
+    },
+    target: #core.flan.ast.Literal@1 {
+      value: {}
+    }
+  },
+  name: @"op ()",
+  span: {
+    length: 32,
+    path: "program",
+    start: 0
+  },
+  target: #core.flan.ast.Function@1 {
+    expr: #core.flan.ast.VarRef@1 {
+      name: @r,
+      span: {
+        length: 1,
+        start: 16
+      }
+    },
+    params: [
+      {
+        kind: @keywordRest,
+        name: @r
+      }
+    ],
+    span: {
+      length: 16,
+      start: 1
+    }
+  }
+}
+--

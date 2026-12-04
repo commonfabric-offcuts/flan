@@ -1,10 +1,10 @@
-import { FabricArray, FabricFunction } from '@this/data-model';
+import { FabricArray, FabricFunction, FabricRecord } from '@this/data-model';
 import { FabrivalArgError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
  * @typedef {{ name: string,
- *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword',
+ *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
  *   key?: string }}
  *   FunctionParam A function's parameter, as the `Function` node holds it.
  */
@@ -26,8 +26,9 @@ import { FabrivalArgError } from '@this/error';
  * the environment. A call of that function binds the parameters to the
  * arguments (an optional parameter the call gives no argument for to
  * `void`), each keyword parameter to the keyword argument of its keyword
- * (an optional one the call does not give to `void`), and the function's own
- * name to the function if it has one, in a
+ * (an optional one the call does not give to `void`), a keyword rest
+ * parameter to a record of the keyword arguments no keyword parameter takes,
+ * and the function's own name to the function if it has one, in a
  * scope inside that environment, and evaluates the expression there. One
  * of the internal objects that `Translator` makes from a parsed expression.
  */
@@ -51,6 +52,11 @@ export class FunctionExec {
    */
   #keywords;
 
+  /**
+   * @type {?string} The keyword rest parameter's name, or `null` for none.
+   */
+  #keywordRest;
+
   /** @type {ExpressionExec} The expression a call evaluates. */
   #expr;
 
@@ -63,14 +69,15 @@ export class FunctionExec {
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, as the
    *   node checked them: the required ones, then the optional ones, then at
-   *   most one rest, then the keyword ones.
+   *   most one rest, then the keyword ones, then at most one keyword rest.
    * @param {ExpressionExec} expr The expression a call evaluates,
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
    */
   constructor(name, params, expr, span) {
-    const restParam = params.find((p) => (p.kind === 'rest'));
+    const restParam        = params.find((p) => (p.kind === 'rest'));
+    const keywordRestParam = params.find((p) => (p.kind === 'keywordRest'));
 
     this.#name     = name;
     this.#required = Object.freeze(
@@ -85,10 +92,15 @@ export class FunctionExec {
         name:     p.name,
         opt: (p.kind === 'optKeyword')
       })));
+    this.#keywordRest = keywordRestParam?.name ?? null;
     this.#expr     = expr;
     this.#span     = span;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {?string} The function's name, or `null` for none. */
   get name() {
@@ -144,25 +156,21 @@ export class FunctionExec {
     const required = this.#required;
     const opt      = this.#opt;
     const rest     = this.#rest;
-    const keywords = this.#keywords;
-    const expr     = this.#expr;
+    const keywords    = this.#keywords;
+    const keywordRest = this.#keywordRest;
+    const expr        = this.#expr;
 
     const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
 
-      if (keywords.length !== 0) {
+      if ((keywords.length !== 0) || (keywordRest !== null)) {
         // The keyword arguments, which the function has checked, come last
-        // (see `FabricFunction`).
-        const given = /** @type {ReadonlyMap<string, BaseFabricValue>} */ (
-          args.pop());
-
-        for (const k of keywords) {
-          const value = given.get(k.key);
-
-          callEnv = (value === undefined)
-            ? callEnv.withVoid(k.name)
-            : callEnv.with(k.name, value);
-        }
+        // (see `FabricFunction`). They are bound by a function of their own,
+        // which keeps this one's engine stack frame, which every level of a
+        // recursion holds, as small as it was without them.
+        callEnv = FunctionExec.#withKeywords(callEnv,
+          /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop()),
+          keywords, keywordRest);
       }
 
       for (let i = 0; i < required.length; i++) {
@@ -187,7 +195,54 @@ export class FunctionExec {
 
     return new FabricFunction(iotaFactory.makeIota(this.#name), required.length,
       body, rest !== null, opt.length,
-      keywords.map(({ key, opt: isOpt }) => ({ key, opt: isOpt })));
+      keywords.map(({ key, opt: isOpt }) => ({ key, opt: isOpt })),
+      keywordRest !== null);
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Binds a call's keyword arguments: each keyword parameter to the keyword
+   * argument of its keyword (an optional one the call does not give to
+   * `void`), and the keyword rest parameter, if there is one, to a record of
+   * the keyword arguments no keyword parameter takes.
+   *
+   * @param {Environment} env The environment to bind them in.
+   * @param {ReadonlyMap<string, BaseFabricValue>} given The keyword
+   *   arguments, which the function has checked.
+   * @param {ReadonlyArray<{ key: string, name: string, opt: boolean }>}
+   *   keywords The keyword parameters.
+   * @param {?string} keywordRest The keyword rest parameter's name, or
+   *   `null` for none.
+   * @returns {Environment} The environment with them bound.
+   */
+  static #withKeywords(env, given, keywords, keywordRest) {
+    let result = env;
+
+    for (const k of keywords) {
+      const value = given.get(k.key);
+
+      result = (value === undefined)
+        ? result.withVoid(k.name)
+        : result.with(k.name, value);
+    }
+
+    if (keywordRest !== null) {
+      // The keyword arguments no keyword parameter takes, as a record.
+      const others = [];
+
+      for (const [key, value] of given) {
+        if (!keywords.some((k) => (k.key === key))) {
+          others.push([key, value]);
+        }
+      }
+
+      result = result.with(keywordRest, new FabricRecord(others));
+    }
+
+    return result;
   }
 
   static {

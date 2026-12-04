@@ -788,8 +788,9 @@ evaluated:
   `` Function `f` takes 1 through 3 arguments; got 4. ``
 * ``Function `<name>` takes no keyword argument `<keyword>`.`` -- A call of a
   [function](../runtime/function.md) with a [keyword
-  argument](./README.md#keyword-arguments) it has no keyword parameter for
-  (`Function takes ...` for a function with no name). Located at the call.
+  argument](./README.md#keyword-arguments) it has no keyword parameter for,
+  and no keyword rest parameter (`Function takes ...` for a function with
+  no name). Located at the call.
 * ``Function `<name>` requires the keyword argument `<keyword>`.`` -- A call
   of a function without the keyword argument one of its required keyword
   parameters takes (`Function requires ...` for a function with no name).
@@ -882,7 +883,7 @@ evaluated:
   arguments of the methods the literal desugars to, whose own messages
   report them: `[...1]` reports
   `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``,
-  `{ ...[] }` reports
+  `{ ...[] }`, and likewise a keyword spread `f(...: [])`, reports
   `` Argument 1 of `.overlay()` must be a value of type `record`; got `array`. ``,
   and `{ (1): 1 }` reports
   `` Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`. ``,
