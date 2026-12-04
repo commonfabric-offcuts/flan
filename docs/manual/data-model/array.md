@@ -203,6 +203,10 @@ an array's `.type` is `@array`, an array has:
   yield a `boolean`; anything else, `void` included, is an error. Where
   nothing is left out and there are no holes, the result is this array
   itself.
+* `.endsWith(item)`, `.endsWithSeq(array)` -- Whether this array ends with
+  an element equal to the given value, or with the elements of the given
+  array (which may not have holes), a `boolean`. A hole matches nothing.
+  Every array ends with `[]`.
 * `.forEach(function)` -- Calls the function once for each element, in order
   of index, with two arguments: the index (an `int`) and the element. Holes
   are skipped. It is a call like any other: the function must take two
@@ -213,6 +217,16 @@ an array's `.type` is `@array`, an array has:
   immutable, so nothing the function does can change what is visited.)
 * `.keys()` -- Makes an array of the indices of this one's elements, as
   `int`s, in order; holes are skipped.
+* `.locate(item)`, `.locateLast(item)`, `.locateSeq(array)`,
+  `.locateLastSeq(array)` -- The index of the first or the last element
+  equal to the given value, or of the first or the last place the elements
+  of the given array (which may not have holes) occur in this one, in order
+  and with no hole among them; or, where there is none, `void`. Each takes
+  the keyword argument `from:`, where the search starts. These are the
+  [search methods](README.md#methods) of the array-like types, whose
+  overview gives `from:` and the edge cases. Elements are compared by the
+  data model's equality, so a value of another type is simply unequal: the
+  `int` `1` is not found looking for the string `"1"`.
 * `.map(function)` -- Makes an array of the results of calling the function
   as `forEach` does, each result at its element's index. Holes are skipped
   and stay holes, and a result of `void` makes a hole. (A function's result
@@ -225,6 +239,9 @@ an array's `.type` is `@array`, an array has:
   same index; an argument's holes lay nothing. The result is as long as the
   longest of this array and the arguments. It takes any number of arguments,
   none included, each of which must be an array.
+* `.startsWith(item)`, `.startsWithSeq(array)` -- Whether this array starts
+  with an element equal to the given value, or with the elements of the
+  given array, as `endsWith` and `endsWithSeq` ask of its end.
 * `.with(index, value, ...)` -- Makes an array of this one's elements and
   holes with the given elements set at their indices. The arguments are
   pairs, an index (an `int`, not negative) and its element, any number of
@@ -292,6 +309,17 @@ $ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2)
 ```
 $ fvi --no-read --write-format=compact '[1, void, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
 [2,4]
+```
+
+```
+$ fvi --no-read --write-format=compact '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1")]'
+[1,3]
+
+$ fvi --no-read --write-format=compact '[[1, 2, void, 1, 2].locateSeq([1, 2], from: 1), [1, void, 2].locateSeq([1, 2]) ?? @none]'
+[3,@none]
+
+$ fvi --no-read --write-format=compact '[[@a, @b].startsWith(@a), [@a, @b].endsWithSeq([@a, @b]), [].endsWith(@a)]'
+[true,true,false]
 ```
 
 ## References

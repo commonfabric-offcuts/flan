@@ -333,3 +333,47 @@ describe('the model method `map`', () => {
         + ` must be an \`int\` from 0 to 255; got ${got}.`));
   });
 });
+
+describe('FabricBlob search methods', () => {
+  const blob  = new FabricBlob(new Uint8Array([1, 2, 1, 2]));
+  const asInt = (r) => ((r === null) ? null : Number(r.value));
+  const from  = (n) => new Map([['from', FabricInt.from(n)]]);
+  const sub   = (...bytes) => new FabricBlob(new Uint8Array(bytes));
+
+  test('`locate` and `locateLast`', () => {
+    expect(asInt(blob._model_locate(FabricInt.from(2)))).toBe(1);
+    expect(asInt(blob._model_locateLast(FabricInt.from(2)))).toBe(3);
+    expect(asInt(blob._model_locate(FabricInt.from(1), from(1)))).toBe(2);
+    expect(asInt(blob._model_locateLast(FabricInt.from(2), from(2))))
+      .toBe(1);
+    expect(blob._model_locate(FabricInt.from(9))).toBeNull();
+    expect(sub()._model_locateLast(FabricInt.from(1))).toBeNull();
+  });
+
+  test('`locateSeq` and `locateLastSeq`', () => {
+    expect(asInt(blob._model_locateSeq(sub(1, 2)))).toBe(0);
+    expect(asInt(blob._model_locateLastSeq(sub(1, 2)))).toBe(2);
+    expect(asInt(blob._model_locateSeq(sub(1, 2), from(1)))).toBe(2);
+    expect(asInt(blob._model_locateLastSeq(sub(1, 2), from(1)))).toBe(0);
+    expect(asInt(blob._model_locateSeq(sub(), from(9)))).toBe(4);
+    expect(blob._model_locateSeq(sub(2, 2))).toBeNull();
+  });
+
+  test('the ends', () => {
+    expect(blob._model_startsWith(FabricInt.from(1)).value).toBe(true);
+    expect(blob._model_endsWith(FabricInt.from(1)).value).toBe(false);
+    expect(blob._model_startsWithSeq(sub(1, 2, 1)).value).toBe(true);
+    expect(blob._model_endsWithSeq(sub(9, 1, 2, 1, 2)).value).toBe(false);
+    expect(sub()._model_startsWith(FabricInt.from(0)).value).toBe(false);
+  });
+
+  test('a byte out of range, or not an `int`, is an error', () => {
+    expect(() => blob._model_locate(FabricInt.from(256)))
+      .toThrow(new FabrivalRuntimeError(
+        'Argument 1 of `.locate()` must be from 0 to 255; got `256`.'));
+    expect(() => blob._model_locate(new FabricString('a')))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => blob._model_locateSeq(FabricInt.from(1)))
+      .toThrow(FabrivalRuntimeError);
+  });
+});

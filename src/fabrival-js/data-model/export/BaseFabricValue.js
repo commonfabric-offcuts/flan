@@ -634,6 +634,41 @@ export class BaseFabricValue {
     return new FabricString(text);
   }
 
+  /**
+   * Gets the position a search method of an array-like type (`locate` and
+   * its kin) starts from, given its keyword arguments: the keyword argument
+   * `from`, an `int` clamped to the range `0` through `length` (so a
+   * negative one is `0`, and one past the end is the length), or the given
+   * default if there is none.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>|undefined} keywords The
+   *   keyword arguments, or `null` or `undefined` for none.
+   * @param {number} length The length of the value searched.
+   * @param {number} absent The position if `from` is not given.
+   * @returns {number} The position.
+   * @throws {FabrivalRuntimeError} Thrown if `from` is not an `int`.
+   */
+  _prot_searchFrom(keywords, length, absent) {
+    const from = keywords?.get('from');
+
+    if (from === undefined) {
+      return absent;
+    } else if (from.typeName !== 'int') {
+      throw FabrivalRuntimeError.printOptionType(
+        'from', ['int'], from.typeName, 'keyword');
+    }
+
+    const value = /** @type {bigint} */ (/** @type {*} */ (from).value);
+
+    if (value < 0n) {
+      return 0;
+    } else if (value > BigInt(length)) {
+      return length;
+    }
+
+    return Number(value);
+  }
+
   //
   // Static members
   //

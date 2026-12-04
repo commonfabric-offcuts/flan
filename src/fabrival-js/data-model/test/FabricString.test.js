@@ -60,13 +60,48 @@ describe('FabricString', () => {
     ${'a pair across a lone high'}       | ${'\ud83d\u{1f600}'}       | ${'\u{1f600}'}  | ${1}    | ${1}
     ${'lone surrogates around matches'}  | ${'\udc00b\ud800b\udc00'}  | ${'b'}          | ${1}    | ${3}
     ${'a lone surrogate after a match'}  | ${'ab\ud800'}              | ${'b'}          | ${1}    | ${1}
-  `('indexOf and lastIndexOf: $label', ({ value, search, first, last }) => {
+  `('locateSeq and locateLastSeq: $label', ({ value, search, first, last }) => {
     const s      = new FabricString(value);
     const target = new FabricString(search);
     const asInt  = (r) => (r === null) ? null : Number(r.value);
 
-    expect(asInt(s._model_indexOf(target))).toBe(first);
-    expect(asInt(s._model_lastIndexOf(target))).toBe(last);
+    expect(asInt(s._model_locateSeq(target))).toBe(first);
+    expect(asInt(s._model_locateLastSeq(target))).toBe(last);
+  });
+
+  // `from` (clamped to `0` through the length): forward searches start
+  // there; backward ones find the last match starting at or before it.
+  test.each`
+    label                   | value              | search      | from    | first   | last
+    ${'in range'}           | ${'abab'}          | ${'a'}      | ${1n}   | ${2}    | ${0}
+    ${'at the end'}         | ${'abab'}          | ${'b'}      | ${4n}   | ${null} | ${3}
+    ${'negative'}           | ${'abab'}          | ${'a'}      | ${-9n}  | ${0}    | ${0}
+    ${'past the end'}       | ${'abab'}          | ${'a'}      | ${99n}  | ${null} | ${2}
+    ${'empty search'}       | ${'abab'}          | ${''}       | ${2n}   | ${2}    | ${2}
+    ${'after a pair'}       | ${'\u{1f600}x\u{1f600}x'} | ${'x'} | ${2n} | ${3}    | ${1}
+  `('locate and locateLast with `from`: $label',
+    ({ value, search, from, first, last }) => {
+      const s        = new FabricString(value);
+      const target   = new FabricString(search);
+      const keywords = new Map([['from', FabricInt.from(from)]]);
+      const asInt    = (r) => (r === null) ? null : Number(r.value);
+
+      expect(asInt(s._model_locateSeq(target, keywords))).toBe(first);
+      expect(asInt(s._model_locateLastSeq(target, keywords))).toBe(last);
+
+      if (search.length === 1) {
+        expect(asInt(s._model_locate(target, keywords))).toBe(first);
+        expect(asInt(s._model_locateLast(target, keywords))).toBe(last);
+      }
+    });
+
+  test('`from` must be an `int`', () => {
+    const keywords = new Map([['from', new FabricString('x')]]);
+
+    expect(() => new FabricString('ab')._model_locate(
+      new FabricString('a'), keywords))
+      .toThrow(new FabrivalRuntimeError(
+        'Keyword argument `from` must be a value of type `int`; got `string`.'));
   });
 
   test.each`
@@ -77,9 +112,24 @@ describe('FabricString', () => {
     ${'half of a pair at the start'}  | ${'\u{1f600}'}   | ${'\ud83d'}  | ${false} | ${false}
     ${'half of a pair at the end'}    | ${'\u{1f600}'}   | ${'\ude00'}  | ${false} | ${false}
     ${'a lone surrogate at the end'}  | ${'a\ud83d'}     | ${'\ud83d'}  | ${false} | ${true}
-  `('startsWith and endsWith: $label', ({ value, search, starts, ends }) => {
+  `('startsWithSeq and endsWithSeq: $label', ({ value, search, starts, ends }) => {
     const s      = new FabricString(value);
     const target = new FabricString(search);
+
+    expect(s._model_startsWithSeq(target).value).toBe(starts);
+    expect(s._model_endsWithSeq(target).value).toBe(ends);
+  });
+
+  test.each`
+    label                             | value            | item         | starts   | ends
+    ${'both'}                         | ${'aba'}         | ${'a'}       | ${true}  | ${true}
+    ${'neither'}                      | ${'abc'}         | ${'z'}       | ${false} | ${false}
+    ${'empty string'}                 | ${''}            | ${'a'}       | ${false} | ${false}
+    ${'a pair'}                       | ${'\u{1f600}'}   | ${'\u{1f600}'} | ${true} | ${true}
+    ${'half of a pair'}               | ${'\u{1f600}'}   | ${'\ud83d'}  | ${false} | ${false}
+  `('startsWith and endsWith: $label', ({ value, item, starts, ends }) => {
+    const s      = new FabricString(value);
+    const target = new FabricString(item);
 
     expect(s._model_startsWith(target).value).toBe(starts);
     expect(s._model_endsWith(target).value).toBe(ends);
@@ -89,8 +139,27 @@ describe('FabricString', () => {
     method
     ${'_model_startsWith'}
     ${'_model_endsWith'}
-    ${'_model_indexOf'}
-    ${'_model_lastIndexOf'}
+    ${'_model_locate'}
+    ${'_model_locateLast'}
+  `('$method rejects an item of more than one code point', ({ method }) => {
+    const s = new FabricString('abc');
+
+    expect(() => s[method](new FabricString('ab'))).toThrow(
+      FabrivalRuntimeError);
+    expect(() => s[method](new FabricString(''))).toThrow(
+      FabrivalRuntimeError);
+  });
+
+  test.each`
+    method
+    ${'_model_startsWith'}
+    ${'_model_endsWith'}
+    ${'_model_startsWithSeq'}
+    ${'_model_endsWithSeq'}
+    ${'_model_locate'}
+    ${'_model_locateLast'}
+    ${'_model_locateSeq'}
+    ${'_model_locateLastSeq'}
   `('$method rejects a non-string argument', ({ method }) => {
     const s = new FabricString('abc');
 

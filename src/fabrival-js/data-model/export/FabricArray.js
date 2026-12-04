@@ -500,6 +500,164 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The method `endsWith`: whether this array's last index holds an element
+   * equal to the given value (by the data model's equality, see
+   * `BaseFabricValue.equals()`). A hole there, or an empty array, is `false`.
+   *
+   * @param {BaseFabricValue} item The value.
+   * @returns {FabricBoolean} The answer.
+   */
+  _model_endsWith(item) {
+    const elements = this.#elements;
+    const last     = elements[elements.length - 1];
+
+    return FabricBoolean.from((last !== undefined) && last.equals(item));
+  }
+
+  /**
+   * The method `endsWithSeq`: whether this array ends with the elements of
+   * the given one, a hole in this array matching nothing. Every array ends
+   * with the empty array.
+   *
+   * @param {BaseFabricValue} seq The array to look for, which has no holes.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not an array without
+   *   holes.
+   */
+  _model_endsWithSeq(seq) {
+    const search = FabricArray.#seqArg('endsWithSeq', seq);
+    const at     = this.#elements.length - search.length;
+
+    return FabricBoolean.from((at >= 0) && this.#matchesAt(search, at));
+  }
+
+  /**
+   * The method `locate`: the index of the first element at or after the
+   * keyword argument `from` (see `BaseFabricValue._prot_searchFrom()`;
+   * default `0`) which is equal to the given value (by the data model's
+   * equality), or `void` if there is none. Holes are skipped.
+   *
+   * @param {BaseFabricValue} item The value.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `from` is not an `int`.
+   */
+  _model_locate(item, keywords = null) {
+    const from  = this._prot_searchFrom(keywords, this.length, 0);
+    const items = this.items();
+
+    while (items.next()) {
+      const element = items.element;
+
+      if ((element !== null) && (items.index >= from)
+          && element.equals(item)) {
+        return FabricInt.from(items.index);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `locateLast`: the index of the last element at or before the
+   * keyword argument `from` (default the length) which is equal to the given
+   * value, or `void` if there is none. Holes are skipped.
+   *
+   * @param {BaseFabricValue} item The value.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `from` is not an `int`.
+   */
+  _model_locateLast(item, keywords = null) {
+    const length = this.length;
+    const from   = this._prot_searchFrom(keywords, length, length);
+    const items  = this.items();
+    let   result = null;
+
+    while (items.next() && (items.index <= from)) {
+      const element = items.element;
+
+      if ((element !== null) && element.equals(item)) {
+        result = items.index;
+      }
+    }
+
+    return (result === null) ? null : FabricInt.from(result);
+  }
+
+  /**
+   * The method `locateLastSeq`: the index of the last occurrence of the
+   * given array's elements, in order and with no hole among them, starting
+   * at or before the keyword argument `from` (default the length), or `void`
+   * if there is none. The empty array occurs at `from`.
+   *
+   * @param {BaseFabricValue} seq The array to look for, which has no holes.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not an array without
+   *   holes, or `from` is not an `int`.
+   */
+  _model_locateLastSeq(seq, keywords = null) {
+    const search = FabricArray.#seqArg('locateLastSeq', seq);
+    const length = this.length;
+    const from   = this._prot_searchFrom(keywords, length, length);
+    const last   = Math.min(from, length - search.length);
+
+    if (search.length === 0) {
+      return FabricInt.from(from);
+    }
+
+    const items  = this.items();
+    let   result = null;
+
+    while (items.next() && (items.index <= last)) {
+      if ((items.element !== null) && this.#matchesAt(search, items.index)) {
+        result = items.index;
+      }
+    }
+
+    return (result === null) ? null : FabricInt.from(result);
+  }
+
+  /**
+   * The method `locateSeq`: the index of the first occurrence of the given
+   * array's elements, in order and with no hole among them, starting at or
+   * after the keyword argument `from` (default `0`), or `void` if there is
+   * none. The empty array occurs at `from`.
+   *
+   * @param {BaseFabricValue} seq The array to look for, which has no holes.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not an array without
+   *   holes, or `from` is not an `int`.
+   */
+  _model_locateSeq(seq, keywords = null) {
+    const search = FabricArray.#seqArg('locateSeq', seq);
+    const length = this.length;
+    const from   = this._prot_searchFrom(keywords, length, 0);
+    const last   = length - search.length;
+
+    if (search.length === 0) {
+      return FabricInt.from(from);
+    }
+
+    const items = this.items();
+
+    while (items.next() && (items.index <= last)) {
+      if ((items.element !== null) && (items.index >= from)
+          && this.#matchesAt(search, items.index)) {
+        return FabricInt.from(items.index);
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * The method `map`: makes an array of the results of calling the given
    * function once for each element, in order of index, with two arguments,
    * the index (an `int`) and the element, each result at its element's
@@ -678,6 +836,37 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * The method `startsWith`: whether this array's first index holds an
+   * element equal to the given value (by the data model's equality). A hole
+   * there, or an empty array, is `false`.
+   *
+   * @param {BaseFabricValue} item The value.
+   * @returns {FabricBoolean} The answer.
+   */
+  _model_startsWith(item) {
+    const first = this.#elements[0];
+
+    return FabricBoolean.from((first !== undefined) && first.equals(item));
+  }
+
+  /**
+   * The method `startsWithSeq`: whether this array starts with the elements
+   * of the given one, a hole in this array matching nothing. Every array
+   * starts with the empty array.
+   *
+   * @param {BaseFabricValue} seq The array to look for, which has no holes.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not an array without
+   *   holes.
+   */
+  _model_startsWithSeq(seq) {
+    const search = FabricArray.#seqArg('startsWithSeq', seq);
+
+    return FabricBoolean.from((search.length <= this.#elements.length)
+      && this.#matchesAt(search, 0));
+  }
+
+  /**
    * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
    * which accepts `void`: the element at the given index, or `void` if there
    * is none: if the index is out of range (negative included) or at a hole.
@@ -721,6 +910,29 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return result;
+  }
+
+  /**
+   * Indicates whether the given elements occur in this array at an index,
+   * which leaves room for all of them: each index holds an element (not a
+   * hole) equal to the corresponding one.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} search The elements.
+   * @param {number} at The index, in `0 <= at <= length - search.length`.
+   * @returns {boolean} `true` iff so.
+   */
+  #matchesAt(search, at) {
+    const elements = this.#elements;
+
+    for (let i = 0; i < search.length; i++) {
+      const element = elements[at + i];
+
+      if ((element === undefined) || !element.equals(search[i])) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -1008,6 +1220,33 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return result;
+  }
+
+  /**
+   * Gets the elements of a search method's sequence argument, which must be
+   * an array without holes.
+   *
+   * @param {string} name The method's name, for an error.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {ReadonlyArray<BaseFabricValue>} Its elements, in order.
+   * @throws {FabrivalRuntimeError} Thrown if `arg` is not an array, or has a
+   *   hole.
+   */
+  static #seqArg(name, arg) {
+    if (!(arg instanceof FabricArray)) {
+      throw FabrivalRuntimeError.methodArgType(
+        name, 1, 'array', arg.typeName);
+    } else if (arg.#size !== arg.#elements.length) {
+      const items = arg.items();
+
+      while (items.next()) {
+        if (items.element === null) {
+          throw FabrivalRuntimeError.methodArgHole(name, 1, items.index);
+        }
+      }
+    }
+
+    return arg.#elements;
   }
 
   /**
@@ -1339,6 +1578,10 @@ export class FabricArray extends BaseFabricValue {
     this._prot_variadic('overlay');
     this._prot_variadic('with');
     this._prot_variadic('without');
+    this._prot_keywordArgs('locate', ['from']);
+    this._prot_keywordArgs('locateLast', ['from']);
+    this._prot_keywordArgs('locateLastSeq', ['from']);
+    this._prot_keywordArgs('locateSeq', ['from']);
     Object.freeze(this);
   }
 }

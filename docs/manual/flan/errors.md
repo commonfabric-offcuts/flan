@@ -837,7 +837,20 @@ evaluated:
   `<value>`.` -- A method argument which is an `int` outside the range the
   method takes. `<value>` is the argument in plain decimal:
   `exit.break(256)`, whose status is from 0 to 255, is
-  `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``
+  `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``, and so
+  is a byte to search a `blob` for: `#0x[01].locate(256)` is
+  `` Argument 1 of `.locate()` must be from 0 to 255; got `256`. ``
+* `Argument <index> of `.<name>()` must be <expected>; got <what>.` -- A
+  method argument of the right type which is not a value the method takes
+  in that place. A string's search methods take a one-code-point string as
+  an item: `"abc".startsWith("ab")` is `` Argument 1 of `.startsWith()` must
+  be a one-code-point `string`; got a `string` of 2 code points. `` (a
+  string to look for goes to `.startsWithSeq()` and its kin).
+* `Argument <index> of `.<name>()` must not have holes; index <hole> is a
+  hole.` -- An array argument with a hole where the method takes only
+  elements, as the run an array's `.locateSeq()` and its kin look for:
+  `[1, 2].locateSeq([1, void])` is `` Argument 1 of `.locateSeq()` must
+  not have holes; index 1 is a hole. ``
 * `The result of the function given to `.<name>()` must be <expected>; got
   <what>.` -- A result of the function given to a method, which is not what
   the method needs of it, located at the method's call. `<what>` is
@@ -1030,6 +1043,9 @@ evaluated:
   `<key>`. `` for any other,
   `` Keyword argument `append` must be a value of type `boolean`; got
   `<actual>`. `` Each is located at the method call.
+* For the keyword argument `from` of the search methods of the array-like
+  types (`locate` and its kin), `` Keyword argument `from` must be a value
+  of type `int`; got `<actual>`. `` Located at the method call.
 * ``Cannot `break`: its block has finished.`` -- A call of a
   [breaker](../runtime/breaker.md)'s method `break` once the `block` which
   made it has finished. Located at the call. The wording follows only the

@@ -1059,6 +1059,40 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A method argument, an array, which has a hole where the method takes
+   * only elements (as a sequence to search for).
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {number} holeIndex The index of the argument's first hole.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgHole(name, index, holeIndex) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must not have holes; index`
+      + ` ${holeIndex} is a hole.`,
+      { arg: { method: name, index } });
+  }
+
+  /**
+   * A method argument of the right type which is not a value the method
+   * takes in that place, such as a `string` of more than one code point
+   * where one code point is wanted.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {string} expected What the argument must be, as it reads after
+   *   "must be" (e.g. ``a one-code-point `string` ``).
+   * @param {string} got What it is, as it reads after "got".
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgValue(name, index, expected, got) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must be ${expected}; got ${got}.`,
+      { arg: { method: name, index } });
+  }
+
+  /**
    * A method argument of the wrong type.
    *
    * @param {string} name The method name, without the dot.

@@ -2208,9 +2208,9 @@ so does that expression in parentheses. A getter may produce `void` too, where
 what it gets is not there, as the `.name` of an [`iota`](../runtime/iota.md)
 which has no name does, and so may a method which looks something up, where
 what it looks for is not there: a bracket form in a position which accepts
-`void` (see below) for a key or index that does not exist, and a string's
-`.indexOf()` for a string it does not hold. The expression `void` produces `void` and does nothing
-else, as does a [block](#blocks) without a result. A reference to a
+`void` (see below) for a key or index that does not exist, and a
+`.locate()` (or one of its kin) for an element it does not find. The
+expression `void` produces `void` and does nothing else, as does a [block](#blocks) without a result. A reference to a
 [function](#functions)'s optional parameter which the call did not give produces
 `void` too.
 

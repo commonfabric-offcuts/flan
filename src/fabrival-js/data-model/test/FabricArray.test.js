@@ -1080,3 +1080,78 @@ describe('the model method `filter`', () => {
         + ' of class `Function`; got a value of type `int`.'));
   });
 });
+
+describe('the search methods', () => {
+  const asInt = (r) => ((r === null) ? null : Number(r.value));
+  const from  = (n) => new Map([['from', int(n)]]);
+
+  test('`locate` and `locateLast` compare by the data model\'s equality', () => {
+    const a = new FabricArray([int(1), str('1'), int(2), str('1')]);
+
+    expect(asInt(a._model_locate(str('1')))).toBe(1);
+    expect(asInt(a._model_locateLast(str('1')))).toBe(3);
+    expect(a._model_locate(int(9))).toBeNull();
+  });
+
+  test('holes match nothing', () => {
+    const a = build(int(1), { holes: 2 }, int(1));
+
+    expect(asInt(a._model_locate(int(1), from(1)))).toBe(3);
+    expect(asInt(a._model_locateLast(int(1), from(2)))).toBe(0);
+  });
+
+  test.each`
+    label                    | items                              | seq                | from    | first   | last
+    ${'plain'}               | ${[1, 2, 1, 2]}                    | ${[1, 2]}          | ${null} | ${0}    | ${2}
+    ${'with from'}           | ${[1, 2, 1, 2]}                    | ${[1, 2]}          | ${1}    | ${2}    | ${0}
+    ${'empty run'}           | ${[1, 2]}                          | ${[]}              | ${1}    | ${1}    | ${1}
+    ${'empty run, no from'}  | ${[1, 2]}                          | ${[]}              | ${null} | ${0}    | ${2}
+    ${'not found'}           | ${[1, 2]}                          | ${[2, 1]}          | ${null} | ${null} | ${null}
+    ${'longer than it'}      | ${[1]}                             | ${[1, 1]}          | ${null} | ${null} | ${null}
+    ${'past the end'}        | ${[1, 2]}                          | ${[2]}             | ${9}    | ${null} | ${1}
+  `('`locateSeq` and `locateLastSeq`: $label',
+    ({ items, seq, from: f, first, last }) => {
+      const a        = new FabricArray(items.map(int));
+      const s        = new FabricArray(seq.map(int));
+      const keywords = (f === null) ? null : from(f);
+
+      expect(asInt(a._model_locateSeq(s, keywords))).toBe(first);
+      expect(asInt(a._model_locateLastSeq(s, keywords))).toBe(last);
+    });
+
+  test('a run is never found across a hole', () => {
+    const a = build(int(1), { holes: 1 }, int(2), int(1), int(2));
+    const s = new FabricArray([int(1), int(2)]);
+
+    expect(asInt(a._model_locateSeq(s))).toBe(3);
+    expect(a._model_startsWithSeq(s).value).toBe(false);
+    expect(a._model_endsWithSeq(s).value).toBe(true);
+  });
+
+  test('the ends', () => {
+    const a = new FabricArray([str('a'), str('b')]);
+
+    expect(a._model_startsWith(str('a')).value).toBe(true);
+    expect(a._model_endsWith(str('a')).value).toBe(false);
+    expect(new FabricArray([])._model_endsWith(str('a')).value).toBe(false);
+    expect(build({ holes: 1 }, str('a'))._model_startsWith(str('a')).value).toBe(false);
+    expect(a._model_startsWithSeq(new FabricArray([])).value).toBe(true);
+  });
+
+  test('a run with a hole, or not an array, is an error', () => {
+    const a = new FabricArray([int(1)]);
+
+    expect(() => a._model_locateSeq(build(int(1), { holes: 1 })))
+      .toThrow(new FabrivalRuntimeError(
+        'Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole.'));
+    expect(() => a._model_endsWithSeq(str('a')))
+      .toThrow(FabrivalRuntimeError);
+  });
+
+  test('`from` must be an `int`', () => {
+    const a = new FabricArray([int(1)]);
+
+    expect(() => a._model_locate(int(1), new Map([['from', str('x')]])))
+      .toThrow(FabrivalRuntimeError);
+  });
+});

@@ -2,6 +2,7 @@ import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
+import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
 
@@ -257,6 +258,173 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
+   * The method `endsWith`: whether this blob's last byte is the given one.
+   *
+   * @param {BaseFabricValue} item The byte, an `int` from 0 to 255.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not such an `int`.
+   */
+  _model_endsWith(item) {
+    const byte  = FabricBlob.#byteArg('endsWith', item);
+    const bytes = this.#bytes;
+
+    return FabricBoolean.from(
+      (bytes.length !== 0) && (bytes[bytes.length - 1] === byte));
+  }
+
+  /**
+   * The method `endsWithSeq`: whether this blob ends with the bytes of the
+   * given one. Every blob ends with the empty blob.
+   *
+   * @param {BaseFabricValue} seq The blob to look for.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `blob`.
+   */
+  _model_endsWithSeq(seq) {
+    const search = FabricBlob.#seqArg('endsWithSeq', seq);
+    const bytes  = this.#bytes;
+    const at     = bytes.length - search.length;
+
+    return FabricBoolean.from(
+      (at >= 0) && FabricBlob.#matchesAt(bytes, search, at));
+  }
+
+  /**
+   * The method `locate`: the index of the first occurrence of the given byte
+   * at or after the keyword argument `from` (see
+   * `BaseFabricValue._prot_searchFrom()`; default `0`), or `void` if there
+   * is none.
+   *
+   * @param {BaseFabricValue} item The byte, an `int` from 0 to 255.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not such an `int`, or
+   *   `from` is not an `int`.
+   */
+  _model_locate(item, keywords = null) {
+    const byte  = FabricBlob.#byteArg('locate', item);
+    const bytes = this.#bytes;
+    const from  = this._prot_searchFrom(keywords, bytes.length, 0);
+    const at    = bytes.indexOf(byte, from);
+
+    return (at < 0) ? null : FabricInt.from(at);
+  }
+
+  /**
+   * The method `locateLast`: the index of the last occurrence of the given
+   * byte at or before the keyword argument `from` (default the length), or
+   * `void` if there is none.
+   *
+   * @param {BaseFabricValue} item The byte, an `int` from 0 to 255.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not such an `int`, or
+   *   `from` is not an `int`.
+   */
+  _model_locateLast(item, keywords = null) {
+    const byte   = FabricBlob.#byteArg('locateLast', item);
+    const bytes  = this.#bytes;
+    const length = bytes.length;
+    const from   = this._prot_searchFrom(keywords, length, length);
+
+    if (length === 0) {
+      return null;
+    }
+
+    const at = bytes.lastIndexOf(byte, Math.min(from, length - 1));
+
+    return (at < 0) ? null : FabricInt.from(at);
+  }
+
+  /**
+   * The method `locateLastSeq`: the index of the last occurrence of the
+   * given blob's bytes starting at or before the keyword argument `from`
+   * (default the length), or `void` if there is none. The empty blob occurs
+   * at `from`.
+   *
+   * @param {BaseFabricValue} seq The blob to look for.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `blob`, or
+   *   `from` is not an `int`.
+   */
+  _model_locateLastSeq(seq, keywords = null) {
+    const search = FabricBlob.#seqArg('locateLastSeq', seq);
+    const bytes  = this.#bytes;
+    const length = bytes.length;
+    const from   = this._prot_searchFrom(keywords, length, length);
+
+    for (let at = Math.min(from, length - search.length); at >= 0; at--) {
+      if (FabricBlob.#matchesAt(bytes, search, at)) {
+        return FabricInt.from(at);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `locateSeq`: the index of the first occurrence of the given
+   * blob's bytes starting at or after the keyword argument `from` (default
+   * `0`), or `void` if there is none. The empty blob occurs at `from`.
+   *
+   * @param {BaseFabricValue} seq The blob to look for.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `blob`, or
+   *   `from` is not an `int`.
+   */
+  _model_locateSeq(seq, keywords = null) {
+    const search = FabricBlob.#seqArg('locateSeq', seq);
+    const bytes  = this.#bytes;
+    const from   = this._prot_searchFrom(keywords, bytes.length, 0);
+    const last   = bytes.length - search.length;
+
+    for (let at = from; at <= last; at++) {
+      if (FabricBlob.#matchesAt(bytes, search, at)) {
+        return FabricInt.from(at);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * The method `startsWith`: whether this blob's first byte is the given
+   * one.
+   *
+   * @param {BaseFabricValue} item The byte, an `int` from 0 to 255.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not such an `int`.
+   */
+  _model_startsWith(item) {
+    const byte  = FabricBlob.#byteArg('startsWith', item);
+    const bytes = this.#bytes;
+
+    return FabricBoolean.from((bytes.length !== 0) && (bytes[0] === byte));
+  }
+
+  /**
+   * The method `startsWithSeq`: whether this blob starts with the bytes of
+   * the given one. Every blob starts with the empty blob.
+   *
+   * @param {BaseFabricValue} seq The blob to look for.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `blob`.
+   */
+  _model_startsWithSeq(seq) {
+    const search = FabricBlob.#seqArg('startsWithSeq', seq);
+
+    return FabricBoolean.from(
+      (search.length <= this.#bytes.length)
+      && FabricBlob.#matchesAt(this.#bytes, search, 0));
+  }
+
+  /**
    * Gets the byte at the given index.
    *
    * @param {BaseFabricValue} key The index, an `int`.
@@ -408,8 +576,71 @@ export class FabricBlob extends BaseFabricValue {
     return Number(value);
   }
 
+  /**
+   * Gets the byte of a search method's item argument, which must be an `int`
+   * from 0 to 255.
+   *
+   * @param {string} name The method's name, for an error.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {number} The byte.
+   * @throws {FabrivalRuntimeError} Thrown if `arg` is not such an `int`.
+   */
+  static #byteArg(name, arg) {
+    if (!(arg instanceof FabricInt)) {
+      throw FabrivalRuntimeError.methodArgType(name, 1, 'int', arg.typeName);
+    }
+
+    const value = arg.value;
+
+    if ((value < 0n) || (value > 255n)) {
+      throw FabrivalRuntimeError.methodArgRange(name, 1, 0n, 255n, value);
+    }
+
+    return Number(value);
+  }
+
+  /**
+   * Indicates whether the given bytes occur in a buffer at an index, which
+   * leaves room for all of them.
+   *
+   * @param {Uint8Array} bytes The buffer.
+   * @param {Uint8Array} search The bytes.
+   * @param {number} at The index, in `0 <= at <= bytes.length - search.length`.
+   * @returns {boolean} `true` iff so.
+   */
+  static #matchesAt(bytes, search, at) {
+    for (let i = 0; i < search.length; i++) {
+      if (bytes[at + i] !== search[i]) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Gets the bytes of a search method's sequence argument, which must be a
+   * `blob`.
+   *
+   * @param {string} name The method's name, for an error.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {Uint8Array} Its bytes (its own buffer, only to be read).
+   * @throws {FabrivalRuntimeError} Thrown if `arg` is not a `blob`.
+   */
+  static #seqArg(name, arg) {
+    if (!(arg instanceof FabricBlob)) {
+      throw FabrivalRuntimeError.methodArgType(name, 1, 'blob', arg.typeName);
+    }
+
+    return arg.#bytes;
+  }
+
   static {
     this._prot_register();
+    this._prot_keywordArgs('locate', ['from']);
+    this._prot_keywordArgs('locateLast', ['from']);
+    this._prot_keywordArgs('locateLastSeq', ['from']);
+    this._prot_keywordArgs('locateSeq', ['from']);
     Object.freeze(this);
   }
 }

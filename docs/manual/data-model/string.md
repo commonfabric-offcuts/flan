@@ -325,19 +325,24 @@ a string's `.type` is `@string`, a string has:
   an operating system command), or else just before the next `ESC`, `CAN`, or
   `SUB`, or else the end of the string. An unterminated title or hyperlink
   sequence thus counts none, payload and all.
-* `.startsWith(string)`, `.endsWith(string)` -- Whether this string begins
-  or ends with the given one, a `boolean`. Every string begins and ends with
-  `""`.
-* `.indexOf(string)`, `.lastIndexOf(string)` -- The index of the first or
-  the last place the given string occurs in this one, as an `int` counting
-  code points, as `[index]` does; or, where it does not occur, `void`
-  (unlike JavaScript's `-1`), so that `??` gives a default. The empty string
-  occurs at `0` first and at the length last.
+* `.locate(item)`, `.locateLast(item)`, `.locateSeq(string)`,
+  `.locateLastSeq(string)` -- The index of the first or the last place the
+  given code point (a one-code-point string) or string occurs in this one,
+  as an `int` counting code points, as `[index]` does; or, where it does not
+  occur, `void`, so that `??` gives a default and `?` makes a test
+  (`s.locateSeq(t)?` is whether `s` holds `t`). Each takes the keyword
+  argument `from:`, where the search starts.
+* `.startsWith(item)`, `.endsWith(item)`, `.startsWithSeq(string)`,
+  `.endsWithSeq(string)` -- Whether this string begins or ends with the
+  given code point or string, a `boolean`. Every string begins and ends
+  with `""`.
 
-The four compare code points, so a search string never matches part of a
-surrogate pair: half of a pair is not found in a string holding the whole
-pair, though an unpaired surrogate is found where it stands alone. A search
-string that is not a `string` is an error.
+These are the [search methods](README.md#methods) of the array-like types,
+whose overview gives `from:` and the edge cases. They compare code points,
+so a search never matches part of a surrogate pair: half of a pair is not
+found in a string holding the whole pair, though an unpaired surrogate is
+found where it stands alone. An item that is not a one-code-point string,
+and a sequence that is not a `string`, are errors.
 
 ```
 $ fvi 'it[1]' <<<'"aé🎉"'
@@ -355,14 +360,20 @@ $ fvi 'it.displayWidth' <<<'"aé🎉"'
 $ fvi 'it.displayWidth' <<<'"ab\e]0;title"'
 2
 
-$ fvi --write-format=compact '[it.indexOf("b"), it.lastIndexOf("b")]' <<<'"🎉bab"'
-[1,3]
+$ fvi --write-format=compact '[it.locate("b"), it.locateLast("b"), it.locateSeq("ab")]' <<<'"🎉bab"'
+[1,3,2]
 
-$ fvi 'it.indexOf("z") ?? -1' <<<'"abc"'
+$ fvi 'it.locateSeq("z") ?? -1' <<<'"abc"'
 -1
 
-$ fvi --write-format=compact '[it.startsWith("ab"), it.endsWith("ab")]' <<<'"abc"'
+$ fvi --write-format=compact '[it.locateSeq("bc")?, it.locateSeq("z")?]' <<<'"abc"'
 [true,false]
+
+$ fvi --write-format=compact '[it.locate("a", from: 1), it.locateLast("a", from: 2)]' <<<'"abab"'
+[2,2]
+
+$ fvi --write-format=compact '[it.startsWith("a"), it.startsWithSeq("ab"), it.endsWithSeq("ab")]' <<<'"abc"'
+[true,true,false]
 
 $ fvi --write-format=compact 'it.keys()' <<<'"aé🎉"'
 [0,1,2]

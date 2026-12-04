@@ -104,22 +104,6 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `endsWith`: whether this string ends with the given one, by
-   * code point (so a search string never matches half of a surrogate pair).
-   *
-   * @param {BaseFabricValue} other The string to look for.
-   * @returns {FabricBoolean} The answer.
-   */
-  _model_endsWith(other) {
-    const value  = this.#value;
-    const search = FabricString.#searchOf('endsWith', other);
-    const at     = value.length - search.length;
-
-    return FabricBoolean.from(value.endsWith(search)
-      && !FabricString.#splitsAt(value, at));
-  }
-
-  /**
    * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
    * which accepts `void`: the code point at the given code-point index, as a
    * string, or `void` if the index is out of range (negative included). The
@@ -212,27 +196,6 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `indexOf`: the code-point index of the first occurrence of
-   * the given string, or `void` if there is none.
-   *
-   * @param {BaseFabricValue} other The string to look for.
-   * @returns {?FabricInt} The index, or `null` for `void`.
-   */
-  _model_indexOf(other) {
-    const value  = this.#value;
-    const search = FabricString.#searchOf('indexOf', other);
-
-    for (let at = value.indexOf(search); at >= 0;
-      at = value.indexOf(search, at + 1)) {
-      if (FabricString.#isWholeMatch(value, at, search.length)) {
-        return FabricInt.from(FabricString.#codePointsBefore(value, at));
-      }
-    }
-
-    return null;
-  }
-
-  /**
    * The method `keys`: the code-point indices of this string, in order, as
    * an array of `int`s.
    *
@@ -250,40 +213,124 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `lastIndexOf`: the code-point index of the last occurrence of
-   * the given string, or `void` if there is none.
+   * The method `endsWith`: whether this string's last code point is the
+   * given one-code-point string.
    *
-   * @param {BaseFabricValue} other The string to look for.
-   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not a one-code-point
+   *   `string`.
    */
-  _model_lastIndexOf(other) {
-    const value  = this.#value;
-    const search = FabricString.#searchOf('lastIndexOf', other);
-
-    for (let at = value.lastIndexOf(search); at >= 0;
-      at = (at === 0) ? -1 : value.lastIndexOf(search, at - 1)) {
-      if (FabricString.#isWholeMatch(value, at, search.length)) {
-        return FabricInt.from(FabricString.#codePointsBefore(value, at));
-      }
-    }
-
-    return null;
+  _model_endsWith(item) {
+    return this.#endsWith(FabricString.#itemOf('endsWith', item));
   }
 
   /**
-   * The method `startsWith`: whether this string starts with the given one,
+   * The method `endsWithSeq`: whether this string ends with the given one,
    * by code point (so a search string never matches half of a surrogate
-   * pair).
+   * pair). Every string ends with the empty string.
    *
-   * @param {BaseFabricValue} other The string to look for.
+   * @param {BaseFabricValue} seq The string to look for.
    * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `string`.
    */
-  _model_startsWith(other) {
-    const value  = this.#value;
-    const search = FabricString.#searchOf('startsWith', other);
+  _model_endsWithSeq(seq) {
+    return this.#endsWith(FabricString.#searchOf('endsWithSeq', seq));
+  }
 
-    return FabricBoolean.from(value.startsWith(search)
-      && !FabricString.#splitsAt(value, search.length));
+  /**
+   * The method `locate`: the code-point index of the first occurrence of the
+   * given code point at or after the keyword argument `from` (see
+   * `BaseFabricValue._prot_searchFrom()`; default `0`), or `void` if there
+   * is none.
+   *
+   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not a one-code-point
+   *   `string`, or `from` is not an `int`.
+   */
+  _model_locate(item, keywords = null) {
+    return this.#locate(FabricString.#itemOf('locate', item), keywords);
+  }
+
+  /**
+   * The method `locateLast`: the code-point index of the last occurrence of
+   * the given code point at or before the keyword argument `from` (default
+   * the length), or `void` if there is none.
+   *
+   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not a one-code-point
+   *   `string`, or `from` is not an `int`.
+   */
+  _model_locateLast(item, keywords = null) {
+    return this.#locateLast(FabricString.#itemOf('locateLast', item),
+      keywords);
+  }
+
+  /**
+   * The method `locateLastSeq`: the code-point index of the last occurrence
+   * of the given string starting at or before the keyword argument `from`
+   * (default the length), or `void` if there is none. The empty string
+   * occurs at `from`.
+   *
+   * @param {BaseFabricValue} seq The string to look for.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `string`, or
+   *   `from` is not an `int`.
+   */
+  _model_locateLastSeq(seq, keywords = null) {
+    return this.#locateLast(FabricString.#searchOf('locateLastSeq', seq),
+      keywords);
+  }
+
+  /**
+   * The method `locateSeq`: the code-point index of the first occurrence of
+   * the given string starting at or after the keyword argument `from`
+   * (default `0`), or `void` if there is none. The empty string occurs at
+   * `from`.
+   *
+   * @param {BaseFabricValue} seq The string to look for.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The index, or `null` for `void`.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `string`, or
+   *   `from` is not an `int`.
+   */
+  _model_locateSeq(seq, keywords = null) {
+    return this.#locate(FabricString.#searchOf('locateSeq', seq), keywords);
+  }
+
+  /**
+   * The method `startsWith`: whether this string's first code point is the
+   * given one-code-point string.
+   *
+   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `item` is not a one-code-point
+   *   `string`.
+   */
+  _model_startsWith(item) {
+    return this.#startsWith(FabricString.#itemOf('startsWith', item));
+  }
+
+  /**
+   * The method `startsWithSeq`: whether this string starts with the given
+   * one, by code point (so a search string never matches half of a
+   * surrogate pair). Every string starts with the empty string.
+   *
+   * @param {BaseFabricValue} seq The string to look for.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FabrivalRuntimeError} Thrown if `seq` is not a `string`.
+   */
+  _model_startsWithSeq(seq) {
+    return this.#startsWith(FabricString.#searchOf('startsWithSeq', seq));
   }
 
   /** @returns {FabricInt} The model method `get size`: the size. */
@@ -323,6 +370,82 @@ export class FabricString extends BaseFabricValue {
 
     return new FabricString(
       value.slice(at, at + (FabricString.#isPairAt(value, at) ? 2 : 1)));
+  }
+
+  /**
+   * Indicates whether this string ends with the given text, by code point.
+   *
+   * @param {string} search The text.
+   * @returns {FabricBoolean} The answer.
+   */
+  #endsWith(search) {
+    const value = this.#value;
+    const at    = value.length - search.length;
+
+    return FabricBoolean.from(value.endsWith(search)
+      && !FabricString.#splitsAt(value, at));
+  }
+
+  /**
+   * Finds the first whole-code-point occurrence of the given text at or after
+   * the keyword argument `from`.
+   *
+   * @param {string} search The text.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The code-point index, or `null` for `void`.
+   */
+  #locate(search, keywords) {
+    const value = this.#value;
+    const from  = this._prot_searchFrom(keywords, this.length, 0);
+    const start = FabricString.#unitsBefore(value, from);
+
+    for (let at = value.indexOf(search, start); at >= 0;
+      at = value.indexOf(search, at + 1)) {
+      if (FabricString.#isWholeMatch(value, at, search.length)) {
+        return FabricInt.from(FabricString.#codePointsBefore(value, at));
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Finds the last whole-code-point occurrence of the given text starting at
+   * or before the keyword argument `from`.
+   *
+   * @param {string} search The text.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricInt} The code-point index, or `null` for `void`.
+   */
+  #locateLast(search, keywords) {
+    const value  = this.#value;
+    const length = this.length;
+    const from   = this._prot_searchFrom(keywords, length, length);
+    const start  = FabricString.#unitsBefore(value, from);
+
+    for (let at = value.lastIndexOf(search, start); at >= 0;
+      at = (at === 0) ? -1 : value.lastIndexOf(search, at - 1)) {
+      if (FabricString.#isWholeMatch(value, at, search.length)) {
+        return FabricInt.from(FabricString.#codePointsBefore(value, at));
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Indicates whether this string starts with the given text, by code point.
+   *
+   * @param {string} search The text.
+   * @returns {FabricBoolean} The answer.
+   */
+  #startsWith(search) {
+    const value = this.#value;
+
+    return FabricBoolean.from(value.startsWith(search)
+      && !FabricString.#splitsAt(value, search.length));
   }
 
   //
@@ -396,6 +519,36 @@ export class FabricString extends BaseFabricValue {
   static #isWholeMatch(value, at, length) {
     return !FabricString.#splitsAt(value, at)
       && !FabricString.#splitsAt(value, at + length);
+  }
+
+  /**
+   * Gets the text of a search method's item argument, which must be a
+   * one-code-point `string` (a lone surrogate counting as one).
+   *
+   * @param {string} name The method's name, for an error.
+   * @param {BaseFabricValue} arg The argument.
+   * @returns {string} Its text, one code point.
+   * @throws {FabrivalRuntimeError} Thrown if `arg` is not a one-code-point
+   *   `string`.
+   */
+  static #itemOf(name, arg) {
+    if (!(arg instanceof FabricString)) {
+      throw FabrivalRuntimeError.methodArgType(
+        name, 1, 'string', arg.typeName);
+    }
+
+    const text = arg.#value;
+    const size = ((text.length === 2) && FabricString.#isPairAt(text, 0))
+      ? 1
+      : text.length;
+
+    if (size !== 1) {
+      throw FabrivalRuntimeError.methodArgValue(
+        name, 1, 'a one-code-point `string`',
+        `a \`string\` of ${arg.length} code points`);
+    }
+
+    return text;
   }
 
   /**
@@ -480,8 +633,34 @@ export class FabricString extends BaseFabricValue {
     return (at > 0) && FabricString.#isPairAt(value, at - 1);
   }
 
+  /**
+   * Gets the code-unit index of a code-point index, in place: the index
+   * itself when the string has no surrogates.
+   *
+   * @param {string} value The string.
+   * @param {number} index The code-point index, in `0 <= index <= length`.
+   * @returns {number} The code-unit index.
+   */
+  static #unitsBefore(value, index) {
+    if (!FabricString.#SURROGATE_REGEX.test(value)) {
+      return index;
+    }
+
+    let at = 0;
+
+    for (let i = 0; i < index; i++) {
+      at += FabricString.#isPairAt(value, at) ? 2 : 1;
+    }
+
+    return at;
+  }
+
   static {
     this._prot_register();
+    this._prot_keywordArgs('locate', ['from']);
+    this._prot_keywordArgs('locateLast', ['from']);
+    this._prot_keywordArgs('locateLastSeq', ['from']);
+    this._prot_keywordArgs('locateSeq', ['from']);
     Object.freeze(this);
   }
 }

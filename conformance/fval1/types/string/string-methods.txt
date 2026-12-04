@@ -267,49 +267,50 @@ $ fvi --write-format=compact 'it[6].displayWidth' < value-9.fval
 --
 
 #
-# The search methods: `startsWith`, `endsWith`, `indexOf`, `lastIndexOf`.
-# Indexes count code points, a surrogate pair being one; a match never
-# starts or ends inside a pair. Not found is `void` (here defaulted with
-# `??`).
+# The search methods: `locate`, `locateLast`, `locateSeq`, `locateLastSeq`,
+# and `startsWith`, `endsWith`, `startsWithSeq`, `endsWithSeq` (see also
+# `flan/iteration/iteration-search.txt`). Indexes count code points, a
+# surrogate pair being one; a match never starts or ends inside a pair. Not
+# found is `void` (here defaulted with `??`).
 #
 
 $ fvi --no-read --write-format=compact \
-  '["abcabc".indexOf("bc"), "abcabc".lastIndexOf("bc")]'
+  '["abcabc".locateSeq("bc"), "abcabc".locateLastSeq("bc")]'
 [1,4]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["abcabc".indexOf("z") ?? -1, "abcabc".lastIndexOf("z") ?? -1]'
+  '["abcabc".locateSeq("z") ?? -1, "abcabc".locateLastSeq("z") ?? -1]'
 [-1,-1]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["abc".indexOf(""), "abc".lastIndexOf(""), "".indexOf(""), "".indexOf("a") ?? -1]'
+  '["abc".locateSeq(""), "abc".locateLastSeq(""), "".locateSeq(""), "".locate("a") ?? -1]'
 [0,3,0,-1]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{1f600}x\u{1f600}x".indexOf("x"), "\u{1f600}x\u{1f600}x".lastIndexOf("x")]'
+  '["\u{1f600}x\u{1f600}x".locate("x"), "\u{1f600}x\u{1f600}x".locateLast("x")]'
 [1,3]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{1f600}".indexOf("\u{de00}") ?? -1, "\u{d83d}x".indexOf("x"), "x\u{d83d}".lastIndexOf("\u{d83d}")]'
+  '["\u{1f600}".locate("\u{de00}") ?? -1, "\u{d83d}x".locate("x"), "x\u{d83d}".locateLast("\u{d83d}")]'
 [-1,1,1]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{dc00}b\u{d800}b\u{dc00}".indexOf("b"), "\u{dc00}b\u{d800}b\u{dc00}".lastIndexOf("b"), "ab\u{d800}".lastIndexOf("b")]'
+  '["\u{dc00}b\u{d800}b\u{dc00}".locate("b"), "\u{dc00}b\u{d800}b\u{dc00}".locateLast("b"), "ab\u{d800}".locateLast("b")]'
 [1,3,1]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["abc".startsWith("ab"), "abc".startsWith("bc"), "abc".startsWith("")]'
+  '["abc".startsWithSeq("ab"), "abc".startsWithSeq("bc"), "abc".startsWithSeq("")]'
 [true,false,true]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["abc".endsWith("bc"), "abc".endsWith("ab"), "abc".endsWith("")]'
+  '["abc".endsWithSeq("bc"), "abc".endsWithSeq("ab"), "abc".endsWithSeq("")]'
 [true,false,true]
 --
 
@@ -318,10 +319,10 @@ $ fvi --no-read --write-format=compact \
 [false,false,true]
 --
 
-$ fvi --no-read '"abc".indexOf(1)'
+$ fvi --no-read '"abc".locateSeq(1)'
 --
 stderr:
-program:1:15: Argument 1 of `.indexOf()` must be a value of type `string`; got `int`.
+program:1:17: Argument 1 of `.locateSeq()` must be a value of type `string`; got `int`.
 --
 exit 1
 

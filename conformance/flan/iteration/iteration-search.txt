@@ -1,0 +1,190 @@
+#
+# The search methods of the array-like types (arrays, strings, `blob`s):
+# `locate`, `locateLast` (one element), `locateSeq`, `locateLastSeq` (a run
+# of elements, a value of the receiver's type), and `startsWith`,
+# `endsWith`, `startsWithSeq`, `endsWithSeq`. The `locate` methods yield the
+# index, or `void` where there is none; the others a `boolean`. Elements are
+# compared by the data model's equality, never an error across types. A
+# hole matches nothing, so a run is never found across one.
+#
+
+$ fvi --no-read --write-format=compact '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1"), [1, "1"].locate(@x) ?? @none]'
+[1,3,@none]
+--
+
+$ fvi --no-read --write-format=compact '[[[1], [1, 2]].locate([1, 2]), [{ a: 1 }].locate({ a: 1 }), [1.0, 1].locate(1)]'
+[1,0,1]
+--
+
+$ fvi --no-read --write-format=compact '[[1, void, 2, 3, 2, 3].locateSeq([2, 3]), [1, void, 2, 3, 2, 3].locateLastSeq([2, 3]), [1, void, 2].locateSeq([1, 2]) ?? @none]'
+[2,4,@none]
+--
+
+$ fvi --no-read --write-format=compact '[[void, 1].locate(1), [void * 5, 1, void * 5].locateLast(1), [void].locate(1) ?? @none]'
+[1,5,@none]
+--
+
+$ fvi --no-read --write-format=compact '["a\u{1f600}b\u{1f600}".locate("\u{1f600}"), "a\u{1f600}b\u{1f600}".locateLast("\u{1f600}"), "abcabc".locateSeq("bc"), "abcabc".locateLastSeq("bc")]'
+[1,3,1,4]
+--
+
+$ fvi --no-read --write-format=compact '[#0x[01020102].locate(2), #0x[01020102].locateLast(2), #0x[01020102].locateSeq(#0x[0102]), #0x[01020102].locateLastSeq(#0x[0102])]'
+[1,3,0,2]
+--
+
+#
+# `from:`, clamped to the range 0 through the length: forward searches start
+# at it, backward ones find the last match starting at or before it.
+#
+
+$ fvi --no-read --write-format=compact '[[1, 2, 1, 2].locate(1, from: 1), [1, 2, 1, 2].locateLast(1, from: 1), [1, 2, 1, 2].locateSeq([1, 2], from: 1), [1, 2, 1, 2].locateLastSeq([1, 2], from: 1)]'
+[2,0,2,0]
+--
+
+$ fvi --no-read --write-format=compact '["abab".locate("a", from: -5), "abab".locate("a", from: 9) ?? @none, "abab".locateLast("a", from: -5), "abab".locateLast("b", from: 99)]'
+[0,@none,0,3]
+--
+
+$ fvi --no-read --write-format=compact '[#0x[0102].locate(1, from: 1) ?? @none, #0x[0102].locateLast(2, from: 0) ?? @none, #0x[010201].locateSeq(#0x[01], from: 1)]'
+[@none,@none,2]
+--
+
+#
+# An empty run occurs at every index from 0 through the length: found at
+# `from` (or 0 forward, or the length backward); every value starts and ends
+# with it.
+#
+
+$ fvi --no-read --write-format=compact '[[1, 2].locateSeq([]), [1, 2].locateLastSeq([]), [1, 2].locateSeq([], from: 1), [1, 2].locateSeq([], from: 9), [].locateLastSeq([])]'
+[0,2,1,2,0]
+--
+
+$ fvi --no-read --write-format=compact '["abc".locateSeq(""), "abc".locateLastSeq(""), "abc".locateLastSeq("", from: 1), #0x[01].locateSeq(#0x[]), #0x[01].locateLastSeq(#0x[])]'
+[0,3,1,0,1]
+--
+
+$ fvi --no-read --write-format=compact '[[1].startsWithSeq([]), [].endsWithSeq([]), "".startsWithSeq(""), #0x[].endsWithSeq(#0x[])]'
+[true,true,true,true]
+--
+
+#
+# The ends.
+#
+
+$ fvi --no-read --write-format=compact '[[@a, @b].startsWith(@a), [@a, @b].endsWith(@a), [void, @a].startsWith(@a), [].endsWith(@a), [@a, @b].startsWithSeq([@a, @b]), [@a, @b].endsWithSeq([@b])]'
+[true,false,false,false,true,true]
+--
+
+$ fvi --no-read --write-format=compact '["abc".startsWith("a"), "abc".endsWith("c"), "abc".startsWithSeq("ab"), "abc".endsWithSeq("ab"), "".startsWith("a")]'
+[true,true,true,false,false]
+--
+
+$ fvi --no-read --write-format=compact '[#0x[0102].startsWith(1), #0x[0102].endsWith(1), #0x[0102].startsWithSeq(#0x[0102]), #0x[0102].endsWithSeq(#0x[010203])]'
+[true,false,true,false]
+--
+
+#
+# Surrogates: a match never splits a pair; an unpaired surrogate is found
+# where it stands alone.
+#
+
+$ fvi --no-read --write-format=compact '["\u{1f600}".locate("\u{de00}") ?? @none, "\u{d83d}x".locate("\u{d83d}"), "\u{1f600}".startsWith("\u{d83d}"), "a\u{d83d}".endsWith("\u{d83d}")]'
+[@none,0,false,true]
+--
+
+$ fvi --no-read --write-format=compact '["\u{1f600}x\u{1f600}x".locate("x", from: 2), "\u{1f600}x\u{1f600}x".locateLastSeq("\u{1f600}x", from: 1)]'
+[3,0]
+--
+
+#
+# `?` and `??` with `locate`: "contains" is `locateSeq(...)?`.
+#
+
+$ fvi --no-read --write-format=compact '["abc".locateSeq("bc")?, "abc".locateSeq("z")?, [1, 2].locate(3)?, "abc".locateSeq("z") ?? -1]'
+[true,false,false,-1]
+--
+
+$ fvi --no-read --write-format=compact 'const ?i = [1, 2].locate(3); [i?, i ?? @none]'
+[false,@none]
+--
+
+#
+# Errors.
+#
+
+$ fvi --no-read '"abc".startsWith("ab")'
+--
+stderr:
+program:1:18-21: Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points.
+--
+exit 1
+
+$ fvi --no-read '"abc".locate(1)'
+--
+stderr:
+program:1:14: Argument 1 of `.locate()` must be a value of type `string`; got `int`.
+--
+exit 1
+
+$ fvi --no-read '"abc".locateSeq(@a)'
+--
+stderr:
+program:1:17-18: Argument 1 of `.locateSeq()` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].locate(256)'
+--
+stderr:
+program:1:16-18: Argument 1 of `.locate()` must be from 0 to 255; got `256`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].locateLast("a")'
+--
+stderr:
+program:1:20-22: Argument 1 of `.locateLast()` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '#0x[01].endsWithSeq([1])'
+--
+stderr:
+program:1:21-23: Argument 1 of `.endsWithSeq()` must be a value of type `blob`; got `array`.
+--
+exit 1
+
+$ fvi --no-read '[1, 2].locateSeq("ab")'
+--
+stderr:
+program:1:18-21: Argument 1 of `.locateSeq()` must be a value of type `array`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[1, 2].locateSeq([1, void])'
+--
+stderr:
+program:1:18-26: Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole.
+--
+exit 1
+
+$ fvi --no-read '"abc".locate("b", from: "x")'
+--
+stderr:
+program:1:1-28: Keyword argument `from` must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[1].startsWith(1, from: 0)'
+--
+stderr:
+program:1:1-26: Method `.startsWith()` takes no keyword argument `from`.
+--
+exit 1
+
+$ fvi --no-read '"abc".indexOf("b")'
+--
+stderr:
+program:1:1-18: Cannot call `.indexOf()` on a value of type `string`.
+--
+exit 1

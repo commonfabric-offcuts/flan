@@ -136,18 +136,32 @@ its `.type` is `@blob`, a `blob` has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
+* `.endsWith(item)`, `.endsWithSeq(blob)` -- Whether this blob ends with the
+  given byte (an `int` from 0 to 255) or the bytes of the given blob, a
+  `boolean`. Every blob ends with `#0x[]`.
 * `.forEach(function)` -- Calls the function once for each byte, in order,
   with two arguments: the index and the byte (both `int`s). It is a call
   like any other, as with an [array](array.md#methods)'s `forEach`, and it
   [produces `void`](../flan/README.md#producing-void).
 * `.keys()` -- Makes an array of this blob's indices, `0` through one less
   than the length, as `int`s.
+* `.locate(item)`, `.locateLast(item)`, `.locateSeq(blob)`,
+  `.locateLastSeq(blob)` -- The index of the first or the last place the
+  given byte (an `int` from 0 to 255), or the bytes of the given blob, occur
+  in this one; or, where there is none, `void`. Each takes the keyword
+  argument `from:`, where the search starts. These are the
+  [search methods](README.md#methods) of the array-like types, whose
+  overview gives `from:` and the edge cases. A byte argument that is not an
+  `int` in that range, and a sequence that is not a `blob`, are errors.
 * `.map(function)` -- Makes a blob of the results of calling the function as
   `forEach` does, each result in its byte's place. Each result must be an
   `int` from 0 to 255; `void` and anything else are errors. Where every
   result is the byte it was called with, the result is this blob itself.
 * `.length` -- Gets the length in bytes.
 * `.size` -- Also gets the length in bytes (the same as `.length`).
+* `.startsWith(item)`, `.startsWithSeq(blob)` -- Whether this blob starts
+  with the given byte or the bytes of the given blob, as `endsWith` and
+  `endsWithSeq` ask of its end.
 
 ```
 $ fvi 'it[1]' <<<'#0x[00ff10]'
@@ -167,6 +181,12 @@ $ fvi 'let sum = 0; it.forEach(fn (i, b) { sum = sum + b }); sum' <<<'#0x[00ff10
 
 $ fvi 'it.map(fn (i, b) => 255 - b)' <<<'#0x[00ff10]'
 #0x[ff00ef]
+
+$ fvi --write-format=compact '[it.locate(255), it.locateSeq(#0x[ff10]), it.locate(7) ?? -1]' <<<'#0x[00ff10]'
+[1,1,-1]
+
+$ fvi --write-format=compact '[it.startsWith(0), it.endsWithSeq(#0x[10])]' <<<'#0x[00ff10]'
+[true,true]
 ```
 
 ## References
