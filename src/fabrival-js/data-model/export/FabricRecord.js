@@ -1,5 +1,5 @@
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
-import { IdentifierUtil, StringUtil } from '@this/util';
+import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
@@ -182,78 +182,6 @@ export class FabricRecord extends BaseFabricValue {
     return changes
       ? new FabricRecord([...this.#properties, ...pairs])
       : this;
-  }
-
-  /**
-   * Equal by the intra-type rule if the two values at every key are, by
-   * their own comparison. The key set is the record's shape: two of
-   * different key sets are an error, as are two with values of different
-   * shapes at a key, so every value is visited, whatever an earlier one's
-   * answer.
-   *
-   * @override
-   */
-  _impl_equalsIntraType(other) {
-    const that = /** @type {FabricRecord} */ (other);
-
-    FabricRecord.#mustHaveSameKeys(this, that);
-
-    let result = true;
-    let key    = '';
-
-    try {
-      for (const entry of this.#properties) {
-        key = entry[0];
-
-        const otherValue = /** @type {BaseFabricValue} */ (
-          that.#properties.get(key));
-
-        if (!entry[1].equalsIntraType(otherValue)) {
-          result = false;
-        }
-      }
-    } catch (e) {
-      throw FabrivalRuntimeError.inComparedPart(e, FabricRecord.#keyStep(key));
-    }
-
-    return result;
-  }
-
-  /**
-   * Value by value in key order, by the intra-type rule: the first key at
-   * which the two values are not equal decides, as those two compare, so
-   * that the records are unordered if those two values are. The shape, and
-   * the visiting of every value, are as in {@link #_impl_equalsIntraType}.
-   *
-   * @override
-   */
-  _impl_compareIntraType(other) {
-    const that = /** @type {FabricRecord} */ (other);
-
-    FabricRecord.#mustHaveSameKeys(this, that);
-
-    let result = 0;
-    let key    = '';
-
-    try {
-      for (const entry of this.#properties) {
-        key = entry[0];
-
-        const otherValue = /** @type {BaseFabricValue} */ (
-          that.#properties.get(key));
-        const one        = entry[1].compareIntraType(otherValue);
-
-        // The first answer which is not "equal" is the records', `NaN`
-        // (unordered) included.
-        if (result === 0) {
-          result = one;
-        }
-      }
-    } catch (e) {
-      throw FabrivalRuntimeError.inComparedPart(e, FabricRecord.#keyStep(key));
-    }
-
-    return result;
   }
 
   /** @override */
@@ -666,71 +594,6 @@ export class FabricRecord extends BaseFabricValue {
 
       default: {
         return null;
-      }
-    }
-  }
-
-  /**
-   * Gets the step of a comparison mismatch's path (see
-   * `FabrivalRuntimeError.inComparedPart()`) for the property of a key: the
-   * key as a Flan bracket form, `[@<name>]` for a name which is an
-   * identifier, and `[@"<name>"]` with the string escapes otherwise.
-   *
-   * @param {string} name The key's name.
-   * @returns {string} The step.
-   */
-  static #keyStep(name) {
-    if (IdentifierUtil.isIdentifier(name)) {
-      return `[@${name}]`;
-    }
-
-    let quoted = '';
-
-    for (const ch of name) {
-      const code = /** @type {number} */ (ch.codePointAt(0));
-
-      if ((ch === '"') || (ch === '\\')) {
-        quoted += `\\${ch}`;
-      } else if ((code < 0x20) || (code === 0x7f)
-          || ((code >= 0xd800) && (code <= 0xdfff))) {
-        quoted += `\\u{${code.toString(16)}}`;
-      } else {
-        quoted += ch;
-      }
-    }
-
-    return `[@"${quoted}"]`;
-  }
-
-  /**
-   * Checks that two records have the same key set, which is their shape for
-   * the intra-type comparisons. Both are in key order, so records of one key
-   * set have equal keys in step, and at the first step where they do not,
-   * the lesser key (or the only one, if one record has run out) is one the
-   * other record lacks.
-   *
-   * @param {FabricRecord} one A record.
-   * @param {FabricRecord} two Another.
-   * @throws {FabrivalRuntimeError} Thrown if the key sets differ, naming the
-   *   first key in key order which only one of the two has.
-   */
-  static #mustHaveSameKeys(one, two) {
-    const myKeys    = one.#properties.keys();
-    const theirKeys = two.#properties.keys();
-
-    for (;;) {
-      const mine   = myKeys.next();
-      const theirs = theirKeys.next();
-
-      if (mine.done && theirs.done) {
-        return;
-      } else if (mine.value !== theirs.value) {
-        const takeTheirs = mine.done
-          || (!theirs.done
-            && (StringUtil.compareStrings(theirs.value, mine.value) < 0));
-
-        throw FabrivalRuntimeError.cannotCompareKeySets(
-          /** @type {string} */ (takeTheirs ? theirs.value : mine.value));
       }
     }
   }

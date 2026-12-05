@@ -37,7 +37,7 @@ Contents:
   methods, which the comparison operators call: `:==:` and `:!=:`, which say
   whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
   which say how two values are ordered; and `==`, `!=`, `<`, `<=`, `>`,
-  `>=`, and `<=>`, which compare two values of one shape.
+  `>=`, and `<=>`, which compare two values of one type.
 
 ## Runtime values
 

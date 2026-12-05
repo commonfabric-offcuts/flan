@@ -20,15 +20,13 @@ the [data model](../data-model/README.md#equality) defines:
 * **The intra-type comparisons**, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
   `<=>`, are the
   [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons)
-  of the data model: they compare two values of one
-  [shape](../data-model/README.md#shape), like with like, and two values of
-  different shapes are an error to compare. Two values of different types
-  are of different shapes, and so are two arrays of different lengths, two
-  records of different keys, two instances of different tags, two `quant`s
-  of different units, two objects of different classes, and two values with
-  such a pair among their parts. `float`s are compared as IEEE 754 compares
-  them, so `nan` is equal to nothing, itself included, and is neither
-  before nor after anything, and `-0.` is equal to `0.`.
+  of the data model: they compare two values of one type, like with like,
+  and two values of different types are an error to compare. Past that,
+  they are the inter-type comparisons, parts and all, but for two types:
+  `float`s are compared as IEEE 754 compares them, so `nan` is equal to
+  nothing, itself included, and is neither before nor after anything, and
+  `-0.` is equal to `0.`; and two `quant`s must be of one unit, and are
+  compared as their values are.
 
 ```
 $ fvi --no-read --write-format=compact '[nan :==: nan, nan == nan]; [-0. :==: 0., -0. == 0.]; [1. :==: 1.0, 1. == 1.0]'
@@ -250,16 +248,17 @@ program:1:1-15: Cannot call `."op :<:"()` on a value of type `int`.
 ## The intra-type comparisons
 
 * `<a> == <b>`, which is `intrinsics."infix =="(<a>, <b>)` -- `true` if the
-  two values, which must be of one shape, are
-  [equal by the intra-type comparison](../data-model/README.md#equality-within-a-shape),
+  two values, which must be of one type, are
+  [equal by the intra-type comparison](../data-model/README.md#the-intra-type-comparisons),
   and `false` if not.
 * `<a> != <b>`, which is `intrinsics."infix !="(<a>, <b>)` -- The opposite
-  of `==` for two values of one shape, and the error `==` is for two of
-  different shapes.
+  of `==` for two values which can be compared, and the error `==` is for
+  two which cannot.
 
-The other five say how two values of one shape stand in the
-[intra-type order](../data-model/README.md#order-within-a-shape), in which
-two values are equal, or one is before the other, or the two are unordered:
+The other five say how two values of one type stand in the
+[intra-type order](../data-model/README.md#the-intra-type-comparisons), in
+which two values are equal, or one is before the other, or the two are
+unordered:
 
 * `<a> <=> <b>`, which is `intrinsics."infix <=>"(<a>, <b>)` -- **The
   quaternary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
@@ -277,9 +276,11 @@ two values are equal, or one is before the other, or the two are unordered:
 The trinary compare `:<=>:` has three answers because the order of all
 values is total: of any two values, one is before the other or they are
 equal. The quaternary compare has a fourth, because the intra-type order is
-partial: a `nan` is neither before, nor equal to, nor after any `float`. So
-all four of `<`, `<=`, `>`, and `>=` are `false` for an unordered pair, and
-"not before" does not mean "equal or after."
+partial: a `nan` is neither before, nor equal to, nor after any `float`,
+and likewise a `quant` whose value is `nan` with any `quant` of its unit.
+Those are the only unordered pairs. So all four of `<`, `<=`, `>`, and `>=`
+are `false` for an unordered pair, and "not before" does not mean "equal or
+after."
 
 ```
 $ fvi --no-read --write-format=compact '"a" == "a"; 1 == 2; 1 != 2; [1, 2] == [1, 2]'
@@ -326,13 +327,6 @@ program:1:1-6: Cannot compare values of different types: `int`, `float`.
 
 Two values of one type, type by type:
 
-* [`null`](../data-model/null.md), [`undefined`](../data-model/undefined.md),
-  [`boolean`](../data-model/boolean.md), [`int`](../data-model/int.md),
-  [`string`](../data-model/string.md), [`symbol`](../data-model/symbol.md),
-  [`blob`](../data-model/blob.md), [`hash`](../data-model/hash.md), and
-  [`iota`](./iota.md) -- As the inter-type comparisons compare them. Any two
-  values of one of these types are of one shape: two strings or two `blob`s
-  of different lengths, and two hashes of different algorithm tags.
 * [`float`](../data-model/float.md) -- As IEEE 754 compares them.
 * [`quant`](../data-model/quant.md) -- The two must be of one unit, and are
   compared as their values are by these comparisons: so two with `float`
@@ -340,70 +334,36 @@ Two values of one type, type by type:
   error, ``Cannot compare quants of different units: `<unit>`, `<unit>`.``,
   and two of one unit whose values are an `int` and a `float` are the error
   of two types, for those values.
-* [`array`](../data-model/array.md) -- The two must be of one length, and
-  are compared index by index. A hole is equal to a hole, and is before any
-  element. Two of different lengths are a runtime error: ``Cannot compare
-  arrays of different lengths: <length>, <length>.``
-* [`record`](../data-model/record.md) -- The two must have the same keys,
-  and are compared value by value, in the order of the keys. Two of
-  different keys are a runtime error, ``Cannot compare records of different
-  keys: only one has `<key>`.``, which names the first key, in the order of
-  keys, which only one of the two has.
-* [`instance`](../data-model/instance.md) -- The two must be of one tag, and
-  are compared as their payloads are. Two of different tags are a runtime
-  error: ``Cannot compare instances of different tags: `<tag>`, `<tag>`.``
-* [`object`](./object.md) -- The two must be of one
-  [class](./object.md#the-value). An object is equal only to itself, and two
-  are ordered as their `iota`s are. Two of different classes are a runtime
-  error: ``Cannot compare objects of different classes: `<class>`,
-  `<class>`.``
-
-The parts of two values are compared by these same comparisons' rule, each
-by the method of the part of the first value. So a difference of shape
-between two parts is the error it would be for the parts alone, wherever
-the parts are; and it is the error whatever else is so of the two values,
-an earlier part which already differs included. The message of a
-difference found among the parts begins with where in the two values the
-parts are, ``At `<path>`: ``, the path being the steps from the values to
-the parts, written as Flan writes them: `[<index>]` for an array element,
-`[@<key>]` for a record property (the key quoted, `[@"<key>"]`, if it is
-not an identifier), and `.payload` for an instance's payload. A difference
-between the two values themselves has no such beginning.
+* Every other type -- As the inter-type comparisons compare them, parts and
+  all. So two arrays of different lengths, two records of different keys,
+  and two instances of different tags are compared, and are not equal;
+  their parts are compared as `:==:` and `:<=>:` compare them, a `float`
+  among them included; and two [objects](./object.md) are compared by
+  identity and sequence number, whatever their
+  [classes](./object.md#the-value). (That last may change if types and
+  classes are ever unified.)
 
 ```
-$ fvi --no-read '[1, 2] == [1, 2, 3]'
-program:1:1-19: Cannot compare arrays of different lengths: 2, 3.
+$ fvi --no-read --write-format=compact '[[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]]
+[[1] < [1, 0], { a: 9 } < { b: 0 }, #T@1(9) < #U@1(0), [1, "x"] < [2, 5]]
+[[nan] == [nan], [-0.] == [0.], [-0.] < [0.], ([nan, 1] <=> [nan, 2]) ?? @unordered]'
+[false,false,true,false]
+[true,true,true,true]
+[true,false,true,@"<"]
 
-$ fvi --no-read '{ a: 1, c: 2 } == { a: 1, b: 2, c: 3 }'
-program:1:1-38: Cannot compare records of different keys: only one has `b`.
-
-$ fvi --no-read '[1, "x"] == [2, 5]'
-program:1:1-18: At `[1]`: Cannot compare values of different types: `string`, `int`.
-
-$ fvi --no-read '[{ a: [1, 2] }] < [{ a: [1, @b] }]'
-program:1:1-34: At `[0][@a][1]`: Cannot compare values of different types: `int`, `symbol`.
-
-$ fvi --no-read '[#T@1{ b: 1 }] == [#T@1{ c: 1 }]'
-program:1:1-32: At `[0].payload`: Cannot compare records of different keys: only one has `b`.
+$ fvi --no-read --write-format=compact '[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]]
+[[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [void, 2] < [0, 1], #T@1(2) <=> #T@1(1)]'
+[true,true,true,false]
+[true,true,true,@">"]
 
 $ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
 program:1:1-30: Cannot compare quants of different units: `m`, `s`.
 
-$ fvi --no-read 'stdout == iota'
-program:1:1-14: Cannot compare objects of different classes: `OutputStream`, `Function`.
-```
+$ fvi --no-read '#quant[m: 1] == #quant[m: 1.]'
+program:1:1-29: Cannot compare values of different types: `int`, `float`.
 
-Two values of one shape are equal if every pair of their corresponding parts
-is, and are ordered by the first pair which is not equal: so a `nan` makes
-two values unordered only where it is in that pair.
-
-```
-$ fvi --no-read --write-format=compact '[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]]
-[[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [void, 2] < [0, 1], #T@1(2) <=> #T@1(1)]
-[[nan] == [nan], [1, nan] < [2, nan], [nan, 1] < [nan, 2], ([nan, 1] <=> [nan, 2]) ?? @unordered]'
-[true,true,true,false]
-[true,true,true,@">"]
-[false,true,false,@unordered]
+$ fvi --no-read '[1] == { a: 1 }'
+program:1:1-15: Cannot compare values of different types: `array`, `record`.
 ```
 
 `float`s, and `quant`s whose values are `float`s, beside what the inter-type
@@ -420,8 +380,8 @@ $ fvi --no-read --write-format=compact '[nan :==: nan, nan == nan, nan != nan]
 [false,true]
 ```
 
-Two [hashes](../data-model/hash.md) of different algorithm tags are of one
-shape: they are unequal, and ordered by their tags.
+Two [hashes](../data-model/hash.md) of different algorithm tags are
+unequal, and ordered by their tags.
 
 ```
 $ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256); const two = #0x[01].hash(@flan)
@@ -430,27 +390,30 @@ $ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256); const
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
-only to itself, and is ordered by its sequence number:
+only to itself, and is ordered by its sequence number, an object by that of
+its `iota`, whatever its class:
 
 ```
 $ fvi --no-read --write-format=compact 'const mine = iota()
-mine == mine; mine == iota(); stdout == stdout; stdout == stderr; stderr < stdout'
+mine == mine; mine == iota(); stdout == stdout; stdout == stderr; stderr < stdout; stdout == iota'
 true
 false
 true
 false
 true
+false
 ```
 
 ### The methods `op ==` and `op <=>`
 
 Every type has the methods `op ==` and `op <=>`, two of the
 [universal methods](../data-model/README.md#universal-methods). Each takes
-one argument, which must be of the receiver's shape. `op ==` yields a
+one argument, which must be of the receiver's type (and of its unit, for a
+`quant`). `op ==` yields a
 `boolean`, whether the receiver and the argument are equal by the intra-type
 comparison; and `op <=>`, the quaternary compare, yields `@"<"`, `@"=="`, or
 `@">"`, or `void` if the two are unordered. `op <=>` yields `@"=="`
-exactly when `op ==` yields `true`. An argument of another shape is the
+exactly when `op ==` yields `true`. An argument of another type is the
 runtime error the comparisons give.
 
 ```
@@ -463,8 +426,8 @@ false
 $ fvi --no-read '"a"."op =="(1)'
 program:1:1-14: Cannot compare values of different types: `string`, `int`.
 
-$ fvi --no-read '[1]."op <=>"([2, 3])'
-program:1:1-20: Cannot compare arrays of different lengths: 1, 2.
+$ fvi --no-read '[1]."op <=>"({ a: 1 })'
+program:1:1-22: Cannot compare values of different types: `array`, `record`.
 ```
 
 No value has a method `op !=`, `op <`, `op <=`, `op >`, or `op >=`: those
@@ -497,10 +460,10 @@ program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 Comparing values nested more than 512 levels (each array, record, and
 instance a level) by any of the comparisons or methods is a runtime error,
 when the comparison gets that far down: `Cannot compare the values: nesting
-too deep: more than 512 levels.` An inter-type comparison which is settled
-before that (by a difference above that level, say) is not an error; an
-intra-type comparison goes through the whole of both values. This is one of
-the implementation's [limits](../limits.md#nesting-depth).
+too deep: more than 512 levels.` A comparison which is settled before that
+(by a difference above that level, say), or of a value with itself, is not
+an error, intra-type or inter-type. This is one of the implementation's
+[limits](../limits.md#nesting-depth).
 
 ## References
 

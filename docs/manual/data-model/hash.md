@@ -22,9 +22,8 @@ interchange](README.md#tags-in-interchange)).
 Two hashes are [equal](README.md#equality) when their algorithm tags are equal
 and their payloads are equal.
 
-A `hash`'s algorithm tag is not its [shape](README.md#shape): the
-[intra-type comparisons](README.md#the-intra-type-comparisons) compare any
-two hashes, as they are equal and ordered. So two hashes of different
+The [intra-type comparisons](README.md#the-intra-type-comparisons) compare
+any two hashes, as they are equal and ordered. So two hashes of different
 algorithm tags are not equal, and comparing them is no error.
 
 Two hashes are [ordered](README.md#order) by algorithm tag, and two of one

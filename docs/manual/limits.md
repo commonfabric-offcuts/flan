@@ -225,10 +225,8 @@ about 1,200 calls deep, by the shape of the function's body.
   the stack at about 1,650 levels of records, 2,500 of arrays, or 2,850 of
   instances. The intra-type comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`,
   and `<=>`, and the methods `op ==` and `op <=>`) have the same limit, in
-  the same count, and are recursive in
-  the same way. They go through the whole of both values, whatever they
-  find on the way, so for them a value nested deeper than the limit is an
-  error to compare with any value of its shape, itself included.
+  the same count, and are recursive in the same way: a comparison settled
+  above the limit, or of a value with itself, is not an error.
 * **Hashing values.** Hashing (`.hash()`) handles values of any depth,
   bounded only by memory: it keeps what it has still to visit in memory, not
   on the engine's call stack.

@@ -68,32 +68,50 @@ describe('compareIntraType()', () => {
     ${'[1, 2, 3]'}          | ${'[1, 2, 3]'}          | ${0}
     ${'[1, 2, 3]'}          | ${'[1, 3, 0]'}          | ${-1}
     ${'[2, 0]'}             | ${'[1, 9]'}             | ${1}
-    ${'[nan]'}              | ${'[nan]'}              | ${NaN}
+    ${'[]'}                 | ${'[1]'}                | ${-1}
+    ${'[1, 2, 3]'}          | ${'[1, 2]'}             | ${1}
+    ${'[1]'}                | ${'[1, 0]'}             | ${-1}
+    ${'[void]'}             | ${'[]'}                 | ${1}
+    ${'[1]'}                | ${'[1.]'}               | ${1}
+    ${'[1, "x"]'}           | ${'[2, 5]'}             | ${-1}
+    ${'[nan, "x"]'}         | ${'[nan, 5]'}           | ${1}
+    ${'[1, [2]]'}           | ${'[2, [2, 3]]'}        | ${-1}
+    ${'[nan]'}              | ${'[nan]'}              | ${0}
+    ${'[-0.]'}              | ${'[0.]'}               | ${-1}
     ${'[1, nan]'}           | ${'[2, nan]'}           | ${-1}
-    ${'[1, nan]'}           | ${'[1, nan]'}           | ${NaN}
-    ${'[1, nan, 2]'}        | ${'[1, nan, 1]'}        | ${NaN}
-    ${'[nan, 1]'}           | ${'[0., 2]'}            | ${NaN}
+    ${'[1, nan]'}           | ${'[1, nan]'}           | ${0}
+    ${'[1, nan, 2]'}        | ${'[1, nan, 1]'}        | ${1}
+    ${'[nan, 1]'}           | ${'[0., 2]'}            | ${1}
     ${'[[1, [nan]]]'}       | ${'[[2, [1.]]]'}        | ${-1}
-    ${'[[1, [nan]]]'}       | ${'[[1, [1.]]]'}        | ${NaN}
+    ${'[[1, [nan]]]'}       | ${'[[1, [1.]]]'}        | ${1}
     ${'[void]'}             | ${'[void]'}             | ${0}
     ${'[void, void, 1]'}    | ${'[void, void, 2]'}    | ${-1}
     ${'[void, 1]'}          | ${'[0, 1]'}             | ${-1}
     ${'[0, 1]'}             | ${'[void, 1]'}          | ${1}
     ${'[void, 2]'}          | ${'[0, 1]'}             | ${-1}
     ${'[void, nan]'}        | ${'[0, nan]'}           | ${-1}
-    ${'[void, nan]'}        | ${'[void, nan]'}        | ${NaN}
+    ${'[void, nan]'}        | ${'[void, nan]'}        | ${0}
     ${'[1, void]'}          | ${'[1, undefined]'}     | ${-1}
     ${'{}'}                 | ${'{}'}                 | ${0}
     ${'{ a: 1, b: 2 }'}     | ${'{ b: 2, a: 1 }'}     | ${0}
     ${'{ a: 1, b: 2 }'}     | ${'{ a: 1, b: 3 }'}     | ${-1}
     ${'{ a: 2, b: 0 }'}     | ${'{ a: 1, b: 9 }'}     | ${1}
+    ${'{}'}                 | ${'{ a: 1 }'}           | ${-1}
+    ${'{ a: 1 }'}           | ${'{ b: 1 }'}           | ${-1}
+    ${'{ a: 1, c: 2 }'}     | ${'{ a: 1, b: 2, c: 3 }'} | ${1}
+    ${'{ a: 1, b: "x" }'}   | ${'{ a: 2, b: 5 }'}     | ${-1}
     ${'{ a: 0, b: nan }'}   | ${'{ a: 1, b: 1. }'}    | ${-1}
-    ${'{ a: 1, b: nan }'}   | ${'{ a: 1, b: 1. }'}    | ${NaN}
-    ${'{ a: nan, b: 1 }'}   | ${'{ a: 1., b: 2 }'}    | ${NaN}
+    ${'{ a: 1, b: nan }'}   | ${'{ a: 1, b: 1. }'}    | ${1}
+    ${'{ a: nan, b: 1 }'}   | ${'{ a: 1., b: 2 }'}    | ${1}
     ${'#T@1(1)'}            | ${'#T@1(1)'}            | ${0}
     ${'#T@1(1)'}            | ${'#T@1(2)'}            | ${-1}
-    ${'#T@1[nan]'}          | ${'#T@1[nan]'}          | ${NaN}
+    ${'#T@1(1)'}            | ${'#U@1(1)'}            | ${-1}
+    ${'#T@1(1)'}            | ${'#T@2(1)'}            | ${-1}
+    ${'#T@1(1)'}            | ${'#T@1(1.)'}           | ${1}
+    ${'#T@1[nan]'}          | ${'#T@1[nan]'}          | ${0}
     ${'#T@1{ a: [2] }'}     | ${'#T@1{ a: [1] }'}     | ${1}
+    ${'[#quant[m: 1.]]'}    | ${'[#quant[s: 2.]]'}    | ${-1}
+    ${'[#quant[m: 1]]'}     | ${'[#quant[m: 1.]]'}    | ${1}
   `('of $one and $two is $expected', ({ one, two, expected }) => {
     const a = parse(one);
     const b = parse(two);
@@ -107,48 +125,39 @@ describe('compareIntraType()', () => {
   });
 
   test.each`
+    one                     | two                     | expected
+    ${'[]'}                 | ${'[1]'}                | ${-1}
+    ${'[1, "x"]'}           | ${'[2, 5]'}             | ${-1}
+    ${'{ a: 1 }'}           | ${'{ b: 1 }'}           | ${-1}
+    ${'#T@1(1)'}            | ${'#U@1(1)'}            | ${-1}
+    ${'[nan]'}              | ${'[nan]'}              | ${0}
+    ${'[-0.]'}              | ${'[0.]'}               | ${-1}
+    ${'{ a: [nan, "x"] }'}  | ${'{ a: [nan, 5] }'}    | ${1}
+  `('of the array, record, or instance $one and $two is the inter-type answer, $expected', ({ one, two, expected }) => {
+    const a = parse(one);
+    const b = parse(two);
+
+    expect(a.compareIntraType(b)).toBe(a.compare(b));
+    expect(a.compareIntraType(b)).toBe(expected);
+    expect(a.equalsIntraType(b)).toBe(a.equals(b));
+  });
+
+  test.each`
     one                     | two                     | message
     ${'1'}                  | ${'1.'}                 | ${'Cannot compare values of different types: `int`, `float`.'}
     ${'"1"'}                | ${'@"1"'}               | ${'Cannot compare values of different types: `string`, `symbol`.'}
     ${'null'}               | ${'undefined'}          | ${'Cannot compare values of different types: `null`, `undefined`.'}
     ${'[1]'}                | ${'{ a: 1 }'}           | ${'Cannot compare values of different types: `array`, `record`.'}
-    ${'[]'}                 | ${'[1]'}                | ${'Cannot compare arrays of different lengths: 0, 1.'}
-    ${'[1, 2, 3]'}          | ${'[1, 2]'}             | ${'Cannot compare arrays of different lengths: 3, 2.'}
-    ${'[void]'}             | ${'[]'}                 | ${'Cannot compare arrays of different lengths: 1, 0.'}
-    ${'[1]'}                | ${'[1.]'}               | ${'At `[0]`: Cannot compare values of different types: `int`, `float`.'}
-    ${'[1, "x"]'}           | ${'[2, 5]'}             | ${'At `[1]`: Cannot compare values of different types: `string`, `int`.'}
-    ${'[nan, "x"]'}         | ${'[nan, 5]'}           | ${'At `[1]`: Cannot compare values of different types: `string`, `int`.'}
-    ${'[1, [2]]'}           | ${'[2, [2, 3]]'}        | ${'At `[1]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'{}'}                 | ${'{ a: 1 }'}           | ${'Cannot compare records of different keys: only one has `a`.'}
-    ${'{ a: 1 }'}           | ${'{ b: 1 }'}           | ${'Cannot compare records of different keys: only one has `a`.'}
-    ${'{ b: 1 }'}           | ${'{ a: 1 }'}           | ${'Cannot compare records of different keys: only one has `a`.'}
-    ${'{ a: 1, c: 2 }'}     | ${'{ a: 1, b: 2, c: 3 }'} | ${'Cannot compare records of different keys: only one has `b`.'}
-    ${'{ a: 1, b: 2, c: 3 }'} | ${'{ a: 1, b: 2 }'}   | ${'Cannot compare records of different keys: only one has `c`.'}
-    ${'{ a: 1, b: "x" }'}   | ${'{ a: 2, b: 5 }'}     | ${'At `[@b]`: Cannot compare values of different types: `string`, `int`.'}
-    ${'{ a: { b: 1 } }'}    | ${'{ a: { c: 1 } }'}    | ${'At `[@a]`: Cannot compare records of different keys: only one has `b`.'}
-    ${'#T@1(1)'}            | ${'#U@1(1)'}            | ${'Cannot compare instances of different tags: `T@1`, `U@1`.'}
-    ${'#T@1(1)'}            | ${'#T@2(1)'}            | ${'Cannot compare instances of different tags: `T@1`, `T@2`.'}
-    ${'#T@1(1)'}            | ${'#T@1(1.)'}           | ${'At `.payload`: Cannot compare values of different types: `int`, `float`.'}
-    ${'#T@1[1]'}            | ${'#T@1{ a: 1 }'}       | ${'At `.payload`: Cannot compare values of different types: `array`, `record`.'}
-    ${'[#T@1(1)]'}          | ${'[#U@1(1)]'}          | ${'At `[0]`: Cannot compare instances of different tags: `T@1`, `U@1`.'}
+    ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare values of different types: `instance`, `array`.'}
     ${'#quant[m: 1]'}       | ${'#quant[s: 1]'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
     ${'#quant[m: 1]'}       | ${'#quant[m: 1.]'}      | ${'Cannot compare values of different types: `int`, `float`.'}
-    ${'[#quant[m: 1.]]'}    | ${'[#quant[s: 2.]]'}    | ${'At `[0]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'[1, [2, 3]]'}        | ${'[1, [2, "x"]]'}      | ${'At `[1][1]`: Cannot compare values of different types: `int`, `string`.'}
-    ${'[{ a: [1, 2] }]'}    | ${'[{ a: [1, @b] }]'}   | ${'At `[0][@a][1]`: Cannot compare values of different types: `int`, `symbol`.'}
-    ${'{ "odd key": [1] }'} | ${'{ "odd key": ["x"] }'} | ${'At `[@"odd key"][0]`: Cannot compare values of different types: `int`, `string`.'}
-    ${'{ "a\\"b": 1 }'}  | ${'{ "a\\"b": "x" }'}  | ${'At `[@"a\\"b"]`: Cannot compare values of different types: `int`, `string`.'}
-    ${'[#T@1{ a: [1] }]'}   | ${'[#T@1{ a: ["s"] }]'} | ${'At `[0].payload[@a][0]`: Cannot compare values of different types: `int`, `string`.'}
-    ${'[[void, [1]]]'}      | ${'[[void, [1, 2]]]'}   | ${'At `[0][1]`: Cannot compare arrays of different lengths: 1, 2.'}
   `('of $one and $two is the error $message', ({ one, two, message }) => {
     const a = parse(one);
     const b = parse(two);
 
     expect(() => a.compareIntraType(b)).toThrow(FabrivalRuntimeError);
-    expect(() => a.compareIntraType(b)).toThrow(message);
 
-    // Exactly the message: a mismatch at the top has no path, and one
-    // among the parts has just its own.
+    // Exactly the message.
     try {
       a.equalsIntraType(b);
     } catch (e) {
@@ -167,7 +176,7 @@ describe('compareIntraType()', () => {
     expect(() => b.equalsIntraType(a)).toThrow(FabrivalRuntimeError);
   });
 
-  test('compares objects of one class by identity and sequence number, and not those of two', () => {
+  test('compares objects by identity and sequence number, of any classes', () => {
     const noop  = () => FabricBoolean.TRUE;
     const one   = new FabricFunction(new FabricIota(5n), 0, noop);
     const two   = new FabricFunction(new FabricIota(6n), 0, noop);
@@ -180,23 +189,32 @@ describe('compareIntraType()', () => {
     expect(one.compareIntraType(two)).toBe(-1);
     expect(two.compareIntraType(one)).toBe(1);
     expect(answers(one, two)).toStrictEqual(answersFor(-1));
-    expect(() => one.compareIntraType(print)).toThrow(
-      'Cannot compare objects of different classes: `Function`, `OutputStream`.');
-    expect(() => print.equalsIntraType(one)).toThrow(
-      'Cannot compare objects of different classes: `OutputStream`, `Function`.');
+    expect(one.compareIntraType(print)).toBe(-1);
+    expect(print.compareIntraType(one)).toBe(1);
+    expect(print.equalsIntraType(one)).toBe(false);
+    expect(answers(print, one)).toStrictEqual(answersFor(1));
     expect(() => one.compareIntraType(one.iota)).toThrow(
       'Cannot compare values of different types: `object`, `iota`.');
     expect(one.iota.compareIntraType(two.iota)).toBe(-1);
     expect(one.iota.compareIntraType(one.iota)).toBe(0);
   });
 
-  test('does not take a value with a `nan` in it as equal to itself', () => {
-    for (const text of ['nan', '[nan]', '{ a: [1, nan] }', '#T@1(nan)', '#quant[m: nan]']) {
+  test('does not take a `float` or `quant` with a `nan` as equal to itself, but does a value which holds one', () => {
+    for (const text of ['nan', '#quant[m: nan]']) {
       const value = parse(text);
 
       expect(value.compareIntraType(value)).toBeNaN();
       expect(answers(value, value)).toStrictEqual([false, null]);
       expect(value.equals(value)).toBe(true);
+    }
+
+    for (const text of ['[nan]', '{ a: [1, nan] }', '#T@1(nan)', '[#quant[m: nan]]']) {
+      const value = parse(text);
+      const same  = parse(text);
+
+      expect(value.compareIntraType(value)).toBe(0);
+      expect(value.compareIntraType(same)).toBe(0);
+      expect(answers(value, same)).toStrictEqual([true, '==']);
     }
   });
 
@@ -208,22 +226,22 @@ describe('compareIntraType()', () => {
     }
   });
 
-  test('a value with parts compares each pair of them by the left one\'s own method', () => {
+  test('a value with parts compares its parts by the inter-type comparisons, each by the left one\'s own method', () => {
     /** @type {Array<Array<*>>} */
     const calls = [];
 
     /** Integer whose methods record their calls. */
     class RecorderInt extends FabricInt {
       /** @override */
-      ['_model_op =='](other) {
-        calls.push(['==', this, other]);
-        return super['_model_op =='](other);
+      ['_model_op :==:'](other) {
+        calls.push([':==:', this, other]);
+        return super['_model_op :==:'](other);
       }
 
       /** @override */
-      ['_model_op <=>'](other) {
-        calls.push(['<=>', this, other]);
-        return super['_model_op <=>'](other);
+      ['_model_op :<=>:'](other) {
+        calls.push([':<=>:', this, other]);
+        return super['_model_op :<=>:'](other);
       }
     }
 
@@ -245,12 +263,12 @@ describe('compareIntraType()', () => {
       calls.length = 0;
       expect(left.compareIntraType(right)).toBe(-1);
       expect(calls).toStrictEqual(
-        [['<=>', left1, right1], ['<=>', left2, right2]]);
+        [[':<=>:', left1, right1], [':<=>:', left2, right2]]);
 
       calls.length = 0;
       expect(left.equalsIntraType(right)).toBe(false);
       expect(calls).toStrictEqual(
-        [['==', left1, right1], ['==', left2, right2]]);
+        [[':==:', left1, right1], [':==:', left2, right2]]);
 
       // The receiver's parts are the ones asked, not the argument's.
       calls.length = 0;
@@ -357,6 +375,20 @@ describe('compareIntraType()', () => {
       }
     });
 
+    test('only `float`s and `quant`s differ from the inter-type order, and only they are errors within a type', () => {
+      for (const a of values) {
+        for (const b of values) {
+          if ((a.typeName !== b.typeName)
+              || (a.typeName === 'float') || (a.typeName === 'quant')) {
+            continue;
+          }
+
+          expect(way(a, b)).toBe(a.compare(b));
+          expect(a.equalsIntraType(b)).toBe(a.equals(b));
+        }
+      }
+    });
+
     test('the order is transitive among the ordered', () => {
       for (const a of values) {
         for (const b of values) {
@@ -416,7 +448,14 @@ describe('compareIntraType()', () => {
 
       expect(() => deep.compareIntraType(other)).toThrow(message);
       expect(() => deep.equalsIntraType(other)).toThrow(message);
-      expect(() => deep.compareIntraType(deep)).toThrow(message);
+      // A value is equal to itself without going through it, as by the
+      // inter-type comparisons.
+      expect(deep.compareIntraType(deep)).toBe(0);
+      // A difference above the limit settles it, as by the inter-type
+      // comparisons.
+      expect(new FabricArray([new FabricInt(1n), deep])
+        .compareIntraType(new FabricArray([new FabricInt(2n), other])))
+        .toBe(-1);
       // The count is as it was, after an error.
       expect(nested(wrap, max, 1n).compareIntraType(nested(wrap, max, 1n)))
         .toBe(0);

@@ -1,4 +1,4 @@
-import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricSymbol } from '#x/FabricSymbol';
@@ -47,48 +47,6 @@ export class FabricInstance extends BaseFabricValue {
    */
   get tag() {
     return this.#tag;
-  }
-
-  /**
-   * As the two payloads are equal by the intra-type rule. The tag is the
-   * instance's shape: two of different tags are an error.
-   *
-   * @override
-   */
-  _impl_equalsIntraType(other) {
-    const { payload, tag } = /** @type {FabricInstance} */ (other);
-
-    if (!this.#tag.equals(tag)) {
-      throw FabrivalRuntimeError.cannotCompareTags(
-        this.#tag.string, tag.string);
-    }
-
-    try {
-      return this.#payload.equalsIntraType(payload);
-    } catch (e) {
-      throw FabrivalRuntimeError.inComparedPart(e, '.payload');
-    }
-  }
-
-  /**
-   * As the two payloads are ordered by the intra-type rule, with the error
-   * of {@link #_impl_equalsIntraType}.
-   *
-   * @override
-   */
-  _impl_compareIntraType(other) {
-    const { payload, tag } = /** @type {FabricInstance} */ (other);
-
-    if (!this.#tag.equals(tag)) {
-      throw FabrivalRuntimeError.cannotCompareTags(
-        this.#tag.string, tag.string);
-    }
-
-    try {
-      return this.#payload.compareIntraType(payload);
-    } catch (e) {
-      throw FabrivalRuntimeError.inComparedPart(e, '.payload');
-    }
   }
 
   /** @override */

@@ -26,10 +26,9 @@ their payloads are equal.
 Two instances are [ordered](README.md#order) by tag, and two of one tag by
 payload.
 
-An instance's tag is its [shape](README.md#shape) for the
-[intra-type comparisons](README.md#the-intra-type-comparisons), which compare two instances of one tag as
-they compare the two payloads. Comparing two instances of different tags
-that way is an error.
+The [intra-type comparisons](README.md#the-intra-type-comparisons) compare
+two instances as equality and the order do, payloads and all: two instances
+of different tags are not equal, and are ordered by tag.
 
 Two tags of the `labs` data model, the [standard instance
 tags](standard-instance-tags.md) `KeyPair@1` and `Unavailable@1`, name kinds

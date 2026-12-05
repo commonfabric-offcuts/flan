@@ -1,76 +1,61 @@
 #
-# Intra-type equality for two values of different shapes: an error, from the
-# intrinsics `infix ==` and `infix !=` and from the method `op ==` alike. Two
-# values of one type are of different shapes if they are arrays of different
-# lengths, records of different key sets, instances of different tags,
-# `quant`s of different units, or objects of different classes. (Values of
-# different types are in `equality-intraMismatches.txt`.) The results before
-# the error are written, and nothing after it is evaluated.
+# Intra-type equality for two values of one type which differ in more than
+# their parts' values: arrays of different lengths, records of different key
+# sets, instances of different tags, and objects of different classes are
+# compared, and are not equal, from the intrinsics `infix ==` and `infix !=`
+# and from the method `op ==` alike. Two `quant`s of different units, or of
+# one unit with an `int` and a `float`, are an error. (Values of different
+# types are in `equality-intraMismatches.txt`.) The results before an error
+# are written, and nothing after it is evaluated.
 #
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="([1], [1, 2]); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-44: Cannot compare arrays of different lengths: 1, 2.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="([], [void]); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-43: Cannot compare arrays of different lengths: 0, 1.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="([1, 2, 3], [1, 2]); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-50: Cannot compare arrays of different lengths: 3, 2.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({}, { a: 1 }); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-45: Cannot compare records of different keys: only one has `a`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1 }, { b: 1 }); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-51: Cannot compare records of different keys: only one has `a`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1, c: 2 }, { a: 1, b: 2, c: 3 }); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-69: Cannot compare records of different keys: only one has `b`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#T@1(1), #U@1(1)); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-49: Cannot compare instances of different tags: `T@1`, `U@1`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#T@1(1), #T@2(1)); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-49: Cannot compare instances of different tags: `T@1`, `T@2`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant[m: 1.], #quant[s: 1.]); "after"'
 "before"
@@ -90,75 +75,47 @@ exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(stdout, iota); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-45: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota, stderr); "after"'
 "before"
+false
+"after"
 --
-stderr:
-program:1:11-45: Cannot compare objects of different classes: `Function`, `OutputStream`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, 2], [1])'
+true
 --
-stderr:
-program:1:1-34: Cannot compare arrays of different lengths: 2, 1.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '([1])."op =="([1, 2])'
+false
 --
-stderr:
-program:1:1-21: Cannot compare arrays of different lengths: 1, 2.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, 2], [1, 2, 3])'
+true
 --
-stderr:
-program:1:1-40: Cannot compare arrays of different lengths: 2, 3.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '([1, 2, 3])."op =="([1, 2])'
+false
 --
-stderr:
-program:1:1-27: Cannot compare arrays of different lengths: 3, 2.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="({ b: 1 }, { a: 1 })'
+true
 --
-stderr:
-program:1:1-41: Cannot compare records of different keys: only one has `a`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '({ a: 1 })."op =="({ b: 1 })'
+false
 --
-stderr:
-program:1:1-28: Cannot compare records of different keys: only one has `a`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="(#U@1(1), #T@1(1))'
+true
 --
-stderr:
-program:1:1-39: Cannot compare instances of different tags: `U@1`, `T@1`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '(#T@1(1))."op =="(#U@1(1))'
+false
 --
-stderr:
-program:1:1-26: Cannot compare instances of different tags: `T@1`, `U@1`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant[s: 1.], #quant[m: 1.])'
 --
@@ -189,174 +146,106 @@ program:1:1-37: Cannot compare values of different types: `int`, `float`.
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="(iota, stdout)'
+true
 --
-stderr:
-program:1:1-35: Cannot compare objects of different classes: `Function`, `OutputStream`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '(stdout)."op =="(iota)'
+false
 --
-stderr:
-program:1:1-22: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="(stderr, iota)'
+true
 --
-stderr:
-program:1:1-35: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '(iota)."op =="(stderr)'
+false
 --
-stderr:
-program:1:1-22: Cannot compare objects of different classes: `Function`, `OutputStream`.
---
-exit 1
 
 #
-# Shape is deep: two values with a pair of corresponding parts of different
-# shapes are of different shapes, wherever the pair is and whatever else
-# differs. An earlier pair which already differs does not settle the answer.
+# Parts are compared as the inter-type intrinsics compare them: two parts of
+# different types, or of one type which differ so, are just unequal, at any
+# depth, a `quant` part included.
 #
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([1], [1.])'
+false
 --
-stderr:
-program:1:1-32: At `[0]`: Cannot compare values of different types: `int`, `float`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([1, "x"], [2, 5])'
+false
 --
-stderr:
-program:1:1-39: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([nan, "x"], [nan, 5])'
+false
 --
-stderr:
-program:1:1-43: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([1, [2]], [2, [2, 3]])'
+false
 --
-stderr:
-program:1:1-44: At `[1]`: Cannot compare arrays of different lengths: 1, 2.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([void, 1], [0, 1.])'
+false
 --
-stderr:
-program:1:1-41: At `[1]`: Cannot compare values of different types: `int`, `float`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: 1, b: "x" }, { a: 2, b: 5 })'
+false
 --
-stderr:
-program:1:1-55: At `[@b]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: { b: 1 } }, { a: { c: 1 } })'
+false
 --
-stderr:
-program:1:1-55: At `[@a]`: Cannot compare records of different keys: only one has `b`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="(#T@1(1), #T@1(1.))'
+false
 --
-stderr:
-program:1:1-40: At `.payload`: Cannot compare values of different types: `int`, `float`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="(#T@1[1], #T@1{ a: 1 })'
+false
 --
-stderr:
-program:1:1-44: At `.payload`: Cannot compare values of different types: `array`, `record`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([#T@1(1)], [#U@1(1)])'
+false
 --
-stderr:
-program:1:1-43: At `[0]`: Cannot compare instances of different tags: `T@1`, `U@1`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([#quant[m: 1.]], [#quant[s: 2.]])'
+false
 --
-stderr:
-program:1:1-55: At `[0]`: Cannot compare quants of different units: `m`, `s`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: [stdout] }, { a: [iota] })'
+false
 --
-stderr:
-program:1:1-53: At `[@a][0]`: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])'
+false
 --
-stderr:
-program:1:1-75: At `[1][@a][1].payload`: Cannot compare values of different types: `int`, `string`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, "x"], [2, 5])'
+true
 --
-stderr:
-program:1:1-39: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '([1, "x"])."op =="([2, 5])'
+false
 --
-stderr:
-program:1:1-26: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="([nan, "x"], [nan, 5])'
+true
 --
-stderr:
-program:1:1-43: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '([nan, "x"])."op =="([nan, 5])'
+false
 --
-stderr:
-program:1:1-30: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, [2]], [2, [2, 3]])'
+true
 --
-stderr:
-program:1:1-44: At `[1]`: Cannot compare arrays of different lengths: 1, 2.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '([1, [2]])."op =="([2, [2, 3]])'
+false
 --
-stderr:
-program:1:1-31: At `[1]`: Cannot compare arrays of different lengths: 1, 2.
---
-exit 1
 
 #
-# The inter-type intrinsics answer for the same pairs.
+# The inter-type intrinsics give the same answers for the same pairs, but for
+# the `quant`s compared at the top.
 #
 
 interType.flan:

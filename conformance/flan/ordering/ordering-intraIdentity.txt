@@ -1,7 +1,7 @@
 #
 # Intra-type order for `iota`s and objects: an `iota` by its sequence number,
-# and an object as its `iota` is, given another of its class. Two objects of
-# different classes are of different shapes. Each line is one pair, as
+# and an object as its `iota` is, whatever the two objects' classes. Each
+# line is one pair, as
 # `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`.
 #
 
@@ -39,53 +39,32 @@ $ fvi --no-read --write-format=compact --load-from=objects.flan
 --
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="(stdout, iota)'
+false
 --
-stderr:
-program:1:1-35: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <"(stdout, iota)'
+true
 --
-stderr:
-program:1:1-34: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(stdout, iota)'
+@"<"
 --
-stderr:
-program:1:1-36: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="(iota, stderr)'
+false
 --
-stderr:
-program:1:1-35: Cannot compare objects of different classes: `Function`, `OutputStream`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <"(iota, stderr)'
+false
 --
-stderr:
-program:1:1-34: Cannot compare objects of different classes: `Function`, `OutputStream`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(iota, stderr)'
+@">"
 --
-stderr:
-program:1:1-36: Cannot compare objects of different classes: `Function`, `OutputStream`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact 'stdout."op <=>"(iota)'
+@"<"
 --
-stderr:
-program:1:1-21: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read --write-format=compact '[stdout.class.name, iota.class.name, stdout :<=>: iota, stdout :==: iota]'
 [@OutputStream,@Function,@"<",false]

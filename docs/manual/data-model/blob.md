@@ -15,9 +15,8 @@ same order.
 Two `blob`s are [ordered](README.md#order) by the first byte at which they
 differ, and a `blob` which is the beginning of another is before it.
 
-A `blob`'s length is not part of its [shape](README.md#shape): the
-[intra-type comparisons](README.md#the-intra-type-comparisons) compare any two `blob`s, as they are equal
-and ordered.
+The [intra-type comparisons](README.md#the-intra-type-comparisons) compare
+any two `blob`s, as they are equal and ordered.
 
 ## FVAL1 syntax
 

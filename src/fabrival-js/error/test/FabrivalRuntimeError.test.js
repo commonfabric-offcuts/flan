@@ -47,42 +47,6 @@ describe('FabrivalRuntimeError', () => {
     expect(plain.catalogMessage).toBe(plain.message);
   });
 
-  test('`inComparedPart()` puts a step before a mismatch\'s path', () => {
-    const inner = FabrivalRuntimeError.cannotCompareTypes('int', 'string');
-    const one   = FabrivalRuntimeError.inComparedPart(inner, '[1]');
-    const two   = FabrivalRuntimeError.inComparedPart(one, '[@a]');
-
-    expect(inner.message).toBe('Cannot compare values of different types: `int`, `string`.');
-    expect(one.message).toBe('At `[1]`: Cannot compare values of different types: `int`, `string`.');
-    expect(two.message).toBe('At `[@a][1]`: Cannot compare values of different types: `int`, `string`.');
-    expect(two.catalogMessage).toBe(two.message);
-    expect(two.cause).toBe(one);
-  });
-
-  test.each([
-    ['cannotCompareClasses', ['A', 'B']],
-    ['cannotCompareKeySets', ['k']],
-    ['cannotCompareLengths', [1, 2]],
-    ['cannotCompareTags', ['T@1', 'U@1']],
-    ['cannotCompareTypes', ['int', 'float']],
-    ['cannotCompareUnits', ['m', 's']]
-  ])('`inComparedPart()` gives `%s` a path', (name, args) => {
-    const inner = FabrivalRuntimeError[name](...args);
-    const outer = FabrivalRuntimeError.inComparedPart(inner, '.payload');
-
-    expect(outer.message).toBe(`At \`.payload\`: ${inner.message}`);
-  });
-
-  test('`inComparedPart()` keeps any other error as it is', () => {
-    const deep  = FabrivalRuntimeError.cannotCompareTooDeep(512);
-    const other = FabrivalRuntimeError.noSuchKey('k');
-    const js    = new Error('x');
-
-    expect(FabrivalRuntimeError.inComparedPart(deep, '[0]')).toBe(deep);
-    expect(FabrivalRuntimeError.inComparedPart(other, '[0]')).toBe(other);
-    expect(FabrivalRuntimeError.inComparedPart(js, '[0]')).toBe(js);
-  });
-
   test('a message gives as much of a span\'s location as there is', () => {
     const cause     = FabrivalRuntimeError.noSuchKey('k');
     const messageOf = (/** @type {*} */ span) =>

@@ -386,8 +386,17 @@ describe('the intra-type equality operators', () => {
     ${'true != false'}                  | ${true}
     ${'#quant[m: 1.] == #quant[m: 1.]'} | ${true}
     ${'#quant[m: nan] != #quant[m: nan]'} | ${true}
+    ${'[1, 2] == [1, 2, 3]'}            | ${false}
+    ${'[1, 2] == []'}                   | ${false}
+    ${'[] == []'}                       | ${true}
+    ${'[1, "x"] == [2, 5]'}             | ${false}
+    ${'[nan] == [nan]'}                 | ${true}
+    ${'[-0.] == [0.]'}                  | ${false}
+    ${'{ a: 1 } == { b: 1 }'}           | ${false}
+    ${'#T@1(1) != #U@1(1)'}             | ${true}
     ${'iota == iota'}                   | ${true}
     ${'iota() != iota()'}               | ${true}
+    ${'stdout == iota'}                 | ${false}
     ${'x == 7'}                         | ${true}
     ${'1==1'}                           | ${true}
     ${'x!=x'}                           | ${false}
@@ -484,8 +493,7 @@ describe('the intra-type equality operators', () => {
     source                             | message
     ${'1 == 1.'}                       | ${'`1 == 1.`: Cannot compare values of different types: `int`, `float`.'}
     ${'1. != 1'}                       | ${'`1. != 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] == [1, 2]'}                 | ${'`[1] == [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'{ a: 1 } != { b: 1 }'}          | ${'`{ a: 1 } != { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
+    ${'[1] == { a: 1 }'}               | ${'`[1] == { a: 1 }`: Cannot compare values of different types: `array`, `record`.'}
     ${'#quant[m: 1.] == #quant[s: 1.]'} | ${'`#quant[m: 1.] == #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
@@ -527,8 +535,14 @@ describe('the intra-type ordering operators', () => {
     ${'@b > @a'}                        | ${true}
     ${'[1, 2] < [1, 3]'}                | ${true}
     ${'[1, nan] < [2, nan]'}            | ${true}
-    ${'[nan, 1] < [nan, 2]'}            | ${false}
+    ${'[nan, 1] < [nan, 2]'}            | ${true}
+    ${'[1] < [1, 0]'}                   | ${true}
+    ${'[1, "x"] < [2, 5]'}              | ${true}
+    ${'[-0.] < [0.]'}                   | ${true}
     ${'{ a: 1 } <= { a: 1 }'}           | ${true}
+    ${'{ a: 9 } < { b: 0 }'}            | ${true}
+    ${'#T@1(9) < #U@1(0)'}              | ${true}
+    ${'stdout < iota'}                  | ${true}
     ${'#quant[m: 1.] < #quant[m: 2.]'}  | ${true}
     ${'x > 6'}                          | ${true}
     ${'1<2'}                            | ${true}
@@ -546,6 +560,8 @@ describe('the intra-type ordering operators', () => {
     ${'3 <=> 2'}           | ${'>'}
     ${'-0. <=> 0.'}        | ${'=='}
     ${'[1, 2] <=> [1, 1]'} | ${'>'}
+    ${'[nan] <=> [nan]'}   | ${'=='}
+    ${'[1, 2] <=> [1]'}    | ${'>'}
     ${'x<=>x'}             | ${'=='}
   `('evaluates $source to the symbol $expected', ({ source, expected }) => {
     const result = run(source);
@@ -556,7 +572,8 @@ describe('the intra-type ordering operators', () => {
 
   test('the quaternary compare of an unordered pair produces `void`', () => {
     expect(run('nan <=> 1.')).toBeNull();
-    expect(run('[nan, 1] <=> [nan, 2]')).toBeNull();
+    expect(run('#quant[m: nan] <=> #quant[m: 1.]')).toBeNull();
+    expect(run('[nan, 1] <=> [nan, 2]')?.string).toBe('<');
     expect(run('(nan <=> 1.) ?? @unordered')?.string).toBe('unordered');
     expect(run('(1. <=> 2.) ?? @unordered')?.string).toBe('<');
     expect(() => run('[nan <=> 1.]')).toThrow(
@@ -641,11 +658,9 @@ describe('the intra-type ordering operators', () => {
     source                             | message
     ${'1 < 1.'}                        | ${'`1 < 1.`: Cannot compare values of different types: `int`, `float`.'}
     ${'1. <=> 1'}                      | ${'`1. <=> 1`: Cannot compare values of different types: `float`, `int`.'}
-    ${'[1] <= [1, 2]'}                 | ${'`[1] <= [1, 2]`: Cannot compare arrays of different lengths: 1, 2.'}
-    ${'[1, "x"] > [2, 5]'}             | ${'`[1, "x"] > [2, 5]`: At `[1]`: Cannot compare values of different types: `string`, `int`.'}
-    ${'{ a: 1 } >= { b: 1 }'}          | ${'`{ a: 1 } >= { b: 1 }`: Cannot compare records of different keys: only one has `a`.'}
+    ${'{ a: 1 } >= [1]'}               | ${'`{ a: 1 } >= [1]`: Cannot compare values of different types: `record`, `array`.'}
     ${'#quant[m: 1.] < #quant[s: 1.]'} | ${'`#quant[m: 1.] < #quant[s: 1.]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'stdout < iota'}                 | ${'`stdout < iota`: Cannot compare objects of different classes: `OutputStream`, `Function`.'}
+    ${'#quant[m: 1] < #quant[m: 1.]'}  | ${'`#quant[m: 1] < #quant[m: 1.]`: Cannot compare values of different types: `int`, `float`.'}
     ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}

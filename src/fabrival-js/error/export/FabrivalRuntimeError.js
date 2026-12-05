@@ -47,35 +47,17 @@ export class FabrivalRuntimeError extends FabrivalError {
   #arg;
 
   /**
-   * @type {?string} For a mismatch of shapes in an intra-type comparison,
-   * the message without its place in the compared values; and otherwise
-   * `null`. See {@link FabrivalRuntimeError.inComparedPart}.
-   */
-  #mismatchMessage;
-
-  /**
-   * @type {string} For a mismatch of shapes, where in the compared values it
-   * was found, as a path of steps (`[1]`, `[@a]`, `.payload`), or `''` at
-   * the top. Unused otherwise.
-   */
-  #mismatchPath;
-
-  /**
    * Constructs an instance. Use the static factories rather than calling
    * this directly.
    *
    * @param {string} message The message, without any location.
-   * @param {{ cause?: *, span?: ?ErrorSpan, arg?: ?ErrorArg,
-   *   mismatch?: ?{ message: string, path: string } }} [options] Options:
-   *   the error's `cause`, if any; its `span`, or `null` (the default) for
-   *   none; the method `argument` it is about, or `null` (the default) for
-   *   none; and, for a mismatch of shapes in an intra-type comparison, its
-   *   message without the place and the place's path (see
-   *   {@link FabrivalRuntimeError.inComparedPart}), or `null` (the default)
-   *   for an error of another kind.
+   * @param {{ cause?: *, span?: ?ErrorSpan, arg?: ?ErrorArg }} [options]
+   *   Options: the error's `cause`, if any; its `span`, or `null` (the
+   *   default) for none; and the method `argument` it is about, or `null`
+   *   (the default) for none.
    */
   constructor(message, options = {}) {
-    const { span = null, arg = null, mismatch = null, ...rest } = options;
+    const { span = null, arg = null, ...rest } = options;
     const location = (span === null)
       ? null
       : FabrivalRuntimeError.#locationOf(span);
@@ -86,8 +68,6 @@ export class FabrivalRuntimeError extends FabrivalError {
     this.#span           = (span === null) ? null : Object.freeze({ ...span });
     this.#arg            =
       (arg === null) ? null : Object.freeze({ ...arg });
-    this.#mismatchMessage = (mismatch === null) ? null : mismatch.message;
-    this.#mismatchPath    = (mismatch === null) ? '' : mismatch.path;
   }
 
   //
@@ -405,53 +385,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An intra-type comparison of two objects of different classes.
-   *
-   * @param {string} first The first object's class name.
-   * @param {string} second The second object's class name.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotCompareClasses(first, second) {
-    return FabrivalRuntimeError.#mismatch(
-      `Cannot compare objects of different classes: \`${first}\`, \`${second}\`.`);
-  }
-
-  /**
-   * An intra-type comparison of two records of different key sets.
-   *
-   * @param {string} key A key which only one of the two records has.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotCompareKeySets(key) {
-    return FabrivalRuntimeError.#mismatch(
-      `Cannot compare records of different keys: only one has \`${key}\`.`);
-  }
-
-  /**
-   * An intra-type comparison of two arrays of different lengths.
-   *
-   * @param {number} first The first array's length.
-   * @param {number} second The second array's length.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotCompareLengths(first, second) {
-    return FabrivalRuntimeError.#mismatch(
-      `Cannot compare arrays of different lengths: ${first}, ${second}.`);
-  }
-
-  /**
-   * An intra-type comparison of two instances of different tags.
-   *
-   * @param {string} first The first instance's tag.
-   * @param {string} second The second instance's tag.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotCompareTags(first, second) {
-    return FabrivalRuntimeError.#mismatch(
-      `Cannot compare instances of different tags: \`${first}\`, \`${second}\`.`);
-  }
-
-  /**
    * An intra-type comparison of values of two types.
    *
    * @param {string} first The type name of the first value.
@@ -459,7 +392,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @returns {FabrivalRuntimeError} The error.
    */
   static cannotCompareTypes(first, second) {
-    return FabrivalRuntimeError.#mismatch(
+    return new FabrivalRuntimeError(
       `Cannot compare values of different types: \`${first}\`, \`${second}\`.`);
   }
 
@@ -471,7 +404,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @returns {FabrivalRuntimeError} The error.
    */
   static cannotCompareUnits(first, second) {
-    return FabrivalRuntimeError.#mismatch(
+    return new FabrivalRuntimeError(
       `Cannot compare quants of different units: \`${first}\`, \`${second}\`.`);
   }
 
@@ -1578,37 +1511,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * Gets the error to throw for one found in comparing a part of two
-   * compound values in an intra-type comparison: for a mismatch of shapes
-   * (from the `cannotCompare*` factories but `cannotCompareTooDeep`), a new
-   * error whose message begins with where in the compared values the
-   * mismatch is, `` At `<path>`: ``, the given step being put before the
-   * path the error had; and for any other error, the error itself. A
-   * mismatch at the top has no such beginning. Each compound type's
-   * comparisons call this only as an error passes out through them, so that
-   * a comparison which does not fail pays nothing for the path.
-   *
-   * @param {*} error The error.
-   * @param {string} step The step from the compound value to the part being
-   *   compared: `[<index>]` for an array element, `[<symbol>]` for a record
-   *   property (the key as a Flan symbol), or `.payload` for an instance's
-   *   payload.
-   * @returns {*} The error to throw.
-   */
-  static inComparedPart(error, step) {
-    if (!(error instanceof FabrivalRuntimeError)
-        || (error.#mismatchMessage === null)) {
-      return error;
-    }
-
-    const message = error.#mismatchMessage;
-    const path    = `${step}${error.#mismatchPath}`;
-
-    return new FabrivalRuntimeError(`At \`${path}\`: ${message}`,
-      { cause: error, mismatch: { message, path } });
-  }
-
-  /**
    * Gets an error with the given span: the error itself if it has a span
    * already (the span of where it arose, which no outer part replaces) or if
    * there is no span to give it, or if it is not a runtime error; and
@@ -1643,18 +1545,6 @@ export class FabrivalRuntimeError extends FabrivalError {
     return (className === null)
       ? `a value of type \`${typeName}\``
       : `an object of class \`${className}\``;
-  }
-
-  /**
-   * Makes an error for a mismatch of shapes in an intra-type comparison,
-   * found at the top of the compared values. See {@link #inComparedPart}.
-   *
-   * @param {string} message The message.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static #mismatch(message) {
-    return new FabrivalRuntimeError(message,
-      { mismatch: { message, path: '' } });
   }
 
   /**

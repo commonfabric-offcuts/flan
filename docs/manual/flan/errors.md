@@ -1103,56 +1103,21 @@ evaluated:
   object's methods of those names with `infix ` before them, or the method
   `op ==` or `op <=>` of a value) of two values of different types, the
   first value's (the method's receiver's) type named first: those compare
-  only two values of one shape. So `1 == 1.` reports `` Cannot compare
-  values of different types: `int`, `float`. `` The two values may be
-  parts of the values compared, at any depth: `[1, "x"] == [2, 5]` reports
-  the error for `"x"` and `5`, as ``At `[1]`: Cannot compare values of
-  different types: `string`, `int`.`` (see the note after these entries).
-  (The inter-type comparisons compare values
-  of any two types.) The method `op :<=>:` reports the same for an argument
-  which is not of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering
-  comparisons order values of any two types.)
-* ``Cannot compare arrays of different lengths: <length>, <length>.`` -- An
-  intra-type comparison of two arrays of different lengths, the first
-  array's length first, or of two values with such arrays as corresponding
-  parts: an array's length is its
-  [shape](../data-model/README.md#shape). So `[1, 2] == [1, 2, 3]` reports
-  `` Cannot compare arrays of different lengths: 2, 3. ``
-  (`[1, 2] :==: [1, 2, 3]` is `false`.)
-* ``Cannot compare records of different keys: only one has `<key>`.`` -- An
-  intra-type comparison of two records whose keys are not the same, or of
-  two values with such records as corresponding parts: a record's keys are
-  its shape. `<key>` is the first key, in the order of keys, which only one
-  of the two records has. So `{ a: 1, c: 2 } == { a: 1, b: 2, c: 3 }`
-  reports ``Cannot compare records of different keys: only one has `b`.``
-* ``Cannot compare instances of different tags: `<tag>`, `<tag>`.`` -- An
-  intra-type comparison of two instances whose tags differ, the first
-  instance's tag first, or of two values with such instances as
-  corresponding parts: an instance's tag is its shape.
+  only two values of one type. So `1 == 1.` reports `` Cannot compare
+  values of different types: `int`, `float`. `` Only the two values
+  compared, or the values of two `quant`s of one unit, can be of different
+  types this way: the parts of arrays, records, and instances are compared
+  as the inter-type comparisons compare them, so `[1, "x"] == [2, 5]` is
+  `false`. (The inter-type comparisons compare values of any two types.)
+  The method `op :<=>:` reports the same for an argument which is not of
+  the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering comparisons
+  order values of any two types.)
 * ``Cannot compare quants of different units: `<unit>`, `<unit>`.`` -- An
   intra-type comparison of two [`quant`](../data-model/quant.md)s whose
-  units differ, the first value's unit named first, or of two values with
-  such `quant`s as corresponding parts. So
+  units differ, the first value's unit named first. So
   `#quant[m: 1.] == #quant[s: 1.]` reports ``Cannot compare quants of
-  different units: `m`, `s`.`` Two of one unit whose values are an
-  `int` and a `float` report the error of two types, above, for those
-  values.
-* ``Cannot compare objects of different classes: `<class>`, `<class>`.`` --
-  An intra-type comparison of two [objects](../runtime/object.md) of
-  different classes, the first object's class first, or of two values with
-  such objects as corresponding parts. So `stdout == iota` reports
-  `` Cannot compare objects of different classes: `OutputStream`, `Function`. ``
-
-For each of the six errors above (but not the one below), a difference
-found among the parts of the values compared, rather than between the
-values themselves, has a message which begins with where the parts are,
-``At `<path>`: ``, before the text given: the steps from the values to the
-parts, `[<index>]` for an array element, `[@<key>]` for a record property
-(`[@"<key>"]` for a key which is not an identifier), and `.payload` for an
-instance's payload, outermost first. So
-`[{ a: [1, 2] }] < [{ a: [1, @b] }]` reports ``At `[0][@a][1]`: Cannot
-compare values of different types: `int`, `symbol`.`` See
-[comparison](../runtime/comparison.md#the-intra-type-comparisons).
+  different units: `m`, `s`.`` Two of one unit whose values are an `int`
+  and a `float` report the error of two types, above, for those values.
 
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
   A comparison, of either set, or the method `op :==:`, `op :<=>:`,

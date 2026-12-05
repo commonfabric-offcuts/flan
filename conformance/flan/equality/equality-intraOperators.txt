@@ -201,11 +201,12 @@ true
 --
 
 #
-# The errors of the intrinsics, as the operators give them: two types; two
-# `quant`s of different units, or of one unit with an `int` and a `float`;
-# two arrays of different lengths, or with elements of different types; two
-# records of different key sets; two instances of different tags; and two
-# objects of different classes.
+# The errors of the intrinsics, as the operators give them: two types, and
+# two `quant`s of different units or of one unit with an `int` and a
+# `float`. Two arrays of different lengths or with elements of different
+# types, two records of different key sets, two instances of different tags,
+# and two objects of different classes are compared, as the inter-type
+# operators compare them.
 #
 
 $ fvi --no-read --write-format=compact '"before"; 1 == 1.; "after"'
@@ -259,39 +260,24 @@ program:1:1-29: Cannot compare values of different types: `int`, `float`.
 exit 1
 
 $ fvi --no-read '[1] == [1, 2]'
+false
 --
-stderr:
-program:1:1-13: Cannot compare arrays of different lengths: 1, 2.
---
-exit 1
 
 $ fvi --no-read '[1] != [1.]'
+true
 --
-stderr:
-program:1:1-11: At `[0]`: Cannot compare values of different types: `int`, `float`.
---
-exit 1
 
 $ fvi --no-read '{ a: 1 } == { b: 1 }'
+false
 --
-stderr:
-program:1:1-20: Cannot compare records of different keys: only one has `a`.
---
-exit 1
 
 $ fvi --no-read '#T@1(1) != #U@1(1)'
+true
 --
-stderr:
-program:1:1-18: Cannot compare instances of different tags: `T@1`, `U@1`.
---
-exit 1
 
 $ fvi --no-read 'stdout == iota'
+false
 --
-stderr:
-program:1:1-14: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 $ fvi --no-read '[1] == 1'
 --
@@ -351,10 +337,29 @@ program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
 exit 1
 
 #
-# Compound values of one shape are compared part by part, and two hashes
-# whatever their algorithm tags.
+# Compound values are compared part by part, as the inter-type operators
+# compare them (so `[nan] != [nan]` is `false`), and two hashes whatever
+# their algorithm tags.
 #
 
 $ fvi --no-read --write-format=compact '[[1] == [1], [nan] != [nan], { a: 1 } == { a: 1 }, #T@1(1) != #T@1(1), #0x[h: 01] == #0x[g: 01], [1, [2]] != [1, [3]]]'
-[true,true,true,false,false,true]
+[true,false,true,false,false,true]
 --
+
+#
+# Compound values which differ in length, keys, or tag, and objects of
+# different classes, are compared, as the inter-type operators compare them,
+# and so is a `nan` or a zero inside one; two `quant`s of one unit with an
+# `int` and a `float` are still an error.
+#
+
+$ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs == [], [] == [], [1, "x"] == [2, 5], [1] < [1, 0], { a: 1 } == { b: 1 }, #T@1(1) == #U@1(1), [nan] == [nan], [-0.] == [0.], stdout == iota]'
+[false,false,true,false,true,false,false,true,false,false]
+--
+
+$ fvi --no-read '#quant[m: 1] == #quant[m: 1.]'
+--
+stderr:
+program:1:1-29: Cannot compare values of different types: `int`, `float`.
+--
+exit 1
