@@ -1,10 +1,11 @@
-import { FabricArray, FabricString } from '@this/data-model';
+import { FabricArray, FabricInt, FabricString } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
   Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
   VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
+import { StringUtil } from '@this/util';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 describe('FlanParser', () => {
@@ -200,6 +201,35 @@ describe('FlanParser', () => {
         .toThrow(FabrivalSyntaxError);
       expect(() => FlanParser.parseExpression('x.`a`()'))
         .toThrow(FabrivalSyntaxError);
+    });
+  });
+
+  describe('limits of the text and its numbers', () => {
+    test('holds a program read in chunks to the bound on strings', () => {
+      // The parser keeps a program's text, as one string, for the spans of
+      // its nodes; a program given in chunks that would pass the bound is
+      // the error any text read as one string is, not the engine's.
+      const text = 'const a = 1\n=> a';
+
+      StringUtil._testing_withMaxLength(10, () => {
+        expect(() => FlanParser.parseBlock(chunkySource(text), 'f'))
+          .toThrow('Text too long: more than 10 UTF-16 code units.');
+      });
+      expect(FlanParser.parseBlock(chunkySource(text), 'f'))
+        .toBeDefined();
+    });
+
+    test('converts a long number read first in a block when it is used', () => {
+      // `{` then a number is read, for record-or-block, as a record key,
+      // where a long number is not converted; as a block's first statement
+      // it is then converted, with its checks.
+      FabricInt._testing_withMaxBits(8, () => {
+        const block = FlanParser.parseBlock('{ 255 == 1\n=> 5 }', 'f');
+
+        expect(block).toBeDefined();
+        expect(() => FlanParser.parseBlock('{ 99999999999 == 1\n=> 5 }', 'f'))
+          .toThrow('f:1:3: `int` too large: more than 8 bits.');
+      });
     });
   });
 });

@@ -162,7 +162,8 @@ export class ValueTokenizer extends BaseTokenizer {
     } else if (c === '@') {
       return this.#scanSymbol();
     } else if (ValueTokenizer.#isNumberStart(c, stream)) {
-      return this._prot_token('number', this.#scanNumber());
+      return this._prot_token('number',
+        isTag ? this.#scanTagNumber() : this.#scanNumber());
     } else if (ValueTokenizer.#isLetter(c) || (c === '_')) {
       const isRun = this.#scanWordRest(isTag);
       const isId  = isRun
@@ -197,6 +198,44 @@ export class ValueTokenizer extends BaseTokenizer {
       // valid number, so only an invalid one is checked, and the valid ones
       // cost nothing for it.
       this._prot_stream.resetToken();
+      return this.#numberValueOf(this.#scanCarefulNumberText());
+    }
+
+    return value;
+  }
+
+  /**
+   * Scans a number token in a tag's place, with the stream at its first
+   * character. There a number is a record key, and only its text is used: a
+   * key may be a whole number of any length, longer than an `int` can be,
+   * and converting a long run of decimal digits takes time growing faster
+   * than its length. So a text too long to convert with no checks around it
+   * is not converted: its value is {@link ValueTokenizer.DEFERRED_NUMBER},
+   * for whatever reads it as a number after all to convert then
+   * ({@link ValueTokenizer.numberValueOf}). A shorter text is converted as
+   * {@link #scanNumber} converts it.
+   *
+   * @returns {bigint|number|null|object} The value, `null` if the text is not
+   *   a valid number, or {@link ValueTokenizer.DEFERRED_NUMBER}.
+   */
+  #scanTagNumber() {
+    const stream = this._prot_stream;
+    let   text   = this.#scanNumberText();
+
+    if ((text.length > this.#sureNumberLength) && text.includes('..')) {
+      // As in `#scanNumber()`, but checked before converting.
+      stream.resetToken();
+      text = this.#scanCarefulNumberText();
+    }
+
+    if (text.length > this.#sureNumberLength) {
+      return ValueTokenizer.DEFERRED_NUMBER;
+    }
+
+    const value = this.#numberValueOf(text);
+
+    if ((value === null) && text.includes('..')) {
+      stream.resetToken();
       return this.#numberValueOf(this.#scanCarefulNumberText());
     }
 
@@ -442,6 +481,13 @@ export class ValueTokenizer extends BaseTokenizer {
   static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
 
   /**
+   * @type {object} The value of a number token in a tag's place whose text
+   * was not converted (see `#scanTagNumber()`); {@link #numberValueOf} converts
+   * it when it is wanted as a number.
+   */
+  static DEFERRED_NUMBER = Object.freeze({ deferredNumber: true });
+
+  /**
    * @type {RegExp} Run regex for the characters that can be in a number,
    * other than a sign, every `.` included (see {@link #scanNumberText}).
    */
@@ -508,6 +554,31 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   static #FLOAT_REGEX =
     /^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$/;
+
+  /**
+   * Gets the value of a number token, converting its text now if the
+   * tokenizer deferred it ({@link #DEFERRED_NUMBER}), with the checks a
+   * number token has where it is scanned as a value.
+   *
+   * @param {Token} token The number token.
+   * @returns {bigint|number|null} The value, or `null` if the text is not a
+   *   valid number.
+   * @throws {FabrivalSyntaxError} Thrown, located at the token, if the text
+   *   is an integer too large for this implementation.
+   */
+  static numberValueOf(token) {
+    const value = token.value;
+
+    if (value !== ValueTokenizer.DEFERRED_NUMBER) {
+      return value;
+    }
+
+    const tooLarge = () => FabrivalSyntaxError.intTooLarge(
+      FabricInt.MAX_BITS, token.location);
+
+    return ValueTokenizer.#numberFromText(token.text,
+      (digits) => ValueTokenizer.#checkedBigintFrom(digits, tooLarge));
+  }
 
   /**
    * Indicates whether text, after any sign, is a hex or binary `int` literal:
