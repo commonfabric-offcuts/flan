@@ -6,7 +6,9 @@
 #
 # JavaScript: assembles `src/fabrival-js`'s packages under
 # `out/fabrival-js/node_modules/@this/` (beside a generated top-level
-# `package.json` and the install of its external dependencies), generates the
+# `package.json` and the install of its external dependencies), embeds the
+# system Flan modules (`src/flan-system/`) in the built `@this/flan-system`
+# package (its `generated/sources.js`), generates the
 # `out/fabrival-js/bin/fvi.js` and `flan.js` runners, copies `src/tester` to
 # `out/tester`, and generates the module of conformance cases
 # (`out/tester/conformance/generated/files.js`).
@@ -105,6 +107,12 @@ exit-if-missing-deps
 if (( doJs )); then
     echo '=== JavaScript'
     sync-package-tree fabrival-js || exit "$?"
+
+    # The system Flan modules, embedded in the package which loads them.
+    node "${outDir}/tester/build/generate-flan-system.js" \
+        "${srcDir}/flan-system" \
+        "${outDir}/fabrival-js/node_modules/${umbrellaName}/flan-system/generated/sources.js" \
+    || exit "$?"
 
     # The `fvi` and `flan` runners: each CLI lives in its package; these are
     # the stable paths that `scripts/dev-conformance` and the documentation

@@ -47,6 +47,25 @@ export class FabrivalInternalError extends FabrivalError {
   }
 
   /**
+   * A system Flan module (one of the implementation's own, in
+   * `src/flan-system/`) which fails to load or to run as written: it does
+   * not parse, it names something other than the intrinsics, its result is
+   * not a record of functions, or one of its functions fails or gives what
+   * it was not written to.
+   *
+   * @param {string} name The module's name.
+   * @param {string} problem What is wrong, as a sentence.
+   * @param {*} [cause] The error that was thrown, if any; `undefined` (the
+   *   default) for none.
+   * @returns {FabrivalInternalError} The error.
+   */
+  static systemFlan(name, problem, cause = undefined) {
+    return new FabrivalInternalError(
+      `System Flan module \`${name}\`: ${problem}`,
+      (cause === undefined) ? undefined : { cause });
+  }
+
+  /**
    * A node of a parsed program whose kind is not one the code was written to
    * handle.
    *

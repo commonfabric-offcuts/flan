@@ -1,10 +1,10 @@
+import { TtyOptions } from '@this/cli-common';
 import { FabrivalArgError } from '@this/fabrival';
 
 /**
- * The `--incremental-writes` option: its parsing, and the decision it leads
- * to given whether the output is treated as a terminal, which the CLI
- * determines (`TtyOptions#isTerminal()`) and this class judges, so that the
- * decision is testable without a terminal.
+ * The `--incremental-writes` option, as parsed. The decision it leads to,
+ * given the facts about the output, is the tty policy's
+ * (`TtyOptions#incrementalWritesFor()`).
  */
 export class IncrementalWrites {
   /** @type {string} The mode, one of {@link IncrementalWrites.MODES}. */
@@ -33,31 +33,6 @@ export class IncrementalWrites {
     return this.#mode;
   }
 
-  /**
-   * Decides whether each result's text is written as it is made (else it is
-   * made whole, and then written). Mode `on` always is; `off` never is;
-   * `auto` is exactly when the output is treated as a terminal.
-   *
-   * @param {{ isTerminal: boolean }} facts Whether the output (stdout, or
-   *   the `--write-to` or `--append-to` file) is treated as a terminal.
-   * @returns {boolean} `true` iff each result is written as it is made.
-   */
-  resolve(facts) {
-    switch (this.#mode) {
-      case IncrementalWrites.ON: {
-        return true;
-      }
-
-      case IncrementalWrites.OFF: {
-        return false;
-      }
-
-      default: {
-        return facts.isTerminal;
-      }
-    }
-  }
-
   //
   // Static members
   //
@@ -75,9 +50,7 @@ export class IncrementalWrites {
   static AUTO = 'auto';
 
   /** @type {ReadonlyArray<string>} All the modes. */
-  static MODES = Object.freeze([
-    IncrementalWrites.OFF, IncrementalWrites.ON, IncrementalWrites.AUTO
-  ]);
+  static MODES = TtyOptions.INCREMENTAL_WRITES_MODES;
 
   /** @type {IncrementalWrites} The default, `auto`. */
   static DEFAULT = new IncrementalWrites(IncrementalWrites.AUTO);

@@ -5,7 +5,8 @@
  * `conformance/README.md` ("The harness").
  *
  *     node run-cli.js [--jobs=<n>] [--only=<text>] [--library=<index.js>] \
- *         [--flan=<path>] [--update] <conformance-dir> <command> [<arg>...]
+ *         [--flan=<path>] [--flan-system=<dir>] [--update] <conformance-dir> \
+ *         <command> [<arg>...]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -23,7 +24,10 @@
  * this tooling). `--flan` names the implementation's `flan` (a `.js` file
  * runs under Node), for which the runner puts a `flan` wrapper beside the
  * others; without it, a command that runs `flan` is skipped, and counted as
- * skipped.
+ * skipped. `--flan-system` names the directory of system Flan modules, of
+ * which each case's working directory gets a copy, as `flan-system/`
+ * (default: `src/flan-system`, beside the conformance directory's parent's
+ * `src/`).
  *
  * With `--update`, instead of judging, the runner rewrites each case file's
  * expectations to what the commands produced, as `conformance/README.md`
@@ -35,7 +39,7 @@
  * not a case file (by its path) or is malformed, 2 on usage problems.
  */
 
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
@@ -233,12 +237,13 @@ async function updateFiles(dir, sources, results, quoted) {
 }
 
 async function main() {
-  let   jobs    = 8;
-  let   only    = null;
-  let   library = DEFAULT_LIBRARY;
-  let   update  = false;
-  let   flan    = null;
-  const rest    = [];
+  let   jobs       = 8;
+  let   only       = null;
+  let   library    = DEFAULT_LIBRARY;
+  let   update     = false;
+  let   flan       = null;
+  let   flanSystem = null;
+  const rest       = [];
 
   for (const arg of argv.slice(2)) {
     if (rest.length > 0) {
@@ -251,6 +256,8 @@ async function main() {
       library = arg.slice('--library='.length);
     } else if (arg.startsWith('--flan=')) {
       flan = arg.slice('--flan='.length);
+    } else if (arg.startsWith('--flan-system=')) {
+      flanSystem = arg.slice('--flan-system='.length);
     } else if (arg === '--update') {
       update = true;
     } else {
@@ -263,7 +270,8 @@ async function main() {
   if (!(dir && (command.length > 0)
       && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] '
-      + '[--library=<index.js>] [--flan=<path>] [--update] <conformance-dir> '
+      + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
+      + '[--update] <conformance-dir> '
       + '<command> '
       + '[<arg>...]');
     return 2;
@@ -296,8 +304,9 @@ async function main() {
     return 2;
   }
 
-  const start  = hrtime.bigint();
-  const runDir = await mkdtemp(join(tmpdir(), 'fabrival-conformance-'));
+  const systemDir = flanSystem ?? resolve(dir, '..', 'src', 'flan-system');
+  const start     = hrtime.bigint();
+  const runDir    = await mkdtemp(join(tmpdir(), 'fabrival-conformance-'));
   let   failed      = 0;
   let   total       = 0;
   let   skippedFlan = 0;
@@ -311,6 +320,7 @@ async function main() {
       const workDir = join(runDir, `case-${i}`);
 
       await mkdir(workDir);
+      await cp(systemDir, join(workDir, 'flan-system'), { recursive: true });
       for (const section of file.files) {
         await writeFile(join(workDir, section.name), section.bytes);
       }

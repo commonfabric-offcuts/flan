@@ -130,6 +130,57 @@ the order of `BuiltIns.NAMES`; each class's is fixed where it is made:
 object class's static `CLASS`, from `FabricClass.define()`. The standard
 global `core` is data and has no number.
 
+## System Flan
+
+Some of the implementation is written in Flan, the same for every
+implementation: **system Flan**, in `src/flan-system/`, beside
+`fabrival-js` and `fabrival-rust` rather than in either. Each file is a
+module, `<name>.flan`: a Flan program as `flan` runs one, whose result is the
+record of its functions, and which names nothing from outside itself but the
+intrinsics (no globals, so no capabilities). Its functions are pure functions
+of their arguments. The directory's `README.md` states the format. The first
+module is `ttyPolicy`, the tools' decisions about an output from the tty
+options and the facts about it (whether it is treated as a terminal, its
+width, and what `--incremental-writes=auto` comes to), which `TtyOptions`
+in `@this/cli-common` calls.
+
+The format, and the loading below, are interim: when Flan has `import` (the
+backlog's BL-102), the modules' exports are to be what an `import` binds, for
+programs as for the tools; their form may change then (an `export` syntax,
+say), and only how a module is loaded is meant to.
+
+In JS:
+
+* **Embedding.** `scripts/dev-build` writes the text of every module into the
+  built `@this/flan-system` package, as `generated/sources.js`
+  (`src/tester/build/generate-flan-system.js`), which the package imports as
+  `#generated/sources`. So every build (Node, the standalone binary, the
+  browser bundle) carries the modules, and none reads a file for one. The
+  generated file is never in the source tree: `scripts/dev-typecheck` writes
+  it into its copy of the source the same way, and `check-deps.js` takes a
+  `#generated/` import as the build's.
+* **Loading.** `SystemFlan.module(name)` loads a module the first time it is
+  asked for, once per process: it parses the text as a block
+  (`FlanParser.parseBlock()`), checks that its free variables are just
+  `intrinsics` (`FreeVariables.of()`), and evaluates it in an environment of
+  the intrinsics alone, with an `IotaFactory` of its own: the system modules'
+  vat, which has no capabilities. Its result must be a record of functions.
+  What a module makes stays in that vat: the tools call its functions and
+  convert what they give back, and nothing of it reaches a program's vat.
+* **Calling.** `SystemFlan.call(module, function, args, keywords)` converts
+  plain JS values to Fabric values and back: a boolean, an integer, a
+  string, a registered JS symbol (`Symbol.for('auto')` for `@auto`), and a
+  plain object for a record.
+* **Failures.** A module is the implementation's own code, so one which
+  fails to load, or a function of one which fails, is a bug:
+  `FabrivalInternalError.systemFlan()`.
+
+The conformance suite runs the modules' functions directly through each
+implementation's `flan` (`conformance/flan/systemFlan/`): the harness puts a
+copy of `src/flan-system/` in each case's working directory, and a case wraps
+a module's text in a function and calls it, so the same cases judge every
+implementation's evaluation of the same source.
+
 ## Hashing
 
 Every value hashes (`.hash()`), but the base class cannot import

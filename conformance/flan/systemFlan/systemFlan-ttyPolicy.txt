@@ -1,0 +1,166 @@
+#
+# The system Flan module `ttyPolicy` (`src/flan-system/ttyPolicy.flan`):
+# what `fvi` and `flan` decide about an output from the tty options and the
+# facts about the output, as pure functions of two records, run directly
+# through `flan`. The harness puts a copy of the system modules in each
+# case's working directory, as `flan-system/` (see "The harness" in the
+# conformance README); each command wraps the module's text in a function,
+# `ttyPolicy()`, whose result is the module's record, and runs a driver
+# after it. These commands run only through the shell.
+#
+# Each driver prints one line per row, the row's decision, in the order of
+# its comments.
+#
+
+exports.flan:
+// The module's functions, by name.
+const names = ttyPolicy().keys();
+
+core.dataFormats.fval1.write(stdout, names, layout: @compact);
+--
+
+isTerminal.flan:
+const policy = ttyPolicy();
+fn show(tty, facts) {
+  const decision = policy[@isTerminal](tty, facts);
+
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+}
+// A terminal, with no options: it is one.
+show({}, { isTerminal: true });
+// Not a terminal: it is not one.
+show({}, { isTerminal: false });
+// A terminal, with `notTerminal` (as `--tty=none` says): it is not one.
+show({ notTerminal: true }, { isTerminal: true });
+// Not a terminal, with `notTerminal`.
+show({ notTerminal: true }, { isTerminal: false });
+// A terminal, with `notTerminal: false`, as when absent.
+show({ notTerminal: false }, { isTerminal: true });
+--
+
+widths.flan:
+const policy = ttyPolicy();
+fn show(tty, facts) {
+  const decision = policy[@widthOf](tty, facts);
+
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+}
+// A width given is the width, on a terminal or off one.
+show({ width: 60 }, { isTerminal: true, columns: 200 });
+show({ width: 60 }, { isTerminal: false });
+// No limit given is no limit, on a terminal too.
+show({ width: @none }, { isTerminal: true, columns: 80 });
+// A terminal's column count, in range.
+show({}, { isTerminal: true, columns: 120 });
+show({ width: @auto }, { isTerminal: true, columns: 120 });
+// Clamped to 50 through 10000.
+show({}, { isTerminal: true, columns: 30 });
+show({}, { isTerminal: true, columns: 50 });
+show({}, { isTerminal: true, columns: 10000 });
+show({}, { isTerminal: true, columns: 20000 });
+// No positive column count reported: 80.
+show({}, { isTerminal: true, columns: 0 });
+show({}, { isTerminal: true, columns: -5 });
+show({}, { isTerminal: true });
+// Not a terminal: no limit, whatever the column count.
+show({}, { isTerminal: false, columns: 120 });
+show({}, { isTerminal: false });
+// Treated as not a terminal: no limit.
+show({ notTerminal: true }, { isTerminal: true, columns: 120 });
+--
+
+incrementalWrites.flan:
+const policy = ttyPolicy();
+fn show(tty, facts) {
+  const decision = policy[@incrementalWritesOf](tty, facts);
+
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+}
+// `@on`: always, on a terminal or off one, and treated as not one.
+show({ incrementalWrites: @on }, { isTerminal: true });
+show({ incrementalWrites: @on }, { isTerminal: false });
+show({ incrementalWrites: @on, notTerminal: true }, { isTerminal: true });
+// `@off`: never.
+show({ incrementalWrites: @off }, { isTerminal: true });
+show({ incrementalWrites: @off }, { isTerminal: false });
+// `@auto`: exactly when the output is treated as a terminal.
+show({ incrementalWrites: @auto }, { isTerminal: true });
+show({ incrementalWrites: @auto }, { isTerminal: false });
+show({ incrementalWrites: @auto, notTerminal: true }, { isTerminal: true });
+// Absent is `@auto`.
+show({}, { isTerminal: true });
+show({}, { isTerminal: false });
+--
+
+decide.flan:
+const policy = ttyPolicy();
+fn show(tty, facts) {
+  const decision = policy[@decide](tty, facts);
+
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+}
+// No options, a terminal of 120 columns.
+show({}, { isTerminal: true, columns: 120 });
+// No options, not a terminal.
+show({}, { isTerminal: false });
+// What `--tty=none` gives (no limit, treated as not a terminal), on a
+// terminal.
+show({ notTerminal: true, width: @none }, { isTerminal: true, columns: 120 });
+// A width and `@on`, not a terminal.
+show({ width: 72, incrementalWrites: @on }, { isTerminal: false });
+--
+
+$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
+  echo '}'; cat exports.flan)"
+[@decide,@incrementalWritesOf,@isTerminal,@widthOf]
+--
+
+$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
+  echo '}'; cat isTerminal.flan)"
+true
+false
+false
+false
+true
+--
+
+$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
+  echo '}'; cat widths.flan)"
+60
+60
+@none
+120
+120
+50
+50
+10000
+10000
+80
+80
+80
+@none
+@none
+@none
+--
+
+$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
+  echo '}'; cat incrementalWrites.flan)"
+true
+true
+true
+false
+false
+true
+false
+false
+true
+false
+--
+
+$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
+  echo '}'; cat decide.flan)"
+{incrementalWrites:true,isTerminal:true,width:120}
+{incrementalWrites:false,isTerminal:false,width:@none}
+{incrementalWrites:false,isTerminal:false,width:@none}
+{incrementalWrites:true,isTerminal:false,width:72}
+--

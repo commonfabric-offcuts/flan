@@ -7,9 +7,11 @@
 #
 # Copies `src/fabrival-js` and `src/tester` into `out/src-for-typecheck/`,
 # writes a `tsconfig.json` beside them (plus a declaration for the build-time
-# generated conformance module; the browser harness under `tester/browser/`
-# is left out, since it depends on packages installed only into the built
-# tester tree), links the copy's `node_modules` to the compiler's (which
+# generated conformance module, and the build-time generated module of system
+# Flan sources itself, as `scripts/dev-build` writes it; the browser harness
+# under `tester/browser/` is left out, since it depends on packages installed
+# only into the built tester tree), links the copy's `node_modules` to the
+# compiler's (which
 # holds the packages' external dependencies too), runs `tsc` from its install
 # in `out/typecheck/`, and filters the diagnostics through
 # `src/tester/typecheck/filter-diagnostics.js`, which suppresses the categories
@@ -78,6 +80,13 @@ done
 # The external dependencies, which `tsc` resolves the ordinary Node way, from
 # the copy's own `node_modules`.
 ln -sfn "${checkDir}/node_modules" "${copyDir}/node_modules" || exit "$?"
+
+# The system Flan modules, embedded as `scripts/dev-build` embeds them.
+node "${srcDir}/tester/build/generate-flan-system.js" \
+    "${srcDir}/flan-system" \
+    "${copyDir}/fabrival-js/flan-system/generated/sources.js" \
+    > /dev/null \
+|| exit "$?"
 
 # The conformance module that `scripts/dev-build` generates for the tests.
 mkdir -p "${copyDir}/tester/conformance/generated" || exit "$?"

@@ -437,15 +437,6 @@ describe('AnsiRenderer', () => {
     }
   });
 
-  test('clamps a column count to the range of widths', () => {
-    for (const [columns, width] of [
-      [1, 50], [49, 50], [50, 50], [51, 51], [9999, 9999],
-      [10000, 10000], [10001, 10000], [2 ** 60, 10000]
-    ]) {
-      expect(AnsiRenderer.clampWidth(columns)).toBe(width);
-    }
-  });
-
   test('checks its width option', () => {
     expect(() => new AnsiRenderer(palette, { width: 0 }))
       .toThrow(FabrivalArgError);

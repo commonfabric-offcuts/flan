@@ -1,0 +1,160 @@
+import {
+  FabricBoolean, FabricFunction, FabricInt, FabricRecord, FabricString,
+  FabricSymbol
+} from '@this/data-model';
+import { FabrivalArgError, FabrivalInternalError } from '@this/error';
+import { SystemFlan } from '@this/flan-system';
+
+describe('SystemFlan.NAMES', () => {
+  test('lists the embedded modules, in order', () => {
+    expect(SystemFlan.NAMES).toContain('ttyPolicy');
+    expect([...SystemFlan.NAMES].sort()).toStrictEqual([...SystemFlan.NAMES]);
+  });
+});
+
+describe('SystemFlan.module()', () => {
+  test('gives a module\'s record of functions', () => {
+    const module = SystemFlan.module('ttyPolicy');
+
+    expect(module).toBeInstanceOf(FabricRecord);
+    for (const name of ['decide', 'incrementalWritesOf', 'isTerminal', 'widthOf']) {
+      expect(module.getElseNull(name)).toBeInstanceOf(FabricFunction);
+    }
+  });
+
+  test('loads a module once', () => {
+    expect(SystemFlan.module('ttyPolicy')).toBe(SystemFlan.module('ttyPolicy'));
+  });
+
+  test('rejects a name which is not a module', () => {
+    expect(() => SystemFlan.module('noSuch')).toThrow(FabrivalArgError);
+    expect(() => SystemFlan.module('toString')).toThrow(FabrivalArgError);
+  });
+});
+
+describe('SystemFlan.call()', () => {
+  test('calls a function, converting its arguments and its result', () => {
+    expect(SystemFlan.call('ttyPolicy', 'widthOf',
+      [{ width: Symbol.for('auto') }, { isTerminal: true, columns: 120 }]))
+      .toBe(120);
+    expect(SystemFlan.call('ttyPolicy', 'widthOf',
+      [{}, { isTerminal: false }]))
+      .toBe(Symbol.for('none'));
+    expect(SystemFlan.call('ttyPolicy', 'decide',
+      [{ notTerminal: true }, { isTerminal: true, columns: 120 }]))
+      .toStrictEqual({
+        incrementalWrites: false, isTerminal: false, width: Symbol.for('none')
+      });
+  });
+
+  test('leaves out a property whose value is `undefined`', () => {
+    expect(SystemFlan.call('ttyPolicy', 'widthOf',
+      [{ width: undefined }, { isTerminal: true, columns: undefined }]))
+      .toBe(80);
+  });
+
+  test('takes Fabric values as they are', () => {
+    const tty = new FabricRecord([['width', FabricInt.from(60)]]);
+
+    expect(SystemFlan.call('ttyPolicy', 'widthOf',
+      [tty, { isTerminal: false }]))
+      .toBe(60);
+  });
+
+  test('reports a missing function as a bug', () => {
+    expect(() => SystemFlan.call('ttyPolicy', 'noSuch'))
+      .toThrow(FabrivalInternalError);
+  });
+
+  test('reports a failing call as a bug', () => {
+    // `isTerminal` must be a boolean; this is not one of the inputs the
+    // module was written for.
+    expect(() => SystemFlan.call('ttyPolicy', 'isTerminal',
+      [{}, { isTerminal: 1 }]))
+      .toThrow(FabrivalInternalError);
+    expect(() => SystemFlan.call('ttyPolicy', 'isTerminal', [{}]))
+      .toThrow(FabrivalInternalError);
+  });
+});
+
+describe('SystemFlan._testing_loadText()', () => {
+  test('loads a module of functions', () => {
+    const module = SystemFlan._testing_loadText('ok',
+      'fn twice(x) => x * 2;\n=> { twice: twice }\n');
+
+    expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
+  });
+
+  test.each`
+    what                              | text
+    ${'text which does not parse'}    | ${'fn (\n'}
+    ${'a name from outside'}          | ${'fn f() => stdout;\n=> { f: f }\n'}
+    ${'a global even unused'}         | ${'const c = core;\n=> {}\n'}
+    ${'a result not a record'}        | ${'=> 1\n'}
+    ${'a record not of functions'}    | ${'=> { a: 1 }\n'}
+    ${'no result'}                    | ${'const a = 1;\n'}
+    ${'a failure as it runs'}         | ${'const a = 1 / 0;\n=> {}\n'}
+  `('reports $what as a bug', ({ text }) => {
+    expect(() => SystemFlan._testing_loadText('bad', text))
+      .toThrow(FabrivalInternalError);
+  });
+
+  test('allows the intrinsics', () => {
+    const module = SystemFlan._testing_loadText('ok',
+      'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { add: add }\n');
+
+    expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
+  });
+
+  test('names the module in its message', () => {
+    expect(() => SystemFlan._testing_loadText('bad', '=> 1\n'))
+      .toThrow(/^System Flan module `bad`: /);
+  });
+});
+
+describe('SystemFlan.toFabric()', () => {
+  test.each`
+    value                       | expected
+    ${true}                     | ${FabricBoolean.TRUE}
+    ${12}                       | ${FabricInt.from(12)}
+    ${12n}                      | ${FabricInt.from(12)}
+    ${'x'}                      | ${new FabricString('x')}
+    ${Symbol.for('x')}          | ${new FabricSymbol('x')}
+    ${{ a: 1, b: undefined }}   | ${new FabricRecord([['a', FabricInt.from(1)]])}
+  `('converts $value', ({ value, expected }) => {
+    expect(SystemFlan.toFabric(value).equals(expected)).toBe(true);
+  });
+
+  test.each`
+    value
+    ${1.5}
+    ${null}
+    ${undefined}
+    ${Symbol('local')}
+    ${[1]}
+    ${new Map()}
+  `('rejects $value', ({ value }) => {
+    expect(() => SystemFlan.toFabric(value)).toThrow(FabrivalArgError);
+  });
+});
+
+describe('SystemFlan.fromFabric()', () => {
+  test('converts each kind', () => {
+    expect(SystemFlan.fromFabric(null)).toBeUndefined();
+    expect(SystemFlan.fromFabric(FabricBoolean.FALSE)).toBe(false);
+    expect(SystemFlan.fromFabric(FabricInt.from(7))).toBe(7);
+    expect(SystemFlan.fromFabric(FabricInt.from(2n ** 64n))).toBe(2n ** 64n);
+    expect(SystemFlan.fromFabric(new FabricString('s'))).toBe('s');
+    expect(SystemFlan.fromFabric(new FabricSymbol('s'))).toBe(Symbol.for('s'));
+    expect(SystemFlan.fromFabric(new FabricRecord([['a', FabricBoolean.TRUE]])))
+      .toStrictEqual({ a: true });
+  });
+
+  test('leaves other values as they are', () => {
+    const value = FabricInt.from(1);
+    const other = { typeName: 'x' };
+
+    expect(SystemFlan.fromFabric(value)).toBe(1);
+    expect(SystemFlan.fromFabric(/** @type {*} */ (other))).toBe(other);
+  });
+});

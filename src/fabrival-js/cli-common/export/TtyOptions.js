@@ -1,7 +1,8 @@
 import {
   AnsiRenderer, BaseFabricValue, DefaultPalette, DepthColor, FabricBoolean,
   FabricInt, FabricRecord, FabricSymbol, FabrivalArgError,
-  FabrivalRuntimeError, Palette, PrintFormat, PrintStyle, SpanKind
+  FabrivalInternalError, FabrivalRuntimeError, Palette, PrintFormat,
+  PrintStyle, SpanKind, SystemFlan
 } from '@this/fabrival';
 
 import { ColorMode } from '#x/ColorMode';
@@ -14,6 +15,13 @@ import { WriteFormat } from '#x/WriteFormat';
  * is a terminal, the terminal's column count and background color, and the
  * environment) and this class judges, so that the decision is testable
  * without a terminal.
+ *
+ * Part of the policy is written in Flan, in the system Flan module
+ * `ttyPolicy` (`src/flan-system/ttyPolicy.flan`, run by `@this/flan-system`'s
+ * `SystemFlan`): whether the output is treated as a terminal
+ * ({@link #isTerminal}), its width ({@link #widthFor}), and what
+ * `--incremental-writes` comes to ({@link #incrementalWritesFor}). The rest
+ * (the depth, the color mode, and the palette) is here, for now.
  *
  * The decision is policy and nothing more: {@link #printOptions} resolves
  * the write format, this record, and the facts into the options record that
@@ -48,6 +56,12 @@ export class TtyOptions {
    * it is, so that nothing about it is detected.
    */
   #notTerminal;
+
+  /**
+   * @type {object} These options as the `ttyPolicy` module takes them: its
+   * `tty` record, as plain JS (see `SystemFlan.toFabric()`).
+   */
+  #policyOptions;
 
   /**
    * Constructs an instance.
@@ -92,6 +106,8 @@ export class TtyOptions {
     this.#width            = width;
     this.#paletteOverrides = paletteOverrides;
     this.#notTerminal      = notTerminal;
+    this.#policyOptions    =
+      Object.freeze({ notTerminal, width: TtyOptions.#policyWidth(width) });
     Object.freeze(this);
   }
 
@@ -140,13 +156,35 @@ export class TtyOptions {
    * This is the one determination which everything that depends on the
    * output being a terminal goes by: the detection here ({@link #depthFor},
    * {@link #widthFor}, and the color mode), what `--incremental-writes=auto`
-   * comes to, and the fresh line before an error message.
+   * comes to, and the fresh line before an error message. This is the
+   * `ttyPolicy` module's `isTerminal()`.
    *
    * @param {{ isTTY: boolean }} facts Whether the output is a terminal.
    * @returns {boolean} `true` iff it is treated as one.
    */
   isTerminal(facts) {
-    return !this.#notTerminal && Boolean(facts.isTTY);
+    return /** @type {boolean} */ (this.#policy('isTerminal', facts));
+  }
+
+  /**
+   * Decides whether each result's text is written as it is made (else it is
+   * made whole, and then written), given the `--incremental-writes` mode
+   * and the facts: mode `on` always is; `off` never is; `auto` is exactly
+   * when the output is treated as a terminal ({@link #isTerminal}). This is
+   * the `ttyPolicy` module's `incrementalWritesOf()`.
+   *
+   * @param {string} mode The mode: `on`, `off`, or `auto`.
+   * @param {{ isTTY: boolean }} facts Whether the output is a terminal.
+   * @returns {boolean} `true` iff each result is written as it is made.
+   */
+  incrementalWritesFor(mode, facts) {
+    if (!TtyOptions.INCREMENTAL_WRITES_MODES.includes(mode)) {
+      throw FabrivalArgError.mustBeOneOf(
+        'mode', TtyOptions.INCREMENTAL_WRITES_MODES);
+    }
+
+    return /** @type {boolean} */ (
+      this.#policy('incrementalWritesOf', facts, Symbol.for(mode)));
   }
 
   /**
@@ -192,27 +230,26 @@ export class TtyOptions {
   /**
    * Decides the output width, given the facts: the `width` option when it
    * gives one (a number of columns, or no limit). Otherwise, for a terminal,
-   * the terminal's column count when it reports one, clamped to
+   * the terminal's column count when it reports a positive one, clamped to
    * `AnsiRenderer.MIN_WIDTH` through `AnsiRenderer.MAX_WIDTH`, else
    * `AnsiRenderer.DEFAULT_WIDTH`. Otherwise, no limit. Color has no part in
-   * it.
+   * it. This is the `ttyPolicy` module's `widthOf()`.
    *
    * @param {{ isTTY: boolean, columns: ?number }} facts Whether the results
    *   go to a terminal, and the terminal's column count, if it reports one.
    * @returns {number} The width, possibly `AnsiRenderer.UNLIMITED_WIDTH`.
    */
   widthFor(facts) {
-    if (this.#width !== null) {
-      return this.#width;
-    } else if (this.isTerminal(facts)) {
-      const columns = facts.columns ?? 0;
+    const width = this.#policy('widthOf', facts);
 
-      return (Number.isInteger(columns) && (columns > 0))
-        ? AnsiRenderer.clampWidth(columns)
-        : AnsiRenderer.DEFAULT_WIDTH;
+    if (width === Symbol.for(PrintFormat.NO_WIDTH_NAME)) {
+      return AnsiRenderer.UNLIMITED_WIDTH;
+    } else if (!AnsiRenderer.isWidthInRange(width)) {
+      throw FabrivalInternalError.systemFlan(TtyOptions.#POLICY_MODULE,
+        `\`widthOf()\` gave \`${String(width)}\`.`);
     }
 
-    return AnsiRenderer.UNLIMITED_WIDTH;
+    return /** @type {number} */ (width);
   }
 
   /**
@@ -363,9 +400,44 @@ export class TtyOptions {
     return (override === null) ? base : base.withOverrides(override);
   }
 
+  /**
+   * Calls a function of the `ttyPolicy` system Flan module with these
+   * options and the facts, as it takes them.
+   *
+   * @param {string} name The function's name.
+   * @param {{ isTTY: boolean, columns?: ?number }} facts Whether the output
+   *   is a terminal, and the terminal's column count, if it reports one.
+   * @param {?symbol} [incrementalWrites] The `--incremental-writes` mode, as
+   *   a registered symbol, or `null` (the default) to leave it out.
+   * @returns {*} What the function gives, as plain JS.
+   */
+  #policy(name, facts, incrementalWrites = null) {
+    const { columns = null } = facts;
+    const tty = (incrementalWrites === null)
+      ? this.#policyOptions
+      : { ...this.#policyOptions, incrementalWrites };
+
+    return SystemFlan.call(TtyOptions.#POLICY_MODULE, name, [
+      tty,
+      {
+        isTerminal: Boolean(facts.isTTY),
+        columns:    Number.isInteger(columns) ? columns : undefined
+      }
+    ]);
+  }
+
   //
   // Static members
   //
+
+  /** @type {string} The system Flan module of the tty policy. */
+  static #POLICY_MODULE = 'ttyPolicy';
+
+  /**
+   * @type {ReadonlyArray<string>} The modes `--incremental-writes` takes,
+   * which {@link #incrementalWritesFor} takes.
+   */
+  static INCREMENTAL_WRITES_MODES = Object.freeze(['off', 'on', 'auto']);
 
   /**
    * @type {string} What the options are of, as the errors for an option
@@ -527,6 +599,24 @@ export class TtyOptions {
     return new FabrivalRuntimeError(
       'Cannot use a `border` palette entry without a'
       + ` ${TtyOptions.SUBJECT} option \`width\` ${needed}.`);
+  }
+
+  /**
+   * Gets the `width` option as the `ttyPolicy` module takes it.
+   *
+   * @param {?number} width The option: a number of columns,
+   *   `AnsiRenderer.UNLIMITED_WIDTH` for `@none`, or `null` for `@auto`.
+   * @returns {number|symbol} The width: the number of columns, or the
+   *   registered symbol of `@none` or `@auto`.
+   */
+  static #policyWidth(width) {
+    if (width === null) {
+      return Symbol.for(TtyOptions.AUTO);
+    } else if (width === AnsiRenderer.UNLIMITED_WIDTH) {
+      return Symbol.for(PrintFormat.NO_WIDTH_NAME);
+    }
+
+    return width;
   }
 
   /**

@@ -1,6 +1,6 @@
 import {
-  Color, DefaultPalette, Fabrival, FabrivalArgError, FabrivalRuntimeError,
-  Fval1Parser, Fval1Stringifier, Palette, PrintFormat
+  AnsiRenderer, Color, DefaultPalette, Fabrival, FabrivalArgError,
+  FabrivalRuntimeError, Fval1Parser, Fval1Stringifier, Palette, PrintFormat
 } from '@this/fabrival';
 
 import { PaletteOverride } from '#x/PaletteOverride';
@@ -179,6 +179,26 @@ describe('TtyOptions', () => {
       expect(new TtyOptions().widthFor(facts(false, {}, 120))).toBe(Infinity);
     });
 
+    test('takes a column count which is not a positive integer as none', () => {
+      const options = new TtyOptions();
+
+      expect(options.widthFor(facts(true, {}, -5))).toBe(80);
+      expect(options.widthFor(facts(true, {}, 120.5))).toBe(80);
+    });
+
+    test('clamps to the renderer\'s range, and defaults to its default', () => {
+      // The policy is in Flan, with its own constants: they must be the
+      // renderer's.
+      const options = new TtyOptions();
+
+      expect(options.widthFor(facts(true, {}, 1)))
+        .toBe(AnsiRenderer.MIN_WIDTH);
+      expect(options.widthFor(facts(true, {}, 2 ** 40)))
+        .toBe(AnsiRenderer.MAX_WIDTH);
+      expect(options.widthFor(facts(true, {}, null)))
+        .toBe(AnsiRenderer.DEFAULT_WIDTH);
+    });
+
     test('does not depend on color', () => {
       const env = { NO_COLOR: '1', TERM: 'dumb' };
 
@@ -186,6 +206,31 @@ describe('TtyOptions', () => {
         expect(new TtyOptions({ color }).widthFor(facts(true, env, 77)))
           .toBe(77);
       }
+    });
+  });
+
+  describe('incrementalWritesFor()', () => {
+    test.each`
+      mode      | isTTY    | notTerminal | incremental
+      ${'on'}   | ${true}  | ${false}    | ${true}
+      ${'on'}   | ${false} | ${false}    | ${true}
+      ${'on'}   | ${true}  | ${true}     | ${true}
+      ${'off'}  | ${true}  | ${false}    | ${false}
+      ${'off'}  | ${false} | ${false}    | ${false}
+      ${'auto'} | ${true}  | ${false}    | ${true}
+      ${'auto'} | ${false} | ${false}    | ${false}
+      ${'auto'} | ${true}  | ${true}     | ${false}
+    `('decides `$mode` on a terminal $isTTY, `notTerminal` $notTerminal: $incremental', ({ mode, isTTY, notTerminal, incremental }) => {
+      const options = new TtyOptions({ notTerminal });
+
+      expect(options.incrementalWritesFor(mode, { isTTY })).toBe(incremental);
+    });
+
+    test('checks the mode', () => {
+      const options = new TtyOptions();
+
+      expect(() => options.incrementalWritesFor('always', { isTTY: true }))
+        .toThrow(FabrivalArgError);
     });
   });
 

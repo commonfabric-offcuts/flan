@@ -155,7 +155,7 @@ function run-against {
 
     echo "=== ${label}"
     node "${runner}" "${runnerArgs[@]}" "${flanArgs[@]}" \
-        "${projectDir}/conformance" "$@"
+        --flan-system="${srcDir}/flan-system" "${projectDir}/conformance" "$@"
 }
 
 errors=0

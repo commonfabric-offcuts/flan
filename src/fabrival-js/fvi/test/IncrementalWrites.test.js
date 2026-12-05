@@ -18,17 +18,4 @@ describe('IncrementalWrites', () => {
   test('checks its constructor argument', () => {
     expect(() => new IncrementalWrites('always')).toThrow(FabrivalArgError);
   });
-
-  test.each`
-    mode      | isTerminal | incremental
-    ${'on'}   | ${true}    | ${true}
-    ${'on'}   | ${false}   | ${true}
-    ${'off'}  | ${true}    | ${false}
-    ${'off'}  | ${false}   | ${false}
-    ${'auto'} | ${true}    | ${true}
-    ${'auto'} | ${false}   | ${false}
-  `('decides `$mode` with the output treated as a terminal $isTerminal: incremental $incremental', ({ mode, isTerminal, incremental }) => {
-    expect(new IncrementalWrites(mode).resolve({ isTerminal }))
-      .toBe(incremental);
-  });
 });

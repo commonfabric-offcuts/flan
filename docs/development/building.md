@@ -641,6 +641,12 @@ two-line runners that import the CLIs from `@this/fvi` and `@this/flan`; they
 are the stable paths that `scripts/dev-conformance` and the manual's examples
 use.
 
+The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
+the built `@this/flan-system` package, as `generated/sources.js`
+(`src/tester/build/generate-flan-system.js`), so every build carries them;
+the file is never in the source tree. See "System Flan" in the
+[implementation notes](./implementation-notes.md#system-flan).
+
 Rust: builds the workspace in `src/fabrival-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (as the
 workspace's `.cargo/config.toml` sets), and the build collects the
@@ -756,10 +762,11 @@ The JavaScript is plain JavaScript, but the TypeScript compiler checks its
 JSDoc types. The script copies `src/fabrival-js` and `src/tester` into
 `out/src-for-typecheck/`, writes a `tsconfig.json` beside them (with the
 `@this/*` and `fabrival-tester/*` path mappings, and a declaration for the
-build-generated conformance module), and runs the compiler from its install
-in `out/typecheck/` (made by `scripts/dev-install-deps`) with `checkJs`. The
-script touches nothing in `src/`, and no TypeScript syntax appears in the
-source.
+build-generated conformance module), writes the module of system Flan
+sources into the copy as the build does, and runs the compiler from its
+install in `out/typecheck/` (made by `scripts/dev-install-deps`) with
+`checkJs`. The script touches nothing in `src/`, and no TypeScript syntax
+appears in the source.
 
 `src/tester/typecheck/filter-diagnostics.js` filters the diagnostics. A
 diagnostic is kept, and fails the check, unless it is in a suppressed category:

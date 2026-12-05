@@ -244,8 +244,8 @@ export class Options {
    * results are printed: what the write format and the `--tty` options
    * resolve to (`TtyOptions#printOptions()`), and `incrementalWrites`, a
    * boolean, which is what `--incremental-writes` comes to
-   * (`IncrementalWrites#resolve()`). Whatever depends on the output being a
-   * terminal goes by the one determination of that
+   * (`TtyOptions#incrementalWritesFor()`). Whatever depends on the output
+   * being a terminal goes by the one determination of that
    * (`TtyOptions#isTerminal()`).
    *
    * @param {{ isTTY: boolean, columns: ?number, env: object,
@@ -257,9 +257,8 @@ export class Options {
    */
   printOptions(facts) {
     const record      = this.#tty.printOptions(this.#writeFormat, facts);
-    const incremental = this.#incrementalWrites.resolve({
-      isTerminal: this.#tty.isTerminal(facts)
-    });
+    const incremental =
+      this.#tty.incrementalWritesFor(this.#incrementalWrites.mode, facts);
 
     return new FabricRecord([
       ...record.entries(),

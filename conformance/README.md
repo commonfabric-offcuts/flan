@@ -32,7 +32,8 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the streams and their
   printing (`flan/streams/`), terminal palettes, `core.tty`
-  (`flan/coreTty/`), expressions which produce `void`
+  (`flan/coreTty/`), the system Flan modules' functions
+  (`flan/systemFlan/`), expressions which produce `void`
   (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), top-level
   programs and their line breaks (`flan/topLevel/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
@@ -261,7 +262,10 @@ language must implement alike:
 
 * Each case file gets a fresh temporary directory as the working directory,
   holding its file sections by name, so that `< value.fval` and
-  `--read-from=value.fval` find them.
+  `--read-from=value.fval` find them, and a copy of the system Flan modules
+  (`src/flan-system/`, the same for every implementation), as
+  `flan-system/`, so that a case can run a module's functions through
+  `flan` (`flan/systemFlan/`).
 * The command line runs as `bash -c`, with `set -o pipefail` in effect, so
   that a pipeline such as `fvi ... | quote` reports `fvi`'s failure rather
   than `quote`'s success.

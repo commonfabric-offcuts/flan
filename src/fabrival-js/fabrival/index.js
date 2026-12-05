@@ -9,6 +9,7 @@ export * from '@this/error';
 export * from '@this/flan-ast';
 export * from '@this/flan-exec';
 export * from '@this/flan-parse';
+export * from '@this/flan-system';
 export * from '@this/fval-syntax';
 export * from '@this/hash-fid1';
 export * from '@this/hash-flan';

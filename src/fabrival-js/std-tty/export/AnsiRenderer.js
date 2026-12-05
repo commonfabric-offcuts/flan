@@ -212,19 +212,6 @@ export class AnsiRenderer {
   static RESET = AnsiRendering.RESET;
 
   /**
-   * Clamps a column count, such as a terminal reports, to the range of
-   * output widths, {@link AnsiRenderer.MIN_WIDTH} through
-   * {@link AnsiRenderer.MAX_WIDTH}.
-   *
-   * @param {number} columns The column count, a positive integer.
-   * @returns {number} The clamped width.
-   */
-  static clampWidth(columns) {
-    return Math.min(
-      Math.max(columns, AnsiRenderer.MIN_WIDTH), AnsiRenderer.MAX_WIDTH);
-  }
-
-  /**
    * Indicates whether the given thing is an output width which is a number
    * of columns: an integer from {@link AnsiRenderer.MIN_WIDTH} through
    * {@link AnsiRenderer.MAX_WIDTH}. {@link AnsiRenderer.UNLIMITED_WIDTH} is

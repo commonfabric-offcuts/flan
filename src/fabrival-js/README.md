@@ -156,6 +156,13 @@ order, each depending only on those before it:
   prints goes (`@this/std-print`'s `TextPrintSink` is one over a function that
   takes text, which styles a printed value when the program's options ask for
   it); a stream given none is not bound. It does not depend on `@this/flan-parse`.
+* `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
+  part of the implementation (`src/flan-system/`, beside this tree, the same
+  for every implementation). `SystemFlan` loads a module the first time it
+  is asked for, in a vat of its own with no capabilities, and calls its
+  functions with plain JS values in and out. The modules' text is not in the
+  package's source: `scripts/dev-build` embeds it in the built package
+  (`generated/sources.js`).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and

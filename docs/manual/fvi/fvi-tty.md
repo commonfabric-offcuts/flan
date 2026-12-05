@@ -150,6 +150,11 @@ determination:
 
 Below, "the output is a terminal" means that it is treated as one.
 
+This determination, [the output width](#the-output-width), and what
+`--incremental-writes=auto` comes to are written in Flan, as a system Flan
+module that every implementation shares:
+[`src/flan-system/ttyPolicy.flan`](../../../src/flan-system/ttyPolicy.flan).
+
 ### The output width
 
 The output width is a number of columns, from 50 through 10000, or it is

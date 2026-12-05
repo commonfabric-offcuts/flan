@@ -18,6 +18,10 @@
  * * `@this/<pkg>` is `<pkg>/index.js`: a package's entry point.
  * * `#x/<Name>` is `<pkg>/export/<Name>.js` and `#p/<Name>` is
  *   `<pkg>/private/<Name>.js`, in the importing file's own package.
+ * * `#generated/<Name>` is `<pkg>/generated/<Name>.js`, a file which the build
+ *   writes into the built package and which is never in the source tree
+ *   (`@this/flan-system`'s embedded system Flan modules), so it takes no part
+ *   in the checks below.
  *
  * What is checked:
  *
@@ -366,6 +370,9 @@ function main() {
           runtimeDeps.get(pkg).add(other);
         }
         target = `${other}/index.js`;
+      } else if (source.startsWith('#generated/')) {
+        // Written by the build; never in the source tree (see the header).
+        continue;
       } else {
         const [prefix, name] = [source.slice(0, 3), source.slice(3)];
         const dir = (prefix === '#x/') ? 'export' : 'private';

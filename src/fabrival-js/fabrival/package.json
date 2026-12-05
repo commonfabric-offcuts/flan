@@ -21,6 +21,7 @@
     "@this/flan-ast": "*",
     "@this/flan-exec": "*",
     "@this/flan-parse": "*",
+    "@this/flan-system": "*",
     "@this/fval-syntax": "*",
     "@this/hash-fid1": "*",
     "@this/hash-flan": "*",

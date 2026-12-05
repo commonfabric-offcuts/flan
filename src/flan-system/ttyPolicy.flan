@@ -1,0 +1,94 @@
+// The tty policy: what `fvi` and `flan` decide about an output from the tty
+// options and the facts about the output. A system Flan module (see this
+// directory's `README.md`): its result is the record of its functions.
+//
+// Each function takes the same two records:
+//
+// * `tty`, the options: `notTerminal`, a `boolean` (`false` when absent),
+//   whether the output is treated as not a terminal whatever it is (as
+//   `--tty=none` says); `width`, `@auto` (the default), `@none`, or an `int`
+//   from 50 through 10000, the number of columns; and `incrementalWrites`,
+//   `@auto` (the default), `@on`, or `@off` (as `fvi --incremental-writes`
+//   says).
+// * `facts`, the facts about the output: `isTerminal`, a `boolean`, whether
+//   it is a terminal; and `columns`, an `int`, the terminal's column count,
+//   absent when it reports none.
+//
+// The caller checks the options; a value other than those listed is not
+// one these functions were written for.
+
+// The narrowest width a terminal's column count is taken as.
+const minWidth = 50;
+
+// The widest width a terminal's column count is taken as.
+const maxWidth = 10000;
+
+// The width of a terminal which reports no column count.
+const defaultWidth = 80;
+
+// Whether the output is treated as a terminal: it is one, unless the options
+// say to treat it as not one. Everything here which depends on the output
+// being a terminal goes by this.
+fn isTerminal(tty, facts) {
+  => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
+}
+
+// A terminal's column count, clamped to `minWidth` through `maxWidth`.
+fn clampWidth(columns) {
+  if (columns < minWidth) {
+    return minWidth;
+  } else if (columns > maxWidth) {
+    return maxWidth;
+  }
+
+  => columns
+}
+
+// The output width: the `width` option when it gives one (an `int`, or
+// `@none` for no limit). Otherwise, for a terminal, its column count when it
+// reports a positive one, clamped, else `defaultWidth`. Otherwise, `@none`.
+fn widthOf(tty, facts) {
+  const width = tty[@width] ?? @auto;
+
+  if (width :!=: @auto) {
+    return width;
+  } else if (!isTerminal(tty, facts)) {
+    return @none;
+  }
+
+  const columns = facts[@columns] ?? 0;
+
+  => (columns > 0) ? clampWidth(columns) : defaultWidth
+}
+
+// Whether each result's text is written as it is made (else it is made
+// whole, and then written): `@on` always, `@off` never, and `@auto` exactly
+// when the output is treated as a terminal.
+fn incrementalWritesOf(tty, facts) {
+  const mode = tty[@incrementalWrites] ?? @auto;
+
+  if (mode :==: @on) {
+    return true;
+  } else if (mode :==: @off) {
+    return false;
+  }
+
+  => isTerminal(tty, facts)
+}
+
+// All three decisions, as a record of `isTerminal`, `width`, and
+// `incrementalWrites`.
+fn decide(tty, facts) {
+  => {
+    incrementalWrites: incrementalWritesOf(tty, facts),
+    isTerminal:        isTerminal(tty, facts),
+    width:             widthOf(tty, facts)
+  }
+}
+
+=> {
+  decide:              decide,
+  incrementalWritesOf: incrementalWritesOf,
+  isTerminal:          isTerminal,
+  widthOf:             widthOf
+}
