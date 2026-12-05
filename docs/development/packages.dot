@@ -75,8 +75,7 @@ digraph packages {
   "std-print" -> "codec-debug";
   "std-print" -> "codec-fvj1";
   "std-print" -> "std-tty";
-  "std-tty" -> "data-model";
-  "std-tty" -> "output";
+  "std-tty" -> "codec-fval1";
   "text-width" -> "error";
   "util" -> "error";
 }

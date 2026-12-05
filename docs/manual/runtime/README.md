@@ -24,6 +24,8 @@ Contents:
   prints to, and `stdin`, which it reads from.
 * [Data formats](./data-formats.md): `core.dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
+* [Terminal palettes](./tty.md): `core.tty`, the default palettes and what
+  a program needs to choose a palette for a terminal as `fvi` does.
 * [Breakers](./breaker.md): the objects a `block` makes, whose `break`
   ends it early.
 * [The file system](./file-system.md): the object through which a program
@@ -117,8 +119,8 @@ binding of the name does not change what they do.
 for by name, as opposed to the intrinsics object, which is for the calls
 that parsing generates. It holds the built-in [classes](./class.md), each
 by name: `core.Function`, `core.Class`, and so on; and the
-[data formats](./data-formats.md), as `core.dataFormats`. It may later hold
-more.
+[data formats](./data-formats.md), as `core.dataFormats`; and
+[terminal palettes](./tty.md), as `core.tty`. It may later hold more.
 
 It is a [runtime value](#runtime-values), an instance tagged `core.Core`
 whose payload is a record of those by name, with a getter for each; being

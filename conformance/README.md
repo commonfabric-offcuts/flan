@@ -31,7 +31,8 @@ The top level groups the areas by what their cases are mostly about:
 * `flan/` holds the areas for Flan: the language itself, such as the
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the streams and their
-  printing (`flan/streams/`), expressions which produce `void`
+  printing (`flan/streams/`), terminal palettes, `core.tty`
+  (`flan/coreTty/`), expressions which produce `void`
   (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), top-level
   programs and their line breaks (`flan/topLevel/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),

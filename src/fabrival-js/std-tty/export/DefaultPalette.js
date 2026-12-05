@@ -1,8 +1,10 @@
-import { FabrivalArgError, Fval1Parser, Palette } from '@this/fabrival';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FabrivalArgError } from '@this/error';
 
 import { DepthColor } from '#x/DepthColor';
+import { Palette } from '#x/Palette';
 
-/** @typedef {import('@this/fabrival').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * The palettes `fvi` colors output with, with any `paletteOverrides` of the

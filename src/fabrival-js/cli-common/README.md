@@ -14,12 +14,10 @@ its I/O as arguments, so the tools run in the browser tests too.
 * The settings a program's `stdout` and `stderr` are printed with where it
   gives none itself (`StreamStyles`): the same resolution, for each stream
   by its own facts, filled in to what the program prints.
-* The default palettes (`DefaultPalette`); what the `paletteOverrides` of a
-  `--tty` option give (`PaletteOverride`, one palette or one per color mode);
-  and `DepthColor`, a color as those palettes give one (possibly per depth),
-  with the derivation of one depth's color from another's and the resolving
-  of a palette record's colors for a depth. Depths and derivation are the
-  tools' alone: what prints takes each color as exactly one.
+* What the `paletteOverrides` of a `--tty` option give (`PaletteOverride`,
+  one palette or one per color mode). The default palettes and the colors
+  they give, possibly per depth (`DefaultPalette`, `DepthColor`), are
+  `@this/std-tty`'s, where `core.tty` offers them to programs too.
 * The write formats (`WriteFormat`, over `FormatSpec`).
 * Usage errors, located errors, and the files options name (`CliTool`, one
   per tool, by its name); reading text from an input (`TextInput`); the
@@ -28,9 +26,10 @@ its I/O as arguments, so the tools run in the browser tests too.
   bound (`ProgramChecks`); and an exit with a status (`Exit`).
 * Output batching (`OutputBuffer`).
 * The terminal background query's replies (`TerminalReply`, which says what
-  to send and parses what comes back) and `ColorMode`, which judges a
-  background light or dark. The query itself, which needs Node, is
-  `@this/cli-node`'s `TerminalQuery`.
+  to send and parses what comes back) and `ColorMode`, which parses the
+  reply and judges a background light or dark (by `@this/std-tty`'s
+  `ColorLuma`). The query itself, which needs Node, is `@this/cli-node`'s
+  `TerminalQuery`.
 
 ## References
 
@@ -51,17 +50,3 @@ its I/O as arguments, so the tools run in the browser tests too.
   querying its colors?": the inspiration for `TerminalReply`'s design, the
   OSC 11 query followed by DA1 as a sentinel, so that no timeout is needed to
   tell a terminal that does not answer OSC 11.
-* xterm's 256-color extension (`256colres.pl`): the indexed color table
-  `DepthColor` derives by, for indices 16 through 255. Indices 0 through 15
-  are xterm's default `color0` through `color15` resources (`XTerm-col.ad`,
-  in the xterm distribution), X11 color names whose values are those of
-  X11's `rgb.txt`.
-* substack's `node-x256` (James Halliday; the `x256` package on `npm`, MIT)
-  and Martin Garcia's
-  [`python-x256`](https://github.com/magarcia/python-x256) (MIT):
-  representative implementations of the nearest-indexed-color search by
-  Euclidean distance over the xterm table, the approach `DepthColor` takes
-  (they let a later equal match win; the manual's rule here is the lowest
-  index).
-* [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7, 03/2011):
-  the luma coefficients that judge a background light or dark.

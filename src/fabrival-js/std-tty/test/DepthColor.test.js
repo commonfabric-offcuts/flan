@@ -1,8 +1,7 @@
-import {
-  Color, FabrivalArgError, Fval1Parser, Palette, SpanKind
-} from '@this/fabrival';
-
-import { DepthColor } from '#x/DepthColor';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FabrivalArgError } from '@this/error';
+import { SpanKind } from '@this/output';
+import { Color, DepthColor, Palette } from '@this/std-tty';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 

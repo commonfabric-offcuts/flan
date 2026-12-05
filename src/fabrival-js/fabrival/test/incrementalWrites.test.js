@@ -14,7 +14,6 @@
  * and a border.
  */
 
-import { DefaultPalette, DepthColor } from '@this/cli-common';
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
@@ -23,7 +22,8 @@ import { Fabrival } from '@this/fabrival';
 import { Fvi } from '@this/fvi';
 import { TextPassSink } from '@this/output';
 import {
-  AnsiPassSink, AnsiRenderer, Color, Palette, Style
+  AnsiPassSink, AnsiRenderer, Color, DefaultPalette, DepthColor, Palette,
+  Style
 } from '@this/std-tty';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';

@@ -1,16 +1,17 @@
-import {
-  BaseFabricValue, Color, FabricRecord, FabrivalArgError
-} from '@this/fabrival';
+import { BaseFabricValue, FabricRecord } from '@this/data-model';
+import { FabrivalArgError } from '@this/error';
+
+import { Color } from '#x/Color';
 
 /**
- * A color as `fvi`'s palettes give one: known at each of the three depths
- * `fvi` may color at, of which {@link #atDepth} yields the one color to
- * write. It may be given at any one depth or at several; a depth not given is
- * derived from the most precise one that is, by the rules the manual's
- * `fvi/fvi-tty.md` states (the xterm tables upward, the nearest color
- * downward). This is `fvi`'s policy: what prints (a data format's `write()`,
- * by which `fvi` writes its results) takes each color as exactly one, and
- * derives nothing.
+ * A color as a depth-aware palette (`fvi`'s, and `core.tty`'s) gives one:
+ * known at each of the three depths a terminal may be colored at, of which
+ * {@link #atDepth} yields the one color to write. It may be given at any one
+ * depth or at several; a depth not given is derived from the most precise
+ * one that is, by the rules the manual's `fvi/fvi-tty.md` states (the xterm
+ * tables upward, the nearest color downward). This is policy for whoever
+ * chooses a palette: what prints (a data format's `write()`) takes each
+ * color as exactly one, and derives nothing.
  */
 export class DepthColor {
   /** @type {string} The standard color's name, at depth `ansi16`. */
@@ -73,6 +74,17 @@ export class DepthColor {
   //
   // Instance members
   //
+
+  /**
+   * @returns {{ r: number, g: number, b: number }} The color's RGB
+   * components, each 0 through 255, as given or derived (the value at depth
+   * {@link DepthColor.DEPTH_RGB}).
+   */
+  get components() {
+    const [r, g, b] = DepthColor.#componentsOf(this.#rgb);
+
+    return { r, g, b };
+  }
 
   /**
    * Gets the one color this is at a depth, which is what gets written there.
@@ -166,7 +178,7 @@ export class DepthColor {
   });
 
   /**
-   * Makes a color from a `FabricValue`, as one of `fvi`'s palette records
+   * Makes a color from a `FabricValue`, as a depth-aware palette record
    * gives it: a string which is one color (as `Color.fromValue()` takes it:
    * a standard color's name, an `xterm<N>` index, or an RGB string), given
    * at the depth of its form; or a record with any of the keys `ansi16` (a

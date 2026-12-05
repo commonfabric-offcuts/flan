@@ -976,7 +976,21 @@ evaluated:
   in that place. A string's search methods take a one-code-point string as
   an item: `"abc".startsWith("ab")` is `` Argument 1 of `.startsWith()` must
   be a one-code-point `string`; got a `string` of 2 code points. `` (a
-  string to look for goes to `.startsWithSeq()` and its kin).
+  string to look for goes to `.startsWithSeq()` and its kin). A depth given
+  to `core.tty.resolvePalette()` must be one of three symbols:
+  `core.tty.resolvePalette({}, @none)` is `` Argument 2 of
+  `.resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got
+  `@none`. ``
+* `Argument <index> of `.<name>()` must be <expected>: <problem>` -- A
+  method argument of the right type which is not well-formed as what the
+  method takes, where what is wrong with it is a sentence of its own,
+  `<problem>`. The palettes and colors of [`core.tty`](../runtime/tty.md)
+  are such arguments: `core.tty.modeOf("nope")` is `` Argument 1 of
+  `.modeOf()` must be a color: Invalid color: `"nope"` is not a standard
+  color name, an `xterm<N>` index, or an RGB value (`#` and three or six
+  hex digits). ``, and `core.tty.overlayPalette({}, { bogus: {} })` is
+  `` Argument 2 of `.overlayPalette()` must be a palette record: Unknown
+  span kind: `bogus`. ``
 * `Argument <index> of `.<name>()` must not have holes; index <hole> is a
   hole.` -- An array argument with a hole where the method takes only
   elements, as the run an array's `.locateSeq()` and its kin look for:

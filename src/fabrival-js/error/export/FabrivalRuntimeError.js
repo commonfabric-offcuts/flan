@@ -1325,6 +1325,27 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A method argument of the right type which is not well-formed as what
+   * the method takes in that place, where what is wrong with it is a
+   * problem of its own, such as a palette record with a color which is not
+   * a color: the counterpart of {@link FabrivalRuntimeError.optionValue}
+   * with a `:` for an argument.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {string} expected What the argument must be, as it reads after
+   *   "must be" (e.g. `a palette record`).
+   * @param {string} problem What is wrong with it, as a sentence of its
+   *   own (e.g. an argument error's message).
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgProblem(name, index, expected, problem) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must be ${expected}: ${problem}`,
+      { arg: { method: name, index } });
+  }
+
+  /**
    * A method argument of the wrong type.
    *
    * @param {string} name The method name, without the dot.

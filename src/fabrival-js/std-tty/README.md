@@ -9,11 +9,17 @@ time as a writer makes the text and passes the result on, by the same
 rendering. Spans are styled through a `Palette` of `Style`s (bold, dim, a
 `Color`, and a background `Color`). A `Color` is exactly one color, in one of
 three forms (a standard color's name, a 256-color index, an RGB value), and
-is written in that form: nothing here has a color depth or derives one color
-from another. There is no built-in palette either. `fvi` supplies its
-defaults (`@this/cli-common`'s `DefaultPalette`) and any override, and resolves
-their colors, which may be given per depth, to the one color each is at the
-depth it colors at (`@this/cli-common`'s `DepthColor`).
+is written in that form: the renderer has no color depth and derives no
+color from another.
+
+Choosing a palette for a terminal is here too, apart from the rendering, as
+depth-aware palette records, which `core.tty` offers programs and `fvi` uses:
+the default palettes (`DefaultPalette`), FVAL1 records whose colors may be
+given per depth; `DepthColor`, such a color, with the derivation of one
+depth's color from another's and the resolving of a palette record's colors
+for a depth; `PaletteRecord`, the checking of such a record and the laying
+of one over another; and `ColorLuma`, the judgment of a background color as
+light or dark.
 
 ## References
 
@@ -33,3 +39,17 @@ depth it colors at (`@this/cli-common`'s `DepthColor`).
   no color space identifier.
 * [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4/#hex-notation),
   section 5.2 (`#rgb` and `#rrggbb`): the RGB forms palettes accept.
+* xterm's 256-color extension (`256colres.pl`): the indexed color table
+  `DepthColor` derives by, for indices 16 through 255. Indices 0 through 15
+  are xterm's default `color0` through `color15` resources (`XTerm-col.ad`,
+  in the xterm distribution), X11 color names whose values are those of
+  X11's `rgb.txt`.
+* substack's `node-x256` (James Halliday; the `x256` package on `npm`, MIT)
+  and Martin Garcia's
+  [`python-x256`](https://github.com/magarcia/python-x256) (MIT):
+  representative implementations of the nearest-indexed-color search by
+  Euclidean distance over the xterm table, the approach `DepthColor` takes
+  (they let a later equal match win; the manual's rule here is the lowest
+  index).
+* [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7, 03/2011):
+  the luma coefficients `ColorLuma` judges by.

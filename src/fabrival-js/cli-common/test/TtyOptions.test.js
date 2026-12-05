@@ -1,9 +1,8 @@
 import {
-  Color, Fabrival, FabrivalArgError, FabrivalRuntimeError, Fval1Parser,
-  Fval1Stringifier, Palette, PrintFormat
+  Color, DefaultPalette, Fabrival, FabrivalArgError, FabrivalRuntimeError,
+  Fval1Parser, Fval1Stringifier, Palette, PrintFormat
 } from '@this/fabrival';
 
-import { DefaultPalette } from '#x/DefaultPalette';
 import { PaletteOverride } from '#x/PaletteOverride';
 import { TtyOptions } from '#x/TtyOptions';
 import { WriteFormat } from '#x/WriteFormat';

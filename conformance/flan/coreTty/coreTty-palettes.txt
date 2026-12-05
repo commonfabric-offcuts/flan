@@ -1,0 +1,171 @@
+#
+# `core.tty`: what a program needs to choose a palette for a terminal as
+# `fvi` does, natively implemented. `defaultPalettes` holds `fvi`'s default
+# palette records by color mode; `resolvePalette(<palette>, <depth>)`
+# replaces each color of a depth-aware palette record with the one color it
+# is at a depth; `overlayPalette(<palette>, <overrides>)` lays one palette
+# record over another; and `modeOf(<color>)` judges a background color
+# `@light` or `@dark` by its luma.
+#
+
+$ fvi --no-read --write-format=compact '[core.tty.type, core.tty.tag, core.tty.payload.keys(), core.tty.defaultPalettes.keys()]'
+[@instance,@core.Tty,[@defaultPalettes],[@dark,@light]]
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.defaultPalettes[@light]'
+{blob:{color:{ansi16:"magenta",rgb:"#a000a0"}},boolean:{bold:true,color:{ansi16:"blue",rgb:"#5454b4"}},continuation:{color:"yellow",dim:true},default:{},float:{color:"blue"},int:{color:"blue"},key:{bold:true,color:"red"},keyword:{bold:true,color:{ansi16:"brightBlack",rgb:"#8c7458"}},null:{bold:true,color:{ansi16:"blue",rgb:"#5454b4"}},prefix:{bold:true,color:{ansi16:"brightBlack",rgb:"#8c7458"}},string:{color:"xterm28"},symbol:{color:"xterm28"},type:{bold:true,color:"xterm28"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.defaultPalettes[@dark]'
+{blob:{color:{ansi16:"brightMagenta",rgb:"#e070e0"}},boolean:{bold:true,color:{ansi16:"brightBlue",rgb:"#8484e0"}},continuation:{color:"yellow",dim:true},default:{},float:{color:{ansi16:"brightBlue",rgb:"#8484e0"}},int:{color:{ansi16:"brightBlue",rgb:"#8484e0"}},key:{bold:true,color:{ansi16:"red",rgb:"#ee4444"}},keyword:{bold:true,color:{ansi16:"brightBlack",rgb:"#a89060"}},null:{bold:true,color:{ansi16:"brightBlue",rgb:"#8484e0"}},prefix:{bold:true,color:{ansi16:"brightBlack",rgb:"#a89060"}},string:{color:"green"},symbol:{color:"green"},type:{bold:true,color:"green"}}
+--
+
+#
+# `resolvePalette`: a color given in one form is derived for the others by
+# the xterm tables upward (a name or an index to its xterm RGB value) and
+# the nearest color downward (RGB to the nearest of indices 16 to 255 for
+# `@xterm256`, anything to the nearest of 0 to 15 for `@ansi16`); a record
+# of colors per depth gives the one for the depth, or derives it from the
+# most precise one given. Everything else is passed on as it is.
+#
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette(core.tty.defaultPalettes[@light], @ansi16)[@boolean]'
+{bold:true,color:"blue"}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "#a6e22e" }, key: { color: "#5f87d7" }, string: { color: "#808080" } }, @xterm256)'
+{int:{color:"xterm148"},key:{color:"xterm68"},string:{color:"xterm244"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "#a6e22e" }, key: { color: "#5f87d7" }, string: { color: "#808080" } }, @ansi16)'
+{int:{color:"yellow"},key:{color:"brightBlue"},string:{color:"brightBlack"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "xterm28" }, key: { color: "brightBlue" }, string: { color: "xterm244" } }, @rgb)'
+{int:{color:"#008700"},key:{color:"#5c5cff"},string:{color:"#808080"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "xterm28" }, key: { color: "brightBlue" }, string: { color: "xterm244" } }, @ansi16)'
+{int:{color:"green"},key:{color:"brightBlue"},string:{color:"brightBlack"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "red" }, key: { color: "brightBlue" } }, @xterm256)'
+{int:{color:"xterm1"},key:{color:"xterm12"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: { ansi16: "blue", rgb: "#5454b4" }, background: null }, key: null }, @ansi16)'
+{int:{background:null,color:"blue"},key:null}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
+{int:{color:"xterm61"}}
+--
+
+#
+# `overlayPalette`: name by name and property by property. A property the
+# overrides give replaces the palette's, one they give as `null` is removed,
+# and one they leave out is kept; a name they give as `null` is removed. A
+# color is taken whole, so overlaying commutes with resolving.
+#
+
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true }, string: { color: "green" } }, { int: { color: null, dim: true }, key: null, float: { color: "blue" } })'
+{float:{color:"blue"},int:{bold:true,dim:true},string:{color:"green"}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: null }, { int: { bold: true } })'
+{int:{bold:true}}
+--
+
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { color: "red" } }, { int: { color: { ansi16: "blue", rgb: "#000080" } } })'
+{int:{color:{ansi16:"blue",rgb:"#000080"}}}
+--
+
+$ fvi --no-read --write-format=compact 'const p = core.tty.overlayPalette(core.tty.defaultPalettes[@dark], { int: { color: "magenta" } }); [p[@int], core.tty.resolvePalette(p, @ansi16)[@float]]'
+[{color:"magenta"},{color:"brightBlue"}]
+--
+
+#
+# `modeOf`: `@light` when the luma, `0.299 R + 0.587 G + 0.114 B` on
+# components 0 to 255, is at least 128, and `@dark` otherwise. A standard
+# color or an index is judged by its xterm RGB value.
+#
+
+$ fvi --no-read --write-format=compact '[core.tty.modeOf("#ffffff"), core.tty.modeOf("#000000"), core.tty.modeOf("#808080"), core.tty.modeOf("#7f7f7f")]'
+[@light,@dark,@light,@dark]
+--
+
+$ fvi --no-read --write-format=compact '[core.tty.modeOf("#00db00"), core.tty.modeOf("#00da00")]'
+[@light,@dark]
+--
+
+$ fvi --no-read --write-format=compact '[core.tty.modeOf("white"), core.tty.modeOf("black"), core.tty.modeOf("xterm231"), core.tty.modeOf("xterm232"), core.tty.modeOf({ ansi16: "white", rgb: "#101010" })]'
+[@light,@dark,@light,@dark,@dark]
+--
+
+#
+# Argument errors.
+#
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: 1 }, @rgb)'
+--
+stderr:
+program:1:25-34: Argument 1 of `.resolvePalette()` must be a palette record: `style` must be of type `record` or `null`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "bogus" } }, @rgb)'
+--
+stderr:
+program:1:25-51: Argument 1 of `.resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({}, "rgb")'
+--
+stderr:
+program:1:29-33: Argument 2 of `.resolvePalette()` must be a value of type `symbol`; got `string`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({}, @none)'
+--
+stderr:
+program:1:29-33: Argument 2 of `.resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({})'
+--
+stderr:
+program:1:1-27: Method `.resolvePalette()` takes 2 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette([], {})'
+--
+stderr:
+program:1:25-26: Argument 1 of `.overlayPalette()` must be a value of type `record`; got `array`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({}, { bogus: {} })'
+--
+stderr:
+program:1:29-41: Argument 2 of `.overlayPalette()` must be a palette record: Unknown span kind: `bogus`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.modeOf(1)'
+--
+stderr:
+program:1:17: Argument 1 of `.modeOf()` must be a value of type `string` or `record`; got `int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'core.tty.modeOf("nope")'
+--
+stderr:
+program:1:17-22: Argument 1 of `.modeOf()` must be a color: Invalid color: `"nope"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+

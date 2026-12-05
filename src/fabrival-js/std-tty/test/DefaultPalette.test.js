@@ -1,8 +1,9 @@
-import { FabrivalArgError, Fval1Parser, Palette, SpanKind, Style }
-  from '@this/fabrival';
-
-import { DefaultPalette } from '#x/DefaultPalette';
-import { DepthColor } from '#x/DepthColor';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FabrivalArgError } from '@this/error';
+import { SpanKind } from '@this/output';
+import {
+  DefaultPalette, DepthColor, Palette, Style
+} from '@this/std-tty';
 
 const MODES = ['light', 'dark'];
 

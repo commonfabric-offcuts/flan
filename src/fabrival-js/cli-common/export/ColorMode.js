@@ -1,4 +1,4 @@
-import { FabrivalArgError } from '@this/fabrival';
+import { ColorLuma, FabrivalArgError } from '@this/fabrival';
 
 /**
  * The color mode, `light` or `dark`: which of the two default palettes `fvi`
@@ -6,8 +6,10 @@ import { FabrivalArgError } from '@this/fabrival';
  * of the `--tty` option gives one, or `auto`, which has the CLI ask the
  * terminal for its background color and judge it by its luma. This class is
  * the color part of that: the query, and the parsing and judging of its
- * reply. `TerminalReply` sorts the replies from the rest of what is read
- * back, and `@this/cli-node`'s `TerminalQuery` does the terminal I/O.
+ * reply; the judgment itself is `@this/std-tty`'s `ColorLuma`, which
+ * `core.tty.modeOf()` gives programs too. `TerminalReply` sorts the replies
+ * from the rest of what is read back, and `@this/cli-node`'s `TerminalQuery`
+ * does the terminal I/O.
  */
 export class ColorMode {
   //
@@ -15,10 +17,10 @@ export class ColorMode {
   //
 
   /** @type {string} Mode: for a light background. */
-  static LIGHT = 'light';
+  static LIGHT = ColorLuma.LIGHT;
 
   /** @type {string} Mode: for a dark background. */
-  static DARK = 'dark';
+  static DARK = ColorLuma.DARK;
 
   /** @type {string} Option value: detect the terminal background. */
   static AUTO = 'auto';
@@ -35,7 +37,7 @@ export class ColorMode {
    * @type {number} The luma (0 through 255) at or above which a background
    * is light.
    */
-  static LIGHT_LUMA = 128;
+  static LIGHT_LUMA = ColorLuma.LIGHT_LUMA;
 
   /** @type {string} The escape character. */
   static #ESC = '\x1b';
@@ -95,39 +97,15 @@ export class ColorMode {
   }
 
   /**
-   * Judges the mode for a background color: `light` when its luma, `0.299 R
-   * + 0.587 G + 0.114 B` (the ITU-R BT.601 coefficients) on components 0
-   * through 255, is at least
+   * Judges the mode for a background color by its luma
+   * ({@link ColorLuma.modeOf}): `light` when it is at least
    * {@link ColorMode.LIGHT_LUMA}, and `dark` otherwise.
    *
    * @param {{ r: number, g: number, b: number }} color The color.
    * @returns {string} The mode.
    */
   static modeOf(color) {
-    const r = ColorMode.#checkComponent('r', color.r);
-    const g = ColorMode.#checkComponent('g', color.g);
-    const b = ColorMode.#checkComponent('b', color.b);
-    // The luma scaled by 1000, in integers, so that the comparison is exact.
-    const luma1000 = (299 * r) + (587 * g) + (114 * b);
-
-    return (luma1000 >= (ColorMode.LIGHT_LUMA * 1000))
-      ? ColorMode.LIGHT
-      : ColorMode.DARK;
-  }
-
-  /**
-   * Checks a color component.
-   *
-   * @param {string} name The component name, for the error.
-   * @param {number} value The value.
-   * @returns {number} `value`, if it is an integer 0 through 255.
-   */
-  static #checkComponent(name, value) {
-    if (!Number.isInteger(value) || (value < 0) || (value > 255)) {
-      throw FabrivalArgError.mustBe(`color.${name}`, 'integer 0..255');
-    }
-
-    return value;
+    return ColorLuma.modeOf(color);
   }
 
   /**

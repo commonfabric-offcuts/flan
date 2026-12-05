@@ -1,0 +1,125 @@
+Runtime library: terminal palettes
+==================================
+
+`core.tty` holds what a program needs to choose a palette for a terminal as
+`fvi` does: `fvi`'s two default palettes, and the steps by which `fvi` turns
+them, with any overrides, into the palette it styles its results by, for the
+color depth and the terminal background in force. What a program then does
+with a palette is a data format's
+[`write`](./data-formats.md#the-style-keyword-arguments), which takes one
+whole, with each color exactly one color.
+
+* `defaultPalettes`: the default palette records, `{ light, dark }`.
+* `resolvePalette(<palette>, <depth>)`: a palette record with each color
+  resolved to the one color it is at a depth.
+* `overlayPalette(<palette>, <overrides>)`: one palette record laid over
+  another.
+* `modeOf(<color>)`: the color mode, `@light` or `@dark`, which suits a
+  terminal of a background color.
+
+```
+$ fvi --no-read --write-format=compact 'const p = core.tty.overlayPalette(core.tty.defaultPalettes[@dark], { int: { bold: true } })
+core.tty.resolvePalette(p, @ansi16)[@int]'
+{bold:true,color:"brightBlue"}
+```
+
+These are implemented natively, for now; the way `fvi` decides the depth
+and the mode (from the environment, and by asking the terminal) is not here.
+
+## The value
+
+`core.tty` is a [runtime value](./README.md#runtime-values), an instance
+tagged `core.Tty` whose payload is the record `{ defaultPalettes: <the
+palettes> }`, with a getter for `defaultPalettes`. Being data, it has no
+`iota`, and it is the same in every vat.
+
+```
+$ fvi --no-read --write-format=compact '[core.tty.type, core.tty.tag, core.tty.defaultPalettes.keys()]'
+[@instance,@core.Tty,[@dark,@light]]
+```
+
+## Palette records
+
+The palettes here are
+[palette records](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
+of `fvi`'s kind: each key is a span kind or `default`, each member a style
+record (with any of `bold`, `dim`, `color`, and `background`) or `null`, and
+each color is one of the [forms `fvi` takes](../fvi/fvi-tty.md#colors),
+including a record giving the color per depth. A data format's `write` takes
+a palette record whose colors are each one color; `resolvePalette` makes one
+of those from one of these.
+
+## Methods
+
+Besides [an instance's](../data-model/instance.md#methods):
+
+* `.defaultPalettes` -- The same as `.payload["defaultPalettes"]`: a record
+  with the keys `light` and `dark`, each a palette record, `fvi`'s
+  [default palettes](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
+  for that color mode, colors per depth included.
+* `.resolvePalette(<palette>, <depth>)` -- The palette record `<palette>`
+  with each color, the `color` and the `background` of each style record,
+  replaced by the one color it is at `<depth>`, as `fvi`
+  [resolves](../fvi/fvi-tty.md#colors) its palette's colors before printing.
+  `<depth>` is one of `@ansi16`, `@xterm256`, and `@rgb`, the depths of the
+  `--tty` option's `color`. Everything else in the record is kept as it is,
+  a `null` in place of a color or a style record included. A color given at
+  the depth is that color; one not given there is derived from the most
+  precise one given, by the xterm tables upward and the nearest color
+  downward.
+* `.overlayPalette(<palette>, <overrides>)` -- The palette record
+  `<overrides>` laid over the palette record `<palette>`, as `fvi` lays its
+  [`paletteOverrides`](../fvi/fvi-tty.md#palette-overrides) over its default
+  palette: name by name and property by property. For each name the
+  overrides give a style record, each property it gives replaces the
+  palette's, each it gives as `null` is removed, and each it leaves out is
+  kept, over the palette's entry for the name or over the empty style; a
+  name the overrides give as `null` has no entry in the result; and a name
+  they leave out keeps the palette's entry. A color is taken whole, one
+  color or one per depth, so laying over and then resolving for a depth
+  gives what resolving each and then laying over would. Either record may
+  have colors per depth. `fvi`'s per-mode form of overrides, `{ light, dark
+  }`, is not taken here: the caller picks the half for its mode.
+* `.modeOf(<color>)` -- `@light` if `<color>` suits a light terminal
+  background, and `@dark` if a dark one, as `fvi` judges the background color
+  a terminal reports: `@light` when the luma, `0.299 R + 0.587 G + 0.114 B`
+  on components 0 to 255 (computed exactly), is at least 128. `<color>` is a
+  color in any form a palette takes; a standard color's name or an
+  `xterm<N>` is judged by its xterm RGB value, and a record of colors per
+  depth by its RGB value, given or derived.
+
+```
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
+{int:{color:"xterm148"},key:{color:"xterm61"}}
+
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { int: { color: null }, key: null, float: { color: "blue" } })'
+{float:{color:"blue"},int:{bold:true}}
+
+$ fvi --no-read --write-format=compact '[core.tty.modeOf("#808080"), core.tty.modeOf("#7f7f7f"), core.tty.modeOf("brightWhite")]'
+[@light,@dark,@light]
+```
+
+## Errors
+
+Each method's arguments are checked, and a wrong one is a
+[runtime error](../flan/errors.md#runtime-error-catalog): a palette which is
+not a record, or a depth which is not a symbol, or a color which is neither
+a string nor a record, is the error of an argument of the wrong type; a
+depth which is not one of the three is the error of an argument which is not
+a value the method takes; and a palette record or a color which is not
+well-formed is ``Argument <index> of `.<name>()` must be <what>: <problem>``,
+`<what>` being `a palette record` or `a color`, and `<problem>` what is
+wrong with it.
+
+```
+$ fvi --no-read 'core.tty.resolvePalette({ int: { color: "bogus" } }, @rgb)'
+program:1:25-51: Argument 1 of `.resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+
+$ fvi --no-read 'core.tty.resolvePalette({}, @none)'
+program:1:29-33: Argument 2 of `.resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
+```
+
+## References
+
+* [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7), section
+  2.5.1: the luma coefficients `modeOf` judges by.

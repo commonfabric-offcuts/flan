@@ -1,12 +1,10 @@
 import {
-  AnsiRenderer, BaseFabricValue, FabricBoolean, FabricInt, FabricRecord,
-  FabricSymbol, FabrivalArgError, FabrivalRuntimeError, Palette,
-  PrintFormat, PrintStyle, SpanKind
+  AnsiRenderer, BaseFabricValue, DefaultPalette, DepthColor, FabricBoolean,
+  FabricInt, FabricRecord, FabricSymbol, FabrivalArgError,
+  FabrivalRuntimeError, Palette, PrintFormat, PrintStyle, SpanKind
 } from '@this/fabrival';
 
 import { ColorMode } from '#x/ColorMode';
-import { DefaultPalette } from '#x/DefaultPalette';
-import { DepthColor } from '#x/DepthColor';
 import { PaletteOverride } from '#x/PaletteOverride';
 import { WriteFormat } from '#x/WriteFormat';
 

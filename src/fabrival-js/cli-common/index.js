@@ -1,7 +1,5 @@
 export { CliTool } from '#x/CliTool';
 export { ColorMode } from '#x/ColorMode';
-export { DefaultPalette } from '#x/DefaultPalette';
-export { DepthColor } from '#x/DepthColor';
 export { Exit } from '#x/Exit';
 export { FormatSpec } from '#x/FormatSpec';
 export { OutputBuffer } from '#x/OutputBuffer';

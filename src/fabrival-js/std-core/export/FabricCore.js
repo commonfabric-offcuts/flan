@@ -8,19 +8,20 @@ import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricOutputStream } from '#x/FabricOutputStream';
+import { FabricTty } from '#x/FabricTty';
 
 /**
  * The runtime library's `core`: the system's namespace for general use, as
  * the standard global of that name. (The intrinsics object, by contrast, is
  * for the calls that parsing generates, not for general use.) It holds the
- * built-in classes, by name, and the data formats, as `dataFormats` (see
- * `FabricDataFormats`). It is an `instance` tagged {@link FabricCore.TAG},
- * in the `core.` namespace, whose payload is a record of those by name; the
- * getter call of each name (`core.Function`, `core.dataFormats`, and so on)
- * is a shortcut to that payload field. Like
- * `FabricGlobals`, it is a runtime value, not a type of its own: data, with
- * no `iota`. The one instance, {@link FabricCore.INSTANCE}, is shared by
- * every vat.
+ * built-in classes, by name, the data formats, as `dataFormats` (see
+ * `FabricDataFormats`), and terminal palettes, as `tty` (see `FabricTty`).
+ * It is an `instance` tagged {@link FabricCore.TAG}, in the `core.`
+ * namespace, whose payload is a record of those by name; the getter call of
+ * each name (`core.Function`, `core.dataFormats`, and so on) is a shortcut
+ * to that payload field. Like `FabricGlobals`, it is a runtime value, not a
+ * type of its own: data, with no `iota`. The one instance,
+ * {@link FabricCore.INSTANCE}, is shared by every vat.
  */
 export class FabricCore extends FabricInstance {
   /**
@@ -36,7 +37,8 @@ export class FabricCore extends FabricInstance {
       ['InputStream',  FabricInputStream.CLASS],
       ['Intrinsics',   FabricIntrinsics.CLASS],
       ['OutputStream', FabricOutputStream.CLASS],
-      ['dataFormats',  FabricDataFormats.INSTANCE]
+      ['dataFormats',  FabricDataFormats.INSTANCE],
+      ['tty',          FabricTty.INSTANCE]
     ]));
   }
 
@@ -90,6 +92,13 @@ export class FabricCore extends FabricInstance {
    */
   ['_model_get dataFormats']() {
     return FabricDataFormats.INSTANCE;
+  }
+
+  /**
+   * @returns {FabricTty} The model method `get tty`: terminal palettes.
+   */
+  ['_model_get tty']() {
+    return FabricTty.INSTANCE;
   }
 
   //

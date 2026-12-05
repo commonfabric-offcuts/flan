@@ -1,8 +1,6 @@
 import {
-  BaseFabricValue, FabrivalArgError, Palette
+  BaseFabricValue, DepthColor, FabrivalArgError, Palette
 } from '@this/fabrival';
-
-import { DepthColor } from '#x/DepthColor';
 
 /**
  * What the `paletteOverrides` of a `--tty` option give: a palette override
