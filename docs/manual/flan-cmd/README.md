@@ -93,6 +93,11 @@ emptying the file first, or adding to it with `{ append: true }`), each
 file a stream. A path is relative to the current directory. `flan` closes
 the files still open when the program ends, however it ends.
 
+The program reaches the controlling terminal through `terminal`, the
+[terminal object](../runtime/terminal.md): whether there is one
+(`terminal.isPresent`), and its background color
+(`terminal.queryBackground()`).
+
 The program ends early with `exit`, the
 [exit breaker](../runtime/breaker.md#the-exit-breaker), which `flan` binds
 always: `exit.break(<status>)` ends the program at once, wherever it is

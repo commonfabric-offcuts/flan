@@ -43,10 +43,15 @@ export class Flan {
    *   environment variables, for color detection and `globals.env`);
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for
-   *   colored output to a terminal); `write(fd, text)` (writes to stdout,
-   *   `1`, or stderr, `2`); `writeBytes(fd, bytes)` (optional: writes a
-   *   `Uint8Array` as it is; without it, bytes a program writes to `stdout`
-   *   or `stderr` go as text, and must be UTF-8); `openSource(path)`, which
+   *   colored output to a terminal); `terminal` (optional: the
+   *   controlling terminal, as the program's `terminal` reaches it, `{
+   *   isPresent(), queryBackground() }`, the first whether there is one and
+   *   the second asking it for its background color as `{ r, g, b }` or
+   *   `null`; without it, `terminal` answers as "no terminal");
+   *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`);
+   *   `writeBytes(fd, bytes)` (optional: writes a `Uint8Array` as it is;
+   *   without it, bytes a program writes to `stdout` or `stderr` go as
+   *   text, and must be UTF-8); `openSource(path)`, which
    *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
    *   filling the start of a `Uint8Array` and returning how many bytes it
    *   read (`0` at the end), or throws an `Error` whose message says why it

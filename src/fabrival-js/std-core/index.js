@@ -8,4 +8,5 @@ export { FabricGlobals } from '#x/FabricGlobals';
 export { FabricInputStream } from '#x/FabricInputStream';
 export { FabricIntrinsics } from '#x/FabricIntrinsics';
 export { FabricOutputStream } from '#x/FabricOutputStream';
+export { FabricTerminal } from '#x/FabricTerminal';
 export { FabricTty } from '#x/FabricTty';

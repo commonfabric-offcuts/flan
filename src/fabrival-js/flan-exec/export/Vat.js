@@ -39,7 +39,11 @@ export class Vat {
    *   is `null` (the default) if the vat has no such object, in which case
    *   the name is not bound. And `exit`: whether the vat has an exit breaker,
    *   bound to `exit` (`false` by default); a host which asks for one must
-   *   catch its escape at a program's top, with {@link #exitStatusOf}.
+   *   catch its escape at a program's top, with {@link #exitStatusOf}. And
+   *   `terminal`: the facility the terminal object reaches the controlling
+   *   terminal through (see `FabricTerminal`), `null` (the default) for
+   *   none; the vat has a terminal object either way, which without one
+   *   answers as "no terminal."
    */
   constructor(options = {}) {
     this.#globalEnvironment = Environment.fromBindings(

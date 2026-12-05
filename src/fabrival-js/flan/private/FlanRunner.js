@@ -333,7 +333,8 @@ failed as it ran; 2 for a usage error.`;
       stderr:     FlanRunner.#sinkFor(2, io, styles),
       stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
       fileSystem: FlanRunner.#fileOpenerOf(io),
-      exit:       true
+      exit:       true,
+      terminal:   io.terminal ?? null
     });
     const globalEnv = vat.globalEnvironment;
     const unbound   =

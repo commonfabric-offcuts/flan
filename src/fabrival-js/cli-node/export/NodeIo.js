@@ -112,6 +112,22 @@ export class NodeIo {
   }
 
   /**
+   * @returns {{ isPresent: () => boolean, queryBackground: () => ?{ r:
+   *   number, g: number, b: number } }} The controlling terminal, as a
+   *   program's terminal object reaches it (see `@this/std-core`'s
+   *   `FabricTerminal`): `isPresent()`, whether there is one (whether
+   *   `/dev/tty` can be opened); and `queryBackground()`, which asks it for
+   *   its background color on behalf of no output in particular, keeping
+   *   input the exchange read for stdin if stdin is a terminal.
+   */
+  get terminal() {
+    return Object.freeze({
+      isPresent:       () => TerminalQuery.isPresent(),
+      queryBackground: () => this.queryBackground(0)
+    });
+  }
+
+  /**
    * Exits the process.
    *
    * @param {number} status The exit status.
@@ -192,7 +208,8 @@ export class NodeIo {
    * on the given descriptor. Input the exchange read on stdin's behalf is
    * kept for stdin to deliver first.
    *
-   * @param {number} outputFd The output's descriptor.
+   * @param {number} outputFd The output's descriptor, or stdin's (`0`) for
+   *   a query on behalf of no output (see `TerminalQuery`).
    * @returns {?{ r: number, g: number, b: number }} The color, or `null`.
    */
   queryBackground(outputFd) {

@@ -8,6 +8,7 @@ import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricOutputStream } from '#x/FabricOutputStream';
+import { FabricTerminal } from '#x/FabricTerminal';
 import { FabricTty } from '#x/FabricTty';
 
 /**
@@ -37,6 +38,7 @@ export class FabricCore extends FabricInstance {
       ['InputStream',  FabricInputStream.CLASS],
       ['Intrinsics',   FabricIntrinsics.CLASS],
       ['OutputStream', FabricOutputStream.CLASS],
+      ['Terminal',     FabricTerminal.CLASS],
       ['dataFormats',  FabricDataFormats.INSTANCE],
       ['tty',          FabricTty.INSTANCE]
     ]));
@@ -84,6 +86,11 @@ export class FabricCore extends FabricInstance {
   /** @returns {FabricClass} The model method `get OutputStream`. */
   ['_model_get OutputStream']() {
     return FabricOutputStream.CLASS;
+  }
+
+  /** @returns {FabricClass} The model method `get Terminal`. */
+  ['_model_get Terminal']() {
+    return FabricTerminal.CLASS;
   }
 
   /**

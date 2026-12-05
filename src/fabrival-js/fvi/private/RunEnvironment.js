@@ -91,7 +91,10 @@ export class RunEnvironment {
    *   output.
    * @param {object} [io] The I/O environment, for the facts about stdout
    *   (`isTTY`, `columns`) and stderr (`stderrIsTTY`, `stderrColumns`),
-   *   which the streams' `isTerminal` and `columns` give; none if absent.
+   *   which the streams' `isTerminal` and `columns` give, none if absent;
+   *   and for `terminal`, the facility the vat's terminal object reaches the
+   *   controlling terminal through (see `@this/std-core`'s
+   *   `FabricTerminal`), none if absent.
    * @returns {Vat} The vat.
    */
   static makeVat(outputOf, io = {}) {
@@ -120,7 +123,12 @@ export class RunEnvironment {
       }
     });
 
-    return new Vat({ stdout: sinkFor(1), stderr: sinkFor(2), exit: true });
+    return new Vat({
+      stdout:   sinkFor(1),
+      stderr:   sinkFor(2),
+      exit:     true,
+      terminal: io.terminal ?? null
+    });
   }
 
   /**

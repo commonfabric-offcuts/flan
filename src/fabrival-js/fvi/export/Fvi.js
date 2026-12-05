@@ -42,7 +42,11 @@ export class Fvi {
    *   environment variables, for color detection and `globals.env`);
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for
-   *   colored output to a terminal); `write(fd,
+   *   colored output to a terminal); `terminal` (optional: the
+   *   controlling terminal, as the program's `terminal` reaches it, `{
+   *   isPresent(), queryBackground() }`, the first whether there is one and
+   *   the second asking it for its background color as `{ r, g, b }` or
+   *   `null`; without it, `terminal` answers as "no terminal"); `write(fd,
    *   text)` (writes to stdout, `1`, or stderr, `2`); `writeBytes(fd,
    *   bytes)` (optional: writes a `Uint8Array` as it is; without it, bytes
    *   a program writes to `stdout` or `stderr` go as text, and must be

@@ -83,22 +83,46 @@ export class TerminalQuery {
   static #waitCell = new Int32Array(new SharedArrayBuffer(4));
 
   /**
+   * Indicates whether the process has a controlling terminal: whether
+   * {@link TerminalQuery.DEVICE} can be opened as {@link #queryBackground}
+   * opens it, which is the exchange's own first step. (A process with no
+   * controlling terminal, such as one started by a daemon, or with
+   * `setsid`, gets `ENXIO` here.) The device is closed again at once.
+   *
+   * @returns {boolean} The answer.
+   */
+  static isPresent() {
+    const fd = TerminalQuery.#openElseNull();
+
+    if (fd === null) {
+      return false;
+    }
+
+    try {
+      nodeFs.closeSync(fd);
+    } catch {
+      // Nothing to be done about it.
+    }
+
+    return true;
+  }
+
+  /**
    * Asks the controlling terminal for its background color, on behalf of the
-   * terminal that a tool's output goes to, keeping any of the user's input
-   * that the exchange read, for stdin if stdin is the terminal.
+   * terminal that a tool's output goes to (or of stdin, for a program's own
+   * query, which is for no output in particular), keeping any of the user's
+   * input that the exchange read, for stdin if stdin is the terminal.
    *
    * @param {number} outputFd The descriptor of the output, a terminal: stdout,
-   *   or the file named by `--write-to` or `--append-to`.
+   *   or the file named by `--write-to` or `--append-to`; or stdin's, `0`,
+   *   for a query on behalf of no output, in which case the input read is
+   *   for stdin whenever stdin is a terminal.
    * @returns {QueryResult} The color, and input for stdin.
    */
   static queryBackground(outputFd) {
-    let fd;
+    const fd = TerminalQuery.#openElseNull();
 
-    try {
-      fd = nodeFs.openSync(TerminalQuery.DEVICE,
-        nodeFs.constants.O_RDWR | nodeFs.constants.O_NONBLOCK
-          | nodeFs.constants.O_NOCTTY);
-    } catch {
+    if (fd === null) {
       return { color: null, stdinInput: TerminalQuery.#EMPTY };
     }
 
@@ -132,6 +156,22 @@ export class TerminalQuery {
     const forStdin         = TerminalQuery.#stdinIsTerminal(outputFd);
 
     return { color, stdinInput: forStdin ? input : TerminalQuery.#EMPTY };
+  }
+
+  /**
+   * Opens {@link TerminalQuery.DEVICE} for the exchange: to read and write,
+   * non-blocking, and without making it the controlling terminal.
+   *
+   * @returns {?number} The descriptor, or `null` if it cannot be opened.
+   */
+  static #openElseNull() {
+    try {
+      return nodeFs.openSync(TerminalQuery.DEVICE,
+        nodeFs.constants.O_RDWR | nodeFs.constants.O_NONBLOCK
+          | nodeFs.constants.O_NOCTTY);
+    } catch {
+      return null;
+    }
   }
 
   /**

@@ -1,0 +1,78 @@
+#
+# The terminal object, `terminal`: the program's access to the controlling
+# terminal. Every vat has one. A case runs with no controlling terminal (see
+# the harness), so `isPresent` is `false` and `queryBackground()` produces
+# `void`, without asking anything; whether there is one is never an error.
+#
+
+$ fvi --no-read --write-format=compact '[terminal.isPresent, terminal.queryBackground() ?? @none]'
+[false,@none]
+--
+
+$ flan --eval '=> [terminal.isPresent, terminal.queryBackground() ?? @none]'
+[
+  false,
+  @none
+]
+--
+
+#
+# `isPresent` is a `boolean`, and the same each time it is read;
+# `queryBackground()` with no answer produces `void`.
+#
+
+$ fvi --no-read --write-format=compact '[terminal.isPresent.type, terminal.isPresent == terminal.isPresent]'
+[@boolean,true]
+--
+
+$ fvi --no-read '[terminal.queryBackground()]'
+--
+stderr:
+program:1:2-27: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# With no answer, a program falls back as it likes; the light-or-dark
+# judgment is `core.tty.modeOf()`'s.
+#
+
+$ fvi --no-read 'core.tty.modeOf(terminal.queryBackground() ?? "#000000")'
+@dark
+--
+
+#
+# The object: an `object` of class `core.Terminal`, a built-in object (a
+# negative sequence number), named `terminal`.
+#
+
+$ fvi --no-read --write-format=compact '[terminal.type, terminal.class == core.Terminal, core.Terminal.name, terminal.iota.name, terminal.iota.sequence]'
+[@object,true,@Terminal,"terminal",-18]
+--
+
+$ fvi --no-read --write-format=compact '[core.Terminal.iota.sequence, intrinsics.Terminal == core.Terminal, terminal == terminal]'
+[-17,true,true]
+--
+
+$ fvi --no-read --write-format=debug 'terminal'
+#object(terminal)
+--
+
+#
+# `queryBackground()` takes no arguments; `isPresent` is a getter, not a
+# method.
+#
+
+$ fvi --no-read 'terminal.queryBackground(1)'
+--
+stderr:
+program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read 'terminal.isPresent()'
+--
+stderr:
+program:1:1-20: Cannot call `.isPresent()` on `terminal`: it has no such method.
+--
+exit 1

@@ -7,6 +7,7 @@ import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricIntrinsics } from '#x/FabricIntrinsics';
 import { FabricOutputStream } from '#x/FabricOutputStream';
+import { FabricTerminal } from '#x/FabricTerminal';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -14,19 +15,23 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
 /** @typedef {import('#x/FabricInputStream').ByteSource} ByteSource */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/FabricOutputStream').PrintSink} PrintSink */
+/** @typedef {import('#x/FabricTerminal').TerminalFacility} TerminalFacility */
 
 /**
  * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
- * fileSystem: ?FileOpener, exit: boolean }} TypeStreams What a vat's host
- * supplies, by name: the print sinks of its output streams, the byte source
- * of its input stream, and the file opener of its file system, each `null`
- * if the vat has no such object; and whether the vat has an exit breaker,
- * which only a host that catches its escape gives it.
+ * fileSystem: ?FileOpener, exit: boolean, terminal: ?TerminalFacility }}
+ * TypeStreams What a vat's host supplies, by name: the print sinks of its
+ * output streams, the byte source of its input stream, and the file opener
+ * of its file system, each `null` if the vat has no such object; whether
+ * the vat has an exit breaker, which only a host that catches its escape
+ * gives it; and the facility its terminal object reaches the controlling
+ * terminal through, `null` for none (the vat has a terminal object either
+ * way).
  */
 /**
  * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
- * fileSystem?: ?FileOpener, exit?: boolean }} TypeStreamOptions What
- * {@link BuiltIns.make} is given, each optional.
+ * fileSystem?: ?FileOpener, exit?: boolean, terminal?: ?TerminalFacility }}
+ * TypeStreamOptions What {@link BuiltIns.make} is given, each optional.
  */
 /**
  * @typedef {{ name: string, sequence: bigint, make: (iotaFactory:
@@ -44,7 +49,8 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  * bitwise operators and the computed instance, array, and record literals
  * parse to calls of, the input stream `stdin`, and
  * the file system `fileSystem` (`FabricFileSystem`), the exit breaker
- * `exit` (`FabricBreaker.makeExit`); and `core`
+ * `exit` (`FabricBreaker.makeExit`), the terminal object `terminal`
+ * (`FabricTerminal`), which every vat has; and `core`
  * (`FabricCore`), the system's things for general use, which is data and so
  * has no `iota`. Each vat makes its own, as the bindings of its standard
  * global environment ({@link BuiltIns.make}), but for the intrinsics object,
@@ -56,7 +62,8 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  * project's implementations has it (see "Built-in objects' sequence
  * numbers" in `docs/development/implementation-notes.md`): `-1` through
  * `-5` for the first five, then `-14` for `fileSystem`, after the built-in
- * classes' numbers, and `-15` for `exit`.
+ * classes' numbers, `-15` for `exit`, and `-18` for `terminal`, after the
+ * `Terminal` class's.
  */
 export class BuiltIns {
   //
@@ -138,6 +145,18 @@ export class BuiltIns {
           /** @type {TypeStreams} */ streams) => {
         return streams.exit ? FabricBreaker.makeExit(iota) : null;
       }
+    }),
+    // After the emit function's number (`-16`, made per run of a top-level
+    // program) and the `Terminal` class's (`-17`). Every vat has one: with
+    // no facility, it answers as "no terminal."
+    Object.freeze({
+      name:     FabricTerminal.NAME,
+      sequence: -18n,
+      make: (/** @type {IotaFactory} */ iotaFactory_unused,
+          /** @type {FabricIota} */ iota,
+          /** @type {TypeStreams} */ streams) => {
+        return new FabricTerminal(iota, streams.terminal);
+      }
     })
   ]);
 
@@ -167,7 +186,10 @@ export class BuiltIns {
    *   vat has no such object; and `exit`, whether the vat has an exit
    *   breaker (`false` by default), which only a host that catches its
    *   escape at a program's top should ask for (see
-   *   `FabricBreaker#exitStatusOf()`).
+   *   `FabricBreaker#exitStatusOf()`); and `terminal`, the facility the
+   *   terminal object reaches the controlling terminal through (see
+   *   `FabricTerminal`), `null` (the default) for none, in which case the
+   *   terminal object answers as "no terminal."
    * @returns {Map<string, BaseFabricValue>} The bindings.
    */
   static make(iotaFactory, streams = {}) {
@@ -177,7 +199,7 @@ export class BuiltIns {
 
     const {
       stdout = null, stderr = null, stdin = null, fileSystem = null,
-      exit = false, ...rest
+      exit = false, terminal = null, ...rest
     } = /** @type {TypeStreamOptions} */ (streams);
     const unknown = Object.keys(rest);
 
@@ -188,7 +210,7 @@ export class BuiltIns {
     }
 
     const allStreams =
-      Object.freeze({ stdout, stderr, stdin, fileSystem, exit });
+      Object.freeze({ stdout, stderr, stdin, fileSystem, exit, terminal });
     const result     = new Map();
 
     for (const { name, sequence, make } of BuiltIns.#TABLE) {

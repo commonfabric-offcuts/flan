@@ -466,8 +466,9 @@ Expressions are evaluated in an environment of variable bindings:
 the [standard global
 environment](../runtime/README.md#the-standard-global-environment), which
 binds the built-in objects (the function `iota`, the streams `stdout` and
-`stderr`, and the [exit breaker](../runtime/breaker.md#the-exit-breaker)
-`exit`), and over it a variable `fvi` binds and the program's parameter
+`stderr`, the [exit breaker](../runtime/breaker.md#the-exit-breaker)
+`exit`, and the [terminal object](../runtime/terminal.md) `terminal`, which
+reaches the controlling terminal), and over it a variable `fvi` binds and the program's parameter
 `it`. One run of `fvi` is one [vat](../runtime/README.md#vats), whatever it
 reads. The two are:
 

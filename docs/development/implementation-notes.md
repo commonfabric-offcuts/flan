@@ -119,6 +119,8 @@ changes no existing number or case:
 * Then the function a top-level program emits its results with (`-16`),
   made for each run of it, and bound under the parameter name
   `emit result`, not in the global environment.
+* Then the built-in class `Terminal` (`-17`) and the built-in object
+  `terminal` (`-18`), which every vat has.
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS

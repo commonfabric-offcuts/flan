@@ -40,7 +40,10 @@ export class ShellHarness {
 
   /**
    * Runs one command line by `bash -c`, with `set -o pipefail` in effect,
-   * in the given working directory, with stdin empty.
+   * in the given working directory, with stdin empty, and in a session of
+   * its own, so with no controlling terminal: the developer's terminal is
+   * not the case's, any more than their environment variables are (a
+   * program's `terminal.isPresent` is `false` for every case).
    *
    * @param {string} commandText The command line.
    * @param {string} cwd The working directory, which is also `HOME`.
@@ -51,8 +54,10 @@ export class ShellHarness {
     return new Promise((resolvePromise, reject) => {
       const child = spawn('bash', ['-c', `set -o pipefail\n${commandText}`], {
         cwd,
-        env:   { PATH: `${this.#binDir}:${env.PATH ?? ''}`, HOME: cwd },
-        stdio: ['ignore', 'pipe', 'pipe']
+        env:      { PATH: `${this.#binDir}:${env.PATH ?? ''}`, HOME: cwd },
+        stdio:    ['ignore', 'pipe', 'pipe'],
+        // A new session (`setsid()`), which has no controlling terminal.
+        detached: true
       });
       const out = [];
       const err = [];

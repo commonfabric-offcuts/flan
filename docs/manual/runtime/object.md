@@ -41,6 +41,7 @@ objects there are, each reached by name in [`core`](./README.md#core):
 * `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
 * `core.Breaker` -- A [breaker](./breaker.md).
 * `core.FileSystem` -- The [file system](./file-system.md).
+* `core.Terminal` -- The [terminal object](./terminal.md).
 * `core.Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.

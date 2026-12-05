@@ -24,6 +24,7 @@ namespace for general use:
 * `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
 * `core.Breaker` -- [Breakers](./breaker.md).
 * `core.FileSystem` -- The [file system](./file-system.md).
+* `core.Terminal` -- The [terminal object](./terminal.md).
 
 The superclass of each class but `Base` is `Base`.
 

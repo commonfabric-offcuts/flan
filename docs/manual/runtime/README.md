@@ -30,6 +30,8 @@ Contents:
   ends it early.
 * [The file system](./file-system.md): the object through which a program
   opens files, as streams.
+* [The terminal](./terminal.md): the object through which a program reaches
+  the controlling terminal: whether there is one, and its background color.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
   comparison, arithmetic, and bitwise operators and the instance, array,
   and record literals with expressions in them call.
@@ -105,6 +107,7 @@ The built-in objects, each with its name:
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `exit`       | A breaker: [the exit breaker](./breaker.md#the-exit-breaker), where the context gives one |
+| `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
 | `core`       | A runtime value: [the system's namespace](#core) |
 
 The comparison, arithmetic, and bitwise operators and the instance,

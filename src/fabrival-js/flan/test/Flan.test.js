@@ -1,3 +1,4 @@
+import { TerminalReply } from '@this/cli-common';
 import { Fabrival, FabrivalArgError, Utf8 } from '@this/fabrival';
 
 import { Flan } from '#x/Flan';
@@ -18,6 +19,8 @@ beforeAll(async () => {
  * @param {boolean} [opts.stderrIsTTY] Whether stderr is a terminal.
  * @param {?number} [opts.stderrColumns] Its width, if it is one.
  * @param {boolean} [opts.stdinIsTTY] Whether stdin is a terminal.
+ * @param {object} [opts.terminal] The controlling terminal's facility, if
+ *   any.
  * @param {?Error} [opts.stdinError] What a read of stdin throws, once stdin
  *   has given its text; `null` (the default) to end there instead.
  * @returns {{ status: number, stdout: string, stderr: string }} What it did.
@@ -25,7 +28,8 @@ beforeAll(async () => {
 function run(args, opts = {}) {
   const {
     files = {}, stdin = '', isTTY = false, stdinError = null, columns = null,
-    stderrIsTTY = false, stderrColumns = null, stdinIsTTY = false
+    stderrIsTTY = false, stderrColumns = null, stdinIsTTY = false,
+    terminal = undefined
   } = opts;
   let stdout = '';
   let stderr = '';
@@ -66,6 +70,7 @@ function run(args, opts = {}) {
     stdinIsTTY,
     env:             { HOME: '/h' },
     queryBackground: () => null,
+    ...((terminal === undefined) ? {} : { terminal }),
     write:           (fd, text) => {
       if (fd === 1) {
         stdout += text;
@@ -429,5 +434,44 @@ describe('Flan: the streams\' terminal facts', () => {
 
     expect(status).toBe(0);
     expect(out).toBe('false false @none');
+  });
+});
+
+describe('Flan: the terminal object', () => {
+  const PROGRAM =
+    'stdout.printStr(`${terminal.isPresent} ${terminal.queryBackground() ?? @none}`)';
+
+  /**
+   * Makes a terminal facility whose query answers as a terminal sending the
+   * given bytes would, through the same reply parsing the real query uses.
+   *
+   * @param {boolean} present Whether there is a terminal.
+   * @param {string} reply What the terminal sends back.
+   * @returns {object} The facility.
+   */
+  const facilityOf = (present, reply) => Object.freeze({
+    isPresent:       () => present,
+    queryBackground: () =>
+      TerminalReply.scan(Utf8.encode(reply)).color
+  });
+
+  const DA1 = '\x1b[?62;22c';
+
+  test.each`
+    label                             | terminal                                                   | expected
+    ${'no facility'}                  | ${undefined}                                               | ${'false @none'}
+    ${'no terminal'}                  | ${facilityOf(false, `\x1b]11;rgb:ffff/ffff/ffff\x07${DA1}`)} | ${'false @none'}
+    ${'four-digit components'}        | ${facilityOf(true, `\x1b]11;rgb:1e1e/2f2f/3030\x07${DA1}`)}  | ${'true #1e2f30'}
+    ${'one-digit components'}         | ${facilityOf(true, `\x1b]11;rgb:f/0/8\x1b\\${DA1}`)}       | ${'true #ff0088'}
+    ${'two-digit components'}         | ${facilityOf(true, `\x1b]11;rgb:ab/cd/ef\x07${DA1}`)}        | ${'true #abcdef'}
+    ${'no reply but DA1'}             | ${facilityOf(true, DA1)}                                   | ${'true @none'}
+    ${'no reply at all'}              | ${facilityOf(true, '')}                                    | ${'true @none'}
+  `('gives $expected for $label', ({ terminal, expected }) => {
+    const { status, stdout, stderr } =
+      run(['--eval', PROGRAM], { terminal });
+
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
+    expect(stdout).toBe(expected);
   });
 });

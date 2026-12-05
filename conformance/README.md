@@ -280,6 +280,10 @@ language must implement alike:
   terminal never leaks into the suite: a case that needs `TERM` or
   `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi
   ...`.
+* The command line runs in a session of its own (`setsid()`), so with no
+  controlling terminal, and with stdin empty: so a program's `terminal` is
+  never present (`terminal.isPresent` is `false`), wherever the suite is
+  run from.
 * Stdout and stderr are compared bytewise with the expectations (stdout as
   a string value after `| quote`, as described above), and the status with
   the `exit` line (0 when there is none). A case is identified in a report

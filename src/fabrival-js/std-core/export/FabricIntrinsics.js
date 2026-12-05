@@ -12,6 +12,7 @@ import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
+import { FabricTerminal } from '#x/FabricTerminal';
 
 /** @typedef {import('@this/data-model').FabricString} FabricString */
 
@@ -515,6 +516,14 @@ export class FabricIntrinsics extends FabricObject {
    */
   ['_model_get OutputStream']() {
     return FabricOutputStream.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get Terminal`: the class of
+   * the terminal object.
+   */
+  ['_model_get Terminal']() {
+    return FabricTerminal.CLASS;
   }
 
   //

@@ -23,8 +23,15 @@ core.tty.resolvePalette(p, @ansi16)[@int]'
 {bold:true,color:"brightBlue"}
 ```
 
-These are implemented natively, for now; the way `fvi` decides the depth
-and the mode (from the environment, and by asking the terminal) is not here.
+These are implemented natively, for now. The way `fvi` decides the depth
+(from the environment) is not here; asking the terminal for its background,
+which `modeOf` judges, is the [terminal object](./terminal.md)'s
+`queryBackground()`:
+
+```
+$ fvi --no-read 'core.tty.modeOf(terminal.queryBackground() ?? "#ffffff")'
+@light
+```
 
 ## The value
 

@@ -4,7 +4,7 @@ import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
   BuiltIns, FabricBreaker, FabricCore, FabricFileSystem, FabricInputStream,
-  FabricIntrinsics, FabricOutputStream
+  FabricIntrinsics, FabricOutputStream, FabricTerminal
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -45,7 +45,8 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
 describe('BuiltIns', () => {
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'iota', 'stdout', 'stderr', 'intrinsics', 'stdin', 'fileSystem', 'exit'
+      'iota', 'stdout', 'stderr', 'intrinsics', 'stdin', 'fileSystem', 'exit',
+      'terminal'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
@@ -55,7 +56,7 @@ describe('BuiltIns', () => {
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
       fileSystem: NO_FILES, exit: true
     });
-    const numbers  = [-1n, -2n, -3n, -4n, -5n, -14n, -15n];
+    const numbers  = [-1n, -2n, -3n, -4n, -5n, -14n, -15n, -18n];
 
     expect([...bindings.keys()]).toStrictEqual([...BuiltIns.NAMES, 'core']);
     expect(bindings.get('fileSystem')).toBeInstanceOf(FabricFileSystem);
@@ -66,6 +67,7 @@ describe('BuiltIns', () => {
     expect(bindings.get('intrinsics')).toBe(FabricIntrinsics.INSTANCE);
     expect(bindings.get('stdin')).toBeInstanceOf(FabricInputStream);
     expect(bindings.get('exit')).toBeInstanceOf(FabricBreaker);
+    expect(bindings.get('terminal')).toBeInstanceOf(FabricTerminal);
     [...bindings.values()].slice(0, -1).forEach((value, i) => {
       const { iota } = /** @type {FabricObject} */ (value);
 
@@ -85,6 +87,7 @@ describe('BuiltIns', () => {
     expect(none.has('stdin')).toBe(false);
     expect(none.has('fileSystem')).toBe(false);
     expect(none.has('exit')).toBe(false);
+    expect(none.get('terminal')).toBeInstanceOf(FabricTerminal);
     expect([...none.keys()]).toStrictEqual(
       [...BuiltIns.NAMES.filter((name) => !name.startsWith('std')
         && (name !== 'fileSystem') && (name !== 'exit')),
@@ -106,6 +109,8 @@ describe('BuiltIns', () => {
     expect(() => BuiltIns.make(factory, { stdout: {} }))
       .toThrow(FabrivalArgError);
     expect(() => BuiltIns.make(factory, { stdin: {} }))
+      .toThrow(FabrivalArgError);
+    expect(() => BuiltIns.make(factory, { terminal: {} }))
       .toThrow(FabrivalArgError);
   });
 
