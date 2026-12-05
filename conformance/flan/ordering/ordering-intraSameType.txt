@@ -83,8 +83,8 @@ $ fvi --no-read --write-format=compact --load-from=blobs.flan
 --
 
 #
-# A `hash` is ordered by its algorithm tag and then its bytes: the tag is not
-# its shape, so two of different tags are no error.
+# A `hash` is ordered by its algorithm tag and then its bytes, so two of
+# different tags are no error.
 #
 
 hashes.flan:

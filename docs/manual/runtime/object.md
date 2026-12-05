@@ -24,10 +24,10 @@ not to its `iota`. `.type` yields `@object`, for every object.
 Two objects are [ordered](../data-model/README.md#order) as their `iota`s
 are, which is by sequence number.
 
-An object's class is its [shape](../data-model/README.md#shape) for the
-[intra-type comparisons](../data-model/README.md#the-intra-type-comparisons),
-which compare two objects of one class as they are equal and ordered.
-Comparing two objects of different classes that way is an error.
+The [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons)
+compare two objects the same way, whatever their classes: an object is of
+type `object` whatever its class. (That may change if types and classes are
+ever unified.)
 
 Every object is of a **class**, and an object's class is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type

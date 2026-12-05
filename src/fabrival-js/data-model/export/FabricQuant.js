@@ -76,9 +76,9 @@ export class FabricQuant extends BaseFabricValue {
 
   /**
    * As the two numbers are equal by the intra-type rule, so that two
-   * `float`s compare as `float`s do. The unit is the `quant`'s shape: two of
-   * different units are an error, as are two whose numbers are an `int` and
-   * a `float`.
+   * `float`s compare as `float`s do. Two of different units are an error, as
+   * are two whose numbers are an `int` and a `float`. This is the one type
+   * with parts whose intra-type comparisons are not its inter-type ones.
    *
    * @override
    */

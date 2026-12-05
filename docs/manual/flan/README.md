@@ -1476,10 +1476,11 @@ the operator, with the two operands as its arguments. The seven
 **inter-type** operators, each written between two colons, compare any two
 values, of one type or of two, and are never an error for the types of their
 operands; the seven **intra-type** operators, written without colons, compare
-two values of one [shape](../data-model/README.md#shape), and two values of
-different shapes (of different types, or arrays of different lengths, say)
-are an error. The two groups also differ in how `float`s compare, as
-[the comparisons' page](../runtime/comparison.md) says.
+two values of one type, and two values of different types (or two `quant`s
+of different units) are an error. Past that check at the top, the two groups
+compare alike, but for `float`s and `quant`s, as
+[the data model](../data-model/README.md#the-intra-type-comparisons) and
+[the comparisons' page](../runtime/comparison.md) say.
 
 The inter-type operators:
 
@@ -1508,12 +1509,12 @@ different types are not equal, and are ordered by the names of their types:
 The intra-type operators:
 
 * `a == b` is defined as `intrinsics."infix =="(a, b)`: `true` if the two
-  values, which must be of one shape, are [equal by the intra-type
-  comparison](../data-model/README.md#equality-within-a-shape), and `false` if
-  not.
+  values, which must be of one type, are [equal by the intra-type
+  comparison](../data-model/README.md#the-intra-type-comparisons), and
+  `false` if not.
 * `a != b` is defined as `intrinsics."infix !="(a, b)`: the opposite.
 * `a < b` is defined as `intrinsics."infix <"(a, b)`: `true` if `a` is before
-  `b` in the [intra-type order](../data-model/README.md#order-within-a-shape),
+  `b` in the [intra-type order](../data-model/README.md#the-intra-type-comparisons),
   and `false` if not.
 * `a <= b` is defined as `intrinsics."infix <="(a, b)`: `true` if `a` is before
   `b` or equal to it.
@@ -1526,10 +1527,12 @@ The intra-type operators:
   is before `b`, `@"=="` if the two are equal, `@">"` if `a` is after `b`, and,
   if the two are unordered, [`void`](#producing-void).
 
-So `1 == 1` is `true`, `1 == 1.` and `[1] < [1, 2]` are runtime errors, and
-`nan == nan` is `false`, where `nan :==: nan` is `true`. Two values of one
-shape may be unordered, which only a `nan` brings about: each of `<`, `<=`,
-`>`, and `>=` is then `false`, and `<=>` produces `void`. Since a
+So `1 == 1` is `true`, `1 == 1.` is a runtime error, `[1] < [1, 2]` is
+`true`, and `nan == nan` is `false`, where `nan :==: nan` is `true` (as is
+`[nan] == [nan]`: inside an array, a `nan` compares as the inter-type
+operators compare it). Two values of one type may be unordered, which only a
+`nan`, alone or as a `quant`'s value, brings about: each of `<`, `<=`, `>`,
+and `>=` is then `false`, and `<=>` produces `void`. Since a
 comparison and a `??` together need parentheses (below), a default for the
 unordered case is written `(a <=> b) ?? @unordered`.
 
@@ -1608,8 +1611,13 @@ false
 $ fvi --no-read '1 == 1.'
 program:1:1-7: Cannot compare values of different types: `int`, `float`.
 
-$ fvi --no-read '[1] < [1, 2]'
-program:1:1-12: Cannot compare arrays of different lengths: 1, 2.
+$ fvi --no-read --write-format=compact '[1] < [1, 2]; [1, 2] == []; [nan] == [nan]'
+true
+false
+true
+
+$ fvi --no-read '#quant[m: 1] < #quant[s: 2]'
+program:1:1-27: Cannot compare quants of different units: `m`, `s`.
 
 $ fvi --no-read '1 :==: 2 :==: false'
 program:1:10: Cannot chain comparison operators.

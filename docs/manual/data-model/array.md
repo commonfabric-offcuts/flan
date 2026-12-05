@@ -19,11 +19,10 @@ Two arrays are [ordered](README.md#order) by the first index at which they
 differ: a hole is before any element, two elements are in their own order,
 and an array which is the beginning of another is before it.
 
-An array's length is its [shape](README.md#shape) for the
-[intra-type comparisons](README.md#the-intra-type-comparisons), which take an array as a tuple: they
-compare two arrays of one length index by index, a hole being equal to a
-hole and before any element, and comparing two arrays of different lengths
-that way is an error. Where the holes are is not part of the shape.
+The [intra-type comparisons](README.md#the-intra-type-comparisons) compare
+two arrays as equality and the order do, elements and all: two arrays of
+different lengths are not equal, and the shorter of two of which one is the
+beginning of the other is before it.
 
 An array corresponds to the plain array of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model

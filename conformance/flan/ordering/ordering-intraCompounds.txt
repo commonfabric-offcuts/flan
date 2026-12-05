@@ -1,10 +1,10 @@
 #
-# Intra-type order for two compound values of one shape: the first pair of
-# corresponding parts which is not equal decides, by the same rule, so that
-# the two are unordered if that pair is. Arrays go index by index, records
-# key by key in key order, and an instance as its payload. Each line is one
+# Intra-type order for two compound values of one type: as the inter-type
+# order has it, parts and all, whatever their lengths, keys, or tags, so two
+# such values are never unordered. Arrays go index by index, records key by
+# key in key order, and an instance by tag and then payload. Each line is one
 # pair, as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with
-# `@unordered` where the quaternary compare produces `void`.
+# `@unordered` where the quaternary compare would produce `void`.
 #
 
 arrays.flan:
@@ -30,8 +30,8 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 --
 
 #
-# A `nan` makes two arrays unordered only where it is in the pair which
-# decides: after a pair which is not equal, it does not matter.
+# A `nan` part is ordered as the inter-type order has it: equal to a `nan`,
+# and after every other `float`. So no two compound values are unordered.
 #
 
 unordered.flan:
@@ -50,17 +50,17 @@ unordered.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=unordered.flan
-[false,false,false,false,@unordered,@unordered]
-[false,false,false,false,@unordered,@unordered]
+[false,true,false,true,@"==",@"=="]
+[false,false,true,true,@">",@"<"]
 [true,true,false,false,@"<",@">"]
-[false,false,false,false,@unordered,@unordered]
-[false,false,false,false,@unordered,@unordered]
-[false,false,false,false,@unordered,@unordered]
+[false,true,false,true,@"==",@"=="]
 [true,true,false,false,@"<",@">"]
-[false,false,false,false,@unordered,@unordered]
 [true,true,false,false,@"<",@">"]
-[false,false,false,false,@unordered,@unordered]
-[false,false,false,false,@unordered,@unordered]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[true,true,false,false,@"<",@">"]
+[false,true,false,true,@"==",@"=="]
 [true,true,false,false,@"<",@">"]
 --
 
@@ -87,7 +87,7 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 [false,false,true,true,@">",@"<"]
 [true,true,false,false,@"<",@">"]
 [true,true,false,false,@"<",@">"]
-[false,false,false,false,@unordered,@unordered]
+[false,true,false,true,@"==",@"=="]
 --
 
 records.flan:
@@ -125,7 +125,7 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 [false,true,false,true,@"==",@"=="]
 [true,true,false,false,@"<",@">"]
 [false,false,true,true,@">",@"<"]
-[false,false,false,false,@unordered,@unordered]
+[false,true,false,true,@"==",@"=="]
 [true,true,false,false,@"<",@">"]
 [false,false,true,true,@">",@"<"]
 --
@@ -135,5 +135,5 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 #
 
 $ fvi --no-read --write-format=compact '[[1, 2]."op <=>"([1, 3]), { a: 2 }."op <=>"({ a: 1 }), #T@1(1)."op <=>"(#T@1(1)), [nan]."op <=>"([nan]) ?? @unordered]'
-[@"<",@">",@"==",@unordered]
+[@"<",@">",@"==",@"=="]
 --

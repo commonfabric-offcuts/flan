@@ -69,7 +69,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix ==`: whether two values of one shape are equal, by the
+   * The method `infix ==`: whether two values of one type are equal, by the
    * intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
@@ -81,7 +81,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix !=`: whether two values of one shape are not equal, by
+   * The method `infix !=`: whether two values of one type are not equal, by
    * the intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
@@ -153,7 +153,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix <`: whether one value of a shape is before another, by
+   * The method `infix <`: whether one value of a type is before another, by
    * the intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
@@ -165,7 +165,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix <=`: whether one value of a shape is before another or
+   * The method `infix <=`: whether one value of a type is before another or
    * equal to it, by the intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
@@ -177,7 +177,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix >`: whether one value of a shape is after another, by
+   * The method `infix >`: whether one value of a type is after another, by
    * the intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
@@ -189,7 +189,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix >=`: whether one value of a shape is after another or
+   * The method `infix >=`: whether one value of a type is after another or
    * equal to it, by the intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
@@ -202,7 +202,7 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * The method `infix <=>`, the quaternary compare: the order of two values
-   * of one shape, by the intra-type rule.
+   * of one type, by the intra-type rule.
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.

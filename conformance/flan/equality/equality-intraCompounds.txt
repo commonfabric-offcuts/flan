@@ -1,9 +1,9 @@
 #
-# Intra-type equality for two compound values of one shape: arrays of one
-# length, records of one key set, and instances of one tag, each equal if
-# every pair of corresponding parts is, by the same rule, at any depth. So a
-# `float` inside compares as a `float` does: a value which holds a `nan` is not
-# equal to itself. Each line is one pair, as
+# Intra-type equality for two compound values of one type: arrays, records,
+# and instances, each equal as the inter-type equality has it, parts and
+# all, whatever their lengths, keys, or tags. So a `float` inside compares
+# as the inter-type comparisons compare it: `[nan]` is equal to `[nan]`, and
+# `[-0.]` is not equal to `[0.]`. Each line is one pair, as
 # `[a == b, a != b, b == a, b != a]`.
 #
 
@@ -29,16 +29,15 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 [false,true,false,true]
 [true,false,true,false]
 [false,true,false,true]
-[false,true,false,true]
-[false,true,false,true]
 [true,false,true,false]
 [true,false,true,false]
-[false,true,true,false,false,true]
+[false,true,false,true]
+[true,false,true,false]
+[true,false,true,false,true,true]
 --
 
 #
-# A hole is equal to a hole, and to no element: where the holes of two arrays
-# of one length are is not their shape, so it is no error.
+# A hole is equal to a hole, and to no element.
 #
 
 holes.flan:
@@ -60,7 +59,7 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 [false,true,false,true]
 [true,false,true,false]
 [false,true,false,true]
-[false,true,false,true]
+[true,false,true,false]
 --
 
 records.flan:
@@ -82,8 +81,8 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 [true,false,true,false]
 [true,false,true,false]
 [false,true,false,true]
-[false,true,false,true]
 [true,false,true,false]
+[false,true,false,true]
 [true,false,true,false]
 --
 
@@ -102,14 +101,13 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 [false,true,false,true]
 [true,false,true,false]
 [false,true,false,true]
-[false,true,false,true]
+[true,false,true,false]
 [true,false,true,false]
 [false,true,false,true]
 --
 
 #
-# A `hash`'s algorithm tag is not its shape: two hashes of different tags are
-# unequal, and no error.
+# Two hashes of different algorithm tags are unequal, and no error.
 #
 
 hashes.flan:
@@ -131,9 +129,10 @@ false
 --
 
 #
-# The inter-type intrinsics answer otherwise for a `nan` and for the zeros.
+# The inter-type intrinsics answer the same for a `nan` and for the zeros
+# inside an array.
 #
 
 $ fvi --no-read --write-format=compact '[[nan] :==: [nan], [nan] == [nan], [-0.] :==: [0.], [-0.] == [0.]]'
-[true,false,false,true]
+[true,true,false,false]
 --

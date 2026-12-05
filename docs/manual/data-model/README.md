@@ -160,98 +160,48 @@ and so does the universal method
 ## The intra-type comparisons
 
 There is a second way to compare two values, for equality and for order,
-which is defined only for two values of one shape: the **intra-type
-comparisons**. They compare like with like, and comparing two values which
-are not alike is an error and not an answer. ([Equality](#equality) and the
-[order](#order) above are the comparisons for any two values.)
+which is defined only for two values of one type: the **intra-type
+comparisons**. They compare like with like, and comparing two values of
+different types is an error and not an answer. ([Equality](#equality) and
+the [order](#order) above are the comparisons for any two values.)
 
-### Shape
+For two values of one type, the intra-type comparisons are the comparisons
+for any two values, parts and all, but for two types, `float` and `quant`.
+So they differ from those comparisons only at the top: what is compared
+must be of one type, and two `float`s or two `quant`s are compared their
+own way. The parts of an [`array`](array.md), a [`record`](record.md), or
+an [`instance`](instance.md) are compared as [equality](#equality) and the
+[order](#order) compare them, a `float` among them included, so that two
+arrays of different lengths, two records of different keys, and two
+instances of different tags are compared, not an error: `[1, 2]` is not
+equal to `[1, 2, 3]`, and is before it. Two
+[`object`](../runtime/object.md)s are of one type whatever their classes,
+and are compared by identity and sequence number. (That may change if types
+and classes are ever unified.)
 
-Two values are **of one shape** when all of these hold:
-
-* They are of the same type.
-* If they are [`array`](array.md)s, they have the same length.
-* If they are [`record`](record.md)s, they have the same keys.
-* If they are [`instance`](instance.md)s, their tags are equal.
-* If they are [`quant`](quant.md)s, their units are equal.
-* If they are [`object`](../runtime/object.md)s, they are of the same
-  [class](../runtime/object.md#the-value).
-* Each pair of their corresponding parts is of one shape: the elements of
-  two arrays at each index where both have one, the values of two records
-  under each key, the payloads of two instances, and the values of two
-  `quant`s.
-
-So shape is deep: `[1]` and `[1.]` are of different shapes, their elements
-being of different types. An array is taken as a tuple here, whose length
-is part of what it is; to compare two arrays as lists, of whatever lengths,
-there are the comparisons for any two values, which in Flan are the
-operators `:==:`, `:<=>:`, and their kin.
-
-Some things are not part of a value's shape. Where an array's holes are is
-not: two arrays of one length are of one shape whichever of their elements
-are holes. A [`hash`](hash.md)'s algorithm tag is not. And the length of a
-[`string`](string.md) or of a [`blob`](blob.md) is not: neither has parts,
-and any two strings are of one shape, as are any two `blob`s.
-
-An intra-type comparison of two values of different shapes is an error,
-wherever in the two values the difference is and whatever else differs
-between them. So the comparison of `[1, "x"]` and `[2, 5]` is an error,
-although the first elements already differ. The error says where in the
-two values the difference is (``At `[1]`: …``; see
-[comparison](../runtime/comparison.md#the-intra-type-comparisons)).
-
-### Equality within a shape
-
-Two values of one shape are equal by the intra-type comparison, type by
-type, as follows.
+The two types compared their own way:
 
 * [`float`](float.md) -- As IEEE 754 compares them: `nan` is equal to no
-  `float`, itself included, and `-0.` is equal to `0.`.
-* [`array`](array.md) -- At each index, either both have a hole, or both
-  have an element and the two elements are equal by this comparison. A hole
-  is equal to no element.
-* [`record`](record.md) -- Under each key, the two values are equal by this
-  comparison.
-* [`instance`](instance.md) -- The two payloads are equal by this
-  comparison.
-* [`quant`](quant.md) -- The two values are equal by this comparison. So two
-  `quant`s whose values are `float`s are compared as those `float`s are.
-* Every other type -- The two are [equal](#equality). That includes
-  [`hash`](hash.md): two hashes of different algorithm tags are not equal,
-  and that is no error.
+  `float`, itself included, and `-0.` is equal to `0.`; and by number,
+  with `nan` **unordered** with every `float`, itself included: neither
+  before, equal to, nor after it.
+* [`quant`](quant.md) -- The two must be of one unit: two of different
+  units are an error to compare. Two of one unit are compared as their
+  values are by the intra-type comparisons: so two with `float` values as
+  those `float`s are, and two whose values are an `int` and a `float` are
+  an error, of two types.
 
-So a value which holds a `nan`, at any depth, is not equal to itself by this
-comparison.
-
-### Order within a shape
-
-Two values of one shape are equal by the comparison above, or one is
-**before** the other, or the two are **unordered**, type by type:
-
-* [`float`](float.md) -- As IEEE 754 orders them: by number, with `-0.` and
-  `0.` equal, and with `nan` unordered with every `float`, itself included.
-* [`array`](array.md) -- By the first index at which the two are not equal:
-  a hole is before any element, and two elements are as this comparison
-  orders them, so that the arrays are unordered if those two elements are.
-* [`record`](record.md) -- By the first key, in the order of the keys, under
-  which the two values are not equal, as this comparison orders those two
-  values.
-* [`instance`](instance.md) -- As the two payloads are ordered by this
-  comparison.
-* [`quant`](quant.md) -- As the two values are ordered by this comparison.
-* Every other type -- As the two are in the [order](#order), which for an
-  [`iota`](../runtime/iota.md) or an [`object`](../runtime/object.md) is by
-  sequence number, and for a `hash` by algorithm tag and then payload.
-
-So only a `nan` makes two values unordered, and only where it is in the
-first pair of corresponding parts which is not equal: `[1, nan]` is before
-`[2, nan]`, and `[nan, 1]` and `[nan, 2]` are unordered. Unlike the order of
-all values, this one is partial, and "not before" does not mean "equal or
-after."
+So the intra-type order is partial only because of `float`s and `quant`s
+with `float` values: a `nan` or a `quant` whose value is `nan` is not equal
+to itself, and "not before" does not mean "equal or after" for them. Inside
+an array, a record, or an instance, a `nan` is compared as equality and the
+order compare it: `[nan]` is equal to `[nan]`, and `[-0.]` is before `[0.]`,
+by these comparisons as by those.
 
 The limit on nesting which [equality](#equality) has applies to the
-intra-type comparisons too: values nested more than 512 levels are a
-runtime error to compare, a value with itself included.
+intra-type comparisons too, in the same way: values nested more than 512
+levels are a runtime error to compare, if the comparison gets that far
+down.
 
 In Flan, the [comparison operators](../flan/README.md#comparison-operators)
 `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which
@@ -616,23 +566,24 @@ Every type has these six:
   operands are of one type, and the method of a value with parts orders
   each pair of parts as those comparisons do.
 * `."op =="(<other>)` -- The method `op ==`: whether the value is
-  [equal to `<other>` by the intra-type comparison](#equality-within-a-shape),
-  as a `boolean`. `<other>` must be of the value's
-  [shape](#shape): an argument of another shape is an error. The
+  [equal to `<other>` by the intra-type comparison](#the-intra-type-comparisons),
+  as a `boolean`. `<other>` must be of the value's type (and of its unit,
+  for a `quant`): an argument of another type is an error. The
   comparisons `==` and `!=` call this method, the second for the opposite
   of what it yields. (There is no method `op !=`.)
 * `."op <=>"(<other>)` -- The method `op <=>`, the quaternary compare: how
   the value and `<other>` stand in the
-  [intra-type order](#order-within-a-shape), as a `symbol`: `@"<"` if the
-  value is before `<other>`, `@"=="` if the two are equal, and `@">"` if the
-  value is after it; and `void` if the two are unordered. `<other>` must
-  be of the value's shape: an argument of another shape is an error. The
+  [intra-type order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if
+  the value is before `<other>`, `@"=="` if the two are equal, and `@">"` if
+  the value is after it; and `void` if the two are unordered (which only
+  `float`s and `quant`s can be). `<other>` must be as for `op ==`. The
   answer is `@"=="` exactly when the method `op ==` yields `true`. The
   comparisons `<`, `<=`, `>`, `>=`, and `<=>` call this method. (There are
   no methods `op <`, `op <=`, `op >`, or `op >=`.)
 
-The methods `op ==` and `op <=>` of a value with parts compare each pair of
-parts by that part's own method of the same name.
+The methods `op ==` and `op <=>` of an array, a record, or an instance
+compare each pair of parts as the methods `op :==:` and `op :<=>:` do; those
+of a `quant` compare its value by the value's own method of the same name.
 
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.

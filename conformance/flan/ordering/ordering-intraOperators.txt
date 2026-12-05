@@ -39,10 +39,10 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 --
 
 #
-# `nan` is unordered with everything: each ordering operator answers
+# `nan` is unordered with every `float`: each ordering operator answers
 # `false`, and the quaternary compare operator produces `void`, which in
-# parentheses a `void` wrangler takes. The first pair of parts which is not
-# equal decides for a compound.
+# parentheses a `void` wrangler takes. Inside a compound, a `nan` is ordered
+# as the inter-type order has it.
 #
 
 $ fvi --no-read --write-format=compact '[nan < 1., nan <= 1., nan > 1., nan >= 1., nan < nan, nan >= nan, 1. < nan]'
@@ -57,9 +57,9 @@ $ fvi --no-read --write-format=compact '(nan <=> 1.) ?? @unordered; (1. <=> nan)
 --
 
 $ fvi --no-read --write-format=compact '[[1, nan] < [2, nan], [1, nan] <= [1, nan], [nan, 1] < [nan, 2], [nan, 1] >= [nan, 2]]; ([1, nan] <=> [2, nan]) ?? @unordered; ([nan, 1] <=> [nan, 2]) ?? @unordered'
-[true,false,false,false]
+[true,true,true,false]
 @"<"
-@unordered
+@"<"
 --
 
 #
@@ -240,8 +240,11 @@ true
 --
 
 #
-# Values of different shapes are an error, through the operators as through
-# the intrinsics, with the call named by the operator and its second operand.
+# Values of different types, and `quant`s of different units, are an error,
+# through the operators as through the intrinsics, with the call named by
+# the operator and its second operand. Compound values of one type which
+# differ in length, keys, or tag, and objects of different classes, are
+# ordered as the inter-type operators order them.
 #
 
 $ fvi --no-read '1 < 1.'
@@ -259,32 +262,20 @@ program:1:1-9: Cannot compare values of different types: `int`, `string`.
 exit 1
 
 $ fvi --no-read '[1, 2] <= [1, 2, 3]'
+true
 --
-stderr:
-program:1:1-19: Cannot compare arrays of different lengths: 2, 3.
---
-exit 1
 
 $ fvi --no-read '[1, "x"] > [2, 5]'
+false
 --
-stderr:
-program:1:1-17: At `[1]`: Cannot compare values of different types: `string`, `int`.
---
-exit 1
 
 $ fvi --no-read '{ a: 1 } >= { b: 1 }'
+false
 --
-stderr:
-program:1:1-20: Cannot compare records of different keys: only one has `a`.
---
-exit 1
 
 $ fvi --no-read '#T@1[1] < #U@1[1]'
+true
 --
-stderr:
-program:1:1-17: Cannot compare instances of different tags: `T@1`, `U@1`.
---
-exit 1
 
 $ fvi --no-read '#quant[m: 1.] <=> #quant[s: 1.]'
 --
@@ -294,11 +285,8 @@ program:1:1-31: Cannot compare quants of different units: `m`, `s`.
 exit 1
 
 $ fvi --no-read 'stdout < iota'
+true
 --
-stderr:
-program:1:1-13: Cannot compare objects of different classes: `OutputStream`, `Function`.
---
-exit 1
 
 #
 # An operand which produces `void`, and an error inside an operand.

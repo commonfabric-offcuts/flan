@@ -5,8 +5,9 @@
 # as literals or, for instances, read from input (a Flan program's nested
 # instance literals are bounded by its expression nesting), which compare, and
 # then values of 513 by putting each inside one more container, whose
-# comparison is a runtime error, a value compared with itself included: this
-# rule has no shortcut for that.
+# comparison is a runtime error when it gets that far down. A value compared
+# with itself is equal to it without going down, as by the inter-type
+# intrinsics.
 #
 
 arrays.flan:
@@ -15,7 +16,7 @@ const two = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
 [intrinsics."infix =="(one, one), intrinsics."infix =="(one, two), intrinsics."infix <"(one, two), intrinsics."infix <=>"(one, two), one."op <=>"(two), one."op =="(one)]
 const deep = [one]; const deeper = [two]
 "before"
-intrinsics."infix =="(deep, deep)
+intrinsics."infix =="(deep, deeper)
 "after"
 --
 
@@ -24,7 +25,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-arrays.flan:6:1-33: Cannot compare the values: nesting too deep: more than 512 levels.
+arrays.flan:6:1-35: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -34,7 +35,7 @@ const two = {a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a:{a
 [intrinsics."infix =="(one, one), intrinsics."infix =="(one, two), intrinsics."infix <"(one, two), intrinsics."infix <=>"(one, two), one."op <=>"(two), one."op =="(one)]
 const deep = { a: one }; const deeper = { a: two }
 "before"
-intrinsics."infix =="(deep, deep)
+intrinsics."infix =="(deep, deeper)
 "after"
 --
 
@@ -43,7 +44,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-records.flan:6:1-33: Cannot compare the values: nesting too deep: more than 512 levels.
+records.flan:6:1-35: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -58,7 +59,7 @@ const two = core.dataFormats.fval1.read(stdin)
 core.dataFormats.debug.write(stdout, [intrinsics."infix =="(one, one), intrinsics."infix =="(one, two), intrinsics."infix <"(one, two), intrinsics."infix <=>"(one, two), one."op <=>"(two), one."op =="(one)], layout: @compact)
 const deep = #T@1(one); const deeper = #T@1(two)
 core.dataFormats.debug.write(stdout, "before", layout: @compact)
-core.dataFormats.debug.write(stdout, intrinsics."infix =="(deep, deep), layout: @compact)
+core.dataFormats.debug.write(stdout, intrinsics."infix =="(deep, deeper), layout: @compact)
 core.dataFormats.debug.write(stdout, "after", layout: @compact)
 --
 
@@ -67,7 +68,7 @@ $ flan instances.flan < instances.fval
 "before"
 --
 stderr:
-instances.flan:6:38-70: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:6:38-72: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -90,16 +91,19 @@ exit 1
 
 quaternary.flan:
 const one = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
-const deep = [one]
-"before"
+const two = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[2]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+const deep = [one]; const deeper = [two]
 deep."op <=>"(deep)
+"before"
+deep."op <=>"(deeper)
 "after"
 --
 
 $ fvi --no-read --write-format=compact --load-from=quaternary.flan
+@"=="
 "before"
 --
 stderr:
-quaternary.flan:4:1-19: Cannot compare the values: nesting too deep: more than 512 levels.
+quaternary.flan:6:1-21: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1

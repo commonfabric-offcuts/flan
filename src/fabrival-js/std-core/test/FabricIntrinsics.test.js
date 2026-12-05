@@ -370,7 +370,15 @@ describe('FabricIntrinsics', () => {
     ['#0x[h: 01]', '#0x[g: 01]', false],
     ['[1, 2]', '[1, 2]', true],
     ['[1, 2]', '[1, 3]', false],
-    ['[nan]', '[nan]', false],
+    ['[nan]', '[nan]', true],
+    ['[-0.]', '[0.]', false],
+    ['[1]', '[1, 2]', false],
+    ['[]', '[]', true],
+    ['[1, "x"]', '[2, 5]', false],
+    ['{ a: [1] }', '{ a: [1.] }', false],
+    ['{ a: 1 }', '{ a: 1, b: 2 }', false],
+    ['{ a: 1 }', '{ b: 1 }', false],
+    ['#T@1(1)', '#U@1(1)', false],
     ['[void, 1]', '[void, 1]', true],
     ['[void, 1]', '[0, 1]', false],
     ['{ a: 1, b: [2.] }', '{ b: [2.0], a: 1 }', true],
@@ -384,7 +392,8 @@ describe('FabricIntrinsics', () => {
     ['iota.iota', 'iota.iota', true],
     ['iota()', 'iota()', false],
     ['stdout', 'stderr', false],
-    ['stdout', 'stdout', true]
+    ['stdout', 'stdout', true],
+    ['stdout', 'iota', false]
   ])('`infix ==` of %s and %s is %p, and `infix !=` the opposite', (a, b, expected) => {
     const vat = newVat();
 
@@ -416,21 +425,11 @@ describe('FabricIntrinsics', () => {
   });
 
   test.each([
-    ['[nan]', '[]',
-      'Cannot compare arrays of different lengths: 1, 0.'],
-    ['[1, "x"]', '[2, 5]',
-      'Cannot compare values of different types: `string`, `int`.'],
-    ['{ a: 1 }', '{ a: 1, b: 2 }',
-      'Cannot compare records of different keys: only one has `b`.'],
-    ['#T@1(1)', '#U@1(1)',
-      'Cannot compare instances of different tags: `T@1`, `U@1`.'],
-    ['stdout', 'iota',
-      'Cannot compare objects of different classes: `OutputStream`, `Function`.'],
+    ['[1]', '{ a: 1 }',
+      'Cannot compare values of different types: `array`, `record`.'],
     ['#quant[m: 1.]', '#quant[s: 1.]',
       'Cannot compare quants of different units: `m`, `s`.'],
     ['#quant[m: 1]', '#quant[m: 1.]',
-      'Cannot compare values of different types: `int`, `float`.'],
-    ['{ a: [1] }', '{ a: [1.] }',
       'Cannot compare values of different types: `int`, `float`.']
   ])('the intra-type methods of %s and %s are the error %p', (a, b, message) => {
     const vat = newVat();
@@ -522,23 +521,30 @@ describe('FabricIntrinsics', () => {
     ['[1, 2]', '[1, 3]', true, true, false, false],
     ['[1, 2]', '[1, 2]', false, true, false, true],
     ['[2, 0]', '[1, 9]', false, false, true, true],
-    ['[nan]', '[nan]', false, false, false, false],
+    ['[nan]', '[nan]', false, true, false, true],
+    ['[-0.]', '[0.]', true, true, false, false],
     ['[1, nan]', '[2, nan]', true, true, false, false],
-    ['[1, nan]', '[1, nan]', false, false, false, false],
-    ['[nan, 1]', '[nan, 2]', false, false, false, false],
+    ['[1, nan]', '[1, nan]', false, true, false, true],
+    ['[nan, 1]', '[nan, 2]', true, true, false, false],
+    ['[1]', '[1, 0]', true, true, false, false],
+    ['[1, "x"]', '[2, 5]', true, true, false, false],
+    ['[1]', '[1.]', false, false, true, true],
     ['[void, 1]', '[0, 1]', true, true, false, false],
     ['[void, 2]', '[void, 1]', false, false, true, true],
     ['{ a: 1, b: 2 }', '{ b: 3, a: 1 }', true, true, false, false],
     ['{ a: 1, b: nan }', '{ a: 0, b: 1. }', false, false, true, true],
-    ['{ a: 1, b: nan }', '{ a: 1, b: 1. }', false, false, false, false],
+    ['{ a: 1, b: nan }', '{ a: 1, b: 1. }', false, false, true, true],
+    ['{ a: 9 }', '{ b: 0 }', true, true, false, false],
     ['#T@1(1)', '#T@1(2)', true, true, false, false],
+    ['#T@1(2)', '#U@1(1)', true, true, false, false],
     ['#quant[m: 1.]', '#quant[m: 2.]', true, true, false, false],
     ['#quant[m: nan]', '#quant[m: 2.]', false, false, false, false],
     ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
     ['iota()', 'iota()', true, true, false, false],
     ['stdout', 'stderr', false, false, true, true],
-    ['iota.iota', 'stdout.iota', false, false, true, true]
+    ['iota.iota', 'stdout.iota', false, false, true, true],
+    ['stdout', 'iota', true, true, false, false]
   ])('the intra-type ordering methods of %s and %s are %p, %p, %p, %p', (a, b, ...expected) => {
     const vat = newVat();
 
@@ -579,8 +585,10 @@ describe('FabricIntrinsics', () => {
       .toBe('unordered');
     expect(evaluate(vat, 'intrinsics."infix <=>"(2., 1.) ?? @unordered').string)
       .toBe('>');
-    expect(evaluate(vat, '[nan]."op <=>"([nan]) ?? @unordered').string)
+    expect(evaluate(vat, '#quant[m: nan]."op <=>"(#quant[m: 1.]) ?? @unordered').string)
       .toBe('unordered');
+    expect(evaluate(vat, '[nan]."op <=>"([nan]) ?? @unordered').string)
+      .toBe('==');
     expect(() => evaluate(vat, 'intrinsics."infix <=>"(nan, 1.)')).toThrow(
       'produces `void`');
   });
