@@ -225,6 +225,30 @@ describe('tokens and integers past this implementation\'s limits', () => {
     });
 
     test.each`
+    text                              | written
+    ${'{ 99999999999: 1 }'}           | ${'{99999999999:1}'}
+    ${'{ a: 1, 123456789012345: 2 }'} | ${'{123456789012345:2,a:1}'}
+    ${'#x.y@1{ 99999999999: 1 }'}     | ${'#x.y@1{99999999999:1}'}
+    `('is not converted as a record key, which is only its text: `$text`', ({ text, written }) => {
+      // An unquoted key may be a whole number of any length, longer than an
+      // `int` can be; only its text is used.
+      withMaxBits(() => {
+        expect(writtenOf(Fval1Parser.parseOne(text))).toBe(written);
+      });
+    });
+
+    test.each`
+    text                              | at
+    ${'{ a: 99999999999 }'}           | ${6}
+    ${'{ 99999999999: 99999999999 }'} | ${16}
+    `('is still a syntax error as a record value: `$text`', ({ text, at }) => {
+      withMaxBits(() => {
+        expect(() => Fval1Parser.parseOne(text, 'f'))
+          .toThrow(`f:1:${at}: ${TOO_LARGE}`);
+      });
+    });
+
+    test.each`
     state    | written
     ${'AP8'} | ${'255'}
     ${'_wE'} | ${'-255'}

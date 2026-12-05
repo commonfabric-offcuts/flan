@@ -13,6 +13,7 @@ import { HexTokenizer } from '#p/HexTokenizer';
 import { PositionedFrame } from '#p/PositionedFrame';
 import { ValueFrame } from '#p/ValueFrame';
 import { BaseParser } from '#x/BaseParser';
+import { ValueTokenizer } from '#x/ValueTokenizer';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
@@ -1455,20 +1456,24 @@ export class BaseValueParser extends BaseParser {
       this.#countEnd   = this._prot_stream.position;
     }
 
+    const count = (countToken.kind === 'number')
+      ? ValueTokenizer.numberValueOf(countToken)
+      : null;
+
     if (countToken.kind !== 'number') {
       return this.#atValuePositionOr(countToken, 'holeCount', 'a number');
-    } else if (countToken.value === null) {
+    } else if (count === null) {
       throw FabrivalSyntaxError.invalidNumber(
         countToken.text, countToken.location);
-    } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
+    } else if ((typeof count !== 'bigint') || (count <= 0n)) {
       throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
-    } else if (countToken.value > BigInt(FabricArray.MAX_LENGTH - length)) {
+    } else if (count > BigInt(FabricArray.MAX_LENGTH - length)) {
       // Compared as `bigint`s, since a count may be of any size.
       throw FabrivalSyntaxError.arrayTooLong(
         FabricArray.MAX_LENGTH, countToken.location);
     }
 
-    return Number(countToken.value);
+    return Number(count);
   }
 
   /**
@@ -2220,12 +2225,27 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricInt|FabricFloat} The value.
    */
   static #valueFromNumber(token) {
-    const number = token.value;
+    return BaseValueParser.#valueFromNumberValue(token, token.value);
+  }
 
+  /**
+   * Converts a number token's value to a value of the data model.
+   *
+   * @param {object} token The number token.
+   * @param {*} number The token's value, or what its text converts to.
+   * @returns {FabricInt|FabricFloat} The value.
+   */
+  static #valueFromNumberValue(token, number) {
     if (typeof number === 'bigint') {
       return new FabricInt(number);
     } else if (number === null) {
       throw FabrivalSyntaxError.invalidNumber(token.text, token.location);
+    } else if (number === ValueTokenizer.DEFERRED_NUMBER) {
+      // A long number scanned in a tag's place, not converted there (as a
+      // record key, only its text is used), and now read as a value. Checked
+      // after the common cases, which it costs nothing.
+      return BaseValueParser.#valueFromNumberValue(
+        token, ValueTokenizer.numberValueOf(token));
     } else if (((number === 0) || !Number.isFinite(number))
         && BaseValueParser.#isOutOfRange(number, token.text)) {
       throw FabrivalSyntaxError.numberOutOfRange(token.text, token.location);
