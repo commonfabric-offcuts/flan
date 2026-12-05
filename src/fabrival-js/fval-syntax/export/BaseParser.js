@@ -91,6 +91,9 @@ export class BaseParser {
    * follows the first run of a digits form's content).
    */
   _prot_skipWhitespace() {
+    // Nothing reads the last token's text or rewinds to it once what follows
+    // it is skipped; ending it lets the skipped text go as it is read.
+    this.#stream.endToken();
     this.#whitespaceTokenizer.skip();
   }
 

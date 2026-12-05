@@ -85,6 +85,7 @@ export class BaseTokenizer {
    * @returns {boolean} `true` iff the next token is the end.
    */
   atEnd() {
+    this.#stream.endToken();
     this._impl_skipLeading();
     return this.#stream.atEnd;
   }
@@ -98,6 +99,7 @@ export class BaseTokenizer {
   next() {
     const stream = this.#stream;
 
+    stream.endToken();
     this._impl_skipLeading();
     stream.startToken();
 
@@ -139,6 +141,7 @@ export class BaseTokenizer {
   _prot_nextBuffered(kind, regex) {
     const stream = this.#stream;
 
+    stream.endToken();
     this._impl_skipLeading();
     stream.startToken();
 

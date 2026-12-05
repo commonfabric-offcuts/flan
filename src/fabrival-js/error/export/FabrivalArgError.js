@@ -52,6 +52,16 @@ export class FabrivalArgError extends FabrivalError {
   }
 
   /**
+   * A stream asked for the current token's text, or to rewind to its start,
+   * after the token was ended (`endToken()`) and before another started.
+   *
+   * @returns {FabrivalArgError} The error.
+   */
+  static noCurrentToken() {
+    return new FabrivalArgError('No token is current: the last one was ended, and no other has started.');
+  }
+
+  /**
    * A request for the location of a position in a stream whose text there
    * has already been let go (it is before the start of the current value).
    *

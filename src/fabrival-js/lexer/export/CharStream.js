@@ -237,6 +237,18 @@ export class CharStream {
   }
 
   /**
+   * Notes that the current token is done with: nothing will read its text or
+   * rewind to its start again, so the buffer need no longer keep it. A
+   * tokenizer calls this before skipping what precedes the next token
+   * (whitespace and comments), so that a long run of those is let go of as it
+   * is skipped, as the class header promises, rather than kept with the token
+   * before it until the next token starts.
+   */
+  endToken() {
+    this.#tokenStart = Infinity;
+  }
+
+  /**
    * Gets the location of a position, for a syntax error. Asking costs time in
    * proportion to the text between the start of the current value and the
    * position, so it is meant for errors only.
@@ -371,9 +383,18 @@ export class CharStream {
 
   /**
    * Rewinds to the start of the current token, per {@link #startToken}.
+   *
+   * @throws {FabrivalArgError} Thrown if the last token was ended
+   *   ({@link #endToken}) and no other has started.
    */
   resetToken() {
-    this.#rewind(this.#tokenStart);
+    const start = this.#tokenStart;
+
+    if (start === Infinity) {
+      throw FabrivalArgError.noCurrentToken();
+    }
+
+    this.#rewind(start);
   }
 
   /**
@@ -474,9 +495,17 @@ export class CharStream {
    * @returns {string} The text.
    * @throws {FabrivalSyntaxError} Thrown if the text is longer than
    *   `StringUtil.MAX_LENGTH`.
+   * @throws {FabrivalArgError} Thrown if the last token was ended
+   *   ({@link #endToken}) and no other has started.
    */
   tokenText() {
-    return this.#textFrom(this.#tokenStart);
+    const start = this.#tokenStart;
+
+    if (start === Infinity) {
+      throw FabrivalArgError.noCurrentToken();
+    }
+
+    return this.#textFrom(start);
   }
 
   /**

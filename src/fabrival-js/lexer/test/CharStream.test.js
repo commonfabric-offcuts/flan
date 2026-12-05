@@ -661,6 +661,32 @@ describe('CharStream over a token longer than a chunk', () => {
     expect(chunky.retainedTextFrom(0)).toBe(lines.slice(0, -1));
   });
 
+  test('lets go of the text after an ended token as it is skipped', () => {
+    const stream = new CharStream(chunkySource(text));
+
+    stream.advance(2);
+    stream.startToken();
+    stream.advance(3);
+    stream.endToken();
+    stream.skipRun(/[abc]*/y);
+    expect(stream._testing_bufferLength()).toBeLessThan(20);
+  });
+
+  test('refuses the text of an ended token, and a rewind to its start', () => {
+    const stream = new CharStream('abc def');
+
+    stream.startToken();
+    stream.advance(3);
+    stream.endToken();
+    expect(() => stream.tokenText()).toThrow(FabrivalArgError);
+    expect(() => stream.resetToken()).toThrow(FabrivalArgError);
+
+    stream.advance();
+    stream.startToken();
+    stream.advance(3);
+    expect(stream.tokenText()).toBe('def');
+  });
+
   test('lets go of the held text once nothing holds it', () => {
     const stream = new CharStream(chunkySource(text));
 
