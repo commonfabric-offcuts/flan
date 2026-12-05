@@ -1,3 +1,6 @@
+import { FabrivalRuntimeError } from '@this/error';
+import { StringUtil } from '@this/util';
+
 /**
  * @typedef {{ start: number, length: number }} TextSpan The position part of
  * a node's span, as `@this/flan-ast` defines it: the start and length in code
@@ -122,17 +125,27 @@ export class SourceText {
   }
 
   /**
-   * Passes chunks through, keeping each.
+   * Passes chunks through, keeping each. The text kept is one string, so it
+   * is held to the bound on strings: a source longer than that is the error
+   * any text read as one string is (see `limits.md`), raised before the chunk
+   * that would pass the bound is kept or read.
    *
    * @param {Iterator<string>} chunks The chunks.
    * @yields {string} Each chunk.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than
+   *   `StringUtil.MAX_LENGTH`.
    */
   *#teeOf(chunks) {
+    const max = StringUtil.MAX_LENGTH;
+
     for (;;) {
       const { done, value } = chunks.next();
 
       if (done) {
         return;
+      } else if ((typeof value === 'string')
+          && ((this.#text.length + value.length) > max)) {
+        throw FabrivalRuntimeError.textTooLong(max);
       }
 
       this.#text += value;

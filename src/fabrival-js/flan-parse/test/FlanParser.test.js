@@ -5,6 +5,7 @@ import {
   VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
+import { StringUtil } from '@this/util';
 import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 describe('FlanParser', () => {
@@ -200,6 +201,22 @@ describe('FlanParser', () => {
         .toThrow(FabrivalSyntaxError);
       expect(() => FlanParser.parseExpression('x.`a`()'))
         .toThrow(FabrivalSyntaxError);
+    });
+  });
+
+  describe('limits of the text', () => {
+    test('holds a program read in chunks to the bound on strings', () => {
+      // The parser keeps a program's text, as one string, for the spans of
+      // its nodes; a program given in chunks that would pass the bound is
+      // the error any text read as one string is, not the engine's.
+      const text = 'const a = 1\n=> a';
+
+      StringUtil._testing_withMaxLength(10, () => {
+        expect(() => FlanParser.parseBlock(chunkySource(text), 'f'))
+          .toThrow('Text too long: more than 10 UTF-16 code units.');
+      });
+      expect(FlanParser.parseBlock(chunkySource(text), 'f'))
+        .toBeDefined();
     });
   });
 });
