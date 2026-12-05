@@ -39,6 +39,10 @@ describe('StringUtil', () => {
     ${'\udc00\ud800'}      | ${'\\u{dc00,d800}'}
     ${'\x01\u{1f600}\x02'} | ${'\\u{1}\u{1f600}\\u{2}'}
     ${'\u{1f600}'}         | ${'\u{1f600}'}
+    ${'\n\n\n'}            | ${'\\n\\n\\n'}
+    ${'\n\n\t\t\n'}        | ${'\\n\\n\\t\\t\\n'}
+    ${'\x01\n\n\x02\x02'}  | ${'\\u{1}\\n\\n\\u{2,2}'}
+    ${'\x85\x85\n'}        | ${'\x85\x85\\n'}
     `('escapes `$string` as `$expected`', ({ string, expected }) => {
       expect(StringUtil.escapeContent(string)).toBe(expected);
     });
@@ -48,6 +52,16 @@ describe('StringUtil', () => {
         .toBe('\\u{1, 2, 7f}');
       expect(StringUtil.escapeContent('\x01a', true)).toBe('\\u{1}a');
       expect(StringUtil.escapeContent('abc', true)).toBe('abc');
+    });
+
+    test('escapes a long run of one character, across slices, exactly', () => {
+      // A run longer than a slice (2^20), with others around it.
+      const count  = (2 ** 21) + 3;
+      const string = `a${'\n'.repeat(count)}\x01b`;
+      const result = StringUtil.escapeContent(string);
+
+      expect(result.length).toBe(1 + (2 * count) + 5 + 1);
+      expect(result).toBe(`a${'\\n'.repeat(count)}\\u{1}b`);
     });
 
     test('ends a slice of a long string before a run which the slice boundary would cut', () => {

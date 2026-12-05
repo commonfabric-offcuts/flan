@@ -157,8 +157,8 @@ alike (see [nesting depth](#nesting-depth)). For Flan programs it states
 source nesting to 256 levels, through every form that nests (see the same
 section), which the conformance suite tests and which is met with about twice
 that to spare; and recursion to 400 calls deep (see [recursion
-depth](#recursion-depth)), which the shapes tested reach from about 490 to
-about 1,560 calls deep, by the shape of the function's body.
+depth](#recursion-depth)), which the shapes tested reach from about 440 to
+about 1,200 calls deep, by the shape of the function's body.
 
 ### Nesting depth
 
@@ -277,14 +277,14 @@ and status `1`.
 
 | Recursion | Deepest that works |
 |-----------|--------------------|
-| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,560 calls |
-| Two functions calling each other, as above | about 1,560 calls |
-| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 1,170 calls |
-| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 940 calls |
-| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 910 calls |
-| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 790 calls |
-| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 670 calls |
-| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 490 calls |
+| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,200 calls |
+| Two functions calling each other, as above | about 1,200 calls |
+| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 950 calls |
+| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 790 calls |
+| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 780 calls |
+| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 670 calls |
+| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 590 calls |
+| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 440 calls |
 
 The figures are for the binary, called from the program's top level; only
 the 400 calls above are promised.
@@ -390,8 +390,9 @@ carry its state from one time round to the next.
     writing](./fvi/README.md#incremental-writing)). A string's
     quoted text is one such piece. Its escapes are made a slice at a time, so
     a string dense with them is written in time and memory in proportion to
-    its length: 150 million newlines write as compact FVAL1 or as JSON in
-    about 7 seconds and 1.8 GiB, and as indented FVAL1, where the string is a
+    its length: 150 million newlines write as compact FVAL1 in about 3
+    seconds and 1.0 GiB, as JSON in about 7 seconds and 1.8 GiB, and as
+    indented FVAL1, where the string is a
     [multi-line string](./data-model/string.md#multi-line-strings) of that
     many lines, in about 6.5 seconds and 750 MiB. A `blob` value is written as two hex digits per byte
     in FVAL1 and as four base64 digits per three bytes in FVJ1, so it is that

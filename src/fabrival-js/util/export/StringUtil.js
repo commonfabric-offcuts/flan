@@ -281,30 +281,46 @@ export class StringUtil {
    * @returns {string} The escaped text.
    */
   static #escapedRunOf(run, separator) {
-    let result = '';
-    let start  = 0;
+    // The pieces are gathered and joined once, and a stretch of one
+    // character with a form of its own (a long run of newlines, say) is one
+    // piece: adding to the result a character at a time would hold every
+    // addition until the text is flattened, many times the text's size.
+    const pieces = [];
+    let   start  = 0;
 
-    for (let i = 0; i < run.length; i++) {
+    for (let i = 0; i < run.length;) {
       const ch    = run[i];
       const named = StringUtil.#ESCAPES.get(ch);
       const unit  = ch.charCodeAt(0);
 
-      if ((named !== undefined) || ((unit >= 0x80) && (unit <= 0x9f))) {
-        if (start < i) {
-          result +=
-            StringUtil.#unicodeEscapeOf(run.slice(start, i), separator);
-        }
-
-        result += named ?? ch;
-        start   = i + 1;
+      if ((named === undefined) && ((unit < 0x80) || (unit > 0x9f))) {
+        i++;
+        continue;
       }
+
+      if (start < i) {
+        pieces.push(
+          StringUtil.#unicodeEscapeOf(run.slice(start, i), separator));
+      }
+
+      let end = i + 1;
+
+      while ((end < run.length) && (run[end] === ch)) {
+        end++;
+      }
+
+      const escaped = named ?? ch;
+
+      pieces.push(((end - i) === 1) ? escaped : escaped.repeat(end - i));
+      i     = end;
+      start = end;
     }
 
     if (start < run.length) {
-      result += StringUtil.#unicodeEscapeOf(run.slice(start), separator);
+      pieces.push(StringUtil.#unicodeEscapeOf(run.slice(start), separator));
     }
 
-    return result;
+    return (pieces.length === 1) ? pieces[0] : pieces.join('');
   }
 
   /**
@@ -399,13 +415,14 @@ export class StringUtil {
    * @returns {string} The escape.
    */
   static #unicodeEscapeOf(run, separator) {
-    let result = `\\u{${run.charCodeAt(0).toString(16)}`;
+    // Gathered and joined once, for the reason given in `#escapedRunOf`.
+    const codes = [];
 
-    for (let i = 1; i < run.length; i++) {
-      result += `${separator}${run.charCodeAt(i).toString(16)}`;
+    for (let i = 0; i < run.length; i++) {
+      codes.push(run.charCodeAt(i).toString(16));
     }
 
-    return `${result}}`;
+    return `\\u{${codes.join(separator)}}`;
   }
 
   static {
