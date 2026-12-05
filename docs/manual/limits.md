@@ -156,7 +156,7 @@ deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
 alike (see [nesting depth](#nesting-depth)). For Flan programs it states
 source nesting to 256 levels, through every form that nests (see the same
 section), which the conformance suite tests and which is met with about twice
-that to spare; and recursion to 400 calls deep (see [recursion
+that to spare; and recursion to 256 calls deep (see [recursion
 depth](#recursion-depth)), which the shapes tested reach from about 440 to
 about 1,200 calls deep, by the shape of the function's body.
 
@@ -267,7 +267,7 @@ on how deeply the call it makes is nested in its body, since each form
 around the call (a block, an `if`, a `while`, an operator, a `return`) takes
 some of the stack too.
 
-Recursion is guaranteed to **400 calls** deep, from a program's top level,
+Recursion is guaranteed to **256 calls** deep, from a program's top level,
 for each of the shapes in the table below, which the conformance suite tests.
 How far a function reaches past that depends on how deeply its call is
 nested in its body, as the table shows. Past what the stack holds, the run
@@ -287,7 +287,7 @@ and status `1`.
 | `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 440 calls |
 
 The figures are for the binary, called from the program's top level; only
-the 400 calls above are promised.
+the 256 calls above are promised.
 
 A [`while`](./flan/README.md#while) takes no stack for its time rounds, so
 a computation over more items than recursion reaches is written as a loop,

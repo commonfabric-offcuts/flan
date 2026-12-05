@@ -14,7 +14,7 @@ import { FlanParser } from '@this/flan-parse';
  * The depth to which recursion is guaranteed (see the manual's `limits.md`,
  * "Recursion depth").
  */
-const DEPTH = 400;
+const DEPTH = 256;
 
 /**
  * Evaluates a block's text, without its braces, in a new vat's standard
