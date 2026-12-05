@@ -123,10 +123,10 @@ The quoted forms have no length limit of their own.
 
 These are the bounds of the JavaScript implementation, `src/fabrival-js`,
 which the standalone `fvi` binary packages. The figures were measured with
-that binary, on Node 26 on a 16 GiB macOS host, where Node's default heap
-limit is about 4 GiB. Node sizes that limit from the host's memory, and the
-stack figures depend on the code, so the figures are approximate and hold
-only for such a host.
+that binary, on Node 26 (26.13.1, the version the standalone build holds)
+on a 16 GiB macOS host, where Node's default heap limit is about 4 GiB. Node
+sizes that limit from the host's memory, and the stack figures depend on the
+code, so the figures are approximate and hold only for such a host.
 
 What is guaranteed is that input and output within these bounds are handled.
 Past a bound, where the size is known before the work is done, the value or text
@@ -148,7 +148,7 @@ This implementation states exactly the FVJ1 floors as its guarantees: see
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
-in under a second and about 190 MiB; an array of 2^24 holes, in a fraction of a
+in under a second and about 180 MiB; an array of 2^24 holes, in a fraction of a
 second and no more memory than `fvi` starts with (about 65 MiB); an
 integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
 reads back from FVJ1, each in under a second; and a value nested 512 levels
@@ -326,8 +326,8 @@ carry its state from one time round to the next.
   at its peak, about 19 times the value's text beyond what `fvi` starts with
   when written compact, and about 20 times when written indented: the array
   of records above, 9.5 MB of compact FVAL1, reads and writes back in about
-  240 MiB with `--write-format=compact`, and about 250 MiB indented, as
-  measured with the standalone binary on Node 26.12, with
+  250 MiB with `--write-format=compact`, and about 265 MiB indented, as
+  measured with the standalone binary on Node 26.13.1, with
   `--incremental-writes=off` (the default when the output is not a terminal). There
   the value's written text is made whole before any of it is written, and is
   held, until it is written, at about a byte per character (two in a stretch
@@ -399,17 +399,18 @@ carry its state from one time round to the next.
     one of 150 million bytes writes as compact FVAL1 in under a second and 1.2
     GiB, and as indented FVAL1 in about 1.3 seconds and 1.3 GiB, and one of
     300 million is that error as FVAL1 and writes as FVJ1 in about a second
-    and 1.9 GiB. With `off`, a `blob` value's digits are still one piece in
+    and 1.9 GiB. With `on`, a `blob` value's digits are still one piece in
     compact FVAL1 and in FVJ1, so those bounds hold there; in indented FVAL1
     they are made a slice of lines at a time, so that the one of 300 million
-    bytes writes as indented FVAL1 in about 2.2 seconds and 1.2 GiB. Likewise
-    with `off`, an array of 270 strings of 2 million characters each writes
-    as compact FVAL1 (540 million characters) in about 1.5 seconds and 1.2
-    GiB, where with `on` it is that error.
+    bytes writes as indented FVAL1 in about 2.2 seconds and 1.2 GiB, where
+    with `off` it is that error. Likewise with `on`, an array of 270 strings
+    of 2 million characters each writes as compact FVAL1 (540 million
+    characters) in about 1.4 seconds and 1.2 GiB, where with `off` it is
+    that error.
 
-  A string literal of 536,870,886 ASCII characters reads in about a second and
-  1.2 GiB, and one of 2^27 code points outside the Basic Multilingual Plane, in
-  about 4 seconds and 1.2 GiB; a longer one is a syntax error after about 700
+  A string literal of 536,870,886 ASCII characters reads in under a second and
+  about 0.7 GiB, and one of 2^27 code points outside the Basic Multilingual
+  Plane, in about 3 seconds and 0.7 GiB; a longer one is a syntax error after about 700
   MiB.
 * **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements, holes
   included, the most a JavaScript array holds. A longer array is a syntax error,
@@ -421,7 +422,7 @@ carry its state from one time round to the next.
   a fraction of a second; what an array costs is in proportion to its elements
   and its runs of holes. A million integers (`0` through `999999`), read and
   written compact, take about half a second and 245 MiB; the same after one run
-  of 2^30 holes, about 1.1 seconds and 330 MiB (the engine stores an array with a
+  of 2^30 holes, about 1.1 seconds and 360 MiB (the engine stores an array with a
   run that long as a dictionary, which takes more time and memory per element);
   and each after a run of three holes, about 1.2 seconds and 335 MiB.
 * **Integers.** Every integer's magnitude here is held to at most 2^29 bits,
@@ -441,7 +442,7 @@ carry its state from one time round to the next.
   just short of 2^29 bits. A decimal literal is that error likewise past about
   162 million digits, before the engine converts it (V8 converts one of up to
   318,767,104 digits, well past that). A hex literal of 2^27 digits (2^29 bits)
-  reads in about 0.6 seconds and 580 MiB; a decimal literal is slower to
+  reads in about half a second and 580 MiB; a decimal literal is slower to
   convert, and one of 10 million digits reads in about 1.3 seconds and 150 MiB,
   and reads and writes back in about 4 seconds and 190 MiB.
 * **Hashing.** `.hash(@fid1)` and `.hash(@flan)` each feed a value's byte
@@ -449,9 +450,9 @@ carry its state from one time round to the next.
   value that is data, the two streams differ only by `flan`'s five-byte
   prefix. The time is in proportion to the stream. The bytes of a `blob`
   value hash at about 2.4 GB per second, the speed of SHA-256 itself on the
-  host above (one of 64 MiB adds about 35 milliseconds to reading it), and
+  host above (one of 64 MiB adds about 30 milliseconds to reading it), and
   `.hash(@sha256)` of a `blob` value takes the same; a long `string` hashes
-  at about 1.5 GB per second of its UTF-8 form; a large `int`, at about
+  at about 1.6 GB per second of its UTF-8 form; a large `int`, at about
   0.5 GB per second of its bytes; and a value of many small parts, at about
   170 MB per second of its compact FVAL1 text. Beyond the value, hashing a
   `blob` value or a value of many small parts takes memory of a fixed size.
