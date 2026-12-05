@@ -6,7 +6,7 @@
  * bundle injected, so it runs wherever that binary does, with no Node
  * installation. On macOS the result is re-signed (ad hoc), which the SEA
  * documentation requires after injection. Usage: `node build-sea.js
- * <tree-dir> <output-dir>`, where `<tree-dir>` is the built `fabrival-js`
+ * <tree-dir> <output-dir>`, where `<tree-dir>` is the built `flan-js`
  * tree under `out/` and `<output-dir>` receives, per tool, the bundle
  * (`fvi.bundle.mjs`), the SEA configuration (`fvi-sea-config.json`), and the
  * binary (`fvi`).
@@ -64,10 +64,17 @@ async function main() {
 
 
 /**
- * @type {ReadonlyArray<string>} The command-line tools, each a package of that
- * name with its CLI at `bin/<name>.js`, built as `<output-dir>/<name>`.
+ * @type {ReadonlyArray<string>} The command-line tools, each with its CLI at
+ * `bin/<name>.js` in its package (see `TOOL_PACKAGES`), built as
+ * `<output-dir>/<name>`.
  */
 const TOOLS = Object.freeze(['fvi', 'flan']);
+
+/**
+ * @type {Readonly<Record<string, string>>} The package of each tool whose
+ * package is not named for it.
+ */
+const TOOL_PACKAGES = Object.freeze({ flan: 'flan-cmd' });
 
 /**
  * Bundles one tool's CLI and builds its single-executable binary. The bundle
@@ -80,7 +87,8 @@ const TOOLS = Object.freeze(['fvi', 'flan']);
  * @param {string} nodePath The Node binary to build with.
  */
 async function buildTool(tool, treeDir, outDir, nodePath) {
-  const toolDir    = join(treeDir, 'node_modules', '@this', tool);
+  const packageName = TOOL_PACKAGES[tool] ?? tool;
+  const toolDir    = join(treeDir, 'node_modules', '@this', packageName);
   const cliPath    = join(toolDir, 'bin', `${tool}.js`);
   const manifest   = JSON.parse(await readFile(join(toolDir, 'package.json'), 'utf-8'));
   const bundlePath = join(outDir, `${tool}.bundle.mjs`);

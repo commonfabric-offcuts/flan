@@ -1,6 +1,6 @@
-import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
-import { CaseUpdater } from 'fabrival-tester/conformance/CaseUpdater.js';
-import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
+import { CaseFile } from 'flan-tester/conformance/CaseFile.js';
+import { CaseUpdater } from 'flan-tester/conformance/CaseUpdater.js';
+import { QuotedOutput } from 'flan-tester/conformance/QuotedOutput.js';
 
 const encoder = new TextEncoder();
 const bytes   = (text) => encoder.encode(text);

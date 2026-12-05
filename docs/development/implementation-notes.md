@@ -33,7 +33,7 @@ an explicit value type with a variant per type and one table of methods per
 type, rather than host types passed around, and the same split between the
 model protocol and the implementation's own API.
 
-In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
+In the JS implementation (`src/flan-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a symbol value, but the base
 class cannot import `FabricSymbol` without a file-level import cycle (which
 the dependency check forbids), so each concrete class registers itself with
@@ -94,7 +94,7 @@ the objects of two vats apart, that is indistinguishable from one per vat.
 
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,
-that sees it (`FabrivalRuntimeError.withSpan()`, which an outer one does not
+that sees it (`FlanRuntimeError.withSpan()`, which an outer one does not
 override); a host that has the source turns the span into a line and column.
 
 ## Built-in objects' sequence numbers
@@ -134,7 +134,7 @@ global `core` is data and has no number.
 
 Some of the implementation is written in Flan, the same for every
 implementation: **system Flan**, in `src/flan-system/`, beside
-`fabrival-js` and `fabrival-rust` rather than in either. Each file is a
+`flan-js` and `flan-rust` rather than in either. Each file is a
 module, `<name>.flan`: a Flan program as `flan` runs one, whose result is the
 record of its functions, and which names nothing from outside itself but the
 intrinsics (no globals, so no capabilities). Its functions are pure functions
@@ -173,7 +173,7 @@ In JS:
   plain object for a record.
 * **Failures.** A module is the implementation's own code, so one which
   fails to load, or a function of one which fails, is a bug:
-  `FabrivalInternalError.systemFlan()`.
+  `FlanInternalError.systemFlan()`.
 
 The conformance suite runs the modules' functions directly through each
 implementation's `flan` (`conformance/flan/systemFlan/`): the harness puts a
@@ -189,7 +189,7 @@ concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
 classes by name, and `hash()` looks the implementation up there.
 Registration is explicit, as the
 [JavaScript guidelines](./coding-guidelines/javascript.md#packages) require:
-`Fabrival.init()`, in the umbrella package, registers Flan's `Fid1`
+`Flan.init()`, in the umbrella package, registers Flan's `Fid1`
 (from `@this/hash-fid1`), `FlanHash` (from `@this/hash-flan`), and `HashSha256`
 (from `@this/hash-sha256`), and is
 also where a program hooks up an algorithm of its own, by listing it in the
@@ -207,7 +207,7 @@ the [JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality
 Under Node, `NodeHasher` gets `node:crypto` synchronously from
 `process.getBuiltinModule()`, so `Sha256` makes its choice as it loads and
 hashing works at once. Elsewhere `Sha256.init()` imports the Noble fallback;
-`Fabrival.init()` calls it and returns its promise, which a program awaits
+`Flan.init()` calls it and returns its promise, which a program awaits
 before hashing. `Sha256.digest()` stays synchronous either way.
 
 ## Error messages
@@ -218,8 +218,8 @@ syntax error is located. The conformance suite checks the texts: the cases whose
 commands must fail state the expected message on stderr, and `error` access
 lines state it for a runtime error. So another implementation copies the catalog
 rather than inventing its own wording, and its error classes report stable names
-(`FabrivalError`, `FabrivalSyntaxError`, `FabrivalAstError`,
-`FabrivalRuntimeError` in JS, where
+(`FlanError`, `FlanSyntaxError`, `FlanAstError`,
+`FlanRuntimeError` in JS, where
 each class holds its name as a literal so that bundling cannot change it).
 
 A runtime error's message describes the operation that failed in the

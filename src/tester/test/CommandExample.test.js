@@ -1,4 +1,4 @@
-import { CommandExample } from 'fabrival-tester/lint/CommandExample.js';
+import { CommandExample } from 'flan-tester/lint/CommandExample.js';
 
 /**
  * Makes an example showing the given output lines.

@@ -67,7 +67,7 @@ labsDir="$(cd "${labsDir}" && pwd)"
 echo '=== Syncing labs fixtures'
 node "${outDir}/tester/conformance/sync-labs-fixtures.js" \
     "--labs=${labsDir}" "--ref=${ref}" \
-    "--fvi=${outDir}/fabrival-js/bin/fvi.js" \
+    "--fvi=${outDir}/flan-js/bin/fvi.js" \
     "${projectDir}/conformance" \
 || exit "$?"
 

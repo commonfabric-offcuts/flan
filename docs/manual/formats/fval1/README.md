@@ -5,7 +5,7 @@ FVAL1 is the native text format of the
 [interchange data model](../../data-model/README.md): a strict syntactic
 representation of `FabricValue`s, for writing values as text and for turning
 values back into text. It is what `fvi` reads on its input and writes on its
-output by default, and what the `fabrival` library parses and produces.
+output by default, and what the `flan` library parses and produces.
 
 FVAL, short for **Fabric Value** syntax, names the family of formats, with
 no version in the name; `fval1` is the current version. A file holding FVAL

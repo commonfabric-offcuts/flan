@@ -1,4 +1,4 @@
-import { MarkdownDoc } from 'fabrival-tester/lint/MarkdownDoc.js';
+import { MarkdownDoc } from 'flan-tester/lint/MarkdownDoc.js';
 
 /**
  * Gets the destinations of a text's links.

@@ -1,8 +1,8 @@
 Coding Guidelines: JavaScript
 =============================
 
-These apply to the JavaScript trees under `src/` (`fabrival-js` and
-`fabrival-js-wasm`). They are adapted from the conventions of the
+These apply to the JavaScript trees under `src/` (`flan-js` and
+`flan-js-wasm`). They are adapted from the conventions of the
 [Lactoserv](https://github.com/danfuzz/lactoserv) project. For a point this
 document does not cover, see
 [points these guidelines do not cover](./README.md#points-these-guidelines-do-not-cover).
@@ -40,7 +40,7 @@ TLDR of the enforced style, for orientation:
 from "general" to "specific," in four sections with exactly one blank line
 between sections and none within one: Node builtins (`node:` specifiers),
 then external packages, then other packages of this project (`@this/*`, and
-in tests the test tooling's `fabrival-tester/*`), then intra-package `#x/`
+in tests the test tooling's `flan-tester/*`), then intra-package `#x/`
 and `#p/` imports. Within a section, imports are sorted by specifier. One
 blank line follows the last import. `scripts/dev-lint` checks all of this
 (via `src/tester/lint/check-deps.js`).
@@ -75,7 +75,7 @@ code, not for file headers. These rules are those of the `labs` project's
 
 ### Packages
 
-A JS tree (such as `src/fabrival-js`) is a set of packages under the umbrella
+A JS tree (such as `src/flan-js`) is a set of packages under the umbrella
 name `@this`: one directory per package, named for the package
 (`fval-syntax/` is `@this/fval-syntax`). Each package has:
 
@@ -84,7 +84,7 @@ name `@this`: one directory per package, named for the package
   `"dependencies"` naming exactly the `@this/*` packages its runtime code
   imports, each as `"*"`.
 * `index.js`: the entry point, one `export { Name } from '#x/Name';` line per
-  exported class. An umbrella package such as `@this/fabrival` instead
+  exported class. An umbrella package such as `@this/flan` instead
   re-exports other packages' entry points, `export * from '@this/<pkg>';`.
 * `export/`: the classes the package exports, one per file.
 * `private/`: classes used only within the package. Present only when there is
@@ -114,7 +114,7 @@ Registration across packages is explicit: one package hooks into another
 (as a hash algorithm registers with `BaseFabricValue`) during an `init()`
 call, never as a side effect of importing a module, and that call is also
 where a program supplies an implementation other than the default. For the
-library, the call is `Fabrival.init()` (with its `hashAlgorithms` option),
+library, the call is `Flan.init()` (with its `hashAlgorithms` option),
 which `fvi` makes at startup; a lower package's tests call the registration
 method itself. Registration within a package is a different matter: the value
 classes register their type names with `BaseFabricValue` from their own
@@ -130,7 +130,7 @@ the ordinary way; see `docs/development/building.md`.
 
 Every package's `export/`, `private/`, and `index.js`, apart from
 `@this/cli-node`'s (below), runs unchanged in Node, in a browser, and (for
-`fabrival-js-wasm`) wherever the transpiled component runs. So they use only ECMAScript built-ins: no `node:` imports, and no
+`flan-js-wasm`) wherever the transpiled component runs. So they use only ECMAScript built-ins: no `node:` imports, and no
 `process`, `Buffer`, or filesystem access. Those belong in a package's `bin/`
 (the CLI) and in build scripts. The linter enforces this per directory.
 
@@ -142,7 +142,7 @@ implementation once, and its Node implementation
 `import`, so the module graph is the same, and loads, everywhere. The
 selector always has a pure-JS fallback (`@noble/hashes`), so nothing depends
 on the host module being there; outside Node, it imports the fallback on
-demand, from `Sha256.init()` (which `Fabrival.init()` calls), not at module
+demand, from `Sha256.init()` (which `Flan.init()` calls), not at module
 load. No library module has a top-level `await`: one that does, reached both
 statically and through a dynamic `import()`, can be seen half-initialized
 under Jest's VM-modules loader.
@@ -164,8 +164,8 @@ command-line tools (`NodeIo`, which a tool's `bin/` makes and hands its
 `run()`, and `TerminalQuery`, which asks the controlling terminal for its
 background color through `/dev/tty`). It imports Node's modules directly, it
 is used only by the tools' `bin/` entries, and its manifest marks it
-`"fabrival": { "nodeOnly": true }`, which keeps its tests out of the browser
-run. Everything else, `@this/cli-common`, `@this/fvi`, and `@this/flan`
+`"flan": { "nodeOnly": true }`, which keeps its tests out of the browser
+run. Everything else, `@this/cli-common`, `@this/fvi`, and `@this/flan-cmd`
 included, is runtime-neutral: a tool's `run()` takes its I/O as arguments, so
 the tools, and the in-process conformance suite that drives them, run in the
 browser tests too. Any other use of a Node module outside `bin/` is an error.
@@ -373,8 +373,8 @@ its own way of writing a tag.
   (`FabricInt` for `int`, `FabricRecord` for `record`), with the prefix the
   data model classes of the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project have.
-* `Fabrival<Name>`: a class of the library implementation itself, not a value
-  (`FabrivalError`, `FabrivalSyntaxError`). A machinery class (a parser, a
+* `Flan<Name>`: a class of the library implementation itself, not a value
+  (`FlanError`, `FlanSyntaxError`). A machinery class (a parser, a
   writer, an error) that has a project prefix has this one, and one without
   a prefix has none (`BaseParser`, `TextSink`). The two prefixes never mix.
 
@@ -475,22 +475,22 @@ error class has) are in a file named in lowerCamel for what they test
 (`roundTrips.test.js`), with the header comment described under
 [file header comments](#file-header-comments). A helper that tests in several
 packages share is a module of the test tooling, under `src/tester/unit/`,
-which tests import as `fabrival-tester/unit/<name>.js`.
+which tests import as `flan-tester/unit/<name>.js`.
 
 ## Errors
 
 Everything the library reports goes through its own error classes, all
-subclasses of `FabrivalError`, each with a `static NAME`:
+subclasses of `FlanError`, each with a `static NAME`:
 
-* `FabrivalSyntaxError`: text does not parse. Carries a location.
-* `FabrivalAstError`: a value given as a Flan AST is not one. Its message
+* `FlanSyntaxError`: text does not parse. Carries a location.
+* `FlanAstError`: a value given as a Flan AST is not one. Its message
   says where in the tree.
-* `FabrivalRuntimeError`: a program cannot be evaluated, or a value cannot be
+* `FlanRuntimeError`: a program cannot be evaluated, or a value cannot be
   written.
-* `FabrivalArgError`: a caller misused the library's own API (an argument
+* `FlanArgError`: a caller misused the library's own API (an argument
   of the wrong type or out of range, or an attempt to construct a value the
   API hands out only as a fixed instance).
-* `FabrivalInternalError`: a library invariant was violated, which is a bug in
+* `FlanInternalError`: a library invariant was violated, which is a bug in
   the library itself.
 
 The first three are the language-level errors whose texts the manual specifies
@@ -501,12 +501,12 @@ API, and their texts are not specified. The linter forbids `new Error()`,
 
 Each class composes its message text in `static` factory methods, one per
 distinct situation, named for the situation:
-`FabrivalRuntimeError.indexOutOfRange(index, length)`,
-`FabrivalSyntaxError.expected(what, location)`,
-`FabrivalArgError.mustBe(argName, typeName)`, and so on. Code that
+`FlanRuntimeError.indexOutOfRange(index, length)`,
+`FlanSyntaxError.expected(what, location)`,
+`FlanArgError.mustBe(argName, typeName)`, and so on. Code that
 detects a problem calls the factory with the facts and never writes message
 text itself, so the prose is collated on the error class and stays out of the
-main logic. (`FabrivalAstError` is the one exception to "on the error class":
+main logic. (`FlanAstError` is the one exception to "on the error class":
 its factories are in `flan-ast`'s `FlanAstErrors`, the layer which finds the
 problems, since the facts are about the AST's types.) A syntax-error factory
 takes the facts followed by a `location`,

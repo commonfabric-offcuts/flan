@@ -1,0 +1,24 @@
+{
+  "name": "@this/fvi",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js",
+    "./bin/fvi.js": "./bin/fvi.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+  "bin": {
+    "fvi": "./bin/fvi.js"
+  },
+
+  "dependencies": {
+    "@this/cli-common": "*",
+    "@this/cli-node": "*",
+    "@this/flan": "*"
+  }
+}

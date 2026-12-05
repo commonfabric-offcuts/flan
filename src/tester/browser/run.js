@@ -42,9 +42,9 @@ async function main() {
 
   // A module script runs deferred, so wait for the harness to be defined.
   await page.waitForFunction(
-    () => typeof globalThis.__fabrivalRunTests === 'function');
+    () => typeof globalThis.__flanRunTests === 'function');
 
-  const results = await page.evaluate(() => globalThis.__fabrivalRunTests());
+  const results = await page.evaluate(() => globalThis.__flanRunTests());
 
   await browser.close();
 

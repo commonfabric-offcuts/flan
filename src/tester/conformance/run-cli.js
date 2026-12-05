@@ -67,8 +67,8 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
  * this script's place in the built tester tree.
  */
 const DEFAULT_LIBRARY =
-  join(SCRIPT_DIR, '..', '..', 'fabrival-js', 'node_modules', '@this',
-    'fabrival', 'index.js');
+  join(SCRIPT_DIR, '..', '..', 'flan-js', 'node_modules', '@this',
+    'flan', 'index.js');
 
 /**
  * Indicates whether two byte sequences are equal.
@@ -306,7 +306,7 @@ async function main() {
 
   const systemDir = flanSystem ?? resolve(dir, '..', 'src', 'flan-system');
   const start     = hrtime.bigint();
-  const runDir    = await mkdtemp(join(tmpdir(), 'fabrival-conformance-'));
+  const runDir    = await mkdtemp(join(tmpdir(), 'flan-conformance-'));
   let   failed      = 0;
   let   total       = 0;
   let   skippedFlan = 0;

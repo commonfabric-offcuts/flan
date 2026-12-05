@@ -1,8 +1,0 @@
-[package]
-name = "fabrival"
-description = "Fabric Value tools: the library"
-version.workspace = true
-edition.workspace = true
-publish.workspace = true
-
-[dependencies]

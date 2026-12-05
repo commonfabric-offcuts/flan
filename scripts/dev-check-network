@@ -71,7 +71,7 @@ function fail {
 }
 
 # Runs this script with `--report` and the given further arguments, in an
-# environment where `FABRIVAL_DEV_RESTRICTION` is the given value (unset, if
+# environment where `FLAN_DEV_RESTRICTION` is the given value (unset, if
 # that is empty). Sets `reportOutput` to what it printed (both streams) and
 # `reportStatus` to its exit status.
 function report-under {
@@ -79,10 +79,10 @@ function report-under {
     shift
 
     if [[ ${restriction} == '' ]]; then
-        reportOutput="$(env -u FABRIVAL_DEV_RESTRICTION \
+        reportOutput="$(env -u FLAN_DEV_RESTRICTION \
             "${projectDir}/scripts/dev-check-network" --report "$@" 2>&1)"
     else
-        reportOutput="$(FABRIVAL_DEV_RESTRICTION="${restriction}" \
+        reportOutput="$(FLAN_DEV_RESTRICTION="${restriction}" \
             "${projectDir}/scripts/dev-check-network" --report "$@" 2>&1)"
     fi
     reportStatus="$?"
@@ -94,7 +94,7 @@ function check-refusal {
     local output
     local status
 
-    output="$(FABRIVAL_DEV_RESTRICTION='outside' \
+    output="$(FLAN_DEV_RESTRICTION='outside' \
         "${projectDir}/scripts/$1" "${@:2}" 2>&1)"
     status="$?"
 
@@ -111,7 +111,7 @@ function check-refusal {
 #
 
 if (( doReport )); then
-    echo "${FABRIVAL_DEV_RESTRICTION}"
+    echo "${FLAN_DEV_RESTRICTION}"
     exit 0
 fi
 
@@ -127,8 +127,8 @@ else
     echo 'skipped  whether a connection is denied (this run is unrestricted)'
 fi
 
-if [[ ${FABRIVAL_DEV_RESTRICTION} == 'sandbox-exec' ]]; then
-    probe="${HOME}/.fabrival-dev-check-network-$$"
+if [[ ${FLAN_DEV_RESTRICTION} == 'sandbox-exec' ]]; then
+    probe="${HOME}/.flan-dev-check-network-$$"
     if (: > "${probe}") 2> /dev/null; then
         rm -f "${probe}"
         fail 'making a file in the home directory is not denied'

@@ -38,7 +38,7 @@ async function findTests(dir) {
 
 /**
  * Finds the packages whose manifests mark them as Node-only
- * (`"fabrival": { "nodeOnly": true }`), whose code a browser cannot load, and
+ * (`"flan": { "nodeOnly": true }`), whose code a browser cannot load, and
  * so whose tests the bundle leaves out.
  *
  * @param {string} packagesDir The built tree's `node_modules/@this`.
@@ -62,7 +62,7 @@ async function findNodeOnly(packagesDir) {
     const dir      = join(packagesDir, entry.name);
     const manifest = JSON.parse(await readFile(join(dir, 'package.json'), 'utf-8'));
 
-    if (manifest.fabrival?.nodeOnly === true) {
+    if (manifest.flan?.nodeOnly === true) {
       found.push(dir);
     }
   }
@@ -115,7 +115,7 @@ async function main() {
     sourcemap:   'inline',
     logLevel:    'warning',
     define:      { 'process.env.NODE_ENV': '"test"' },
-    alias:       { 'fabrival-tester': testerDir } // Same as Jest's `moduleNameMapper`.
+    alias:       { 'flan-tester': testerDir } // Same as Jest's `moduleNameMapper`.
   });
 
   await copyFile(join(thisDir, 'index.html'), join(outDir, 'index.html'));

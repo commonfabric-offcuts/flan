@@ -22,7 +22,7 @@
  *
  * Usage: `node run-fvi-memory.js <tree-dir> [--gc] <input-file>
  * [<fvi-arg>...]`, where `<tree-dir>` is a built product tree
- * (`out/fabrival-js`), and the arguments after the input file are `fvi`'s
+ * (`out/flan-js`), and the arguments after the input file are `fvi`'s
  * (`--write-format=compact`, say).
  */
 
@@ -106,12 +106,12 @@ async function main() {
   }
 
   const { treeDir, input, fviArgs } = options;
-  const { Fabrival } = await import(pathToFileURL(
-    join(treeDir, 'node_modules', '@this', 'fabrival', 'index.js')).href);
+  const { Flan } = await import(pathToFileURL(
+    join(treeDir, 'node_modules', '@this', 'flan', 'index.js')).href);
   const { Fvi } = await import(pathToFileURL(
     join(treeDir, 'node_modules', '@this', 'fvi', 'index.js')).href);
 
-  await Fabrival.init();
+  await Flan.init();
 
   // Node makes the collector callable only by a flag; this sets the flag
   // and gets the function it exposes, in a context made after the setting.

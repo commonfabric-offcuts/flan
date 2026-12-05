@@ -1,5 +1,5 @@
 /**
- * The fabrival side of the hashing comparison with `labs`, under Node:
+ * The flan side of the hashing comparison with `labs`, under Node:
  * makes each case's values from its plain data with `documents.js`'s
  * `valueFrom()`, hashes them with `.hash('fid1')`, and times the SHA-256
  * backends it has here (`Sha256.digest()`, and `node:crypto`'s one-shot
@@ -34,16 +34,16 @@ if ((treeArg === undefined) || !['digests', 'times'].includes(mode)
 }
 
 const library = await import(pathToFileURL(join(resolve(treeArg),
-  'node_modules', '@this', 'fabrival', 'index.js')).href);
+  'node_modules', '@this', 'flan', 'index.js')).href);
 
-await library.Fabrival.init();
+await library.Flan.init();
 
 const side = new HashCompareSide({
-  runtime:  `fabrival on node ${version} (V8 ${versions.v8})`,
+  runtime:  `flan on node ${version} (V8 ${versions.v8})`,
   valueOf:  (data) => valueFrom(library, data),
   digestOf: (value) => value.hash('fid1').blob.value,
   backends: [
-    { name: 'fabrival-Sha256', digest: (b) => library.Sha256.digest(b) },
+    { name: 'flan-Sha256', digest: (b) => library.Sha256.digest(b) },
     { name: 'node-crypto-one-shot', digest: (b) => hash('sha256', b, 'buffer') },
     {
       name:   'node-crypto-hasher',

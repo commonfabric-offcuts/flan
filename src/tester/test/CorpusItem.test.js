@@ -1,4 +1,4 @@
-import { CorpusItem } from 'fabrival-tester/diff/CorpusItem.js';
+import { CorpusItem } from 'flan-tester/diff/CorpusItem.js';
 
 const bytes = (text) => new TextEncoder().encode(text);
 

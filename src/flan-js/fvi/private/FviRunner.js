@@ -1,0 +1,475 @@
+import {
+  Exit, OutputBuffer, SpanLocations, StreamStyles
+} from '@this/cli-common';
+import {
+  FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser,
+  FlanRuntime, PrintFormat, Utf8, ValuePrinter
+} from '@this/flan';
+
+import { CommandLine } from '#p/CommandLine';
+import { Destination } from '#p/Destination';
+import { InputReader } from '#p/InputReader';
+import { ResultsOutput } from '#p/ResultsOutput';
+import { RunEnvironment } from '#p/RunEnvironment';
+import { Source } from '#p/Source';
+
+/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan').Environment} Environment */
+/**
+ * @typedef {import('@this/flan').PreparedTopLevelProgram}
+ * PreparedTopLevelProgram
+ */
+/** @typedef {import('#p/Options').Options} Options */
+
+/**
+ * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
+ * {@link FviRunner.fromArgs} makes one from the command line, settling
+ * everything that comes before reading any input (the output, the file named
+ * by `--write-to` or `--append-to`, opened included), {@link #run} reads the
+ * input and writes the results, and {@link #finish} writes what is held and
+ * closes the output.
+ */
+export class FviRunner {
+  /**
+   * @type {object} The I/O environment, with `write(1, ...)` writing to the
+   * output through {@link #buffer} (see {@link FviRunner.#bufferedIo}).
+   */
+  #io;
+
+  /** @type {Destination} Where the results go. */
+  #output;
+
+  /** @type {OutputBuffer} The results not yet written to the output. */
+  #buffer;
+
+  /** @type {Options} The options. */
+  #options;
+
+  /**
+   * @type {(env: Environment, item: ?BaseFabricValue) => void} What runs
+   * the program, against a value or none, printing each result it emits as
+   * it is produced (see {@link #writeResults}) with the results' printer
+   * (the printer for the format which the options and the facts about the
+   * output resolve to, `Options#printOptions()`, like the one a program's
+   * `write()` call gets for its own options) to where the run prints;
+   * made once, for every run.
+   */
+  #runProgram;
+
+  /** @type {RunEnvironment} The environment of the run. */
+  #runEnv;
+
+  /**
+   * Constructs an instance, the state of one run, from what the command line
+   * settles before any input is read. Use {@link FviRunner.fromArgs}, which
+   * makes one.
+   *
+   * @param {object} io The I/O environment, with `write(1, ...)` writing to
+   *   the output through `buffer`.
+   * @param {Destination} output Where the results go.
+   * @param {OutputBuffer} buffer The results not yet written to the output.
+   * @param {Options} options The options.
+   * @param {PreparedTopLevelProgram} program The program, ready to evaluate.
+   * @param {ValuePrinter} printer What prints the results.
+   * @param {RunEnvironment} runEnv The environment of the run.
+   * @param {ResultsOutput} results Where the run prints.
+   */
+  constructor(io, output, buffer, options, program, printer, runEnv,
+      results) {
+    this.#io      = io;
+    this.#output  = output;
+    this.#buffer  = buffer;
+    this.#options = options;
+    this.#runEnv  = runEnv;
+
+    this.#runProgram = program.runnerFor((result) => {
+      results.printValue(ResultsOutput.RESULTS, printer, result);
+    });
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Ends the run, however it ended: writes the results held, and closes the
+   * output.
+   */
+  finish() {
+    this.#runEnv.finish();
+
+    try {
+      this.#buffer.flush();
+    } finally {
+      this.#output.close();
+    }
+  }
+
+  /**
+   * Runs the tool over its input, exiting by throwing {@link Exit}.
+   *
+   * @returns {number} The exit status, when the run gets to its natural end.
+   */
+  run() {
+    const io      = this.#io;
+    const options = this.#options;
+    const runEnv  = this.#runEnv;
+
+    // With `--no-read`, the program is run exactly once, against no value.
+    if (options.noRead) {
+      this.#writeResults(runEnv.base, null, null);
+      return 0;
+    }
+
+    // Sources to process. Each `--read-value` is exactly one value; each file
+    // is a series (the `multi` variant) or exactly one value (`whole-file`).
+    const readFormat = options.readFormat;
+    const sources    = (options.values !== null)
+      ? options.values.map((text, i) => Source.forValue(i + 1, text))
+      : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
+        .map((path) => Source.forPath(path, readFormat.wholeFile));
+
+    for (const source of sources) {
+      const text = InputReader.textOf(io, source);
+
+      try {
+        const values = InputReader.valuesOf(text, source, readFormat);
+
+        for (const value of values) {
+          this.#writeResults(runEnv.base, value, source.name);
+        }
+      } catch (e) {
+        if (e instanceof FlanError) {
+          io.write(2, `${FviRunner.#formatInputError(e, source.name)}\n`);
+          throw new Exit(1);
+        }
+        throw e;
+      }
+    }
+
+    return 0;
+  }
+
+  /**
+   * Runs the program in an environment, against a value read (or against
+   * none, with `--no-read`), printing each result it emits as it is
+   * produced, to where the results go, by `ResultsOutput#printValue()`: the
+   * call a program's data format `write()` comes to, with the results'
+   * printer. Reports a runtime error, which ends the run with status 1. A
+   * call of `exit.break(...)` ends the run at once, with the status it
+   * gives.
+   *
+   * @param {Environment} env The environment: the standard global
+   *   environment, with `globals` bound.
+   * @param {?BaseFabricValue} item The value read, which the program's `it`
+   *   is bound to, or `null` with `--no-read`.
+   * @param {?string} sourceName The name of the value's source, for errors,
+   *   or `null` if there is no source.
+   */
+  #writeResults(env, item, sourceName) {
+    try {
+      // An expression which produces `void` emits nothing, and a definition
+      // or an assignment emits nothing either.
+      this.#runProgram(env, item);
+    } catch (e) {
+      const status = this.#runEnv.exitStatusOf(e);
+
+      if (status !== null) {
+        throw new Exit(status);
+      } else if (e instanceof FlanError) {
+        this.#io.write(2, `${this.#formatRunError(e, sourceName)}\n`);
+        throw new Exit(1);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Formats an error from evaluating the program, or from writing its
+   * results, for stderr: the input's source, if there is one, and the
+   * message, with no `fvi:` (which is for what is not the program's own
+   * doing). A runtime error which carries the span of where in the program
+   * it arose is located by the span's extent, as lines and columns of the
+   * program's text, counted as a syntax error's location is.
+   *
+   * @param {FlanError} error The error.
+   * @param {?string} source Description of the input source, or `null` if
+   *   there is none (with `--no-read`).
+   * @returns {string} The message line.
+   */
+  #formatRunError(error, source) {
+    const { expression, loadFrom } = this.#options;
+    const message                  = SpanLocations.messageOf(
+      error, expression, loadFrom ?? FviRunner.#PROGRAM_LABEL);
+
+    return (source === null) ? message : `${source}: ${message}`;
+  }
+
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {string} What an error in a program given on the command line is
+   * located in, where a program from a file has its path.
+   */
+  static #PROGRAM_LABEL = 'program';
+
+  /**
+   * Makes the run a command line asks for, settling everything that comes
+   * before reading any input: writes the usage for `--help` or the version
+   * for `--version`, to stdout; and otherwise parses the options (reading the
+   * files they name), parses the statements and checks the variables they
+   * mention, makes the arguments after the expression into values, and then
+   * opens the output and, by what it is, resolves how the results are
+   * printed and decides whether they are written whole or as they are made.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {object} io The I/O environment (see `Fvi.run()`).
+   * @param {number} outputBufferSize How much output text, in UTF-16 code
+   *   units, to hold before writing it.
+   * @returns {FviRunner} The run.
+   * @throws {Exit} Thrown to end the run: with status 0 after `--help` or
+   *   `--version`, and with status 2 for a usage error.
+   */
+  static fromArgs(args, io, outputBufferSize) {
+    const options = CommandLine.parse(args, io);
+    let   program;
+
+    try {
+      // A program from the command line has no path, so its errors are
+      // located in `program`, as an input's are in its source.
+      program = FlanParser.parseTopLevelProgram(
+        options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL,
+        options.noRead ? null : RunEnvironment.ITEM_VARIABLE);
+    } catch (e) {
+      if (e instanceof FlanError) {
+        // A syntax error in the program has a location to cite, and so no
+        // `fvi:`.
+        CommandLine.TOOL.locatedError(io, e.message);
+      }
+      throw e;
+    }
+
+    // The whole run is one vat. The environment is its standard global
+    // environment, in which we always bind `globals`; the program binds
+    // `it` to each value read, as its parameter, or not at all with
+    // `--no-read`. Every variable the program mentions must be one of
+    // those, which we check before reading any input.
+    //
+    // The vat's streams print through the run's output, which does not exist
+    // until the output is open, so their print sinks reach it through `late`.
+    const late      = { results: /** @type {?ResultsOutput} */ (null) };
+    const vat       = RunEnvironment.makeVat(
+      () => /** @type {ResultsOutput} */ (late.results), io);
+    const globalEnv = vat.globalEnvironment;
+    const unbound   =
+      RunEnvironment.unboundOf(program, globalEnv, options.noRead);
+
+    if (unbound !== null) {
+      // An unbound variable is written somewhere in the program, which is
+      // where its error is located; there is no `fvi:` for it.
+      const location = (unbound.span === null)
+        ? null
+        : FviRunner.#locationOf(options, unbound.span);
+
+      if (location === null) {
+        CommandLine.TOOL.usageError(io, unbound.message);
+      } else {
+        CommandLine.TOOL.locatedError(io, `${location}: ${unbound.message}`);
+      }
+    }
+
+    // We make the arguments after the expression into values before reading
+    // any input; one that does not parse is a usage error.
+    const runEnv = RunEnvironment.withGlobals(
+      vat, io, CommandLine.argValues(options, io));
+
+    // Every check of the command line has now been made; open the output,
+    // and settle what depends on it.
+    const { outputPath, appendOutput } = options;
+    const output = CommandLine.TOOL.openOptionFile(io,
+      appendOutput ? 'append-to' : 'write-to', outputPath,
+      () => Destination.open(io, outputPath, appendOutput));
+
+    // The terminal is asked for its background color at most once, for
+    // whatever needs the answer: the results, when they go to stdout, and
+    // the program's streams.
+    const queryBackground = StreamStyles.backgroundQueryOf(io);
+    const toStdout     = (options.outputPath === '-');
+    const printer      = FviRunner.#printerFor(options, io, output,
+      toStdout ? queryBackground : () => output.queryBackground());
+    const streamStyles =
+      StreamStyles.forIo(options.tty, io, queryBackground);
+    const isTerminal   = options.tty.isTerminal({ isTTY: output.isTTY });
+    const buffer       =
+      new OutputBuffer((text) => output.write(text), outputBufferSize);
+
+    const bufferedIo = FviRunner.#bufferedIo(io, buffer, output);
+    const results    =
+      new ResultsOutput(bufferedIo, isTerminal, toStdout, streamStyles);
+
+    late.results = results;
+
+    // The program is translated once, here, for every input it runs over.
+    return new FviRunner(bufferedIo, output, buffer, options,
+      FlanRuntime.prepareTopLevelProgram(program), printer, runEnv, results);
+  }
+
+  /**
+   * Formats an error in the input's data for stderr: located in the input,
+   * and so with no `fvi:`.
+   *
+   * @param {FlanError} error The error.
+   * @param {string} source Description of the input source.
+   * @returns {string} The message line.
+   */
+  static #formatInputError(error, source) {
+    // A syntax error's message already carries its location, source
+    // included.
+    return (error instanceof FlanSyntaxError)
+      ? error.message
+      : `${source}: ${error.message}`;
+  }
+
+  /**
+   * Makes the I/O environment that a run does its I/O through after the
+   * command line is settled: the given one, with `write(1, ...)` writing to
+   * the output, held in an {@link OutputBuffer} and written in batches. We
+   * flush the held output before each read of an input, so that whoever
+   * reads the output sees the results of all the input read so far, whether
+   * or not more is on its way; and before writing anything to stderr, so
+   * that the results before an error message come before it. ({@link
+   * #finish} flushes it at the end, however the run ends.)
+   *
+   * The same goes for bytes, which a program writes with a stream's
+   * `writeBytes()`: `writeBytes(1, ...)` writes them to the output, and
+   * `writeBytesOutside()` to stdout or stderr themselves, each after the
+   * output held. Where the host, or the output, has no way to write bytes,
+   * they go as text, which they must then be: UTF-8.
+   *
+   * @param {object} io The I/O environment.
+   * @param {OutputBuffer} buffer The buffer for the output.
+   * @param {Destination} output The output.
+   * @returns {object} The buffered I/O environment.
+   */
+  static #bufferedIo(io, buffer, output) {
+    const write = (fd, text) => {
+      if (fd === 1) {
+        buffer.write(text);
+      } else {
+        buffer.flush();
+        io.write(fd, text);
+      }
+    };
+
+    const openSource = (path) => {
+      const input = io.openSource(path);
+
+      return Object.freeze({
+        read: (bytes) => {
+          buffer.flush();
+          return input.read(bytes);
+        },
+        close: () => input.close()
+      });
+    };
+
+    // A write to stdout or stderr itself, whatever the output is: the
+    // output held goes first, as before a write to stderr.
+    const writeOutside = (fd, text) => {
+      buffer.flush();
+      io.write(fd, text);
+    };
+
+    const writeBytes = (fd, bytes) => {
+      if (fd !== 1) {
+        writeBytesOutside(fd, bytes);
+        return;
+      }
+
+      buffer.flush();
+
+      if (!output.writeBytes(bytes)) {
+        output.write(Utf8.decode(bytes));
+      }
+    };
+
+    const writeBytesOutside = (fd, bytes) => {
+      buffer.flush();
+
+      if (typeof io.writeBytes === 'function') {
+        io.writeBytes(fd, bytes);
+      } else {
+        io.write(fd, Utf8.decode(bytes));
+      }
+    };
+
+    return Object.freeze({
+      ...io, write, writeOutside, writeBytes, writeBytesOutside, openSource
+    });
+  }
+
+  /**
+   * Gets the location of a span in the program, counted as a syntax error's
+   * location is: `<path>:<line>:<column>-<endColumn>` for a span on one line,
+   * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
+   * lines, the end being the span's last character; and
+   * `<path>:<line>:<column>` for a span of one character, or with no length,
+   * or length `0`.
+   *
+   * @param {Options} options The run's options, for the program's text and
+   *   path.
+   * @param {{ path?: string, start?: number, length?: number }} span The
+   *   span.
+   * @returns {?string} The location, or `null` if the span is not in the
+   *   program.
+   */
+  static #locationOf(options, span) {
+    const { expression, loadFrom } = options;
+
+    return SpanLocations.locationOf(
+      expression, loadFrom ?? FviRunner.#PROGRAM_LABEL, span);
+  }
+
+  /**
+   * Makes the printer for the results: the one for the format which the
+   * options (the write format, `--tty`, and `--incremental-writes`) and the
+   * facts about the output resolve to. The resolution is
+   * `Options#printOptions()`, which gives the options record (less its
+   * format) a program would hand to a data format's `write()` to print as
+   * the results are printed; the record becomes a format and then a printer
+   * exactly as a program's would (`PrintFormat.fromOptions()`, and a
+   * `ValuePrinter`). The one thing this can find wrong is a palette that
+   * names `border` with no width to draw it at, a usage error.
+   *
+   * @param {Options} options The options.
+   * @param {object} io The I/O environment, for its environment variables.
+   * @param {Destination} output The output.
+   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
+   *   Asks the output's terminal for its background color.
+   * @returns {ValuePrinter} The printer.
+   */
+  static #printerFor(options, io, output, queryBackground) {
+    try {
+      const record = options.printOptions({
+        isTTY:   output.isTTY,
+        columns: output.columns,
+        env:     io.env ?? {},
+        queryBackground
+      });
+
+      return new ValuePrinter(PrintFormat.fromOptions(record, null, 'print'));
+    } catch (e) {
+      if (e instanceof FlanRuntimeError) {
+        return CommandLine.TOOL.usageError(io, `--tty: ${e.message}`);
+      }
+      throw e;
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

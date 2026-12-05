@@ -168,14 +168,14 @@ Three cases are not the default one:
   restricted the run (a sandbox the scripts were started in), and the script
   goes on as it is, adding no restriction of its own. An outer restriction
   which denies the network but allows loopback connections is not found this
-  way; setting `FABRIVAL_DEV_RESTRICTION=outside` in the environment says it
+  way; setting `FLAN_DEV_RESTRICTION=outside` in the environment says it
   is there.
 * **The installing scripts.** `scripts/dev-install-deps` and
   `scripts/dev-check-prerequisites --install` are never restricted, and stop
   with a message if they are run where networking is denied, as from another
   dev script: run them directly.
 
-`FABRIVAL_DEV_RESTRICTION` is how a script tells the scripts it runs that the
+`FLAN_DEV_RESTRICTION` is how a script tells the scripts it runs that the
 run is settled: the name of the mechanism, `outside`, or `unrestricted`.
 
 ## Dependency versions
@@ -198,9 +198,9 @@ lockfile sits beside where its ranges are declared:
 
 * `out/tester` (the test tooling): ranges in `src/tester/package.json`;
   lockfile `src/tester/package-lock.json`.
-* `out/fabrival-js` (the library tree): ranges in each package's own
-  `package.json` under `src/fabrival-js/`, which the tree's generated
-  manifest collects; lockfile `src/fabrival-js/package-lock.json`.
+* `out/flan-js` (the library tree): ranges in each package's own
+  `package.json` under `src/flan-js/`, which the tree's generated
+  manifest collects; lockfile `src/flan-js/package-lock.json`.
 * `out/lint` (ESLint and its plugins): ranges in
   `scripts/lib/lint/package.json`; lockfile
   `scripts/lib/lint/package-lock.json`.
@@ -210,7 +210,7 @@ lockfile sits beside where its ranges are declared:
   its generated manifest collects; lockfile
   `scripts/lib/typecheck/package-lock.json`.
 * The Rust workspace: requirements in its `Cargo.toml` files; lockfile
-  `src/fabrival-rust/Cargo.lock`.
+  `src/flan-rust/Cargo.lock`.
 
 `src/tester/build/make-tree-manifest.js` writes each generated manifest; given
 two different ranges for one dependency, it reports each conflict and exits with
@@ -543,7 +543,7 @@ Docs: three checks over the project's Markdown files (every `*.md` outside
 `out/`), each a script in `src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
-  default palettes in `src/fabrival-js/std-tty/export/DefaultPalette.js` are the
+  default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
   source, and the fenced records in `docs/manual/fvi/fvi-tty.md` must match
   them byte for byte.
 * `check-links.js`: every relative link resolves. A link's target must exist,
@@ -595,8 +595,8 @@ examples it ran and skipped.
 scripts/dev-build [--clean] [--js] [--rust] [--sea]
 ```
 
-JavaScript: assembles `src/fabrival-js` as a Node-resolvable tree under
-`out/fabrival-js` and copies `src/tester` to `out/tester`. Nothing in `out/`
+JavaScript: assembles `src/flan-js` as a Node-resolvable tree under
+`out/flan-js` and copies `src/tester` to `out/tester`. Nothing in `out/`
 points back at `src/`. `scripts/dev-install-deps` installs the `npm`
 dependencies of both, not the build: before building, the build writes each
 tree's manifest and checks the install against it and the lockfile (see
@@ -606,11 +606,11 @@ for what each side needs).
 
 ### Package layout
 
-`src/fabrival-js` is a set of packages under the umbrella name `@this`
+`src/flan-js` is a set of packages under the umbrella name `@this`
 (`@this/fval-syntax`, `@this/fvi`, and so on; see the JavaScript coding
 guidelines for what a package contains). The build makes them resolvable the
-ordinary Node way: each package is copied to `out/fabrival-js/node_modules/@this/<pkg>/`, and
-a generated `out/fabrival-js/package.json` (named `fabrival-js-build`) carries
+ordinary Node way: each package is copied to `out/flan-js/node_modules/@this/<pkg>/`, and
+a generated `out/flan-js/package.json` (named `flan-js-build`) carries
 the packages' external dependencies, if any, which the install step satisfies
 before the build copies the packages in (so `npm` never sees them as extraneous;
 an install that does run removes them, and the next build puts them back). The
@@ -636,8 +636,8 @@ Each package's `package.json` declares its own external dependencies, the tree
 manifest collects them, and the typechecker's install in `out/typecheck/` has
 the same ones beside the compiler so that the copied source resolves them.
 
-`out/fabrival-js/bin/fvi.js` and `out/fabrival-js/bin/flan.js` are generated
-two-line runners that import the CLIs from `@this/fvi` and `@this/flan`; they
+`out/flan-js/bin/fvi.js` and `out/flan-js/bin/flan.js` are generated
+two-line runners that import the CLIs from `@this/fvi` and `@this/flan-cmd`; they
 are the stable paths that `scripts/dev-conformance` and the manual's examples
 use.
 
@@ -647,11 +647,11 @@ the built `@this/flan-system` package, as `generated/sources.js`
 the file is never in the source tree. See "System Flan" in the
 [implementation notes](./implementation-notes.md#system-flan).
 
-Rust: builds the workspace in `src/fabrival-rust` natively and for
+Rust: builds the workspace in `src/flan-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (as the
 workspace's `.cargo/config.toml` sets), and the build collects the
-deliverables in `out/fabrival-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI
-for `wasmtime`), and `fabrival.wasm` with its extracted `fabrival.wit`. Debug
+deliverables in `out/flan-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI
+for `wasmtime`), and `flan.wasm` with its extracted `flan.wit`. Debug
 builds for now.
 Cargo runs offline and with the workspace's checked-in `Cargo.lock` as it
 stands, using the crates that `scripts/dev-install-deps` fetched into its
@@ -672,7 +672,7 @@ Builds `out/node-sea/fvi` and `out/node-sea/flan`, a standalone `fvi` and
 `flan` that run with no Node installation: each a Node [single-executable
 application](https://nodejs.org/docs/latest-v26.x/api/single-executable-applications.html),
 which is a copy of a `node` binary with the CLI injected. The build
-(`src/tester/build/build-sea.js`) bundles each of `out/fabrival-js`'s CLIs
+(`src/tester/build/build-sea.js`) bundles each of `out/flan-js`'s CLIs
 into one ES module with esbuild (baking the version in, since the binary
 carries no package manifest), writes the SEA configuration, has Node build the
 executable, and on macOS re-signs it. It is opt-in (`--sea` implies `--js`)
@@ -738,7 +738,7 @@ scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<name>]
 Runs the unit tests three ways:
 
 * Under Node, with Jest, via `out/tester/jest.config.mjs`, on each built JS
-  tree (default: `fabrival-js` and `tester`, the test tooling's own tests). A
+  tree (default: `flan-js` and `tester`, the test tooling's own tests). A
   product tree's tests are found inside its assembled packages, under
   `node_modules/@this/<pkg>/test/`.
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
@@ -759,9 +759,9 @@ scripts/dev-typecheck [--update-baseline]
 ```
 
 The JavaScript is plain JavaScript, but the TypeScript compiler checks its
-JSDoc types. The script copies `src/fabrival-js` and `src/tester` into
+JSDoc types. The script copies `src/flan-js` and `src/tester` into
 `out/src-for-typecheck/`, writes a `tsconfig.json` beside them (with the
-`@this/*` and `fabrival-tester/*` path mappings, and a declaration for the
+`@this/*` and `flan-tester/*` path mappings, and a declaration for the
 build-generated conformance module), writes the module of system Flan
 sources into the copy as the build does, and runs the compiler from its
 install in `out/typecheck/` (made by `scripts/dev-install-deps`) with
@@ -886,7 +886,7 @@ scripts/dev-render-graph
 
 [Package dependencies](./packages.md) shows how the JavaScript packages depend
 on one another. `src/tester/lint/package-graph.js` reads each package's
-`package.json` under `src/fabrival-js/` for its `@this/*` dependencies, takes
+`package.json` under `src/flan-js/` for its `@this/*` dependencies, takes
 the transitive reduction of that graph, and writes it as DOT to
 `docs/development/packages.dot`; `scripts/dev-render-graph` runs it and then
 renders the DOT to `docs/development/packages.svg` with Graphviz compiled to
@@ -914,7 +914,7 @@ which reads Flan, clarity and readability count for far more than speed. So
 the `lang-*` rows are read for large changes, and a few percent on one of
 them is not worth chasing, least of all at a cost to how the code reads.
 
-Runs the JavaScript benchmarks against the built tree `out/fabrival-js`. A
+Runs the JavaScript benchmarks against the built tree `out/flan-js`. A
 package's benchmark cases live in its `bench/` directory, beside `test/`, as
 `<Subject>.bench.js` files that each export `CASES`. A writing case has a
 name, whether it is the styled path, and a function that writes a value;
@@ -1071,7 +1071,7 @@ scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
 The CLI bench runs the built `fvi` executables as child processes, to show what
 the in-process cases cannot, since those make no system calls: what the reads
 and writes themselves cost, how many there are, and when results go out. The
-executables are `out/fabrival-js/bin/fvi.js` under Node (`node`) and the
+executables are `out/flan-js/bin/fvi.js` under Node (`node`) and the
 standalone `out/node-sea/fvi` (`sea`, skipped with a note if not built);
 `--build` runs `scripts/dev-build --js --sea` first. The inputs are generated
 once per run into `out/cli-bench-<random>/` (removed afterward unless `--keep`),
@@ -1124,7 +1124,7 @@ a forced collection at each, so that live data can be told apart from
 garbage; its header states what each figure is:
 
 ```
-node out/tester/bench/run-fvi-memory.js out/fabrival-js [--gc] \
+node out/tester/bench/run-fvi-memory.js out/flan-js [--gc] \
     <input-file> [<fvi-arg>...]
 ```
 
@@ -1135,8 +1135,8 @@ scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
     [--time=<ms>] [--warm=<text>] [--styled] [--only=<text>]...
 ```
 
-Compares the built tree `out/fabrival-js` with a baseline tree: a copy of
-`out/fabrival-js` saved before a change (`cp -R out/fabrival-js <dir>/`),
+Compares the built tree `out/flan-js` with a baseline tree: a copy of
+`out/flan-js` saved before a change (`cp -R out/flan-js <dir>/`),
 say. It runs the in-process bench over each tree alternately, each run in a
 fresh process, for `--rounds` rounds (default 3), with the first tree of
 each round alternating, so that both see the same load on the machine.
@@ -1159,7 +1159,7 @@ scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] [--time=<ms>] \
     [--only=<text>]
 ```
 
-Compares fabrival's `fid1` hashing with that of the Common Fabric
+Compares flan's `fid1` hashing with that of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project, which runs under Deno.
 It needs Deno on the `PATH` and a `labs` checkout: by default `labs` beside this
 project's top-level repository (beside the main checkout, from a git worktree),
@@ -1179,7 +1179,7 @@ whole (`doc-<name>`, the stream's values one by one), the `binary` one
 included; the values of `labs`' own hashing bench
 (`base/data-model/bench/hashing.bench.ts`, as `labs-<name>`); and strings,
 short and long, of ASCII, of other characters, and with unpaired surrogates
-(`string-<kind>`). Fabrival hashes with `.hash('fid1')` under Node;
+(`string-<kind>`). Flan hashes with `.hash('fid1')` under Node;
 `labs` with `ValueHasher.computeHash()` under Deno, its blobs and hashes
 made as its `FabricBytes` and `FabricHash`. First each side hashes every
 value once, and the runner compares the digests: it lists any difference and
@@ -1193,14 +1193,14 @@ minutes.
 The report gives the load average at the start, the `labs` commit, each
 side's runtime, and the count of values whose digests agreed; then, per
 case, nanoseconds per hash on each side (the median over the rounds, and
-its spread), the ratio of fabrival's median to `labs`', and a verdict as
+its spread), the ratio of flan's median to `labs`', and a verdict as
 for `--baseline`; then the SHA-256 backends of each side on 32 bytes, 1
 KiB, and 1 MiB, in nanoseconds per digest: `node-crypto-hasher` (a
 `node:crypto` hash context made, fed, and digested, which is `labs`'
 `denoImplementation.sha256()`) on both, so that Deno's `node:crypto` and Node's can be set
 side by side, and each side's others.
 
-To read it: `labs` keeps a cache of string encodings (8 MiB), and fabrival
+To read it: `labs` keeps a cache of string encodings (8 MiB), and flan
 caches nothing, so a long string hashed again costs `labs` almost nothing;
 the `string-long-*` cases, `labs-assertion-16KB`, and `doc-strings` (a
 hundred long strings, hashed again each time) show that cache, and the
@@ -1226,10 +1226,10 @@ scripts/dev-diff --baseline=<build> [--tree=<build>] [--build] \
 Runs a corpus through two builds of `fvi`, compares what they do, and
 reports where they differ. A change to syntax, to types, or to output is
 checked this way, against a build made before the change: save a copy of
-`out/fabrival-js` first (`cp -R out/fabrival-js <dir>/`), make the change,
-build, and compare, with `--baseline=<dir>/fabrival-js`.
+`out/flan-js` first (`cp -R out/flan-js <dir>/`), make the change,
+build, and compare, with `--baseline=<dir>/flan-js`.
 
-A build is a built JS tree (`out/fabrival-js`, or a copy of it), which is run
+A build is a built JS tree (`out/flan-js`, or a copy of it), which is run
 in process: each run is a call of the tree's own `Fvi.run()`, with no process
 started, so a comparison of the whole corpus in every mode takes seconds. Or it
 is an `fvi` executable (the standalone `out/node-sea/fvi`, or the Rust CLI),
@@ -1237,7 +1237,7 @@ which is run as a process, in a scratch directory under `out/` with an
 environment of just `PATH` and `HOME`, as the conformance harness runs it:
 slower, and the way to compare two implementations. `--baseline` names the
 build to compare against, and `--tree` the build under test, by default
-`out/fabrival-js`. `--build` runs `scripts/dev-build --js` first.
+`out/flan-js`. `--build` runs `scripts/dev-build --js` first.
 
 The corpus has three sources, and an item with the same format and text as
 one before it counts once:

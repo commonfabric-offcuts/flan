@@ -1,0 +1,296 @@
+import { FlanArgError, FlanInternalError } from '@this/error';
+
+import { VarRef } from '#x/VarRef';
+
+/** @typedef {import('#x/Apply').Apply} Apply */
+/** @typedef {import('#x/Block').Block} Block */
+/** @typedef {import('#x/Call').Call} Call */
+/** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/If').If} If */
+/** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
+/** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
+/** @typedef {import('#x/Literal').Literal} Literal */
+/** @typedef {import('#x/Loop').Loop} Loop */
+/** @typedef {import('#x/VarDef').VarDef} VarDef */
+/** @typedef {import('#x/VarSet').VarSet} VarSet */
+/** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
+
+/**
+ * @typedef {Apply|Block|Call|FlanFunction|If|Intrinsics|IsVoid|Literal|Loop
+ *   |VarDef|VarRef|VarSet|VoidWrangler}
+ *   FlanNode
+ * A node of a parsed program or expression.
+ */
+
+/**
+ * The analysis of which variables a parsed program or expression refers to: the
+ * names that the environment it is evaluated in must bind. For an expression,
+ * those are the names of the variables it refers to, anywhere in it: in a
+ * call's target or arguments, or in a `void` wrangler, but for those a block or
+ * function inside it binds by Flan's scoping rule (a block's variable
+ * definition sees those before it; its functions, and its statements and
+ * result, see all of its names; a function's parameters, and its own name, are
+ * bound in its expression), applied to the text alone. Get their names with
+ * {@link FreeVariables.of}, or the first occurrence of each, as a variable node
+ * (with the span of where it is written, if it has one), with {@link
+ * FreeVariables.occurrencesOf}; each makes an instance to gather them in.
+ */
+export class FreeVariables {
+  /**
+   * @type {Map<string, VarRef>} The first occurrence of each variable
+   * gathered so far, by name, in order.
+   */
+  #variables = new Map();
+
+  // @defaultConstructor
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Adds the names a node refers to, in order of first appearance, to those
+   * gathered so far, applying the scoping rule to the blocks and functions in
+   * it.
+   *
+   * @param {FlanNode} node The node.
+   */
+  #add(node) {
+    switch (node.kind) {
+      case 'apply': {
+        this.#add(node.target);
+        this.#add(node.args);
+
+        if (node.keywords !== null) {
+          this.#add(node.keywords);
+        }
+
+        break;
+      }
+
+      case 'block': {
+        if (node.breaker === null) {
+          this.#addBlock(node);
+        } else {
+          // The breaker's name is bound in the block only.
+          const inner = new FreeVariables();
+
+          inner.#addBlock(node);
+
+          for (const [name, variable] of inner.#variables) {
+            if ((name !== node.breaker) && !this.#variables.has(name)) {
+              this.#variables.set(name, variable);
+            }
+          }
+        }
+        break;
+      }
+
+      case 'call': {
+        this.#add(node.target);
+
+        if (!node.argsAreLiterals) {
+          for (const arg of node.args) {
+            this.#add(arg);
+          }
+        }
+
+        const { keywords } = node;
+
+        if (keywords !== null) {
+          // The keyword arguments' expressions, the odd elements of the
+          // pairs, in the order written.
+          for (let i = 1; i < keywords.length; i += 2) {
+            this.#add(/** @type {*} */ (keywords[i]));
+          }
+        }
+        break;
+      }
+
+      case 'function': {
+        // The parameters, and the function's own name, are bound in its
+        // expression only.
+        const inner = new FreeVariables();
+        const bound = new Set(node.params.map((p) => p.name));
+
+        if (node.name !== null) {
+          bound.add(node.name);
+        }
+
+        inner.#add(node.expr);
+
+        for (const [name, variable] of inner.#variables) {
+          if (!bound.has(name) && !this.#variables.has(name)) {
+            this.#variables.set(name, variable);
+          }
+        }
+        break;
+      }
+
+      case 'if': {
+        this.#add(node.test);
+        this.#add(node.then);
+
+        if (node.else !== null) {
+          this.#add(node.else);
+        }
+        break;
+      }
+
+      case 'isVoid':
+      case 'loop': {
+        this.#add(node.expr);
+        break;
+      }
+
+      case 'varDef': {
+        this.#add(node.expr);
+        break;
+      }
+
+      case 'intrinsics':
+      case 'literal': {
+        break;
+      }
+
+      case 'varRef': {
+        if (!this.#variables.has(node.name)) {
+          this.#variables.set(node.name, node);
+        }
+        break;
+      }
+
+      case 'varSet': {
+        // An assignment refers to its variable, as a reference does, and to
+        // what its expression refers to.
+        this.#add(node.expr);
+
+        if (!this.#variables.has(node.name)) {
+          this.#variables.set(node.name, VarRef.of(node.name, node.span));
+        }
+        break;
+      }
+
+      case 'voidWrangler': {
+        for (const operand of node.operands) {
+          this.#add(operand);
+        }
+        break;
+      }
+
+      default: {
+        throw FlanInternalError.unexpectedNodeKind(
+          /** @type {{ kind: string }} */ (node).kind);
+      }
+    }
+  }
+
+  /**
+   * Adds the names a block's parts refer to, by its scoping rule: each
+   * variable definition's expression's, but for the variables defined before
+   * it; each function's, but for all of the block's variables and
+   * functions; and each statement's, and the result's, but for all of the
+   * block's names. (The breaker is for the caller to account for.)
+   *
+   * @param {Block} node The block.
+   */
+  #addBlock(node) {
+    const declared = new Set();
+
+    const addPart = (/** @type {FlanNode} */ part) => {
+      const inner = new FreeVariables();
+
+      inner.#add(part);
+
+      for (const [name, variable] of inner.#variables) {
+        if (!declared.has(name) && !this.#variables.has(name)) {
+          this.#variables.set(name, variable);
+        }
+      }
+    };
+
+    for (const v of node.vars) {
+      addPart(v.expr);
+      declared.add(v.name);
+    }
+
+    for (const f of node.funcs) {
+      declared.add(/** @type {string} */ (f.name));
+    }
+
+    for (const f of node.funcs) {
+      addPart(f);
+    }
+
+    for (const statement of node.statements) {
+      addPart(statement);
+    }
+
+    if (node.result !== null) {
+      addPart(node.result);
+    }
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {ReadonlyArray<never>} Empty, for a node which refers to none. */
+  static #NO_VARIABLES = Object.freeze([]);
+
+  /**
+   * Gets the names of the variables a parsed program or expression (or any
+   * node of one) refers to, as the class header describes them, each once,
+   * in order of first appearance.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {ReadonlyArray<string>} The names; frozen.
+   */
+  static of(node) {
+    const variables = FreeVariables.#gather(node);
+
+    return (variables.size === 0)
+      ? FreeVariables.#NO_VARIABLES
+      : Object.freeze([...variables.keys()]);
+  }
+
+  /**
+   * Gets the first occurrence of each variable a parsed program or expression
+   * (or any node of one) refers to, as {@link #of} gets their names: the
+   * variable node, as the parser made it, with the span of where it is
+   * written if it has one.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {ReadonlyArray<VarRef>} The variable nodes, one per name, in
+   *   the order {@link #of} gives the names; frozen.
+   */
+  static occurrencesOf(node) {
+    const variables = FreeVariables.#gather(node);
+
+    return (variables.size === 0)
+      ? FreeVariables.#NO_VARIABLES
+      : Object.freeze([...variables.values()]);
+  }
+
+  /**
+   * Gathers the first occurrence of each variable a node refers to.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {Map<string, VarRef>} The variable nodes, by name, in order.
+   */
+  static #gather(node) {
+    if (typeof node?.kind !== 'string') {
+      throw FlanArgError.mustBe('node', 'a node of a parsed program');
+    }
+
+    const result = new FreeVariables();
+
+    result.#add(node);
+
+    return result.#variables;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

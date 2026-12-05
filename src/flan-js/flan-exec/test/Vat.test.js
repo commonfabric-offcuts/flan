@@ -1,0 +1,332 @@
+import { Fval1Parser } from '@this/codec-fval1';
+import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
+import { FlanArgError } from '@this/error';
+import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import {
+  BuiltIns, FabricBreaker, FabricInputStream, FabricOutputStream
+} from '@this/std-core';
+import { withSpanText } from 'flan-tester/unit/spanText.js';
+
+/**
+ * Parses the text of an expression, from a source named `test`, and prepares
+ * it for evaluation; a runtime error from it says, in its message, what text
+ * its span covers (see `withSpanText()`).
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression, as `withSpanText()` wraps it.
+ */
+const prepare = (text) => withSpanText(text,
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+
+/** A print sink which prints nothing. */
+const QUIET_SINK = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
+/**
+ * Evaluates an expression in a vat's standard global environment.
+ *
+ * @param {Vat} vat The vat.
+ * @param {string} text The expression.
+ * @returns {*} The result.
+ */
+const evaluate = (vat, text) =>
+  prepare(text).evaluate(vat.globalEnvironment);
+
+describe('Vat', () => {
+  test('the standard global environment binds the built-in objects', () => {
+    const vat = new Vat({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
+    });
+    const env = vat.globalEnvironment;
+
+    expect(env).toBeInstanceOf(Environment);
+    expect(env.names).toStrictEqual(
+      [...BuiltIns.NAMES.filter(
+        (name) => (name !== 'fileSystem') && (name !== 'exit')), 'core']
+        .sort());
+    expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
+    expect(env.lookup('stdout')).toBeInstanceOf(FabricOutputStream);
+    expect(env.lookup('stderr')).toBeInstanceOf(FabricOutputStream);
+    expect(env.lookup('stdin')).toBeInstanceOf(FabricInputStream);
+    expect(vat.globalEnvironment).toBe(env);
+    expect(Object.isFrozen(vat)).toBe(true);
+  });
+
+  test('a stream the vat was given no sink or source for is not bound', () => {
+    const vat = new Vat({ stdout: QUIET_SINK });
+
+    expect(vat.globalEnvironment.has('stdout')).toBe(true);
+    expect(vat.globalEnvironment.has('stderr')).toBe(false);
+    expect(vat.globalEnvironment.has('stdin')).toBe(false);
+    expect(new Vat().globalEnvironment.has('stdout')).toBe(false);
+    expect(() => evaluate(vat, 'stderr.printStr("a")')).toThrow(
+      'Unbound variable: `stderr`.');
+  });
+
+  test('checks its options', () => {
+    expect(() => new Vat({ exit: 1 })).toThrow(FlanArgError);
+    expect(() => new Vat(null)).toThrow(FlanArgError);
+    expect(() => new Vat({ stdio: null })).toThrow(FlanArgError);
+    expect(() => new Vat({ stdout: {} })).toThrow(FlanArgError);
+    expect(() => new Vat({ stdin: {} })).toThrow(FlanArgError);
+  });
+
+  test('`makeIota()` counts up from 0', () => {
+    const vat = new Vat();
+
+    expect(vat.makeIota()).toBeInstanceOf(FabricIota);
+    expect(vat.makeIota().sequence).toBe(1n);
+    expect(vat.makeIota().sequence).toBe(2n);
+  });
+
+  test('a call of `iota` makes the vat\'s next `iota`', () => {
+    const vat = new Vat();
+
+    expect(evaluate(vat, 'iota()').sequence).toBe(0n);
+    expect(vat.makeIota().sequence).toBe(1n);
+    expect(evaluate(vat, 'iota().sequence').value).toBe(2n);
+  });
+
+  test('the count goes on from one evaluation to the next', () => {
+    const vat        = new Vat();
+    const expression = FlanParser.parseExpression('[iota().sequence, iota().sequence]');
+    const env        = vat.globalEnvironment;
+
+    expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
+      .toBe(true);
+    expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[2, 3]')))
+      .toBe(true);
+  });
+
+  test('each vat has its own count and its own functions', () => {
+    const one = new Vat();
+    const two = new Vat();
+
+    expect(evaluate(one, 'iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'iota()').sequence).toBe(1n);
+    expect(evaluate(two, 'iota()').sequence).toBe(0n);
+    expect(one.globalEnvironment.lookup('iota')
+      .equals(two.globalEnvironment.lookup('iota'))).toBe(false);
+  });
+
+  test('a function is the same object each time it is looked up', () => {
+    const vat = new Vat();
+
+    expect(evaluate(vat, 'iota').equals(evaluate(vat, 'iota'))).toBe(true);
+    expect(evaluate(vat, 'iota.iota').equals(evaluate(vat, 'iota.iota')))
+      .toBe(true);
+    expect(evaluate(vat, 'iota()').equals(evaluate(vat, 'iota()')))
+      .toBe(false);
+  });
+});
+
+describe('the exit breaker', () => {
+  /**
+   * Evaluates an expression in a new vat with an exit breaker, catching an
+   * escape by it as a host does.
+   *
+   * @param {string} text The expression.
+   * @returns {{ status: ?number, vat: Vat }} The exit status, or `null` if
+   *   the expression did not exit; and the vat.
+   */
+  const run = (text) => {
+    const vat = new Vat({ exit: true });
+
+    try {
+      evaluate(vat, text);
+      return { status: null, vat };
+    } catch (e) {
+      const status = vat.exitStatusOf(e);
+
+      if (status === null) {
+        throw e;
+      }
+
+      return { status, vat };
+    }
+  };
+
+  test('is bound only when asked for', () => {
+    expect(new Vat().globalEnvironment.has('exit')).toBe(false);
+    expect(new Vat({ exit: false }).globalEnvironment.has('exit'))
+      .toBe(false);
+
+    const exit = new Vat({ exit: true }).globalEnvironment.lookup('exit');
+
+    expect(exit).toBeInstanceOf(FabricBreaker);
+
+    const { iota } = /** @type {FabricBreaker} */ (exit);
+
+    expect(iota.sequence).toBe(-15n);
+    expect(iota.name).toBe('exit');
+  });
+
+  test.each([
+    ['exit.break()', 0],
+    ['exit.break(0)', 0],
+    ['exit.break(3)', 3],
+    ['exit.break(255)', 255],
+    ['1 + { exit.break(4); => 2 }', 4],
+    ['(fn () => exit.break(5))()', 5]
+  ])('`%s` exits with status %p', (text, status) => {
+    expect(run(text).status).toBe(status);
+  });
+
+  test('an expression which does not exit has no status', () => {
+    expect(run('1 + 2').status).toBe(null);
+  });
+
+  test.each([
+    ['exit.break(256)', 'Argument 1 of `.break()` must be from 0 to 255; got `256`.'],
+    ['exit.break(-1)', 'Argument 1 of `.break()` must be from 0 to 255; got `-1`.'],
+    ['exit.break("x")', 'Argument 1 of `.break()` must be a value of type `int`; got `string`.'],
+    ['exit.break(1.0)', 'Argument 1 of `.break()` must be a value of type `int`; got `float`.']
+  ])('`%s` is an error', (text, message) => {
+    expect(() => run(text)).toThrow(message);
+  });
+
+  test('an escape by another breaker, or an error, is no exit', () => {
+    const vat = new Vat({ exit: true });
+
+    expect(vat.exitStatusOf(new Error('x'))).toBe(null);
+    expect(new Vat().exitStatusOf(new Error('x'))).toBe(null);
+
+    let thrown = null;
+
+    try {
+      evaluate(vat, 'const b = block k { => breaker k }; b.break(1)');
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(vat.exitStatusOf(thrown)).toBe(null);
+  });
+
+  test('an escape by one vat\'s exit breaker is not another\'s', () => {
+    const one = new Vat({ exit: true });
+    const two = new Vat({ exit: true });
+    let thrown = null;
+
+    try {
+      evaluate(one, 'exit.break(6)');
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(one.exitStatusOf(thrown)).toBe(6);
+    expect(two.exitStatusOf(thrown)).toBe(null);
+  });
+
+  test('after `finish()`, it is finished', () => {
+    const { vat } = run('1');
+
+    vat.finish();
+    expect(() => evaluate(vat, 'exit.break(1)')).toThrow(
+      'Cannot exit: the program has finished.');
+    new Vat().finish();
+  });
+});
+
+describe('an expression which produces `void`', () => {
+  const sink = { printStr: () => null, printValue: () => null };
+  const env  = () => new Vat({ stdout: sink }).globalEnvironment;
+
+  test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
+    const expression = FlanParser.parseExpression('stdout.printStr("a")');
+
+    expect(FlanRuntime.prepareExpression(expression).evaluateElseNull(env()))
+      .toBeNull();
+    expect(() => FlanRuntime.prepareExpression(expression).evaluate(env()))
+      .toThrow(
+        'Cannot use an expression which produces `void` as a result.');
+    expect(prepare('(stdout.printStr("a"))').evaluateElseNull(env()))
+      .toBeNull();
+    expect(prepare('1').evaluateElseNull(env())).not.toBeNull();
+  });
+
+  test.each`
+    text                               | message
+    ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces `void` as the receiver of a getter call.'}
+    ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces `void` as the receiver of a bracket form.'}
+    ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a call argument.'}
+    ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'[...stdout.printStr("a")]'}     | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
+  `('is an error where a value is required: $text', ({ text, message }) => {
+    expect(() => prepare(text).evaluateElseNull(env()))
+      .toThrow(message);
+  });
+
+  test('a function may produce `void`', () => {
+    const quiet = new FabricFunction(new FabricIota(-9n, 'quiet'), 0,
+      () => null);
+
+    expect(quiet.call([])).toBeNull();
+    expect(prepare('quiet()')
+      .evaluateElseNull(env().with('quiet', quiet))).toBeNull();
+  });
+});
+
+describe('a method with an optional argument', () => {
+  const run = (text) => prepare(text)
+    .evaluateElseNull(new Vat({ stdout: QUIET_SINK }).globalEnvironment);
+
+  test('takes the required arguments alone, or with the optional one', () => {
+    expect(run('(5)."op -"()')).toStrictEqual(new FabricInt(-5n));
+    expect(run('(5)."op -"(2)')).toStrictEqual(new FabricInt(3n));
+    expect(run('(5)."op -"(...[2])')).toStrictEqual(new FabricInt(3n));
+  });
+
+  test.each`
+    text                         | count
+    ${'(5)."op -"(1, 2)'}        | ${2}
+    ${'(5)."op -"(...[1, 2, 3])'} | ${3}
+  `('refuses $count arguments', ({ text, count }) => {
+    expect(() => run(text)).toThrow(
+      `Method \`."op -"()\` takes 0 or 1 arguments; got ${count}.`);
+  });
+});
+
+describe('a method an object lacks', () => {
+  const run = (text) =>
+    prepare(text).evaluate(
+      new Vat({ stdout: QUIET_SINK }).globalEnvironment);
+
+  test.each`
+    text               | message
+    ${'stdout.florp'}  | ${'`stdout.florp`: Cannot get `.florp` of `stdout`: it has no such getter.'}
+    ${'stdout.f(1)'}   | ${'`stdout.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
+    ${'stdout[0]'}     | ${'`stdout[0]`: Cannot index `stdout`: it has no method `op []`.'}
+    ${'stdout()'}      | ${'`stdout()`: Cannot call `stdout`: it has no method `op ()`.'}
+    ${'iota.sequence'} | ${'`iota.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
+    ${'(1)()'}         | ${'`(1)()`: Cannot call a value of type `int`.'}
+  `('is reported of the object: $text', ({ text, message }) => {
+    expect(() => run(text)).toThrow(message);
+  });
+
+  test.each`
+    text             | message
+    ${'thing.florp'} | ${'`thing.florp`: Cannot get `.florp` of an object which has no such getter.'}
+    ${'thing.f(1)'}  | ${'`thing.f(1)`: Cannot call `.f()` on an object which has no such method.'}
+    ${'thing[0]'}    | ${'`thing[0]`: Cannot index an object which has no method `op []`.'}
+    ${'thing()'}     | ${'`thing()`: Cannot call an object which has no method `op ()`.'}
+  `('is reported of an object with no name: $text', ({ text, message }) => {
+    const thing = new FabricOutputStream(new FabricIota(0n), QUIET_SINK);
+    const env   = new Vat().globalEnvironment.with('thing', thing);
+
+    expect(() => prepare(text).evaluate(env))
+      .toThrow(message);
+  });
+
+  test('an `iota` which a vat makes has no name', () => {
+    const vat = new Vat();
+
+    expect(vat.makeIota().name).toBeNull();
+    expect(prepare('iota().name')
+      .evaluateElseNull(vat.globalEnvironment)).toBeNull();
+  });
+});

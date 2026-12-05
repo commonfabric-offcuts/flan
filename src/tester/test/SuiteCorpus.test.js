@@ -1,5 +1,5 @@
-import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
-import { SuiteCorpus } from 'fabrival-tester/diff/SuiteCorpus.js';
+import { CaseFile } from 'flan-tester/conformance/CaseFile.js';
+import { SuiteCorpus } from 'flan-tester/diff/SuiteCorpus.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

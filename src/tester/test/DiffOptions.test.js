@@ -1,15 +1,15 @@
-import { DiffOptions } from 'fabrival-tester/diff/DiffOptions.js';
-import { Mode } from 'fabrival-tester/diff/Mode.js';
+import { DiffOptions } from 'flan-tester/diff/DiffOptions.js';
+import { Mode } from 'flan-tester/diff/Mode.js';
 
-const parse = (...args) => new DiffOptions(['out/fabrival-js', ...args]);
+const parse = (...args) => new DiffOptions(['out/flan-js', ...args]);
 
 describe('DiffOptions', () => {
   test('has the defaults', () => {
     const options = parse('--baseline=base');
 
-    expect(options.treeDir).toBe('out/fabrival-js');
+    expect(options.treeDir).toBe('out/flan-js');
     expect(options.baseline).toBe('base');
-    expect(options.tree).toBe('out/fabrival-js');
+    expect(options.tree).toBe('out/flan-js');
     expect(options.corpusFrom).toBeNull();
     expect(options.corpus).toBeNull();
     expect(options.generate).toStrictEqual([]);

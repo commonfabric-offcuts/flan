@@ -1,4 +1,4 @@
-import { SeaNodeRelease } from 'fabrival-tester/build/SeaNodeRelease.js';
+import { SeaNodeRelease } from 'flan-tester/build/SeaNodeRelease.js';
 
 describe('SeaNodeRelease', () => {
   test('names one version, and a checksum for each platform', () => {

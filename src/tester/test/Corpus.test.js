@@ -1,5 +1,5 @@
-import { Corpus } from 'fabrival-tester/diff/Corpus.js';
-import { CorpusItem } from 'fabrival-tester/diff/CorpusItem.js';
+import { Corpus } from 'flan-tester/diff/Corpus.js';
+import { CorpusItem } from 'flan-tester/diff/CorpusItem.js';
 
 const item = (format, text) =>
   new CorpusItem(text, format, new TextEncoder().encode(text));

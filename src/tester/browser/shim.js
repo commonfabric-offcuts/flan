@@ -1,7 +1,7 @@
 /**
  * Jest-compatible test harness for the browser bundle: defines the globals
  * `describe`, `test` (and `it`), `beforeAll`, `afterAll`, `beforeEach`,
- * `afterEach`, and `expect`, and `globalThis.__fabrivalRunTests()` which the
+ * `afterEach`, and `expect`, and `globalThis.__flanRunTests()` which the
  * Playwright driver calls. `expect` is `@vitest/expect` (Jest's matchers on
  * top of `chai`), which works in a browser where Jest's own `expect` does not.
  *
@@ -123,7 +123,7 @@ async function runSuite(
   }
 }
 
-globalThis.__fabrivalRunTests = async () => {
+globalThis.__flanRunTests = async () => {
   const results = [];
   await runSuite(rootSuite, [], [], [], results);
   return results;

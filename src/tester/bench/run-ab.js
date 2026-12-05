@@ -1,6 +1,6 @@
 /**
  * Compares two built trees with the in-process bench (`run.js`): runs it over
- * a baseline tree (a copy of `out/fabrival-js` saved before a change, say)
+ * a baseline tree (a copy of `out/flan-js` saved before a change, say)
  * and over the tree under test, alternately, for several rounds, so that both
  * see the same load on the machine, and reports each case's median and
  * spread on each side, the ratio of the medians, and a verdict
@@ -15,7 +15,7 @@
  *
  * Usage: `node run-ab.js <tree-dir> --baseline=<tree-dir> [--rounds=<n>]
  * [--time=<ms>] [--warm=<text>] [--styled] [--only=<text>]...`, where each
- * `<tree-dir>` is a built product tree (`out/fabrival-js` or a copy of one).
+ * `<tree-dir>` is a built product tree (`out/flan-js` or a copy of one).
  * `--rounds` is how many times each tree is run (default 3); `--time`,
  * `--warm`, and `--styled` pass to the runner (how long to time each case,
  * default 1000; which cases to run untimed first, in every run; and whether to

@@ -9,7 +9,7 @@ and points to where it is defined or where it comes from.
   are rules. Every implementation enforces them, and a text or value past one is
   an error, or is written only in a form that can carry it.
 * [Limits of this implementation](#limits-of-this-implementation) are the
-  bounds of `fabrival` and `fvi` as built here: what the host engine and the
+  bounds of `flan` and `fvi` as built here: what the host engine and the
   implementation's structure impose, the ranges of `fvi`'s options, and what
   happens when an input is too large.
 
@@ -121,7 +121,7 @@ The quoted forms have no length limit of their own.
 
 ## Limits of this implementation
 
-These are the bounds of the JavaScript implementation, `src/fabrival-js`,
+These are the bounds of the JavaScript implementation, `src/flan-js`,
 which the standalone `fvi` binary packages. The figures were measured with
 that binary, on Node 26 (26.13.1, the version the standalone build holds)
 on a 16 GiB macOS host, where Node's default heap limit is about 4 GiB. Node

@@ -1,0 +1,235 @@
+import { FabricArray, FabricInt, FabricString } from '@this/data-model';
+import { FlanSyntaxError } from '@this/error';
+import {
+  Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
+  VarDef
+} from '@this/flan-ast';
+import { FlanParser } from '@this/flan-parse';
+import { StringUtil } from '@this/util';
+import { chunkySource } from 'flan-tester/unit/chunkySource.js';
+
+describe('FlanParser', () => {
+  test('is frozen, with only static members', () => {
+    expect(Object.isFrozen(FlanParser)).toBe(true);
+    expect(Object.getOwnPropertyNames(FlanParser.prototype))
+      .toStrictEqual(['constructor']);
+  });
+
+  describe('parseExpression()', () => {
+    test('parses one expression', () => {
+      const expression = FlanParser.parseExpression('x.length');
+
+      expect(expression).toBeInstanceOf(Call);
+      expect(/** @type {Call} */ (expression).name).toBe('get length');
+      expect(FreeVariables.of(expression)).toStrictEqual(['x']);
+    });
+
+    test('reads a line break as whitespace', () => {
+      const expression = FlanParser.parseExpression('x\n.length');
+
+      expect(/** @type {Call} */ (expression).name).toBe('get length');
+    });
+
+    test('rejects a `const` declaration', () => {
+      expect(() => FlanParser.parseExpression('const a = 1'))
+        .toThrow(FlanSyntaxError);
+      expect(() => FlanParser.parseExpression('const a = 1'))
+        .toThrow('1:1: Cannot use `const` except to begin a statement.');
+    });
+
+    test('rejects a list of statements', () => {
+      expect(() => FlanParser.parseExpression('1; 2'))
+        .toThrow(FlanSyntaxError);
+    });
+
+    test('locates an error in the given path', () => {
+      expect(() => FlanParser.parseExpression('[1,', 'some/file'))
+        .toThrow(/^some\/file:1:4: /);
+      expect(() => FlanParser.parseExpression('[1,'))
+        .toThrow(/^1:4: /);
+    });
+
+    test('parses the same in small chunks as in one', () => {
+      const text   = 'x[1].foo(2, "three")';
+      const whole  = FlanParser.parseExpression(text);
+      const chunky = FlanParser.parseExpression(chunkySource(text));
+
+      expect(chunky.equals(whole)).toBe(true);
+      expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
+    });
+  });
+
+  describe('parseTopLevelProgram()', () => {
+    test('parses a program, declarations included, to a function', () => {
+      const program = FlanParser.parseTopLevelProgram('const a = 1; a\nx');
+      const body    = /** @type {*} */ (program.expr);
+
+      expect(program).toBeInstanceOf(FunctionNode);
+      expect(program.params.map((p) => p.name))
+        .toStrictEqual([FunctionNode.EMIT_NAME]);
+      expect(body.vars).toHaveLength(1);
+      expect(body.vars[0]).toBeInstanceOf(VarDef);
+      expect(body.statements).toHaveLength(2);
+      expect(body.statements[0]).toBeInstanceOf(Apply);
+      expect(FreeVariables.of(program)).toStrictEqual(['x']);
+    });
+
+    test('binds the item, if it is given a name for it', () => {
+      const program = FlanParser.parseTopLevelProgram('it.length', null, 'it');
+
+      expect(program.params.map((p) => p.name))
+        .toStrictEqual([FunctionNode.EMIT_NAME, 'it']);
+      expect(FreeVariables.of(program)).toStrictEqual([]);
+      expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it.length')))
+        .toStrictEqual(['it']);
+    });
+
+    test('locates an error in the given path', () => {
+      expect(() => FlanParser.parseTopLevelProgram('1;;', 'some/file'))
+        .toThrow(/^some\/file:1:3: /);
+      expect(() => FlanParser.parseTopLevelProgram('1;;'))
+        .toThrow(/^1:3: /);
+    });
+
+    test('parses the same in small chunks as in one', () => {
+      const text   = 'const a = [1, 2]\na.length; x';
+      const whole  = FlanParser.parseTopLevelProgram(text);
+      const chunky = FlanParser.parseTopLevelProgram(chunkySource(text));
+
+      expect(chunky.equals(whole)).toBe(true);
+      expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
+    });
+  });
+
+  describe('a template', () => {
+    /**
+     * Parses an expression which is a template, checking that it is a call
+     * of the intrinsics object's `interpolate`.
+     *
+     * @param {string} text The expression.
+     * @returns {Call} The call.
+     */
+    const callOf = (text) => {
+      const expression = FlanParser.parseExpression(text);
+
+      expect(expression).toBeInstanceOf(Call);
+
+      const call = /** @type {Call} */ (expression);
+
+      expect(call.target).toBeInstanceOf(Intrinsics);
+      expect(call.name).toBe(Intrinsics.INTERPOLATE_METHOD);
+
+      return call;
+    };
+
+    test('parses to a call of `interpolate` with its pieces', () => {
+      const call   = callOf('`a${x}b${y}c`');
+      const pieces = /** @type {Literal} */ (call.args[0]).value;
+
+      expect(call.args).toHaveLength(3);
+      expect(/** @type {*} */ (pieces).equals(new FabricArray(
+        ['a', 'b', 'c'].map((s) => new FabricString(s))))).toBe(true);
+      expect(FreeVariables.of(call)).toStrictEqual(['x', 'y']);
+      expect(call.span).toStrictEqual({ start: 0, length: 13 });
+    });
+
+    test('parses the empty template, and one of no holes', () => {
+      expect(callOf('``').args).toHaveLength(1);
+      expect(callOf('`abc`').args).toHaveLength(1);
+    });
+
+    test('gives each hole the span of its marker through its `}`', () => {
+      const call = callOf('`a $quote{x, minWidth: 2} b`');
+
+      expect(call.args[1].span).toStrictEqual({ start: 3, length: 22 });
+    });
+
+    test('parses a hole\'s keywords in every form', () => {
+      expect(FreeVariables.of(callOf('`${x, :k, m: ?n, ...: r}`')))
+        .toStrictEqual(['x', 'k', 'n', 'r']);
+    });
+
+    test('parses nested templates and lines in a hole', () => {
+      expect(FreeVariables.of(callOf('`${`${x\n+\ny}`}`')))
+        .toStrictEqual(['x', 'y']);
+    });
+
+    test('keeps line mode as it was, after a hole', () => {
+      const program = FlanParser.parseTopLevelProgram(
+        '`${`${1}`\n.length}`\n(`${2}`\n.length)\n`a`');
+      const body    = /** @type {*} */ (program.expr);
+
+      expect(body.statements).toHaveLength(3);
+      expect(/** @type {Call} */
+        (FlanParser.parseExpression('`${1}`\n.length')).name)
+        .toBe('get length');
+    });
+
+    test('parses the same in small chunks as in one', () => {
+      const text   = '```\n  a ${`b${c}`}\n  d $$\n  -```';
+      const whole  = FlanParser.parseExpression(text);
+      const chunky = FlanParser.parseExpression(chunkySource(text));
+
+      expect(chunky.equals(whole)).toBe(true);
+    });
+
+    test('takes a declared hole marker\'s holes, and its other `$` as text', () => {
+      const call   = callOf('````$$\n  ${a} $$${b} $$q{c} $$\n  -````');
+      const pieces = /** @type {Literal} */ (call.args[0]).value;
+
+      expect(/** @type {*} */ (pieces).equals(new FabricArray(
+        ['${a} $', ' ', ' $$'].map((s) => new FabricString(s))))).toBe(true);
+      expect(FreeVariables.of(call)).toStrictEqual(['b', 'c']);
+    });
+
+    test('rejects a hole with no value, two, or a spread', () => {
+      expect(() => FlanParser.parseExpression('`${}`'))
+        .toThrow('1:2: A template hole must begin with its value.');
+      expect(() => FlanParser.parseExpression('`${k: 1}`'))
+        .toThrow('1:2: A template hole must begin with its value.');
+      expect(() => FlanParser.parseExpression('`${1, 2}`'))
+        .toThrow('1:2: A template hole holds one value, then any keyword'
+          + ' arguments.');
+      expect(() => FlanParser.parseExpression('`${...x}`'))
+        .toThrow('1:4: Cannot use a spread as a template hole\'s value.');
+    });
+
+    test('is not a record key or a symbol\'s string', () => {
+      expect(() => FlanParser.parseExpression('{ `a`: 1 }'))
+        .toThrow(FlanSyntaxError);
+      expect(() => FlanParser.parseExpression('@`a`'))
+        .toThrow(FlanSyntaxError);
+      expect(() => FlanParser.parseExpression('x.`a`()'))
+        .toThrow(FlanSyntaxError);
+    });
+  });
+
+  describe('limits of the text and its numbers', () => {
+    test('holds a program read in chunks to the bound on strings', () => {
+      // The parser keeps a program's text, as one string, for the spans of
+      // its nodes; a program given in chunks that would pass the bound is
+      // the error any text read as one string is, not the engine's.
+      const text = 'const a = 1\n=> a';
+
+      StringUtil._testing_withMaxLength(10, () => {
+        expect(() => FlanParser.parseBlock(chunkySource(text), 'f'))
+          .toThrow('Text too long: more than 10 UTF-16 code units.');
+      });
+      expect(FlanParser.parseBlock(chunkySource(text), 'f'))
+        .toBeDefined();
+    });
+
+    test('converts a long number read first in a block when it is used', () => {
+      // `{` then a number is read, for record-or-block, as a record key,
+      // where a long number is not converted; as a block's first statement
+      // it is then converted, with its checks.
+      FabricInt._testing_withMaxBits(8, () => {
+        const block = FlanParser.parseBlock('{ 255 == 1\n=> 5 }', 'f');
+
+        expect(block).toBeDefined();
+        expect(() => FlanParser.parseBlock('{ 99999999999 == 1\n=> 5 }', 'f'))
+          .toThrow('f:1:3: `int` too large: more than 8 bits.');
+      });
+    });
+  });
+});

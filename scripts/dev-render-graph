@@ -5,7 +5,7 @@
 #     scripts/dev-render-graph
 #
 # Writes `docs/development/packages.dot` from the package manifests under
-# `src/fabrival-js/`, with `src/tester/lint/package-graph.js`, and renders it
+# `src/flan-js/`, with `src/tester/lint/package-graph.js`, and renders it
 # to `docs/development/packages.svg` with `src/tester/docs/render-dot-svg.js`
 # (Graphviz compiled to WASM, the tester's `@viz-js/viz`; a Graphviz
 # installed on the system is not used), run from a fresh copy in
@@ -51,7 +51,7 @@ docsDir="${projectDir}/docs/development"
 
 echo '=== Writing the package graph'
 node "${outDir}/tester/lint/package-graph.js" \
-    "${srcDir}/fabrival-js" "${docsDir}/packages.dot" \
+    "${srcDir}/flan-js" "${docsDir}/packages.dot" \
 || exit "$?"
 
 echo '=== Rendering the package graph'

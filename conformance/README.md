@@ -297,7 +297,7 @@ language must implement alike:
 
 The JS implementation's unit tests also run the suite in-process, in Node
 and in a browser, where no shell can be forked
-(`src/fabrival-js/fabrival/test/conformance.test.js`). That run recognizes
+(`src/flan-js/flan/test/conformance.test.js`). That run recognizes
 command lines of exactly this shape, and no other:
 
 ```
@@ -309,7 +309,7 @@ with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
 character outside quotes; a backslash and line break joining a continued command
 dropped, as the shell drops them). Nothing of the shell beyond that is read: no
 expansion, no other command or pipe, no other redirect. That run passes a
-recognized command to the library's own `Fvi.run()` (or `Flan.run()`), the same
+recognized command to the library's own `Fvi.run()` (or `FlanCmd.run()`), the same
 code the CLI runs, with the file sections as its inputs. It writes no files: a
 file named by `--write-to` or `--append-to` cannot be opened there, and a case
 that writes one shows its contents with `cat`, which is checked only through the
@@ -377,7 +377,7 @@ converter writes:
     (`--write-format=fvj1`) and expecting the fragment's text exactly: the
     second of the two ways `value-probes.md` allows a fragment to be checked
     (encode the node and compare texts), which relies on the FVJ1 unit tests
-    under `src/fabrival-js/codec-fvj1/test/` validating the writer apart from
+    under `src/flan-js/codec-fvj1/test/` validating the writer apart from
     these cases, by pinning the canonical text of every type.
   * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
     expecting `n`; `{"record": n}` becomes `.type.string` expecting
@@ -446,7 +446,7 @@ the string form); the converter writes one case file per entry,
 written, with the text as a `value.fvj1` section and a command reading it
 as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
 compact form, `#base64[fid1:...]`. The reference implementation's unit tests
-(`src/fabrival-js/fabrival/test/`) check the byte streams themselves, reading
+(`src/flan-js/flan/test/`) check the byte streams themselves, reading
 the same fixture copy.
 
 Skipped, and listed by the converter: entries with `patches` (a symbol with no

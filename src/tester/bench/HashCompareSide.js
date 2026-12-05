@@ -5,7 +5,7 @@ import { SampleSummary } from './SampleSummary.js';
  * implementation's way of making its values from a case's plain data and of
  * hashing one, and its SHA-256 backends, with the measuring that both sides
  * share, so that both are timed by the same code. Each side's entry point
- * (`compare-labs-node.js` for fabrival, `compare-labs-deno.js` for `labs`)
+ * (`compare-labs-node.js` for flan, `compare-labs-deno.js` for `labs`)
  * makes an instance and prints what {@link #digests} or {@link #times}
  * returns, as JSON; {@link HashCompareSide.mismatchesOf} compares two sides'
  * digests. Runtime-neutral.

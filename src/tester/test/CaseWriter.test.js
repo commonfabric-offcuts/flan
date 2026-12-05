@@ -1,5 +1,5 @@
-import { CaseWriter } from 'fabrival-tester/conformance/CaseWriter.js';
-import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';
+import { CaseWriter } from 'flan-tester/conformance/CaseWriter.js';
+import { CommandLine } from 'flan-tester/conformance/CommandLine.js';
 
 describe('wrapCommand()', () => {
   test('leaves a line that fits alone', () => {

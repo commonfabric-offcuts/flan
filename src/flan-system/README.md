@@ -3,7 +3,7 @@ System Flan
 
 This directory holds **system Flan**: Flan source which is part of the
 implementation itself, the same for every implementation (JavaScript, Rust,
-and any other), and so kept here, beside `fabrival-js` and `fabrival-rust`,
+and any other), and so kept here, beside `flan-js` and `flan-rust`,
 rather than in either. Each file is one **module**, `<name>.flan`.
 
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the

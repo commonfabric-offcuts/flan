@@ -1,7 +1,7 @@
 Data model
 ==========
 
-The **interchange data model** is the set of values that the `fabrival`
+The **interchange data model** is the set of values that the `flan`
 library and the `fvi` tool read, write, and compute with. A value of the model
 is a `FabricValue`: a piece of data drawn from a fixed set of types, each of
 which has a page of its own in this chapter. The model follows the data model

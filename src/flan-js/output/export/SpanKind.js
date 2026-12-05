@@ -1,0 +1,169 @@
+import { FlanArgError } from '@this/error';
+
+/**
+ * The kinds of span a stringifier emits: what role a piece of output text
+ * plays, which is what a renderer styles by. The instances are the frozen
+ * statics of this class; there are no others.
+ */
+export class SpanKind {
+  /** @type {string} The kind's name. */
+  #name;
+
+  /**
+   * Constructs an instance. Only the static initializers of this class call
+   * this; afterwards, construction is an error.
+   *
+   * @param {string} name The kind's name.
+   */
+  constructor(name) {
+    if (SpanKind.ALL !== undefined) {
+      throw FlanArgError.limitedInstances(
+        'SpanKind', 'SpanKind.ALL', SpanKind.ALL.length);
+    }
+
+    this.#name = name;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {string} The kind's name. */
+  get name() {
+    return this.#name;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {SpanKind} A separator: a comma, a colon, or the `*` of a hole
+   * run, in either syntax.
+   */
+  static PUNCTUATION = new SpanKind('punctuation');
+
+  /**
+   * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
+   * of a `blob`, `hash`, or `quant` value), or the parentheses around the
+   * payload of an instance; in FVJ1, a bracket or brace.
+   */
+  static DELIMITER = new SpanKind('delimiter');
+
+  /** @type {SpanKind} A record key, or an FVJ1 object key. */
+  static KEY = new SpanKind('key');
+
+  /**
+   * @type {SpanKind} A string, quotes included; for a multi-line string,
+   * each of its lines, after the line's indentation.
+   */
+  static STRING = new SpanKind('string');
+
+  /**
+   * @type {SpanKind} An `int`, including the count of a hole run and the
+   * value of a `quant`.
+   */
+  static INT = new SpanKind('int');
+
+  /**
+   * @type {SpanKind} A float, including the value of a `quant` and FVJ1's
+   * special-number states.
+   */
+  static FLOAT = new SpanKind('float');
+
+  /** @type {SpanKind} A boolean, `true` or `false`; FVJ1's too. */
+  static BOOLEAN = new SpanKind('boolean');
+
+  /**
+   * @type {SpanKind} The absence words `null` and `undefined`, and FVJ1's
+   * `null`.
+   */
+  static NULL = new SpanKind('null');
+
+  /**
+   * @type {SpanKind} A keyword of FVAL: `void`, and the `#` and base that
+   * begin a `blob` or `hash` value (`#0x`, `#base64`), and the `#quant` that
+   * begins a `quant` value.
+   */
+  static KEYWORD = new SpanKind('keyword');
+
+  /**
+   * @type {SpanKind} A name: an instance's `#` and tag, a hash algorithm tag,
+   * a `quant`'s unit, and FVJ1's tag and escape keys such as `"/Bytes@1"`.
+   */
+  static TYPE = new SpanKind('type');
+
+  /**
+   * @type {SpanKind} The digits of a `blob` or hash: the hex of a `blob`, the
+   * base64 of a `hash` value, and FVJ1's base64url state strings.
+   */
+  static BLOB = new SpanKind('blob');
+
+  /** @type {SpanKind} A symbol, `@` included, or FVJ1's symbol state. */
+  static SYMBOL = new SpanKind('symbol');
+
+  /**
+   * @type {SpanKind} Internal whitespace: the spaces inside forms and
+   * between tokens, and newlines, each newline a span of its own.
+   */
+  static WHITESPACE = new SpanKind('whitespace');
+
+  /** @type {SpanKind} The leading whitespace of a line in indented output. */
+  static INDENT = new SpanKind('indent');
+
+  /**
+   * @type {SpanKind} The spaces from the last character of a line through
+   * the output width. No stringifier emits this; a renderer which has the
+   * width synthesizes it, when the palette gives it a background.
+   */
+  static RIGHT_MARGIN = new SpanKind('rightMargin');
+
+  /**
+   * @type {SpanKind} The spaces of a one-space border around the whole
+   * rendering. No stringifier emits this; a renderer draws the border, as
+   * spans of this kind, when the palette names the kind.
+   */
+  static BORDER = new SpanKind('border');
+
+  /** @type {SpanKind} FVJ1's `fvj1:` prefix. */
+  static PREFIX = new SpanKind('prefix');
+
+  /**
+   * @type {SpanKind} The `\\` which ends a piece of a wrapped line that is
+   * continued on the next. No stringifier emits this; a renderer which
+   * wraps writes it.
+   */
+  static CONTINUATION = new SpanKind('continuation');
+
+  /** @type {ReadonlyArray<SpanKind>} All the kinds. */
+  static ALL = Object.freeze([
+    SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.KEY, SpanKind.STRING,
+    SpanKind.INT, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
+    SpanKind.KEYWORD,
+    SpanKind.TYPE, SpanKind.BLOB, SpanKind.SYMBOL, SpanKind.WHITESPACE,
+    SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX,
+    SpanKind.CONTINUATION
+  ]);
+
+  /**
+   * Gets the kind with the given name.
+   *
+   * @param {string} name The name.
+   * @returns {SpanKind} The kind.
+   * @throws {FlanArgError} Thrown if there is no such kind.
+   */
+  static forName(name) {
+    const result = SpanKind.ALL.find((k) => k.name === name);
+
+    if (result === undefined) {
+      throw FlanArgError.unknownSpanKind(name);
+    }
+
+    return result;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

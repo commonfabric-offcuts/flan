@@ -3,7 +3,7 @@ Flan
 
 Flan is the language that the [`flan` command](../flan-cmd/README.md) runs,
 that [`fvi`](../fvi/README.md) evaluates against each value it reads, and
-that the `fabrival` library evaluates for any context embedding it. A Flan
+that the `flan` library evaluates for any context embedding it. A Flan
 **program** is statements, evaluated in order: expressions, declarations
 (`const` and `let`), assignments, and function statements, with blocks, `if`,
 named blocks, `while`, and functions directing what is evaluated. An **expression**

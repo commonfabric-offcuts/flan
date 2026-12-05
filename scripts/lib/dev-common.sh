@@ -14,7 +14,7 @@ umbrellaName='@this'
 
 # The Rust workspace, and where Cargo puts its output (see the workspace's
 # `.cargo/config.toml`).
-rustDir="${srcDir}/fabrival-rust"
+rustDir="${srcDir}/flan-rust"
 rustTargetDir="${outDir}/rust-target"
 
 # Where the standalone build keeps the official Node it builds with. See
@@ -48,7 +48,7 @@ function default-labs-dir {
 # "No networking" in `docs/development/building.md`). The
 # code at the end of this section does it, as this file is sourced: a script
 # that is not yet restricted runs itself again under the platform's mechanism,
-# and `FABRIVAL_DEV_RESTRICTION`, exported, says how the run is restricted, so
+# and `FLAN_DEV_RESTRICTION`, exported, says how the run is restricted, so
 # that the script, once run again, and every script it runs in turn, goes
 # straight on. Its values:
 #
@@ -152,10 +152,10 @@ function network-is-denied {
         || ${message} == *'Cannot assign requested address'* ]]
 }
 
-# Whether this run has networking denied, as `FABRIVAL_DEV_RESTRICTION`
+# Whether this run has networking denied, as `FLAN_DEV_RESTRICTION`
 # records it.
 function run-is-restricted {
-    case "${FABRIVAL_DEV_RESTRICTION}" in
+    case "${FLAN_DEV_RESTRICTION}" in
         sandbox-exec|bwrap|unshare|outside) return 0 ;;
     esac
 
@@ -164,13 +164,13 @@ function run-is-restricted {
 
 # Prints one line saying how this run is restricted, or that it is not.
 function describe-restriction {
-    case "${FABRIVAL_DEV_RESTRICTION}" in
+    case "${FLAN_DEV_RESTRICTION}" in
         sandbox-exec)
             echo 'Networking is denied, and writing outside the project and' \
                 'the temporary directories, by `sandbox-exec`.'
             ;;
         bwrap|unshare)
-            echo "Networking is denied, by \`${FABRIVAL_DEV_RESTRICTION}\`."
+            echo "Networking is denied, by \`${FLAN_DEV_RESTRICTION}\`."
             ;;
         outside)
             echo 'Networking is denied, from outside the dev scripts.'
@@ -209,7 +209,7 @@ function find-restriction-mechanism {
 # Runs the given command with networking denied, in place of this process,
 # by the mechanism `devRestrictionMechanism` names.
 function exec-restricted {
-    export FABRIVAL_DEV_RESTRICTION="${devRestrictionMechanism}"
+    export FLAN_DEV_RESTRICTION="${devRestrictionMechanism}"
 
     case "${devRestrictionMechanism}" in
         sandbox-exec)
@@ -256,7 +256,7 @@ if (( devUnrestricted )); then
         echo 'Run the script directly, outside the restricted one.' 1>&2
         exit 1
     fi
-    export FABRIVAL_DEV_RESTRICTION='unrestricted'
+    export FLAN_DEV_RESTRICTION='unrestricted'
 fi
 
 if (( devWantsHelp )); then
@@ -270,9 +270,9 @@ elif [[ ${devNeedsNetwork} == 1 ]]; then
             'environment.' 1>&2
         exit 1
     fi
-elif [[ ${FABRIVAL_DEV_RESTRICTION} == '' ]]; then
+elif [[ ${FLAN_DEV_RESTRICTION} == '' ]]; then
     if network-is-denied; then
-        export FABRIVAL_DEV_RESTRICTION='outside'
+        export FLAN_DEV_RESTRICTION='outside'
     else
         find-restriction-mechanism
         if [[ ${devRestrictionMechanism} == '' ]]; then
@@ -412,7 +412,7 @@ function note-not-built {
 # files last, after the dependency check, so a build stopped by that check
 # leaves them absent.
 function js-is-built {
-    [[ -r ${outDir}/fabrival-js/bin/fvi.js \
+    [[ -r ${outDir}/flan-js/bin/fvi.js \
         && -r ${outDir}/tester/conformance/generated/files.js ]]
 }
 
@@ -1057,7 +1057,7 @@ function check-wasmtime {
 # The `npm` trees: the test tooling, the library tree that `scripts/dev-build`
 # assembles, the linter (`scripts/dev-lint`), and the typechecker
 # (`scripts/dev-typecheck`).
-npmTrees=(tester fabrival-js lint typecheck)
+npmTrees=(tester flan-js lint typecheck)
 
 # Sets `npmTreeHome` to the checked-in directory that holds the named `npm`
 # tree's lockfile (`package-lock.json`) and the source of its manifest: for
@@ -1069,7 +1069,7 @@ npmTrees=(tester fabrival-js lint typecheck)
 # script makes at startup a subshell.)
 function npm-tree-home {
     case "$1" in
-        tester|fabrival-js) npmTreeHome="${srcDir}/$1" ;;
+        tester|flan-js) npmTreeHome="${srcDir}/$1" ;;
         lint|typecheck)     npmTreeHome="${projectDir}/scripts/lib/$1" ;;
         *)
             echo "Unknown npm tree: $1" 1>&2
@@ -1095,12 +1095,12 @@ function npm-tree-manifest {
         tester|lint)
             cat "${home}/package.json"
             ;;
-        fabrival-js)
-            node "${makeManifest}" fabrival-js-build "${home}"
+        flan-js)
+            node "${makeManifest}" flan-js-build "${home}"
             ;;
         typecheck)
-            node "${makeManifest}" fabrival-typecheck "${home}/package.json" \
-                "${srcDir}/fabrival-js" "${srcDir}/tester/package.json"
+            node "${makeManifest}" flan-typecheck "${home}/package.json" \
+                "${srcDir}/flan-js" "${srcDir}/tester/package.json"
             ;;
     esac
 }
@@ -1399,7 +1399,7 @@ function cargo-crates-are-installed {
 function require-cargo-crates {
     if ! require-tool rust || ! cargo-crates-are-installed; then
         note-missing-item cargo \
-            $'Rust crates for src/fabrival-rust (in Cargo\'s cache)'
+            $'Rust crates for src/flan-rust (in Cargo\'s cache)'
     fi
 }
 
@@ -1462,7 +1462,7 @@ function sync-tree {
 }
 
 # Assembles a JS package tree (a `src/` directory of packages, such as
-# `fabrival-js`) under `out/` as a Node-resolvable tree: its generated
+# `flan-js`) under `out/` as a Node-resolvable tree: its generated
 # top-level `package.json` (see `npm-tree-manifest`), whose external
 # dependencies `scripts/dev-install-deps` installs, and each package copied to
 # `node_modules/<umbrella>/<package>/`. The caller writes the manifest and
@@ -1537,5 +1537,5 @@ function remove-build-output {
         done
     done
 
-    rm -rf "${outDir}/fabrival-js/node_modules/${umbrellaName}"
+    rm -rf "${outDir}/flan-js/node_modules/${umbrellaName}"
 }

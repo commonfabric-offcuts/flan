@@ -5,7 +5,7 @@
 #
 #     scripts/dev-typecheck [--update-baseline]
 #
-# Copies `src/fabrival-js` and `src/tester` into `out/src-for-typecheck/`,
+# Copies `src/flan-js` and `src/tester` into `out/src-for-typecheck/`,
 # writes a `tsconfig.json` beside them (plus a declaration for the build-time
 # generated conformance module, and the build-time generated module of system
 # Flan sources itself, as `scripts/dev-build` writes it; the browser harness
@@ -71,7 +71,7 @@ exit-if-missing-deps
 
 # The source copy. `tsc` reads it in place; nothing in `src/` is touched.
 mkdir -p "${copyDir}" || exit "$?"
-for tree in fabrival-js tester; do
+for tree in flan-js tester; do
     rsync -a --delete --exclude node_modules \
         "${srcDir}/${tree}/" "${copyDir}/${tree}/" \
     || exit "$?"
@@ -84,7 +84,7 @@ ln -sfn "${checkDir}/node_modules" "${copyDir}/node_modules" || exit "$?"
 # The system Flan modules, embedded as `scripts/dev-build` embeds them.
 node "${srcDir}/tester/build/generate-flan-system.js" \
     "${srcDir}/flan-system" \
-    "${copyDir}/fabrival-js/flan-system/generated/sources.js" \
+    "${copyDir}/flan-js/flan-system/generated/sources.js" \
     > /dev/null \
 || exit "$?"
 
@@ -121,14 +121,14 @@ cat > "${copyDir}/tsconfig.json" << EOD
     "typeRoots": ["${checkDir}/node_modules/@types"],
     "baseUrl": ".",
     "paths": {
-      "${umbrellaName}/*": ["./fabrival-js/*/index.js"],
-      "${umbrellaName}/fvi/bin/fvi.js": ["./fabrival-js/fvi/bin/fvi.js"],
-      "fabrival-tester/*": ["./tester/*"]
+      "${umbrellaName}/*": ["./flan-js/*/index.js"],
+      "${umbrellaName}/fvi/bin/fvi.js": ["./flan-js/fvi/bin/fvi.js"],
+      "flan-tester/*": ["./tester/*"]
     },
     "skipLibCheck": true
   },
   "include": [
-    "./build-defines.d.ts", "./fabrival-js/**/*.js", "./tester/**/*.js"
+    "./build-defines.d.ts", "./flan-js/**/*.js", "./tester/**/*.js"
   ],
   "exclude": ["./tester/browser/**", "./tester/docs/**"]
 }

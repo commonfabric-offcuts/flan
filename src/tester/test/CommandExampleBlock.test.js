@@ -1,5 +1,5 @@
-import { CommandExampleBlock } from 'fabrival-tester/lint/CommandExampleBlock.js';
-import { MarkdownDoc } from 'fabrival-tester/lint/MarkdownDoc.js';
+import { CommandExampleBlock } from 'flan-tester/lint/CommandExampleBlock.js';
+import { MarkdownDoc } from 'flan-tester/lint/MarkdownDoc.js';
 
 /**
  * Finds the example blocks of a page given as lines.

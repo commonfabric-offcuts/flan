@@ -1,4 +1,4 @@
-import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
+import { CaseFile } from 'flan-tester/conformance/CaseFile.js';
 
 const encoder = new TextEncoder();
 const text    = (bytes) => new TextDecoder().decode(bytes);

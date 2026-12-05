@@ -1,4 +1,4 @@
-import { CliBenchCase } from 'fabrival-tester/bench/CliBenchCase.js';
+import { CliBenchCase } from 'flan-tester/bench/CliBenchCase.js';
 
 /**
  * Gets a case of the matrix by name.

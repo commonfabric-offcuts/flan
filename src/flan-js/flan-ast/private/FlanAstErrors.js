@@ -1,0 +1,275 @@
+import { FlanAstError } from '@this/error';
+
+/**
+ * The factories of `FlanAstError`, one per situation, as the manual's
+ * errors page catalogs them (its section "Flan AST errors"). Each takes the
+ * path of the problem in the tree, as {@link FlanAstErrors.pathText} makes
+ * it, and composes a message beginning ``At `<path>`: `` (or
+ * `At the root: `). They live here, beside the code which finds the problems,
+ * rather than on the error class.
+ */
+export class FlanAstErrors {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /**
+   * A node definition which repeats a name its scope already has: a
+   * `Block`'s `vars` and `funcs`, or a `Function`'s parameters.
+   *
+   * @param {string} path Where.
+   * @param {string} name The name.
+   * @returns {FlanAstError} The error.
+   */
+  static declaredTwice(path, name) {
+    return FlanAstErrors.#error(path, `Cannot declare \`${name}\` twice.`);
+  }
+
+  /**
+   * A field whose value is not of the form its node requires.
+   *
+   * @param {string} path Where: the field.
+   * @param {string} expected What it must be, as words.
+   * @param {string} got What it is, as {@link FlanAstErrors.describe} says.
+   * @returns {FlanAstError} The error.
+   */
+  static fieldForm(path, expected, got) {
+    return FlanAstErrors.#error(path, `Expected ${expected}; got ${got}.`);
+  }
+
+  /**
+   * A `Call` whose `keywords` gives one keyword twice.
+   *
+   * @param {string} path Where: the second.
+   * @param {string} key The keyword.
+   * @returns {FlanAstError} The error.
+   */
+  static keywordTwice(path, key) {
+    return FlanAstErrors.#error(path,
+      `Cannot give the keyword argument \`${key}\` twice.`);
+  }
+
+  /**
+   * A `Call` whose `keywords` is not pairs.
+   *
+   * @param {string} path Where: the field.
+   * @param {number} length The count of its elements.
+   * @returns {FlanAstError} The error.
+   */
+  static keywordsUnpaired(path, length) {
+    return FlanAstErrors.#error(path,
+      'Expected keyword pairs (an even number of elements); got '
+      + `${length}.`);
+  }
+
+  /**
+   * A `Literal` holding a value which no literal may: an `object` or an
+   * `iota`, which have identity, and so are never data written as itself.
+   *
+   * @param {string} path Where: the `value` field, or the value inside it.
+   * @param {string} typeName The value's type.
+   * @returns {FlanAstError} The error.
+   */
+  static literalHolds(path, typeName) {
+    return FlanAstErrors.#error(path,
+      `A \`Literal\` cannot hold a value of type \`${typeName}\`.`);
+  }
+
+  /**
+   * A node without a field its type requires.
+   *
+   * @param {string} path Where: the node.
+   * @param {string} type The node's type.
+   * @param {string} field The field.
+   * @returns {FlanAstError} The error.
+   */
+  static missingField(path, type, field) {
+    return FlanAstErrors.#error(path,
+      `Missing field \`${field}\` of ${FlanAstErrors.#aType(type)}.`);
+  }
+
+  /**
+   * A value where a node must be, which is not a node of the Flan AST types.
+   *
+   * @param {string} path Where.
+   * @param {string} got What it is, as {@link FlanAstErrors.describe} says.
+   * @returns {FlanAstError} The error.
+   */
+  static notANode(path, got) {
+    return FlanAstErrors.#error(path,
+      `Expected a Flan AST node; got ${got}.`);
+  }
+
+  /**
+   * A `Function`'s parameter of a kind which may not come after the one
+   * before it.
+   *
+   * @param {string} path Where: the parameter.
+   * @param {string} kind Its kind.
+   * @param {string} prevKind The kind of the one before it.
+   * @returns {FlanAstError} The error.
+   */
+  static paramOrder(path, kind, prevKind) {
+    return FlanAstErrors.#error(path,
+      `Cannot put a parameter of kind \`@${kind}\` after one of kind `
+      + `\`@${prevKind}\`.`);
+  }
+
+  /**
+   * A `Function` with two keyword parameters of one keyword.
+   *
+   * @param {string} path Where: the second.
+   * @param {string} key The keyword.
+   * @returns {FlanAstError} The error.
+   */
+  static paramKeyTwice(path, key) {
+    return FlanAstErrors.#error(path,
+      `Cannot declare the keyword parameter \`${key}\` twice.`);
+  }
+
+  /**
+   * A node whose payload is not of the form its type requires: a `record`,
+   * or for an `Intrinsics`, `null`.
+   *
+   * @param {string} path Where: the node.
+   * @param {string} type The node's type.
+   * @param {string} expected What the payload must be, as words.
+   * @param {string} got What it is, as {@link FlanAstErrors.describe} says.
+   * @returns {FlanAstError} The error.
+   */
+  static payloadForm(path, type, expected, got) {
+    return FlanAstErrors.#error(path,
+      `Expected the payload of ${FlanAstErrors.#aType(type)} to be `
+      + `${expected}; got ${got}.`);
+  }
+
+  /**
+   * A `VoidWrangler` with fewer than two operands.
+   *
+   * @param {string} path Where: the field.
+   * @param {number} count The count of operands.
+   * @returns {FlanAstError} The error.
+   */
+  static tooFewOperands(path, count) {
+    return FlanAstErrors.#error(path,
+      `Expected at least two operands; got ${count}.`);
+  }
+
+  /**
+   * A node with a field its type does not have.
+   *
+   * @param {string} path Where: the node.
+   * @param {string} type The node's type, or `span` for a span.
+   * @param {string} field The field.
+   * @returns {FlanAstError} The error.
+   */
+  static unexpectedField(path, type, field) {
+    const where = (type === 'span') ? 'a span' : FlanAstErrors.#aType(type);
+
+    return FlanAstErrors.#error(path,
+      `Unexpected field \`${field}\` in ${where}.`);
+  }
+
+  /**
+   * An instance tagged in the Flan AST types' namespace whose tag names no
+   * type of theirs (or another version of one).
+   *
+   * @param {string} path Where.
+   * @param {string} tag The tag.
+   * @returns {FlanAstError} The error.
+   */
+  static unknownType(path, tag) {
+    return FlanAstErrors.#error(path, `Unknown Flan AST type \`${tag}\`.`);
+  }
+
+  /**
+   * A `Function` without a `name` among a `Block`'s `funcs`, where each
+   * must have one.
+   *
+   * @param {string} path Where.
+   * @returns {FlanAstError} The error.
+   */
+  static unnamedFunction(path) {
+    return FlanAstErrors.#error(path,
+      'Expected a `Function` with a `name`; got one without.');
+  }
+
+  /**
+   * A node of a type which may not stand where it is: a declaration where an
+   * expression must be, for instance.
+   *
+   * @param {string} path Where.
+   * @param {string} expected What may stand there, as words.
+   * @param {string} type The node's type.
+   * @returns {FlanAstError} The error.
+   */
+  static wrongKind(path, expected, type) {
+    return FlanAstErrors.#error(path,
+      `Expected ${expected}; got ${FlanAstErrors.#aType(type)}.`);
+  }
+
+  /**
+   * Describes a value for a message: what it is, as `got ...` says it.
+   *
+   * @param {*} value The value.
+   * @returns {string} The description.
+   */
+  static describe(value) {
+    return `a value of type \`${value.typeName}\``;
+  }
+
+  /**
+   * Makes the text of a path in a tree, as a message cites it: the fields
+   * from the root, joined by `.`, an array's index as `[<index>]`
+   * (`statements[1].args[0]`), in backticks; or `the root` for the root.
+   *
+   * @param {ReadonlyArray<string|number>} steps The steps from the root: a
+   *   field's name, or an array index.
+   * @returns {string} The text.
+   */
+  static pathText(steps) {
+    if (steps.length === 0) {
+      return 'the root';
+    }
+
+    let text = '';
+
+    for (const step of steps) {
+      if (typeof step === 'number') {
+        text += `[${step}]`;
+      } else {
+        text += (text === '') ? step : `.${step}`;
+      }
+    }
+
+    return `\`${text}\``;
+  }
+
+  /**
+   * Gives a type's name in backticks with its article: ``an `If` `` or
+   * ``a `Call` ``.
+   *
+   * @param {string} type The type's name.
+   * @returns {string} The text.
+   */
+  static #aType(type) {
+    return `${/^[AEIOU]/.test(type) ? 'an' : 'a'} \`${type}\``;
+  }
+
+  /**
+   * Makes an error with a message for a place in the tree.
+   *
+   * @param {string} path Where, as {@link FlanAstErrors.pathText} makes it.
+   * @param {string} message The message after the place.
+   * @returns {FlanAstError} The error.
+   */
+  static #error(path, message) {
+    return new FlanAstError(`At ${path}: ${message}`);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

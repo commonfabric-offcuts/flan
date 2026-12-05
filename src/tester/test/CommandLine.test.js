@@ -1,4 +1,4 @@
-import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';
+import { CommandLine } from 'flan-tester/conformance/CommandLine.js';
 
 /**
  * Recognizes a command line which must be recognized.

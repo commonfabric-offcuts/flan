@@ -1,0 +1,217 @@
+JavaScript implementation of `flan` / `fvi`
+===========================================
+
+This includes:
+
+* an implementation of the `flan` library for parsing, stringifying, and
+  accessing `FabricValue` values.
+* an implementation of the CLI tool `fvi`, as described in the manual
+  (`docs/manual/fvi/README.md`).
+
+The implementation in this directory is pure JavaScript, using modest
+dependencies available via `npm`. As a standalone tool and library, it is
+built to be run using Node, though other standalone JS runtimes may also work.
+It is also built to be run in a browser environment.
+
+## Layout
+
+A set of packages under the umbrella name `@this`, one directory each; see the
+"Packages" section of `docs/development/coding-guidelines/javascript.md` for
+what a package contains and how packages import one another. In dependency
+order, each depending only on those before it:
+
+* `error/` (`@this/error`): the error classes, `FlanError` and its
+  subclasses `FlanSyntaxError` and `FlanRuntimeError` (the
+  language-level errors, whose texts the manual specifies),
+  `FlanArgError` (misuse of this library's API), and
+  `FlanInternalError` (a bug in this library).
+* `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
+  `Base64Url`, `Hex`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the
+  interchange tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`,
+  `Utf8`.
+* `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
+  implementation: the host's `node:crypto` under Node (private
+  `NodeHasher`, the one library file that touches a Node module, which it
+  asks the host for at run time rather than importing), chosen as it loads,
+  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), the project's
+  one external runtime dependency, imported on demand by `Sha256.init()`
+  (which `Flan.init()` calls).
+* `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
+  grammar: `CharStream` (a bounded-lookahead character stream over a chunk
+  source, with marks), `Token`, and `BaseTokenizer`.
+* `data-model/` (`@this/data-model`): the in-memory representation of values.
+  `BaseFabricValue` is the abstract base of every value. Each class defines the
+  manual's methods its type has as the model protocol, `_model_<name>()` (see
+  "Value model" in the
+  [implementation notes](../../docs/development/implementation-notes.md#value-model)).
+  The implementation API is `typeName`,
+  `equals()`, and each class's plain-named getters returning natural JS values.
+  The thirteen datatypes are its concrete subclasses, `FabricArray` through
+  `FabricUndefined`.
+  The base also holds the registry of hash algorithms that `hash()`
+  looks up by name; `registerHashAlgorithm()` fills it.
+* `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
+  tokens) and `BaseValueParser`, the abstract base of the value grammars: every
+  value production, with the tag check (`_impl_checkTag()`) left to a subclass.
+  The two grammars are `@this/codec-fval1`'s `Fval1Parser` (FVAL1) and
+  `@this/flan-parse`'s private `LanguageValueParser` (Flan's literals). Private
+  to the package: the tokenizers over the stream (`ValueTokenizer` for ordinary
+  syntax, `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash
+  payload, `StringTokenizer` for the contents of a string literal,
+  `WhitespaceTokenizer` for whitespace and comments).
+* `output/` (`@this/output`): the format-neutral writing machinery:
+  `IntfOutputSink`, which every writer lays a value out through, with
+  `TextSink` (plain text) and `SpanSink` (`Span`s, each a `SpanKind` plus
+  text) behind it, and `TextPassSink`, which passes plain text on as it is
+  made, in batches that `TextBatcher` makes.
+* `codec-fval1/` (`@this/codec-fval1`): FVAL1, the strict interchange syntax.
+  `Fval1Parser` reads it (a `BaseValueParser` adding the document level and
+  throwing a syntax error for any tag outside the tag syntax, quoted tags
+  included); `Fval1Stringifier` writes the output forms (compact and simple
+  indented, optionally prefixed) as text or as spans, and throws a runtime error
+  for a value with a tag outside the tag syntax; `Fval1Writer` is its layout,
+  exported for the debug writer, which gives it its own tag writing and depth.
+* `codec-debug/` (`@this/codec-debug`): the `debug` output form,
+  `DebugStringifier`, which writes with `Fval1Writer`, sharing FVAL1's layout
+  and differing only in writing every tag (quoting what the unquoted syntax
+  cannot write) and to any depth, so that it never fails.
+* `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
+  `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
+  shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;
+  `JsonNode` and `JsonEntry` are the read structure, and `JsonText` the
+  shared escaping.
+* `standard-instances/` (`@this/standard-instances`): `StandardInstanceTag`,
+  the one description of each of the two standard instance tags
+  (`KeyPair@1` and `Unavailable@1`), whose values are plain instances but
+  which FVJ1 gives forms of its own, with the payload each tag takes; and
+  `StandardQuantUnit`, the one description of each of the four standard
+  quant units (`epochNsec` and the rest), with its FVJ1 tag and the tag byte
+  of its hash stream. `@this/codec-fvj1` and `@this/hash-fid1` use them, and
+  nothing else does.
+* `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
+  `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
+  (`Fvj1Decoder`) of the format's reserved forms.
+* `std-tty/` (`@this/std-tty`): tty rendering, as the manual's
+  `fvi/fvi-tty.md` specifies: `AnsiRenderer`, which lays spans out to a width
+  and colors them with ANSI SGR sequences through a `Palette` of `Style`s
+  (`Color`, each exactly one color written in its own form, plus bold or
+  dim), and `AnsiPassSink`, the sink that renders the text as it is made.
+* `std-print/` (`@this/std-print`): printing, the one path by which a value
+  becomes printed text, for a data format's `write()` and for a host which
+  writes values of its own. `PrintFormat` is how a value is printed, as a data
+  format's `write()` options give it, with its format (a layout, a prefix, a
+  width, and a style, a `PrintStyle`, which carries the whole palette to style
+  by), and `PrintTextStyle` is the style `printStr()`'s options give text;
+  `ValueFormatter` writes a value in a format given as data (a `PrintFormat`);
+  `ValuePrinter` prints values in one such format, whole or as the text is made
+  (as the format says), styled if the format has a style and laid out if it has
+  a width; and `TextPrintSink` is a print sink for a vat's stream which writes
+  text to a function, styled where the program's options ask (by a
+  `ValuePrinter` for a value, and by `ValueFormatter` for a string with a
+  `PrintTextStyle`).
+* `std-core/` (`@this/std-core`): the runtime library's built-in objects,
+  streams, the intrinsics object, and `globals`: `BuiltIns`, the table of the
+  built-in objects, which makes a vat's; `FabricIntrinsics`, the intrinsics
+  object, whose methods the comparison, arithmetic, and bitwise operators
+  and the computed instance, array, and record literals call;
+  `FabricOutputStream`, the output stream object, a place to print to (such
+  as the standard output) which hands what a program prints to its print
+  sink; `FabricInputStream`, the input stream object, a place to read
+  bytes from (such as the standard input) through its byte source;
+  `FabricFileSystem`, the file system object, which opens files as streams;
+  `FabricBreaker`, the breaker a `block`, a `while`, or a function using
+  `return` makes; `FabricCore`, the `core` namespace; and `FabricGlobals`,
+  the `globals` value, an `instance` tagged `core.Globals`
+  (not a type of its own) holding the evaluation's arguments and environment
+  variables.
+* `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
+  does nothing, each node a value (an instance tagged
+  `core.flan.ast.<ClassName>@1`). `Block` (whose `vars` are declarations,
+  `const` and `let`, each a `VarDef`; whose `funcs` are function statements;
+  whose statements are expressions and assignments, each a `VarSet`; and
+  which may have a breaker), `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`,
+  `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each with a `kind` and a
+  static factory;
+  `FreeVariables.of()` lists the names a program or expression refers to (and
+  `occurrencesOf()` where each first appears), and
+  `FlanAst.withoutSpans()` takes the spans out of a tree.
+* `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
+  text (`parseTopLevelProgram()`, `parseExpression()`, `parseBlock()`,
+  `parseExpressionOrBlock()`, by the private
+  `LanguageParser`). An expression's literals are read by the private
+  `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag
+  forms (any quoted tag, and an unquoted tag with a prefix and no version).
+* `flan-exec/` (`@this/flan-exec`): Flan's evaluation. `FlanRuntime`
+  prepares an AST for evaluation, translating it once into private internal
+  objects which carry the behavior: `prepareTopLevelProgram()` makes a
+  `PreparedTopLevelProgram`, whose `run(env, onResult, item)` evaluates the
+  statements in order and emits each expression's result to `onResult`, and `prepareExpression()` makes a
+  `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
+  the expression produces none, and whose `evaluateElseNull(env)` returns
+  `null` then, for a caller which accepts that. An `Environment` holds the
+  bindings; `Vat` has the vat's `IotaFactory` and makes the standard global
+  environment from `@this/std-core`'s `BuiltIns`. A program evaluates in
+  environments made from `new Vat().globalEnvironment`. `new Vat({ stdout,
+  stderr })` gives the vat's streams their print sinks, where what a program
+  prints goes (`@this/std-print`'s `TextPrintSink` is one over a function that
+  takes text, which styles a printed value when the program's options ask for
+  it); a stream given none is not bound. It does not depend on `@this/flan-parse`.
+* `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
+  part of the implementation (`src/flan-system/`, beside this tree, the same
+  for every implementation). `SystemFlan` loads a module the first time it
+  is asked for, in a vat of its own with no capabilities, and calls its
+  functions with plain JS values in and out. The modules' text is not in the
+  package's source: `scripts/dev-build` embeds it in the built package
+  (`generated/sources.js`).
+* `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
+  byte stream the manual's hashing page specifies, digested with `Sha256`),
+  over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and
+  an encoding of identity, for an algorithm built on it. Nothing registers it on import; `Flan.init()`
+  does.
+* `hash-flan/` (`@this/hash-flan`): `FlanHash`, the `flan` hash algorithm, which
+  hashes identity-bearing objects too: SHA-256 over `flan:` and then the
+  stream `@this/hash-fid1`'s `Fid1Stream` makes, the `fid1` stream with an
+  encoding of identity. Nothing registers it on import; `Flan.init()`
+  does.
+* `hash-sha256/` (`@this/hash-sha256`): `HashSha256`, the `sha256` hash
+  algorithm (the raw `Sha256` digest of a `blob` value, throwing a runtime
+  error for any other type). Nothing registers it on import; `Flan.init()`
+  does.
+* `flan/` (`@this/flan`): the library's public API; re-exports every
+  package above, plus `Flan`, whose `init()` a program calls once, and
+  whose promise it awaits, before hashing: it registers the hash algorithms,
+  `Fid1`, `FlanHash`, and `HashSha256` by default, or the list it is given, and makes sure
+  `Sha256` has its implementation. This is what a library distribution ships.
+* `cli-common/` (`@this/cli-common`): what the command-line tools share. The
+  `--tty` option (`TtyOptions`), the default palettes (`DefaultPalette`) and
+  what `--tty`'s `paletteOverrides` give to lay over them
+  (`PaletteOverride`, `DepthColor`): which palette output is styled by is
+  the tools' business, and the library has no default one. Also the write
+  formats (`WriteFormat`), usage and located errors and option files
+  (`CliTool`), reading text (`TextInput`), the locations of spans
+  (`SpanLocations`), output batching (`OutputBuffer`), the terminal
+  background query's replies (`TerminalReply`, `ColorMode`).
+  Runtime-neutral.
+* `cli-node/` (`@this/cli-node`): the Node side of the tools, `NodeIo` and
+  `TerminalQuery`, which only the tools' `bin/` entries use. The one
+  Node-only package; the browser test run leaves out its tests.
+* `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`, whose Node side is
+  `@this/cli-node`'s `NodeIo`. `fvi` decides how the results are
+  printed and does none of the printing: it resolves its options and what
+  it finds out about the output into a format and the options its data
+  format's `write()` takes, and prints each result with a `ValuePrinter` for
+  them.
+* `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `bin/flan.js`, which runs a Flan
+  program once with its arguments (or writes its AST, `--debug-ast`).
+
+Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
+`flan/test/` holds the conformance tests, which exercise the whole API.
+They run under Node (with Jest) and in Chromium (bundled, with a
+Jest-compatible harness); see `src/tester/README.md`. A package may also have
+a `bench/`, its benchmarks, `<Subject>.bench.js`, which `scripts/dev-bench`
+runs (see `src/tester/README.md` again).
+
+Nothing is built or installed in this directory. `scripts/dev-build` assembles
+the packages under `out/flan-js/node_modules/@this/` and generates the
+`out/flan-js/bin/fvi.js` runner; `scripts/dev-test` runs the tests from
+there. See `docs/development/building.md`.

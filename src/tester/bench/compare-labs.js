@@ -1,7 +1,7 @@
 /**
- * Compares fabrival's hashing with that of the Common Fabric `labs` project:
+ * Compares flan's hashing with that of the Common Fabric `labs` project:
  * the same logical values, built on each side from one seeded source
- * (`HashCompareCase`), hashed with `fid1` by fabrival under Node
+ * (`HashCompareCase`), hashed with `fid1` by flan under Node
  * (`compare-labs-node.js`, over a built tree) and by `labs`' value hasher
  * under Deno (`compare-labs-deno.js`, over a `labs` checkout). First each
  * side hashes every value of every selected case once, and we compare the
@@ -13,7 +13,7 @@
  * (`HashCompareSide` states how they are made). The report gives the load
  * average at the start, each side's runtime and the `labs` commit, and one
  * table (`FigureComparison`): per case, nanoseconds per hash on each side,
- * the median over the rounds with its spread, the ratio of fabrival's
+ * the median over the rounds with its spread, the ratio of flan's
  * median to `labs`', and a verdict; then the SHA-256 backends of each side
  * on 32 bytes, 1 KiB, and 1 MiB, in nanoseconds per digest. Node-only; the
  * logic with branches is in the runtime-neutral classes beside it.
@@ -30,7 +30,7 @@
  *
  * Usage: `node compare-labs.js <tree-dir> --labs=<dir> [--deno=<path>]
  * [--rounds=<n>] [--time=<ms>] [--only=<text>]`, where `<tree-dir>` is a
- * built product tree (`out/fabrival-js`) and `--labs` a `labs` checkout.
+ * built product tree (`out/flan-js`) and `--labs` a `labs` checkout.
  * `--deno` is the Deno to run (default `deno`, found on the `PATH`);
  * `--rounds` is how many times each side is timed (default 3); `--time` is
  * how long each case is timed per round, in msec (default 1000); `--only`
@@ -54,8 +54,8 @@ const THIS_DIR = dirname(fileURLToPath(import.meta.url));
 /** @type {string} The label of the `labs` side. */
 const LABS = 'labs';
 
-/** @type {string} The label of the fabrival side. */
-const FABRIVAL = 'fabrival';
+/** @type {string} The label of the flan side. */
+const FLAN = 'flan';
 
 /**
  * Parses the command line.
@@ -168,7 +168,7 @@ function labsCommitOf(labsDir) {
  * @returns {object} The side's result, as `HashCompareSide` made it.
  */
 function runSide(side, options, sideArgs) {
-  if (side === FABRIVAL) {
+  if (side === FLAN) {
     return JSON.parse(run(execPath, [
       join(THIS_DIR, 'compare-labs-node.js'), options.treeDir, ...sideArgs
     ]));
@@ -197,20 +197,20 @@ function runSide(side, options, sideArgs) {
  * @returns {FigureComparison} The comparison.
  */
 function backendComparisonOf(backends) {
-  const result = new FigureComparison(LABS, FABRIVAL);
+  const result = new FigureComparison(LABS, FLAN);
   const sizes  = Object.keys(backends[LABS][0]);
 
   for (const size of sizes) {
     const names = new Set();
 
-    for (const side of [LABS, FABRIVAL]) {
+    for (const side of [LABS, FLAN]) {
       for (const name of Object.keys(backends[side][0][size])) {
         names.add(name);
       }
     }
 
     for (const name of names) {
-      for (const side of [LABS, FABRIVAL]) {
+      for (const side of [LABS, FLAN]) {
         for (const round of backends[side]) {
           const ns = round[size][name];
 
@@ -246,20 +246,20 @@ function main() {
   console.log(`load average at start: ${load} (1, 5, 15 min; `
     + `${cpus().length} CPUs)`);
   console.log(`labs: ${options.labsDir} at ${commit}`);
-  console.log(`fabrival: ${options.treeDir}`);
+  console.log(`flan: ${options.treeDir}`);
 
   stderr.write('digests\n');
 
   const labsDigests     = runSide(LABS, options, ['digests', onlyArg]);
-  const fabrivalDigests = runSide(FABRIVAL, options, ['digests', onlyArg]);
+  const flanDigests = runSide(FLAN, options, ['digests', onlyArg]);
   const mismatches      = HashCompareSide.mismatchesOf(
-    labsDigests.digests, fabrivalDigests.digests);
+    labsDigests.digests, flanDigests.digests);
   const caseCount       = Object.keys(labsDigests.digests).length;
   const valueCount      = Object.values(labsDigests.digests)
     .reduce((n, d) => n + d.length, 0);
 
   console.log(`${LABS} runtime: ${labsDigests.runtime}`);
-  console.log(`${FABRIVAL} runtime: ${fabrivalDigests.runtime}`);
+  console.log(`${FLAN} runtime: ${flanDigests.runtime}`);
 
   if (mismatches.length !== 0) {
     console.log(`DIGESTS DIFFER, so nothing is timed (${mismatches.length} `
@@ -276,19 +276,19 @@ function main() {
   console.log(`digests: identical on all ${valueCount} value(s) of `
     + `${caseCount} case(s)`);
 
-  const comparison = new FigureComparison(LABS, FABRIVAL);
-  const sides      = [LABS, FABRIVAL];
+  const comparison = new FigureComparison(LABS, FLAN);
+  const sides      = [LABS, FLAN];
   const timeArgs   = ['times', onlyArg, `--time=${options.time}`];
   /**
    * @type {{ [side: string]:
    *   Array<{ [size: string]: { [backend: string]: number } }> }}
    */
-  const backends   = { [LABS]: [], [FABRIVAL]: [] };
+  const backends   = { [LABS]: [], [FLAN]: [] };
 
   for (let round = 1; round <= options.rounds; round++) {
     stderr.write(`round ${round} of ${options.rounds}\n`);
 
-    // Odd rounds run `labs` first; even rounds, fabrival.
+    // Odd rounds run `labs` first; even rounds, flan.
     const order = ((round % 2) === 1) ? sides : [...sides].reverse();
 
     for (const side of order) {
@@ -302,7 +302,7 @@ function main() {
     }
   }
 
-  console.log(`(${options.rounds} round(s); ratio is ${FABRIVAL} over `
+  console.log(`(${options.rounds} round(s); ratio is ${FLAN} over `
     + `${LABS}; a verdict needs the spreads apart)`);
 
   for (const line of comparison.format()) {

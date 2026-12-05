@@ -1067,10 +1067,10 @@ $ fvi --read-value='{ a: 1, b: [2, 3] }' 'it["b"].length'
 them are required to behave identically; the conformance suite (see
 `conformance/README.md`) checks each of them against the same cases.
 
-* `src/fabrival-js`: pure JavaScript, run with Node.
-* `src/fabrival-rust`: a native Rust binary, and a WASM build (`fvi.wasm`,
+* `src/flan-js`: pure JavaScript, run with Node.
+* `src/flan-rust`: a native Rust binary, and a WASM build (`fvi.wasm`,
   targeting `wasip2`) runnable via `wasmtime`.
-* `src/fabrival-js-wasm`: JavaScript bindings to the Rust WASM library, run with
+* `src/flan-js-wasm`: JavaScript bindings to the Rust WASM library, run with
   Node.
 
 See the `README.md` in each of those directories, and

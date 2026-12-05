@@ -42,7 +42,7 @@
  *
  * Usage: `node run-cli.js <tree-dir> [--sea=<path>] [--runs=<n>]
  * [--size=<MB>] [--only=<text>] [--keep]`, where `<tree-dir>` is the built
- * tree `out/fabrival-js`. `--runs` is how many runs to report per case
+ * tree `out/flan-js`. `--runs` is how many runs to report per case
  * (default 3); `--size` is the approximate size of each input, in megabytes
  * (default 10); `--only` restricts the run to the cases whose name contains
  * the text (the latency cases are named `<executable>/latency`, and the
@@ -206,7 +206,7 @@ function writeRepeated(path, text, times) {
  */
 async function makeInputs(treeDir, dir, names, size) {
   const library = await importFrom(
-    treeDir, 'node_modules', '@this', 'fabrival', 'index.js');
+    treeDir, 'node_modules', '@this', 'flan', 'index.js');
   const { inputOf, withSymbols } = await importFrom(
     treeDir, 'node_modules', '@this', 'fvi', 'bench', 'Fvi.bench.js');
   const docs    = new Map(documents().map((d) => [d.name, d.value]));

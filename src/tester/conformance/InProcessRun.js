@@ -62,7 +62,7 @@ function inputOver(bytes) {
 
 /**
  * Runner of conformance commands in-process, through the library's `Fvi.run()`
- * (and `Flan.run()`, for a `flan` command),
+ * (and `FlanCmd.run()`, for a `flan` command),
  * as `conformance/README.md` ("The in-process run") describes: a command line
  * `CommandLine` recognizes, with a case file's file sections as its inputs and
  * no file to write, and `| quote` as a second run. Built over the library
@@ -77,8 +77,8 @@ export class InProcessRun {
   /**
    * Makes a runner over the given library pieces.
    *
-   * @param {{ Fvi: object, Flan?: object, Utf8: object }} library The
-   *   library's `Fvi`, `Flan` (optional: without it, a `flan` command
+   * @param {{ Fvi: object, FlanCmd?: object, Utf8: object }} library The
+   *   library's `Fvi`, `FlanCmd` (optional: without it, a `flan` command
    *   cannot be run), and `Utf8` classes.
    * @returns {{ runCommand: Function }} `runCommand(file, command, before)`
    *   runs a recognized command (a `CommandLine`) of a `CaseFile`, with the
@@ -87,14 +87,14 @@ export class InProcessRun {
    *   would report them under `set -o pipefail`.
    */
   static forLibrary(library) {
-    const { Fvi, Flan = null, Utf8 } = library;
+    const { Fvi, FlanCmd = null, Utf8 } = library;
 
     const runTool = (tool, file, args, stdin, env) => {
       const output = new Output();
-      const run    = (tool === 'flan') ? Flan : Fvi;
+      const run    = (tool === 'flan') ? FlanCmd : Fvi;
 
       if (run === null) {
-        throw new Error('No `Flan` to run a `flan` command.');
+        throw new Error('No `FlanCmd` to run a `flan` command.');
       }
 
       const status = run.run(args, {

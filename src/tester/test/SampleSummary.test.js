@@ -1,4 +1,4 @@
-import { SampleSummary } from 'fabrival-tester/bench/SampleSummary.js';
+import { SampleSummary } from 'flan-tester/bench/SampleSummary.js';
 
 describe('of()', () => {
   test('summarizes one measurement', () => {

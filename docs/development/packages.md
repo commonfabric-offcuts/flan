@@ -1,7 +1,7 @@
 Package dependencies
 ====================
 
-The packages of the JavaScript implementation, under `src/fabrival-js/`, and
+The packages of the JavaScript implementation, under `src/flan-js/`, and
 their dependencies on one another, as each package's `package.json` declares
 them. An arrow goes from a package to a package it depends on, so a package is
 drawn above what it depends on. The graph is transitively reduced: a

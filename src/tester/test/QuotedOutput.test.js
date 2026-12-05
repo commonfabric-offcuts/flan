@@ -1,4 +1,4 @@
-import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
+import { QuotedOutput } from 'flan-tester/conformance/QuotedOutput.js';
 
 describe('expectationLines()', () => {
   test('writes a string with no newline that fits as a single-line string', () => {

@@ -61,7 +61,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
     fixture into case files for the `labs/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`
-    state what it skips. The unit test `fabrival/test/hashFixture.test.js`
+    state what it skips. The unit test `flan/test/hashFixture.test.js`
     checks the byte stream of every entry in-process.
   * `LabsFixtures.js`: the two `labs` fixtures (names, paths within `labs`,
     where their copies live), and the parsing and shape check of a copy and
@@ -173,7 +173,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   project's: it checks that both sides give identical digests of every value,
   then times them alternately and reports one table through
   `FigureComparison`; `scripts/dev-bench --labs` wraps it. Its sides are
-  `compare-labs-node.js` (fabrival, over a built tree) and
+  `compare-labs-node.js` (flan, over a built tree) and
   `compare-labs-deno.js` (`labs`, under Deno, importing `labs` modules by
   path from a checkout); the runtime-neutral parts both import are
   `HashCompareCase.js` (the cases, as plain data from one seeded source) and
@@ -211,7 +211,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     arguments).
 
   The unit tests run the comparison with made-up builds, and
-  `fabrival/test/diffTool.test.js`, in the library tree, runs it over the
+  `flan/test/diffTool.test.js`, in the library tree, runs it over the
   library: the generators' texts against the parser, and `fvi` against itself
   and against an altered copy.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
@@ -226,8 +226,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).
 
-Tests in any tree import this tooling as `fabrival-tester/<path>`, for example
-`fabrival-tester/conformance/CaseFile.js`. Nothing is installed into the
+Tests in any tree import this tooling as `flan-tester/<path>`, for example
+`flan-tester/conformance/CaseFile.js`. Nothing is installed into the
 tree to make that work: `jest.config.mjs` maps the prefix with
 `moduleNameMapper`, and `build-bundle.js` with an `esbuild` alias, both to this
 directory.

@@ -1,4 +1,4 @@
-// The dependencies of the packages under `src/fabrival-js/`, as their
+// The dependencies of the packages under `src/flan-js/`, as their
 // `package.json` files declare them, transitively reduced: a dependency
 // which another dependency of the same package implies is not drawn.
 //
@@ -18,9 +18,9 @@ digraph packages {
   "codec-json";
   "data-model";
   "error";
-  "fabrival";
   "flan";
   "flan-ast";
+  "flan-cmd";
   "flan-exec";
   "flan-parse";
   "flan-system";
@@ -39,7 +39,7 @@ digraph packages {
   "text-width";
   "util";
 
-  "cli-common" -> "fabrival";
+  "cli-common" -> "flan";
   "cli-node" -> "cli-common";
   "codec-debug" -> "codec-fval1";
   "codec-fval1" -> "fval-syntax";
@@ -51,11 +51,11 @@ digraph packages {
   "codec-json" -> "output";
   "data-model" -> "text-width";
   "data-model" -> "util";
-  "fabrival" -> "flan-system";
-  "fabrival" -> "hash-flan";
-  "fabrival" -> "hash-sha256";
-  "flan" -> "cli-node";
+  "flan" -> "flan-system";
+  "flan" -> "hash-flan";
+  "flan" -> "hash-sha256";
   "flan-ast" -> "fval-syntax";
+  "flan-cmd" -> "cli-node";
   "flan-exec" -> "std-core";
   "flan-parse" -> "flan-ast";
   "flan-system" -> "flan-exec";

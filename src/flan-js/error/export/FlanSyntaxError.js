@@ -1,0 +1,1507 @@
+import { FlanError } from '#x/FlanError';
+
+/**
+ * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
+ *   StandardPayloadProblem
+ */
+
+/**
+ * Error reported when text (a value, a stream of values, or an expression)
+ * does not parse. Construct instances with the static factories, one per
+ * situation; each takes the facts of the situation followed by a `location`,
+ * `{ path, line, column, valueIndex }`, where all but `line` and `column` may
+ * be omitted.
+ *
+ * A located error carries the 1-based line and column at which the problem
+ * was detected, and its message begins with them (and the source path, if
+ * any): `<path>:<line>:<column>: <message>`. A parser asked for minimal
+ * errors (the `errors: 'minimal'` read option) does not track positions, and
+ * its errors have `null` for the line and column; the message is then the
+ * bare message text. Either way, an error from a parser's document level
+ * (reading a series of values, or exactly one) carries the 0-based index of
+ * the value being read, which is the count of values read before it (so
+ * always `0` when reading exactly one value); an error from anywhere else
+ * carries `null`.
+ */
+export class FlanSyntaxError extends FlanError {
+  /** @type {?string} The path (or other designation) of the source, if any. */
+  #path;
+
+  /** @type {?number} The 1-based line number, or `null` if not located. */
+  #line;
+
+  /** @type {?number} The 1-based column number, or `null` if not located. */
+  #column;
+
+  /**
+   * @type {?number} The 0-based index of the value being read, in a series,
+   * or `null`.
+   */
+  #valueIndex;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} message The message, without any location information.
+   * @param {{ path?: ?string, line: ?number, column: ?number,
+   *   valueIndex?: ?number }} location Where the problem was detected.
+   *   `path` is the file path or other designation of the source (such as
+   *   `stdin`), or `null` if the source has no name; when present it
+   *   prefixes a located message. `line` and `column` are both `null` for an
+   *   error that is not located. `valueIndex` is the 0-based index of the
+   *   value being read, when a parser's document level is reading values.
+   */
+  constructor(message, { path = null, line, column, valueIndex = null }) {
+    super((line === null)
+      ? message
+      : `${(path === null) ? '' : `${path}:`}${line}:${column}: ${message}`);
+    this.#path       = path;
+    this.#line       = line;
+    this.#column     = column;
+    this.#valueIndex = valueIndex;
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {?number} The 1-based column number, or `null`. */
+  get column() {
+    return this.#column;
+  }
+
+  /** @returns {?number} The 1-based line number, or `null`. */
+  get line() {
+    return this.#line;
+  }
+
+  /**
+   * @returns {?string} The path (or other designation) of the source text, or
+   * `null` if it has none.
+   */
+  get path() {
+    return this.#path;
+  }
+
+  /**
+   * @returns {?number} The 0-based index of the value being read when the
+   * problem was found (so also the count of values read before it), when a
+   * parser's document level was reading values; else `null`.
+   */
+  get valueIndex() {
+    return this.#valueIndex;
+  }
+
+  //
+  // Static members
+  //
+
+  /** @override */
+  static NAME = 'FlanSyntaxError';
+
+  /**
+   * @type {RegExp} Matcher for a single character which is not graphic: a
+   * control, format, surrogate, private-use, or unassigned character, or a
+   * separator other than an ordinary space.
+   */
+  static #NON_GRAPHIC_REGEX = /^(?:\p{C}|\p{Zl}|\p{Zp}|[^\P{Zs} ])$/u;
+
+  /**
+   * A `\u{...}` escape whose code point is beyond `10ffff`.
+   *
+   * @param {string} hex The hex digits as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static codePointOutOfRange(hex, location) {
+    return new FlanSyntaxError(`Code point out of range: \`\\u{${hex}}\`.`, location);
+  }
+
+  /**
+   * Something expected was not found. This is the general-purpose factory for
+   * the many "expected X" situations.
+   *
+   * @param {string} what Description of what was expected, e.g. `` `]` `` or
+   *   `a value`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static expected(what, location) {
+    return new FlanSyntaxError(`Expected ${what}.`, location);
+  }
+
+  /**
+   * The base64 digits of a `blob` or `hash` value containing a
+   * standard-base64 character (`+` or `/`), where base64url is required.
+   *
+   * @param {string} char The character.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static base64PayloadStandardCharacter(char, location) {
+    return new FlanSyntaxError(
+      `Invalid base64 payload: \`${char}\` is a standard base64 character; base64url uses \`-\` and \`_\`.`,
+      location);
+  }
+
+  /**
+   * A base64 payload whose length is 1 more than a multiple of 4, which no
+   * byte sequence encodes to.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static base64PayloadBadLength(location) {
+    return new FlanSyntaxError('Invalid base64 payload: Invalid base64url length.', location);
+  }
+
+  /**
+   * A base64 payload with `=` padding, which is not allowed.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static base64PayloadPadded(location) {
+    return new FlanSyntaxError('Invalid base64 payload: Padding is not allowed.', location);
+  }
+
+  /**
+   * A base64 payload whose final character carries non-zero leftover bits.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static base64PayloadNonCanonical(location) {
+    return new FlanSyntaxError('Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.', location);
+  }
+
+  /**
+   * An array longer than this implementation can hold, as a hole run can
+   * make one: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most elements an array can hold.
+   * @param {object} location Where: the count that would pass the limit.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static arrayTooLong(max, location) {
+    return new FlanSyntaxError(`Array too long: more than ${max} elements.`, location);
+  }
+
+  /**
+   * An integer whose magnitude has more bits than this implementation's
+   * integers can: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most bits an integer's magnitude can have.
+   * @param {object} location Where: the literal or state.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static intTooLarge(max, location) {
+    return new FlanSyntaxError(`\`int\` too large: more than ${max} bits.`, location);
+  }
+
+  /**
+   * A container nested deeper than this implementation reads: an
+   * implementation limit on the formats, not a rule of the data model.
+   *
+   * @param {number} max The most levels a reader takes.
+   * @param {object} location Where: the token that opens the container.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static nestingTooDeep(max, location) {
+    return new FlanSyntaxError(`Nesting too deep: more than ${max} levels.`, location);
+  }
+
+  /**
+   * The digits of a `blob` or `hash` value, taken together, longer than this
+   * implementation can hold as one string: an implementation limit, not a
+   * rule of the formats.
+   *
+   * @param {number} max The most UTF-16 code units a string can hold.
+   * @param {object} location Where: the run of digits that would pass the
+   *   limit.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static payloadTooLong(max, location) {
+    return new FlanSyntaxError(`Payload too long: more than ${max} digits.`, location);
+  }
+
+  /**
+   * A token whose text is longer than this implementation can hold as one
+   * string: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most UTF-16 code units a string can hold.
+   * @param {object} location Where: the start of the token.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static tokenTooLong(max, location) {
+    return new FlanSyntaxError(`Token too long: more than ${max} UTF-16 code units.`, location);
+  }
+
+  /**
+   * A hole count (`void * <N>`) which is not a positive integer.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static holeCountNotPositive(location) {
+    return new FlanSyntaxError('Hole count must be a positive integer.', location);
+  }
+
+  /**
+   * A backslash escape in a string which is not one of the recognized ones.
+   *
+   * @param {string} char The character after the backslash.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidEscape(char, location) {
+    return new FlanSyntaxError(`Invalid escape: \`\\${char}\`.`, location);
+  }
+
+  /**
+   * A run of characters among the hex digits of a `blob` or `hash` value
+   * which are not all hex digits.
+   *
+   * @param {string} run The run as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidHexDigits(run, location) {
+    return new FlanSyntaxError(`Invalid hex digits: \`${run}\`.`, location);
+  }
+
+  /**
+   * A token that looks like a number but is not a valid one.
+   *
+   * @param {string} token The token as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidNumber(token, location) {
+    return new FlanSyntaxError(`Invalid number: \`${token}\`.`, location);
+  }
+
+  /**
+   * An unquoted record key which is neither an identifier nor a minimal whole
+   * number.
+   *
+   * @param {string} word The key as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidRecordKey(word, location) {
+    return new FlanSyntaxError(`Invalid record key: \`${word}\`.`, location);
+  }
+
+  /**
+   * An unquoted instance or hash tag which does not fit the tag syntax, or
+   * a `#` and a run beginning with a digit which is not the base `0x`.
+   *
+   * @param {string} word The tag as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidTag(word, location) {
+    return new FlanSyntaxError(`Invalid tag: \`${word}\`.`, location);
+  }
+
+  /**
+   * A binary operator or a conditional's `?` in an operand marked with a
+   * prefix `?` (as an argument in `f(?x)`), which must be one operand, so
+   * that what the mark applies to is plain: `f(?a ?? b)` is written
+   * `f(?(a ?? b))`.
+   *
+   * @param {string} operator The operator, as written.
+   * @param {object} location Where the operator is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static compoundMarkedOperand(operator, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${operator}\` in an operand marked with \`?\` without`
+      + ' parentheses.', location);
+  }
+
+  /**
+   * An element, a spread, or a run of holes after an indexed entry in an
+   * array literal, where the indexed entries come last.
+   *
+   * @param {string} what What follows the indexed entry: `an element`,
+   *   `a spread`, or `a run of holes`.
+   * @param {object} location Where: the start of what follows.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static afterIndexedEntry(what, location) {
+    return new FlanSyntaxError(
+      `Cannot use ${what} after an indexed entry; indexed entries come last`
+      + ' in an array literal.', location);
+  }
+
+  /**
+   * An indexed entry of an array literal whose index is neither an `int`
+   * literal nor an expression in parentheses.
+   *
+   * @param {object} location Where: the index, or the `:` after it.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static indexedEntryIndex(location) {
+    return new FlanSyntaxError(
+      'An indexed entry\'s index must be an `int` literal or in parentheses.',
+      location);
+  }
+
+  /**
+   * An indexed entry of an array literal whose index is a negative `int`
+   * literal.
+   *
+   * @param {string} index The index, as text.
+   * @param {object} location Where: the index.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static indexedEntryNegative(index, location) {
+    return new FlanSyntaxError(
+      `An indexed entry's index must not be negative; got \`${index}\`.`,
+      location);
+  }
+
+  /**
+   * A slice form with neither a start nor an end (`x[..]`, `x[..!]`), which
+   * would be the value itself.
+   *
+   * @param {string} separator The separator as written: `..` or `..!`.
+   * @param {object} location Where: the separator.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static sliceWithoutBounds(separator, location) {
+    return new FlanSyntaxError(
+      `A slice needs a start, an end, or both; \`x[${separator}]\` would be`
+      + ' `x` itself.', location);
+  }
+
+  /**
+   * A spread in a bracket form, which holds one expression; a spread argument
+   * is written in a method call of `op []` instead.
+   *
+   * @param {object} location Where: the `...`.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static spreadInBracketForm(location) {
+    return new FlanSyntaxError(
+      'Cannot use a spread in a bracket form; write it in a method call,'
+      + ' `."op []"(...)`.', location);
+  }
+
+  /**
+   * A format prefix written at the start of an expression, where a literal
+   * takes none.
+   *
+   * @param {string} prefix The prefix as written, colon included.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static formatPrefixInExpression(prefix, location) {
+    return new FlanSyntaxError(
+      `Cannot use the format prefix \`${prefix}\` in an expression.`, location);
+  }
+
+  /**
+   * An `=`, or a compound assignment operator such as `+=`, inside an
+   * expression: an assignment is a statement and not an expression, so
+   * `if (x = 1)`, `f(x += 1)`, and `a = b = c` are errors.
+   *
+   * @param {string} operator The operator, `=` or a compound one.
+   * @param {object} location Where the operator is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static assignmentInExpression(operator, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${operator}\` in an expression.`, location);
+  }
+
+  /**
+   * An `=`, or a compound assignment operator such as `+=`, after an
+   * expression statement's whole expression, when that expression is no
+   * variable's name alone: only a variable is assigned, so `x.y = 1`,
+   * `(x) += 1`, and `1 = 1` are errors.
+   *
+   * @param {object} location Where the operator is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static assignmentToExpression(location) {
+    return new FlanSyntaxError(
+      'Cannot assign to an expression; only to a variable.', location);
+  }
+
+  /**
+   * The word which begins a declaration, `const` or `let`, anywhere but at
+   * the start of a statement: it begins a declaration, which is a statement
+   * and not an expression, and it is no variable's name.
+   *
+   * @param {string} word The word.
+   * @param {object} location Where the word is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static constNotStatement(word, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${word}\` except to begin a statement.`, location);
+  }
+
+  /**
+   * A `=>` statement which is not the last of a block: a block's result
+   * ends it, so only the `}` (or, for a block without braces, the end of
+   * the text) may follow, after an optional `;`.
+   *
+   * @param {object} location Where what follows the result is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultNotLast(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `=>` statement except as the last of a block.', location);
+  }
+
+  /**
+   * A `=>` statement outside every block: in a top-level program, whose
+   * statements produce their values one by one and which has no result.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultOutsideBlock(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `=>` statement outside a block.', location);
+  }
+
+  /**
+   * An `else` which does not follow the `}` of an `if`'s block on the same
+   * line: one which begins a statement (after a line break, which ends the
+   * `if`), or which stands anywhere else an `if` has not just ended.
+   *
+   * @param {object} location Where the `else` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static elseWithoutIf(location) {
+    return new FlanSyntaxError(
+      'Cannot use `else` except after the `}` of an `if`, on the same line.',
+      location);
+  }
+
+  /**
+   * A `break` (other than a named one) or `continue` with no `while` around
+   * it: those words end the innermost `while` they are written in, or its
+   * iteration. When the `break`'s value is just the name of a `block` around
+   * it, the message says how to break that block instead.
+   *
+   * @param {string} word The word: `break` or `continue`.
+   * @param {object} location Where the word is.
+   * @param {?string} [blockName] The name of the `block` the `break` names,
+   *   or `null` if none.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static loopEscapeOutsideLoop(word, location, blockName = null) {
+    const hint = (blockName === null)
+      ? ''
+      : `; to break the block \`${blockName}\`, write `
+        + `\`break ${blockName} => <value>\` or \`break ${blockName} => void\``;
+
+    return new FlanSyntaxError(
+      `Cannot use \`${word}\` outside a loop${hint}.`, location);
+  }
+
+  /**
+   * A `return` with no function around it: `return` escapes the innermost
+   * function it is written in.
+   *
+   * @param {object} location Where the word is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static returnOutsideFunction(location) {
+    return new FlanSyntaxError(
+      'Cannot use `return` outside a function.', location);
+  }
+
+  /**
+   * A `continue` followed by a value: a `continue` takes none.
+   *
+   * @param {object} location Where the value begins.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static continueWithValue(location) {
+    return new FlanSyntaxError(
+      'Cannot give a value to `continue`.', location);
+  }
+
+  /**
+   * A `=>` directly after a `break` or a `return`, where the value follows
+   * the keyword directly (a named `break`'s `=>` follows its name).
+   *
+   * @param {string} form The form as written, `break` or `return`.
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static escapeValueArrow(form, location) {
+    return new FlanSyntaxError(
+      `Cannot use a \`=>\` after \`${form}\`: write \`${form} <value>\`.`,
+      location);
+  }
+
+  /**
+   * A form which ends the expression it begins (an `if`, a `block`, a
+   * `while`, a `fn`, a `break`, a `continue`, or a `return`), used as the
+   * operand of an operator, or followed by an access, without parentheses
+   * around it: such a form stands as an operand only in parentheses.
+   *
+   * @param {string} word The word which begins the form: `if`, `block`,
+   *   `while`, `fn`, `break`, `continue`, or `return`.
+   * @param {object} location Where the operator or access is, or, for an
+   *   operator before the form, where the form is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static formNotOperand(word, location) {
+    const article = /^[aeiou]/.test(word) ? 'an' : 'a';
+
+    return new FlanSyntaxError(
+      `Cannot use ${article} \`${word}\` as an operand without parentheses.`,
+      location);
+  }
+
+  /**
+   * A postfix form (`.`, `[`, or `(`) right after a presence test `x?`,
+   * which ends its operand's postfix forms: `x?.y` would call `y` on the
+   * test's `boolean`, which is surely not what was meant.
+   *
+   * @param {string} text The token which follows the `?`.
+   * @param {object} location Where that token is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static afterPresenceTest(text, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${text}\` after a \`?\` test without parentheses.`,
+      location);
+  }
+
+  /**
+   * A second comparison operator after the two operands of a first: the
+   * comparison operators do not chain.
+   *
+   * @param {object} location Where the second operator is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static chainedComparisons(location) {
+    return new FlanSyntaxError(
+      'Cannot chain comparison operators.', location);
+  }
+
+  /**
+   * Two binary operators of different clusters in one expression, with no
+   * parentheses to say which operands each takes: there is no precedence
+   * between clusters.
+   *
+   * @param {string} first The expression's first operator, as written.
+   * @param {string} second The other operator, as written.
+   * @param {object} location Where the other operator is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static mixedOperators(first, second, location) {
+    return new FlanSyntaxError(
+      `Cannot mix \`${first}\` with \`${second}\` without parentheses.`,
+      location);
+  }
+
+  /**
+   * A base of `**` which begins with a sign or a prefix operator (as in
+   * `-2 ** 2`), with no parentheses to say whether the sign applies to the
+   * base or to the power.
+   *
+   * @param {object} location Where the `**` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static signedPowerBase(location) {
+    return new FlanSyntaxError(
+      'Cannot use a signed operand as the base of `**` without parentheses.',
+      location);
+  }
+
+  /**
+   * A format prefix at the top level of a text which is not the one FVAL
+   * recognizes.
+   *
+   * @param {string} prefix The prefix as written, colon included.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unknownFormatPrefix(prefix, location) {
+    return new FlanSyntaxError(
+      `Unknown format prefix \`${prefix}\`.`, location);
+  }
+
+  /**
+   * An unquoted symbol whose name, after the `@`, is not a `.`-joined run of
+   * identifiers.
+   *
+   * @param {string} name The name as written, without the `@`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidSymbol(name, location) {
+    return new FlanSyntaxError(`Invalid symbol: \`@${name}\`.`, location);
+  }
+
+  /**
+   * An unquoted symbol whose `@<version>` is not a minimal whole number.
+   *
+   * @param {string} name The name as written, without the `@`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidSymbolVersion(name, location) {
+    return new FlanSyntaxError(
+      `Invalid symbol version: \`@${name}\`.`, location);
+  }
+
+  /**
+   * An instance tag whose `@<version>` is not a minimal whole number.
+   *
+   * @param {string} word The tag as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidTagVersion(word, location) {
+    return new FlanSyntaxError(`Invalid tag version: \`${word}\`.`, location);
+  }
+
+  /**
+   * A hash algorithm tag which FVAL1 does not admit: quoted, or unquoted but
+   * outside the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version
+   * required when there is a prefix). Flan admits it.
+   *
+   * @param {string} text The tag as written, quotes included if quoted.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fval1HashTagOutsideSyntax(text, location) {
+    return new FlanSyntaxError(
+      `Cannot use the hash tag \`${text}\` in FVAL1: it is not a valid tag.`,
+      location);
+  }
+
+  /**
+   * A quant unit which FVAL1 does not admit: quoted, or unquoted but outside
+   * the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version required
+   * when there is a prefix). Flan admits it.
+   *
+   * @param {string} text The unit as written, quotes included if quoted.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fval1QuantUnitOutsideSyntax(text, location) {
+    return new FlanSyntaxError(
+      `Cannot use the quant unit \`${text}\` in FVAL1: it is not a valid tag.`,
+      location);
+  }
+
+  /**
+   * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
+   * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
+   * `widget` or `core.Globals`. Flan admits it, quoted or (with a prefix)
+   * not.
+   *
+   * @param {string} text The tag as written, quotes included if quoted.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fval1InstanceTagOutsideSyntax(text, location) {
+    return new FlanSyntaxError(
+      `Cannot use the instance tag \`${text}\` in FVAL1: it is not a valid type tag.`,
+      location);
+  }
+
+  /**
+   * In Flan, a `#` followed by an identifier other than the words that begin
+   * forms of their own (`base64`, `quant`), an unquoted tag of one component
+   * with no version (`#widget`), which is not an instance: such an instance
+   * tag is written quoted.
+   *
+   * @param {string} text The identifier as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static identifierInstanceTag(text, location) {
+    return new FlanSyntaxError(
+      `The instance tag \`${text}\` must be quoted: write \`#"${text}"\`.`,
+      location);
+  }
+
+  /**
+   * A `\u` escape without a well-formed `{...}` after it.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidUnicodeEscape(location) {
+    return new FlanSyntaxError('Invalid `\\u{...}` escape.', location);
+  }
+
+  /**
+   * A multi-line string whose closing quotes have a `-` before them, and
+   * which has no lines.
+   *
+   * @param {object} location Where (the `-`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineStringDashNoLines(location) {
+    return new FlanSyntaxError(
+      'Cannot use `-` to end a multi-line string with no lines.', location);
+  }
+
+  /**
+   * A multi-line string whose closing quotes have a `-` before them, and
+   * whose last line ends with a backslash, so that it has no newline for the
+   * `-` to take off.
+   *
+   * @param {object} location Where (the `-`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineStringDashNoNewline(location) {
+    return new FlanSyntaxError(
+      'Cannot use `-` to end a multi-line string whose last line ends with `\\`.',
+      location);
+  }
+
+  /**
+   * A line of a multi-line string which has text and does not begin with the
+   * indentation of the string's closing quotes.
+   *
+   * @param {object} location Where (the line).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineStringIndentation(location) {
+    return new FlanSyntaxError(
+      'A line of a multi-line string must match the indentation of its closing quotes.',
+      location);
+  }
+
+  /**
+   * A line of a multi-line string which begins with more quotes than the
+   * string opens with, after a `-` or not.
+   *
+   * @param {number} count How many quotes the line begins with.
+   * @param {number} opening How many quotes the string opens with.
+   * @param {boolean} hasDash Whether a `-` is before the quotes.
+   * @param {object} location Where (the quotes, or the `-` before them).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineStringQuotes(count, opening, hasDash, location) {
+    const begins = hasDash ? `\`-\` and ${count} quotes` : `${count} quotes`;
+
+    return new FlanSyntaxError(
+      `Cannot begin a line of a multi-line string with ${begins}; the string opens with ${opening}.`,
+      location);
+  }
+
+  /**
+   * A line of a multi-line template which begins with `-` and a closing run of
+   * backticks, where the template has no lines for it to take a newline off.
+   *
+   * @param {object} location Where the `-` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineTemplateDashNoLines(location) {
+    return new FlanSyntaxError(
+      'Cannot use `-` to end a multi-line template with no lines.', location);
+  }
+
+  /**
+   * A content line of a multi-line template which does not begin with the
+   * indentation of the template's closing line.
+   *
+   * @param {object} location Where the line begins.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineTemplateIndentation(location) {
+    return new FlanSyntaxError(
+      'Cannot begin a line of a multi-line template without the indentation of its closing backticks.',
+      location);
+  }
+
+  /**
+   * A line of a multi-line template which begins with more backticks than its
+   * opening run has.
+   *
+   * @param {number} count How many backticks the line begins with.
+   * @param {number} opening How many the opening run has.
+   * @param {boolean} hasDash Whether a `-` comes before them.
+   * @param {object} location Where the line's `-` or backticks begin.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineTemplateTicks(count, opening, hasDash, location) {
+    const begins = hasDash ? `\`-\` and ${count} backticks` : `${count} backticks`;
+
+    return new FlanSyntaxError(
+      `Cannot begin a line of a multi-line template with ${begins}; the template opens with ${opening}.`,
+      location);
+  }
+
+  /**
+   * A raw control character (other than tab, and a line break in a
+   * multi-line template) in a template's text, which has no escapes.
+   *
+   * @param {number} codePoint The character's code point.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static templateControlCharacter(codePoint, location) {
+    return new FlanSyntaxError(
+      `Control character \`\\u{${codePoint.toString(16)}}\` cannot appear in a template.`,
+      location);
+  }
+
+  /**
+   * A template hole with no value: nothing in it, or a keyword argument
+   * first.
+   *
+   * @param {object} location Where the hole begins.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static templateHoleNoValue(location) {
+    return new FlanSyntaxError(
+      'A template hole must begin with its value.', location);
+  }
+
+  /**
+   * A template hole with more than one value.
+   *
+   * @param {object} location Where the hole begins.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static templateHoleOneValue(location) {
+    return new FlanSyntaxError(
+      'A template hole holds one value, then any keyword arguments.',
+      location);
+  }
+
+  /**
+   * A template hole whose value is a spread.
+   *
+   * @param {object} location Where the spread is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static templateHoleSpread(location) {
+    return new FlanSyntaxError(
+      'Cannot use a spread as a template hole\'s value.', location);
+  }
+
+  /**
+   * A multi-line template's declared hole marker of a single `$`, which is
+   * the default marker already.
+   *
+   * @param {object} location Where the `$` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static templateMarkerTooShort(location) {
+    return new FlanSyntaxError(
+      'A declared hole marker must be two or more `$`.', location);
+  }
+
+  /**
+   * A template whose text ends (or, for a single-line one, whose line ends)
+   * before its close.
+   *
+   * @param {object} location Where the text or the line ends.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unterminatedTemplate(location) {
+    return new FlanSyntaxError('Unterminated template.', location);
+  }
+
+  /**
+   * A keyword argument given twice in one call.
+   *
+   * @param {string} key The keyword.
+   * @param {object} location Where the second one is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static keywordArgTwice(key, location) {
+    return new FlanSyntaxError(
+      `Cannot give the keyword argument \`${key}\` twice.`, location);
+  }
+
+  /**
+   * A keyword parameter declared twice in one function's parameters.
+   *
+   * @param {string} key The keyword.
+   * @param {object} location Where the second one is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static keywordParameterTwice(key, location) {
+    return new FlanSyntaxError(
+      `Cannot declare the keyword parameter \`${key}\` twice.`, location);
+  }
+
+  /**
+   * A positional argument after a keyword argument, in a call's arguments.
+   *
+   * @param {object} location Where the positional argument is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static positionalAfterKeyword(location) {
+    return new FlanSyntaxError(
+      'Cannot put a positional argument after a keyword argument.',
+      location);
+  }
+
+  /**
+   * A positional parameter after a keyword parameter, in a function's
+   * parameters.
+   *
+   * @param {string} name The positional parameter's name.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static positionalParameterAfterKeyword(name, location) {
+    return new FlanSyntaxError(
+      `Cannot put the positional parameter \`${name}\` after a keyword parameter.`,
+      location);
+  }
+
+  /**
+   * A required parameter after an optional one, in a function's parameters.
+   *
+   * @param {string} name The required parameter's name.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static requiredAfterOpt(name, location) {
+    return new FlanSyntaxError(
+      `Cannot put the required parameter \`${name}\` after an optional one.`,
+      location);
+  }
+
+  /**
+   * A `let` declaration with no `=` and expression, of a name not marked
+   * with `?`: only a variable which may hold `void` (`let ?<name>`) may start
+   * out without a value.
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @param {object} location Where the name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static letWithoutValue(name, location) {
+    return new FlanSyntaxError(
+      `Cannot declare \`${name}\` without a value: only \`let ?${name}\` `
+        + 'may omit it.',
+      location);
+  }
+
+  /**
+   * An assignment to a name which is no variable where the assignment is:
+   * a `const`, a parameter, a function's name, or a name which no `let`
+   * visible there declares (one never declared, one a later `let` declares,
+   * and one the environment binds, such as `stdout`).
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @param {string} kind What the name is: `const`, `parameter`,
+   *   `function`, or `undeclared`.
+   * @param {object} location Where the name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static notAssignable(name, kind, location) {
+    const subject = (kind === 'const')
+      ? `\`const ${name}\``
+      : `${(kind === 'undeclared') ? 'undeclared variable' : kind} \`${name}\``;
+
+    return new FlanSyntaxError(`Cannot assign to ${subject}.`, location);
+  }
+
+  /**
+   * An optional assignment (`<name> = ?<expr>`) to a variable not declared
+   * optional (`let <name>` rather than `let ?<name>`), which may not hold
+   * `void`.
+   *
+   * @param {string} name The name, as a program writes a reference to it.
+   * @param {object} location Where the `?` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static notOptVariable(name, location) {
+    return new FlanSyntaxError(
+      `Cannot assign with \`?\` to \`${name}\`: it is declared without `
+        + `\`?\`, so it may not hold \`void\`.`,
+      location);
+  }
+
+  /**
+   * A declaration of a name which an earlier statement of the same list
+   * declares.
+   *
+   * @param {string} name The name.
+   * @param {object} location Where the second declaration's name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static redeclaration(name, location) {
+    return new FlanSyntaxError(
+      `Cannot declare \`${name}\` twice.`, location);
+  }
+
+  /**
+   * A declaration whose name is a reserved word.
+   *
+   * @param {string} word The word.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static reservedName(word, location) {
+    return new FlanSyntaxError(
+      `Cannot declare \`${word}\`: it is a reserved word.`, location);
+  }
+
+  /**
+   * A word where an identifier was required, which is not one.
+   *
+   * @param {string} word The word as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static notIdentifier(word, location) {
+    return new FlanSyntaxError(`Not an identifier: \`${word}\`.`, location);
+  }
+
+  /**
+   * Input which was required to hold a value but holds none.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static noValue(location) {
+    return new FlanSyntaxError('Expected a value; found none.', location);
+  }
+
+  /**
+   * A number literal out of a double's range: in JSON and FVJ1, one too large
+   * in magnitude; in FVAL1, a float literal that would round to an infinity,
+   * or a nonzero one that would round to zero.
+   *
+   * @param {string} token The number as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static numberOutOfRange(token, location) {
+    return new FlanSyntaxError(`Number out of range: \`${token}\`.`, location);
+  }
+
+  /**
+   * The hex digits of a `blob` or `hash` value, taken together, with an odd
+   * count.
+   *
+   * @param {string} run The run as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static oddHexDigits(run, location) {
+    return new FlanSyntaxError(`Odd number of hex digits: \`${run}\`.`, location);
+  }
+
+  /**
+   * An ASCII control character, other than a tab or one of a line break,
+   * appearing raw inside a string literal.
+   *
+   * @param {number} codePoint The character's code point.
+   * @param {object} location Where (the character).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static stringControlCharacter(codePoint, location) {
+    return new FlanSyntaxError(
+      `Control character \`\\u{${codePoint.toString(16)}}\` in a string must be escaped.`,
+      location);
+  }
+
+  /**
+   * A character which cannot begin a value. The message shows a character
+   * that is not graphic (a control, format, separator, or otherwise invisible
+   * character) as its `\u{...}` escape, so that it shows something visible.
+   *
+   * @param {string} char The character.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unexpectedCharacter(char, location) {
+    const shown = FlanSyntaxError.#NON_GRAPHIC_REGEX.test(char)
+      ? `\\u{${char.codePointAt(0).toString(16)}}`
+      : char;
+
+    return new FlanSyntaxError(`Unexpected character: \`${shown}\`.`, location);
+  }
+
+  /**
+   * A token which is present but not allowed where it is, where something
+   * else was required.
+   *
+   * @param {string} tokenText The token's source text.
+   * @param {string} what Description of what was expected instead, in the
+   *   same terms as {@link #expected}.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unexpectedToken(tokenText, what, location) {
+    return new FlanSyntaxError(`Unexpected token \`${tokenText}\`; expected ${what}.`, location);
+  }
+
+  /**
+   * A token which follows something complete, where nothing may follow it:
+   * text after the one value or the one expression which was wanted.
+   *
+   * @param {string} tokenText The token's source text.
+   * @param {string} what What is complete, with its article: `the value` or
+   *   `the expression`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unexpectedTokenAfter(tokenText, what, location) {
+    return new FlanSyntaxError(
+      `Unexpected token \`${tokenText}\` after ${what}.`, location);
+  }
+
+  /**
+   * A closing delimiter where nothing which it could close is open.
+   *
+   * @param {string} closer The delimiter: `)`, `]`, or `}`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unmatchedCloser(closer, location) {
+    return new FlanSyntaxError(`Unmatched \`${closer}\`.`, location);
+  }
+
+  /**
+   * A word where a keyword value (`true`, `null`, and so on) was expected.
+   *
+   * @param {string} word The word as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unexpectedWord(word, location) {
+    return new FlanSyntaxError(`Unexpected word: \`${word}\`.`, location);
+  }
+
+  /**
+   * A `/*` comment with no `*\/`.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unterminatedBlockComment(location) {
+    return new FlanSyntaxError('Unterminated block comment.', location);
+  }
+
+  /**
+   * A string literal which does not close: a single-line string with no
+   * closing quote on its line, or a multi-line string with no closing run.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unterminatedString(location) {
+    return new FlanSyntaxError('Unterminated string.', location);
+  }
+
+  /**
+   * A reserved key which is just `/`, naming no tag.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1EmptyTag(location) {
+    return new FlanSyntaxError('Reserved key `/` must name a tag.', location);
+  }
+
+  /**
+   * An `/object` escape whose state is not an object.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1EscapeNotObject(location) {
+    return new FlanSyntaxError('`/object` must hold an object.', location);
+  }
+
+  /**
+   * A `/hole` marker whose count is not a positive integer.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1HoleCountInvalid(location) {
+    return new FlanSyntaxError('`/hole` must be a positive integer.', location);
+  }
+
+  /**
+   * A `/hole` marker somewhere other than directly inside an array.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1HoleOutsideArray(location) {
+    return new FlanSyntaxError('`/hole` must be an array element.', location);
+  }
+
+  /**
+   * A reserved key (one beginning with `/`) which is not a type tag, an
+   * escape, or `/hole`.
+   *
+   * @param {string} key The key, slash included.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1NotATypeTag(key, location) {
+    return new FlanSyntaxError(
+      `Reserved key \`${key}\` must be a type tag.`, location);
+  }
+
+  /**
+   * Text which does not begin with the `fvj1:` prefix.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1PrefixMissing(location) {
+    return new FlanSyntaxError('Expected the `fvj1:` prefix.', location);
+  }
+
+  /**
+   * A reserved key in an object which has other keys too.
+   *
+   * @param {string} key The reserved key, slash included.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1ReservedKeyAmongOthers(key, location) {
+    return new FlanSyntaxError(
+      `Reserved key \`${key}\` must be the only key of its object.`, location);
+  }
+
+  /**
+   * A standard type's state which is not of the expected kind.
+   *
+   * @param {string} tag The type tag, e.g. `Bytes@1`.
+   * @param {string} what What was expected, e.g. `a string`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateBadKind(tag, what, location) {
+    return FlanSyntaxError.#badState(tag, `expected ${what}.`, location);
+  }
+
+  /**
+   * A base64url state whose character is outside the alphabet.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} char The character.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateBase64urlBadCharacter(tag, char, location) {
+    return FlanSyntaxError.#badState(
+      tag, `Invalid base64url character: \`${char}\`.`, location);
+  }
+
+  /**
+   * A base64url state whose length is 1 more than a multiple of 4.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateBase64urlBadLength(tag, location) {
+    return FlanSyntaxError.#badState(tag, 'Invalid base64url length.', location);
+  }
+
+  /**
+   * A base64url state whose padding is not what standard base64 would write.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateBase64urlBadPadding(tag, location) {
+    return FlanSyntaxError.#badState(
+      tag, 'Invalid base64url padding.', location);
+  }
+
+  /**
+   * A base64url state whose final character carries non-zero leftover bits.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateBase64urlNonCanonical(tag, location) {
+    return FlanSyntaxError.#badState(
+      tag, 'Non-canonical base64url: leftover bits are not zero.', location);
+  }
+
+  /**
+   * A state object with a property the type does not allow.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateExtraProperty(tag, key, location) {
+    return FlanSyntaxError.#badState(
+      tag, `unexpected property \`${key}\`.`, location);
+  }
+
+  /**
+   * A `Hash@1` state whose `tag` does not fit the tag syntax
+   * (`(<prefix>.)*<name>(@<version>)?`, the version required when there is
+   * a prefix).
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateHashTagOutsideSyntax(tag, location) {
+    return FlanSyntaxError.#badState(
+      tag, '`tag` is outside the tag syntax.', location);
+  }
+
+  /**
+   * An integer state (a `BigInt@1`, or the count under a standard instance
+   * tag) with no bytes.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateIntegerEmpty(tag, location) {
+    return FlanSyntaxError.#badState(
+      tag, 'an integer needs at least one byte.', location);
+  }
+
+  /**
+   * An integer state whose two's-complement bytes are not minimal.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateIntegerNotMinimal(tag, location) {
+    return FlanSyntaxError.#badState(
+      tag, 'integer bytes are not minimal.', location);
+  }
+
+  /**
+   * A state object missing a required property.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateMissingProperty(tag, key, location) {
+    return FlanSyntaxError.#badState(
+      tag, `missing property \`${key}\`.`, location);
+  }
+
+  /**
+   * A state property of the wrong kind.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {string} what What was expected, e.g. `a string`.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StatePropertyBadKind(tag, key, what, location) {
+    return FlanSyntaxError.#badState(
+      tag, `\`${key}\` must be ${what}.`, location);
+  }
+
+  /**
+   * A state of `KeyPair@1` or `Unavailable@1` which, read as a payload, is
+   * not one the tag takes (a property missing, extra, or of the wrong type, an
+   * empty `algorithm`, an `Unavailable@1` reason outside its vocabulary).
+   *
+   * @param {StandardPayloadProblem} problem The problem.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateProblem(problem, location) {
+    return FlanSyntaxError.#badState(
+      problem.tag, problem.detail, location);
+  }
+
+  /**
+   * A byte sequence which is not well-formed UTF-8, in text carried as
+   * bytes.
+   *
+   * @param {number} byteOffset The offset of the first byte of the sequence.
+   * @param {object} location Where (the start of the sequence, in the text
+   *   decoded so far).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static invalidUtf8(byteOffset, location) {
+    return new FlanSyntaxError(
+      `Invalid UTF-8 byte sequence at byte ${byteOffset}.`, location);
+  }
+
+  /**
+   * A JSON string containing an unescaped control character.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static jsonControlCharacter(location) {
+    return new FlanSyntaxError(
+      'Control character in a string must be escaped.', location);
+  }
+
+  /**
+   * A record literal (FVAL1, or a literal in Flan) or a JSON object naming
+   * one key twice.
+   *
+   * @param {string} key The key, as a message writes it.
+   * @param {object} location Where: the key's second occurrence.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static duplicateKey(key, location) {
+    return new FlanSyntaxError(`Duplicate key: \`${key}\`.`, location);
+  }
+
+  /**
+   * A JSON `\u` escape not followed by four hex digits.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static jsonInvalidUnicodeEscape(location) {
+    return new FlanSyntaxError(
+      'Invalid `\\u` escape; four hex digits must follow.', location);
+  }
+
+  /**
+   * The JSON number literal for negative zero, read as FVJ1, which writes that
+   * value only as `SpecialNumber@1`.
+   *
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static jsonNegativeZero(location) {
+    return new FlanSyntaxError(
+      'Negative zero must be written as `SpecialNumber@1`.', location);
+  }
+
+  /**
+   * Constructs a "bad state" error for a standard type.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} why What is wrong, a sentence fragment or sentence.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static #badState(tag, why, location) {
+    return new FlanSyntaxError(`Bad state for \`${tag}\`: ${why}`, location);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

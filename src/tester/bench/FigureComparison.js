@@ -3,7 +3,7 @@ import { SampleSummary } from './SampleSummary.js';
 /**
  * A comparison of two sides' figures, case by case, each case measured
  * several times on each side: the two trees of an A/B bench run
- * (`run-ab.js`), or `labs` and fabrival (`compare-labs.js`). It collects
+ * (`run-ab.js`), or `labs` and flan (`compare-labs.js`). It collects
  * the measurements, summarizes each side's as a median with its spread, and
  * formats a table of them. Runtime-neutral.
  *

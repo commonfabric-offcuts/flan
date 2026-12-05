@@ -165,7 +165,7 @@ async function main() {
   const skipped = blocks.filter((b) => b.skipReason !== null);
   const count   = (bs) => bs.reduce((n, b) => n + b.examples.length, 0);
   const start   = hrtime.bigint();
-  const runDir  = await mkdtemp(join(tmpdir(), 'fabrival-examples-'));
+  const runDir  = await mkdtemp(join(tmpdir(), 'flan-examples-'));
   let   failed  = 0;
 
   try {

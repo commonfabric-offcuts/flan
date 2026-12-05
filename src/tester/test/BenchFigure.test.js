@@ -1,4 +1,4 @@
-import { BenchFigure } from 'fabrival-tester/bench/BenchFigure.js';
+import { BenchFigure } from 'flan-tester/bench/BenchFigure.js';
 
 describe('parse()', () => {
   test('takes a writing or reading case\'s megabytes per second', () => {

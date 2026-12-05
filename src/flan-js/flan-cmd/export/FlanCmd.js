@@ -1,0 +1,90 @@
+import { Exit } from '@this/cli-common';
+import { FlanArgError } from '@this/flan';
+
+import { FlanRunner } from '#p/FlanRunner';
+
+/**
+ * The `flan` command-line tool, per `docs/manual/flan-cmd/README.md`:
+ * `flan [<option> ...] [--] <program-path> [<arg> ...]` reads a Flan program
+ * and runs it with the arguments as `globals.args`; `--eval` takes the
+ * program text in place of the path; `--debug-ast` writes the program's AST
+ * instead of running it. The tool runs against an I/O environment it is given,
+ * as `Fvi` does, so that the conformance tests run it in-process.
+ *
+ * Exit status: 0 on success; 1 if the program cannot be read or parsed, binds
+ * no variable it uses, or fails as it runs; 2 for a usage error.
+ */
+export class FlanCmd {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {number} How much output text, in UTF-16 code units, to hold
+   * before writing it, when nothing else calls for a write sooner.
+   */
+  static OUTPUT_BUFFER_SIZE = 65536;
+
+  /**
+   * Runs the tool.
+   *
+   * @param {Array<string>} args The command-line arguments, without the
+   *   executable and script.
+   * @param {object} io The I/O environment: `version` (string, for
+   *   `--version`); `argv` (the raw arguments of the invocation as the host
+   *   presents them, the program first and then `args`, for
+   *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
+   *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
+   *   (the same of stderr; both optional, for no terminal); `stdinIsTTY`
+   *   (optional: whether stdin is a terminal); these facts are also what
+   *   the program's streams' `isTerminal` and `columns` give; `env` (the
+   *   environment variables, for color detection and `globals.env`);
+   *   `queryBackground()` (asks the terminal for its background color,
+   *   returning `{ r, g, b }` or `null`; called at most once, and only for
+   *   colored output to a terminal); `terminal` (optional: the
+   *   controlling terminal, as the program's `terminal` reaches it, `{
+   *   isPresent(), queryBackground() }`, the first whether there is one and
+   *   the second asking it for its background color as `{ r, g, b }` or
+   *   `null`; without it, `terminal` answers as "no terminal");
+   *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`);
+   *   `writeBytes(fd, bytes)` (optional: writes a `Uint8Array` as it is;
+   *   without it, bytes a program writes to `stdout` or `stderr` go as
+   *   text, and must be UTF-8); `openSource(path)`, which
+   *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
+   *   filling the start of a `Uint8Array` and returning how many bytes it
+   *   read (`0` at the end), or throws an `Error` whose message says why it
+   *   could not be opened (and whose `code`, if it has one, is the host's
+   *   error code, such as `ENOENT`); and `openOutput(path, append)`
+   *   (optional), which opens a file to write, emptied first or appended
+   *   to, as `{ write(text), writeBytes(bytes), close() }`, or throws as
+   *   `openSource` does. With `openOutput`, the program has `fileSystem`,
+   *   which opens files with these two; without it, it has none. The output
+   *   is written in batches, and all of it before `run()` returns or throws.
+   * @returns {number} The exit status.
+   */
+  static run(args, io) {
+    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+      throw FlanArgError.mustBe('args', 'Array<string>');
+    } else if ((io === null) || (typeof io !== 'object')) {
+      throw FlanArgError.mustBe('io', 'object');
+    } else if (!Array.isArray(io.argv)
+        || !io.argv.every((a) => typeof a === 'string')) {
+      throw FlanArgError.mustBe('io.argv', 'Array<string>');
+    }
+
+    try {
+      return FlanRunner.run(args, io, FlanCmd.OUTPUT_BUFFER_SIZE);
+    } catch (e) {
+      if (e instanceof Exit) {
+        return e.status;
+      }
+      throw e;
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

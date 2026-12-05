@@ -5,7 +5,7 @@ The [data model](../data-model) defines values, [Flan](../flan), built on the
 [FVAL1](../formats/fval1) value syntax, defines the programs that compute with
 them, and the **language runtime** is what evaluates those. A context that
 invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
-`fabrival` library, provides more than Flan: the bindings a program starts from,
+`flan` library, provides more than Flan: the bindings a program starts from,
 and values which exist only at run time and describe the context itself. This
 section covers that **runtime library**: what a context provides beyond Flan,
 and how such values behave.

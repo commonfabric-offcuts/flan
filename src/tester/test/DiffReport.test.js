@@ -1,11 +1,11 @@
-import { CorpusItem } from 'fabrival-tester/diff/CorpusItem.js';
-import { DiffReport } from 'fabrival-tester/diff/DiffReport.js';
-import { Difference } from 'fabrival-tester/diff/Difference.js';
-import { Expectations } from 'fabrival-tester/diff/Expectations.js';
-import { ItemInputs } from 'fabrival-tester/diff/ItemInputs.js';
-import { Mode } from 'fabrival-tester/diff/Mode.js';
-import { RunOutcome } from 'fabrival-tester/diff/RunOutcome.js';
-import { Verdict } from 'fabrival-tester/diff/Verdict.js';
+import { CorpusItem } from 'flan-tester/diff/CorpusItem.js';
+import { DiffReport } from 'flan-tester/diff/DiffReport.js';
+import { Difference } from 'flan-tester/diff/Difference.js';
+import { Expectations } from 'flan-tester/diff/Expectations.js';
+import { ItemInputs } from 'flan-tester/diff/ItemInputs.js';
+import { Mode } from 'flan-tester/diff/Mode.js';
+import { RunOutcome } from 'flan-tester/diff/RunOutcome.js';
+import { Verdict } from 'flan-tester/diff/Verdict.js';
 
 const input = new CorpusItem('generated ints #1', 'fval1',
   new TextEncoder().encode('1\n'));

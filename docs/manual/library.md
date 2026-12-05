@@ -1,0 +1,4 @@
+Manual: `flan` library
+======================
+
+## Placeholder

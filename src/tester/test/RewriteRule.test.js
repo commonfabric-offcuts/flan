@@ -1,4 +1,4 @@
-import { RewriteRule } from 'fabrival-tester/diff/RewriteRule.js';
+import { RewriteRule } from 'flan-tester/diff/RewriteRule.js';
 
 describe('parseLine()', () => {
   test('parses a rule with `/` delimiters', () => {

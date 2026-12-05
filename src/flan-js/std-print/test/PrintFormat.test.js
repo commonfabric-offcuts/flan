@@ -1,0 +1,249 @@
+import { Fval1Parser } from '@this/codec-fval1';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { PrintFormat, PrintStyle } from '@this/std-print';
+
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
+
+/**
+ * Makes a format from the text of an options record.
+ *
+ * @param {string} text The record, as FVAL1.
+ * @returns {PrintFormat} The format.
+ */
+const from = (text) =>
+  PrintFormat.fromOptions(Fval1Parser.parseOne(text), null, 'print');
+
+/**
+ * Gets the style of the format made from the text of an options record,
+ * which must have one.
+ *
+ * @param {string} text The record, as FVAL1.
+ * @returns {PrintStyle} The style.
+ */
+const styleFrom = (text) => {
+  const { style } = from(text);
+
+  if (style === null) {
+    throw new Error('No style.');
+  }
+
+  return style;
+};
+
+describe('PrintFormat', () => {
+  test('holds a format, a layout, and a prefix flag', () => {
+    const format = new PrintFormat('fval1', false, true);
+
+    expect(format.format).toBe('fval1');
+    expect(format.indented).toBe(false);
+    expect(format.prefixed).toBe(true);
+    expect(Object.isFrozen(format)).toBe(true);
+    expect(PrintFormat.FORMATS)
+      .toStrictEqual(['fval1', 'fvj1', 'json', 'jsonc', 'debug']);
+    expect(PrintFormat.LAYOUTS).toStrictEqual(['compact', 'indented']);
+  });
+
+  test('checks its arguments', () => {
+    expect(() => new PrintFormat('florp', true, false))
+      .toThrow(FlanArgError);
+    // @ts-expect-error: a number for a boolean, on purpose
+    expect(() => new PrintFormat('json', 1, false))
+      .toThrow(FlanArgError);
+    // @ts-expect-error: a number for a boolean, on purpose
+    expect(() => new PrintFormat('json', true, 1))
+      .toThrow(FlanArgError);
+    expect(() => new PrintFormat('fvj1', true, false))
+      .toThrow(FlanArgError);
+    expect(() => new PrintFormat('fvj1', false, true))
+      .toThrow(FlanArgError);
+    expect(() => new PrintFormat('json', true, true))
+      .toThrow(FlanArgError);
+    expect(() => new PrintFormat('debug', true, true))
+      .toThrow(FlanArgError);
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('[1]'), null, 'print'))
+      .toThrow(FlanArgError);
+  });
+
+  test('the default is the `debug` form, indented', () => {
+    expect(PrintFormat.DEFAULT.format).toBe('debug');
+    expect(PrintFormat.DEFAULT.indented).toBe(true);
+    expect(PrintFormat.DEFAULT.prefixed).toBe(false);
+    expect(PrintFormat.DEFAULT.incrementalWrites).toBe(false);
+  });
+
+  test('holds whether the text is written as it is made, `false` by default', () => {
+    expect(new PrintFormat('fval1', true, false).incrementalWrites).toBe(false);
+    expect(new PrintFormat('fval1', true, false, null, Infinity, true)
+      .incrementalWrites).toBe(true);
+    expect(from('{ format: @json }').incrementalWrites).toBe(false);
+    expect(from('{ incrementalWrites: false }').incrementalWrites).toBe(false);
+    expect(from('{ incrementalWrites: true }').incrementalWrites).toBe(true);
+    expect(() => from('{ incrementalWrites: 1 }')).toThrow(
+      'Print option `incrementalWrites` must be a value of type `boolean`; got `int`.');
+  });
+
+  test.each`
+    text                                                    | format     | indented | prefixed
+    ${'{}'}                                                 | ${'debug'} | ${true}  | ${false}
+    ${'{ format: @fval1 }'}                                 | ${'fval1'} | ${true}  | ${false}
+    ${'{ format: @fval1, layout: @compact }'}               | ${'fval1'} | ${false} | ${false}
+    ${'{ format: @fval1, layout: @indented }'}              | ${'fval1'} | ${true}  | ${false}
+    ${'{ format: @fval1, prefixed: true }'}                 | ${'fval1'} | ${true}  | ${true}
+    ${'{ format: @fvj1 }'}                                  | ${'fvj1'}  | ${false} | ${false}
+    ${'{ format: @json }'}                                  | ${'json'}  | ${true}  | ${false}
+    ${'{ format: @json, layout: @compact }'}                | ${'json'}  | ${false} | ${false}
+    ${'{ format: @jsonc, layout: @compact, prefixed: true }'} | ${'jsonc'} | ${false} | ${true}
+    ${'{ format: @debug, layout: @compact }'}               | ${'debug'} | ${false} | ${false}
+    ${'{ layout: @compact }'}                               | ${'debug'} | ${false} | ${false}
+    ${'{ format: @fval1, prefixed: false }'}                | ${'fval1'} | ${true}  | ${false}
+  `('reads the options $text', ({ text, format, indented, prefixed }) => {
+    const result = from(text);
+
+    expect(result.format).toBe(format);
+    expect(result.indented).toBe(indented);
+    expect(result.prefixed).toBe(prefixed);
+    expect(result.style).toBeNull();
+    expect(result.width).toBe(Infinity);
+  });
+
+  test('holds a style, or none', () => {
+    const style = new PrintStyle(Fval1Parser.parseOne('{}'));
+
+    expect(new PrintFormat('fval1', true, false).style).toBeNull();
+    expect(new PrintFormat('fval1', true, false, null).style).toBeNull();
+    expect(new PrintFormat('fval1', true, false, style).style).toBe(style);
+    expect(PrintFormat.DEFAULT.style).toBeNull();
+    // @ts-expect-error: an empty object for a `PrintStyle`, on purpose
+    expect(() => new PrintFormat('fval1', true, false, {}))
+      .toThrow(FlanArgError);
+  });
+
+  test('holds a width, or none', () => {
+    expect(new PrintFormat('fval1', true, false).width).toBe(Infinity);
+    expect(new PrintFormat('fval1', true, false, null, 80).width).toBe(80);
+    expect(new PrintFormat('fval1', true, false, null, 3).width).toBe(3);
+    expect(PrintFormat.DEFAULT.width).toBe(Infinity);
+    expect(PrintFormat.UNLIMITED_WIDTH).toBe(Infinity);
+    expect(PrintFormat.NO_WIDTH_NAME).toBe('none');
+    expect(PrintFormat.KEY_WIDTH).toBe('width');
+    expect(() => new PrintFormat('fval1', true, false, null, 80.5))
+      .toThrow(FlanArgError);
+    expect(() => new PrintFormat('fval1', true, false, null, -Infinity))
+      .toThrow(FlanArgError);
+    // @ts-expect-error: a string for a number, on purpose
+    expect(() => new PrintFormat('fval1', true, false, null, '80'))
+      .toThrow(FlanArgError);
+  });
+
+  test.each`
+    text                                          | width
+    ${'{ palette: {} }'}                          | ${Infinity}
+    ${'{ palette: {}, width: 80 }'}               | ${80}
+    ${'{ palette: {}, width: @none }'}            | ${Infinity}
+    ${'{ width: 50, palette: {} }'}               | ${50}
+    ${'{ palette: { x: 1 }, width: 3 }'}          | ${3}
+    ${'{ palette: {}, width: -1 }'}               | ${-1}
+  `('reads the style options $text', ({ text, width }) => {
+    const format = from(text);
+    const style  = styleFrom(text);
+
+    expect(style.palette.typeName).toBe('record');
+    expect(format.width).toBe(width);
+  });
+
+  test('reads the palette option as the record it is', () => {
+    const style = styleFrom(
+      '{ palette: { string: { color: "red" } } }');
+    const palette = /** @type {FabricRecord} */ (style.palette);
+
+    expect(palette.getElseNull('string')?.typeName).toBe('record');
+  });
+
+  test.each`
+    text                                          | width
+    ${'{ width: 80 }'}                            | ${80}
+    ${'{ width: @none }'}                         | ${Infinity}
+    ${'{ format: @json, width: 50 }'}             | ${50}
+    ${'{}'}                                       | ${Infinity}
+  `('reads $text as no style, at its width', ({ text, width }) => {
+    expect(from(text).style).toBeNull();
+    expect(from(text).width).toBe(width);
+  });
+
+  test('reads a width too large to be a number as a finite one', () => {
+    const digits = '9'.repeat(400);
+
+    expect(from(`{ width: ${digits} }`).width).toBe(Number.MAX_VALUE);
+    expect(from(`{ width: -${digits} }`).width).toBe(-Number.MAX_VALUE);
+  });
+
+  test.each`
+    text                                         | message
+    ${'{ color: @rgb, palette: {} }'}            | ${'Unknown print option: `color`.'}
+    ${'{ color: @none }'}                        | ${'Unknown print option: `color`.'}
+    ${'{ color: @rgb }'}                         | ${'Unknown print option: `color`.'}
+    ${'{ palette: [] }'}                         | ${'Print option `palette` must be a value of type `record`; got `array`.'}
+    ${'{ palette: null }'}                       | ${'Print option `palette` must be a value of type `record`; got `null`.'}
+    ${'{ palette: 1 }'}                          | ${'Print option `palette` must be a value of type `record`; got `int`.'}
+    ${'{ width: "80" }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
+    ${'{ width: 80. }'}                          | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: null }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
+    ${'{ width: @wide }'}                        | ${'Unknown print width: `wide`.'}
+    ${'{ palette: {}, width: @wide }'}           | ${'Unknown print width: `wide`.'}
+    ${'{ palette: {}, colorMode: @dark }'}       | ${'Unknown print option: `colorMode`.'}
+    ${'{ colorPalette: {} }'}                    | ${'Unknown print option: `colorPalette`.'}
+  `('refuses the style options $text', ({ text, message }) => {
+    expect(() => from(text)).toThrow(FlanRuntimeError);
+    expect(() => from(text)).toThrow(message);
+  });
+
+  test.each`
+    text                                         | message
+    ${'{ florp: 1 }'}                            | ${'Unknown print option: `florp`.'}
+    ${'{ format: "json" }'}                      | ${'Print option `format` must be a value of type `symbol`; got `string`.'}
+    ${'{ layout: 1 }'}                           | ${'Print option `layout` must be a value of type `symbol`; got `int`.'}
+    ${'{ prefixed: @yes }'}                      | ${'Print option `prefixed` must be a value of type `boolean`; got `symbol`.'}
+    ${'{ format: @yaml }'}                       | ${'Unknown print format: `yaml`.'}
+    ${'{ format: @JSON }'}                       | ${'Unknown print format: `JSON`.'}
+    ${'{ layout: @wide }'}                       | ${'Unknown print layout: `wide`.'}
+    ${'{ layout: @simpleIndented }'}             | ${'Unknown print layout: `simpleIndented`.'}
+    ${'{ format: @fvj1, layout: @compact }'}     | ${'Cannot use the print option `layout` with the format `fvj1`.'}
+    ${'{ format: @fvj1, layout: @indented }'}    | ${'Cannot use the print option `layout` with the format `fvj1`.'}
+    ${'{ format: @fvj1, prefixed: true }'}       | ${'Cannot use the print option `prefixed` with the format `fvj1`.'}
+    ${'{ format: @json, prefixed: true }'}       | ${'Cannot use the print option `prefixed` with the format `json`.'}
+    ${'{ format: @debug, prefixed: true }'}      | ${'Cannot use the print option `prefixed` with the format `debug`.'}
+    ${'{ prefixed: true }'}                      | ${'Cannot use the print option `prefixed` with the format `debug`.'}
+    ${'{ format: @fvj1, prefixed: false }'}      | ${'Cannot use the print option `prefixed` with the format `fvj1`.'}
+    ${'{ format: @json, prefixed: false }'}      | ${'Cannot use the print option `prefixed` with the format `json`.'}
+    ${'{ prefixed: false }'}                     | ${'Cannot use the print option `prefixed` with the format `debug`.'}
+  `('refuses the options $text', ({ text, message }) => {
+    expect(() => from(text)).toThrow(FlanRuntimeError);
+    expect(() => from(text)).toThrow(message);
+  });
+
+  test.each`
+    format     | text                        | indented
+    ${'fval1'} | ${'{}'}                     | ${true}
+    ${'json'}  | ${'{ layout: @compact }'}   | ${false}
+    ${'debug'} | ${'{ width: 40 }'}          | ${true}
+  `('with a format given, takes it: $format, $text', ({ format, text, indented }) => {
+    const result = PrintFormat.fromOptions(
+      Fval1Parser.parseOne(text), format, 'print');
+
+    expect(result.format).toBe(format);
+    expect(result.indented).toBe(indented);
+  });
+
+  test('with a format given, refuses a `format` option', () => {
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1', 'print'))
+      .toThrow('Unknown print option: `format`.');
+  });
+
+  test('with a format given, checks options against it', () => {
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('{ layout: @compact }'), 'fvj1', 'print'))
+      .toThrow('Cannot use the print option `layout` with the format `fvj1`.');
+  });
+});

@@ -13,7 +13,7 @@
 #         [--time=<ms>] [--only=<text>]
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
-# the built tree `out/fabrival-js`: the FVAL1, FVJ1, and JSON writers and
+# the built tree `out/flan-js`: the FVAL1, FVJ1, and JSON writers and
 # readers, Flan's literals and constructions read as programs, and `fvi`'s
 # per-value loop, in-process, and hashing with `.hash`) over a set of
 # generated documents (a record-heavy array, an array of numbers, an array of
@@ -40,7 +40,7 @@
 # runner, `src/tester/bench/run.js`, whose header states what they do.
 #
 # With `--cli`, runs the CLI bench instead: the built `fvi` executables
-# (`out/fabrival-js/bin/fvi.js` under Node, and the standalone
+# (`out/flan-js/bin/fvi.js` under Node, and the standalone
 # `out/node-sea/fvi` if it is built) as child processes over generated input
 # files, with input and output through files, pipes, and `/dev/null`,
 # reporting throughput and peak memory per case, and the delay of each result
@@ -49,7 +49,7 @@
 # runner, `src/tester/bench/run-cli.js`, whose header states what they do.
 #
 # With `--baseline`, compares the built tree with a baseline tree (a copy of
-# `out/fabrival-js` saved before a change, say): runs the in-process bench
+# `out/flan-js` saved before a change, say): runs the in-process bench
 # over each, alternately, for `--rounds` rounds (default 3), and reports each
 # case's median and spread on each side, their ratio, and a verdict where
 # the spreads are apart. `--only` may be given more than once, to run each
@@ -67,7 +67,7 @@
 # whose header gives the details.
 #
 # Reaches no network. Checks first that Node and `npm`, the `npm` packages of
-# `out/fabrival-js`, and the JS build are in place; if not, lists what is
+# `out/flan-js`, and the JS build are in place; if not, lists what is
 # missing, with the commands that install and build it, and exits nonzero.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
@@ -134,7 +134,7 @@ if ! js-is-built; then
     note-not-built 'scripts/dev-build --js' 'or pass `--build`'
 fi
 
-require-npm-tree fabrival-js
+require-npm-tree flan-js
 exit-if-missing-deps
 exit-if-not-built
 
@@ -144,7 +144,7 @@ if [[ ${baselineDir} != '' ]]; then
         exit 2
     fi
 
-    exec node "${outDir}/tester/bench/run-ab.js" "${outDir}/fabrival-js" \
+    exec node "${outDir}/tester/bench/run-ab.js" "${outDir}/flan-js" \
         "--baseline=${baselineDir}" "${benchArgs[@]}"
 fi
 
@@ -169,7 +169,7 @@ if (( doLabs )); then
 
     labsDir="$(cd "${labsDir}" && pwd)"
     exec node "${outDir}/tester/bench/compare-labs.js" \
-        "${outDir}/fabrival-js" "--labs=${labsDir}" "--deno=${deno}" \
+        "${outDir}/flan-js" "--labs=${labsDir}" "--deno=${deno}" \
         "${benchArgs[@]}"
 fi
 
@@ -183,9 +183,9 @@ if (( doCli )); then
             '(`scripts/dev-build --sea` builds it.)' 1>&2
     fi
 
-    exec node "${outDir}/tester/bench/run-cli.js" "${outDir}/fabrival-js" \
+    exec node "${outDir}/tester/bench/run-cli.js" "${outDir}/flan-js" \
         "${seaArgs[@]}" "${benchArgs[@]}"
 fi
 
-node "${outDir}/tester/bench/run.js" "${outDir}/fabrival-js" \
+node "${outDir}/tester/bench/run.js" "${outDir}/flan-js" \
     "${benchArgs[@]}"

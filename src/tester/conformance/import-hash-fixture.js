@@ -14,7 +14,7 @@
  * entry's `text` as a `value.fvj1` section, and one command which reads it
  * as FVJ1 and evaluates `it.hash(@fid1)`, expecting the entry's hash in
  * compact form, `#base64[fid1:<base64url>]`. The unit test
- * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
+ * `flan/test/hashFixture.test.js` checks the `stream` and `digest` of
  * every entry in-process; these cases check the same hashes through the
  * CLI.
  *

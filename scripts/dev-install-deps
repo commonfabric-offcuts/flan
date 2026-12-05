@@ -17,7 +17,7 @@
 # these that the scopes have is installed, unless it is already in place:
 #
 # * The `npm` packages of each `npm` tree under `out/` (`--js`, `--sea`): the
-#   test tooling (`out/tester`), the library tree (`out/fabrival-js`), the
+#   test tooling (`out/tester`), the library tree (`out/flan-js`), the
 #   linter (`out/lint`), and the typechecker (`out/typecheck`). Each is
 #   installed with `npm ci --ignore-scripts` (no package's install script is
 #   run), exactly as the tree's checked-in
@@ -55,7 +55,7 @@
 # dependency. `--upgrade` first rewrites each lockfile with every dependency
 # at the newest version its declared range allows. Either takes the name of
 # one lockfile to rewrite, in place of all of them: an `npm` tree's (`tester`,
-# `fabrival-js`, `lint`, or `typecheck`), or `cargo` for the Rust workspace's.
+# `flan-js`, `lint`, or `typecheck`), or `cargo` for the Rust workspace's.
 # Either checks first that the registry it resolves versions from can be
 # reached, and stops at once if not. Either then installs as
 # above. These are the only operations that change a checked-in lockfile;
@@ -161,7 +161,7 @@ function item-label {
         npm:*)      echo "npm packages in out/${1#npm:}" ;;
         playwright) echo $'Playwright\'s Chromium' ;;
         sea-node)   echo 'Node for the standalone build' ;;
-        cargo)      echo 'Rust crates for src/fabrival-rust' ;;
+        cargo)      echo 'Rust crates for src/flan-rust' ;;
     esac
 }
 
@@ -187,7 +187,7 @@ function item-command {
             echo 'node src/tester/build/sea-node.js --fetch out/node-sea/node-dist'
             ;;
         cargo)
-            echo 'cd src/fabrival-rust && cargo --locked fetch'
+            echo 'cd src/flan-rust && cargo --locked fetch'
             ;;
     esac
 }

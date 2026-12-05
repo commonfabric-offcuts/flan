@@ -1,10 +1,10 @@
-import { BaseBuild } from 'fabrival-tester/diff/BaseBuild.js';
-import { CorpusItem } from 'fabrival-tester/diff/CorpusItem.js';
-import { Differ } from 'fabrival-tester/diff/Differ.js';
-import { Expectations } from 'fabrival-tester/diff/Expectations.js';
-import { Mode } from 'fabrival-tester/diff/Mode.js';
-import { RewriteRule } from 'fabrival-tester/diff/RewriteRule.js';
-import { RunOutcome } from 'fabrival-tester/diff/RunOutcome.js';
+import { BaseBuild } from 'flan-tester/diff/BaseBuild.js';
+import { CorpusItem } from 'flan-tester/diff/CorpusItem.js';
+import { Differ } from 'flan-tester/diff/Differ.js';
+import { Expectations } from 'flan-tester/diff/Expectations.js';
+import { Mode } from 'flan-tester/diff/Mode.js';
+import { RewriteRule } from 'flan-tester/diff/RewriteRule.js';
+import { RunOutcome } from 'flan-tester/diff/RunOutcome.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

@@ -1,6 +1,6 @@
 /**
- * Linter configuration for the JavaScript trees under `src/` (`fabrival-js` and
- * `fabrival-js-wasm`). Adapted from `lactoserv`'s `src/eslint.config.mjs`
+ * Linter configuration for the JavaScript trees under `src/` (`flan-js` and
+ * `flan-js-wasm`). Adapted from `lactoserv`'s `src/eslint.config.mjs`
  * (<https://github.com/danfuzz/lactoserv>, Dan Bornstein): most of the rule
  * settings below are its; the `local/*` rules are this project's own.
  *
@@ -294,7 +294,7 @@ const disallowedSyntaxLibrary = {
     },
     {
       selector: hostErrorSelector,
-      message:  'Throw a `Fabrival*Error` from `@this/error` (via a factory), not a host error.'
+      message:  'Throw a `Flan*Error` from `@this/error` (via a factory), not a host error.'
     }
   ]
 };
@@ -818,7 +818,7 @@ const localPlugin = {
 // unit tests), and `bench/` (benchmark cases, runtime-neutral like the library
 // files they exercise). `tester/` is test tooling, not a product tree; a block
 // below covers it, and its own `test/` gets the rules of any other.
-const jsTrees = ['fabrival-js', 'fabrival-js-wasm'];
+const jsTrees = ['flan-js', 'flan-js-wasm'];
 const inTrees = (pattern) => jsTrees.map((tree) => `${tree}/${pattern}`);
 
 export default [
@@ -828,7 +828,7 @@ export default [
   stylisticPlugin.configs['disable-legacy'],
   stylisticPlugin.configs['recommended'],
   {
-    ignores: ['fabrival-rust/**', '**/node_modules/**']
+    ignores: ['flan-rust/**', '**/node_modules/**']
   },
   {
     languageOptions: {

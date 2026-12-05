@@ -1,0 +1,1166 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
+import {
+  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInt,
+  FabricIota, FabricString
+} from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { Fid1 } from '@this/hash-fid1';
+import { Sha256 } from '@this/sha256';
+
+const MAX = FabricArray.MAX_LENGTH;
+
+const int = (n) => new FabricInt(BigInt(n));
+const str = (s) => new FabricString(s);
+
+const textOf = (value) => ((value === null)
+  ? null
+  : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT));
+
+/**
+ * Makes an array from items, each an element or `{ holes: <count> }`, through
+ * the builder.
+ *
+ * @param {...*} items The items.
+ * @returns {FabricArray} The array.
+ */
+const build = (...items) => {
+  const builder = new FabricArray.Builder();
+
+  for (const item of items) {
+    if (item instanceof BaseFabricValue) {
+      builder.addElement(item);
+    } else {
+      builder.addHoles(item.holes);
+    }
+  }
+
+  return builder.build();
+};
+
+/**
+ * Lists an array's items, as `[index, element]` and `[index, { holes }]`,
+ * each element as its compact FVAL1 text unless asked for as itself. (Jest
+ * compares two values by their properties, and a value has none, so the
+ * text is what tells them apart.)
+ *
+ * @param {FabricArray} array The array.
+ * @param {boolean} [asValues] Whether to list each element itself.
+ * @returns {Array<Array<*>>} The items.
+ */
+const itemsOf = (array, asValues = false) => {
+  const result = [];
+  const items  = array.items();
+
+  while (items.next()) {
+    const element = items.element;
+    result.push((items.holeCount === 0)
+      ? [items.index, asValues ? element : textOf(element)]
+      : [items.index, { holes: items.holeCount }]);
+  }
+
+  // After the last item, the index is the length.
+  expect(items.index).toBe(array.length);
+  expect(items.next()).toBe(false);
+  return result;
+};
+
+beforeAll(async () => {
+  BaseFabricValue.registerHashAlgorithm(Fid1);
+  await Sha256.init();
+});
+
+describe('against a dense reference', () => {
+  // A deterministic generator (`mulberry32`, as `src/tester/bench/` uses).
+  const randomFrom = (seed) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  // The reference: a plain list with one `HOLE` per hole.
+  const HOLE = Symbol('hole');
+
+  // A random shape, as the runs to build it from (adjacent hole runs left
+  // separate, as a reader may encounter them) and its reference. Shapes run
+  // from dense with a few holes to a few elements among long runs, so that both
+  // ways of visiting the storage are used.
+  const shapeFrom = (random) => {
+    const runs      = [];
+    const reference = [];
+    const count     = Math.floor(random() * 24);
+    const longRuns  = random() < 0.4;
+
+    for (let i = 0; i < count; i++) {
+      if (random() < 0.4) {
+        const holes = 1 + Math.floor(random() * (longRuns ? 3000 : 3));
+        runs.push({ holes });
+        for (let j = 0; j < holes; j++) {
+          reference.push(HOLE);
+        }
+      } else {
+        const element = int(Math.floor(random() * 5));
+        runs.push(element);
+        reference.push(element);
+      }
+    }
+
+    return { runs, reference };
+  };
+
+  // The reference's items: each element, and each maximal run of holes.
+  const referenceItems = (reference) => {
+    const result = [];
+
+    for (let i = 0; i < reference.length; i++) {
+      if (reference[i] !== HOLE) {
+        result.push([i, reference[i]]);
+      } else if ((i === 0) || (reference[i - 1] !== HOLE)) {
+        let end = i;
+        while ((end < reference.length) && (reference[end] === HOLE)) {
+          end++;
+        }
+        result.push([i, { holes: end - i }]);
+      }
+    }
+
+    return result;
+  };
+
+  // A JS array with holes from the reference.
+  const holeyFrom = (reference) => {
+    const result = [];
+
+    result.length = reference.length;
+    for (let i = 0; i < reference.length; i++) {
+      if (reference[i] !== HOLE) {
+        result[i] = reference[i];
+      }
+    }
+
+    return result;
+  };
+
+  const shapes = () => {
+    const random = randomFrom(0xa77a);
+    const result = [];
+
+    for (let i = 0; i < 400; i++) {
+      result.push(shapeFrom(random));
+    }
+
+    return result;
+  };
+
+  test('builds, reads, and visits every shape as the reference does', () => {
+    for (const { runs, reference } of shapes()) {
+      const built  = build(...runs);
+      const copied = new FabricArray(holeyFrom(reference));
+      const size   = reference.filter((e) => e !== HOLE).length;
+      const want   = referenceItems(reference);
+
+      for (const array of [built, copied]) {
+        expect(array.length).toBe(reference.length);
+        expect(array.size).toBe(size);
+
+        // The items, each element the very one built from.
+        const items = itemsOf(array, true);
+        expect(items.length).toBe(want.length);
+        const misplaced = items.filter(([index, item], n) => {
+          const [wantIndex, wantItem] = want[n];
+          return (index !== wantIndex) || ((item instanceof BaseFabricValue)
+            ? (item !== wantItem)
+            : (item.holes !== wantItem.holes));
+        });
+        expect(misplaced).toStrictEqual([]);
+
+        // The element or hole at each element's index, and at each run's
+        // ends and middle.
+        const wrong = [];
+        for (const [index, item] of want) {
+          const last = (item instanceof BaseFabricValue)
+            ? index
+            : index + item.holes - 1;
+          for (const i of [index, Math.floor((index + last) / 2), last]) {
+            const wantAt = (reference[i] === HOLE) ? null : reference[i];
+            if (array.getElseNull(i) !== wantAt) {
+              wrong.push(i);
+            }
+          }
+        }
+        expect(wrong).toStrictEqual([]);
+      }
+
+      expect(built.equals(copied)).toBe(true);
+      expect(copied.equals(built)).toBe(true);
+    }
+  });
+
+  test('is unequal to the same shape with one hole or element moved', () => {
+    let checked = 0;
+
+    for (const { reference } of shapes()) {
+      const holeAt    = reference.indexOf(HOLE);
+      const elementAt = reference.findIndex((e) => e !== HOLE);
+
+      if ((holeAt === -1) || (elementAt === -1)) {
+        continue;
+      }
+
+      const swapped = [...reference];
+      swapped[holeAt]    = reference[elementAt];
+      swapped[elementAt] = HOLE;
+
+      const a = new FabricArray(holeyFrom(reference));
+      const b = new FabricArray(holeyFrom(swapped));
+
+      expect(a.length).toBe(b.length);
+      expect(a.size).toBe(b.size);
+      expect(a.equals(b)).toBe(false);
+      expect(b.equals(a)).toBe(false);
+      checked++;
+    }
+
+    expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('equality', () => {
+  test.each`
+    a                      | b                      | equal
+    ${'[1, void, 2]'}      | ${'[1, 2, void]'}      | ${false}
+    ${'[void, 1]'}         | ${'[1, void]'}         | ${false}
+    ${'[void * 2]'}        | ${'[void, void]'}      | ${true}
+    ${'[void * 2]'}        | ${'[void * 3]'}        | ${false}
+    ${'[1, void * 2]'}     | ${'[1, 1, void]'}      | ${false}
+    ${'[1, void * 2]'}     | ${'[2, void * 2]'}     | ${false}
+    ${'[[void], 1]'}       | ${'[[void * 1], 1]'}   | ${true}
+    ${'[[void], 1]'}       | ${'[[1], void]'}       | ${false}
+    ${'[]'}                | ${'[]'}                | ${true}
+  `('$a equals $b: $equal', ({ a, b, equal }) => {
+    const arrayA = Fval1Parser.parseOne(a);
+    const arrayB = Fval1Parser.parseOne(b);
+
+    expect(arrayA.equals(arrayB)).toBe(equal);
+    expect(arrayB.equals(arrayA)).toBe(equal);
+  });
+});
+
+describe('getters', () => {
+  test('`[i]` gets an element, and throws a runtime error for a hole or an index out of range', () => {
+    const array = build({ holes: 2 }, str('x'), { holes: 1 });
+
+    expect(array['_model_op []'](int(2))).toBe(array.getElseNull(2));
+    expect(() => array['_model_op []'](int(0)))
+      .toThrow(new FlanRuntimeError('Cannot get index 0: it is a hole.'));
+    expect(() => array['_model_op []'](int(3)))
+      .toThrow(new FlanRuntimeError('Cannot get index 3: it is a hole.'));
+    expect(() => array['_model_op []'](int(4))).toThrow(FlanRuntimeError);
+    expect(array['_model_get length']().value).toBe(4n);
+    expect(array['_model_get size']().value).toBe(1n);
+  });
+
+  test('`getElseNull()` throws an argument error for an index out of range', () => {
+    const array = build(int(1), { holes: 1 });
+
+    expect(() => array.getElseNull(2)).toThrow(FlanArgError);
+    expect(() => array.getElseNull(-1)).toThrow(FlanArgError);
+    expect(() => array.getElseNull(0.5)).toThrow(FlanArgError);
+  });
+});
+
+describe('the model method `op ?[]`', () => {
+  const array = build(str('a'), { holes: 1 }, str('c'));
+
+  test.each`
+    label                       | index                       | expected
+    ${'an element'}             | ${0}                        | ${'a'}
+    ${'the last element'}       | ${2}                        | ${'c'}
+    ${'a hole'}                 | ${1}                        | ${null}
+    ${'the length'}             | ${3}                        | ${null}
+    ${'past the length'}        | ${10}                       | ${null}
+    ${'a negative index'}       | ${-1}                       | ${null}
+    ${'a huge index'}           | ${2n ** 70n}                | ${null}
+  `('gets the element, or `null` (for `void`) for $label', ({ index, expected }) => {
+    const got = array['_model_op ?[]'](int(index));
+
+    if (expected === null) {
+      expect(got).toBeNull();
+    } else {
+      expect(/** @type {FabricString} */ (got).value).toBe(expected);
+    }
+  });
+
+  test('gets the element itself, not a copy', () => {
+    expect(array['_model_op ?[]'](int(0))).toBe(array.getElseNull(0));
+  });
+
+  test('gives `null` for any index of an empty array', () => {
+    expect(build()['_model_op ?[]'](int(0))).toBeNull();
+  });
+
+  test('throws `op []`\'s error for a key that is not an `int`', () => {
+    expect(() => array['_model_op ?[]'](str('0'))).toThrow(new FlanRuntimeError(
+      'Index must be an `int`; got a value of type `string`.'));
+  });
+});
+
+describe('`append`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_append)).toBe(true);
+  });
+
+  test('returns the array itself, not a copy, with no arguments', () => {
+    const array = build(int(1), { holes: 2 });
+    const empty = build();
+
+    expect(array._model_append()).toBe(array);
+    expect(empty._model_append()).toBe(empty);
+    expect(array._model_append(int(2))).not.toBe(array);
+  });
+
+  test('adds each argument as an element, after the holes kept', () => {
+    const inner  = build(int(3));
+    const result = build({ holes: 1 }, int(1), { holes: 2 })
+      ._model_append(int(2), inner);
+
+    expect(textOf(result)).toBe('[void,1,void*2,2,[3]]');
+    expect(result.length).toBe(6);
+  });
+
+  test('appends past a long run without visiting each hole', () => {
+    const result = build({ holes: MAX - 1 })._model_append(int(9));
+
+    expect(result.length).toBe(MAX);
+    expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
+  });
+
+  test('throws a runtime error for a result past the bound', () => {
+    const array = build({ holes: MAX });
+
+    expect(() => array._model_append(int(1))).toThrow(
+      new FlanRuntimeError(
+        `Array too long: more than ${MAX} elements.`));
+  });
+});
+
+describe('`concat`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_concat)).toBe(true);
+  });
+
+  test('returns an array given, not a copy, where the result is that array', () => {
+    const array = build(int(1), { holes: 2 }, str('x'));
+    const empty = build();
+
+    expect(array._model_concat()).toBe(array);
+    expect(array._model_concat(empty, build())).toBe(array);
+    expect(empty._model_concat(empty, array, build())).toBe(array);
+    expect(empty._model_concat()).toBe(empty);
+    expect(empty._model_concat(build())).toBe(empty);
+    expect(array._model_concat(array)).not.toBe(array);
+  });
+
+  test('keeps holes and joins adjacent runs', () => {
+    const a      = build({ holes: 1 }, int(1), { holes: 1 });
+    const b      = build({ holes: 2 }, int(2));
+    const c      = build({ holes: 1 });
+    const result = a._model_concat(b, c);
+
+    expect(textOf(result)).toBe('[void,1,void*3,2,void]');
+    expect(result.length).toBe(7);
+    expect(result.size).toBe(2);
+  });
+
+  test('does not flatten an array within an argument', () => {
+    const inner  = build(int(2));
+    const result = build(int(1))._model_concat(build(inner));
+
+    expect(textOf(result)).toBe('[1,[2]]');
+  });
+
+  test('joins long runs without visiting each hole', () => {
+    const result = build({ holes: MAX - 1 })._model_concat(build(int(9)));
+
+    expect(result.length).toBe(MAX);
+    expect(result.size).toBe(1);
+    expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
+  });
+
+  test('throws a runtime error for an argument that is not an array', () => {
+    const array = build(int(1));
+
+    expect(() => array._model_concat(build(int(2)), int(3))).toThrow(
+      new FlanRuntimeError(
+        'Argument 2 of `.concat()` must be a value of type `array`; got `int`.'));
+  });
+
+  test('throws a runtime error for a result past the bound', () => {
+    const array = build({ holes: MAX });
+
+    expect(() => array._model_concat(build(int(1)))).toThrow(
+      new FlanRuntimeError(
+        `Array too long: more than ${MAX} elements.`));
+  });
+});
+
+describe('`with`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_with)).toBe(true);
+  });
+
+  test('sets each pair, a later pair winning, lengthening with holes', () => {
+    const result = build(int(1), int(2))._model_with(
+      int(1), str('a'), int(4), str('b'), int(1), str('c'));
+
+    expect(textOf(result)).toBe('[1,"c",void*2,"b"]');
+    expect(result.size).toBe(3);
+  });
+
+  test('fills a hole, and sets within a long run', () => {
+    const result = build({ holes: 2 }, int(1), { holes: 1000 })._model_with(
+      int(0), int(7), int(500), int(8));
+
+    expect(textOf(result)).toBe('[7,void,1,void*497,8,void*502]');
+  });
+
+  test('takes an index alone as a hole there', () => {
+    expect(textOf(build(int(1), int(2))._model_with(int(0))))
+      .toBe('[void,2]');
+    expect(textOf(build(int(1))._model_with(int(3)))).toBe('[1,void*3]');
+  });
+
+  test('returns this array, not a copy, where nothing changes', () => {
+    const array = build(int(1), { holes: 1 }, int(2));
+
+    expect(array._model_with()).toBe(array);
+    expect(array._model_with(int(0), int(1))).toBe(array);
+    expect(array._model_with(int(1))).toBe(array);
+    expect(array._model_with(int(0), int(2))).not.toBe(array);
+  });
+
+  test('sets far past a long run without visiting each hole', () => {
+    const result = build(int(1))._model_with(int(MAX - 1), int(9));
+
+    expect(result.length).toBe(MAX);
+    expect(result.size).toBe(2);
+    expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
+  });
+
+  test('throws runtime errors for a bad index or count', () => {
+    const array = build(int(1));
+
+    expect(() => array._model_with(int(0), int(1), int(2))).toThrow(
+      new FlanRuntimeError('Method `.with()` takes one argument or an'
+        + ' even number of them; got 3.'));
+    expect(() => array._model_with(int(-1), int(1))).toThrow(
+      new FlanRuntimeError(
+        'Argument 1 of `.with()` must not be negative; got `-1`.'));
+    expect(() => array._model_with(int(0), int(1), str('x'), int(1))).toThrow(
+      new FlanRuntimeError('Argument 3 of `.with()` must be a value of'
+        + ' type `int`; got `string`.'));
+    expect(() => array._model_with(int(MAX), int(1))).toThrow(
+      new FlanRuntimeError(`Array too long: more than ${MAX} elements.`));
+  });
+});
+
+describe('`without`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_without)).toBe(true);
+  });
+
+  test('puts a hole at each index, lengthening to include it', () => {
+    const result = build(int(1), int(2), int(3))._model_without(
+      int(0), int(5), int(0));
+
+    expect(textOf(result)).toBe('[void,2,3,void*3]');
+    expect(result.size).toBe(2);
+  });
+
+  test('returns this array, not a copy, where nothing changes', () => {
+    const array = build(int(1), { holes: 1 });
+
+    expect(array._model_without()).toBe(array);
+    expect(array._model_without(int(1))).toBe(array);
+    expect(array._model_without(int(0))).not.toBe(array);
+  });
+
+  test('throws a runtime error for an index of the wrong type', () => {
+    expect(() => build()._model_without(str('x'))).toThrow(
+      new FlanRuntimeError('Argument 1 of `.without()` must be a value of'
+        + ' type `int`; got `string`.'));
+  });
+});
+
+describe('`overlay`', () => {
+  test('is variadic', () => {
+    expect(BaseFabricValue.isVariadic(
+      FabricArray.prototype._model_overlay)).toBe(true);
+  });
+
+  test('lays elements over, a later array winning, holes laying nothing', () => {
+    const result = build(int(1), { holes: 1 }, int(3))._model_overlay(
+      build({ holes: 1 }, int(9)), build({ holes: 1 }, int(8), { holes: 2 }));
+
+    expect(textOf(result)).toBe('[1,8,3,void]');
+  });
+
+  test('returns an array given, not a copy, where nothing else lays any', () => {
+    const array = build(int(1), int(2));
+    const holes = build({ holes: 2 });
+    const empty = build();
+
+    expect(array._model_overlay()).toBe(array);
+    expect(array._model_overlay(empty, holes)).toBe(array);
+    expect(empty._model_overlay(array)).toBe(array);
+    expect(holes._model_overlay(array)).toBe(array);
+    expect(holes._model_overlay(empty)).toBe(holes);
+    expect(array._model_overlay(build({ holes: 3 }))).not.toBe(array);
+  });
+
+  test('throws a runtime error for an argument that is not an array', () => {
+    expect(() => build()._model_overlay(build(), int(3))).toThrow(
+      new FlanRuntimeError('Argument 2 of `.overlay()` must be a value of'
+        + ' type `array`; got `int`.'));
+  });
+});
+
+describe('construction', () => {
+  test('makes the same empty array from an empty JS array as the builder',
+    () => {
+      const array = new FabricArray([]);
+
+      expect(array.length).toBe(0);
+      expect(array.size).toBe(0);
+      expect(itemsOf(array)).toStrictEqual([]);
+      expect(array.equals(new FabricArray.Builder().build())).toBe(true);
+      expect(textOf(array)).toBe('[]');
+    });
+
+  test('keeps the length of a JS array of holes alone', () => {
+    const array = new FabricArray(new Array(3));
+
+    expect(array.length).toBe(3);
+    expect(array.size).toBe(0);
+    expect(textOf(array)).toBe('[void*3]');
+  });
+
+  test('copies a JS array with holes, by its present indices', () => {
+    const source = [];
+    source.length = 10;
+    source[2]     = int(2);
+    source[9]     = int(9);
+
+    const array = new FabricArray(source);
+    source[3] = int(3);
+
+    expect(array.length).toBe(10);
+    expect(array.size).toBe(2);
+    expect(itemsOf(array)).toStrictEqual([
+      [0, { holes: 2 }], [2, '2'], [3, { holes: 6 }], [9, '9']
+    ]);
+    expect(Object.isFrozen(array)).toBe(true);
+  });
+
+  test('copies an element just past where it starts visiting by key', () => {
+    // Visited by index up to the first hole past `4 * size + 64`: here, index
+    // 69, with an element at 70.
+    const source = [int(0)];
+    source.length = 100;
+    source[70]    = int(70);
+    source[71]    = int(71);
+
+    expect(itemsOf(new FabricArray(source))).toStrictEqual([
+      [0, '0'], [1, { holes: 69 }], [70, '70'], [71, '71'], [72, { holes: 28 }]
+    ]);
+  });
+
+  test('ignores a JS array\'s properties that are not indices', () => {
+    const source = [int(0)];
+    source.length = 5000;
+    source[4000]  = int(1);
+    Reflect.set(source, 'extra', int(2));
+
+    expect(itemsOf(new FabricArray(source))).toStrictEqual([
+      [0, '0'], [1, { holes: 3999 }], [4000, '1'], [4001, { holes: 999 }]
+    ]);
+  });
+
+  test('throws an argument error for an element that is not a value, present or `undefined`', () => {
+    const sparse = [];
+    sparse.length = 10_000;
+    sparse[9000]  = 1n;
+
+    expect(() => new FabricArray([int(1), 1n])).toThrow(FlanArgError);
+    expect(() => new FabricArray([int(1), undefined]))
+      .toThrow(FlanArgError);
+    expect(() => new FabricArray(sparse)).toThrow(FlanArgError);
+    // @ts-expect-error: a string for an array, on purpose
+    expect(() => new FabricArray('abc')).toThrow(FlanArgError);
+  });
+
+  test('the builder throws an argument error for what is not an element or a count', () => {
+    const builder = new FabricArray.Builder();
+
+    // @ts-expect-error: a bigint for a value, on purpose
+    expect(() => builder.addElement(1n)).toThrow(FlanArgError);
+    expect(() => builder.addHoles(-1)).toThrow(FlanArgError);
+    expect(() => builder.addHoles(1.5)).toThrow(FlanArgError);
+    // @ts-expect-error: a bigint for a number, on purpose
+    expect(() => builder.addHoles(1n)).toThrow(FlanArgError);
+    expect(() => builder.addHoles(2 ** 53)).toThrow(FlanArgError);
+    expect(builder.length).toBe(0);
+  });
+
+  test('the builder appends an array\'s elements and runs of holes as they are', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(1);
+    builder.addArray(build({ holes: 2 }, int(1), { holes: 3 }));
+    builder.addArray(build());
+    builder.addArray(build({ holes: 4 }));
+    builder.addArray(build(int(2), int(3)));
+    builder.addArray(build({ holes: MAX - 13 }));
+    expect(builder.length).toBe(MAX);
+
+    const array = builder.build();
+
+    expect(itemsOf(array)).toStrictEqual([
+      [0, { holes: 3 }], [3, '1'], [4, { holes: 7 }], [11, '2'], [12, '3'],
+      [13, { holes: MAX - 13 }]
+    ]);
+    expect(array.size).toBe(3);
+  });
+
+  test('the builder throws an argument error for an array that is not one or would pass the bound', () => {
+    const builder = new FabricArray.Builder();
+
+    // @ts-expect-error: a JS array for a `FabricArray`, on purpose
+    expect(() => builder.addArray([int(1)])).toThrow(FlanArgError);
+    builder.addHoles(MAX - 1);
+    expect(() => builder.addArray(build(int(1), int(2))))
+      .toThrow(FlanArgError);
+    expect(builder.length).toBe(MAX - 1);
+    builder.addArray(build(int(1)));
+    expect(builder.length).toBe(MAX);
+  });
+
+  test('the builder starts over after building', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addElement(int(1));
+    builder.addHoles(2);
+    const first = builder.build();
+
+    expect(builder.length).toBe(0);
+    builder.addHoles(0);
+    builder.addElement(int(2));
+
+    expect(itemsOf(first)).toStrictEqual([[0, '1'], [1, { holes: 2 }]]);
+    expect(itemsOf(builder.build())).toStrictEqual([[0, '2']]);
+  });
+});
+
+describe('the length bound', () => {
+  test('is the most a JS array holds', () => {
+    expect(MAX).toBe(4294967295);
+  });
+
+  test('a run up to the bound is accepted, and nothing past it', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(MAX - 1);
+    builder.addElement(int(1));
+    expect(builder.length).toBe(MAX);
+    expect(() => builder.addElement(int(2))).toThrow(FlanArgError);
+    expect(() => builder.addHoles(1)).toThrow(FlanArgError);
+    builder.addHoles(0);
+
+    const array = builder.build();
+    expect(array.length).toBe(MAX);
+    expect(textOf(array.getElseNull(MAX - 1))).toBe('1');
+    expect(array.getElseNull(MAX - 2)).toBeNull();
+    expect(() => array.getElseNull(MAX)).toThrow(FlanArgError);
+  });
+
+  test('runs whose sum passes the bound are an argument error', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(2 ** 31);
+    expect(() => builder.addHoles(2 ** 31)).toThrow(FlanArgError);
+    builder.addHoles((2 ** 31) - 1);
+    expect(builder.length).toBe(MAX);
+  });
+
+  test.each`
+    text                                         | message
+    ${'[void * 4294967296]'}                     | ${'1:9: Array too long: more than 4294967295 elements.'}
+    ${'[void * 2147483648, void * 2147483648]'}  | ${'1:28: Array too long: more than 4294967295 elements.'}
+    ${'[void * 4294967294, 1, 2]'}               | ${'1:24: Array too long: more than 4294967295 elements.'}
+    ${'[void * 4294967295, void]'}               | ${'1:21: Array too long: more than 4294967295 elements.'}
+    ${'[1, void * 0x1_0000_0000_0000_0000]'}     | ${'1:12: Array too long: more than 4294967295 elements.'}
+  `('FVAL1 throws a syntax error for $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    text                                                   | message
+    ${'fvj1:[{"/hole":2147483648},{"/hole":2147483648}]'}  | ${'1:37: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":4294967294},1,2]'}                   | ${'1:30: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":4294967296}]'}                       | ${'1:16: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":9007199254740993}]'}                 | ${'1:16: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":99999999999999999999}]'}             | ${'1:16: Array too long: more than 4294967295 elements.'}
+  `('FVJ1 throws a syntax error for $text', ({ text, message }) => {
+    expect(() => Fvj1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    count
+    ${'2.0'}
+    ${'2e0'}
+    ${'1E1'}
+    ${'1e300'}
+    ${'4294967295.0000001'}
+    ${'1.5'}
+    ${'0'}
+    ${'-1'}
+    ${'-0'}
+    ${'"1"'}
+    ${'null'}
+  `('FVJ1 throws a syntax error for the hole count $count, not written as a positive integer', ({ count }) => {
+    expect(() => Fvj1Parser.parseOne(`fvj1:[{"/hole":${count}}]`))
+      .toThrow('1:16: `/hole` must be a positive integer.');
+  });
+
+  test.each`
+    count
+    ${1}
+    ${4294967295}
+  `('FVJ1 reads the hole count $count', ({ count }) => {
+    const array = Fvj1Parser.parseOne(`fvj1:[{"/hole":${count}}]`);
+
+    expect(array.equals(Fval1Parser.parseOne(`[void * ${count}]`))).toBe(true);
+  });
+});
+
+describe('huge arrays', () => {
+  // Each of these would take minutes if anything visited every slot.
+  test('one enormous run plus scattered elements', () => {
+    const text  = '[1, void * 4294967292, "x", void]';
+    const array = Fval1Parser.parseOne(text);
+
+    expect(array.length).toBe(MAX);
+    expect(array.size).toBe(2);
+    expect(itemsOf(array)).toStrictEqual([
+      [0, '1'], [1, { holes: 4294967292 }], [4294967293, '"x"'],
+      [4294967294, { holes: 1 }]
+    ]);
+    expect(Fval1Stringifier.stringify(array, Fval1Stringifier.COMPACT))
+      .toBe('[1,void*4294967292,"x",void]');
+
+    const fvj1 = Fvj1Stringifier.stringify(array);
+    expect(fvj1)
+      .toBe('fvj1:[{"/BigInt@1":"AQ"},{"/hole":4294967292},"x",{"/hole":1}]');
+
+    const back = Fvj1Parser.parseOne(fvj1);
+    expect(back.equals(array)).toBe(true);
+    expect(Fid1.digestOf(back)).toStrictEqual(Fid1.digestOf(array));
+    expect(back.equals(Fval1Parser.parseOne('[1, void * 4294967293, "x"]')))
+      .toBe(false);
+  });
+
+  test('a JS array of the most length, copied', () => {
+    const source = [];
+    source.length   = MAX;
+    source[5]       = int(5);
+    source[MAX - 1] = int(6);
+
+    const array = new FabricArray(source);
+    expect(array.size).toBe(2);
+    expect(itemsOf(array)).toStrictEqual([
+      [0, { holes: 5 }], [5, '5'], [6, { holes: MAX - 7 }], [MAX - 1, '6']
+    ]);
+  });
+
+  test('many elements, each after a short run', () => {
+    const builder = new FabricArray.Builder();
+
+    for (let i = 0; i < 20_000; i++) {
+      builder.addHoles(1 + (i % 7));
+      builder.addElement(int(i));
+    }
+
+    const array = builder.build();
+    const items = itemsOf(array);
+
+    expect(array.size).toBe(20_000);
+    expect(items.length).toBe(40_000);
+    expect(items[39_999]).toStrictEqual([array.length - 1, '19999']);
+    expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(array))
+      .equals(array)).toBe(true);
+  });
+});
+
+describe('`keys`', () => {
+  test('is the indices of the elements, holes skipped', () => {
+    const array = build(str('a'), { holes: 2 }, str('b'), { holes: 1 });
+
+    expect(textOf(array._model_keys())).toBe('[0,3]');
+  });
+
+  test('is empty for an array of no elements', () => {
+    expect(textOf(build()._model_keys())).toBe('[]');
+    expect(textOf(build({ holes: 5 })._model_keys())).toBe('[]');
+  });
+
+  test('works for a sparse array visited through its present indices', () => {
+    const array = build({ holes: 10000 }, int(1), { holes: 10000 }, int(2));
+
+    expect(textOf(array._model_keys())).toBe('[10000,20001]');
+  });
+});
+
+describe('`forEach`', () => {
+  /**
+   * Makes a function of two arguments which records each call.
+   *
+   * @param {Array<Array<?string>>} calls Where to record the calls, as the
+   *   text of each argument.
+   * @returns {FabricFunction} The function.
+   */
+  const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, value) => {
+      calls.push([textOf(index), textOf(value)]);
+      return null;
+    });
+
+  test('calls the function with each index and element, holes skipped', () => {
+    const calls = [];
+    const array = build(str('a'), { holes: 2 }, str('b'));
+
+    expect(array._model_forEach(recorder(calls))).toBeNull();
+    expect(calls).toStrictEqual([['0', '"a"'], ['3', '"b"']]);
+  });
+
+  test('calls nothing for an array of no elements', () => {
+    const calls = [];
+
+    build({ holes: 3 })._model_forEach(recorder(calls));
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('throws a runtime error for an argument that is not a function', () => {
+    expect(() => build(int(1))._model_forEach(int(5))).toThrow(
+      new FlanRuntimeError('Argument 1 of `.forEach()` must be an object'
+        + ' of class `Function`; got a value of type `int`.'));
+  });
+
+  test('throws the function\'s count error for one not taking two', () => {
+    const one = new FabricFunction(new FabricIota(-5n, 'one'), 1, () => null);
+
+    expect(() => build(int(1))._model_forEach(one)).toThrow(
+      new FlanRuntimeError('Function `one` takes 1 argument; got 2.'));
+  });
+
+  test('lets an exception from the function pass through', () => {
+    const boom = new Error('boom');
+    const fn   = new FabricFunction(new FabricIota(-5n, 'f'), 2, () => {
+      throw boom;
+    });
+
+    expect(() => build(int(1))._model_forEach(fn)).toThrow(boom);
+  });
+});
+
+describe('the model method `map`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index (a
+   * `number`) and the element.
+   *
+   * @param {function(number, BaseFabricValue): ?BaseFabricValue} body The
+   *   body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, element) => body(
+      Number(/** @type {FabricInt} */ (index).value), element));
+
+  /**
+   * Makes an array of `int`s, `null` making a hole.
+   *
+   * @param {Array<?number>} values The values.
+   * @returns {FabricArray} The array.
+   */
+  const ints = (values) => {
+    const elements = [];
+
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i];
+
+      if (value !== null) {
+        elements[i] = FabricInt.from(value);
+      }
+    }
+
+    elements.length = values.length;
+    return new FabricArray(elements);
+  };
+
+  /**
+   * Gets an array's elements as `number`s, `null` for each hole.
+   *
+   * @param {FabricArray} array The array.
+   * @returns {Array<?number>} The values.
+   */
+  const valuesOf = (array) => {
+    const result = [];
+
+    for (let i = 0; i < array.length; i++) {
+      const element = array.getElseNull(i);
+
+      result.push((element === null)
+        ? null
+        : Number(/** @type {FabricInt} */ (element).value));
+    }
+
+    return result;
+  };
+
+  test('maps each element, skipping holes, which stay holes', () => {
+    const calls  = [];
+    const result = ints([1, null, null, 3])._model_map(
+      fn((index, element) => {
+        calls.push(index);
+        return FabricInt.from(
+          /** @type {FabricInt} */ (element).value * 2n);
+      }));
+
+    expect(calls).toStrictEqual([0, 3]);
+    expect(valuesOf(result)).toStrictEqual([2, null, null, 6]);
+  });
+
+  test('makes a hole of a `void` result', () => {
+    const result = ints([1, 2, 3])._model_map(
+      fn((index, element) => ((index === 1) ? null : element)));
+
+    expect(valuesOf(result)).toStrictEqual([1, null, 3]);
+  });
+
+  test('is the array itself when every result is its element', () => {
+    const array = ints([1, null, 3]);
+
+    expect(array._model_map(fn((index_unused, element) => element)))
+      .toBe(array);
+  });
+
+  test('maps the empty array to itself', () => {
+    const array = ints([]);
+
+    expect(array._model_map(fn(() => null))).toBe(array);
+  });
+
+  test('rejects an argument that is not a function', () => {
+    expect(() => ints([1])._model_map(FabricInt.from(1))).toThrow(
+      new FlanRuntimeError('Argument 1 of `.map()` must be an object'
+        + ' of class `Function`; got a value of type `int`.'));
+  });
+});
+
+describe('the model method `filter`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index (a
+   * `number`) and the element.
+   *
+   * @param {function(number, BaseFabricValue): ?BaseFabricValue} body The
+   *   body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, element) => body(
+      Number(/** @type {FabricInt} */ (index).value), element));
+
+  /**
+   * Makes an array of `int`s, `null` making a hole.
+   *
+   * @param {Array<?number>} values The values.
+   * @returns {FabricArray} The array.
+   */
+  const ints = (values) => {
+    const elements = [];
+
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i];
+
+      if (value !== null) {
+        elements[i] = FabricInt.from(value);
+      }
+    }
+
+    elements.length = values.length;
+    return new FabricArray(elements);
+  };
+
+  /**
+   * Gets an array's elements as `number`s, `null` for each hole.
+   *
+   * @param {FabricArray} array The array.
+   * @returns {Array<?number>} The values.
+   */
+  const valuesOf = (array) => {
+    const result = [];
+
+    for (let i = 0; i < array.length; i++) {
+      const element = array.getElseNull(i);
+
+      result.push((element === null)
+        ? null
+        : Number(/** @type {FabricInt} */ (element).value));
+    }
+
+    return result;
+  };
+
+  /**
+   * Whether an element is an even `int`.
+   *
+   * @param {BaseFabricValue} element The element.
+   * @returns {FabricBoolean} The answer.
+   */
+  const isEven = (element) =>
+    FabricBoolean.from((/** @type {FabricInt} */ (element).value % 2n) === 0n);
+
+  test('keeps the elements yielding `true`, compacted, skipping holes', () => {
+    const calls  = [];
+    const result = ints([1, null, 2, null, null, 3, 4])._model_filter(
+      fn((index, element) => {
+        calls.push(index);
+        return isEven(element);
+      }));
+
+    expect(calls).toStrictEqual([0, 2, 5, 6]);
+    expect(valuesOf(result)).toStrictEqual([2, 4]);
+  });
+
+  test('squeezes holes away even when every element is kept', () => {
+    const result =
+      ints([1, null, 3])._model_filter(fn(() => FabricBoolean.TRUE));
+
+    expect(valuesOf(result)).toStrictEqual([1, 3]);
+  });
+
+  test('is the array itself when nothing is left out and it has no holes', () => {
+    const array = ints([1, 2, 3]);
+
+    expect(array._model_filter(fn(() => FabricBoolean.TRUE))).toBe(array);
+  });
+
+  test.each`
+    result                    | got
+    ${null}                   | ${'`void`'}
+    ${FabricInt.from(1)}      | ${'`int`'}
+    ${new FabricString('x')}  | ${'`string`'}
+  `('rejects a result of $got', ({ result, got }) => {
+    expect(() => ints([1])._model_filter(fn(() => result))).toThrow(
+      new FlanRuntimeError('The result of the function given to'
+        + ` \`.filter()\` must be a \`boolean\`; got ${got}.`));
+  });
+
+  test('rejects an argument that is not a function', () => {
+    expect(() => ints([1])._model_filter(FabricInt.from(1))).toThrow(
+      new FlanRuntimeError('Argument 1 of `.filter()` must be an object'
+        + ' of class `Function`; got a value of type `int`.'));
+  });
+});
+
+describe('the search methods', () => {
+  const asInt = (r) => ((r === null) ? null : Number(r.value));
+  const from  = (n) => new Map([['from', int(n)]]);
+
+  test('`locate` and `locateLast` compare by the data model\'s equality', () => {
+    const a = new FabricArray([int(1), str('1'), int(2), str('1')]);
+
+    expect(asInt(a._model_locate(str('1')))).toBe(1);
+    expect(asInt(a._model_locateLast(str('1')))).toBe(3);
+    expect(a._model_locate(int(9))).toBeNull();
+  });
+
+  test('holes match nothing', () => {
+    const a = build(int(1), { holes: 2 }, int(1));
+
+    expect(asInt(a._model_locate(int(1), from(1)))).toBe(3);
+    expect(asInt(a._model_locateLast(int(1), from(2)))).toBe(0);
+  });
+
+  test.each`
+    label                    | items                              | seq                | from    | first   | last
+    ${'plain'}               | ${[1, 2, 1, 2]}                    | ${[1, 2]}          | ${null} | ${0}    | ${2}
+    ${'with from'}           | ${[1, 2, 1, 2]}                    | ${[1, 2]}          | ${1}    | ${2}    | ${0}
+    ${'empty run'}           | ${[1, 2]}                          | ${[]}              | ${1}    | ${1}    | ${1}
+    ${'empty run, no from'}  | ${[1, 2]}                          | ${[]}              | ${null} | ${0}    | ${2}
+    ${'not found'}           | ${[1, 2]}                          | ${[2, 1]}          | ${null} | ${null} | ${null}
+    ${'longer than it'}      | ${[1]}                             | ${[1, 1]}          | ${null} | ${null} | ${null}
+    ${'past the end'}        | ${[1, 2]}                          | ${[2]}             | ${9}    | ${null} | ${1}
+  `('`locateSeq` and `locateLastSeq`: $label',
+    ({ items, seq, from: f, first, last }) => {
+      const a        = new FabricArray(items.map(int));
+      const s        = new FabricArray(seq.map(int));
+      const keywords = (f === null) ? null : from(f);
+
+      expect(asInt(a._model_locateSeq(s, keywords))).toBe(first);
+      expect(asInt(a._model_locateLastSeq(s, keywords))).toBe(last);
+    });
+
+  test('a run is never found across a hole', () => {
+    const a = build(int(1), { holes: 1 }, int(2), int(1), int(2));
+    const s = new FabricArray([int(1), int(2)]);
+
+    expect(asInt(a._model_locateSeq(s))).toBe(3);
+    expect(a._model_startsWithSeq(s).value).toBe(false);
+    expect(a._model_endsWithSeq(s).value).toBe(true);
+  });
+
+  test('the ends', () => {
+    const a = new FabricArray([str('a'), str('b')]);
+
+    expect(a._model_startsWith(str('a')).value).toBe(true);
+    expect(a._model_endsWith(str('a')).value).toBe(false);
+    expect(new FabricArray([])._model_endsWith(str('a')).value).toBe(false);
+    expect(build({ holes: 1 }, str('a'))._model_startsWith(str('a')).value).toBe(false);
+    expect(a._model_startsWithSeq(new FabricArray([])).value).toBe(true);
+  });
+
+  test('a run with a hole, or not an array, is an error', () => {
+    const a = new FabricArray([int(1)]);
+
+    expect(() => a._model_locateSeq(build(int(1), { holes: 1 })))
+      .toThrow(new FlanRuntimeError(
+        'Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole.'));
+    expect(() => a._model_endsWithSeq(str('a')))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test('`from` must be an `int`', () => {
+    const a = new FabricArray([int(1)]);
+
+    expect(() => a._model_locate(int(1), new Map([['from', str('x')]])))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test('`from` must not be negative', () => {
+    const a     = new FabricArray([int(1)]);
+    const error = new FlanRuntimeError(
+      'Keyword argument `from` must not be negative; got `-2`.');
+
+    expect(() => a._model_locate(int(1), from(-2))).toThrow(error);
+    expect(() => a._model_locateLastSeq(a, from(-2))).toThrow(error);
+  });
+});

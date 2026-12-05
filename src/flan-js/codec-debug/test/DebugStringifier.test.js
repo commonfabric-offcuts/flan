@@ -1,0 +1,270 @@
+import { DebugStringifier } from '@this/codec-debug';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import {
+  FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInstance,
+  FabricInt, FabricIota, FabricRecord, FabricSymbol
+} from '@this/data-model';
+import { FlanArgError } from '@this/error';
+import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
+import { FabricGlobals } from '@this/std-core';
+import { Base64Url } from '@this/util';
+
+/**
+ * Parses the text of an expression and prepares it for evaluation.
+ *
+ * @param {string} text The text.
+ * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ *   expression.
+ */
+const prepare = (text) =>
+  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+
+/** A print sink which prints nothing. */
+const QUIET_SINK = Object.freeze({
+  printStr:   () => null,
+  printValue: () => null
+});
+
+/**
+ * Makes a vat with both of its streams.
+ *
+ * @returns {Vat} The vat.
+ */
+const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
+
+const compact = (value) =>
+  DebugStringifier.stringify(value, DebugStringifier.COMPACT);
+
+// A value as Flan reads it: the odd tags are a syntax error in FVAL1.
+const program = (text) =>
+  prepare(text).evaluate(Environment.EMPTY);
+const parsed  = (text) => compact(program(text));
+
+describe('DebugStringifier', () => {
+  test('has the compact and indented forms, and no prefixed ones', () => {
+    expect(DebugStringifier.FORMATS)
+      .toStrictEqual(['compact', 'indented']);
+    expect(DebugStringifier.COMPACT).toBe(Fval1Stringifier.COMPACT);
+    expect(DebugStringifier.INDENTED)
+      .toBe(Fval1Stringifier.INDENTED);
+
+    const one = new FabricInt(1n);
+
+    for (const format of ['compact:prefixed', 'indented:prefixed', 'x']) {
+      expect(() => DebugStringifier.stringify(one, format))
+        .toThrow(FlanArgError);
+      expect(() => DebugStringifier.spans(one, format))
+        .toThrow(FlanArgError);
+    }
+  });
+
+  test('is FVAL1 wherever FVAL1 can write the value', () => {
+    const value = Fval1Parser.parseOne(
+      '{ a: [1, "x", #T@1(@s), void * 2], b: #base64 [fid1: AQ],'
+      + ' c: #EpochDay@1(7), d: #0x [0102], e: #widget@1(1.) }');
+
+    for (const format of DebugStringifier.FORMATS) {
+      expect(DebugStringifier.stringify(value, format))
+        .toBe(Fval1Stringifier.stringify(value, format));
+    }
+
+    expect(DebugStringifier.stringify(value))
+      .toBe(Fval1Stringifier.stringify(value));
+  });
+
+  test('writes a tag that fits the unquoted syntax Flan reads in its place as it is, and quotes the rest', () => {
+    expect(parsed('#core.Globals {}')).toBe('#core.Globals{}');
+    expect(parsed('#"a.b"(1)')).toBe('#a.b(1)');
+    expect(parsed('#"widget"(1)')).toBe('#"widget"(1)');
+    expect(parsed('#"widget@1"(1)')).toBe('#widget@1(1)');
+    expect(parsed('#"Abc@0"(1)')).toBe('#"Abc@0"(1)');
+    expect(parsed('#"a..b"(1)')).toBe('#"a..b"(1)');
+    expect(parsed('#"a."(1)')).toBe('#"a."(1)');
+    expect(parsed('#"a.1"(1)')).toBe('#"a.1"(1)');
+    expect(parsed('#"a@1.b"(1)')).toBe('#"a@1.b"(1)');
+    expect(parsed('#"Odd Tag"(1)')).toBe('#"Odd Tag"(1)');
+    expect(parsed('#""(1)')).toBe('#""(1)');
+    expect(parsed('#"/x"(1)')).toBe('#"/x"(1)');
+    expect(parsed('#base64 ["x-y": AQ]')).toBe('#base64["x-y":AQ]');
+    expect(parsed('#base64 ["a.b": AQ]')).toBe('#base64[a.b:AQ]');
+    expect(parsed('#base64 ["widget": AQ]')).toBe('#base64[widget:AQ]');
+    expect(parsed('#base64 ["a b\\n": AQ]')).toBe('#base64["a b\\n":AQ]');
+  });
+
+  test('writes a tag with `_` in it as any other, in or out of its FVAL1 syntax', () => {
+    expect(parsed('#a_b@1(1)')).toBe('#a_b@1(1)');
+    expect(parsed('#_@1(1)')).toBe('#_@1(1)');
+    expect(parsed('#_x.y_ [1]')).toBe('#_x.y_[1]');
+    expect(parsed('#"_x"(1)')).toBe('#"_x"(1)');
+    expect(parsed('#"1_"(1)')).toBe('#"1_"(1)');
+    expect(parsed('#base64 [my_hash: AQ]')).toBe('#base64[my_hash:AQ]');
+    expect(parsed('#base64 ["_x.y_": AQ]')).toBe('#base64[_x.y_:AQ]');
+    expect(parsed('#quant [_: 1]')).toBe('#quant[_:1]');
+    expect(parsed('{ a_b: @_x, "_": @"1_" }')).toBe('{_:@"1_",a_b:@_x}');
+  });
+
+  test('writes record keys as FVAL1 does: a tag or a whole number unquoted', () => {
+    const value = Fval1Parser.parseOne(
+      '{ Tag@1: 1, "a.b": 2, a.b@1: 3, 10: 4, "01": 5, "x y": 6 }');
+
+    expect(compact(value))
+      .toBe('{"01":5,10:4,Tag@1:1,"a.b":2,a.b@1:3,"x y":6}');
+    expect(DebugStringifier.stringify(value))
+      .toBe(Fval1Stringifier.stringify(value));
+    expect(parsed('#core.Globals { p.q@1: 1, "p.q": 2 }'))
+      .toBe('#core.Globals{"p.q":2,p.q@1:1}');
+  });
+
+  test('writes an instance tag of any length or content', () => {
+    const tag   = 'x'.repeat(300);
+    const value =
+      new FabricInstance(new FabricSymbol(tag), new FabricInt(1n));
+    const hash  = new FabricHash(
+      new FabricSymbol('a\u{1f600}'), new FabricBlob(new Uint8Array([1])));
+
+    expect(compact(value)).toBe(`#"${tag}"(1)`);
+    expect(compact(hash)).toBe(`#base64["a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}]`);
+  });
+
+  test('quotes a tag past a size limit, and only then', () => {
+    const write = (tag) => compact(
+      new FabricInstance(new FabricSymbol(tag), new FabricInt(1n)));
+    const writeHash = (tag) => compact(
+      new FabricHash(new FabricSymbol(tag), new FabricBlob(new Uint8Array())));
+    const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
+
+    expect(write(`${'x'.repeat(100)}@1`)).toBe(`#${'x'.repeat(100)}@1(1)`);
+    expect(write(`${'x'.repeat(101)}@1`)).toBe(`#"${'x'.repeat(101)}@1"(1)`);
+    expect(writeHash('x'.repeat(100))).toBe(`#base64[${'x'.repeat(100)}:]`);
+    expect(writeHash('x'.repeat(101))).toBe(`#base64["${'x'.repeat(101)}":]`);
+    expect(write(parts(10))).toBe(`#${parts(10)}(1)`);
+    expect(write(parts(11))).toBe(`#"${parts(11)}"(1)`);
+    expect(write('a@1234567890')).toBe('#a@1234567890(1)');
+    expect(write('a@12345678901')).toBe('#"a@12345678901"(1)');
+  });
+
+  test('writes a `globals` as the instance it is, alone or inside a value', () => {
+    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [] });
+    const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
+
+    expect(compact(globals))
+      .toBe('#core.Globals{args:[],argv:["fvi"],env:{A:"x"}}');
+    expect(compact(inside))
+      .toBe('{g:[#core.Globals{args:[],argv:["fvi"],env:{A:"x"}}]}');
+    expect(DebugStringifier.stringify(globals)).toBe(
+      '#core.Globals {\n  args: [],\n  argv: [\n    "fvi"\n  ],\n  env: {\n    A: "x"\n  }\n}');
+  });
+
+  test('has spans whose text is what stringify() writes', () => {
+    const value =
+      program('[#"Odd Tag"(#base64 ["x-y": AQ]), #core.Globals(1)]');
+
+    for (const format of DebugStringifier.FORMATS) {
+      const spans = DebugStringifier.spans(value, format);
+
+      expect(Object.isFrozen(spans)).toBe(true);
+      expect(spans.every((s) => s instanceof Span)).toBe(true);
+      expect(Span.textOf(spans))
+        .toBe(DebugStringifier.stringify(value, format));
+    }
+  });
+
+  test('throws an argument error for a non-value', () => {
+    // @ts-expect-error: a bigint for a value, on purpose
+    expect(() => DebugStringifier.stringify(1n)).toThrow(FlanArgError);
+    // @ts-expect-error: a string for a value, on purpose
+    expect(() => DebugStringifier.spans('x')).toThrow(FlanArgError);
+  });
+});
+
+describe('DebugStringifier nesting depth', () => {
+  /**
+   * Makes arrays nested to a depth, around an integer.
+   *
+   * @param {number} count How many levels.
+   * @returns {*} The value.
+   */
+  const arrays = (count) => {
+    let value = /** @type {*} */ (FabricInt.from(1));
+
+    for (let i = 0; i < count; i++) {
+      value = new FabricArray([value]);
+    }
+
+    return value;
+  };
+
+  // Past the formats' limit, and well within the engine's stack wherever
+  // the tests run.
+  test.each([513, 1000])('writes a value %i levels deep, in every form and as spans', (count) => {
+    const value = arrays(count);
+
+    expect(compact(value)).toBe(`${'['.repeat(count)}1${']'.repeat(count)}`);
+    expect(DebugStringifier.stringify(value).split('\n').length)
+      .toBe((2 * count) + 1);
+    expect(DebugStringifier.spans(value, DebugStringifier.COMPACT)
+      .map((sp) => sp.text).join('')).toBe(compact(value));
+  });
+});
+
+describe('DebugStringifier.write()', () => {
+  test.each(DebugStringifier.FORMATS)('writes into a sink what `stringify()` and `spans()` make, in format %s', (format) => {
+    for (const text of ['1', '[1, #"Odd Tag"(2), { a: @b }]']) {
+      const value  = program(text);
+      const whole  = new TextSink();
+      const spans  = new SpanSink();
+      const passed = [];
+      const pass   =
+        new TextPassSink((t) => passed.push(t), { batchLength: 5 });
+
+      DebugStringifier.write(value, format, whole);
+      DebugStringifier.write(value, format, spans);
+      DebugStringifier.write(value, format, pass);
+      pass.end();
+
+      expect(whole.text).toBe(DebugStringifier.stringify(value, format));
+      expect(spans.spans).toStrictEqual(DebugStringifier.spans(value, format));
+      expect(passed.join('')).toBe(whole.text);
+    }
+  });
+
+  test('checks its format', () => {
+    const value = program('1');
+
+    expect(() => DebugStringifier.write(value, 'florp', new TextSink()))
+      .toThrow(FlanArgError);
+  });
+
+  test('writes an `iota` by its sequence number and a function by its name', () => {
+    // Each in a vat of its own, so that every count starts at 0.
+    const result = (text) =>
+      prepare(text).evaluate(newVat().globalEnvironment);
+
+    for (const format of DebugStringifier.FORMATS) {
+      expect(DebugStringifier.stringify(result('iota()'), format))
+        .toBe('#iota(0)');
+      expect(DebugStringifier.stringify(result('iota'), format))
+        .toBe('#object(iota)');
+      expect(DebugStringifier.stringify(result('iota.iota'), format))
+        .toBe('#iota(iota)');
+    }
+
+    expect(compact(result('[iota, { a: iota() }, #T@1(iota())]')))
+      .toBe('[#object(iota),{a:#iota(0)},#T@1(#iota(1))]');
+    expect(compact(new FabricFunction(
+      new FabricIota(5n, 'odd name'), 0, () => new FabricInt(0n))))
+      .toBe('#object("odd name")');
+    expect(compact(new FabricIota(5n, 'odd name'))).toBe('#iota("odd name")');
+    expect(compact(new FabricFunction(
+      new FabricIota(5n), 0, () => new FabricInt(0n))))
+      .toBe('#object(5)');
+    expect(compact(result('[stdout.iota, stderr]')))
+      .toBe('[#iota(stdout),#object(stderr)]');
+    expect(DebugStringifier.spans(result('iota()'), 'compact')
+      .map((span) => [span.kind.name, span.text])).toStrictEqual([
+      ['type', '#iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
+    ]);
+  });
+});

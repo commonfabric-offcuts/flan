@@ -24,7 +24,7 @@ import { PackageGraph } from './PackageGraph.js';
  * @type {ReadonlyArray<string>} The comment at the top of the DOT file.
  */
 const HEADER = Object.freeze([
-  'The dependencies of the packages under `src/fabrival-js/`, as their',
+  'The dependencies of the packages under `src/flan-js/`, as their',
   '`package.json` files declare them, transitively reduced: a dependency',
   'which another dependency of the same package implies is not drawn.',
   '',

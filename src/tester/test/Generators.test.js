@@ -1,5 +1,5 @@
-import { BaseGenerator } from 'fabrival-tester/diff/BaseGenerator.js';
-import { Generators } from 'fabrival-tester/diff/Generators.js';
+import { BaseGenerator } from 'flan-tester/diff/BaseGenerator.js';
+import { Generators } from 'flan-tester/diff/Generators.js';
 
 const decoder = new TextDecoder();
 

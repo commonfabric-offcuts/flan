@@ -22,7 +22,7 @@
 # `check-docs.js` (the manual restates code exactly where it quotes it),
 # `check-links.js` (every relative link and anchor resolves), and
 # `check-examples.js` (every command example not marked to skip shows what
-# the command does, run against the built JS CLI, `out/fabrival-js/bin/fvi.js`;
+# the command does, run against the built JS CLI, `out/flan-js/bin/fvi.js`;
 # so build first, with `scripts/dev-build --js`). See "Linting" in
 # `docs/development/building.md`.
 #
@@ -110,10 +110,10 @@ if (( doRust )); then
     require-cargo-crates
 fi
 
-fviJs="${outDir}/fabrival-js/bin/fvi.js"
+fviJs="${outDir}/flan-js/bin/fvi.js"
 
 if (( doDocs )); then
-    require-npm-tree fabrival-js
+    require-npm-tree flan-js
     if [[ ! -r ${fviJs} ]]; then
         note-not-built 'scripts/dev-build --js'
     fi
@@ -144,7 +144,7 @@ if (( doRust )); then
     cargo-in-workspace clippy --workspace --all-targets -- -D warnings \
     || (( errors++ ))
     check-todos -r --include='*.rs' --exclude-dir=target \
-        "${srcDir}/fabrival-rust" \
+        "${srcDir}/flan-rust" \
     || (( errors++ ))
 fi
 
@@ -156,7 +156,7 @@ if (( doDocs )); then
     node "${srcDir}/tester/lint/check-links.js" "${projectDir}" \
     || (( errors++ ))
     node "${srcDir}/tester/lint/check-examples.js" \
-        --flan="${outDir}/fabrival-js/bin/flan.js" "${projectDir}" \
+        --flan="${outDir}/flan-js/bin/flan.js" "${projectDir}" \
         node "${fviJs}" \
     || (( errors++ ))
 fi
@@ -174,7 +174,7 @@ cp "${srcDir}/eslint.config.mjs" "${lintDir}/eslint.config.mjs" || exit "$?"
 
 if (( ${#paths[@]} == 0 )); then
     paths=('eslint.config.mjs')
-    for tree in fabrival-js fabrival-js-wasm tester; do
+    for tree in flan-js flan-js-wasm tester; do
         if [[ -d ${srcDir}/${tree} ]]; then
             paths+=("${tree}")
         fi
@@ -199,7 +199,7 @@ cd "${srcDir}" || exit "$?"
 
 # Package dependency structure (no cycles, entry-point-only cross-package
 # imports, declared dependencies) of each product tree.
-for tree in fabrival-js fabrival-js-wasm; do
+for tree in flan-js flan-js-wasm; do
     if compgen -G "${srcDir}/${tree}/*/package.json" > /dev/null; then
         node "${srcDir}/tester/lint/check-deps.js" "${srcDir}/${tree}" \
         || (( errors++ ))
@@ -208,7 +208,7 @@ done
 
 # The package dependency diagram's source matches the manifests.
 node "${srcDir}/tester/lint/package-graph.js" --check \
-    "${srcDir}/fabrival-js" "${projectDir}/docs/development/packages.dot" \
+    "${srcDir}/flan-js" "${projectDir}/docs/development/packages.dot" \
 || (( errors++ ))
 
 # Import sections of the test tooling and the lint configuration.

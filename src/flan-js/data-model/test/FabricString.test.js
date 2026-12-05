@@ -1,0 +1,355 @@
+import {
+  FabricArray, FabricFunction, FabricInt, FabricIota, FabricString
+} from '@this/data-model';
+import { FlanRuntimeError } from '@this/error';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
+describe('FabricString', () => {
+  // Each a string, and its code points: a surrogate pair is one, and so is
+  // a lone surrogate, wherever it is.
+  test.each`
+    label                                    | value                            | codePoints
+    ${'empty'}                               | ${''}                            | ${[]}
+    ${'ASCII'}                               | ${'abc'}                         | ${['a', 'b', 'c']}
+    ${'a pair'}                              | ${'a\u{1f600}b'}                 | ${['a', '\u{1f600}', 'b']}
+    ${'pairs only'}                          | ${'\u{1f600}\u{1f601}'}          | ${['\u{1f600}', '\u{1f601}']}
+    ${'a lone high surrogate at the end'}    | ${'a\ud800'}                     | ${['a', '\ud800']}
+    ${'a lone low surrogate at the start'}   | ${'\udc00a'}                     | ${['\udc00', 'a']}
+    ${'two highs, then a low'}               | ${'\ud800𐀀'}          | ${['\ud800', '𐀀']}
+    ${'a low, then a high'}                  | ${'\udc00\ud800'}                | ${['\udc00', '\ud800']}
+  `('counts and indexes by code point: $label', ({ value, codePoints }) => {
+    const s = new FabricString(value);
+
+    expect(s.length).toBe(codePoints.length);
+    expect(s.size).toBe(codePoints.length);
+    expect(s['_model_get length']().value).toBe(BigInt(codePoints.length));
+
+    for (let i = 0; i < codePoints.length; i++) {
+      expect(s['_model_op []'](FabricInt.from(i)).value).toBe(codePoints[i]);
+    }
+
+    expect(() => s['_model_op []'](FabricInt.from(codePoints.length)))
+      .toThrow(FlanRuntimeError);
+
+    // `op ?[]` gets the same, and `null` (for `void`) out of range.
+    for (let i = 0; i < codePoints.length; i++) {
+      expect(s['_model_op ?[]'](FabricInt.from(i))?.value).toBe(codePoints[i]);
+    }
+
+    expect(s['_model_op ?[]'](FabricInt.from(codePoints.length))).toBeNull();
+    expect(s['_model_op ?[]'](FabricInt.from(-1))).toBeNull();
+  });
+
+  test('`op ?[]` throws `op []`\'s error for a key that is not an `int`', () => {
+    expect(() => new FabricString('abc')['_model_op ?[]'](new FabricString('a')))
+      .toThrow(new FlanRuntimeError(
+        'Index must be an `int`; got a value of type `string`.'));
+  });
+
+  // `null` is not found; an index counts code points.
+  test.each`
+    label                                | value                      | search          | first   | last
+    ${'ASCII'}                           | ${'abcabc'}                | ${'bc'}         | ${1}    | ${4}
+    ${'not found'}                       | ${'abc'}                   | ${'z'}          | ${null} | ${null}
+    ${'empty search'}                    | ${'a\u{1f600}b'}           | ${''}           | ${0}    | ${3}
+    ${'empty both'}                      | ${''}                      | ${''}           | ${0}    | ${0}
+    ${'after pairs'}                     | ${'\u{1f600}x\u{1f600}x'}  | ${'x'}          | ${1}    | ${3}
+    ${'half of a pair is no match'}      | ${'\u{1f600}'}             | ${'\ude00'}     | ${null} | ${null}
+    ${'a lone surrogate matches itself'} | ${'x\ud83dx\ud83d'}        | ${'\ud83d'}     | ${1}    | ${3}
+    ${'a pair across a lone high'}       | ${'\ud83d\u{1f600}'}       | ${'\u{1f600}'}  | ${1}    | ${1}
+    ${'lone surrogates around matches'}  | ${'\udc00b\ud800b\udc00'}  | ${'b'}          | ${1}    | ${3}
+    ${'a lone surrogate after a match'}  | ${'ab\ud800'}              | ${'b'}          | ${1}    | ${1}
+  `('locateSeq and locateLastSeq: $label', ({ value, search, first, last }) => {
+    const s      = new FabricString(value);
+    const target = new FabricString(search);
+    const asInt  = (r) => (r === null) ? null : Number(r.value);
+
+    expect(asInt(s._model_locateSeq(target))).toBe(first);
+    expect(asInt(s._model_locateLastSeq(target))).toBe(last);
+  });
+
+  // `from` (not negative; clamped to the length): forward searches start
+  // there; backward ones find the last match starting at or before it.
+  test.each`
+    label                   | value              | search      | from    | first   | last
+    ${'in range'}           | ${'abab'}          | ${'a'}      | ${1n}   | ${2}    | ${0}
+    ${'at the end'}         | ${'abab'}          | ${'b'}      | ${4n}   | ${null} | ${3}
+    ${'past the end'}       | ${'abab'}          | ${'a'}      | ${99n}  | ${null} | ${2}
+    ${'empty search'}       | ${'abab'}          | ${''}       | ${2n}   | ${2}    | ${2}
+    ${'after a pair'}       | ${'\u{1f600}x\u{1f600}x'} | ${'x'} | ${2n} | ${3}    | ${1}
+  `('locate and locateLast with `from`: $label',
+    ({ value, search, from, first, last }) => {
+      const s        = new FabricString(value);
+      const target   = new FabricString(search);
+      const keywords = new Map([['from', FabricInt.from(from)]]);
+      const asInt    = (r) => (r === null) ? null : Number(r.value);
+
+      expect(asInt(s._model_locateSeq(target, keywords))).toBe(first);
+      expect(asInt(s._model_locateLastSeq(target, keywords))).toBe(last);
+
+      if (search.length === 1) {
+        expect(asInt(s._model_locate(target, keywords))).toBe(first);
+        expect(asInt(s._model_locateLast(target, keywords))).toBe(last);
+      }
+    });
+
+  test('`from` must be an `int`', () => {
+    const keywords = new Map([['from', new FabricString('x')]]);
+
+    expect(() => new FabricString('ab')._model_locate(
+      new FabricString('a'), keywords))
+      .toThrow(new FlanRuntimeError(
+        'Keyword argument `from` must be a value of type `int`; got `string`.'));
+  });
+
+  test('`from` must not be negative', () => {
+    const keywords = new Map([['from', FabricInt.from(-1)]]);
+    const s        = new FabricString('ab');
+    const target   = new FabricString('a');
+    const error    = new FlanRuntimeError(
+      'Keyword argument `from` must not be negative; got `-1`.');
+
+    expect(() => s._model_locate(target, keywords)).toThrow(error);
+    expect(() => s._model_locateLast(target, keywords)).toThrow(error);
+    expect(() => s._model_locateSeq(target, keywords)).toThrow(error);
+    expect(() => s._model_locateLastSeq(target, keywords)).toThrow(error);
+  });
+
+  test.each`
+    label                             | value            | search       | starts   | ends
+    ${'both'}                         | ${'abcab'}       | ${'ab'}      | ${true}  | ${true}
+    ${'neither'}                      | ${'abc'}         | ${'z'}       | ${false} | ${false}
+    ${'empty search'}                 | ${'abc'}         | ${''}        | ${true}  | ${true}
+    ${'half of a pair at the start'}  | ${'\u{1f600}'}   | ${'\ud83d'}  | ${false} | ${false}
+    ${'half of a pair at the end'}    | ${'\u{1f600}'}   | ${'\ude00'}  | ${false} | ${false}
+    ${'a lone surrogate at the end'}  | ${'a\ud83d'}     | ${'\ud83d'}  | ${false} | ${true}
+  `('startsWithSeq and endsWithSeq: $label', ({ value, search, starts, ends }) => {
+    const s      = new FabricString(value);
+    const target = new FabricString(search);
+
+    expect(s._model_startsWithSeq(target).value).toBe(starts);
+    expect(s._model_endsWithSeq(target).value).toBe(ends);
+  });
+
+  test.each`
+    label                             | value            | item         | starts   | ends
+    ${'both'}                         | ${'aba'}         | ${'a'}       | ${true}  | ${true}
+    ${'neither'}                      | ${'abc'}         | ${'z'}       | ${false} | ${false}
+    ${'empty string'}                 | ${''}            | ${'a'}       | ${false} | ${false}
+    ${'a pair'}                       | ${'\u{1f600}'}   | ${'\u{1f600}'} | ${true} | ${true}
+    ${'half of a pair'}               | ${'\u{1f600}'}   | ${'\ud83d'}  | ${false} | ${false}
+  `('startsWith and endsWith: $label', ({ value, item, starts, ends }) => {
+    const s      = new FabricString(value);
+    const target = new FabricString(item);
+
+    expect(s._model_startsWith(target).value).toBe(starts);
+    expect(s._model_endsWith(target).value).toBe(ends);
+  });
+
+  test.each`
+    method
+    ${'_model_startsWith'}
+    ${'_model_endsWith'}
+    ${'_model_locate'}
+    ${'_model_locateLast'}
+  `('$method rejects an item of more than one code point', ({ method }) => {
+    const s = new FabricString('abc');
+
+    expect(() => s[method](new FabricString('ab'))).toThrow(
+      FlanRuntimeError);
+    expect(() => s[method](new FabricString(''))).toThrow(
+      FlanRuntimeError);
+  });
+
+  test.each`
+    method
+    ${'_model_startsWith'}
+    ${'_model_endsWith'}
+    ${'_model_startsWithSeq'}
+    ${'_model_endsWithSeq'}
+    ${'_model_locate'}
+    ${'_model_locateLast'}
+    ${'_model_locateSeq'}
+    ${'_model_locateLastSeq'}
+    ${'_model_split'}
+  `('$method rejects a non-string argument', ({ method }) => {
+    const s = new FabricString('abc');
+
+    expect(() => s[method](FabricInt.from(1))).toThrow(FlanRuntimeError);
+  });
+});
+
+describe('FabricString `split`', () => {
+  test.each`
+    label                            | value                     | sep           | pieces
+    ${'between pieces'}              | ${'a,b,c'}                | ${','}        | ${['a', 'b', 'c']}
+    ${'empty pieces kept'}           | ${'a,,b'}                 | ${','}        | ${['a', '', 'b']}
+    ${'leading and trailing'}        | ${',a,'}                  | ${','}        | ${['', 'a', '']}
+    ${'only a separator'}            | ${','}                    | ${','}        | ${['', '']}
+    ${'no occurrence'}               | ${'abc'}                  | ${','}        | ${['abc']}
+    ${'empty string'}                | ${''}                     | ${','}        | ${['']}
+    ${'multi-unit separator'}        | ${'a<>b<>c'}              | ${'<>'}       | ${['a', 'b', 'c']}
+    ${'no overlap'}                  | ${'aaa'}                  | ${'aa'}       | ${['', 'a']}
+    ${'empty separator'}             | ${'a\u{1f600}b'}         | ${''}         | ${['a', '\u{1f600}', 'b']}
+    ${'empty separator, empty'}      | ${''}                     | ${''}         | ${[]}
+    ${'lone surrogate, empty sep'}   | ${'a\ud83db'}            | ${''}         | ${['a', '\ud83d', 'b']}
+    ${'half of a pair is no match'}  | ${'x\u{1f600}y'}         | ${'\ude00'}  | ${['x\u{1f600}y']}
+    ${'a lone surrogate splits'}     | ${'a\ud83db'}            | ${'\ud83d'}  | ${['a', 'b']}
+    ${'a pair as the separator'}     | ${'a\u{1f600}b'}         | ${'\u{1f600}'} | ${['a', 'b']}
+  `('$label', ({ value, sep, pieces }) => {
+    const result = new FabricString(value)._model_split(new FabricString(sep));
+
+    expect(result).toBeInstanceOf(FabricArray);
+    expect(result.length).toBe(pieces.length);
+
+    for (let i = 0; i < pieces.length; i++) {
+      const piece = /** @type {FabricString} */ (result.getElseNull(i));
+
+      expect(piece.value).toBe(pieces[i]);
+    }
+  });
+
+  test('with no occurrence, the one piece is the string itself', () => {
+    const s = new FabricString('abc');
+
+    expect(s._model_split(new FabricString(',')).getElseNull(0)).toBe(s);
+  });
+
+  test('a piece split off is a new string', () => {
+    const s = new FabricString('a,b');
+
+    expect(s._model_split(new FabricString(',')).getElseNull(0)).not.toBe(s);
+  });
+});
+
+describe('FabricString `keys` and `forEach`', () => {
+  /**
+   * Makes a function of two arguments which records each call.
+   *
+   * @param {Array<Array<*>>} calls Where to record the calls: each index as
+   *   a `bigint`, and each element as its JS string.
+   * @returns {FabricFunction} The function.
+   */
+  const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, value) => {
+      calls.push([
+        /** @type {FabricInt} */ (index).value,
+        /** @type {FabricString} */ (value).value
+      ]);
+      return null;
+    });
+
+  // Each a string, and its code points: a surrogate pair is one, and so is
+  // a lone surrogate, wherever it is.
+  test.each`
+    label                        | value                      | codePoints
+    ${'empty'}                   | ${''}                      | ${[]}
+    ${'ASCII'}                   | ${'abc'}                   | ${['a', 'b', 'c']}
+    ${'a surrogate pair'}        | ${'a\u{1f600}b'}           | ${['a', '\u{1f600}', 'b']}
+    ${'a lone high surrogate'}   | ${'a\ud83db'}              | ${['a', '\ud83d', 'b']}
+    ${'a lone low surrogate'}    | ${'\ude00a'}               | ${['\ude00', 'a']}
+    ${'a lone one at the end'}   | ${'\u{1f600}\ud83d'}       | ${['\u{1f600}', '\ud83d']}
+  `('$label', ({ value, codePoints }) => {
+    const s     = new FabricString(value);
+    const calls = [];
+
+    const keys = s._model_keys();
+
+    expect(keys.length).toBe(codePoints.length);
+
+    for (let i = 0; i < codePoints.length; i++) {
+      const key =
+        /** @type {FabricInt} */ (keys['_model_op []'](FabricInt.from(i)));
+
+      expect(key.value).toBe(BigInt(i));
+    }
+
+    expect(s._model_forEach(recorder(calls))).toBeNull();
+    expect(calls).toStrictEqual(
+      codePoints.map((cp, i) => [BigInt(i), cp]));
+  });
+
+  test('`forEach` gives what `[index]` gives', () => {
+    const s     = new FabricString('x\u{1f600}\udc00y');
+    const calls = [];
+
+    s._model_forEach(recorder(calls));
+
+    for (const [index, element] of calls) {
+      expect(s['_model_op []'](FabricInt.from(index)).value).toBe(element);
+    }
+  });
+
+  test('`forEach` rejects an argument that is not a function', () => {
+    expect(() => new FabricString('a')._model_forEach(FabricInt.from(5)))
+      .toThrow(new FlanRuntimeError('Argument 1 of `.forEach()` must be an'
+        + ' object of class `Function`; got a value of type `int`.'));
+  });
+
+  test('`forEach` throws the function\'s count error for one not taking two',
+    () => {
+      const one =
+        new FabricFunction(new FabricIota(-5n, 'one'), 1, () => null);
+
+      expect(() => new FabricString('a')._model_forEach(one)).toThrow(
+        new FlanRuntimeError('Function `one` takes 1 argument; got 2.'));
+    });
+
+  test('`forEach` lets an exception from the function pass through', () => {
+    const boom = new Error('boom');
+    const fn   = new FabricFunction(new FabricIota(-5n, 'f'), 2, () => {
+      throw boom;
+    });
+
+    expect(() => new FabricString('ab')._model_forEach(fn)).toThrow(boom);
+  });
+});
+
+describe('the model method `map`', () => {
+  /**
+   * Makes a function of two arguments from a JS function of the index (a
+   * `number`) and the code point (a JS string).
+   *
+   * @param {function(number, string): ?BaseFabricValue} body The body.
+   * @returns {FabricFunction} The function.
+   */
+  const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
+    (index, point) => body(
+      Number(/** @type {FabricInt} */ (index).value),
+      /** @type {FabricString} */ (point).value));
+
+  test('maps each code point, a pair and a lone surrogate as one each', () => {
+    const calls  = [];
+    const result = new FabricString('a\u{1f389}\u{d83d}b')._model_map(
+      fn((index, point) => {
+        calls.push([index, point]);
+        return new FabricString((index === 0) ? 'X' : point);
+      }));
+
+    expect(calls).toStrictEqual(
+      [[0, 'a'], [1, '\u{1f389}'], [2, '\u{d83d}'], [3, 'b']]);
+    expect(/** @type {FabricString} */ (result).value)
+      .toBe('X\u{1f389}\u{d83d}b');
+  });
+
+  test('is the string itself when every result is its code point', () => {
+    const string = new FabricString('a\u{1f389}b');
+
+    expect(string._model_map(
+      fn((index_unused, point) => new FabricString(point))))
+      .toBe(string);
+  });
+
+  test.each`
+    label                    | result                        | got
+    ${'`void`'}              | ${null}                       | ${'`void`'}
+    ${'an `int`'}            | ${FabricInt.from(1)}          | ${'`int`'}
+    ${'an empty string'}     | ${new FabricString('')}       | ${'a `string` of 0 code points'}
+    ${'two code points'}     | ${new FabricString('xy')}     | ${'a `string` of 2 code points'}
+  `('rejects a result of $label', ({ result, got }) => {
+    expect(() => new FabricString('a')._model_map(fn(() => result))).toThrow(
+      new FlanRuntimeError('The result of the function given to `.map()`'
+        + ` must be a one-code-point \`string\`; got ${got}.`));
+  });
+});

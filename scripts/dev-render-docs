@@ -49,7 +49,7 @@ done
 
 "${projectDir}/scripts/dev-build" --js || exit "$?"
 
-fvi="${outDir}/fabrival-js/bin/fvi.js"
+fvi="${outDir}/flan-js/bin/fvi.js"
 demo="${projectDir}/docs/manual/fvi/style-demo.fval"
 imagesDir="${projectDir}/docs/manual/fvi"
 

@@ -4,7 +4,7 @@
  * the options. Node-only; the tool is `DiffTool`.
  *
  * Usage: `node run-diff.js <tree-dir> --baseline=<build> [<option>...]`,
- * where `<tree-dir>` is a built tree (`out/fabrival-js`) whose library
+ * where `<tree-dir>` is a built tree (`out/flan-js`) whose library
  * decodes the conformance suite's `values` sections and writes the generated
  * documents, and which is the build under test unless `--tree` names
  * another. `node run-diff.js --list` lists the modes and the generators.

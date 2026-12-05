@@ -1,4 +1,4 @@
-import { EachNames } from 'fabrival-tester/browser/EachNames.js';
+import { EachNames } from 'flan-tester/browser/EachNames.js';
 
 describe('nameOf()', () => {
   test('`%#` is the row\'s index, whatever the arguments before it', () => {

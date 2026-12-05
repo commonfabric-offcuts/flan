@@ -73,16 +73,16 @@ const ARG_REGEX =
  * up to date as value classes move between packages.
  */
 const VALUE_CLASS_DIRS = [
-  'fabrival-js/data-model/export',
-  'fabrival-js/flan-ast/export',
-  'fabrival-js/std-core/export'
+  'flan-js/data-model/export',
+  'flan-js/flan-ast/export',
+  'flan-js/std-core/export'
 ];
 
 /**
  * @type {Array<string>} The trees scanned for `@ts-` directives, relative to
  * `<src-dir>`.
  */
-const DIRECTIVE_TREES = ['fabrival-js', 'tester'];
+const DIRECTIVE_TREES = ['flan-js', 'tester'];
 
 /**
  * @type {RegExp} Matcher for a comment line which starts with a `@ts-`

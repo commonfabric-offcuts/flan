@@ -1,9 +1,9 @@
-import { CorpusItem } from 'fabrival-tester/diff/CorpusItem.js';
-import { Expectations } from 'fabrival-tester/diff/Expectations.js';
-import { ItemInputs } from 'fabrival-tester/diff/ItemInputs.js';
-import { Mode } from 'fabrival-tester/diff/Mode.js';
-import { RunOutcome } from 'fabrival-tester/diff/RunOutcome.js';
-import { Verdict } from 'fabrival-tester/diff/Verdict.js';
+import { CorpusItem } from 'flan-tester/diff/CorpusItem.js';
+import { Expectations } from 'flan-tester/diff/Expectations.js';
+import { ItemInputs } from 'flan-tester/diff/ItemInputs.js';
+import { Mode } from 'flan-tester/diff/Mode.js';
+import { RunOutcome } from 'flan-tester/diff/RunOutcome.js';
+import { Verdict } from 'flan-tester/diff/Verdict.js';
 
 const encoder = new TextEncoder();
 

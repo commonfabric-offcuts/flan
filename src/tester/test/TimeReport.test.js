@@ -1,4 +1,4 @@
-import { TimeReport } from 'fabrival-tester/bench/TimeReport.js';
+import { TimeReport } from 'flan-tester/bench/TimeReport.js';
 
 /** macOS's `/usr/bin/time -l` report, as it writes it. */
 const DARWIN_TEXT = `        0.85 real         0.94 user         0.05 sys

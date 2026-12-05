@@ -33,7 +33,7 @@ export class DiffTool {
   /** @type {DiffOptions} The options. */
   #options;
 
-  /** @type {object} The library of the tree directory (`@this/fabrival`). */
+  /** @type {object} The library of the tree directory (`@this/flan`). */
   #library;
 
   /** @type {string} The scratch directory of executable runs. */
@@ -308,7 +308,7 @@ export class DiffTool {
 
     const treeDir = resolve(options.treeDir);
 
-    if (!existsSync(join(treeDir, 'node_modules', '@this', 'fabrival'))) {
+    if (!existsSync(join(treeDir, 'node_modules', '@this', 'flan'))) {
       console.error(`Not a built tree: ${options.treeDir}`);
       return 2;
     }
@@ -390,7 +390,7 @@ export class DiffTool {
    * Loads and initializes the library of a built tree.
    *
    * @param {string} treeDir The tree.
-   * @returns {Promise<object>} The `@this/fabrival` exports, with `Fvi`.
+   * @returns {Promise<object>} The `@this/flan` exports, with `Fvi`.
    * @throws {DiffTool.UsageError} Thrown if it is not a built tree.
    */
   static async #libraryAt(treeDir) {
@@ -402,9 +402,9 @@ export class DiffTool {
 
     const load    = (pkg) =>
       import(pathToFileURL(join(modules, pkg, 'index.js')).href);
-    const library = { ...await load('fabrival'), Fvi: (await load('fvi')).Fvi };
+    const library = { ...await load('flan'), Fvi: (await load('fvi')).Fvi };
 
-    await library.Fabrival.init();
+    await library.Flan.init();
     return library;
   }
 

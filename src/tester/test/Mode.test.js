@@ -1,4 +1,4 @@
-import { Mode } from 'fabrival-tester/diff/Mode.js';
+import { Mode } from 'flan-tester/diff/Mode.js';
 
 describe('Mode', () => {
   test('has the standard modes, each named once', () => {

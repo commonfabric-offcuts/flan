@@ -9,12 +9,12 @@
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
-# (`out/fabrival-js/bin/fvi.js`), the native Rust CLI (`out/fabrival-rust/fvi`),
-# and the Rust WASM CLI (`out/fabrival-rust/fvi.wasm`, under `wasmtime`).
+# (`out/flan-js/bin/fvi.js`), the native Rust CLI (`out/flan-rust/fvi`),
+# and the Rust WASM CLI (`out/flan-rust/fvi.wasm`, under `wasmtime`).
 # `--sea` runs against the standalone binary (`out/node-sea/fvi`, which
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable,
 # with `--flan` naming that implementation's `flan`, if it has one. The JS and
-# standalone builds have a `flan` (`out/fabrival-js/bin/flan.js`,
+# standalone builds have a `flan` (`out/flan-js/bin/flan.js`,
 # `out/node-sea/flan`); the Rust builds do not, so their runs skip the cases'
 # `flan` commands.
 # `--build` runs `scripts/dev-build` first, building what the selected
@@ -29,7 +29,7 @@
 # expectations" there. Review the result with `git diff`.
 #
 # Reaches no network. Checks first that what the run needs is in place:
-# Node, for the runner; with `--js`, the `npm` packages of `out/fabrival-js`;
+# Node, for the runner; with `--js`, the `npm` packages of `out/flan-js`;
 # with `--wasm`, `wasmtime`; and the build of the runner. If anything is
 # missing, lists it, at both layers, with the commands that install and build
 # it, and exits nonzero.
@@ -131,7 +131,7 @@ fi
 require-tool node
 
 if (( doJs )); then
-    require-npm-tree fabrival-js
+    require-npm-tree flan-js
 fi
 
 if (( doWasm )); then
@@ -165,20 +165,20 @@ if [[ ${fviPath} != '' ]]; then
 fi
 
 if (( doJs )); then
-    run-against 'JS' "${outDir}/fabrival-js/bin/flan.js" \
-        node "${outDir}/fabrival-js/bin/fvi.js" \
+    run-against 'JS' "${outDir}/flan-js/bin/flan.js" \
+        node "${outDir}/flan-js/bin/fvi.js" \
     || (( errors++ ))
 fi
 
 if (( doRust )); then
-    run-against 'Rust (native)' '' "${outDir}/fabrival-rust/fvi" \
+    run-against 'Rust (native)' '' "${outDir}/flan-rust/fvi" \
     || (( errors++ ))
 fi
 
 if (( doWasm )); then
     use-dev-setup
     run-against 'Rust (WASM)' '' \
-        wasmtime run "${outDir}/fabrival-rust/fvi.wasm" \
+        wasmtime run "${outDir}/flan-rust/fvi.wasm" \
     || (( errors++ ))
 fi
 

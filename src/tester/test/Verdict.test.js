@@ -1,5 +1,5 @@
-import { RunOutcome } from 'fabrival-tester/diff/RunOutcome.js';
-import { Verdict } from 'fabrival-tester/diff/Verdict.js';
+import { RunOutcome } from 'flan-tester/diff/RunOutcome.js';
+import { Verdict } from 'flan-tester/diff/Verdict.js';
 
 const out = (status, stdout, stderr = '') =>
   new RunOutcome(status, stdout, stderr);

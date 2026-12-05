@@ -35,7 +35,7 @@
  * * A file imports its own package's entry point only from `test/` or
  *   `bench/`; code imports its siblings as `#x/` or `#p/`.
  * * A package's `index.js` re-exports only its own `export/` files, or (for
- *   an umbrella package such as `@this/fabrival`) other packages' entry points.
+ *   an umbrella package such as `@this/flan`) other packages' entry points.
  * * `private/` files are imported only from within their package (which the
  *   `#p/` form already guarantees; a file in another package cannot reach
  *   them).
@@ -46,7 +46,7 @@
  *   benchmark.
  *
  * Specifiers outside the `@this/` and `#` namespaces (`node:*`, external
- * packages, the test tooling's `fabrival-tester/`) take no part in the
+ * packages, the test tooling's `flan-tester/`) take no part in the
  * dependency checks.
  *
  * Import sections, checked in every file: the `import` statements come before
@@ -57,7 +57,7 @@
  * 1. Node builtins (`node:...`).
  * 2. External packages.
  * 3. Other packages of this project (`@this/...`, and in tests the test
- *    tooling's `fabrival-tester/...`).
+ *    tooling's `flan-tester/...`).
  * 4. Intra-package (`#x/...`, `#p/...`).
  *
  * Exactly one blank line follows the last import. (Re-exports, `export ...
@@ -165,7 +165,7 @@ function cycleProblemsOf(graph, label) {
 function sectionOf(specifier) {
   if (specifier.startsWith('node:')) {
     return 0;
-  } else if (specifier.startsWith('@this/') || specifier.startsWith('fabrival-tester/')) {
+  } else if (specifier.startsWith('@this/') || specifier.startsWith('flan-tester/')) {
     return 2;
   } else if (specifier.startsWith('#')) {
     return 3;

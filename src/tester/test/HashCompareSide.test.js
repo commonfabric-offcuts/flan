@@ -1,5 +1,5 @@
-import { HashCompareCase } from 'fabrival-tester/bench/HashCompareCase.js';
-import { HashCompareSide } from 'fabrival-tester/bench/HashCompareSide.js';
+import { HashCompareCase } from 'flan-tester/bench/HashCompareCase.js';
+import { HashCompareSide } from 'flan-tester/bench/HashCompareSide.js';
 
 describe('HashCompareSide', () => {
   /**

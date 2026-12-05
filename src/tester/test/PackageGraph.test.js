@@ -1,4 +1,4 @@
-import { PackageGraph } from 'fabrival-tester/lint/PackageGraph.js';
+import { PackageGraph } from 'flan-tester/lint/PackageGraph.js';
 
 /**
  * Makes a graph from a plain object of dependency lists.

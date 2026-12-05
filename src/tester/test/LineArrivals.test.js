@@ -1,4 +1,4 @@
-import { LineArrivals } from 'fabrival-tester/bench/LineArrivals.js';
+import { LineArrivals } from 'flan-tester/bench/LineArrivals.js';
 
 describe('add()', () => {
   test('counts a line as arrived with the chunk holding its end', () => {

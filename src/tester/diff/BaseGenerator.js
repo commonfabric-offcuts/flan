@@ -36,7 +36,7 @@ export class BaseGenerator {
    * Makes the fixed items, the same for every seed.
    *
    * @abstract
-   * @param {?object} library_unused The library (the `@this/fabrival`
+   * @param {?object} library_unused The library (the `@this/flan`
    *   exports) for a generator that writes values with it, or `null`.
    * @returns {Array<CorpusItem>} The items.
    */

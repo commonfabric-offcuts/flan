@@ -1,4 +1,4 @@
-import { FigureComparison } from 'fabrival-tester/bench/FigureComparison.js';
+import { FigureComparison } from 'flan-tester/bench/FigureComparison.js';
 
 /**
  * Makes a comparison of one case, from each side's measurements.

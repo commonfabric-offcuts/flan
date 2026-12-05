@@ -1,4 +1,4 @@
-import { HashCompareCase } from 'fabrival-tester/bench/HashCompareCase.js';
+import { HashCompareCase } from 'flan-tester/bench/HashCompareCase.js';
 
 describe('HashCompareCase', () => {
   test('names every case, in a fixed order, without making their values', () => {

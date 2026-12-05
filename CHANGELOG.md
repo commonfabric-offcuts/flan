@@ -1,10 +1,22 @@
 Changelog
 =========
 
+## Unreleased
+
+* **Renamed from Fabrival to Flan**, the language having become what the
+  whole project is about: the project (`projects/flan`), the implementation
+  trees (`src/flan-js`, `src/flan-js-wasm`, `src/flan-rust`), the library
+  package (`@this/flan`, its class `Flan`), the Rust crates (`flan`,
+  `flan-wasm`), and the error classes (`FlanError`, `FlanArgError`,
+  `FlanAstError`, `FlanInternalError`, `FlanRuntimeError`,
+  `FlanSyntaxError`). The `flan` command's package, which had the name
+  `@this/flan`, is now `@this/flan-cmd` (its class `FlanCmd`). The entries
+  below use the new names throughout.
+
 ## 0.1.0 (2026-10-31)
 
 The first versioned release: the JavaScript reference implementation of the
-`fabrival` library and the `fvi` CLI tool, with the manual as the authority
+`flan` library and the `fvi` CLI tool, with the manual as the authority
 for everything below.
 
 * **FVAL**, the Fabric Value syntax: every `FabricValue` type, including
@@ -15,7 +27,7 @@ for everything below.
   in both directions, with `--write-format=<format>[:<variants>]`. Non-JSON
   types are refused rather than converted ("Death before confusion!").
 * **Hashing**: `.hash` and `.hashUsing()`, with `fid1` built in and other
-  algorithms registered through `Fabrival.init()`.
+  algorithms registered through `Flan.init()`.
 * **Expressions**: bracket, getter, and method steps over `value`, a literal,
   or a parenthesized expression; `;`-separated lists; `--read=nothing` for
   evaluating without input.

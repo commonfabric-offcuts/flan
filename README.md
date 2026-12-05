@@ -1,8 +1,8 @@
-`fabrival` and `fvi`: Fabric Value tools
-========================================
+`flan` and `fvi`: Fabric Value tools
+====================================
 
 The Fabric Value tools implement reading, writing, access, and modification of
-`FabricValue` data. They come both as a library called `fabrival` and as a
+`FabricValue` data. They come both as a library called `flan` and as a
 CLI tool called `fvi` ("Fabric Value Inspector"). `fvi` is notionally like `jq`
 but for `FabricValue`, though the modification syntax is not particularly
 related.
@@ -58,7 +58,7 @@ true
   [Flan](./docs/manual/flan/README.md) (the language), the
   [runtime library](./docs/manual/runtime/README.md), the
   [`fvi` CLI tool](./docs/manual/fvi/README.md), the
-  [`fabrival` library](./docs/manual/fabrival.md), and the
+  [`flan` library](./docs/manual/library.md), and the
   [limits](./docs/manual/limits.md) of the formats and of this
   implementation.
 * [`docs/development`](./docs/development): building, testing, coding

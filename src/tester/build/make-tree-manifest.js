@@ -3,7 +3,7 @@
  * private manifest named as given, whose `dependencies` are collected from
  * the given sources. Usage: `node make-tree-manifest.js <name> <source> ...`,
  * where each `<source>` is either a directory of packages (such as
- * `src/fabrival-js`), contributing every dependency of its packages that is
+ * `src/flan-js`), contributing every dependency of its packages that is
  * not itself one of those packages (that is, the external ones), or a
  * `package.json` file, contributing all of its `dependencies`, as
  * `scripts/lib/dev-common.sh` does for the typechecker's tree.

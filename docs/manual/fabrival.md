@@ -1,4 +1,0 @@
-Manual: `fabrival` library
-==========================
-
-## Placeholder

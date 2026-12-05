@@ -1,7 +1,7 @@
 Coding Guidelines: Rust
 =======================
 
-These apply to the workspace under `src/fabrival-rust`.
+These apply to the workspace under `src/flan-rust`.
 
 ## Basic style and language conformance
 

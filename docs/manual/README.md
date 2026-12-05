@@ -1,7 +1,11 @@
 Manual
 ======
 
-Manual for the `fabrival` library and the `fvi` and `flan` CLI tools.
+Manual for the `flan` library and the `fvi` and `flan` CLI tools.
+
+"Flan" is short for "Flannel", a nod to the fabric theme that runs through
+the system. It is also the name of a tasty treat loved by @danfuzz, which is
+not entirely a coincidence.
 
 This project's motto, borrowed from the object-capability community, is
 **"Death before confusion!"**: when something cannot be done exactly, the
@@ -37,6 +41,6 @@ Contents:
     wrapping when `fvi` writes to a terminal.
 * [`flan` command](./flan-cmd/README.md): running a Flan program, as a
   script.
-* [`fabrival` library](./fabrival.md)
+* [`flan` library](./library.md)
 * [Limits](./limits.md): the limits of the data model and formats, and
   those of this implementation, collected in one place.
