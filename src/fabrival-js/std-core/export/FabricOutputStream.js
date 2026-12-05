@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, FabricBlob, FabricClass, FabricObject, FabricRecord
+  BaseFabricValue, FabricBlob, FabricBoolean, FabricClass, FabricInt,
+  FabricObject, FabricRecord
 } from '@this/data-model';
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
@@ -12,7 +13,8 @@ import { Utf8 } from '@this/util';
 /**
  * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
  * printValue: (value: BaseFabricValue, format: PrintFormat) => void,
- * writeBytes?: (bytes: Uint8Array) => void, close?: () => void }}
+ * writeBytes?: (bytes: Uint8Array) => void, close?: () => void,
+ * isTerminal?: boolean, columns?: ?number }}
  * PrintSink Where a stream's output goes, which whatever makes the stream
  * supplies: `printStr()` writes text as it is, and `printValue()` writes a
  * value in a format, followed by a newline. A `printStr()` style which is
@@ -23,19 +25,24 @@ import { Utf8 } from '@this/util';
  * render by. (A print sink which takes only the text prints it plain.)
  * Optionally, `writeBytes()` writes bytes as they are (a sink without it
  * takes bytes which are UTF-8 as text, through `printStr()`), and `close()`
- * closes where the output goes, when the program closes the stream.
+ * closes where the output goes, when the program closes the stream. And
+ * optionally, the host's facts about where the output goes: `isTerminal`,
+ * whether it is a terminal (absent meaning not), and `columns`, the
+ * terminal's width, if it is one and the host knows it (absent or `null`
+ * meaning none).
  */
 
 /**
  * An output stream, per the manual's runtime chapter: an object which is a
  * place to print to, such as the standard output. It is a value of type
  * `object`, of the class which has the methods `printStr`, `writeBytes`, and
- * `close`. Where the output goes is its print sink, which whatever made the
- * stream supplied. The stream knows no format: writing a value is the
- * business of a data format (see `FabricDataFormat`), whose `write` takes
- * the stream as its argument and writes through the plain method
- * {@link #writeValue}, the internal writing interface, which no program
- * reaches.
+ * `close`, and the getters `isTerminal` and `columns`, the host's facts
+ * about where the output goes. Where the output goes is its print sink,
+ * which whatever made the stream supplied. The stream knows no format:
+ * writing a value is the business of a data format (see
+ * `FabricDataFormat`), whose `write` takes the stream as its argument and
+ * writes through the plain method {@link #writeValue}, the internal writing
+ * interface, which no program reaches.
  */
 export class FabricOutputStream extends FabricObject {
   /** @type {PrintSink} Where the output goes. */
@@ -96,6 +103,36 @@ export class FabricOutputStream extends FabricObject {
   writeValue(value, format) {
     this.#checkOpen();
     this.#sink.printValue(value, format);
+  }
+
+  /**
+   * Applies the model method `get columns`: the width of the terminal the
+   * stream's output goes to, as the host gives it, or `void` if the output
+   * is not a terminal or the host does not know its width. Reading it is
+   * fine on a closed stream.
+   *
+   * @returns {?FabricInt} The width, or `null` for `void`.
+   */
+  ['_model_get columns']() {
+    const columns = this.#sink.columns;
+
+    return ((columns === undefined) || (columns === null)
+        || !(this.#sink.isTerminal === true))
+      ? null
+      : FabricInt.from(columns);
+  }
+
+  /**
+   * Applies the model method `get isTerminal`: whether the stream's output
+   * goes to a terminal, as the host gives it (`false` if the host says
+   * nothing). Reading it is fine on a closed stream.
+   *
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_get isTerminal']() {
+    return (this.#sink.isTerminal === true)
+      ? FabricBoolean.TRUE
+      : FabricBoolean.FALSE;
   }
 
   /**

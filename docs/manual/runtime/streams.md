@@ -54,6 +54,30 @@ Besides [an object's](./object.md#methods):
 Every method produces
 [`void`](../flan/README.md#producing-void): a call of one is for what it does.
 
+### Getters
+
+* `.isTerminal` -- Whether what the stream prints goes to a terminal, as the
+  evaluating context says: a `boolean`, `false` where the context says
+  nothing.
+* `.columns` -- The width of that terminal, in columns, as the evaluating
+  context says: an `int`, or `void` if the output is not a terminal or the
+  context does not know its width.
+
+They are facts about where the output goes, which the evaluating context
+gives the stream; they are readable whether or not the stream is closed. In
+`fvi` and `flan`, `stdout`'s and `stderr`'s are those of the process's
+standard output and standard error. A stream a
+[file system](./file-system.md) opens is never a terminal: its
+`isTerminal` is `false`, and its `columns` is `void`.
+
+```
+$ flan --eval '[stdout.isTerminal, stdout.columns ?? @none]' | cat
+[
+  false,
+  @none
+]
+```
+
 The stream knows no format: a program prints a value to it with a
 [data format](./data-formats.md)'s `write`, which takes the stream as an
 argument and prints the value in its format, and then a newline, laid out
@@ -148,6 +172,13 @@ Besides [an object's](./object.md#methods):
   included. The evaluating context closes the streams a
   [file system](./file-system.md) opened which are still open when the
   program ends.
+
+An input stream also has the getter `.isTerminal`: whether its bytes come
+from a terminal, as the evaluating context says (a `boolean`, `false` where
+the context says nothing, and readable whether or not the stream is
+closed). In `flan`, `stdin`'s is that of the process's standard input. A
+stream a file system opens is never a terminal. An input stream has no
+`.columns`.
 
 The stream knows no format: a program reads a value from it with a
 [data format](./data-formats.md)'s `read`, which takes the stream as an

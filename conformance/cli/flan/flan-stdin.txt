@@ -544,3 +544,23 @@ exit 1
 
 $ flan --eval 'core.dataFormats.fval1.read(stdin)' < empty.txt
 --
+
+#
+# `stdin`'s getter `isTerminal`: the standard input here is never a
+# terminal. An input stream has no `columns`.
+#
+
+$ flan --eval '[stdin.isTerminal, stdout.isTerminal, stdout.columns ?? @none]' < empty.txt
+[
+  false,
+  false,
+  @none
+]
+--
+
+$ flan --eval 'stdin.columns' < empty.txt
+--
+stderr:
+program:1:1-13: Cannot get `.columns` of `stdin`: it has no such getter.
+--
+exit 1

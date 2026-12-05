@@ -262,7 +262,7 @@ export class FviRunner {
     // until the output is open, so their print sinks reach it through `late`.
     const late      = { results: /** @type {?ResultsOutput} */ (null) };
     const vat       = RunEnvironment.makeVat(
-      () => /** @type {ResultsOutput} */ (late.results));
+      () => /** @type {ResultsOutput} */ (late.results), io);
     const globalEnv = vat.globalEnvironment;
     const unbound   =
       RunEnvironment.unboundOf(program, globalEnv, options.noRead);

@@ -89,10 +89,21 @@ export class RunEnvironment {
    *
    * @param {() => ResultsOutput} outputOf Function that gets the run's
    *   output.
+   * @param {object} [io] The I/O environment, for the facts about stdout
+   *   (`isTTY`, `columns`) and stderr (`stderrIsTTY`, `stderrColumns`),
+   *   which the streams' `isTerminal` and `columns` give; none if absent.
    * @returns {Vat} The vat.
    */
-  static makeVat(outputOf) {
+  static makeVat(outputOf, io = {}) {
+    const factsOf = (/** @type {number} */ fd) => {
+      const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
+      const columns    = (fd === 1) ? io.columns : io.stderrColumns;
+
+      return { isTerminal, columns: isTerminal ? (columns ?? null) : null };
+    };
+
     const sinkFor = (/** @type {number} */ fd) => Object.freeze({
+      ...factsOf(fd),
       printStr: (/** @type {string} */ text,
           /** @type {?PrintTextStyle} */ style) => {
         outputOf().printStr(fd, text, style);

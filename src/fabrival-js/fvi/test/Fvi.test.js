@@ -2207,3 +2207,21 @@ describe('`exit`', () => {
     });
   });
 });
+
+describe('Fvi: the streams\' terminal facts', () => {
+  const PROGRAM = 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
+    + '${stderr.isTerminal} ${stderr.columns ?? @none}`)';
+
+  test.each`
+    label               | terminal                                                                  | expected
+    ${'none'}           | ${{ isTTY: false, columns: null }}                                        | ${'false @none false @none'}
+    ${'both terminals'} | ${{ isTTY: true, columns: 80, stderrIsTTY: true, stderrColumns: 100 }}    | ${'true 80 true 100'}
+  `('gives the I/O environment\'s facts: $label', ({ terminal, expected }) => {
+    const { status, stdout, stderr } =
+      run(['--no-read', PROGRAM], {}, {}, terminal);
+
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
+    expect(stdout).toBe(expected);
+  });
+});

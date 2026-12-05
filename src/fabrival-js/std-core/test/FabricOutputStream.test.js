@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
-  FabricString, FabricSymbol
+  BaseFabricValue, FabricBlob, FabricBoolean, FabricInt, FabricIota,
+  FabricObject, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FabricDataFormats, FabricOutputStream } from '@this/std-core';
@@ -270,5 +270,41 @@ describe('FabricOutputStream', () => {
     expect(() => stream._model_printStr(new FabricString('x')))
       .toThrow(new FabrivalRuntimeError(
         'Cannot write to an output stream: it is closed.'));
+  });
+});
+
+describe('FabricOutputStream terminal facts', () => {
+  const streamWith = (facts) => new FabricOutputStream(
+    new FabricIota(-7n, 'out'), Object.freeze({ ...QUIET_SINK, ...facts }));
+
+  test.each`
+    label                                | facts                                      | isTerminal | columns
+    ${'no facts'}                        | ${{}}                                      | ${false}   | ${null}
+    ${'not a terminal'}                  | ${{ isTerminal: false, columns: null }}    | ${false}   | ${null}
+    ${'a terminal of known width'}       | ${{ isTerminal: true, columns: 80 }}       | ${true}    | ${80}
+    ${'a terminal of unknown width'}     | ${{ isTerminal: true, columns: null }}     | ${true}    | ${null}
+    ${'a width but not a terminal'}      | ${{ isTerminal: false, columns: 80 }}      | ${false}   | ${null}
+    ${'a non-boolean `isTerminal`'}      | ${{ isTerminal: 1, columns: 80 }}          | ${false}   | ${null}
+  `('gives $label as `isTerminal` $isTerminal, `columns` $columns', ({ facts, isTerminal, columns }) => {
+    const stream = streamWith(facts);
+    const gotIs  = stream['_model_get isTerminal']();
+    const gotCol = stream['_model_get columns']();
+
+    expect(gotIs).toBe(isTerminal ? FabricBoolean.TRUE : FabricBoolean.FALSE);
+
+    if (columns === null) {
+      expect(gotCol).toBeNull();
+    } else {
+      expect(gotCol?.equals(FabricInt.from(columns))).toBe(true);
+    }
+  });
+
+  test('reads the facts on a closed stream too', () => {
+    const stream = streamWith({ isTerminal: true, columns: 120 });
+
+    stream._model_close();
+    expect(stream['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
+    expect(stream['_model_get columns']()?.equals(FabricInt.from(120)))
+      .toBe(true);
   });
 });

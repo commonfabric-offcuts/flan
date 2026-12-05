@@ -36,7 +36,9 @@ export class Fvi {
    *   presents them, the program first and then `args`, for
    *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
    *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
-   *   (the same of stderr; both optional, for no terminal); `env` (the
+   *   (the same of stderr; both optional, for no terminal); these facts
+   *   are also what the program's `stdout` and `stderr` give as
+   *   `isTerminal` and `columns`; `env` (the
    *   environment variables, for color detection and `globals.env`);
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for

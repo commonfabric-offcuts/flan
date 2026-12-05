@@ -1,5 +1,6 @@
 import {
-  FabricBlob, FabricClass, FabricInt, FabricObject, FabricString
+  FabricBlob, FabricBoolean, FabricClass, FabricInt, FabricObject,
+  FabricString
 } from '@this/data-model';
 import {
   FabrivalArgError, FabrivalError, FabrivalRuntimeError,
@@ -26,7 +27,8 @@ import { ByteTally } from '#p/ByteTally';
  */
 
 /**
- * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void }}
+ * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void,
+ * isTerminal?: boolean }}
  * ByteSource Where an input stream's bytes come from, which whatever makes
  * the stream supplies: `read()` reads some bytes into the buffer, waiting
  * until there are some, and gives how many, `0` meaning the input has
@@ -35,21 +37,24 @@ import { ByteTally } from '#p/ByteTally';
  * one.) A `read()` which
  * throws, as a host's does for an I/O error, fails the stream's read with a
  * runtime error which gives the message of what it threw: for a tool's
- * input, the host's error code, such as `EIO`.
+ * input, the host's error code, such as `EIO`. And optionally,
+ * `isTerminal`, the host's fact of whether the bytes come from a terminal
+ * (absent meaning not).
  */
 
 /**
  * An input stream, per the manual's runtime chapter: an object which is a
  * place to read from, such as the standard input. It is a value of type
  * `object`, of the class which has the methods `readByte`, `readBytes`,
- * `readAll`, and `close`. Where the bytes come from is its source, which
- * whatever made the stream supplied. Every read waits until its bytes are
- * there or the input has ended, and the end of the input is `void`. The
- * stream knows no format: reading a value is the business of a data format
- * (see `FabricDataFormat`), whose `read` takes the stream as its argument
- * and reads through the stream's internal reading interface: the plain
- * methods {@link #readNext}, {@link #readWhole}, {@link #readSplit}, and
- * {@link #readRestText}, which no program reaches.
+ * `readAll`, and `close`, and the getter `isTerminal`, the host's fact of
+ * whether its bytes come from a terminal. Where the bytes come from is its
+ * source, which whatever made the stream supplied. Every read waits until
+ * its bytes are there or the input has ended, and the end of the input is
+ * `void`. The stream knows no format: reading a value is the business of a
+ * data format (see `FabricDataFormat`), whose `read` takes the stream as its
+ * argument and reads through the stream's internal reading interface: the
+ * plain methods {@link #readNext}, {@link #readWhole}, {@link #readSplit},
+ * and {@link #readRestText}, which no program reaches.
  *
  * The stream reads from its source in blocks and keeps what it has read but
  * not yet handed out, so that every read starts where the last one stopped,
@@ -254,6 +259,19 @@ export class FabricInputStream extends FabricObject {
     this.#consume(rest);
 
     return value;
+  }
+
+  /**
+   * Applies the model method `get isTerminal`: whether the stream's bytes
+   * come from a terminal, as the host gives it (`false` if the host says
+   * nothing). Reading it is fine on a closed stream.
+   *
+   * @returns {FabricBoolean} The answer.
+   */
+  ['_model_get isTerminal']() {
+    return (this.#source.isTerminal === true)
+      ? FabricBoolean.TRUE
+      : FabricBoolean.FALSE;
   }
 
   /**

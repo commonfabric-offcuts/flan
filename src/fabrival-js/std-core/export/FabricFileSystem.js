@@ -98,7 +98,9 @@ export class FabricFileSystem extends FabricObject {
   }
 
   /**
-   * Applies the model method `openRead`: opens a file to read.
+   * Applies the model method `openRead`: opens a file to read. Like a stream
+   * opened to write, it is never a terminal: whatever the opener says about
+   * that is not passed on.
    *
    * @param {BaseFabricValue} path The path, a `string` value.
    * @returns {FabricInputStream} The stream.
@@ -107,8 +109,12 @@ export class FabricFileSystem extends FabricObject {
    */
   _model_openRead(path) {
     const name   = FabricFileSystem.#pathOf('openRead', path);
-    const source = FabricFileSystem.#opening(
+    const opened = FabricFileSystem.#opening(
       () => this.#opener.openSource(name));
+    const source = Object.freeze({
+      read:  (/** @type {Uint8Array} */ buffer) => opened.read(buffer),
+      close: () => opened.close?.()
+    });
     const stream =
       new FabricInputStream(this.#iotaFactory.makeIota(name), source);
 

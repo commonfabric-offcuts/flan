@@ -84,10 +84,10 @@ export class NodeIo {
 
   /**
    * @returns {{ argv: Array<string>, env: object, isTTY: boolean,
-   *   columns: ?number, stderrIsTTY: boolean, stderrColumns: ?number }} What
-   *   the tool's `run()` takes about its invocation and its standard
-   *   outputs. `argv` starts at the program (the script, or the standalone
-   *   binary).
+   *   columns: ?number, stderrIsTTY: boolean, stderrColumns: ?number,
+   *   stdinIsTTY: boolean }} What the tool's `run()` takes about its
+   *   invocation and its standard streams. `argv` starts at the program
+   *   (the script, or the standalone binary).
    */
   get facts() {
     const isTTY       = tty.isatty(1);
@@ -99,7 +99,8 @@ export class NodeIo {
       isTTY,
       columns:       isTTY ? (process.stdout.columns ?? null) : null,
       stderrIsTTY,
-      stderrColumns: stderrIsTTY ? (process.stderr.columns ?? null) : null
+      stderrColumns: stderrIsTTY ? (process.stderr.columns ?? null) : null,
+      stdinIsTTY:    tty.isatty(0)
     };
   }
 

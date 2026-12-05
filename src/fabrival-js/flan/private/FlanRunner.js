@@ -457,20 +457,33 @@ failed as it ran; 2 for a usage error.`;
    *
    * @param {boolean} programFromStdin Whether the program was read from
    *   stdin.
-   * @param {object} io The I/O environment.
-   * @returns {?{ read: (buffer: Uint8Array) => number }} The source, or
-   *   `null` for none.
+   * @param {object} io The I/O environment, with its fact about stdin
+   *   (`stdinIsTTY`), which the stream's `isTerminal` gives.
+   * @returns {?{ read: (buffer: Uint8Array) => number,
+   *   isTerminal?: boolean }} The source, or `null` for none.
    */
   static #stdinOf(programFromStdin, io) {
     if (programFromStdin) {
       return FlanRunner.#ENDED_SOURCE;
     }
 
+    let source;
+
     try {
-      return io.openSource('-');
+      source = io.openSource('-');
     } catch {
       return null;
     }
+
+    if (!io.stdinIsTTY) {
+      return source;
+    }
+
+    return Object.freeze({
+      read:       (/** @type {Uint8Array} */ buffer) => source.read(buffer),
+      close:      () => source.close?.(),
+      isTerminal: true
+    });
   }
 
   /**
@@ -483,7 +496,10 @@ failed as it ran; 2 for a usage error.`;
    * @param {object} io The I/O environment.
    * @param {StreamStyles} styles The streams' settings.
    * @returns {{ printStr: Function, printValue: Function,
-   *   writeBytes: (Function|undefined) }} The sink.
+   *   writeBytes: (Function|undefined), isTerminal: boolean,
+   *   columns: ?number }} The sink, with the I/O environment's facts about
+   *   the stream (`isTTY` and `columns` for stdout, `stderrIsTTY` and
+   *   `stderrColumns` for stderr).
    */
   static #sinkFor(fd, io, styles) {
     const sink = new TextPrintSink((t) => io.write(fd, t));
@@ -511,7 +527,14 @@ failed as it ran; 2 for a usage error.`;
     const printValue = (value, format) =>
       sink.printValue(value, styles.formatFor(fd, format));
 
-    return Object.freeze({ printStr, printValue, writeBytes });
+    const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
+    const columns    = isTerminal
+      ? (((fd === 1) ? io.columns : io.stderrColumns) ?? null)
+      : null;
+
+    return Object.freeze({
+      printStr, printValue, writeBytes, isTerminal, columns
+    });
   }
 
   static {

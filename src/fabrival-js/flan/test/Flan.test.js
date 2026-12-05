@@ -14,13 +14,18 @@ beforeAll(async () => {
  * @param {{ [path: string]: string }} [opts.files] The files, by path.
  * @param {string} [opts.stdin] The text on stdin.
  * @param {boolean} [opts.isTTY] Whether stdout is a terminal.
+ * @param {?number} [opts.columns] Its width, if it is one.
+ * @param {boolean} [opts.stderrIsTTY] Whether stderr is a terminal.
+ * @param {?number} [opts.stderrColumns] Its width, if it is one.
+ * @param {boolean} [opts.stdinIsTTY] Whether stdin is a terminal.
  * @param {?Error} [opts.stdinError] What a read of stdin throws, once stdin
  *   has given its text; `null` (the default) to end there instead.
  * @returns {{ status: number, stdout: string, stderr: string }} What it did.
  */
 function run(args, opts = {}) {
   const {
-    files = {}, stdin = '', isTTY = false, stdinError = null
+    files = {}, stdin = '', isTTY = false, stdinError = null, columns = null,
+    stderrIsTTY = false, stderrColumns = null, stdinIsTTY = false
   } = opts;
   let stdout = '';
   let stderr = '';
@@ -55,7 +60,10 @@ function run(args, opts = {}) {
     version:         '1.2.3',
     argv:            ['flan', ...args],
     isTTY,
-    columns:         null,
+    columns,
+    stderrIsTTY,
+    stderrColumns,
+    stdinIsTTY,
     env:             { HOME: '/h' },
     queryBackground: () => null,
     write:           (fd, text) => {
@@ -379,5 +387,47 @@ describe('run()', () => {
     expect(() => Flan.run('x', {})).toThrow(FabrivalArgError);
     expect(() => Flan.run([], null)).toThrow(FabrivalArgError);
     expect(() => Flan.run([], { argv: 'x' })).toThrow(FabrivalArgError);
+  });
+});
+
+describe('Flan: the streams\' terminal facts', () => {
+  const PROGRAM = 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
+    + '${stderr.isTerminal} ${stderr.columns ?? @none} ${stdin.isTerminal}`)';
+
+  test.each`
+    label                       | opts                                                              | expected
+    ${'none'}                   | ${{}}                                                             | ${'false @none false @none false'}
+    ${'all terminals'}          | ${{ isTTY: true, columns: 80, stderrIsTTY: true, stderrColumns: 100, stdinIsTTY: true }} | ${'true 80 true 100 true'}
+    ${'stdout only, no width'}  | ${{ isTTY: true }}                                                | ${'true @none false @none false'}
+    ${'a width but no terminal'} | ${{ stderrColumns: 100 }}                                        | ${'false @none false @none false'}
+  `('gives the I/O environment\'s facts: $label', ({ opts, expected }) => {
+    const { status, stdout, stderr } = run(['--eval', PROGRAM], opts);
+
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
+    expect(stdout).toBe(expected);
+  });
+
+  test('a stream the file system opens is never a terminal', () => {
+    let out = '';
+    const io = {
+      version: '1.2.3', argv: ['flan'], isTTY: true, columns: 80,
+      stdinIsTTY: true, env: {}, queryBackground: () => null,
+      write: (_unused, text) => { out += text; },
+      openSource: () => ({ read: () => 0, close: () => { /* Nothing. */ },
+        isTerminal: true }),
+      openOutput: () => ({
+        write: () => { /* Nothing. */ }, close: () => { /* Nothing. */ },
+        isTTY: true, columns: 80
+      })
+    };
+
+    const status = Flan.run(['--eval',
+      'const r = fileSystem.openRead("x"); const w = fileSystem.openWrite("y"); '
+        + 'stdout.printStr(`${r.isTerminal} ${w.isTerminal} ${w.columns ?? @none}`)'],
+    io);
+
+    expect(status).toBe(0);
+    expect(out).toBe('false false @none');
   });
 });

@@ -37,7 +37,9 @@ export class Flan {
    *   presents them, the program first and then `args`, for
    *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
    *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
-   *   (the same of stderr; both optional, for no terminal); `env` (the
+   *   (the same of stderr; both optional, for no terminal); `stdinIsTTY`
+   *   (optional: whether stdin is a terminal); these facts are also what
+   *   the program's streams' `isTerminal` and `columns` give; `env` (the
    *   environment variables, for color detection and `globals.env`);
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for

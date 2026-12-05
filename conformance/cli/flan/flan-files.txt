@@ -196,3 +196,20 @@ exit 1
 $ flan --eval 'stdout.writeBytes(#0x[6869206279746573210a])'
 hi bytes!
 --
+
+#
+# A stream the file system opens is never a terminal. (The case which opens
+# a file to write runs only through the shell, as every such case does.)
+#
+
+$ flan --eval 'fileSystem.openRead("notes.txt").isTerminal'
+false
+--
+
+$ flan --eval 'const o = fileSystem.openWrite("out.txt"); => [o.isTerminal, o.columns ?? @none]' \
+  && cat out.txt
+[
+  false,
+  @none
+]
+--

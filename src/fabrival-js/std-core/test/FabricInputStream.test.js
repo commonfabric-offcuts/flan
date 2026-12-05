@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricBlob, FabricInt, FabricIota, FabricObject,
-  FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricBlob, FabricBoolean, FabricInt, FabricIota,
+  FabricObject, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgError, FabrivalRuntimeError } from '@this/error';
 import { FabricDataFormats, FabricInputStream } from '@this/std-core';
@@ -202,6 +202,28 @@ describe('FabricInputStream', () => {
 
     stream._model_readAll();
     expect(bytesOf(first)).toStrictEqual([1, 2]);
+  });
+
+  test.each`
+    label                      | isTerminal   | expected
+    ${'no fact'}               | ${undefined} | ${false}
+    ${'not a terminal'}        | ${false}     | ${false}
+    ${'a terminal'}            | ${true}      | ${true}
+    ${'a non-boolean fact'}    | ${'yes'}     | ${false}
+  `('gives `isTerminal` $expected for $label, also when closed', ({ isTerminal, expected }) => {
+    const source = { read: () => 0 };
+
+    if (isTerminal !== undefined) {
+      source.isTerminal = isTerminal;
+    }
+
+    const stream = new FabricInputStream(new FabricIota(-5n), source);
+    const want   = expected ? FabricBoolean.TRUE : FabricBoolean.FALSE;
+
+    expect(stream['_model_get isTerminal']()).toBe(want);
+    stream._model_close();
+    expect(stream['_model_get isTerminal']()).toBe(want);
+    expect(stream['_model_get columns']).toBeUndefined();
   });
 });
 

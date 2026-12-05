@@ -41,9 +41,11 @@ error, located at the call: `Cannot open file: <code>.`, with the code the
 host gives for why, such as `ENOENT` for a file which is not there.
 
 A stream opened to write is never a terminal, so what is printed to it is
-styled or laid out only as the program's keyword arguments say. Close a stream with
-its `.close()`; the evaluating context closes the ones still open when the
-program ends.
+styled or laid out only as the program's keyword arguments say; and its
+`.isTerminal` is `false`, and its `.columns` is `void`. A stream opened to
+read is never a terminal either: its `.isTerminal` is `false`. Close a
+stream with its `.close()`; the evaluating context closes the ones still
+open when the program ends.
 
 ```
 $ flan --eval 'const out = fileSystem.openWrite("notes.txt")
