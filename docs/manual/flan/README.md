@@ -243,6 +243,7 @@ let ?<name> = <expression>
 let ?<name>
 <name> = <expression>
 <name> = ?<operand>
+<name> <op>= <expression>
 ```
 
 * **A `let` declaration** is a [`const` declaration](#const-declarations)
@@ -277,6 +278,18 @@ let ?<name>
   is a runtime error even to such a variable, and an assignment with `?` to
   a variable declared without `?` is a syntax error. A reference to a
   variable which holds `void` produces `void`.
+* **Compound assignments.** For each [arithmetic](#arithmetic-operators)
+  and [bitwise](#bitwise-operators) operator, a compound assignment
+  operator is it followed by `=`, as one token: `+=`, `-=`, `*=`, `/=`,
+  `%=`, `**=`, `<<=`, `>>=`, `&=`, `^=`, and `|=`. `<name> <op>= <expr>` is
+  `<name> = <name> <op> (<expr>)`: it gives the variable the operator's
+  result with the variable's value as the left operand and the
+  expression's as the right, whole (so `x *= a + b` multiplies by the sum),
+  and the variable is read once. It is an assignment in every other way:
+  the same variables may be assigned, and it is a statement. It is the
+  operator's call, with the operator's rules, `void` included: neither the
+  variable's value nor the expression's may be `void`, and no `?` follows
+  the operator. There are no others (no `??=`, `&&=`, or `||=`).
 * **Closures.** A [function](#functions) made where a variable is in scope
   refers to the variable itself, not to the value it held when the
   function was made: it sees every later assignment, its own included, and
@@ -292,6 +305,15 @@ let i = 1
 while (i <= 100) {
   n = n + i
   i = i + 1
+}
+=> n'
+5050
+
+$ flan --eval 'let n = 0
+let i = 1
+while (i <= 100) {
+  n += i
+  i += 1
 }
 => n'
 5050
@@ -2715,6 +2737,9 @@ statement      ::= declaration | assignment | functionStmt | expression
 declaration    ::= ("const" | "let") "?"? variable "=" expression
                  | "let" "?" variable
 assignment     ::= variable "=" (expression | "?" operand)
+                 | variable compoundOp expression
+compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
+                 | "&=" | "^=" | "|="
 functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
@@ -2856,7 +2881,8 @@ one token. A `bitwise` has at least one
 [bitwise operator](#bitwise-operators) (so it is not a lone `operand`),
 each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
 one token, the longest that matches (`&&` and `||` before `&` and `|`,
-`<<` before `<=` and `<`, `>>` before `>=` and `>`). A `coercion` has at
+`<<` before `<=` and `<`, `>>` before `>=` and `>`, and a `compoundOp`
+before the operator it begins with). A `coercion` has at
 least one `as`, each joining from the left; `as` is a reserved word, and no
 `operand`. A `+` or `-` directly
 after the end of an `operand`
@@ -2921,8 +2947,9 @@ A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike.
 In the other form of a `variable`, the `ident` directly follows the `#`.
-A `statement` which begins with a `variable` followed by an `=` is an
-`assignment`; an `=` anywhere else is a syntax error.
+A `statement` which begins with a `variable` followed by an `=` or a
+`compoundOp` is an `assignment`; an `=` or a `compoundOp` anywhere else is
+a syntax error. A `compoundOp` is one token.
 
 ## References
 

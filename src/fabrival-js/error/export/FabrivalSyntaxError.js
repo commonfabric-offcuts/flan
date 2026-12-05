@@ -404,18 +404,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An `=` anywhere but in an assignment statement, `<name> = <expr>`: an
-   * assignment is a statement and not an expression (so `if (x = 1)` and
-   * `a = b = c` are errors), and only a variable is assigned (so `x.y = 1`
-   * and `(x) = 1` are too).
+   * An `=`, or a compound assignment operator such as `+=`, anywhere but in
+   * an assignment statement, `<name> = <expr>` (or `<name> += <expr>` and
+   * the like): an assignment is a statement and not an expression (so
+   * `if (x = 1)` and `a = b = c` are errors), and only a variable is
+   * assigned (so `x.y = 1` and `(x) += 1` are too).
    *
-   * @param {object} location Where the `=` is.
+   * @param {string} operator The operator, `=` or a compound one.
+   * @param {object} location Where the operator is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static assignmentNotStatement(location) {
+  static assignmentNotStatement(operator, location) {
     return new FabrivalSyntaxError(
-      'Cannot use `=` except in an assignment statement, '
-        + '`<name> = <expr>`.',
+      `Cannot use \`${operator}\` except in an assignment statement, `
+        + `\`<name> ${operator} <expr>\`.`,
       location);
   }
 

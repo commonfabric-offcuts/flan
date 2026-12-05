@@ -403,6 +403,10 @@ expression: it stands only as a statement of a block, and has no value.
   the variable is then given; the variable must be one declared optional.
   Without it, an `expr` which produces `void` is a runtime error.
 
+A compound assignment, `<name> <op>= <expr>`, is a `VarSet` whose `expr` is
+the operator's `Call` (as for the operator anywhere), with a `VarRef` of the
+name as its first argument and the expression as its second.
+
 ### VoidWrangler
 
 `core.flan.ast.VoidWrangler@1`: a

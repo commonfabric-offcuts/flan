@@ -247,7 +247,7 @@ describe('the prefix operators', () => {
     ${'+n ?? 1'}    | ${'1:4: Cannot mix `+` with `??` without parentheses.'}
     ${'- 1 ?? 1'}   | ${'1:5: Cannot mix `-` with `??` without parentheses.'}
     ${'n ?? -n ?? 1'} | ${'1:9: Cannot mix `-` with `??` without parentheses.'}
-    ${'-= 1'}       | ${'1:2: Unexpected token `=`; expected an expression.'}
+    ${'-= 1'}       | ${'1:1: Unexpected token `-=`; expected an expression.'}
     ${'1 -'}        | ${'1:4: Expected an expression.'}
     ${'1e+'}        | ${'1:1: Invalid number: `1e+`.'}
     ${'-1.type'}    | ${'1:1: Invalid number: `-1.type`.'}

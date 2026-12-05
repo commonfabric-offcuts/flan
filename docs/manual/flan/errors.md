@@ -555,12 +555,13 @@ Each of these is located at the start of the offending token.
   `break` or a `return` (`<form>`) followed directly by `=>`: its value
   follows it directly (a named `break`'s `=>` follows its name). Located at
   the `=>`.
-* ``Cannot use `=` except in an assignment statement, `<name> = <expr>`.``
-  -- An `=` anywhere but after the variable's name at the start of an
+* ``Cannot use `<op>` except in an assignment statement, `<name> <op>
+  <expr>`.`` -- An `=`, or a compound assignment operator such as `+=`
+  (`<op>`), anywhere but after the variable's name at the start of an
   [assignment](./README.md#let-declarations-and-assignments): after an
-  operand inside an expression (`if (x = 1)`, `a = b = c`, `1 = 1`), or
-  after a statement's start which is no variable's name alone (`x.y = 1`,
-  `(x) = 1`). Located at the `=`.
+  operand inside an expression (`if (x = 1)`, `a = b = c`, `1 = 1`,
+  `a += b += 1`), or after a statement's start which is no variable's name
+  alone (`x.y = 1`, `(x) += 1`). Located at the operator.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression

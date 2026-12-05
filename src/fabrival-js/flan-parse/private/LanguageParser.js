@@ -825,9 +825,9 @@ export class LanguageParser extends LanguageValueParser {
    * Parses an expression statement, from its first token (already read),
    * through what ends it, which is left unconsumed; or an assignment, if the
    * statement is a variable's name (an identifier, or the form
-   * `#ident("<name>")`) followed by an `=`. An expression which is a named
-   * `fn` and nothing else is a function statement (see
-   * {@link #statementOf}).
+   * `#ident("<name>")`) followed by an `=` or a compound assignment operator
+   * (such as `+=`). An expression which is a named `fn` and nothing else is
+   * a function statement (see {@link #statementOf}).
    *
    * @param {Token} first The statement's first token.
    * @param {?string} closer The closing delimiter of the block the
@@ -840,7 +840,7 @@ export class LanguageParser extends LanguageValueParser {
     const primary = this.#primaryFrom(first, closer, true, false);
 
     if ((primary.kind === 'varRef') && !first.isPunctuation('(')
-        && this._prot_peek().isPunctuation('=')) {
+        && LanguageParser.#isAssignmentOperator(this._prot_peek())) {
       return this.#parseAssignmentRest(
         /** @type {VarRef} */ (primary), first, closer);
     }
@@ -853,10 +853,16 @@ export class LanguageParser extends LanguageValueParser {
    * Parses the rest of an assignment, after its variable's name, from the
    * `=`: the expression whose value is assigned, or `?` and one operand
    * (whose value may be `void`), through what ends the statement, which is
-   * left unconsumed. The name must be that of a variable (a `let`'s) in
-   * scope where the assignment is, as declared by a statement before it in
-   * its scope or one around it; and for `?`, of a variable which may hold
-   * `void` (a `let ?`'s). Any other name is a syntax error: a `const`, a
+   * left unconsumed. Or, from a compound assignment operator (an arithmetic
+   * or bitwise operator followed by `=`, such as `+=`), the expression whose
+   * value is the operator's right operand, with the variable's value as its
+   * left: `x += e` is `x = x + (e)`, the variable read once, as an
+   * assignment of the operator's call, so that the operator's `void` rules
+   * apply (the variable's value and the expression's each must be a value).
+   * The name must be that of a variable (a `let`'s) in scope where the
+   * assignment is, as declared by a statement before it in its scope or one
+   * around it; and for `?`, of a variable which may hold `void` (one a
+   * `let ?` declares). Any other name is a syntax error: a `const`, a
    * parameter, a function's name, or a name no `let` declares (as a name
    * bound by the environment is not).
    *
@@ -878,12 +884,22 @@ export class LanguageParser extends LanguageValueParser {
         first.location);
     }
 
-    this._prot_expectPunctuation('=');
+    const operator = this._prot_next().text;
 
     // We skip to the expression's first token, stopping at a line break as
     // the tokenizer does before a token (see `#parseOperatorChain()`).
     this._prot_endAtLineBreaks();
     this._prot_tokenizer.atEnd();
+
+    if (operator !== '=') {
+      const method = /** @type {string} */ (
+        LanguageParser.#COMPOUND_ASSIGNMENTS.get(operator));
+      const expr   = this.expressionOf(this.parseExpression(true, closer));
+      const span   = this.#spanOf(first.position);
+      const call   = Call.of(Intrinsics.of(), method, [target, expr], span);
+
+      return VarSet.of(name, call, span, false);
+    }
 
     const mark = this._prot_consumePunctuation('?');
     let   expr;
@@ -3518,6 +3534,18 @@ export class LanguageParser extends LanguageValueParser {
   ]);
 
   /**
+   * @type {ReadonlyMap<string, string>} The compound assignment operators,
+   * each an arithmetic or bitwise operator followed by `=` (such as `+=`):
+   * for each, the name of the intrinsics object's method its operator calls.
+   */
+  static #COMPOUND_ASSIGNMENTS = new Map(
+    [...LanguageParser.#BINARY_OPERATORS]
+      .filter(([, { cluster }]) =>
+        (cluster === 'arithmetic') || (cluster === 'bitwise'))
+      .map(([operator, { methodName }]) =>
+        [`${operator}=`, /** @type {string} */ (methodName)]));
+
+  /**
    * @type {FabricInt} The start of a slice form written with none
    * (`x[..<end>]`): `0`.
    */
@@ -3702,6 +3730,19 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Indicates whether a token is an assignment's operator: `=`, or a
+   * compound assignment operator (such as `+=`).
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isAssignmentOperator(token) {
+    return (token.kind === 'punctuation')
+      && ((token.text === '=')
+        || LanguageParser.#COMPOUND_ASSIGNMENTS.has(token.text));
+  }
+
+  /**
    * Indicates whether a token is a binary operator.
    *
    * @param {Token} token The token.
@@ -3801,8 +3842,8 @@ export class LanguageParser extends LanguageValueParser {
   static #afterOperandError(token, inList, closer, commaEnds) {
     const { text, location } = token;
 
-    if (token.isPunctuation('=')) {
-      return FabrivalSyntaxError.assignmentNotStatement(location);
+    if (LanguageParser.#isAssignmentOperator(token)) {
+      return FabrivalSyntaxError.assignmentNotStatement(text, location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.
