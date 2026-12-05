@@ -8,56 +8,56 @@
 $ flan --eval 'const c = 1; c = 2'
 --
 stderr:
-program:1:14: Cannot assign to `c`: it is a `const`.
+program:1:14: Cannot assign to `const c`.
 --
 exit 1
 
 $ flan --eval 'fn f(a) { a = 1 }'
 --
 stderr:
-program:1:11: Cannot assign to `a`: it is a parameter.
+program:1:11: Cannot assign to parameter `a`.
 --
 exit 1
 
 $ flan --eval 'fn f() { f = 1 }'
 --
 stderr:
-program:1:10: Cannot assign to `f`: it is a function's name.
+program:1:10: Cannot assign to function `f`.
 --
 exit 1
 
 $ flan --eval 'fn f() => 1; f = 2'
 --
 stderr:
-program:1:14: Cannot assign to `f`: it is a function's name.
+program:1:14: Cannot assign to function `f`.
 --
 exit 1
 
 $ flan --eval 'y = 1'
 --
 stderr:
-program:1:1: Cannot assign to `y`: it is not declared by a `let`.
+program:1:1: Cannot assign to undeclared variable `y`.
 --
 exit 1
 
 $ fvi --no-read 'stdout = 1'
 --
 stderr:
-program:1:1: Cannot assign to `stdout`: it is not declared by a `let`.
+program:1:1: Cannot assign to undeclared variable `stdout`.
 --
 exit 2
 
 $ flan --eval 'x = 1; let x = 2'
 --
 stderr:
-program:1:1: Cannot assign to `x`: it is not declared by a `let`.
+program:1:1: Cannot assign to undeclared variable `x`.
 --
 exit 1
 
 $ flan --eval 'let x = 1; { const x = 2; x = 3 }'
 --
 stderr:
-program:1:27: Cannot assign to `x`: it is a `const`.
+program:1:27: Cannot assign to `const x`.
 --
 exit 1
 
@@ -69,35 +69,49 @@ exit 1
 $ flan --eval 'let a = 1; let b = 2; a = b = 3'
 --
 stderr:
-program:1:29: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+program:1:29: Cannot use `=` in an expression.
 --
 exit 1
 
 $ flan --eval 'let a = 1; if (a = 1) { 2 }'
 --
 stderr:
-program:1:18: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+program:1:18: Cannot use `=` in an expression.
 --
 exit 1
 
 $ flan --eval 'let x = 1; (x) = 2'
 --
 stderr:
-program:1:16: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+program:1:16: Cannot assign to an expression; only to a variable.
 --
 exit 1
 
 $ flan --eval 'const r = { a: 1 }; r.a = 2'
 --
 stderr:
-program:1:25: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+program:1:25: Cannot assign to an expression; only to a variable.
 --
 exit 1
 
 $ flan --eval 'let x = 1; fn f() => x = 2'
 --
 stderr:
-program:1:24: Cannot use `=` except in an assignment statement, `<name> = <expr>`.
+program:1:24: Cannot use `=` in an expression.
+--
+exit 1
+
+$ flan --eval 'let x = 1; f(x = 2)'
+--
+stderr:
+program:1:16: Cannot use `=` in an expression.
+--
+exit 1
+
+$ flan --eval 'let x = 1; x + 1 = 2'
+--
+stderr:
+program:1:18: Cannot assign to an expression; only to a variable.
 --
 exit 1
 

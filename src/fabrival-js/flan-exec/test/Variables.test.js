@@ -314,24 +314,40 @@ describe('evaluation', () => {
 describe('syntax errors', () => {
   test.each`
     text                                        | message
-    ${'const c = 1; c = 2'}                     | ${'1:14: Cannot assign to `c`: it is a `const`.'}
-    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot assign to `a`: it is a parameter.'}
-    ${'fn f() { f = 1 }'}                       | ${"1:10: Cannot assign to `f`: it is a function's name."}
-    ${'y = 1'}                                  | ${'1:1: Cannot assign to `y`: it is not declared by a `let`.'}
-    ${'x = 1; let x = 2'}                       | ${'1:1: Cannot assign to `x`: it is not declared by a `let`.'}
-    ${'let x = 1; { const x = 2; x = 3 }'}      | ${'1:27: Cannot assign to `x`: it is a `const`.'}
+    ${'const c = 1; c = 2'}                     | ${'1:14: Cannot assign to `const c`.'}
+    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot assign to parameter `a`.'}
+    ${'fn f() { f = 1 }'}                       | ${'1:10: Cannot assign to function `f`.'}
+    ${'y = 1'}                                  | ${'1:1: Cannot assign to undeclared variable `y`.'}
+    ${'x = 1; let x = 2'}                       | ${'1:1: Cannot assign to undeclared variable `x`.'}
+    ${'let x = 1; { const x = 2; x = 3 }'}      | ${'1:27: Cannot assign to `const x`.'}
     ${'let x'}                                  | ${'1:5: Cannot declare `x` without a value: only `let ?x` may omit it.'}
     ${'let x = 1; x = ?2'}                      | ${'1:16: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.'}
     ${'let ?x; x = ?1 ?? 2'}                    | ${'1:16: Cannot use `??` in an operand marked with `?` without parentheses.'}
-    ${'let a = 1; let b = 2; a = b = 3'}        | ${'1:29: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
-    ${'let a = 1; if (a = 1) { 2 }'}            | ${'1:18: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
-    ${'let x = 1; (x) = 2'}                     | ${'1:16: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
-    ${'const c = 1; c += 2'}                    | ${'1:14: Cannot assign to `c`: it is a `const`.'}
-    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot assign to `a`: it is a parameter.'}
-    ${'y -= 1'}                                 | ${'1:1: Cannot assign to `y`: it is not declared by a `let`.'}
-    ${'let a = 1; let b = 2; a += b += 3'}      | ${'1:30: Cannot use `+=` except in an assignment statement, `<name> += <expr>`.'}
-    ${'let a = 1; if (a |= 1) { 2 }'}           | ${'1:18: Cannot use `|=` except in an assignment statement, `<name> |= <expr>`.'}
-    ${'let x = 1; (x) **= 2'}                   | ${'1:16: Cannot use `**=` except in an assignment statement, `<name> **= <expr>`.'}
+    ${'let a = 1; let b = 2; a = b = 3'}        | ${'1:29: Cannot use `=` in an expression.'}
+    ${'let a = 1; if (a = 1) { 2 }'}            | ${'1:18: Cannot use `=` in an expression.'}
+    ${'let x = 1; (x) = 2'}                     | ${'1:16: Cannot assign to an expression; only to a variable.'}
+    ${'stdout = 1'}                             | ${'1:1: Cannot assign to undeclared variable `stdout`.'}
+    ${'const o = {}; o.y = 1'}                  | ${'1:19: Cannot assign to an expression; only to a variable.'}
+    ${'let a = 1; a + a = 2'}                   | ${'1:18: Cannot assign to an expression; only to a variable.'}
+    ${'let a = 1; true ? a : a = 2'}            | ${'1:25: Cannot assign to an expression; only to a variable.'}
+    ${'let a = 1; { a.y = 2 }'}                 | ${'1:18: Cannot assign to an expression; only to a variable.'}
+    ${'let a = 1; fn f() { a.y = 2 }'}          | ${'1:25: Cannot assign to an expression; only to a variable.'}
+    ${'let a = 1; const c = a = 2'}             | ${'1:24: Cannot use `=` in an expression.'}
+    ${'let a = 1; f(a = 2)'}                    | ${'1:16: Cannot use `=` in an expression.'}
+    ${'let a = 1; [a = 2]'}                     | ${'1:15: Cannot use `=` in an expression.'}
+    ${'let a = 1; fn f() => a = 2'}             | ${'1:24: Cannot use `=` in an expression.'}
+    ${'let a = 1; fn f() { return a = 2 }'}     | ${'1:30: Cannot use `=` in an expression.'}
+    ${'let a = 1; block k { break k => a = 2 }'} | ${'1:35: Cannot use `=` in an expression.'}
+    ${'let a = 1; -a = 2'}                      | ${'1:15: Cannot use `=` in an expression.'}
+    ${'let a = 1\n=> a = 2'}                    | ${'2:6: Cannot use `=` in an expression.'}
+    ${'const c = 1; c += 2'}                    | ${'1:14: Cannot assign to `const c`.'}
+    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot assign to parameter `a`.'}
+    ${'y -= 1'}                                 | ${'1:1: Cannot assign to undeclared variable `y`.'}
+    ${'let a = 1; let b = 2; a += b += 3'}      | ${'1:30: Cannot use `+=` in an expression.'}
+    ${'let a = 1; if (a |= 1) { 2 }'}           | ${'1:18: Cannot use `|=` in an expression.'}
+    ${'let x = 1; (x) **= 2'}                   | ${'1:16: Cannot assign to an expression; only to a variable.'}
+    ${'let a = 1; f(a += 2)'}                   | ${'1:16: Cannot use `+=` in an expression.'}
+    ${'let a = 1; a.y <<= 2'}                   | ${'1:16: Cannot assign to an expression; only to a variable.'}
     ${'let ?x = 1; x += ?2'}                    | ${'1:18: Unexpected token `?`; expected an expression.'}
     ${'const let = 1'}                          | ${'1:7: Cannot declare `let`: it is a reserved word.'}
     ${'[let x = 1]'}                            | ${'1:2: Cannot use `let` except to begin a statement.'}

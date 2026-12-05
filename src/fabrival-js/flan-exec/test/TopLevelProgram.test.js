@@ -336,8 +336,8 @@ describe('a top-level program', () => {
     ${'const'}                        | ${'1:6: Expected an identifier.'}
     ${'x; const'}                     | ${'1:9: Expected an identifier.'}
     ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected an expression operator or end of statement.'}
-    ${'1 = 2'}                        | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
-    ${'1 =< 2'}                       | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'1 = 2'}                        | ${'1:3: Cannot assign to an expression; only to a variable.'}
+    ${'1 =< 2'}                       | ${'1:3: Cannot assign to an expression; only to a variable.'}
     ${''}                             | ${'1:1: Expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => FlanParser.parseTopLevelProgram(text)).toThrow(message);

@@ -167,7 +167,7 @@ describe('the comparison operators', () => {
     ${'1 :==: 2 ?? 3'}     | ${'1:10: Cannot mix `:==:` with `??` without parentheses.'}
     ${'1 ?? 2 ?? 3 :!=: 4'} | ${'1:13: Cannot mix `??` with `:!=:` without parentheses.'}
     ${'[1 :!=: 2 ?? 3]'}   | ${'1:11: Cannot mix `:!=:` with `??` without parentheses.'}
-    ${'1 = 1'}             | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'1 = 1'}             | ${'1:3: Cannot use `=` in an expression.'}
     ${'1 ! 1'}             | ${'1:3: Unexpected token `!` after the expression.'}
     ${'1 :== 1'}           | ${'1:3: Unexpected token `:` after the expression.'}
     ${'1 : ==: 1'}         | ${'1:3: Unexpected token `:` after the expression.'}
@@ -443,11 +443,11 @@ describe('the intra-type equality operators', () => {
     ${'1 != 2 ?? 3'}       | ${'1:8: Cannot mix `!=` with `??` without parentheses.'}
     ${'1 === 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
     ${'1 !== 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
-    ${'1 = = 2'}           | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
-    ${'1 =! 2'}            | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'1 = = 2'}           | ${'1:3: Cannot use `=` in an expression.'}
+    ${'1 =! 2'}            | ${'1:3: Cannot use `=` in an expression.'}
     ${'1 ! = 2'}           | ${'1:3: Unexpected token `!` after the expression.'}
     ${'! = 1'}             | ${'1:3: Unexpected token `=`; expected an expression.'}
-    ${'1 =< 2'}            | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'1 =< 2'}            | ${'1:3: Cannot use `=` in an expression.'}
     ${'1 == 2 < 3'}        | ${'1:8: Cannot chain comparison operators.'}
     ${'{ z: 0, a == 1 }'}        | ${'1:11: Unexpected token `==`; expected `:`.'}
     ${'{ a: 1 == }'}       | ${'1:11: Unexpected token `}`; expected an expression.'}
@@ -617,7 +617,7 @@ describe('the intra-type ordering operators', () => {
     ${'1 < = 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
     ${'1 <== 2'}           | ${'1:5: Unexpected token `=`; expected an expression.'}
     ${'1 <=>: 2'}          | ${'1:6: Unexpected token `:`; expected an expression.'}
-    ${'1 =< 2'}            | ${'1:3: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'1 =< 2'}            | ${'1:3: Cannot use `=` in an expression.'}
     ${'1 => 2'}            | ${'1:3: Unexpected token `=>` after the expression.'}
     ${'{ z: 0, a < 1 }'}         | ${'1:11: Unexpected token `<`; expected `:`.'}
     ${'{ z: 0, a <=> 1 }'}       | ${'1:11: Unexpected token `<=>`; expected `:`.'}

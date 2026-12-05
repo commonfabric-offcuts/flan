@@ -404,21 +404,31 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An `=`, or a compound assignment operator such as `+=`, anywhere but in
-   * an assignment statement, `<name> = <expr>` (or `<name> += <expr>` and
-   * the like): an assignment is a statement and not an expression (so
-   * `if (x = 1)` and `a = b = c` are errors), and only a variable is
-   * assigned (so `x.y = 1` and `(x) += 1` are too).
+   * An `=`, or a compound assignment operator such as `+=`, inside an
+   * expression: an assignment is a statement and not an expression, so
+   * `if (x = 1)`, `f(x += 1)`, and `a = b = c` are errors.
    *
    * @param {string} operator The operator, `=` or a compound one.
    * @param {object} location Where the operator is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static assignmentNotStatement(operator, location) {
+  static assignmentInExpression(operator, location) {
     return new FabrivalSyntaxError(
-      `Cannot use \`${operator}\` except in an assignment statement, `
-        + `\`<name> ${operator} <expr>\`.`,
-      location);
+      `Cannot use \`${operator}\` in an expression.`, location);
+  }
+
+  /**
+   * An `=`, or a compound assignment operator such as `+=`, after an
+   * expression statement's whole expression, when that expression is no
+   * variable's name alone: only a variable is assigned, so `x.y = 1`,
+   * `(x) += 1`, and `1 = 1` are errors.
+   *
+   * @param {object} location Where the operator is.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static assignmentToExpression(location) {
+    return new FabrivalSyntaxError(
+      'Cannot assign to an expression; only to a variable.', location);
   }
 
   /**
@@ -983,18 +993,22 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * An assignment to a name which is no variable where the assignment is:
-   * a `const`, a parameter, a function's name, or a name no `let` before
-   * the assignment declares (in its scope or one around it).
+   * a `const`, a parameter, a function's name, or a name which no `let`
+   * visible there declares (one never declared, one a later `let` declares,
+   * and one the environment binds, such as `stdout`).
    *
    * @param {string} name The name, as a program writes a reference to it.
-   * @param {string} what What the name is, to follow "it is": `a \`const\``,
-   *   `a parameter`, `a function's name`, or `not declared by a \`let\``.
+   * @param {string} kind What the name is: `const`, `parameter`,
+   *   `function`, or `undeclared`.
    * @param {object} location Where the name is.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static notAssignable(name, what, location) {
-    return new FabrivalSyntaxError(
-      `Cannot assign to \`${name}\`: it is ${what}.`, location);
+  static notAssignable(name, kind, location) {
+    const subject = (kind === 'const')
+      ? `\`const ${name}\``
+      : `${(kind === 'undeclared') ? 'undeclared variable' : kind} \`${name}\``;
+
+    return new FabrivalSyntaxError(`Cannot assign to ${subject}.`, location);
   }
 
   /**

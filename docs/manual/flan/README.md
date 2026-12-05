@@ -265,8 +265,10 @@ let ?<name>
   included), is a syntax error, as is an assignment before the `let`
   which declares its name.
 * **An assignment is a statement.** It has no value, and stands only where
-  a statement does: an `=` anywhere else (`if (x = 1)`, `a = b = c`,
-  `x.y = 1`, `(x) = 1`) is a syntax error.
+  a statement does: an `=` inside an expression (`if (x = 1)`, `a = b = c`)
+  is a syntax error, as is one after a statement's expression which is no
+  variable's name alone (`x.y = 1`, `(x) = 1`), since only a variable is
+  assigned.
 * **`void`.** A variable declared `let ?<name>` may hold `void`: its
   declaration's expression may produce `void`, as an
   [optional declaration's](#const-declarations) may, and it may omit the
@@ -338,7 +340,7 @@ while (i < xs.length) {
 8
 
 $ flan --eval 'const c = 1; c = 2'
-program:1:14: Cannot assign to `c`: it is a `const`.
+program:1:14: Cannot assign to `const c`.
 ```
 
 ### Blocks

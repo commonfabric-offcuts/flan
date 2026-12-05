@@ -135,6 +135,22 @@ export class LanguageParser extends LanguageValueParser {
   #loopDepth = 0;
 
   /**
+   * @type {number} How many forms which nest an expression of their own in
+   * a list enclose the text being parsed: a block's body, a function's
+   * body, the value of a `break` or a `return`, and a prefix operator's
+   * operand. With {@link #statementNesting}, it tells an assignment
+   * operator after an expression statement's own expression from one inside
+   * an expression (see {@link #afterOperandError}).
+   */
+  #nesting = 0;
+
+  /**
+   * @type {number} The value of {@link #nesting} where the expression of
+   * the expression statement being parsed is, or `-1` while none is.
+   */
+  #statementNesting = -1;
+
+  /**
    * The breaker names (`break <name>`) of the `block`s which enclose the text
    * being parsed, innermost last, so that a `break <name>` outside a loop
    * whose name is one of them can say how to break that block.
@@ -431,6 +447,7 @@ export class LanguageParser extends LanguageValueParser {
   parseBlockBody(closer) {
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map();
+    this.#nesting++;
 
     try {
       /** @type {Array<FlanStatement>} */
@@ -496,6 +513,7 @@ export class LanguageParser extends LanguageValueParser {
 
       return { statements, result, separated };
     } finally {
+      this.#nesting--;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
@@ -845,8 +863,17 @@ export class LanguageParser extends LanguageValueParser {
         /** @type {VarRef} */ (primary), first, closer);
     }
 
-    return /** @type {FlanStatement} */ (this.#statementOf(this.expressionOf(
-      this.parseExpression(true, closer, false, primary, first.position))));
+    const outerNesting = this.#statementNesting;
+
+    this.#statementNesting = this.#nesting;
+
+    const parsed =
+      this.parseExpression(true, closer, false, primary, first.position);
+
+    this.#statementNesting = outerNesting;
+
+    return /** @type {FlanStatement} */ (
+      this.#statementOf(this.expressionOf(parsed)));
   }
 
   /**
@@ -1082,8 +1109,8 @@ export class LanguageParser extends LanguageValueParser {
         bare = false;
         continue;
       } else {
-        throw LanguageParser.#afterOperandError(
-          token, inList, closer, commaEnds);
+        throw LanguageParser.#afterOperandError(token, inList, closer,
+          commaEnds, inList && (this.#nesting === this.#statementNesting));
       }
 
       // Keyword arguments come after all the positional ones. A call whose
@@ -1715,6 +1742,8 @@ export class LanguageParser extends LanguageValueParser {
     /** @type {?(FlanExpression|OptItem)} */
     let value;
 
+    this.#nesting++;
+
     if (this.#voidAhead()) {
       value = null;
     } else if (this._prot_peek().isPunctuation('?')) {
@@ -1723,6 +1752,8 @@ export class LanguageParser extends LanguageValueParser {
       value = this.expressionOf(
         this.parseExpression(inList, closer, commaEnds));
     }
+
+    this.#nesting--;
 
     const node = this.#breakerInvocation(VarRef.of(name, targetSpan), value,
       this.#spanOf(keyword.position));
@@ -1872,15 +1903,24 @@ export class LanguageParser extends LanguageValueParser {
 
     const next = this._prot_peek();
 
+    const marked = next.isPunctuation('?');
+
     if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FabrivalSyntaxError.escapeValueArrow(form, next.location);
-    } else if (next.isPunctuation('?')) {
-      return this.#parseMarkedValue(inList, closer, commaEnds);
-    } else if (LanguageParser.#endsEscapeForm(next) || this.#voidAhead()) {
+    } else if (!marked
+        && (LanguageParser.#endsEscapeForm(next) || this.#voidAhead())) {
       return null;
     }
 
-    return this.expressionOf(this.parseExpression(inList, closer, commaEnds));
+    this.#nesting++;
+
+    const value = marked
+      ? this.#parseMarkedValue(inList, closer, commaEnds)
+      : this.expressionOf(this.parseExpression(inList, closer, commaEnds));
+
+    this.#nesting--;
+
+    return value;
   }
 
   /**
@@ -2133,6 +2173,8 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     }
 
+    this.#nesting++;
+
     try {
       if (token.isPunctuation('{')) {
         expr = this._impl_parseBlockRest(token);
@@ -2148,6 +2190,7 @@ export class LanguageParser extends LanguageValueParser {
         throw this._prot_mismatch(token, '`{` or `=>`');
       }
     } finally {
+      this.#nesting--;
       usesReturn     = this.#returnUses.pop();
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
@@ -2499,7 +2542,11 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call} The method call on the operand.
    */
   #parsePrefixRest(operator, inList, closer, commaEnds) {
+    this.#nesting++;
+
     const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
+
+    this.#nesting--;
 
     this.#checkNotBare(operand.node);
 
@@ -3571,14 +3618,14 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {ReadonlyMap<?string, string>} For each kind of declaration
-   * which declares no variable (and for none, `null`), what a name so
-   * declared is, as the error for an assignment to it says.
+   * which declares no variable (and for none, `null`), the kind of name it
+   * is, as `FabrivalSyntaxError.notAssignable()` takes it.
    */
   static #NOT_ASSIGNABLE = new Map([
-    [VarDef.KEYWORD,                          'a `const`'],
-    [LanguageParser.#FUNCTION_DECLARATION,    'a function\'s name'],
-    [LanguageParser.#PARAMETER_DECLARATION,   'a parameter'],
-    [null,                                    'not declared by a `let`']
+    [VarDef.KEYWORD,                          'const'],
+    [LanguageParser.#FUNCTION_DECLARATION,    'function'],
+    [LanguageParser.#PARAMETER_DECLARATION,   'parameter'],
+    [null,                                    'undeclared']
   ]);
 
   /**
@@ -3831,19 +3878,29 @@ export class LanguageParser extends LanguageValueParser {
    * on are a short closed choice; a token after a statement of a list,
    * where an expression operator or the end of the statement is all that
    * could follow; and a token after the one expression which was wanted.
+   * An assignment operator (`=`, `+=`, and the like) is either an attempt
+   * to assign to an expression statement's own expression (`x.y = 1`) or
+   * an assignment inside an expression (`if (x = 1)`).
    *
    * @param {Token} token The token.
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression, as
    *   {@link #parseExpression} takes it.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @param {boolean} statementTop Whether the operand ends an expression
+   *   statement's own expression so far (outside every delimiter and every
+   *   form which nests an expression of its own), where an assignment
+   *   operator is an attempt to assign to that expression rather than an
+   *   assignment inside an expression.
    * @returns {FabrivalSyntaxError} The error, ready to throw.
    */
-  static #afterOperandError(token, inList, closer, commaEnds) {
+  static #afterOperandError(token, inList, closer, commaEnds, statementTop) {
     const { text, location } = token;
 
     if (LanguageParser.#isAssignmentOperator(token)) {
-      return FabrivalSyntaxError.assignmentNotStatement(text, location);
+      return statementTop
+        ? FabrivalSyntaxError.assignmentToExpression(location)
+        : FabrivalSyntaxError.assignmentInExpression(text, location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.

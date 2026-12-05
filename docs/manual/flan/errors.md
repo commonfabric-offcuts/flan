@@ -198,8 +198,10 @@ between the backticks instead, so a string shows with its double quotes, as in
     neither goes on with its expression, as an
     [expression operator](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
     does (`.`, `[`, `(`, `??`, or a comparison operator such as `:==:`), nor
-    ends the statement, as a `;` or a line break does: two statements with nothing between them (`1 2`), a `,`
-    between them, a stray `=`. Always the `Unexpected token` form.
+    ends the statement, as a `;` or a line break does: two statements with
+    nothing between them (`1 2`), or a `,` between them. Always the
+    `Unexpected token` form. (A stray `=` or compound assignment operator
+    has errors of its own, below.)
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
     follows neither goes on with the expression nor is one of those: `` `)` ``
@@ -471,13 +473,19 @@ Each of these is located at the start of the offending token.
   operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
-* ``Cannot assign to `<name>`: it is <what>.`` -- An
+* ``Cannot assign to `const <name>`.``, ``Cannot assign to parameter
+  `<name>`.``, ``Cannot assign to function `<name>`.``, and ``Cannot assign
+  to undeclared variable `<name>`.`` -- An
   [assignment](./README.md#let-declarations-and-assignments) to a name which
-  is no `let`'s variable where the assignment is. `<what>` says what the
-  name is there: ``a `const` ``, `a parameter`, `a function's name`, or
-  ``not declared by a `let` `` (a name the environment binds, and a name
-  assigned before the `let` which declares it, included). Located at the
-  name.
+  is no `let`'s variable where the assignment is: a `const`, a parameter, a
+  function's name, or a name which no `let` visible there declares (one
+  never declared, one a later `let` declares, and one the environment binds,
+  such as `stdout`). Located at the name.
+* `Cannot assign to an expression; only to a variable.` -- An `=`, or a
+  compound assignment operator such as `+=`, after an expression
+  statement's whole expression when that expression is no variable's name
+  alone (`x.y = 1`, `(x) += 1`, `1 = 1`, `a + b = 1`): only a variable is
+  assigned. Located at the operator.
 * ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
   may not hold `void`.`` -- An optional assignment, `<name> = ?<operand>`,
   to a variable declared `let <name>` rather than `let ?<name>`. Located at
@@ -555,13 +563,12 @@ Each of these is located at the start of the offending token.
   `break` or a `return` (`<form>`) followed directly by `=>`: its value
   follows it directly (a named `break`'s `=>` follows its name). Located at
   the `=>`.
-* ``Cannot use `<op>` except in an assignment statement, `<name> <op>
-  <expr>`.`` -- An `=`, or a compound assignment operator such as `+=`
-  (`<op>`), anywhere but after the variable's name at the start of an
-  [assignment](./README.md#let-declarations-and-assignments): after an
-  operand inside an expression (`if (x = 1)`, `a = b = c`, `1 = 1`,
-  `a += b += 1`), or after a statement's start which is no variable's name
-  alone (`x.y = 1`, `(x) += 1`). Located at the operator.
+* ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
+  assignment operator such as `+=` (`<op>`), inside an expression: an
+  [assignment](./README.md#let-declarations-and-assignments) is a statement,
+  not an expression (`if (x = 1)`, `f(x += 1)`, `a = b = c`,
+  `const c = x = 1`, `return x = 1`, `fn () => x = 1`). Located at the
+  operator.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression
