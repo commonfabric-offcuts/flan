@@ -158,6 +158,19 @@ describe('the AST', () => {
     expect(setY.opt).toBe(true);
   });
 
+  test('a compound assignment parses to a `VarSet` of the operator\'s call', () => {
+    const block = /** @type {*} */ (
+      FlanAst.withoutSpans(FlanParser.parseBlock('let x = 1; x <<= 2 + 1')));
+    const [setX] = block.statements;
+
+    expect(setX).toBeInstanceOf(VarSet);
+    expect(setX.name).toBe('x');
+    expect(setX.opt).toBe(false);
+    expect(setX.expr.name).toBe('infix <<');
+    expect(setX.expr.args[0]).toStrictEqual(VarRef.of('x'));
+    expect(setX.expr.args[1].name).toBe('infix +');
+  });
+
   test('`const` is not mutable', () => {
     const block = FlanParser.parseBlock('const x = 1; x');
 
@@ -231,6 +244,21 @@ describe('evaluation', () => {
     ${'let ?x; => x ?? 4'}                                                                    | ${'4'}
     ${'let ?x = 1; x = ?{ a: 1 }[@b]; => x ?? 5'}                                             | ${'5'}
     ${'let ?x; x = 6; => x'}                                                                  | ${'6'}
+    ${'let x = 1; x += 2; => x'}                                                              | ${'3'}
+    ${'let x = 10; x -= 4; => x'}                                                             | ${'6'}
+    ${'let x = 6; x *= 7; => x'}                                                              | ${'42'}
+    ${'let x = 7; x /= 2; => x'}                                                              | ${'3'}
+    ${'let x = 7; x %= 4; => x'}                                                              | ${'3'}
+    ${'let x = 2; x **= 3 ** 2; => x'}                                                        | ${'512'}
+    ${'let x = 1; x <<= 4; => x'}                                                             | ${'16'}
+    ${'let x = 256; x >>= 4; => x'}                                                           | ${'16'}
+    ${'let x = 12; x &= 10; => x'}                                                            | ${'8'}
+    ${'let x = 12; x ^= 10; => x'}                                                            | ${'6'}
+    ${'let x = 12; x |= 3; => x'}                                                             | ${'15'}
+    ${'let x = 2; x *= 3 + 1; => x'}                                                          | ${'8'}
+    ${'let x = 1; x+=-1; => x'}                                                               | ${'0'}
+    ${'let ?x = 1; x += 1; => x'}                                                             | ${'2'}
+    ${'let n = 0; const inc = fn () { n += 1 }; inc(); inc(); => n'}                          | ${'2'}
   `('evaluates $text', ({ text, expected }) => {
     expect(run(text)).toBe(expected);
   });
@@ -245,6 +273,8 @@ describe('evaluation', () => {
     ${'let ?x = 1; x = void'}    | ${'@16+4: Cannot use an expression which produces `void` as the value of an assignment.'}
     ${'let x = void'}            | ${'@8+4: Cannot use an expression which produces `void` as the value of a `let`.'}
     ${'let ?x; [x]'}             | ${'@9+1: Cannot use an expression which produces `void` as a method argument.'}
+    ${'let ?x; x += 1'}          | ${'@8+1: Cannot use an expression which produces `void` as a method argument.'}
+    ${'let x = 1; x -= void'}    | ${'@16+4: Cannot use an expression which produces `void` as a method argument.'}
   `('fails for $text', ({ text, message }) => {
     const e = errorOf(() => run(text), FabrivalRuntimeError);
 
@@ -296,6 +326,13 @@ describe('syntax errors', () => {
     ${'let a = 1; let b = 2; a = b = 3'}        | ${'1:29: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
     ${'let a = 1; if (a = 1) { 2 }'}            | ${'1:18: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
     ${'let x = 1; (x) = 2'}                     | ${'1:16: Cannot use `=` except in an assignment statement, `<name> = <expr>`.'}
+    ${'const c = 1; c += 2'}                    | ${'1:14: Cannot assign to `c`: it is a `const`.'}
+    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot assign to `a`: it is a parameter.'}
+    ${'y -= 1'}                                 | ${'1:1: Cannot assign to `y`: it is not declared by a `let`.'}
+    ${'let a = 1; let b = 2; a += b += 3'}      | ${'1:30: Cannot use `+=` except in an assignment statement, `<name> += <expr>`.'}
+    ${'let a = 1; if (a |= 1) { 2 }'}           | ${'1:18: Cannot use `|=` except in an assignment statement, `<name> |= <expr>`.'}
+    ${'let x = 1; (x) **= 2'}                   | ${'1:16: Cannot use `**=` except in an assignment statement, `<name> **= <expr>`.'}
+    ${'let ?x = 1; x += ?2'}                    | ${'1:18: Unexpected token `?`; expected an expression.'}
     ${'const let = 1'}                          | ${'1:7: Cannot declare `let`: it is a reserved word.'}
     ${'[let x = 1]'}                            | ${'1:2: Cannot use `let` except to begin a statement.'}
   `('rejects $text', ({ text, message }) => {

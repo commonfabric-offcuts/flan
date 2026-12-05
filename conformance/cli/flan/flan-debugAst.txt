@@ -1080,6 +1080,71 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
 --
 
 #
+# A compound assignment is a `VarSet` of the operator's call, with the
+# variable's reference as its left operand: `x -= 2` is `x = x - 2`.
+#
+
+$ flan --debug-ast --eval 'let x = 1; x -= 2'
+#core.flan.ast.Block@1 {
+  span: {
+    length: 17,
+    path: "program",
+    start: 0
+  },
+  statements: [
+    #core.flan.ast.VarSet@1 {
+      expr: #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 11
+            }
+          },
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 16
+            },
+            value: 2
+          }
+        ],
+        name: @"infix -",
+        span: {
+          length: 6,
+          start: 11
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      },
+      name: @x,
+      span: {
+        length: 6,
+        start: 11
+      }
+    }
+  ],
+  vars: [
+    #core.flan.ast.VarDef@1 {
+      expr: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 8
+        },
+        value: 1
+      },
+      mutable: true,
+      name: @x,
+      span: {
+        length: 9,
+        start: 0
+      }
+    }
+  ]
+}
+--
+
+#
 # An array literal's indexed entries are calls of `with` (a stretch with
 # values) and, for an optional value, an `Apply` of `with` of its own, whose
 # arguments omit the value where it produces `void`; the literal starts from
