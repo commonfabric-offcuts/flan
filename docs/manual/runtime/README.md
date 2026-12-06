@@ -14,19 +14,20 @@ Contents:
 
 * [Import sources](./imports.md): what a program imports names from: the
   `core:` namespaces, and `cap:`, the vat's capabilities.
-* [`globals`](./globals.md): the environment variables, the raw arguments of
-  the invocation, and the arguments handed to the evaluation.
+* [`args`, `argv`, and `env`](./args.md): the arguments handed to the
+  evaluation, the raw arguments of the invocation, and the environment
+  variables.
 * [`iota`](./iota.md): the type of the least thing that has identity, and the
   function `iota`, which makes one.
 * [`object`](./object.md): the type of a thing which has an `iota`.
 * [Classes](./class.md): the objects `.class` yields, which say what an
-  object does; and `core`, where a program finds them.
+  object does; and `core:base`, where a program finds them.
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
-* [Data formats](./data-formats.md): `core.dataFormats`, the formats a
+* [Data formats](./data-formats.md): `core:dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
-* [Terminal palettes](./tty.md): `core.tty`, the default palettes and what
+* [Terminal palettes](./tty.md): `core:tty`, the default palettes and what
   a program needs to choose a palette for a terminal as `fvi` does.
 * [Breakers](./breaker.md): the objects a `block` makes, whose `break`
   ends it early.
@@ -74,74 +75,60 @@ A **vat** is where a program runs: one thread of control, and the
 [identity-bearing objects](#identity-bearing-objects) made in it. Evaluation
 in a vat is deterministic: nothing in a vat varies from one run of the same
 program to another but what comes in from outside it as explicit input, such
-as the values `fvi` reads and the [`globals`](./globals.md) the host builds.
+as the values `fvi` reads and the [`args`, `argv`, and `env`](./args.md) the
+host provides.
 So the order in which a program makes its objects is the same in every run
 and in every implementation, and so are their
 [sequence numbers](#identity-bearing-objects).
 
 One run of `fvi` is one vat, however many values it reads. A program
 embedding the library makes a vat (`Vat`) and evaluates in environments made
-from the vat's standard global environment.
+from the vat's global environment.
 
 An object means something only in its own vat. Nothing tells the objects of
 two vats apart, or says which vat an object is of: two vats give the same
 sequence numbers to unrelated objects. Keeping vats apart, and identifying
 one durably, is the business of whatever runs them.
 
-## The standard global environment
+## The global environment
 
-Every vat has a **standard global environment**: the bindings of the built-in
-[objects](./object.md), each under its name. An evaluating context binds its
-own names over that environment, as `fvi` binds `it` and `globals`. A
-program binds names of its own with
-[`const` declarations](../flan/README.md#const-declarations), and one may give
-a name which is bound here: the statements after it then see the program's
-binding, and the object itself is as it was.
+A program's **global environment** binds no names: a program
+[imports](../flan/README.md#imports) what it uses from the
+[import sources](./imports.md), the vat's capabilities from `cap:` and the
+system's namespaces from `core:`, and an evaluating context binds its own
+names beside the imports, as `fvi` binds `it`. A program binds names of its
+own with [`const` declarations](../flan/README.md#const-declarations).
 
-The built-in objects, each with its name:
+Every vat has its **built-in objects**, which its `cap:` holds, each under
+its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 
 | Name         | What it is |
 |:-------------|:-----------|
 | `iota`       | A function: [`iota`](./iota.md#the-function-iota) |
 | `stdout`     | An output stream: [the standard output](./streams.md), where the context has one |
 | `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
-| `intrinsics` | An object: [the intrinsics object](./intrinsics.md) |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `exit`       | A breaker: [the exit breaker](./breaker.md#the-exit-breaker), where the context gives one |
 | `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
-| `core`       | A runtime value: [the system's namespace](#core) |
 
-The comparison, arithmetic, and bitwise operators and the instance,
-array, and record literals with expressions in them call the intrinsics
-object's methods without looking `intrinsics` up (see
+The [intrinsics object](./intrinsics.md), which every vat shares, is what
+`core:intrinsics` holds. The comparison, arithmetic, and bitwise operators
+and the instance, array, and record literals with expressions in them call
+its methods without any name being looked up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
-binding of the name does not change what they do.
+binding of the name `intrinsics` does not change what they do.
 
-A program can also [import](../flan/README.md#imports) these, from the
-[import sources](./imports.md): the capabilities from `cap:`, and `core`'s
-namespaces from `core:`. The global environment is slated to shrink to
-nothing, the imports replacing it; until then, both are there.
-
-## `core`
-
-`core` is the system's namespace for general use: what a program reaches
-for by name, as opposed to the intrinsics object, which is for the calls
-that parsing generates. It holds the built-in [classes](./class.md), each
-by name: `core.Function`, `core.Class`, and so on; and the
-[data formats](./data-formats.md), as `core.dataFormats`; and
-[terminal palettes](./tty.md), as `core.tty`. It may later hold more.
-
-It is a [runtime value](#runtime-values), an instance tagged `core.Core`
-whose payload is a record of those by name, with a getter for each; being
-data, it has no `iota`. It is the same in every vat. The same namespaces,
-as records, are the [`core:` import sources](./imports.md#core): what
-`core.dataFormats` holds, `core:dataFormats` binds, and so on.
+The system's namespaces, for general use (what a program reaches for by
+name, as opposed to the intrinsics object, which is for the calls that
+parsing generates), are the [`core:` import sources](./imports.md#core):
+`core:base` holds the built-in [classes](./class.md), each by name;
+`core:dataFormats` the [data formats](./data-formats.md); and `core:tty`
+the [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```
-$ fvi --no-read --write-format=compact 'iota.class == core.Function; core.type'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Function } from core:base; iota.class == Function'
 true
-@instance
 ```
 
 ## Identity-bearing objects
@@ -171,7 +158,7 @@ none has the number of an `iota` a program makes. Within a vat, no two
 `iota`s have the same number.
 
 ```
-$ fvi --no-read --write-format=compact 'iota().sequence; iota().sequence; iota.iota.sequence < 0'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().sequence; iota().sequence; iota.iota.sequence < 0'
 0
 1
 true

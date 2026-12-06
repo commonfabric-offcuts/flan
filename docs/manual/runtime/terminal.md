@@ -5,9 +5,8 @@ The terminal object is the [`object`](./object.md) through which a program
 reaches the **controlling terminal**: the terminal the process runs under,
 which a user typically started it from, whether or not its standard streams
 go to that terminal. It is a capability, as the [streams](./streams.md) and
-the [file system](./file-system.md) are, and the
-[standard global environment](./README.md#the-standard-global-environment)
-binds it as `terminal`. Unlike those, every vat has one: where the
+the [file system](./file-system.md) are, and [`cap:`](./imports.md#cap)
+holds it as `terminal`. Unlike those, every vat has one: where the
 evaluating context gives the program no terminal to reach, or there is none
 to give, the terminal object is there and answers as "no terminal," so a
 program has one case to handle (no terminal) and not two (no terminal, or
@@ -20,7 +19,7 @@ vat.
 ## The value
 
 The terminal object is a value of type `object`, and has what every object
-has. Its [class](./class.md), which `.class` yields, is `core.Terminal`.
+has. Its [class](./class.md), which `.class` yields, is `Terminal`.
 
 ## Methods
 
@@ -41,11 +40,14 @@ Besides [an object's](./object.md#methods):
   if there is no controlling terminal (`.isPresent` is `false`), if the
   terminal does not answer in time, or if its answer is not understood.
   Each call asks anew. Whether the color suits light or dark text is
-  [`core.tty.modeOf()`](./tty.md#methods)'s to judge, not this method's.
+  [`core:tty`'s `modeOf()`](./tty.md#what-it-holds)'s to judge, not this method's.
 
 ```
-$ fvi --no-read --write-format=compact 'const color = terminal.queryBackground() ?? "#ffffff"
-[terminal.isPresent, color, core.tty.modeOf(color)]'
+$ fvi --no-read --write-format=compact 'import { terminal } from cap:
+import { modeOf } from core:tty
+
+const color = terminal.queryBackground() ?? "#ffffff"
+[terminal.isPresent, color, modeOf(color)]'
 [false,"#ffffff",@light]
 ```
 
@@ -76,6 +78,6 @@ called with too many. Nothing about the terminal itself is an error: no
 terminal, or one which does not answer, is `void`.
 
 ```
-$ fvi --no-read 'terminal.queryBackground(1)'
-program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
+$ fvi --no-read 'import { terminal } from cap:; terminal.queryBackground(1)'
+program:1:32-58: Method `.queryBackground()` takes 0 arguments; got 1.
 ```

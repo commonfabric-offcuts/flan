@@ -311,7 +311,7 @@ $ fvi 'it.size' <<<'[void, void, 1]'
 $ fvi --no-read --write-format=compact '[void, 1].append(2, [3])'
 [void,1,2,[3]]
 
-$ fvi --no-read --write-format=compact '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
 [1,2,3,4,void*2,5,6]
 
 $ fvi --no-read --write-format=compact '[void, 1, void].concat([void * 2, [2]])'

@@ -2,10 +2,10 @@
 ==============
 
 The runtime library's streams, the file system, the intrinsics object,
-the breakers, the terminal object, `core.tty`, and `globals`: the object
-classes of the built-in objects, which `@this/std-builtins` makes a vat's
-from (with `core` and the data formats, which need the parsers and so are
-not here).
+the breakers, the terminal object, `core:tty`, and the run's inputs: the
+object classes of the built-in objects, which `@this/std-builtins` makes a
+vat's from (with the other `core:` sources and the data formats, which need
+the parsers and so are not here).
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison,
 arithmetic, bitwise, and coercion (`as`) operators and the instance, array, and record
 literals with expressions in them call (each `infix <operator>` method, and
@@ -41,19 +41,23 @@ still open, as the host does when the program ends.
 `breakOf()` recognizes it), until that `block` finishes it.
 `FabricBreaker.makeExit()` makes a vat's exit breaker, `exit`, whose
 `break()` takes an exit status (0 to 255) and whose escape the host
-catches at the program's top (`exitStatusOf()`); `BuiltIns.make()` binds
+catches at the program's top (`exitStatusOf()`); `BuiltIns.make()` makes
 one only when asked (`exit: true`).
-`FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
-(not a type of its own) holding the evaluation's arguments, its raw
-arguments, and its environment variables.
+`FabricTty.RECORD` is `core:tty`: the default palettes, and the functions
+`modeOf`, `overlayPalette`, and `resolvePalette`.
+`FabricGlobals` carries the run's arguments, its raw arguments, and its
+environment variables (`args`, `argv`, and `env`) into a vat, whose `cap:`
+holds them; it is an `instance` tagged `core.Globals`, which no program sees
+whole.
 
 ## References
 
 * The manual's `docs/manual/runtime/README.md`,
   `docs/manual/runtime/intrinsics.md`, `docs/manual/runtime/comparison.md`,
-  `docs/manual/runtime/streams.md`, and `docs/manual/runtime/globals.md`:
-  the built-in objects, the intrinsics object and its comparison methods,
-  the `stream` object's methods, and the `globals` value's form; and
-  `docs/manual/runtime/class.md`: the classes and `core`.
+  `docs/manual/runtime/streams.md`, and `docs/manual/runtime/args.md`: the
+  built-in objects, the intrinsics object and its comparison methods, the
+  `stream` object's methods, and the run's `args`, `argv`, and `env`;
+  `docs/manual/runtime/class.md`: the classes and `core:base`; and
+  `docs/manual/runtime/tty.md`: `core:tty`.
 * `docs/development/implementation-notes.md`, "Built-in objects' sequence
   numbers": the numbers `BuiltIns` gives.

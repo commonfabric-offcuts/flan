@@ -12,19 +12,19 @@ types) have no class; `.type` names what they are.
 
 ## The classes there are
 
-Each class is reached by name in [`core`](./README.md#core), the system's
-namespace for general use:
+Each class is reached by name in [`core:base`](./imports.md#core), one of
+the system's namespaces for general use:
 
-* `core.Base` -- The root: every class is under it, and it has no
+* `Base` -- The root: every class is under it, and it has no
   superclass.
-* `core.Class` -- The class of classes.
-* `core.Function` -- [Functions](./function.md).
-* `core.OutputStream` -- [Output streams](./streams.md).
-* `core.InputStream` -- [Input streams](./streams.md#input-streams).
-* `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
-* `core.Breaker` -- [Breakers](./breaker.md).
-* `core.FileSystem` -- The [file system](./file-system.md).
-* `core.Terminal` -- The [terminal object](./terminal.md).
+* `Class` -- The class of classes.
+* `Function` -- [Functions](./function.md).
+* `OutputStream` -- [Output streams](./streams.md).
+* `InputStream` -- [Input streams](./streams.md#input-streams).
+* `Intrinsics` -- The [intrinsics object](./intrinsics.md).
+* `Breaker` -- [Breakers](./breaker.md).
+* `FileSystem` -- The [file system](./file-system.md).
+* `Terminal` -- The [terminal object](./terminal.md).
 
 The superclass of each class but `Base` is `Base`.
 
@@ -45,7 +45,7 @@ A class has what every object has, and:
   A value which is not an object is an instance of no class.
 
 ```
-$ fvi --no-read --write-format=compact 'iota.class == core.Function; core.Function.name; core.Class.class == core.Class; core.Function.superclass == core.Base'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Base, Class, Function } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Base'
 true
 @Function
 true
@@ -53,7 +53,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'core.Base.isInstance(stdout); core.Function.isInstance(stdout); core.Class.isInstance(core.Function); core.Base.isInstance(1)'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; import { Base, Class, Function } from core:base; Base.isInstance(stdout); Function.isInstance(stdout); Class.isInstance(Function); Base.isInstance(1)'
 true
 false
 true
@@ -71,6 +71,6 @@ class as it writes any object, by its name. The interchange formats do not
 write one.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[stdout.class, core.Base]'
+$ fvi --no-read --write-format=debug:compact 'import { stdout } from cap:; import { Base } from core:base; [stdout.class, Base]'
 [#object(OutputStream),#object(Base)]
 ```

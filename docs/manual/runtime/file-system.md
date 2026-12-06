@@ -4,18 +4,17 @@ Runtime library: the file system
 The file system is the [`object`](./object.md) through which a program opens
 files, by path, to read from or to write to: each file it opens is a
 [stream](./streams.md). It is a capability the evaluating context hands a
-program, as it hands it `stdin` and `stdout`: the
-[standard global environment](./README.md#the-standard-global-environment)
-binds it as `fileSystem` where the context gives one, and a program which is
+program, as it hands it `stdin` and `stdout`: [`cap:`](./imports.md#cap)
+holds it as `fileSystem` where the context gives one, and a program which is
 not given one cannot open files. In [`flan`](../flan-cmd/README.md),
 `fileSystem` opens the files of the process's file system; `fvi` does not
-bind it. A program embedding the library gives a vat its file system, if
+give one. A program embedding the library gives a vat its file system, if
 any, as a way to open files when it makes the vat.
 
 ## The value
 
 The file system is a value of type `object`, and has what every object has.
-Its [class](./class.md), which `.class` yields, is `core.FileSystem`.
+Its [class](./class.md), which `.class` yields, is `FileSystem`.
 
 ## Methods
 
@@ -48,11 +47,14 @@ stream with its `.close()`; the evaluating context closes the ones still
 open when the program ends.
 
 ```
-$ flan --eval 'const out = fileSystem.openWrite("notes.txt")
+$ flan --eval 'import { fileSystem } from cap:
+import { fval1, string } from core:dataFormats
+
+const out = fileSystem.openWrite("notes.txt")
 out.printStr("one\n")
-core.dataFormats.fval1.write(out, [1, 2], layout: @compact)
+fval1.write(out, [1, 2], layout: @compact)
 out.close()
-=> core.dataFormats.string.read(fileSystem.openRead("notes.txt"), toEnd: true)'
+=> string.read(fileSystem.openRead("notes.txt"), toEnd: true)'
 """
 one
 [1,2]

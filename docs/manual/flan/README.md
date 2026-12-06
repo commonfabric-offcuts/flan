@@ -33,7 +33,7 @@ and the methods each type has, are on that type's page in the
 more than one type has and the
 [universal methods](../data-model/README.md#universal-methods). The
 [runtime](../runtime/README.md) chapter describes the objects a program
-works with, and the standard global environment. How `fvi` evaluates a
+works with, and the import sources it gets them from. How `fvi` evaluates a
 program against each value read is described in the
 [`fvi` manual](../fvi/README.md#expressions), and how `flan` runs one in
 the [`flan` manual](../flan-cmd/README.md). How to write Flan code, its
@@ -200,7 +200,7 @@ import { stdout } from cap:
 json.write(stdout, { a: [1.5] }, layout: @compact)'
 {"a":[1.5]}
 
-$ fvi --no-read --write-format=compact 'import { Function: F } from core:base; [iota.class == F]'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Function: F } from core:base; [iota.class == F]'
 [true]
 
 $ flan --eval 'import { stdout } from cap:
@@ -271,7 +271,9 @@ only on where the name is written.
 A value of any type can be bound, an object included:
 
 ```
-$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
+$ fvi --no-read --write-format=compact 'import { iota } from cap:
+
+const n = [1, 2, 3].length
 [n, n]
 const make = iota
 const first = make()
@@ -451,7 +453,9 @@ A reserved word is not an identifier, so `{ void }` and `{ true }` are
 blocks.
 
 ```
-$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:
+
+{ const n = [1, 2, 3].length; => [n, n] }
 const n = 5
 { const n = 1; => n }
 n
@@ -687,16 +691,21 @@ outer `while` from an inner one, name a `block` around it: there is no
 other syntax for it.
 
 ```
-$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:
+
+while (false) { stdout.printStr("never\n") }
 block done { while (true) { while (true) { break done => @outer } } }
 [while (true) { break @value }]'
 @outer
 [@value]
 
-$ printf '3 1 4' | flan --eval 'while (true) {
-  const v = core.dataFormats.fval1.read(stdin) ?? (break)
+$ printf '3 1 4' | flan --eval 'import { stdin, stdout } from cap:
+import { debug, fval1 } from core:dataFormats
+
+while (true) {
+  const v = fval1.read(stdin) ?? (break)
   if (v == 1) { continue }
-  core.dataFormats.debug.write(stdout, v)
+  debug.write(stdout, v)
 }'
 3
 4
@@ -1014,9 +1023,9 @@ page.
 * A `variable` is an [identifier](../data-model/README.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,
   or `_`), which names a binding in the environment the expression is
-  evaluated in. Which names are bound is the evaluating context's business:
-  `fvi` binds `it` to the value that was read (not with `--no-read`) and
-  [`globals`](../runtime/globals.md) to what the host provides, as its
+  evaluated in. Which names are bound is the program's and the evaluating
+  context's business: a program [imports](#imports) what it uses, and `fvi`
+  binds `it` to the value that was read (not with `--no-read`), as its
   [manual](../fvi/README.md#expressions) describes. The words of Flan's
   statements and keyword forms (`const`, `let`, `if`, and the rest; see
   [`const` declarations](#const-declarations)) are never variables, and nor
@@ -1492,20 +1501,20 @@ expression after the `??` is the **alternative**.
   an operand that may produce `void` goes in parentheses.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
+$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
 "stdout"
 "(unnamed)"
 
-$ fvi --no-read --write-format=compact 'null ?? 1; iota().name ?? iota().name ?? 3; (iota().name ?? [1, 2]).length'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; null ?? 1; iota().name ?? iota().name ?? 3; (iota().name ?? [1, 2]).length'
 null
 3
 2
 
-$ fvi --no-read --write-format=compact '"a" ?? stdout.printStr("not printed\n")'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; "a" ?? stdout.printStr("not printed\n")'
 "a"
 
-$ fvi --no-read 'iota().name ?? [1][5]'
-program:1:16-21: Index 5 out of range (length 1).
+$ fvi --no-read 'import { iota } from cap:; iota().name ?? [1][5]'
+program:1:43-48: Index 5 out of range (length 1).
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -1519,7 +1528,9 @@ then asks whether the result is equal to it, with the
 [comparison operator](#comparison-operators) `:==:`.
 
 ```
-$ fvi --no-read --write-format=compact 'const none = iota()
+$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:
+
+const none = iota()
 const found = iota().name ?? none
 found :==: none
 const other = stdout.iota.name ?? none
@@ -1571,7 +1582,9 @@ about; a `?` *before* a name marks one that may be `void`, as an
   test of `void` there is written `(void)?`: `[(void)?]` is `[false]`.
 
 ```
-$ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:
+
+[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
 fn f(?x) { if (x?) { return x }; return @none }
 [f(1), f()]'
 printed
@@ -1968,7 +1981,7 @@ program:1:7: Cannot mix `&` with `==` without parentheses.
 The **coercion operator** `as`, written between two expressions as
 `x as T`, converts a value to a type or a class: `T` is a type's `symbol`
 (`@int`, `@float`, and so on, as `.type` gives it) or a class (a `Class`
-object, such as `core.OutputStream`). It is defined, as an arithmetic
+object, such as `OutputStream`). It is defined, as an arithmetic
 operator is, as a call of a method of the intrinsics object:
 `x as T` is `intrinsics."infix as"(x, T)`, which works by this protocol:
 
@@ -2152,7 +2165,7 @@ $ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1
 $ fvi '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
-$ fvi --no-read --write-format=compact '!true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; !true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
 true
 -3
 true
@@ -2161,8 +2174,8 @@ true
 $ fvi --no-read '!1'
 program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
 
-$ fvi --no-read '!iota().name'
-program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
+$ fvi --no-read 'import { iota } from cap:; !iota().name'
+program:1:28-39: Cannot use an expression which produces `void` as the receiver of a method call.
 
 $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
@@ -2382,7 +2395,9 @@ A getter call, a bracket form, and a call are each the method call they stand
 for:
 
 ```
-$ fvi --write-format=compact 'it.length
+$ fvi --write-format=compact 'import { iota } from cap:
+
+it.length
 it."get length"()
 it[1]
 it."op []"(1)
@@ -2457,7 +2472,7 @@ $ fvi --write-format=compact '[...it[@a], 3, ...it[@a]]' <<<'{ a: [1, void] }'
 $ fvi --write-format=compact '{ ...it, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
 {a:1,b:3}
 
-$ fvi --write-format=compact '#Pair@1 [...it, ...globals.args]' <<<'[1, 2]'
+$ fvi --write-format=compact 'import { args } from cap:; #Pair@1 [...it, ...args]' <<<'[1, 2]'
 #Pair@1[1,2]
 ```
 
@@ -2479,14 +2494,14 @@ chapter specifies them. The additions:
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves or one of Flan's own reserved words (`const`,
   `let`, `if`, `fn`, and the rest), is a variable: a reference to a binding, such
-  as `it` or `globals`. In FVAL1, such a word is a syntax error. A variable
+  as `it` or `stdout`. In FVAL1, such a word is a syntax error. A variable
   of any name, an identifier or not, is also written `#ident("<name>")`.
 * **Environments.** An expression is evaluated in an environment, which binds
-  names to values. The context running the evaluation decides what it binds,
-  over the [standard global
-  environment](../runtime/README.md#the-standard-global-environment), which
-  binds the built-in objects: `fvi` binds `it` to the value read and
-  `globals` to what the host provides.
+  names to values. The [global
+  environment](../runtime/README.md#the-global-environment) binds none: a
+  program [imports](#imports) what it uses, and the context running the
+  evaluation binds its own names beside the imports, as `fvi` binds `it` to
+  the value read.
 * **Parentheses.** `(` expression `)` is an expression, which a getter call
   or any of the other forms may follow: `(1).type`, `(it[@a]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
@@ -2777,15 +2792,15 @@ by their own `?`: whether `void` is accepted where the function is called,
 or by the context which runs the program, cannot be known from the text.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
 a
 1
 b
 
-$ fvi --no-read '[1, stdout.printStr("")]'
-program:1:5-23: Cannot use an expression which produces `void` as a method argument.
+$ fvi --no-read 'import { stdout } from cap:; [1, stdout.printStr("")]'
+program:1:34-52: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; [1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
 
 $ fvi --no-read --write-format=compact '[{ a: 1 }[@b] ?? 5, [1, void, 3][1] ?? @hole]'

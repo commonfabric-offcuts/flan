@@ -13,9 +13,9 @@ An `iota` is [equal](../data-model/README.md#equality) only to itself: two
 
 Two `iota`s are [ordered](../data-model/README.md#order) by sequence number.
 
-The `iota` of a [built-in object](./README.md#the-standard-global-environment)
-has a name, which is the object's: the name the standard global environment
-binds the object under. An `iota` that a program makes has none. A name says
+The `iota` of a [built-in object](./README.md#the-global-environment)
+has a name, which is the object's: the name `cap:` binds the object under
+(the function `iota`, `stdout`, and so on). An `iota` that a program makes has none. A name says
 what an `iota` is the `iota` of, and is no part of its identity: it has no
 bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm).
 
@@ -29,14 +29,14 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
   which has none, it [produces `void`](../flan/README.md#producing-void).
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
+$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout.iota.name; iota.iota.name; iota().name'
 "stdout"
 "iota"
 
-$ fvi --no-read '[iota().name]'
-program:1:2-12: Cannot use an expression which produces `void` as a method argument.
+$ fvi --no-read 'import { iota } from cap:; [iota().name]'
+program:1:29-39: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; [iota().name ?? "(unnamed)"]'
 ["(unnamed)"]
 ```
 
@@ -46,7 +46,9 @@ alternative, as in the last of those. With a
 kept and used more than once:
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota()
+$ fvi --no-read --write-format=compact 'import { iota } from cap:
+
+const mine = iota()
 [mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
 [0,"(unnamed)",0]
 ```
@@ -56,16 +58,16 @@ An `iota` has no `.iota`: it is its own identity.
 ## The function `iota`
 
 `iota()` makes an `iota`, with the vat's next sequence number. It is a
-[built-in function](./README.md#the-standard-global-environment) of no
-arguments, bound as `iota` in the standard global environment.
+[built-in function](./README.md#the-global-environment) of no
+arguments, which a program imports from [`cap:`](./imports.md#cap).
 
 ```
-$ fvi --no-read --write-format=compact 'iota().type; [iota().sequence, iota().sequence]'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().type; [iota().sequence, iota().sequence]'
 @iota
 [1,2]
 
-$ fvi --no-read 'iota(1)'
-program:1:1-7: Function `iota` takes 0 arguments; got 1.
+$ fvi --no-read 'import { iota } from cap:; iota(1)'
+program:1:28-34: Function `iota` takes 0 arguments; got 1.
 ```
 
 ## Output forms
@@ -76,6 +78,6 @@ interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota(), iota(), stdout.iota]'
+$ fvi --no-read --write-format=debug:compact 'import { iota, stdout } from cap:; [iota(), iota(), stdout.iota]'
 [#iota(0),#iota(1),#iota(stdout)]
 ```

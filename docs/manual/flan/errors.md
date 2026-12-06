@@ -849,7 +849,15 @@ unbound variable:
   where the variable first appears.)
   `<reference>` is the variable as a program writes it: the name, or
   `#ident("<name>")` for a name which is not an identifier or which is a
-  reserved word.
+  reserved word. For a name which an [import source](../runtime/imports.md)
+  binds, or which was once bound in every program's global environment, the
+  message adds, before its period, how to import it:
+  ``; import it with `import { <name> } from <source>` `` (`cap:` for
+  `stdout`, `iota`, `args`, and the vat's other capabilities and run
+  inputs, and `core:intrinsics` for `intrinsics`); for `core`, ``; import
+  what is used from a `core:` source, such as `import { json } from
+  core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
+  `env` from `cap:` ``.
 
 Two runtime errors are found when a program is prepared, before any of it is
 evaluated: an [import](./README.md#imports) of what is not there. Each is
@@ -1026,21 +1034,22 @@ evaluated:
   in that place. A string's search methods take a one-code-point string as
   an item: `"abc".startsWith("ab")` is `` Argument 1 of `.startsWith()` must
   be a one-code-point `string`; got a `string` of 2 code points. `` (a
-  string to look for goes to `.startsWithSeq()` and its kin). A depth given
-  to `core.tty.resolvePalette()` must be one of three symbols:
-  `core.tty.resolvePalette({}, @none)` is `` Argument 2 of
-  `.resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got
-  `@none`. ``
+  string to look for goes to `.startsWithSeq()` and its kin). A built-in
+  function's argument errors are worded the same way, the call written as
+  the function's, `<name>()`: a depth given to `core:tty`'s
+  `resolvePalette()` must be one of three symbols, so `resolvePalette({},
+  @none)` is `` Argument 2 of `resolvePalette()` must be `@ansi16`,
+  `@xterm256`, or `@rgb`; got `@none`. ``
 * `Argument <index> of `.<name>()` must be <expected>: <problem>` -- A
   method argument of the right type which is not well-formed as what the
   method takes, where what is wrong with it is a sentence of its own,
-  `<problem>`. The palettes and colors of [`core.tty`](../runtime/tty.md)
-  are such arguments: `core.tty.modeOf("nope")` is `` Argument 1 of
-  `.modeOf()` must be a color: Invalid color: `"nope"` is not a standard
-  color name, an `xterm<N>` index, or an RGB value (`#` and three or six
-  hex digits). ``, and `core.tty.overlayPalette({}, { bogus: {} })` is
-  `` Argument 2 of `.overlayPalette()` must be a palette record: Unknown
-  span kind: `bogus`. ``
+  `<problem>`. The palettes and colors of [`core:tty`](../runtime/tty.md)
+  are such arguments: `modeOf("nope")` is `` Argument 1 of `modeOf()` must
+  be a color: Invalid color: `"nope"` is not a standard color name, an
+  `xterm<N>` index, or an RGB value (`#` and three or six hex digits). ``,
+  and `overlayPalette({}, { bogus: {} })` is `` Argument 2 of
+  `overlayPalette()` must be a palette record: Unknown span kind:
+  `bogus`. ``
 * `Argument <index> of `.<name>()` must not have holes; index <hole> is a
   hole.` -- An array argument with a hole where the method takes only
   elements, as the run an array's `.locateSeq()` and its kin look for:
@@ -1191,7 +1200,7 @@ evaluated:
   the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
   for one they do not take (`format` included, since the format is the one
   whose `write` is called, and an unknown format is no getter of
-  `core.dataFormats`),
+  `core:dataFormats`),
   `` Keyword argument `<key>` must be a value of type `<expected>`; got
   `<actual>`. `` (`<expected>` is one type, or two joined by "or"),
   `` Unknown print layout: `<name>`. ``, and

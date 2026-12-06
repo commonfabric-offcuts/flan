@@ -28,12 +28,12 @@ breaker's `iota` with, and a `FunctionExec` its function's (a `FuncsExec`,
 for a block's `funcs`, makes its functions with `FunctionExec`s and then
 binds them all, closing each over the environment which binds them:
 `letrec`). `Vat`
-makes the
-standard global environment (the bindings of the built-in objects, from
-`@this/std-builtins`' `BuiltIns`, the streams `stdout` and `stderr` among them
-where its constructor is given their print sinks, and the exit breaker
-`exit` where it is asked for one), of itself, and has the `IotaFactory` that
-gives the `iota`s made in it their sequence numbers. A host which asks for
+makes its built-in objects (from `@this/std-builtins`' `BuiltIns`, the streams
+`stdout` and `stderr` among them where its constructor is given their print
+sinks, and the exit breaker `exit` where it is asked for one), which its
+`cap:` import source holds, and its global environment, which binds no
+names; and has the `IotaFactory` that gives the `iota`s made in it their
+sequence numbers. A host which asks for
 `exit` catches its escape at the program's top: `Vat#exitStatusOf()` gives
 the status an escape by it carries, and `Vat#finish()` finishes it when the
 program ends.
@@ -45,7 +45,7 @@ AST, however it was made.
 
 * The manual's `docs/manual/flan/README.md`: the evaluation rules this
   package implements.
-* The manual's `docs/manual/runtime/README.md`: vats, the standard global
+* The manual's `docs/manual/runtime/README.md`: vats, the global
   environment, and identity-bearing objects, which `Vat` implements.
 * The E language's [vat](http://www.erights.org/elib/concurrency/vat.html)
   (erights.org, "The Vat"): the name and the notion `Vat` takes, a thread of

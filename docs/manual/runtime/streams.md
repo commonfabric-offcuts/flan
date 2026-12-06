@@ -2,17 +2,16 @@ Runtime library: streams
 ========================
 
 A stream is an [`object`](./object.md) which a program prints to or reads
-from. An **output stream** is one it prints to; there are two, which the
-[standard global environment](./README.md#the-standard-global-environment)
-binds where the evaluating context has them: `stdout`, the standard output,
-and `stderr`, the standard error. An **input stream** is one it reads from;
-there is one, `stdin`, the standard input, which the standard global
-environment likewise binds where the context has it (see
+from. An **output stream** is one it prints to; there are two, which
+[`cap:`](./imports.md#cap) holds where the evaluating context has them:
+`stdout`, the standard output, and `stderr`, the standard error. An **input
+stream** is one it reads from; there is one, `stdin`, the standard input,
+which `cap:` likewise holds where the context has it (see
 [input streams](#input-streams)). A program which has a
 [file system](./file-system.md) opens files as streams of both kinds.
 
 ```
-$ fvi --no-read 'stdout.printStr("Hello!\n")'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("Hello!\n")'
 Hello!
 ```
 
@@ -20,7 +19,7 @@ Hello!
 
 An output stream is a value of type `object`, and has what every object
 has. Its [class](./class.md), which `.class` yields, is
-`core.OutputStream`. What it
+`OutputStream`. What it
 prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A
@@ -71,7 +70,7 @@ standard output and standard error. A stream a
 `isTerminal` is `false`, and its `columns` is `void`.
 
 ```
-$ flan --eval '[stdout.isTerminal, stdout.columns ?? @none]' | cat
+$ flan --eval 'import { stdout } from cap:; [stdout.isTerminal, stdout.columns ?? @none]' | cat
 [
   false,
   @none
@@ -85,7 +84,7 @@ and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-
 the stream's host settings say.
 
 ```
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] })'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] })'
 {
   a: [
     1,
@@ -93,10 +92,10 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] })'
   ]
 }
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
+$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
-$ fvi --no-read 'stderr.printStr("to the standard error\n")' 2>&1
+$ fvi --no-read 'import { stderr } from cap:; stderr.printStr("to the standard error\n")' 2>&1
 to the standard error
 ```
 
@@ -126,12 +125,12 @@ with no `style`, the string is plain, whatever the stream and the `--tty`
 option.
 
 ```
-$ fvi --no-read 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
 ^[[1;31mwarning: ^[[0m^[[2;38;2;136;136;136mtwo^[[0m
 ^[[2;38;2;136;136;136mlines^[[0m
 
-$ fvi --no-read 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
-program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", color: @ansi16, style: { bold: true })'
+program:1:30-88: Method `.printStr()` takes no keyword argument `color`.
 ```
 
 A keyword other than `style`, a value of the wrong type, or a record which
@@ -142,7 +141,7 @@ string is printed.
 ## Input streams
 
 An input stream is a value of type `object`, and has what every object has.
-Its [class](./class.md) is `core.InputStream`. It reads bytes from
+Its [class](./class.md) is `InputStream`. It reads bytes from
 where the evaluating context says its input is, each read waiting until the
 bytes are there or the input has ended. In `flan`, `stdin` is the standard
 input of the process; `fvi` reads its standard input as its own input, and
@@ -187,7 +186,7 @@ last one stopped, whichever method or format made it, so that a program can
 mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
 
 ```
-$ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
+$ printf 'hey' | flan --eval 'import { stdin } from cap:; [stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
 [
   104,
   #0x[6579],
@@ -197,7 +196,7 @@ $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readA
 ```
 
 ```
-$ printf '[1, 2] "x"\nrest' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
 [
   [
     1,
@@ -231,7 +230,7 @@ it starts: a `\n` just after a `\r` which a byte read took is, for a
 `string` read, a newline of its own.
 
 ```
-$ printf '42\n#0x[ff]' | flan --eval '[core.dataFormats.fval1.read(stdin), stdin.readByte(), core.dataFormats.fval1.read(stdin)]'
+$ printf '42\n#0x[ff]' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), stdin.readByte(), fval1.read(stdin)]'
 [
   42,
   10,

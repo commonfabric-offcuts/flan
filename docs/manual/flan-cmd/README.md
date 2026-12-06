@@ -53,27 +53,26 @@ prefix, so the two never clash.
 
 ## Running
 
-The program runs once, in the
-[standard global environment](../runtime/README.md#the-standard-global-environment)
-with `globals` bound as well (there is no `it`):
-
-* `globals.args` is the arguments after the program, each a `string`.
-* `globals.argv` is the raw arguments, the command as the host names it
-  first, then every argument as given, options and all.
-* `globals.env` is the environment variables.
-
-The program may also [import](../flan/README.md#imports) from every
+The program runs once, binding only what it [imports](../flan/README.md#imports)
+(the [global environment](../runtime/README.md#the-global-environment) binds
+nothing, and there is no `it`), from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
-`exit`, `iota`, and `terminal`) and `globals`' `args`, `argv`, and `env`.
+`exit`, `iota`, and `terminal`) and the run's
+[`args`, `argv`, and `env`](../runtime/args.md):
+
+* `args` is the arguments after the program, each a `string`.
+* `argv` is the raw arguments, the command as the host names it first, then
+  every argument as given, options and all.
+* `env` is the environment variables.
 
 The program runs as a block does: its statements in order, their values
 discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../runtime/streams.md)) is its output; a program run from a file
 prints nothing more. With `--eval`, the program's value, if it has one, is
-printed to `stdout` as the program's own `core.dataFormats.debug.write(stdout,
-<value>)` would print it with no options: the value of the one expression, or of
+printed to `stdout` as the program's own `debug.write(stdout, <value>)`
+(`debug` from `core:dataFormats`) would print it with no options: the value of the one expression, or of
 the block's `=>` statement. A block with no `=>` statement, or whose result
 produces `void`, prints nothing, so `--eval 'a; b'` prints nothing where `--eval
 'a; => b'` prints `b`'s value. Whether the program's value may be `void` is for
@@ -112,27 +111,27 @@ program wrote before stays written, its open files are closed, and with
 `--eval` no value is printed.
 
 ```
-$ flan --eval 'stdout.printStr("partial\n"); exit.break(3); stdout.printStr("never\n")'; echo "status $?"
+$ flan --eval 'import { exit, stdout } from cap:; stdout.printStr("partial\n"); exit.break(3); stdout.printStr("never\n")'; echo "status $?"
 partial
 status 3
 ```
 
 ```
-$ printf 'abc' | flan --eval 'stdin.readAll().length'
+$ printf 'abc' | flan --eval 'import { stdin } from cap:; stdin.readAll().length'
 3
-$ printf 'core.dataFormats.debug.write(stdout, stdin.readByte() ?? @none)' | flan -
+$ printf 'import { stdin, stdout } from cap:\nimport { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
 @none
-$ printf '[1, 2]\n{ a: 3 }' | flan --eval '[core.dataFormats.fval1.read(stdin)[1], core.dataFormats.fval1.read(stdin)[@a]]'
+$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
 [
   2,
   3
 ]
-$ printf '{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, toEnd: true)[@port]'
+$ printf '{ port: 8080 }\n' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)[@port]'
 8080
 ```
 
 ```
-$ flan --eval 'core.dataFormats.debug.write(stdout, [1, 2].length)'
+$ flan --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
 2
 $ flan --eval '[1, 2].length'
 2
@@ -144,7 +143,7 @@ $ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 $ flan --eval 'const n = [1, 2, 3].length; [n, n]'
 $ flan --eval '{ const n = 2; => n }'
 2
-$ flan --eval 'core.dataFormats.debug.write(stdout, globals.args, layout: @compact)' a --b
+$ flan --eval 'import { args, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)' a --b
 ["a","--b"]
 ```
 
@@ -177,12 +176,12 @@ $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
 ```
 
-Input which `core.dataFormats.fval1.read(stdin)` cannot read is a syntax error located in the
+Input which `fval1.read(stdin)` cannot read is a syntax error located in the
 input, as `fvi` locates one, `stdin` and the line and column in stdin as a
 whole, whatever the program read before it:
 
 ```
-$ printf '1\n[2, ]' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]'
+$ printf '1\n[2, ]' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
 stdin:2:5: Unexpected token `]`; expected a value.
 ```
 
@@ -198,7 +197,7 @@ implementation, and run by another: `fvi` writes a program's AST with
 `--read-format=flan-code`, and `flan` runs it.
 
 ```
-$ printf 'fn sq(x) => x * x\ncore.dataFormats.debug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
+$ printf 'import { stdout } from cap:\nimport { debug } from core:dataFormats\nfn sq(x) => x * x\ndebug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 49
 ```
 

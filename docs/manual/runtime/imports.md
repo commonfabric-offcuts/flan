@@ -32,7 +32,7 @@ The `core:` sources, each a namespace:
 |:-------------------|:--------------|
 | `core:base`        | The built-in [classes](./class.md), each by name: `Base`, `Breaker`, `Class`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `OutputStream`, and `Terminal` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
-| `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette`, each doing what the method of `core.tty` of its name does |
+| `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
 | `core:intrinsics`  | `intrinsics`: the [intrinsics](./intrinsics.md) the program is prepared with |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
@@ -40,16 +40,19 @@ The naked scheme, `core:`, binds those namespaces, each under its name
 source is, and nothing else. It may later be split up.
 
 ```
-$ flan --eval 'import { json } from core:dataFormats
+$ flan --eval 'import { iota, stdout } from cap:
 import { Function } from core:base
-import { stdout } from cap:
+import { json } from core:dataFormats
+
 json.write(stdout, ["a", true], layout: @compact)
 => iota.class == Function'
 ["a",true]
 true
 
 $ flan --eval 'import { dataFormats, tty } from core:
-=> [dataFormats[@fval1] :==: core.dataFormats.fval1, tty[@modeOf]("#ffffff")]'
+import { fval1 } from core:dataFormats
+
+=> [dataFormats[@fval1] :==: fval1, tty[@modeOf]("#ffffff")]'
 [
   true,
   @light
@@ -62,13 +65,12 @@ their own, shared by every vat, as the classes are.
 ## `cap:`
 
 The naked scheme, `cap:`, is the one capability source. In a vat which a
-context such as `fvi` or `flan` makes, it binds those of the vat's
-[built-in objects](./README.md#the-standard-global-environment) which are
-capabilities, of those the vat has: `stdin`, `stdout`, `stderr`,
-`fileSystem`, `exit`, `iota`, and `terminal` (`iota` because each vat numbers
-its `iota`s with its own sequence, and `terminal` though it answers as "no
-terminal" where there is none); and the fields of [`globals`](./globals.md):
-`args`, `argv`, and `env`.
+context such as `fvi` or `flan` makes, it binds the vat's
+[built-in objects](./README.md#the-global-environment), of those the vat
+has: `stdin`, `stdout`, `stderr`, `fileSystem`, `exit`, `iota`, and
+`terminal` (`iota` because each vat numbers its `iota`s with its own
+sequence, and `terminal` though it answers as "no terminal" where there is
+none); and the run's [`args`, `argv`, and `env`](./args.md).
 
 ```
 $ fvi --no-read --arg-format=fval1 'import { args, iota } from cap:
@@ -102,13 +104,18 @@ A context may offer more later: sources of more schemes (files, packages),
 and a list of names a program on a command line gets without importing
 them.
 
-## The global environment, for now
+## Nothing without an import
 
-The names `cap:` binds, and `core`, are also bound in the
-[standard global environment](./README.md#the-standard-global-environment),
-as they were before programs could import them. Those globals are slated to
-go: a program which imports what it uses is written as programs will be
-written then.
+A program's global environment binds no names: a program which uses
+`stdout`, a data format, or a class imports it. A name a program uses
+without importing or declaring it is an unbound variable, and for a name
+which a source binds (`stdout`, `iota`, `intrinsics`, and so on), the error
+says how to import it:
+
+```
+$ fvi --no-read 'stdout'
+program:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+```
 
 ## Errors
 

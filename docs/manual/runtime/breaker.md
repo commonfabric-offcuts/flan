@@ -13,7 +13,7 @@ breaker itself, as a value. The blocks a `while` and a function that uses
 ## The value
 
 A breaker is a value of type `object`, and has what every object has. Its
-[class](./class.md), which `.class` yields, is `core.Breaker`. Each `block`
+[class](./class.md), which `.class` yields, is `Breaker`. Each `block`
 evaluated makes a new one, which takes the next `iota` sequence number of
 its [vat](./README.md#vats), as any object a program makes does.
 
@@ -35,20 +35,22 @@ Besides [an object's](./object.md#methods):
   call.
 
 ```
-$ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@early); => @late }
+$ fvi --no-read --write-format=compact 'import { Breaker } from core:base
+
+block k { const b = breaker k; b.break(@early); => @late }
 const b = block k { => breaker k }
-b.class == core.Breaker'
+b.class == Breaker'
 @early
 true
 ```
 
 ## The exit breaker
 
-A context which runs a program may give it an **exit breaker**, bound as
-`exit` in the [standard global environment](./README.md#the-standard-global-environment):
+A context which runs a program may give it an **exit breaker**, which
+[`cap:`](./imports.md#cap) holds as `exit`:
 the breaker of the program as a whole, made when the vat is. `flan` and
 `fvi` give one always. It is a breaker like any other, of class
-`core.Breaker`, live while the program runs; its `break` ends the whole
+`Breaker`, live while the program runs; its `break` ends the whole
 program at once, from wherever it is called, and the context ends with an
 exit status:
 
@@ -65,7 +67,9 @@ closed. Ending a run is the context's to do, so `exit` is given by it, as
 none, and the name is not bound.
 
 ```
-$ flan --eval 'fn check(n) { if (n > 2) { exit.break(4) }; return n }
+$ flan --eval 'import { exit } from cap:
+
+fn check(n) { if (n > 2) { exit.break(4) }; return n }
 let i = 0
 while (true) { check(i); i = i + 1 }'; echo "status $?"
 status 4

@@ -89,8 +89,8 @@ methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
 up no name. The standard intrinsics object uses no state of a vat, so in JS
 there is one (`FabricIntrinsics.STANDARD`, also `.INSTANCE`, in
-`@this/std-core`), which every vat's standard global environment also binds
-as `intrinsics`; since nothing tells the objects of two vats apart, that is
+`@this/std-core`), which every vat's `core:intrinsics` holds by default;
+since nothing tells the objects of two vats apart, that is
 indistinguishable from one per vat.
 
 The internal objects keep no source text. Each keeps its node's span, and a
@@ -166,7 +166,7 @@ changes no existing number or case:
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
 * Then the function a top-level program emits its results with (`-16`),
   made for each run of it, and bound under the parameter name
-  `emit result`, not in the global environment.
+  `emit result`.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
 * Then the functions of the import source `core:tty`, shared by every vat
@@ -176,11 +176,12 @@ changes no existing number or case:
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
 the built-in objects' numbers are `@this/std-builtins`' `BuiltIns` table, in
-the order of `BuiltIns.NAMES`, and the `core:tty` functions' are fixed in
-`CoreSources`; each class's is fixed where it is made:
+the order of `BuiltIns.NAMES` (but for the intrinsics object's, which is
+`FabricIntrinsics.SEQUENCE`), and the `core:tty` functions' are fixed in
+`@this/std-core`'s `FabricTty`; each class's is fixed where it is made:
 `FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`, and each
-object class's static `CLASS`, from `FabricClass.define()`. The standard
-global `core` is data and has no number.
+object class's static `CLASS`, from `FabricClass.define()`. The `core:`
+sources are records, data, and have no numbers.
 
 ## System Flan
 
@@ -188,9 +189,9 @@ Some of the implementation is written in Flan, the same for every
 implementation: **system Flan**, in `src/flan-system/`, beside
 `flan-js` and `flan-rust` rather than in either. Each file is a
 module, `<name>.flan`: a Flan program as `flan` runs one, whose result is the
-record of its functions, and which names nothing from outside itself but the
-intrinsics and what it imports, from the `core:` sources only (no globals,
-and no `cap:`, so no capabilities). Its functions are pure functions of their
+record of its functions, and which names nothing from outside itself but
+what it imports, from the `core:` sources only (no `cap:`, so no
+capabilities). Its functions are pure functions of their
 arguments. The directory's `README.md` states the format. The first
 module is `ttyPolicy`, the tools' decisions about an output from the tty
 options and the facts about it (whether it is treated as a terminal, its

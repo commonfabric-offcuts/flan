@@ -53,7 +53,7 @@ true
 false
 true
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1, "a"], [1, "a"]); intrinsics."infix :!=:"(1, 2)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"([1, "a"], [1, "a"]); intrinsics."infix :!=:"(1, 2)'
 true
 true
 ```
@@ -79,7 +79,7 @@ is a [`boolean`](../data-model/boolean.md).
 `op :!=:`.
 
 ```
-$ fvi --no-read --write-format=compact '1 :==: 1.; "abc" :==: @abc; null :==: undefined; iota :==: iota.iota'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; 1 :==: 1.; "abc" :==: @abc; null :==: undefined; iota :==: iota.iota'
 false
 false
 false
@@ -101,7 +101,9 @@ An [identity-bearing object](./README.md#identity-bearing-objects) is equal
 only to itself:
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota()
+$ fvi --no-read --write-format=compact 'import { iota, stderr, stdout } from cap:
+
+const mine = iota()
 mine :==: mine
 mine :==: iota()
 stdout :==: stdout
@@ -210,7 +212,9 @@ ordered by sequence number, an object by that of its `iota`. Those made by a
 program count up from `0`, and the built-in ones have negative numbers:
 
 ```
-$ fvi --no-read --write-format=compact 'const one = iota()
+$ fvi --no-read --write-format=compact 'import { iota } from cap:
+
+const one = iota()
 const two = iota()
 [one :<: two, two :<: one, iota.iota :<: one]'
 [true,false,true]
@@ -399,7 +403,9 @@ only to itself, and is ordered by its sequence number, an object by that of
 its `iota`, whatever its class:
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota()
+$ fvi --no-read --write-format=compact 'import { iota, stderr, stdout } from cap:
+
+const mine = iota()
 mine == mine
 mine == iota()
 stdout == stdout
@@ -457,14 +463,14 @@ An operand which produces `void` is a runtime error, as is a direct call
 of one of the methods with any number of arguments but two:
 
 ```
-$ fvi --no-read '1 :!=: iota().name'
-program:1:8-18: Cannot use an expression which produces `void` as a method argument.
+$ fvi --no-read 'import { iota } from cap:; 1 :!=: iota().name'
+program:1:35-45: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read 'intrinsics."infix :==:"(1)'
-program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1)'
+program:1:45-70: Method `."infix :==:"()` takes 2 arguments; got 1.
 
-$ fvi --no-read 'intrinsics."infix =="(1)'
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
+program:1:45-68: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and

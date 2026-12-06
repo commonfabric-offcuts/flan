@@ -13,12 +13,11 @@ call of one of its methods, and so is each
 in it, and each array and record literal with an expression, a spread, or
 a `void` entry in it begins with a call of its methods that make arrays and
 records. It also has getters for the built-in classes. It is a
-[built-in object](./README.md#the-standard-global-environment), bound as
-`intrinsics` in the standard global environment so that it can be handed to
-what evaluates parsed programs; it is the system's object for the calls that
-parsing generates, not for general use, though a program can call its
-methods directly. What is for general use is in
-[`core`](./README.md#core).
+[built-in object](./README.md#the-global-environment), which a program
+imports from `core:intrinsics` (see below) to call its methods directly; it
+is the system's object for the calls that parsing generates, not for
+general use. What is for general use is in the
+[`core:` sources](./imports.md#core).
 
 The intrinsics are a **parameter of evaluation**: whatever prepares a
 program for evaluation gives them, and every form above calls the ones it
@@ -34,13 +33,13 @@ ones it is prepared with as a value from the
 ## The value
 
 The intrinsics object is an `object` of class `Intrinsics`: `.type` yields
-`@object` and `.class` yields `core.Intrinsics`. Like every object it has an
+`@object` and `.class` yields `Intrinsics`. Like every object it has an
 `iota` (named `intrinsics`, with a negative sequence number, as a built-in
 object's is), is [equal](../data-model/README.md#equality) only to itself,
 and has the [universal methods](../data-model/README.md#universal-methods).
 
 ```
-$ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
 [@object,@Intrinsics,"intrinsics",true]
 ```
 
@@ -120,7 +119,7 @@ each argument must be a value. A call with another number of arguments is a
   `.InputStream`, `.Intrinsics`, `.OutputStream`, `.Terminal` -- The
   [classes](./class.md) of those names, for the forms
   that parsing generates. A program reaches them through
-  [`core`](./README.md#core) instead (`core.Function` and so on).
+  [`core:base`](./imports.md#core) instead (`Function` and so on).
 
 The comparison and arithmetic methods are named for their operators with
 `infix ` before them, not `op `, because every value, this object included,
@@ -129,25 +128,25 @@ of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'
 true
 true
 #Pair@1[1,2]
 
-$ fvi --no-read 'intrinsics."infix =="(1)'
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
+program:1:45-68: Method `."infix =="()` takes 2 arguments; got 1.
 
-$ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
 [1,2,3]
 [void*2]
 
-$ fvi --no-read 'intrinsics.emptyArray(-1)'
-program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray(-1)'
+program:1:67-68: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 
-$ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.record(@a, 1, "b", 2, @a, 3)'
 {a:3,b:2}
 
-$ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
 "a1bx  c"
 ```
 

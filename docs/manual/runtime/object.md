@@ -3,12 +3,12 @@ Runtime library: `object`
 
 An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
 identity, and the object is whatever else it is besides. Some objects are
-built in, which the
-[standard global environment](./README.md#the-standard-global-environment)
-binds: the function `iota`, the streams `stdout`, `stderr`, and `stdin`, the
-[file system](./file-system.md) where the context gives one, the
-[intrinsics object](./intrinsics.md), and the [classes](./class.md), reached
-through `core`. Others a program makes as it runs: a
+built in, which a program imports: from [`cap:`](./imports.md#cap), the
+function `iota`, the streams `stdout`, `stderr`, and `stdin`, the
+[file system](./file-system.md) where the context gives one, and the
+[terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
+the [intrinsics object](./intrinsics.md), the [classes](./class.md), and the
+functions of [`core:tty`](./tty.md). Others a program makes as it runs: a
 [function](./function.md) for each evaluation of an `fn`, a
 [breaker](./breaker.md) for each `block` (and for each `while`, and each
 call of a function that uses `return`), and a [stream](./streams.md) for
@@ -33,16 +33,16 @@ Every object is of a **class**, and an object's class is not its type: a
 [function](./function.md) and a [stream](./streams.md) are both of type
 `object`, and `.type` does not tell them apart; [`.class`](#methods) does.
 A class is itself an object (see [classes](./class.md)). The classes of
-objects there are, each reached by name in [`core`](./README.md#core):
+objects there are, each by name in [`core:base`](./imports.md#core):
 
-* `core.Function` -- A [function](./function.md).
-* `core.OutputStream` -- An [output stream](./streams.md).
-* `core.InputStream` -- An [input stream](./streams.md#input-streams).
-* `core.Intrinsics` -- The [intrinsics object](./intrinsics.md).
-* `core.Breaker` -- A [breaker](./breaker.md).
-* `core.FileSystem` -- The [file system](./file-system.md).
-* `core.Terminal` -- The [terminal object](./terminal.md).
-* `core.Class` -- A [class](./class.md).
+* `Function` -- A [function](./function.md).
+* `OutputStream` -- An [output stream](./streams.md).
+* `InputStream` -- An [input stream](./streams.md#input-streams).
+* `Intrinsics` -- The [intrinsics object](./intrinsics.md).
+* `Breaker` -- A [breaker](./breaker.md).
+* `FileSystem` -- The [file system](./file-system.md).
+* `Terminal` -- The [terminal object](./terminal.md).
+* `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.
 Every object has the methods below and the
@@ -52,7 +52,7 @@ does not have is a [runtime error](../flan/errors.md#runtime-error-catalog),
 as it is for any value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
-has one, the name the standard global environment binds the object under.
+has one, the name the import source binds the object under.
 The name is how the object is written in the `debug` form and named in
 messages.
 
@@ -64,7 +64,7 @@ messages.
   name.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence < 0; stdout.iota.name'
+$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout.type; iota.type; stdout.iota.sequence < 0; stdout.iota.name'
 @object
 @object
 true
@@ -72,7 +72,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'iota.class == core.Function; stdout.class == stderr.class; stdout.class.name'
+$ fvi --no-read --write-format=compact 'import { iota, stderr, stdout } from cap:; import { Function } from core:base; iota.class == Function; stdout.class == stderr.class; stdout.class.name'
 true
 true
 @OutputStream
@@ -86,6 +86,6 @@ do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota, stdout, stdout.iota]'
+$ fvi --no-read --write-format=debug:compact 'import { iota, stdout } from cap:; [iota, stdout, stdout.iota]'
 [#object(iota),#object(stdout),#iota(stdout)]
 ```

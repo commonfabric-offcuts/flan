@@ -4,9 +4,9 @@ Runtime library: functions
 A function is an [`object`](./object.md) that can be called: `f(1, 2)` calls
 the function `f` with two arguments (see
 [calls](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)).
-There are two sorts: the built-in function `iota`, which the
-[standard global environment](./README.md#the-standard-global-environment)
-binds, and the functions a program makes, with a
+There are three sorts: the built-in function `iota`, which
+[`cap:`](./imports.md#cap) holds; the functions of
+[`core:tty`](./tty.md), also built in; and the functions a program makes, with a
 [function expression](../flan/README.md#functions), each one new when the
 expression is evaluated, with an `iota` of its own named after the
 function if it has a name.
@@ -14,7 +14,7 @@ function if it has a name.
 ## The value
 
 A function is a value of type `object`, and has what every object has. Its
-[class](./class.md), which `.class` yields, is `core.Function`. It is
+[class](./class.md), which `.class` yields, is `Function`. It is
 a function by having the method `op ()`, which is what a call calls: an
 object without that method cannot be called, and calling one is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
@@ -49,13 +49,13 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```
-$ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota.type; iota.iota.name; iota.iota.sequence < 0'
 @object
 "iota"
 true
 ```
 
 ```
-$ fvi --no-read --write-format=debug:compact 'iota(...[])'
+$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(...[])'
 #iota(0)
 ```

@@ -1,7 +1,7 @@
 Runtime library: terminal palettes
 ==================================
 
-`core.tty` holds what a program needs to choose a palette for a terminal as
+`core:tty` holds what a program needs to choose a palette for a terminal as
 `fvi` does: `fvi`'s two default palettes, and the steps by which `fvi` turns
 them, with any overrides, into the palette it styles its results by, for the
 color depth and the terminal background in force. What a program then does
@@ -18,8 +18,10 @@ whole, with each color exactly one color.
   terminal of a background color.
 
 ```
-$ fvi --no-read --write-format=compact 'const p = core.tty.overlayPalette(core.tty.defaultPalettes[@dark], { int: { bold: true } })
-core.tty.resolvePalette(p, @ansi16)[@int]'
+$ fvi --no-read --write-format=compact 'import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
+
+const p = overlayPalette(defaultPalettes[@dark], { int: { bold: true } })
+resolvePalette(p, @ansi16)[@int]'
 {bold:true,color:"brightBlue"}
 ```
 
@@ -29,20 +31,20 @@ which `modeOf` judges, is the [terminal object](./terminal.md)'s
 `queryBackground()`:
 
 ```
-$ fvi --no-read 'core.tty.modeOf(terminal.queryBackground() ?? "#ffffff")'
+$ fvi --no-read 'import { terminal } from cap:; import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
 @light
 ```
 
 ## The value
 
-`core.tty` is a [runtime value](./README.md#runtime-values), an instance
-tagged `core.Tty` whose payload is the record `{ defaultPalettes: <the
-palettes> }`, with a getter for `defaultPalettes`. Being data, it has no
-`iota`, and it is the same in every vat.
+`core:tty` is a [`record`](../data-model/record.md), the same in every vat:
+`defaultPalettes`, and the three functions, each a
+[built-in object](./README.md#identity-bearing-objects) shared by every
+vat.
 
 ```
-$ fvi --no-read --write-format=compact '[core.tty.type, core.tty.tag, core.tty.defaultPalettes.keys()]'
-[@instance,@core.Tty,[@dark,@light]]
+$ fvi --no-read --write-format=compact 'import { tty } from core:; [tty.type, tty.keys(), tty[@defaultPalettes].keys()]'
+[@record,[@defaultPalettes,@modeOf,@overlayPalette,@resolvePalette],[@dark,@light]]
 ```
 
 ## Palette records
@@ -56,15 +58,13 @@ including a record giving the color per depth. A data format's `write` takes
 a palette record whose colors are each one color; `resolvePalette` makes one
 of those from one of these.
 
-## Methods
+## What it holds
 
-Besides [an instance's](../data-model/instance.md#methods):
-
-* `.defaultPalettes` -- The same as `.payload[@defaultPalettes]`: a record
+* `defaultPalettes` -- A record
   with the keys `light` and `dark`, each a palette record, `fvi`'s
   [default palettes](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
   for that color mode, colors per depth included.
-* `.resolvePalette(<palette>, <depth>)` -- The palette record `<palette>`
+* `resolvePalette(<palette>, <depth>)` -- The palette record `<palette>`
   with each color, the `color` and the `background` of each style record,
   replaced by the one color it is at `<depth>`, as `fvi`
   [resolves](../fvi/fvi-tty.md#colors) its palette's colors before printing.
@@ -74,7 +74,7 @@ Besides [an instance's](../data-model/instance.md#methods):
   the depth is that color; one not given there is derived from the most
   precise one given, by the xterm tables upward and the nearest color
   downward.
-* `.overlayPalette(<palette>, <overrides>)` -- The palette record
+* `overlayPalette(<palette>, <overrides>)` -- The palette record
   `<overrides>` laid over the palette record `<palette>`, as `fvi` lays its
   [`paletteOverrides`](../fvi/fvi-tty.md#palette-overrides) over its default
   palette: name by name and property by property. For each name the
@@ -87,7 +87,7 @@ Besides [an instance's](../data-model/instance.md#methods):
   gives what resolving each and then laying over would. Either record may
   have colors per depth. `fvi`'s per-mode form of overrides, `{ light, dark
   }`, is not taken here: the caller picks the half for its mode.
-* `.modeOf(<color>)` -- `@light` if `<color>` suits a light terminal
+* `modeOf(<color>)` -- `@light` if `<color>` suits a light terminal
   background, and `@dark` if a dark one, as `fvi` judges the background color
   a terminal reports: `@light` when the luma, `0.299 R + 0.587 G + 0.114 B`
   on components 0 to 255 (computed exactly), is at least 128. `<color>` is a
@@ -96,34 +96,34 @@ Besides [an instance's](../data-model/instance.md#methods):
   depth by its RGB value, given or derived.
 
 ```
-$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
+$ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
 {int:{color:"xterm148"},key:{color:"xterm61"}}
 
-$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { float: { color: "blue" }, int: { color: null }, key: null })'
+$ fvi --no-read --write-format=compact 'import { overlayPalette } from core:tty; overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { float: { color: "blue" }, int: { color: null }, key: null })'
 {float:{color:"blue"},int:{bold:true}}
 
-$ fvi --no-read --write-format=compact '[core.tty.modeOf("#808080"), core.tty.modeOf("#7f7f7f"), core.tty.modeOf("brightWhite")]'
+$ fvi --no-read --write-format=compact 'import { modeOf } from core:tty; [modeOf("#808080"), modeOf("#7f7f7f"), modeOf("brightWhite")]'
 [@light,@dark,@light]
 ```
 
 ## Errors
 
-Each method's arguments are checked, and a wrong one is a
+Each function's arguments are checked, and a wrong one is a
 [runtime error](../flan/errors.md#runtime-error-catalog): a palette which is
 not a record, or a depth which is not a symbol, or a color which is neither
 a string nor a record, is the error of an argument of the wrong type; a
 depth which is not one of the three is the error of an argument which is not
-a value the method takes; and a palette record or a color which is not
-well-formed is ``Argument <index> of `.<name>()` must be <what>: <problem>``,
+a value the function takes; and a palette record or a color which is not
+well-formed is ``Argument <index> of `<name>()` must be <what>: <problem>``,
 `<what>` being `a palette record` or `a color`, and `<problem>` what is
 wrong with it.
 
 ```
-$ fvi --no-read 'core.tty.resolvePalette({ int: { color: "bogus" } }, @rgb)'
-program:1:25-51: Argument 1 of `.resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "bogus" } }, @rgb)'
+program:1:42-90: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 
-$ fvi --no-read 'core.tty.resolvePalette({}, @none)'
-program:1:29-33: Argument 2 of `.resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
+$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({}, @none)'
+program:1:42-66: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
 ```
 
 ## References

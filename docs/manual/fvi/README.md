@@ -52,7 +52,7 @@ Input:
   bound. `--read-format` is still accepted alongside
   `--no-read`.
 * `--arg-format=<format>`: How each argument after the expression becomes a
-  value of [`globals.args`](../runtime/globals.md): `string` (the
+  value of [`args`](../runtime/args.md): `string` (the
   default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
   or `jsonc` (each argument is parsed as exactly one value of that format), or
   `flan-code` (each argument is parsed as a program, whose AST is the value).
@@ -338,7 +338,7 @@ $ fvi --read-value='"blorp"' --read-value='"bloop"'
 Every command-line argument after the expression argument (with `--load-from`,
 every argument from the first non-option on), options included, is an
 argument for the expression rather than for `fvi`, and the expression sees
-them as [`globals.args`](../runtime/globals.md) (see
+them as [`args`](../runtime/args.md), imported from `cap:` (see
 [Expressions](#expressions) below): an array with one value per argument, in
 order. With no expression argument (and no `--load-from`) there are no
 arguments.
@@ -354,16 +354,16 @@ found before any input is read, and located in the argument's text:
 argument is a whole item, and is accepted with no arguments to describe.
 
 ```
-$ fvi --no-read --write-format=compact 'globals.args' one '[2]'
+$ fvi --no-read --write-format=compact 'import { args } from cap:; args' one '[2]'
 ["one","[2]"]
 
-$ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' one '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'import { args } from cap:; args' one '[2]'
 argument #1:1:1: Unexpected word: `one`.
 
-$ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'import { args } from cap:; args' '"one"' '[2]'
 ["one",[2]]
 
-$ fvi 'it[globals.args[0]]' port <<<'{ host: "localhost", port: 8080 }'
+$ fvi 'import { args } from cap:; it[args[0]]' port <<<'{ host: "localhost", port: 8080 }'
 8080
 ```
 
@@ -377,7 +377,7 @@ like options.
 `--no-read` reads no input at all: stdin is not opened, and the statement
 sequence is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `it`: every expression must stand on a
-literal or on [`globals`](../runtime/globals.md) (see the
+literal or on what the program imports (see the
 [Flan](../flan/README.md) page), and an expression argument (or `--load-from`)
 is required. An expression that mentions `it` (the usage error states the
 reason: ``Unbound variable: `it` (there is no input with `--no-read`).``) or
@@ -463,40 +463,34 @@ evaluated once per value and nothing it binds (a `let`'s variable
 included) carries over to the next. A top-level program has no result of
 its own, so a `=>` statement, which ends a
 [block](../flan/README.md#blocks), is a syntax error in it.
-Expressions are evaluated in an environment of variable bindings:
-the [standard global
-environment](../runtime/README.md#the-standard-global-environment), which
-binds the built-in objects (the function `iota`, the streams `stdout` and
-`stderr`, the [exit breaker](../runtime/breaker.md#the-exit-breaker)
-`exit`, and the [terminal object](../runtime/terminal.md) `terminal`, which
-reaches the controlling terminal), and over it a variable `fvi` binds and the program's parameter
-`it`. One run of `fvi` is one [vat](../runtime/README.md#vats), whatever it
-reads. The two are:
+Expressions are evaluated in an environment of variable bindings. The
+[global environment](../runtime/README.md#the-global-environment) binds
+none; the program's parameter is `it`, the value that was read (not bound
+with `--no-read`, where the program has no such parameter; see
+[Reading nothing](#reading-nothing)). One run of `fvi` is one
+[vat](../runtime/README.md#vats), whatever it reads.
 
-* `it`, the program's parameter, the value that was read (not bound with
-  `--no-read`, where the program has no such parameter; see
-  [Reading nothing](#reading-nothing)).
-* `globals`, to the [runtime library](../runtime)'s
-  [`globals`](../runtime/globals.md) value, always: `globals.env` is a record of
-  the environment variables, `globals.argv` an array of the raw command-line
-  arguments (the program as the host names it, then every argument exactly as
-  given), and `globals.args` the arguments after the expression, translated per
-  `--arg-format`. It is an instance tagged `core.Globals`, hashed as one;
-  writing it as FVAL1 is an error, for its tag, and `--write-format=debug`
-  writes it as the instance it is.
+The program [imports](../flan/README.md#imports), before its other
+statements, what else it uses, from every
+[import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
+and `cap:`, which holds the vat's capabilities (the function `iota`, the
+streams `stdout` and `stderr`, the
+[exit breaker](../runtime/breaker.md#the-exit-breaker) `exit`, and the
+[terminal object](../runtime/terminal.md) `terminal`, which reaches the
+controlling terminal) and the run's [`args`, `argv`, and
+`env`](../runtime/args.md): `env` is a record of the environment variables,
+`argv` an array of the raw command-line arguments (the program as the host
+names it, then every argument exactly as given), and `args` the arguments
+after the expression, translated per `--arg-format`. An import of a source
+or a name which is not there is a usage error, located at the import and
+found before any input is read, as an unbound variable is.
 
-The program may also [import](../flan/README.md#imports), before its other
-statements, from every [import source](../runtime/imports.md) `fvi` offers:
-the `core:` sources, and `cap:`, which holds the vat's capabilities and
-`globals`' `args`, `argv`, and `env`. An import of a source or a name which
-is not there is a usage error, located at the import and found before any
-input is read, as an unbound variable is.
-
-A variable in the program which neither of those nor the standard
-global environment binds, and which no declaration before it in the list
-declares (nor import binds), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
-variable: `<name>`.``, naming the first such variable in the order written,
-located where it first appears, and found before any input is read. (A declaration may give a name which is bound
+A variable in the program which is not `it`, and which no declaration before
+it in the list declares (nor import binds), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
+variable: `<name>`.``, naming the first such variable in the order written
+(and, for a name an import source binds, how to import it; see the
+[error catalog](../flan/errors.md#runtime-error-catalog)), located where it
+first appears, and found before any input is read. (A declaration may give a name which is bound
 already, `it` included, for the statements after it.) Passing no expression argument is the same as just
 passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
@@ -541,7 +535,7 @@ stdin: program:1:1-5: Index 0 out of range (length 0).
 
 `--load-from=<path>` names a file to load the program from, in place
 of the statements argument: no argument is taken as the statements, and
-every non-option argument is one of [`globals.args`](#arguments), the first
+every non-option argument is one of [`args`](#arguments), the first
 of them included. The file is read as UTF-8, and its text is a Flan
 top-level program exactly as an expression argument would be, with comments and
 line breaks as Flan allows; with `--no-read`, it satisfies the need for an
@@ -553,8 +547,11 @@ suffix `.flan` by convention; `fvi` does not check it.
 ```
 $ cat prog.flan
 // The type of each value, then the arguments.
+
+import { args } from cap:
+
 it.type
-globals.args
+args
 
 $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
 @array
@@ -600,8 +597,8 @@ variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
 error.
 
 A result FVAL1 cannot write, a value with an instance tag outside the
-[type tag syntax](../data-model/README.md#tags) (such as
-`globals`, tagged `core.Globals`) or a hash tag outside the
+[type tag syntax](../data-model/README.md#tags) (such as a data format,
+tagged `core.DataFormat`) or a hash tag outside the
 [tag syntax](../data-model/README.md#tags), is a runtime error,
 reported like an access error and stopping the run; `--write-format=debug`
 writes it.
@@ -681,12 +678,10 @@ anyway. It takes `indented` (the default) and `compact`, but not
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'
 #"Odd Tag"(#base64["x-y":AA])
 
-$ fvi --no-read --write-format=debug 'globals' one
-#core.Globals {
-  args: [
-    "one"
-  ],
-  ...
+$ fvi --no-read --write-format=debug 'import { json } from core:dataFormats; json'
+#core.DataFormat {
+  name: @json
+}
 ```
 
 ### FVJ1
@@ -865,7 +860,7 @@ results themselves are printed as a data format's `write` prints, with the
 options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
 
 ```
-$ fvi --write-format=compact 'stdout.printStr("before\n"); it; core.dataFormats.debug.write(stdout, it.length)' <<<'[1, 2]'
+$ fvi --write-format=compact 'import { stdout } from cap:; import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
 before
 [1,2]
 2
@@ -911,7 +906,7 @@ Since the program chooses the status, `1` and `2` from it mean whatever the
 program means by them, as the program likes; no message is written for it.
 
 ```
-$ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
+$ printf '1 2 3 4' | fvi 'import { exit } from cap:; it == 3 ? exit.break(5) : it'; echo "status $?"
 1
 2
 status 5
@@ -958,8 +953,8 @@ A usage error (status `2`) is any of:
   `--no-read`.
 * An argument after the expression does not parse in the `--arg-format`
   format.
-* The expression mentions a variable `fvi` does not bind: anything but
-  `it` and `globals`, or `it` with `--no-read`, where no value is read.
+* The expression mentions a variable it neither imports nor declares, other
+  than `it`, or `it` with `--no-read`, where no value is read.
 * The expression cannot be parsed. The expression is part of the command
   line (or named by it, with `--load-from`), so a malformed one is a usage
   error even though the message is a language-level syntax error.

@@ -217,7 +217,7 @@ type is the runtime error
 `` Instance tag must be a value of type `symbol`; got `<type>`. ``
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics.instance(@Tag@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.instance(@Tag@1, [1, 2])'
 #Tag@1[1,2]
 ```
 

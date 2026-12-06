@@ -8,7 +8,7 @@ values), which a program reads values from an
 `blob` in. The streams themselves know no format: a stream reads and
 writes bytes and text, and a data format reads a value from a stream, or
 writes one to it, taking the stream as an argument. The formats are in
-`core.dataFormats`, each by its name:
+`core:dataFormats`, each by its name:
 
 | Name       | Format                                                    | `read`, `parse` | `write` |
 |:-----------|:----------------------------------------------------------|:---------------:|:-------:|
@@ -28,10 +28,10 @@ input and writes its results with the same formats. A format a direction does no
 calling it is the usual error of a missing method.
 
 ```
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
+$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
-$ printf '[1, 2] {"a": 3}' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.json.read(stdin)]'
+$ printf '[1, 2] {"a": 3}' | flan --eval 'import { stdin } from cap:; import { fval1, json } from core:dataFormats; [fval1.read(stdin), json.read(stdin)]'
 [
   [
     1,
@@ -45,12 +45,10 @@ $ printf '[1, 2] {"a": 3}' | flan --eval '[core.dataFormats.fval1.read(stdin), c
 
 ## The value
 
-`core.dataFormats` is a [runtime value](./README.md#runtime-values), an
-instance tagged `core.DataFormats` whose payload is a record of the formats
-by name, with a getter for each (`core.dataFormats.fval1`, and so on). A
-format, in turn, is a runtime value tagged `core.DataFormat`, whose payload
-is the record `{ name: <its name> }`. Being data, neither has an `iota`, and
-each is the same in every vat.
+`core:dataFormats` is a [`record`](../data-model/record.md) of the formats
+by name. A format is a [runtime value](./README.md#runtime-values) tagged
+`core.DataFormat`, whose payload is the record `{ name: <its name> }`. Being
+data, neither has an `iota`, and each is the same in every vat.
 
 ## Methods
 
@@ -58,7 +56,7 @@ Besides [an instance's](../data-model/instance.md#methods):
 
 * `.read(<stream>, <keyword>: <value>, ...)` -- Reads the next value
   from an input stream, in the format, or `void` if the input has none
-  left. `<stream>` must be an object of class `core.InputStream`. It takes
+  left. `<stream>` must be an object of class `InputStream`. It takes
   the [keyword arguments](../flan/README.md#keyword-arguments)
   [below](#the-read-keyword-arguments), all optional. Each call reads one
   value; with `toEnd: true`, that value is the whole rest of the input.
@@ -70,7 +68,7 @@ Besides [an instance's](../data-model/instance.md#methods):
 * `.write(<stream>, <value>, <keyword>: <value>, ...)` --
   Prints a value to an output stream, in the format, and then a newline,
   producing `void`. `<stream>` must be an object of class
-  `core.OutputStream`. It takes the keyword arguments
+  `OutputStream`. It takes the keyword arguments
   [below](#the-print-keyword-arguments), all optional, which may also ask
   for the value to be [styled](#the-style-keyword-arguments). A value which the format cannot write is
   the format's runtime error. The text of a value is made whole before any
@@ -84,7 +82,7 @@ reads of bytes and of values (see
 [mixing reads](./streams.md#mixing-reads)).
 
 ```
-$ printf '[1, 2] "x"\nrest' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
 [
   [
     1,
@@ -151,7 +149,7 @@ source of the bytes fails, such as with an I/O error, reported by the host's
 error code alone: `` Cannot read from `stdin`: EIO. ``
 
 ```
-$ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, split: @newlineTerminated)]'
+$ printf 'one\ntwo\n' | flan --eval 'import { stdin } from cap:; import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, split: @newlineTerminated)]'
 [
   "one",
   """
@@ -159,15 +157,15 @@ $ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.
     """
 ]
 
-$ printf '1\n2 ]' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]'
+$ printf '1\n2 ]' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), fval1.read(stdin)]'
 stdin:2:3: Unmatched `]`.
 
-$ printf '// config\n{ port: 8080 }\n' | flan --eval 'core.dataFormats.fval1.read(stdin, toEnd: true)'
+$ printf '// config\n{ port: 8080 }\n' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
 {
   port: 8080
 }
 
-$ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.dataFormats.string.read(stdin, toEnd: true)]'
+$ printf 'one\ntwo\n' | flan --eval 'import { stdin } from cap:; import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, toEnd: true)]'
 [
   "one",
   """
@@ -175,11 +173,11 @@ $ printf 'one\ntwo\n' | flan --eval '[core.dataFormats.string.read(stdin), core.
     """
 ]
 
-$ printf '1 2' | flan --eval 'core.dataFormats.fval1.read(stdin, toEnd: true)'
+$ printf '1 2' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
 stdin:1:3: Unexpected token `2` after the value.
 
-$ flan --eval 'core.dataFormats.fval1.read(stdout)'
-program:1:29-34: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+$ flan --eval 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdout)'
+program:1:81-86: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
 ```
 
 A program reads the values of an input to its end with a loop, stopping at
@@ -187,9 +185,12 @@ the `void` that says there are none left; an input which is exactly one
 value is read with `toEnd`, in one read.
 
 ```
-$ printf '1 [2] @three' | flan --eval 'let all = []
+$ printf '1 [2] @three' | flan --eval 'import { stdin } from cap:
+import { fval1 } from core:dataFormats
+
+let all = []
 while (true) {
-  const ?v = core.dataFormats.fval1.read(stdin)
+  const ?v = fval1.read(stdin)
   if (!v?) { break }
   all = [...all, v]
 }
@@ -217,11 +218,11 @@ well-formed program is a [syntax error](../flan/errors.md#syntax-errors),
 located in the input as a whole, as a value format's is.
 
 ```
-$ printf '=> [1, 2]' | flan --eval 'core.dataFormats.flanCode.read(stdin).tag'
+$ printf '=> [1, 2]' | flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin).tag'
 @core.flan.ast.Program@1
 
 $ printf 'const x = 1
-x + ]' | flan --eval 'core.dataFormats.flanCode.read(stdin)'
+x + ]' | flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin)'
 stdin:2:5: Unmatched `]`.
 ```
 
@@ -244,7 +245,7 @@ stream's input is located under the stream's name; and the spans of a
 `flanCode` AST carry it as their `path`.
 
 ```
-$ flan --eval '[core.dataFormats.fval1.parse("[1, 2]"), core.dataFormats.string.parse(#0x[6869])]'
+$ flan --eval 'import { fval1, string } from core:dataFormats; [fval1.parse("[1, 2]"), string.parse(#0x[6869])]'
 [
   [
     1,
@@ -253,7 +254,7 @@ $ flan --eval '[core.dataFormats.fval1.parse("[1, 2]"), core.dataFormats.string.
   "hi"
 ]
 
-$ flan --eval 'core.dataFormats.json.parse("[1,", path: "settings")'
+$ flan --eval 'import { json } from core:dataFormats; json.parse("[1,", path: "settings")'
 settings:1:4: Expected a value.
 ```
 
@@ -323,18 +324,18 @@ of the option is the symbol of the same name: `compact` is `@compact`.
 | `debug:compact`              | `debug`  | `layout: @compact`                   |
 
 ```
-$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
+$ fvi --no-read 'import { stdout } from cap:; import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
 // -*- jsonc -*-
 [1.5,"x"]
 
-$ fvi --no-read 'core.dataFormats.fvj1.write(stdout, 1, layout: @compact)'
-program:1:1-56: Cannot use the keyword argument `layout` with the format `fvj1`.
+$ fvi --no-read 'import { stdout } from cap:; import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, layout: @compact)'
+program:1:69-107: Cannot use the keyword argument `layout` with the format `fvj1`.
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
-program:1:1-63: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
+program:1:69-114: Cannot write a value of type `int` as JSON.
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:1-88: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
+[1.5,program:1:69-139: Cannot write a value of type `int` as JSON.
 ```
 
 ### The style keyword arguments
@@ -424,25 +425,25 @@ ends reset, so that what is printed does not change the style of what
 follows it.
 
 ```
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
 {^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: "xterm28" }, key: { color: "red" }, string: { background: "brightBlack", color: "#a6e22e" } })' | cat -v
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: "xterm28" }, key: { color: "red" }, string: { background: "brightBlack", color: "#a6e22e" } })' | cat -v
 {^[[31ma^[[0m:[^[[38;5;28m1^[[0m,^[[38;2;166;226;46;100m"x"^[[0m]}
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: 1 }, width: 50, palette: { border: { background: "white" }, key: { color: "red" } })' | cat -v
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: 1 }, width: 50, palette: { border: { background: "white" }, key: { color: "red" } })' | cat -v
 ^[[47m                                                  ^[[0m
 ^[[47m ^[[0m{                                               ^[[47m ^[[0m
 ^[[47m ^[[0m  ^[[31ma^[[0m: 1                                          ^[[47m ^[[0m
 ^[[47m ^[[0m}                                               ^[[47m ^[[0m
 ^[[47m                                                  ^[[0m
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], layout: @compact, width: 50)'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], layout: @compact, width: 50)'
 [1000000,2000000,3000000,4000000,5000000,6000000,\
 7000000,8000000]
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
-program:1:1-104: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
+program:1:70-156: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 ```
 
 A style keyword argument of the wrong type, a symbol which names no width,

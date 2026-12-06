@@ -13,7 +13,7 @@ is written in that form: the renderer has no color depth and derives no
 color from another.
 
 Choosing a palette for a terminal is here too, apart from the rendering, as
-depth-aware palette records, which `core.tty` offers programs and `fvi` uses:
+depth-aware palette records, which `core:tty` offers programs and `fvi` uses:
 the default palettes (`DefaultPalette`), FVAL1 records whose colors may be
 given per depth; `DepthColor`, such a color, with the derivation of one
 depth's color from another's and the resolving of a palette record's colors

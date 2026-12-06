@@ -301,8 +301,8 @@ output given as `/dev/tty` itself is not recognized as stdin's terminal, so with
 avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
 
 These records, in FVAL, are the two palettes; `paletteOverrides` takes the
-same form. A program reaches them as `core.tty.defaultPalettes`, beside the
-steps below as methods ([terminal palettes](../runtime/tty.md)).
+same form. A program reaches them as `core:tty`'s `defaultPalettes`, beside
+the steps below as functions ([terminal palettes](../runtime/tty.md)).
 The `light` palette:
 
 ```

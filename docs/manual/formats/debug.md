@@ -22,8 +22,8 @@ same layout:
   a single identifier such as `fid1`), and quoted as a
   [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`, and as
   an instance tag, `"widget"`).
-* A [runtime value](../runtime), such as `globals`, is written as the
-  instance it is.
+* A [runtime value](../runtime/README.md#runtime-values), such as a data
+  format, is written as the instance it is.
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
@@ -31,11 +31,9 @@ same layout:
 $ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #base64["x-y": AA], #quant["a b": 1]]'
 [#"Odd Tag"(1),#base64["x-y":AA],#quant["a b":1]]
 
-$ fvi --no-read --write-format=debug:compact 'globals' one
-#core.Globals{args:["one"],argv:[...],env:{...}}
+$ fvi --no-read --write-format=debug:compact 'import { json } from core:dataFormats; json'
+#core.DataFormat{name:@json}
 ```
-
-(The second example's `argv` and `env` are elided; they depend on the host.)
 
 ## Identity-bearing objects
 
@@ -52,7 +50,7 @@ its type's name, and in parentheses what tells it from others of its type:
   written this way, like any other object.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }, iota.iota]'
+$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; [iota, iota(), { a: iota() }, iota.iota]'
 [#object(iota),#iota(0),{a:#iota(1)},#iota(iota)]
 ```
 
