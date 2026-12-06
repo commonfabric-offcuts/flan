@@ -150,9 +150,10 @@ determination:
 
 Below, "the output is a terminal" means that it is treated as one.
 
-This determination, [the output width](#the-output-width), and what
-`--incremental-writes=auto` comes to are written in Flan, as a system Flan
-module that every implementation shares:
+This determination, [the output width](#the-output-width), the color depth,
+the color mode (including whether the terminal is asked for its
+background), and what `--incremental-writes=auto` comes to are written in
+Flan, as a system Flan module that every implementation shares:
 [`src/flan-system/ttyPolicy.flan`](../../../src/flan-system/ttyPolicy.flan).
 
 ### The output width

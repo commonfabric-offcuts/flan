@@ -5,11 +5,11 @@ import { ColorLuma, FlanArgError } from '@this/flan';
  * colors with, named for the terminal background each suits. The `colorMode`
  * of the `--tty` option gives one, or `auto`, which has the CLI ask the
  * terminal for its background color and judge it by its luma. This class is
- * the color part of that: the query, and the parsing and judging of its
- * reply; the judgment itself is `@this/std-tty`'s `ColorLuma`, which
- * `core.tty.modeOf()` gives programs too. `TerminalReply` sorts the replies
- * from the rest of what is read back, and `@this/cli-node`'s `TerminalQuery`
- * does the terminal I/O.
+ * the color part of that: the query, and the parsing of its reply; the
+ * judgment is the `ttyPolicy` system Flan module's (see `TtyOptions`), by
+ * `core:tty`'s `modeOf()`, which is `@this/std-tty`'s `ColorLuma`.
+ * `TerminalReply` sorts the replies from the rest of what is read back, and
+ * `@this/cli-node`'s `TerminalQuery` does the terminal I/O.
  */
 export class ColorMode {
   //
@@ -32,12 +32,6 @@ export class ColorMode {
   static OPTION_VALUES = Object.freeze([
     ColorMode.LIGHT, ColorMode.DARK, ColorMode.AUTO
   ]);
-
-  /**
-   * @type {number} The luma (0 through 255) at or above which a background
-   * is light.
-   */
-  static LIGHT_LUMA = ColorLuma.LIGHT_LUMA;
 
   /** @type {string} The escape character. */
   static #ESC = '\x1b';
@@ -94,18 +88,6 @@ export class ColorMode {
       g: ColorMode.#componentTo8Bit(g),
       b: ColorMode.#componentTo8Bit(b)
     };
-  }
-
-  /**
-   * Judges the mode for a background color by its luma
-   * ({@link ColorLuma.modeOf}): `light` when it is at least
-   * {@link ColorMode.LIGHT_LUMA}, and `dark` otherwise.
-   *
-   * @param {{ r: number, g: number, b: number }} color The color.
-   * @returns {string} The mode.
-   */
-  static modeOf(color) {
-    return ColorLuma.modeOf(color);
   }
 
   /**

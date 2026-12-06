@@ -194,8 +194,13 @@ and no `cap:`, so no capabilities). Its functions are pure functions of their
 arguments. The directory's `README.md` states the format. The first
 module is `ttyPolicy`, the tools' decisions about an output from the tty
 options and the facts about it (whether it is treated as a terminal, its
-width, and what `--incremental-writes=auto` comes to), which `TtyOptions`
-in `@this/cli-common` calls.
+width, what `--incremental-writes=auto` comes to, the color depth, and the
+color mode), which `TtyOptions` in `@this/cli-common` calls. Asking the
+terminal for its background color is not a pure function, so the host does
+it, between two calls: `needsBackground()` says whether the answer is
+needed, and only then does the host ask (once); `colorModeOf()` then takes
+the answer, if any, as the fact `background`. Making the palette from the
+depth and the mode is still JS.
 
 The format, and the loading below, are interim: a module may now `import`
 from `core:`, but its own exports are not yet what an `import` binds (no

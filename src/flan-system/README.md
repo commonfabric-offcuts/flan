@@ -8,7 +8,9 @@ rather than in either. Each file is one **module**, `<name>.flan`.
 
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
-  terminal, its width, and whether results are written as they are made.
+  terminal, its width, whether results are written as they are made, the
+  color depth, and the color mode (and whether deciding it needs the
+  terminal's background color, which the caller asks for).
 
 ## The module format (interim)
 
