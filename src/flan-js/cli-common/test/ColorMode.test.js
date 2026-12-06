@@ -29,25 +29,8 @@ describe('ColorMode', () => {
     expect(ColorMode.parseOscReply(text)).toBeNull();
   });
 
-  test('judges a color by its luma, light at 128 and above', () => {
-    expect(ColorMode.modeOf({ r: 0, g: 0, b: 0 })).toBe('dark');
-    expect(ColorMode.modeOf({ r: 255, g: 255, b: 255 })).toBe('light');
-    expect(ColorMode.modeOf({ r: 0x1e, g: 0x1e, b: 0x1e })).toBe('dark');
-    expect(ColorMode.modeOf({ r: 128, g: 128, b: 128 })).toBe('light');
-    expect(ColorMode.modeOf({ r: 127, g: 127, b: 127 })).toBe('dark');
-    expect(ColorMode.modeOf({ r: 255, g: 0, b: 0 })).toBe('dark');
-    expect(ColorMode.modeOf({ r: 0, g: 255, b: 0 })).toBe('light');
-    expect(ColorMode.modeOf({ r: 0, g: 0, b: 255 })).toBe('dark');
-  });
-
   test('checks its arguments', () => {
     // @ts-expect-error: `null` for a string, on purpose
     expect(() => ColorMode.parseOscReply(null)).toThrow(FlanArgError);
-    expect(() => ColorMode.modeOf({ r: -1, g: 0, b: 0 }))
-      .toThrow(FlanArgError);
-    expect(() => ColorMode.modeOf({ r: 0, g: 256, b: 0 }))
-      .toThrow(FlanArgError);
-    expect(() => ColorMode.modeOf({ r: 0, g: 0, b: 1.5 }))
-      .toThrow(FlanArgError);
   });
 });

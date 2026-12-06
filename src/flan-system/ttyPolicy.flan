@@ -7,15 +7,24 @@
 // * `tty`, the options: `notTerminal`, a `boolean` (`false` when absent),
 //   whether the output is treated as not a terminal whatever it is (as
 //   `--tty=none` says); `width`, `@auto` (the default), `@none`, or an `int`
-//   from 50 through 10000, the number of columns; and `incrementalWrites`,
+//   from 50 through 10000, the number of columns; `incrementalWrites`,
 //   `@auto` (the default), `@on`, or `@off` (as `fvi --incremental-writes`
-//   says).
+//   says); `color`, `@auto` (the default), `@none`, or a depth, `@ansi16`,
+//   `@xterm256`, or `@rgb`; and `colorMode`, `@auto` (the default),
+//   `@light`, or `@dark`.
 // * `facts`, the facts about the output: `isTerminal`, a `boolean`, whether
-//   it is a terminal; and `columns`, an `int`, the terminal's column count,
-//   absent when it reports none.
+//   it is a terminal; `columns`, an `int`, the terminal's column count,
+//   absent when it reports none; `env`, a record of the environment
+//   variables, of which only `TERM`, `COLORTERM`, and `NO_COLOR` are read
+//   (absent is no variables); and `background`, the terminal's background
+//   color as a string `"#rrggbb"`, absent when it is not known. The
+//   background is asked of the terminal only when `needsBackground()` says
+//   so, since asking takes the user's typing for a moment.
 //
 // The caller checks the options; a value other than those listed is not
 // one these functions were written for.
+
+import { modeOf } from core:tty
 
 // The narrowest width a terminal's column count is taken as.
 const minWidth = 50
@@ -75,17 +84,99 @@ fn incrementalWritesOf(tty, facts) {
   return isTerminal(tty, facts)
 }
 
-// All three decisions, as a record of `isTerminal`, `width`, and
-// `incrementalWrites`.
+// An environment variable's value, or the empty string when it is unset.
+fn envVar(facts, name) {
+  const ?env = facts[@env]
+
+  if (!env?) {
+    return ""
+  }
+
+  return env[name] ?? ""
+}
+
+// The depth to color at, or `@none` for no color. The `color` option when
+// it is `@none` or a depth. For `@auto`: no color unless the output is
+// treated as a terminal, `TERM` is not exactly `dumb`, and `NO_COLOR` is
+// unset or empty; then `@rgb` if `COLORTERM` is exactly `truecolor` or
+// `24bit`, else `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
+fn depthOf(tty, facts) {
+  const color = tty[@color] ?? @auto
+
+  if (color != @auto) {
+    return color
+  }
+
+  const term = envVar(facts, @TERM)
+
+  if (!isTerminal(tty, facts)
+    || (term == "dumb")
+    || (envVar(facts, @NO_COLOR) != "")) {
+    return @none
+  }
+
+  const colorTerm = envVar(facts, @COLORTERM)
+
+  if ((colorTerm == "truecolor") || (colorTerm == "24bit")) {
+    return @rgb
+  } else if (term.locateSeq("256color")?) {
+    return @xterm256
+  }
+
+  return @ansi16
+}
+
+// Whether deciding the color mode needs the terminal's background color:
+// exactly when the output is colored, the `colorMode` option is `@auto`, and
+// the output is treated as a terminal. The caller asks the terminal only
+// then, and passes the answer, if any, as the fact `background`.
+fn needsBackground(tty, facts) {
+  return (((tty[@colorMode] ?? @auto) == @auto)
+    && (depthOf(tty, facts) != @none)
+    && isTerminal(tty, facts))
+}
+
+// The color mode, which of the default palettes the output is colored by:
+// `@none` when the output is not colored. Otherwise the `colorMode` option
+// when it is `@light` or `@dark`. For `@auto`: the judgment of the
+// terminal's background color by its luma (`core:tty`'s `modeOf()`) when
+// the background is needed and known, else `@light`.
+fn colorModeOf(tty, facts) {
+  const mode = tty[@colorMode] ?? @auto
+
+  if (depthOf(tty, facts) == @none) {
+    return @none
+  } else if (mode != @auto) {
+    return mode
+  } else if (!needsBackground(tty, facts)) {
+    return @light
+  }
+
+  const ?background = facts[@background]
+
+  if (!background?) {
+    return @light
+  }
+
+  return modeOf(background)
+}
+
+// All the decisions, as a record of `colorMode`, `depth`,
+// `incrementalWrites`, `isTerminal`, and `width`.
 fn decide(tty, facts) => {
+  colorMode:         colorModeOf(tty, facts),
+  depth:             depthOf(tty, facts),
   incrementalWrites: incrementalWritesOf(tty, facts),
   isTerminal:        isTerminal(tty, facts),
   width:             widthOf(tty, facts)
 }
 
 => {
+  colorModeOf:         colorModeOf,
   decide:              decide,
+  depthOf:             depthOf,
   incrementalWritesOf: incrementalWritesOf,
   isTerminal:          isTerminal,
+  needsBackground:     needsBackground,
   widthOf:             widthOf
 }

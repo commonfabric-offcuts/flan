@@ -17,7 +17,10 @@ describe('SystemFlan.module()', () => {
     const module = SystemFlan.module('ttyPolicy');
 
     expect(module).toBeInstanceOf(FabricRecord);
-    for (const name of ['decide', 'incrementalWritesOf', 'isTerminal', 'widthOf']) {
+    for (const name of [
+      'colorModeOf', 'decide', 'depthOf', 'incrementalWritesOf', 'isTerminal',
+      'needsBackground', 'widthOf'
+    ]) {
       expect(module.getElseNull(name)).toBeInstanceOf(FabricFunction);
     }
   });
@@ -43,8 +46,16 @@ describe('SystemFlan.call()', () => {
     expect(SystemFlan.call('ttyPolicy', 'decide',
       [{ notTerminal: true }, { isTerminal: true, columns: 120 }]))
       .toStrictEqual({
-        incrementalWrites: false, isTerminal: false, width: Symbol.for('none')
+        colorMode:         Symbol.for('none'),
+        depth:             Symbol.for('none'),
+        incrementalWrites: false,
+        isTerminal:        false,
+        width:             Symbol.for('none')
       });
+    expect(SystemFlan.call('ttyPolicy', 'colorModeOf', [
+      { color: Symbol.for('rgb') },
+      { isTerminal: true, background: '#1e1e1e' }
+    ])).toBe(Symbol.for('dark'));
   });
 
   test('leaves out a property whose value is `undefined`', () => {

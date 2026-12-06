@@ -4,27 +4,45 @@
 # facts about the output, as pure functions of two records, run directly
 # through `flan`. The harness puts a copy of the system modules in each
 # case's working directory, as `flan-system/` (see "The harness" in the
-# conformance README); each command wraps the module's text in a function,
-# `ttyPolicy()`, whose result is the module's record, and runs a driver
-# after it. These commands run only through the shell.
+# conformance README). Each command runs, with `flan --eval`, the program
+# `compose.txt` makes of the module and a driver: the imports of both
+# first, as a program's imports must be, then the module's text wrapped in a
+# function, `ttyPolicy()`, whose result is the module's record, then the
+# rest of the driver. These commands run only through the shell.
 #
 # Each driver prints one line per row, the row's decision, in the order of
 # its comments.
 #
 
+compose.txt:
+# Prints the program of the module `flan-system/ttyPolicy.flan` and the
+# driver named by the argument, as the file's header describes.
+module=flan-system/ttyPolicy.flan
+grep '^import ' "$module"
+grep '^import ' "$1"
+echo 'fn ttyPolicy() {'
+grep -v '^import ' "$module"
+echo '}'
+grep -v '^import ' "$1"
+--
+
 exports.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
 // The module's functions, by name.
 const names = ttyPolicy().keys()
 
-core.dataFormats.fval1.write(stdout, names, layout: @compact)
+fval1.write(stdout, names, layout: @compact)
 --
 
 isTerminal.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
   const decision = policy[@isTerminal](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
+  fval1.write(stdout, decision, layout: @compact)
 }
 // A terminal, with no options: it is one.
 show({}, { isTerminal: true })
@@ -39,11 +57,13 @@ show({ notTerminal: false }, { isTerminal: true })
 --
 
 widths.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
   const decision = policy[@widthOf](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
+  fval1.write(stdout, decision, layout: @compact)
 }
 // A width given is the width, on a terminal or off one.
 show({ width: 60 }, { columns: 200, isTerminal: true })
@@ -70,11 +90,13 @@ show({ notTerminal: true }, { columns: 120, isTerminal: true })
 --
 
 incrementalWrites.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
   const decision = policy[@incrementalWritesOf](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
+  fval1.write(stdout, decision, layout: @compact)
 }
 // `@on`: always, on a terminal or off one, and treated as not one.
 show({ incrementalWrites: @on }, { isTerminal: true })
@@ -92,12 +114,100 @@ show({}, { isTerminal: true })
 show({}, { isTerminal: false })
 --
 
+depths.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) {
+  const decision = policy[@depthOf](tty, facts)
+
+  fval1.write(stdout, decision, layout: @compact)
+}
+// A depth given is the depth, on a terminal or off one.
+show({ color: @ansi16 }, { isTerminal: false })
+show({ color: @xterm256 }, { isTerminal: true })
+show({ color: @rgb }, { isTerminal: false })
+// `@none` is no color, whatever the facts.
+show({ color: @none }, { env: { COLORTERM: "truecolor" }, isTerminal: true })
+// `@auto` (or absent), not a terminal or treated as not one: no color.
+show({}, { env: { COLORTERM: "truecolor" }, isTerminal: false })
+show(
+  { color: @auto, notTerminal: true },
+  { env: { COLORTERM: "truecolor" }, isTerminal: true }
+)
+// `TERM` exactly `dumb`: no color. Another `TERM` is not dumb.
+show({}, { env: { COLORTERM: "truecolor", TERM: "dumb" }, isTerminal: true })
+show({}, { env: { TERM: "dumb-ish" }, isTerminal: true })
+// `NO_COLOR` set: no color; set but empty is as unset.
+show({}, { env: { NO_COLOR: "1" }, isTerminal: true })
+show({}, { env: { NO_COLOR: "" }, isTerminal: true })
+// `COLORTERM` exactly `truecolor` or `24bit`: `@rgb`, whatever `TERM` says.
+show({}, { env: { COLORTERM: "truecolor" }, isTerminal: true })
+show(
+  {},
+  { env: { COLORTERM: "24bit", TERM: "xterm-256color" }, isTerminal: true }
+)
+show({}, { env: { COLORTERM: "TRUECOLOR" }, isTerminal: true })
+// `TERM` containing `256color`: `@xterm256`.
+show({}, { env: { TERM: "xterm-256color" }, isTerminal: true })
+show({}, { env: { TERM: "screen-256color-bce" }, isTerminal: true })
+// Otherwise `@ansi16`, no environment included.
+show({}, { env: { TERM: "xterm" }, isTerminal: true })
+show({}, { isTerminal: true })
+--
+
+modes.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) {
+  const needed = policy[@needsBackground](tty, facts)
+  const mode   = policy[@colorModeOf](tty, facts)
+
+  fval1.write(stdout, [needed, mode], layout: @compact)
+}
+// Each row is whether the background is needed, then the mode.
+// Not colored: nothing needed, and no mode.
+show({ color: @none }, { background: "#000000", isTerminal: true })
+show({}, { background: "#000000", env: { NO_COLOR: "1" }, isTerminal: true })
+// A mode given is the mode, and no background is needed.
+show({ color: @ansi16, colorMode: @dark }, { isTerminal: true })
+show(
+  { color: @ansi16, colorMode: @light },
+  { background: "#000000", isTerminal: true }
+)
+// `@auto` (or absent), colored, on a terminal: needed, and judged by luma,
+// light at 128 and above.
+show({ color: @ansi16 }, { background: "#000000", isTerminal: true })
+show(
+  { color: @rgb, colorMode: @auto },
+  { background: "#ffffff", isTerminal: true }
+)
+show({ color: @ansi16 }, { background: "#808080", isTerminal: true })
+show({ color: @ansi16 }, { background: "#7f7f7f", isTerminal: true })
+show(
+  {},
+  { background: "#000000", env: { TERM: "xterm-256color" }, isTerminal: true }
+)
+// No answer: `@light`.
+show({ color: @ansi16 }, { isTerminal: true })
+// Colored, but not a terminal or treated as not one: not needed, and
+// `@light`, whatever background is given.
+show({ color: @rgb }, { background: "#000000", isTerminal: false })
+show(
+  { color: @rgb, notTerminal: true },
+  { background: "#000000", isTerminal: true }
+)
+--
+
 decide.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
   const decision = policy[@decide](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
+  fval1.write(stdout, decision, layout: @compact)
 }
 // No options, a terminal of 120 columns.
 show({}, { columns: 120, isTerminal: true })
@@ -110,13 +220,11 @@ show({ notTerminal: true, width: @none }, { columns: 120, isTerminal: true })
 show({ incrementalWrites: @on, width: 72 }, { isTerminal: false })
 --
 
-$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
-  echo '}'; cat exports.flan)"
-[@decide,@incrementalWritesOf,@isTerminal,@widthOf]
+$ flan --eval "$(sh compose.txt exports.flan)"
+[@colorModeOf,@decide,@depthOf,@incrementalWritesOf,@isTerminal,@needsBackground,@widthOf]
 --
 
-$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
-  echo '}'; cat isTerminal.flan)"
+$ flan --eval "$(sh compose.txt isTerminal.flan)"
 true
 false
 false
@@ -124,8 +232,7 @@ false
 true
 --
 
-$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
-  echo '}'; cat widths.flan)"
+$ flan --eval "$(sh compose.txt widths.flan)"
 60
 60
 @none
@@ -143,8 +250,7 @@ $ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
 @none
 --
 
-$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
-  echo '}'; cat incrementalWrites.flan)"
+$ flan --eval "$(sh compose.txt incrementalWrites.flan)"
 true
 true
 true
@@ -157,10 +263,44 @@ true
 false
 --
 
-$ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \
-  echo '}'; cat decide.flan)"
-{incrementalWrites:true,isTerminal:true,width:120}
-{incrementalWrites:false,isTerminal:false,width:@none}
-{incrementalWrites:false,isTerminal:false,width:@none}
-{incrementalWrites:true,isTerminal:false,width:72}
+$ flan --eval "$(sh compose.txt depths.flan)"
+@ansi16
+@xterm256
+@rgb
+@none
+@none
+@none
+@none
+@ansi16
+@none
+@ansi16
+@rgb
+@rgb
+@ansi16
+@xterm256
+@xterm256
+@ansi16
+@ansi16
+--
+
+$ flan --eval "$(sh compose.txt modes.flan)"
+[false,@none]
+[false,@none]
+[false,@dark]
+[false,@light]
+[true,@dark]
+[true,@light]
+[true,@light]
+[true,@dark]
+[true,@dark]
+[true,@light]
+[false,@light]
+[false,@light]
+--
+
+$ flan --eval "$(sh compose.txt decide.flan)"
+{colorMode:@light,depth:@ansi16,incrementalWrites:true,isTerminal:true,width:120}
+{colorMode:@none,depth:@none,incrementalWrites:false,isTerminal:false,width:@none}
+{colorMode:@none,depth:@none,incrementalWrites:false,isTerminal:false,width:@none}
+{colorMode:@none,depth:@none,incrementalWrites:true,isTerminal:false,width:72}
 --

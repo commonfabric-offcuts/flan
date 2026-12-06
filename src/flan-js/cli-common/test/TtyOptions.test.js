@@ -154,6 +154,31 @@ describe('TtyOptions', () => {
         .toBe('xterm256');
       expect(options.depthFor(facts(true, { TERM: 'xterm' }))).toBe('ansi16');
     });
+
+    test('`auto` takes the variables exactly as they are', () => {
+      const options = new TtyOptions();
+
+      expect(options.depthFor(facts(true, { COLORTERM: 'TRUECOLOR' })))
+        .toBe('ansi16');
+      expect(options.depthFor(facts(true, { TERM: 'screen-256color-bce' })))
+        .toBe('xterm256');
+      expect(options.depthFor(facts(true, { TERM: 'dumb-ish' })))
+        .toBe('ansi16');
+      expect(options.depthFor(facts(true, { TERM: 'xterm', NO_COLOR: '0' })))
+        .toBeNull();
+    });
+
+    test('`auto` reads only `TERM`, `COLORTERM`, and `NO_COLOR`', () => {
+      const options = new TtyOptions();
+
+      expect(options.depthFor(facts(true, {
+        COLORTERM: 'truecolor', HOME: '/home/x', NOT_COLOR: '1', PATH: '/bin'
+      }))).toBe('rgb');
+      expect(options.depthFor(facts(true, { COLORTERM: undefined })))
+        .toBe('ansi16');
+      expect(options.depthFor({ isTTY: true })).toBe('ansi16');
+      expect(options.depthFor({ isTTY: false })).toBeNull();
+    });
   });
 
   describe('widthFor()', () => {
@@ -348,6 +373,13 @@ describe('TtyOptions', () => {
         .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
       expect(asked).toBe(3);
 
+      // Judged by luma: light at 128 and above.
+      expect(paletteOf(asking(true, { r: 128, g: 128, b: 128 }))
+        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
+      expect(paletteOf(asking(true, { r: 127, g: 127, b: 127 }))
+        .equals(DefaultPalette.forMode('dark', 'ansi16').toValue())).toBe(true);
+      expect(asked).toBe(5);
+
       // Not a terminal: nothing to ask. And no color: no palette to pick.
       expect(paletteOf(asking(false, { r: 0, g: 0, b: 0 }))
         .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
@@ -356,7 +388,7 @@ describe('TtyOptions', () => {
       new TtyOptions({ color: 'ansi16', colorMode: 'dark' })
         .printOptions(WriteFormat.DEFAULT, asking(true, null));
       TtyOptions.NONE.printOptions(WriteFormat.DEFAULT, asking(true, null));
-      expect(asked).toBe(3);
+      expect(asked).toBe(5);
     });
 
     test('refuses a border with no width to draw it at', () => {

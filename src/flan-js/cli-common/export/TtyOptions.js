@@ -16,12 +16,14 @@ import { WriteFormat } from '#x/WriteFormat';
  * environment) and this class judges, so that the decision is testable
  * without a terminal.
  *
- * Part of the policy is written in Flan, in the system Flan module
- * `ttyPolicy` (`src/flan-system/ttyPolicy.flan`, run by `@this/flan-system`'s
+ * The policy is written in Flan, in the system Flan module `ttyPolicy`
+ * (`src/flan-system/ttyPolicy.flan`, run by `@this/flan-system`'s
  * `SystemFlan`): whether the output is treated as a terminal
- * ({@link #isTerminal}), its width ({@link #widthFor}), and what
- * `--incremental-writes` comes to ({@link #incrementalWritesFor}). The rest
- * (the depth, the color mode, and the palette) is here, for now.
+ * ({@link #isTerminal}), its width ({@link #widthFor}), what
+ * `--incremental-writes` comes to ({@link #incrementalWritesFor}), the
+ * depth ({@link #depthFor}), and the color mode (whether the terminal's
+ * background is needed, and the mode given the answer). Making the palette
+ * from those is here, for now.
  *
  * The decision is policy and nothing more: {@link #printOptions} resolves
  * the write format, this record, and the facts into the options record that
@@ -106,8 +108,12 @@ export class TtyOptions {
     this.#width            = width;
     this.#paletteOverrides = paletteOverrides;
     this.#notTerminal      = notTerminal;
-    this.#policyOptions    =
-      Object.freeze({ notTerminal, width: TtyOptions.#policyWidth(width) });
+    this.#policyOptions    = Object.freeze({
+      color:     Symbol.for(color),
+      colorMode: Symbol.for(colorMode),
+      notTerminal,
+      width:     TtyOptions.#policyWidth(width)
+    });
     Object.freeze(this);
   }
 
@@ -183,8 +189,8 @@ export class TtyOptions {
         'mode', TtyOptions.INCREMENTAL_WRITES_MODES);
     }
 
-    return /** @type {boolean} */ (
-      this.#policy('incrementalWritesOf', facts, Symbol.for(mode)));
+    return /** @type {boolean} */ (this.#policy(
+      'incrementalWritesOf', facts, { incrementalWrites: Symbol.for(mode) }));
   }
 
   /**
@@ -193,38 +199,24 @@ export class TtyOptions {
    * depth; `auto` is color exactly when the results go to a terminal, `TERM`
    * is not `dumb`, and `NO_COLOR` is unset or empty, at the detected depth:
    * `rgb` when `COLORTERM` is `truecolor` or `24bit`, `xterm256` when `TERM`
-   * contains `256color`, and `ansi16` otherwise.
+   * contains `256color`, and `ansi16` otherwise. This is the `ttyPolicy`
+   * module's `depthOf()`.
    *
-   * @param {{ isTTY: boolean, env: object }} facts Whether the results go to
-   *   a terminal, and the environment variables.
+   * @param {{ isTTY: boolean, env?: object }} facts Whether the results go
+   *   to a terminal, and the environment variables (none when absent).
    * @returns {?string} The depth, or `null` for no color.
    */
   depthFor(facts) {
-    const { env } = facts;
-    const color = this.#color;
+    const depth = TtyOptions.#nameOf(this.#policy('depthOf', facts));
 
-    if (color === TtyOptions.NONE_NAME) {
+    if (depth === TtyOptions.NONE_NAME) {
       return null;
-    } else if (color !== TtyOptions.AUTO) {
-      return color;
+    } else if (!DepthColor.DEPTHS.includes(depth)) {
+      throw FlanInternalError.systemFlan(TtyOptions.#POLICY_MODULE,
+        `\`depthOf()\` gave \`${depth}\`.`);
     }
 
-    const term    = env.TERM ?? '';
-    const noColor = env.NO_COLOR ?? '';
-
-    if (!this.isTerminal(facts) || (term === 'dumb') || (noColor !== '')) {
-      return null;
-    }
-
-    const colorTerm = env.COLORTERM ?? '';
-
-    if ((colorTerm === 'truecolor') || (colorTerm === '24bit')) {
-      return DepthColor.DEPTH_RGB;
-    } else if (term.includes('256color')) {
-      return DepthColor.DEPTH_XTERM256;
-    }
-
-    return DepthColor.DEPTH_ANSI16;
+    return depth;
   }
 
   /**
@@ -383,17 +375,7 @@ export class TtyOptions {
    * @returns {Palette} The palette.
    */
   #paletteFor(facts, depth) {
-    let mode = this.#colorMode;
-
-    if (mode === ColorMode.AUTO) {
-      const background =
-        this.isTerminal(facts) ? facts.queryBackground() : null;
-
-      mode = (background === null)
-        ? ColorMode.LIGHT
-        : ColorMode.modeOf(background);
-    }
-
+    const mode     = this.#colorModeFor(facts);
     const base     = DefaultPalette.forMode(mode, depth);
     const override = this.#paletteOverrides?.forMode(mode, depth) ?? null;
 
@@ -401,18 +383,55 @@ export class TtyOptions {
   }
 
   /**
+   * Decides the color mode of colored results, given the facts: the
+   * `colorMode` option when it names a mode. For `auto`, the terminal is
+   * asked for its background color when the `ttyPolicy` module says the
+   * answer is needed (`needsBackground()`), and only then, and the module
+   * judges the answer (`colorModeOf()`); with no answer the mode is `light`.
+   *
+   * @param {{ isTTY: boolean, env?: object,
+   *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
+   *   The facts (see {@link #printOptions}).
+   * @returns {string} The mode, `light` or `dark`.
+   */
+  #colorModeFor(facts) {
+    let background = null;
+
+    if (this.#policy('needsBackground', facts)) {
+      const color = facts.queryBackground();
+
+      background = (color === null) ? null : TtyOptions.#hexOf(color);
+    }
+
+    const mode =
+      TtyOptions.#nameOf(this.#policy('colorModeOf', facts, { background }));
+
+    if (!ColorMode.MODES.includes(mode)) {
+      throw FlanInternalError.systemFlan(TtyOptions.#POLICY_MODULE,
+        `\`colorModeOf()\` gave \`${mode}\`.`);
+    }
+
+    return mode;
+  }
+
+  /**
    * Calls a function of the `ttyPolicy` system Flan module with these
    * options and the facts, as it takes them.
    *
    * @param {string} name The function's name.
-   * @param {{ isTTY: boolean, columns?: ?number }} facts Whether the output
-   *   is a terminal, and the terminal's column count, if it reports one.
-   * @param {?symbol} [incrementalWrites] The `--incremental-writes` mode, as
-   *   a registered symbol, or `null` (the default) to leave it out.
+   * @param {{ isTTY: boolean, columns?: ?number, env?: object }} facts
+   *   Whether the output is a terminal, the terminal's column count, if it
+   *   reports one, and the environment variables, if known.
+   * @param {object} [extra] More to pass, each optional: `incrementalWrites`,
+   *   the `--incremental-writes` mode, as a registered symbol, for the
+   *   options; and `background`, the terminal's background color as a
+   *   string `#rrggbb`, for the facts. `null` (the default for each) leaves
+   *   it out.
    * @returns {*} What the function gives, as plain JS.
    */
-  #policy(name, facts, incrementalWrites = null) {
-    const { columns = null } = facts;
+  #policy(name, facts, extra = {}) {
+    const { incrementalWrites = null, background = null } = extra;
+    const { columns = null, env = null } = facts;
     const tty = (incrementalWrites === null)
       ? this.#policyOptions
       : { ...this.#policyOptions, incrementalWrites };
@@ -420,8 +439,10 @@ export class TtyOptions {
     return SystemFlan.call(TtyOptions.#POLICY_MODULE, name, [
       tty,
       {
-        isTerminal: Boolean(facts.isTTY),
-        columns:    Number.isInteger(columns) ? columns : undefined
+        background: background ?? undefined,
+        columns:    Number.isInteger(columns) ? columns : undefined,
+        env:        (env === null) ? undefined : TtyOptions.#policyEnv(env),
+        isTerminal: Boolean(facts.isTTY)
       }
     ]);
   }
@@ -432,6 +453,12 @@ export class TtyOptions {
 
   /** @type {string} The system Flan module of the tty policy. */
   static #POLICY_MODULE = 'ttyPolicy';
+
+  /**
+   * @type {ReadonlyArray<string>} The environment variables the `ttyPolicy`
+   * module reads.
+   */
+  static #POLICY_ENV_NAMES = Object.freeze(['COLORTERM', 'NO_COLOR', 'TERM']);
 
   /**
    * @type {ReadonlyArray<string>} The modes `--incremental-writes` takes,
@@ -599,6 +626,54 @@ export class TtyOptions {
     return new FlanRuntimeError(
       'Cannot use a `border` palette entry without a'
       + ` ${TtyOptions.SUBJECT} option \`width\` ${needed}.`);
+  }
+
+  /**
+   * Gets the color written as the `ttyPolicy` module takes a background
+   * color: a string `#rrggbb`.
+   *
+   * @param {{ r: number, g: number, b: number }} color The color, each
+   *   component 0 through 255.
+   * @returns {string} The color as a string.
+   */
+  static #hexOf({ r, g, b }) {
+    const hex = (n) => n.toString(16).padStart(2, '0');
+
+    return `#${hex(r)}${hex(g)}${hex(b)}`;
+  }
+
+  /**
+   * Gets the name of a registered symbol which a `ttyPolicy` function gave.
+   *
+   * @param {*} value What the function gave.
+   * @returns {string} The symbol's name, or a description of what was given
+   *   in its place (for the error about it).
+   */
+  static #nameOf(value) {
+    return ((typeof value === 'symbol') && (Symbol.keyFor(value) !== undefined))
+      ? /** @type {string} */ (Symbol.keyFor(value))
+      : String(value);
+  }
+
+  /**
+   * Gets the environment variables as the `ttyPolicy` module takes them:
+   * the ones it reads (`TERM`, `COLORTERM`, and `NO_COLOR`) which are set.
+   *
+   * @param {object} env The environment variables.
+   * @returns {object} Those of them which the module reads.
+   */
+  static #policyEnv(env) {
+    const result = {};
+
+    for (const name of TtyOptions.#POLICY_ENV_NAMES) {
+      const value = env[name];
+
+      if (typeof value === 'string') {
+        result[name] = value;
+      }
+    }
+
+    return result;
   }
 
   /**
