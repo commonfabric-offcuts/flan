@@ -107,7 +107,14 @@ export class FabricIntrinsics extends FabricObject {
         throw FlanArgError.mustBe(`overrides[${name}]`, 'function');
       }
 
-      const replacement = function (/** @type {Array<*>} */ ...args) {
+      /**
+       * Calls the replacement, with the same receiver.
+       *
+       * @this {*}
+       * @param {...*} args The arguments.
+       * @returns {*} What the replacement returns.
+       */
+      const replacement = function (...args) {
         return fn.apply(this, args);
       };
 

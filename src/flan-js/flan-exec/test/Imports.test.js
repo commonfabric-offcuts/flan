@@ -204,7 +204,7 @@ describe('the intrinsics, as a parameter', () => {
   /** @type {FabricIntrinsics} A set whose `+` subtracts. */
   const MINUS = FabricIntrinsics.STANDARD.withOverrides({
     'infix +': (/** @type {*} */ a, /** @type {*} */ b) =>
-      new FabricInt(a.value - b.value)
+      new FabricInt(BigInt(a.value) - BigInt(b.value))
   });
 
   test('a derived set is not the standard one', () => {

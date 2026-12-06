@@ -126,7 +126,9 @@ describe('Block with imports', () => {
   });
 
   test('rejects imports which are not imports', () => {
-    expect(() => Block.of([], null, null, null, [], [], [VarRef.of('a')]))
+    expect(() => Block.of([], null, null, null, [], [],
+      // @ts-expect-error: a non-import, on purpose
+      [VarRef.of('a')]))
       .toThrow(FlanArgError);
   });
 

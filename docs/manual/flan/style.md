@@ -259,7 +259,8 @@ $ flan --eval 'const name = "Flan"
 ## File layout
 
 * **A comment at the top** says what the file is for.
-* **Imports first** (when Flan has `import`), one per source.
+* **[Imports](./README.md#imports) first,** as the language requires,
+  one per source.
 * **Then constants, then functions,** each with a blank line before it, and
   then the statements the program runs; in a module, its result, last.
 * **One blank line** separates the parts of a function body that do
