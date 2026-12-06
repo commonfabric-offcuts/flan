@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -39,14 +39,14 @@ import { AstPayload } from '#p/AstPayload';
  * the name `break <name>` (which the forms `break <name> => ...` and `breaker
  * <name>` refer to); the node itself binds whatever name it holds.
  *
- * As a value, it is the instance
+ * As a value, it is the pickle
  * `core.flan.ast.Block@1 { breaker, vars, funcs, statements, result }`,
  * `breaker` and `result` only if there are such and `vars` and `funcs` only
  * if not empty (see the manual's page on Flan AST types); `breaker` is a
  * `symbol`, which the getter {@link #breaker} gives as a string. (A
  * program's imports are its `Program` node's, around its body.)
  */
-export class Block extends FabricInstance {
+export class Block extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -245,7 +245,7 @@ export class Block extends FabricInstance {
   }
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {Array<FlanStatement>} statements The statements, in order,
    *   possibly none: expressions and assignments.

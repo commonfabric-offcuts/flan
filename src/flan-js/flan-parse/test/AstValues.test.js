@@ -1,5 +1,5 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
+import { FabricPickle, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
   Block, Call, FlanAst, Literal, VarDef, VarRef
@@ -9,7 +9,7 @@ import { FlanParser } from '@this/flan-parse';
 /**
  * Writes a node in compact FVAL1.
  *
- * @param {FabricInstance} node The node.
+ * @param {FabricPickle} node The node.
  * @returns {string} The text.
  */
 const fval1 = (node) =>
@@ -19,7 +19,7 @@ const fval1 = (node) =>
 const T = 'core.flan.ast';
 
 describe('Flan AST nodes as values', () => {
-  describe('each type is an instance with its tag and payload', () => {
+  describe('each type is a pickle with its tag and payload', () => {
     const x   = `#${T}.VarRef@1{name:@x}`;
     const one = `#${T}.Literal@1{value:1}`;
     const I   = `#${T}.Intrinsics@1(null)`;
@@ -120,10 +120,10 @@ describe('Flan AST nodes as values', () => {
       ['a record whose expressions are all literals: a literal',
         '{ a: (1), b: { c: (2) } }',
         `#${T}.Literal@1{value:{a:1,b:{c:2}}}`],
-      ['an instance with an expression in it: a call of `instance`',
+      ['a pickle with an expression in it: a call of `pickle`',
         '#"t" (x)',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],`
-        + `name:@instance,target:#${T}.Intrinsics@1(null)}`],
+        + `name:@pickle,target:#${T}.Intrinsics@1(null)}`],
       ['a `void` wrangler', 'x ?? 1',
         `#${T}.VoidWrangler@1{operands:[${x},${one}]}`],
       ['a prefix operator', '!x',
@@ -134,7 +134,7 @@ describe('Flan AST nodes as values', () => {
     ])('%s', (name_unused, source, expected) => {
       const node = FlanParser.parseExpression(source);
 
-      expect(node).toBeInstanceOf(FabricInstance);
+      expect(node).toBeInstanceOf(FabricPickle);
       expect(fval1(FlanAst.withoutSpans(node))).toBe(expected);
     });
 
@@ -200,9 +200,9 @@ describe('Flan AST nodes as values', () => {
       .toThrow(FlanArgError);
   });
 
-  test('is equal to a plain instance with its tag and payload', () => {
+  test('is equal to a plain pickle with its tag and payload', () => {
     const node  = VarRef.of('x');
-    const plain = new FabricInstance(VarRef.TAG, node.payload);
+    const plain = new FabricPickle(VarRef.TAG, node.payload);
 
     expect(node.tag.string).toBe(`${T}.VarRef@1`);
     expect(node.equals(plain)).toBe(true);
@@ -220,7 +220,7 @@ describe('Flan AST nodes as values', () => {
     expect(fval1(literal))
       .toBe(`#${T}.Literal@1{value:#${T}.VarRef@1{name:@x}}`);
 
-    const back = /** @type {FabricInstance} */ (Fval1Parser.parseOne(
+    const back = /** @type {FabricPickle} */ (Fval1Parser.parseOne(
       Fval1Stringifier.stringify(literal)));
     const value = /** @type {FabricRecord} */ (back.payload).getElseNull('value');
 

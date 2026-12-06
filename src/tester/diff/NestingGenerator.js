@@ -1,14 +1,14 @@
 import { BaseGenerator } from './BaseGenerator.js';
 
 /**
- * Generator of deeply nested values: arrays, records, instances, and a mix of
+ * Generator of deeply nested values: arrays, records, pickles, and a mix of
  * them, at the limit on nesting (512 levels), one past it, and far past it.
  */
 export class NestingGenerator extends BaseGenerator {
   /** Constructs an instance. */
   constructor() {
     super('nesting',
-      'arrays, records, and instances nested to the limit of 512 levels, '
+      'arrays, records, and pickles nested to the limit of 512 levels, '
       + 'one past it, and far past it');
     Object.freeze(this);
   }
@@ -29,7 +29,7 @@ export class NestingGenerator extends BaseGenerator {
         `${'['.repeat(depth)}${']'.repeat(depth)}`));
       result.push(this._prot_item(claim ?? 'record',
         `${'{a:'.repeat(depth)}1${'}'.repeat(depth)}`));
-      result.push(this._prot_item(claim ?? 'instance',
+      result.push(this._prot_item(claim ?? 'pickle',
         `${'#N@1('.repeat(depth)}1${')'.repeat(depth)}`));
       result.push(this._prot_item(claim ?? 'array',
         NestingGenerator.#mixed(depth)));
@@ -52,7 +52,7 @@ export class NestingGenerator extends BaseGenerator {
   static #LIMIT = 512;
 
   /**
-   * Makes the text of an array, a record, and an instance nested in turn.
+   * Makes the text of an array, a record, and a pickle nested in turn.
    *
    * @param {number} depth How many levels.
    * @returns {string} The text.

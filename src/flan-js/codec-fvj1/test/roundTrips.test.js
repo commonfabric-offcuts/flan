@@ -7,7 +7,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  FabricBlob, FabricHash, FabricInstance, FabricInt, FabricRecord,
+  FabricBlob, FabricHash, FabricPickle, FabricInt, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { Base64Url } from '@this/util';
@@ -41,7 +41,7 @@ describe('round trips', () => {
       const values  = [
         blob,
         new FabricHash(new FabricSymbol('t'), blob),
-        new FabricInstance(new FabricSymbol('KeyPair@1'), new FabricRecord([
+        new FabricPickle(new FabricSymbol('KeyPair@1'), new FabricRecord([
           ['algorithm', new FabricString('a')],
           ['privateKey', new FabricBlob(payload.reverse())],
           ['publicKey', blob]
@@ -94,16 +94,16 @@ describe('round trips', () => {
     expect(Fvj1Stringifier.stringify(value)).toBe(text);
   });
 
-  test('an unknown tag with prefixes round-trips as an instance', () => {
+  test('an unknown tag with prefixes round-trips as a pickle', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
-    expect(value).toBeInstanceOf(FabricInstance);
+    expect(value).toBeInstanceOf(FabricPickle);
     expect(value.equals(Fval1Parser.parseOne('#sys.beep.Boop@1 { x: 1. }'))).toBe(true);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
   });
 
-  test('an unknown tag round-trips as an instance', () => {
+  test('an unknown tag round-trips as a pickle', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/Example@1":"state"}');
-    expect(value).toBeInstanceOf(FabricInstance);
+    expect(value).toBeInstanceOf(FabricPickle);
     expect(value.tag).toBeInstanceOf(FabricSymbol);
     expect(value.tag.string).toBe('Example@1');
     expect(value.payload).toBeInstanceOf(FabricString);

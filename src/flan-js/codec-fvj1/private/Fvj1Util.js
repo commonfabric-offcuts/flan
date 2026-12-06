@@ -1,6 +1,6 @@
 import {
-  StandardInstanceTag, StandardQuantUnit
-} from '@this/standard-instances';
+  StandardPickleTag, StandardQuantUnit
+} from '@this/standard-pickles';
 import { Base64Url, Base64UrlProblem } from '@this/util';
 
 /**
@@ -8,7 +8,7 @@ import { Base64Url, Base64UrlProblem } from '@this/util';
  * standard types, and the base64url conventions. The tag syntaxes themselves
  * are `@this/util`'s `TagSyntax`, which FVAL1 shares; the special forms
  * (`/hole`, `/object`, `/quote`) are the format's own names, not type tags,
- * so no instance can carry one.
+ * so no pickle can carry one.
  */
 export class Fvj1Util {
   //
@@ -19,21 +19,21 @@ export class Fvj1Util {
   static PREFIX = 'fvj1:';
 
   /**
-   * @type {Map<string, ?(StandardInstanceTag|StandardQuantUnit)>} The
+   * @type {Map<string, ?(StandardPickleTag|StandardQuantUnit)>} The
    * standard type tags, each mapped to what it is here, so that one lookup
-   * sorts an instance's tag: a standard instance tag, to its description; the
-   * tag of a standard quant unit, to the unit's description, since an
-   * instance may not carry one of those; and a tag which stands for another
+   * sorts a pickle's tag: a standard pickle tag, to its description; the
+   * tag of a standard quant unit, to the unit's description, since a
+   * pickle may not carry one of those; and a tag which stands for another
    * of this implementation's types (`Bytes@1`, for a `blob`), to `null`,
-   * since an instance may not carry one of those either.
+   * since a pickle may not carry one of those either.
    */
   static STANDARD_TAGS = new Map(
-    /** @type {Array<[string, ?(StandardInstanceTag|StandardQuantUnit)]>} */ ([
+    /** @type {Array<[string, ?(StandardPickleTag|StandardQuantUnit)]>} */ ([
       ...[
         'BigInt@1', 'Bytes@1', 'Hash@1', 'SpecialNumber@1', 'Symbol@1',
         'Undefined@1'
       ].map((tag) => [tag, null]),
-      ...StandardInstanceTag.ALL.map((standard) => [standard.tag, standard]),
+      ...StandardPickleTag.ALL.map((standard) => [standard.tag, standard]),
       ...StandardQuantUnit.ALL.map((standard) => [standard.fvj1Tag, standard])
     ]));
 

@@ -146,13 +146,13 @@ describe('parsing', () => {
     ${'#Abc@1 { a: (1) }'}
     ${'#Abc@1 { a: void }'}
     ${'#Abc@1({ a: void })'}
-  `('an instance with an expression or `void` entry inside is a call of the intrinsic `instance`: $text', ({ text }) => {
+  `('a pickle with an expression or `void` entry inside is a call of the intrinsic `pickle`: $text', ({ text }) => {
     const primary = /** @type {Call} */ (FlanParser.parseExpression(text));
 
     expect(primary).toBeInstanceOf(Call);
     expect(primary.target).toBeInstanceOf(Intrinsics);
     expect(primary.target).toBe(Intrinsics.of());
-    expect(primary.name).toBe('instance');
+    expect(primary.name).toBe('pickle');
     expect(primary.args.length).toBe(2);
   });
 
@@ -359,7 +359,7 @@ describe('evaluation', () => {
     prepare('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
-    // An instance is a call of the intrinsics object's method, which looks
+    // A pickle is a call of the intrinsics object's method, which looks
     // up no variable; its tag and payload are evaluated in order.
     expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
   });
@@ -370,8 +370,8 @@ describe('runtime errors', () => {
     text                               | message
     ${'{ (1): 1 }'}                    | ${'`1`: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.'}
     ${'{ (k): 1 }'}                    | ${'`k`: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.'}
-    ${'#(1)(1)'}                       | ${'`#(1)(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
-    ${'#("Abc@1")(1)'}                 | ${'`#("Abc@1")(1)`: Instance tag must be a value of type `symbol`; got `string`.'}
+    ${'#(1)(1)'}                       | ${'`#(1)(1)`: Pickle tag must be a value of type `symbol`; got `int`.'}
+    ${'#("Abc@1")(1)'}                 | ${'`#("Abc@1")(1)`: Pickle tag must be a value of type `symbol`; got `string`.'}
     ${'[void * ("2")]'}                | ${'`"2"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[void * (2.0)]'}                | ${'`2.0`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `float`.'}
     ${'[void * (-1)]'}                 | ${'`-1`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
@@ -465,7 +465,7 @@ describe('expressions written as they stand at value positions', () => {
       expect(/** @type {Literal} */ (primary).value)
         .toBeInstanceOf(BaseFabricValue);
     } else {
-      // A record construction, or for an array or an instance the calls it
+      // A record construction, or for an array or a pickle the calls it
       // desugars to.
       expect(primary.kind).not.toBe('literal');
     }
@@ -493,7 +493,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[void * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
     ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
     ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
-    ${'#x [1]'}             | ${'1:2: The instance tag `x` must be quoted: write `#"x"`.'}
+    ${'#x [1]'}             | ${'1:2: The pickle tag `x` must be quoted: write `#"x"`.'}
     ${'[x.f(y)]'}           | ${null}
     ${'[x.f(y z)]'}         | ${'1:8: Unexpected token `z`; expected `,` or `)`.'}
     ${'[x[y,]]'}            | ${'1:5: Unexpected token `,`; expected `]`.'}
@@ -614,12 +614,12 @@ describe('spread entries', () => {
     ${'#Abc@1([...a])'}           | ${'array'}
     ${'[...[1, 2]]'}              | ${'array'}
     ${'{ ...{ a: 1 } }'}          | ${'record'}
-  `('a record or array literal with a spread entry inside is the calls it desugars to (an instance\'s payload, for an instance): $text', ({ text, type }) => {
+  `('a record or array literal with a spread entry inside is the calls it desugars to (a pickle\'s payload, for a pickle): $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
-    // An instance is a call of the intrinsic `instance`, whose second
+    // A pickle is a call of the intrinsic `pickle`, whose second
     // argument is the payload.
     const node = ((primary.kind === 'call')
-        && (/** @type {Call} */ (primary).name === 'instance'))
+        && (/** @type {Call} */ (primary).name === 'pickle'))
       ? /** @type {Call} */ (primary).args[1]
       : primary;
 
@@ -795,12 +795,12 @@ describe('spread entries', () => {
   test.each`
     text                                     | message
     ${'[...n]'}                              | ${'`n`: Cannot convert a value of type `int` to `array`.'}
-    ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `instance` to `array`.'}
+    ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `pickle` to `array`.'}
     ${'[...null]'}                           | ${'`null`: Cannot convert a value of type `null` to `array`.'}
     ${'[...undefined]'}                      | ${'`undefined`: Cannot convert a value of type `undefined` to `array`.'}
     ${'[....5]'}                             | ${'`.5`: Cannot convert a value of type `float` to `array`.'}
     ${'{ ...a }'}                            | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
-    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `instance` to `record`.'}
+    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `pickle` to `record`.'}
     ${'{ ...null }'}                         | ${'`null`: Cannot convert a value of type `null` to `record`.'}
     ${'{ ...undefined }'}                    | ${'`undefined`: Cannot convert a value of type `undefined` to `record`.'}
     ${'{ ..."x" }'}                          | ${'`"x"`: Cannot convert a value of type `string` to `record`.'}

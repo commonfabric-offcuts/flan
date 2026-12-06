@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -21,12 +21,12 @@ import { AstPayload } from '#p/AstPayload';
  * form with its arguments written one by one, and none of them a keyword
  * argument. Make one with {@link Apply.of}.
  *
- * As a value, it is the instance `core.flan.ast.Apply@1 { target, name, args,
+ * As a value, it is the pickle `core.flan.ast.Apply@1 { target, name, args,
  * keywords? }` (see the manual's page on Flan AST types), whose `name` is a
  * `symbol`; the getter {@link #name} gives it as a plain JS string, as
  * {@link Apply.of} takes it.
  */
-export class Apply extends FabricInstance {
+export class Apply extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -136,7 +136,7 @@ export class Apply extends FabricInstance {
   static #EXPRESSION_TYPES = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {FlanExpression} target The target.
    * @param {string} name The name of the method.

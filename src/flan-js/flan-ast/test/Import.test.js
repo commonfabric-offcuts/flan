@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricArray, FabricInstance, FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanAstError } from '@this/error';
 import {
@@ -38,10 +38,10 @@ describe('Import', () => {
     expect(Object.isFrozen(node.bindings)).toBe(true);
   });
 
-  test('is the instance its type names, as a value', () => {
+  test('is the pickle its type names, as a value', () => {
     const node = importOf('cap:', 'stdout');
 
-    expect(node).toBeInstanceOf(FabricInstance);
+    expect(node).toBeInstanceOf(FabricPickle);
     expect(node.tag).toStrictEqual(new FabricSymbol('core.flan.ast.Import@1'));
 
     const payload = /** @type {FabricRecord} */ (node.payload);

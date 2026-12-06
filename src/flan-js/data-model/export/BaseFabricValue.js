@@ -78,7 +78,7 @@ export class BaseFabricValue {
    * Subclass-specific equality check, called only when `other` is already
    * known to be of the same type as this value: what this type's method
    * `op :==:` runs. A type whose equality involves other values (an array's
-   * elements, a record's values, an instance's tag and payload, a `quant`'s
+   * elements, a record's values, a pickle's tag and payload, a `quant`'s
    * number and unit, a `hash`'s tag and payload) compares each pair of them
    * with {@link #equals}, and so by that pair's own method.
    *
@@ -95,7 +95,7 @@ export class BaseFabricValue {
    * when `other` is already known to be of the same type as this value and
    * not to be this value: what this type's method `op :<=>:` runs. A type
    * whose order involves other values (an array's elements, a record's
-   * values, an instance's tag and payload, a `quant`'s unit and number, a
+   * values, a pickle's tag and payload, a `quant`'s unit and number, a
    * `hash`'s tag and payload) compares each pair of them with
    * {@link #compare}, and so by that pair's own method. The answer is `0`
    * exactly when {@link #_impl_equals} answers `true` for the same two
@@ -252,7 +252,7 @@ export class BaseFabricValue {
    * so that `nan` is equal to nothing and `-0.` is equal to `0.`; and two
    * `quant`s must be of one unit (else an error), and are equal as their
    * numbers are by this rule. So the rule differs from the inter-type rule
-   * only at the top: a `float` inside an array, a record, or an instance is
+   * only at the top: a `float` inside an array, a record, or a pickle is
    * compared as the inter-type rule compares it. (Objects of different
    * classes are of one type, and compare as the inter-type rule has it; that
    * may change if types and classes are ever unified.)
@@ -719,14 +719,14 @@ export class BaseFabricValue {
 
   /**
    * @type {boolean} Whether this class's values are containers, each of which
-   * is a level of nesting, as text is read: arrays, records, and instances,
+   * is a level of nesting, as text is read: arrays, records, and pickles,
    * each of which overrides this.
    */
   static IS_CONTAINER = false;
 
   /**
    * @type {number} The most levels of nesting a comparison for equality or
-   * for order goes through, each array, record, and instance a level, as
+   * for order goes through, each array, record, and pickle a level, as
    * text is read (the same count as `FormatLimits.MAX_DEPTH`, so that values
    * which can be read and written can be compared). An implementation
    * limit, not a rule of the data model; the manual's `limits.md` states it,

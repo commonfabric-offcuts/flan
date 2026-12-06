@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInstance,
+  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricPickle,
   FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -100,7 +100,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(literal))).toBe(text);
   });
 
-  test('throws a runtime error writing an instance whose tag is not a type tag', () => {
+  test('throws a runtime error writing a pickle whose tag is not a type tag', () => {
     for (const [literal, tag] of [
       ['#"x y"(1)', 'x y'], ['#""(1)', ''],
       ['#"widget"(1)', 'widget'], ['#"Abc"(1)', 'Abc'],
@@ -116,11 +116,11 @@ describe('Fvj1Stringifier.stringify()', () => {
       const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FlanRuntimeError);
-      expect(error.message).toBe(`Cannot write the instance tag \`${tag}\` as FVJ1.`);
+      expect(error.message).toBe(`Cannot write the pickle tag \`${tag}\` as FVJ1.`);
     }
   });
 
-  test('writes an instance or a hash whose tag has `_` in it, as any other', () => {
+  test('writes a pickle or a hash whose tag has `_` in it, as any other', () => {
     for (const tag of [
       'a_b@1', '_x@1', '_@1', 'x__y@1', 'A.b_c.D_@2', '_sys.beep_x.Boop_@1',
       'sys_x.Boop@1'
@@ -148,10 +148,10 @@ describe('Fvj1Stringifier.stringify()', () => {
     }
   });
 
-  test('throws a runtime error writing an instance whose tag is a standard type', () => {
+  test('throws a runtime error writing a pickle whose tag is a standard type', () => {
     const error = thrownBy(() => Fvj1Stringifier.stringify(Fval1Parser.parseOne('#Bytes@1("AQ")')));
     expect(error).toBeInstanceOf(FlanRuntimeError);
-    expect(error.message).toBe('Cannot write an instance tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.');
+    expect(error.message).toBe('Cannot write a pickle tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.');
   });
 
   test.each`
@@ -160,15 +160,15 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'#EpochDay@1("x")'}         | ${'epochDay'}
     ${'#DurationNsec@1 [1]'}      | ${'durationNsec'}
     ${'#DurationDay@1 { x: 1 }'}  | ${'durationDay'}
-  `('throws a runtime error writing an instance under the FVJ1 tag of a standard quant unit: $text', ({ text, unit }) => {
+  `('throws a runtime error writing a pickle under the FVJ1 tag of a standard quant unit: $text', ({ text, unit }) => {
     const value = Fval1Parser.parseOne(text);
     const tag   = value.tag.string;
 
-    for (const v of [value, new FabricArray([value]), new FabricInstance(new FabricSymbol('T@1'), value)]) {
+    for (const v of [value, new FabricArray([value]), new FabricPickle(new FabricSymbol('T@1'), value)]) {
       const error = thrownBy(() => Fvj1Stringifier.stringify(v));
       expect(error).toBeInstanceOf(FlanRuntimeError);
       expect(error.message)
-        .toBe(`Cannot write an instance tagged \`${tag}\` as FVJ1: the tag is FVJ1's form of a \`quant\`, written \`#quant[${unit}: <int>]\`.`);
+        .toBe(`Cannot write a pickle tagged \`${tag}\` as FVJ1: the tag is FVJ1's form of a \`quant\`, written \`#quant[${unit}: <int>]\`.`);
     }
   });
 
@@ -200,15 +200,15 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'#Unavailable@1 { reason: "error" }'} | ${'Unavailable reason `error` requires an error kind.'}
     ${'#Unavailable@1 { reason: "pending", message: "m" }'} | ${'Unavailable reason `pending` does not take a message.'}
     ${'#Unavailable@1 { reason: "pending", x: 1 }'} | ${'unexpected property `x`.'}
-  `('throws a runtime error writing an instance under a standard instance tag whose payload the tag does not take: $text', ({ text, detail }) => {
+  `('throws a runtime error writing a pickle under a standard pickle tag whose payload the tag does not take: $text', ({ text, detail }) => {
     const value = Fval1Parser.parseOne(text);
     const tag   = value.tag.string;
 
-    for (const v of [value, new FabricArray([value]), new FabricInstance(new FabricSymbol('T@1'), value)]) {
+    for (const v of [value, new FabricArray([value]), new FabricPickle(new FabricSymbol('T@1'), value)]) {
       const error = thrownBy(() => Fvj1Stringifier.stringify(v));
       expect(error).toBeInstanceOf(FlanRuntimeError);
       expect(error.message)
-        .toBe(`Cannot write an instance tagged \`${tag}\` as FVJ1: ${detail}`);
+        .toBe(`Cannot write a pickle tagged \`${tag}\` as FVJ1: ${detail}`);
     }
   });
 
@@ -218,13 +218,13 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test('throws a runtime error writing a prefixed, unversioned tag, alone or inside a value', () => {
-    const globals = new FabricInstance(new FabricSymbol('core.DataFormat'),
+    const globals = new FabricPickle(new FabricSymbol('core.DataFormat'),
       new FabricRecord([['name', new FabricSymbol('json')]]));
 
     for (const value of [globals, new FabricArray([globals])]) {
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FlanRuntimeError);
-      expect(error.message).toBe('Cannot write the instance tag `core.DataFormat` as FVJ1.');
+      expect(error.message).toBe('Cannot write the pickle tag `core.DataFormat` as FVJ1.');
     }
   });
 });
@@ -361,7 +361,7 @@ describe('Fvj1Stringifier nesting depth', () => {
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
   const escaped  = (v) => new FabricRecord([['/a', v]]);
-  const instance = (v) => new FabricInstance(TAG, v);
+  const pickle = (v) => new FabricPickle(TAG, v);
   const hash     = new FabricHash(
     new FabricSymbol('fid1'), new FabricBlob(new Uint8Array([1])));
 
@@ -374,9 +374,9 @@ describe('Fvj1Stringifier nesting depth', () => {
     ${'records'}                           | ${record}                     | ${ONE}     | ${1}
     ${'records written under `/quote`'}    | ${escaped}                    | ${ONE}     | ${1}
     ${'records written under `/object`'}   | ${escaped}                    | ${hash}    | ${1}
-    ${'instances, scalar state'}           | ${instance}                   | ${ONE}     | ${1}
-    ${'instances, array state'}            | ${(v) => instance(array(v))}  | ${ONE}     | ${2}
-    ${'mixed, a hash at the bottom'}       | ${(v) => record(escaped(instance(v)))} | ${hash}    | ${3}
+    ${'pickles, scalar state'}           | ${pickle}                   | ${ONE}     | ${1}
+    ${'pickles, array state'}            | ${(v) => pickle(array(v))}  | ${ONE}     | ${2}
+    ${'mixed, a hash at the bottom'}       | ${(v) => record(escaped(pickle(v)))} | ${hash}    | ${3}
   `('$label: written at the limit, and a runtime error one level past it', ({ make, inner, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, inner, count);
@@ -412,7 +412,7 @@ describe('Fvj1Stringifier nesting depth', () => {
   });
 
   test('throws a runtime error for a value far past the limit as quickly', () => {
-    expect(() => Fvj1Stringifier.stringify(nest(instance, ONE, 100_000)))
+    expect(() => Fvj1Stringifier.stringify(nest(pickle, ONE, 100_000)))
       .toThrow(TOO_DEEP);
   });
 });

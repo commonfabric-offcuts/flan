@@ -22,7 +22,7 @@
  * format, the entry's own `hash` is the format's outcome and is what gets
  * written. An `equals` note (two entries hash alike) needs nothing: the two
  * entries carry the same hash. An `unclaimed` note (the fixture decoded the
- * text with the named tags unregistered) needs nothing for a `labs` instance
+ * text with the named tags unregistered) needs nothing for a `labs` pickle
  * tag, which is an unknown tag here anyway, but an entry that relies on a
  * standard tag (`Bytes@1` and the like) being unclaimed describes a value this
  * project's FVJ1 reader cannot produce and is skipped. An entry with `patches`
@@ -42,8 +42,8 @@ import { argv, exit } from 'node:process';
 import { CaseWriter } from './CaseWriter.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
-/** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
-const LABS_INSTANCE_TAGS = new Set(
+/** @type {Set<string>} Tags of `labs` pickle types; unknown tags here. */
+const LABS_PICKLE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 /**
@@ -89,7 +89,7 @@ function caseTextOf(fvi, entry) {
   }
 
   for (const tag of entry.unclaimed ?? []) {
-    if (!LABS_INSTANCE_TAGS.has(tag)) {
+    if (!LABS_PICKLE_TAGS.has(tag)) {
       throw new Skip(`relies on standard tag \`${tag}\` being unclaimed`);
     }
   }

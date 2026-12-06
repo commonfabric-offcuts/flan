@@ -16,7 +16,7 @@
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/sha256": "*",
-    "@this/standard-instances": "*",
+    "@this/standard-pickles": "*",
     "@this/util": "*"
   }
 }

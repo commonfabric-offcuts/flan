@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInstance,
+  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricPickle,
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -133,7 +133,7 @@ describe('compareIntraType()', () => {
     ${'[nan]'}              | ${'[nan]'}              | ${0}
     ${'[-0.]'}              | ${'[0.]'}               | ${-1}
     ${'{ a: [nan, "x"] }'}  | ${'{ a: [nan, 5] }'}    | ${1}
-  `('of the array, record, or instance $one and $two is the inter-type answer, $expected', ({ one, two, expected }) => {
+  `('of the array, record, or pickle $one and $two is the inter-type answer, $expected', ({ one, two, expected }) => {
     const a = parse(one);
     const b = parse(two);
 
@@ -148,7 +148,7 @@ describe('compareIntraType()', () => {
     ${'"1"'}                | ${'@"1"'}               | ${'Cannot compare values of different types: `string`, `symbol`.'}
     ${'null'}               | ${'undefined'}          | ${'Cannot compare values of different types: `null`, `undefined`.'}
     ${'[1]'}                | ${'{ a: 1 }'}           | ${'Cannot compare values of different types: `array`, `record`.'}
-    ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare values of different types: `instance`, `array`.'}
+    ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare values of different types: `pickle`, `array`.'}
     ${'#quant[m: 1]'}       | ${'#quant[s: 1]'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
     ${'#quant[m: 1]'}       | ${'#quant[m: 1.]'}      | ${'Cannot compare values of different types: `int`, `float`.'}
   `('of $one and $two is the error $message', ({ one, two, message }) => {
@@ -253,7 +253,7 @@ describe('compareIntraType()', () => {
     const wraps  = [
       (a, b) => new FabricArray([a, b]),
       (a, b) => new FabricRecord([['a', a], ['b', b]]),
-      (a, b) => new FabricInstance(tag, new FabricArray([a, b]))
+      (a, b) => new FabricPickle(tag, new FabricArray([a, b]))
     ];
 
     for (const wrap of wraps) {
@@ -433,7 +433,7 @@ describe('compareIntraType()', () => {
       label          | wrap
       ${'arrays'}    | ${(v) => new FabricArray([v])}
       ${'records'}   | ${(v) => new FabricRecord([['a', v]])}
-      ${'instances'} | ${(v) => new FabricInstance(tag, v)}
+      ${'pickles'} | ${(v) => new FabricPickle(tag, v)}
     `('goes $label deep to the limit, and throws past it', ({ wrap }) => {
       const message =
         `Cannot compare the values: nesting too deep: more than ${max} levels.`;

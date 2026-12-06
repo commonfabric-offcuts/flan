@@ -17,8 +17,8 @@ import { Sha256 } from '@this/sha256';
 import { LabsFixtures } from 'flan-tester/conformance/LabsFixtures.js';
 import { CONFORMANCE_FILES } from 'flan-tester/conformance/generated/files.js';
 
-/** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
-const LABS_INSTANCE_TAGS = new Set(
+/** @type {Set<string>} Tags of `labs` pickle types; unknown tags here. */
+const LABS_PICKLE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 const fixture    = LabsFixtures.fromFiles(CONFORMANCE_FILES, LabsFixtures.HASH);
@@ -39,7 +39,7 @@ function skipReasonOf(entry) {
   }
 
   for (const tag of entry.unclaimed ?? []) {
-    if (!LABS_INSTANCE_TAGS.has(tag)) {
+    if (!LABS_PICKLE_TAGS.has(tag)) {
       return `unclaimed standard tag ${tag}`;
     }
   }

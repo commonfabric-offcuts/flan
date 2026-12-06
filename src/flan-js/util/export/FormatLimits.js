@@ -11,7 +11,7 @@ export class FormatLimits {
 
   /**
    * @type {number} The most levels of nesting a reader takes. In FVAL1 text
-   * each array, record, and instance is a level.
+   * each array, record, and pickle is a level.
    */
   static MAX_DEPTH = 512;
 

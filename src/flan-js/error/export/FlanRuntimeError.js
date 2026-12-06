@@ -560,7 +560,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An instance under one of the standard instance tags whose payload is not
+   * A pickle under one of the standard pickle tags whose payload is not
    * one the tag takes, and so has no FVJ1 state.
    *
    * @param {StandardPayloadProblem} problem The problem.
@@ -568,28 +568,28 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1BadPayload(problem) {
     return new FlanRuntimeError(
-      `Cannot write an instance tagged \`${problem.tag}\` as FVJ1: `
+      `Cannot write a pickle tagged \`${problem.tag}\` as FVJ1: `
         + problem.detail);
   }
 
   /**
-   * An instance whose tag is one of the FVJ1 standard types that stand for
+   * A pickle whose tag is one of the FVJ1 standard types that stand for
    * another of this implementation's types (`Bytes@1`, for a `blob`), and so
-   * cannot be written as an instance.
+   * cannot be written as a pickle.
    *
    * @param {string} tag The tag.
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1TagIsStandardType(tag) {
     return new FlanRuntimeError(
-      `Cannot write an instance tagged \`${tag}\` as FVJ1: the tag conflicts`
+      `Cannot write a pickle tagged \`${tag}\` as FVJ1: the tag conflicts`
         + ' with an FVJ1 standard type.');
   }
 
   /**
-   * An instance whose tag is the FVJ1 tag of one of the standard quant units
+   * A pickle whose tag is the FVJ1 tag of one of the standard quant units
    * (`EpochDay@1`, for `epochDay`), which FVJ1 gives to a `quant`, and so
-   * cannot be written as an instance.
+   * cannot be written as a pickle.
    *
    * @param {string} tag The tag.
    * @param {string} unit The unit whose tag it is.
@@ -597,7 +597,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1TagIsQuantForm(tag, unit) {
     return new FlanRuntimeError(
-      `Cannot write an instance tagged \`${tag}\` as FVJ1: the tag is FVJ1's`
+      `Cannot write a pickle tagged \`${tag}\` as FVJ1: the tag is FVJ1's`
         + ` form of a \`quant\`, written \`#quant[${unit}: <int>]\`.`);
   }
 
@@ -633,7 +633,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An instance whose tag does not fit the type tag syntax
+   * A pickle whose tag does not fit the type tag syntax
    * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVJ1.
    *
    * @param {string} tag The tag.
@@ -641,7 +641,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1TagNotEncodable(tag) {
     return new FlanRuntimeError(
-      `Cannot write the instance tag \`${tag}\` as FVJ1.`);
+      `Cannot write the pickle tag \`${tag}\` as FVJ1.`);
   }
 
   /**
@@ -684,7 +684,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An instance whose tag does not fit the type tag syntax
+   * A pickle whose tag does not fit the type tag syntax
    * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVAL1. A
    * runtime value, such as a data format (tagged `core.DataFormat`), gets
    * this error.
@@ -692,9 +692,9 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} tag The tag.
    * @returns {FlanRuntimeError} The error.
    */
-  static fval1InstanceTagNotWritable(tag) {
+  static fval1PickleTagNotWritable(tag) {
     return new FlanRuntimeError(
-      `Cannot write the instance tag \`${tag}\` as FVAL1.`);
+      `Cannot write the pickle tag \`${tag}\` as FVAL1.`);
   }
 
   /**

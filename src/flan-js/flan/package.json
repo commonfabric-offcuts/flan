@@ -28,7 +28,7 @@
     "@this/hash-sha256": "*",
     "@this/output": "*",
     "@this/sha256": "*",
-    "@this/standard-instances": "*",
+    "@this/standard-pickles": "*",
     "@this/std-builtins": "*",
     "@this/std-core": "*",
     "@this/std-print": "*",

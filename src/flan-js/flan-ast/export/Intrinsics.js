@@ -1,4 +1,4 @@
-import { FabricInstance, FabricNull } from '@this/data-model';
+import { FabricPickle, FabricNull } from '@this/data-model';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -7,17 +7,17 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * The intrinsics object of a parsed program or expression, per the manual's
  * page on Flan AST types: what the forms which parse to calls of an intrinsic
- * (the comparison, arithmetic, and bitwise operators, and the instance, array,
+ * (the comparison, arithmetic, and bitwise operators, and the pickle, array,
  * and record literals with expressions in them)
  * call their methods on. It holds nothing, and has no span (the `Call` it is
  * the target of has one), so there is one instance, which
  * {@link Intrinsics.of} returns. Evaluating it gives the intrinsics object
  * itself, without consulting the environment.
  *
- * As a value, it is the instance `core.flan.ast.Intrinsics@1(null)` (see the
+ * As a value, it is the pickle `core.flan.ast.Intrinsics@1(null)` (see the
  * manual's page on Flan AST types).
  */
-export class Intrinsics extends FabricInstance {
+export class Intrinsics extends FabricPickle {
   /**
    * Constructs an instance. Use {@link Intrinsics.of} rather than calling
    * this directly.

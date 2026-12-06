@@ -3,7 +3,7 @@ import { BaseGenerator } from './BaseGenerator.js';
 import { BlobGenerator } from './BlobGenerator.js';
 import { FloatGenerator } from './FloatGenerator.js';
 import { HashGenerator } from './HashGenerator.js';
-import { InstanceGenerator } from './InstanceGenerator.js';
+import { PickleGenerator } from './PickleGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { RecordGenerator } from './RecordGenerator.js';
 import { ScalarGenerator } from './ScalarGenerator.js';
@@ -73,7 +73,7 @@ export class MalformedGenerator extends BaseGenerator {
   static #BASES = Object.freeze([
     new ScalarGenerator(), new IntGenerator(), new FloatGenerator(),
     new StringGenerator(), new BlobGenerator(), new HashGenerator(),
-    new ArrayGenerator(), new RecordGenerator(), new InstanceGenerator()
+    new ArrayGenerator(), new RecordGenerator(), new PickleGenerator()
   ]
     .flatMap((g) => g.items(0, 0))
     .filter((item) => (item.claim !== 'error') && (item.bytes.length < 200))

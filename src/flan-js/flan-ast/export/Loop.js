@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -15,10 +15,10 @@ import { AstPayload } from '#p/AstPayload';
  * (see the manual's Flan page); there is no syntax for a bare `Loop`. Make
  * one with {@link Loop.of}.
  *
- * As a value, it is the instance `core.flan.ast.Loop@1 { expr }` (see the
+ * As a value, it is the pickle `core.flan.ast.Loop@1 { expr }` (see the
  * manual's page on Flan AST types).
  */
-export class Loop extends FabricInstance {
+export class Loop extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -85,7 +85,7 @@ export class Loop extends FabricInstance {
   static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {FlanExpression} expr The expression evaluated on each
    *   iteration.

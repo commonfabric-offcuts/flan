@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -43,7 +43,7 @@ import { AstPayload } from '#p/AstPayload';
  * and `0` for an open start); a call `(<arguments>)`, of
  * the method `op ()`; a method call `.<name>(<arguments>)`, of the method it
  * names; a prefix operator, of the operand's method it is defined as
- * calling; and a comparison operator, or an instance literal with an
+ * calling; and a comparison operator, or a pickle literal with an
  * expression in it, of the intrinsics object's method it is defined as
  * calling, with an {@link Intrinsics} node as the target. Each argument is an
  * expression node. A call may also have plain keyword arguments
@@ -53,7 +53,7 @@ import { AstPayload } from '#p/AstPayload';
  * or an optional keyword argument `<name>: ?<operand>`) is an
  * {@link Apply} instead. Make one with {@link Call.of}.
  *
- * As a value, it is the instance `core.flan.ast.Call@1 { target, name, args,
+ * As a value, it is the pickle `core.flan.ast.Call@1 { target, name, args,
  * keywords? }` (see the manual's page on Flan AST types), whose `name` is a
  * `symbol`, and whose `keywords`, present only when there are keyword
  * arguments, is an array of pairs, each keyword's `symbol` followed by its
@@ -61,7 +61,7 @@ import { AstPayload } from '#p/AstPayload';
  * gives the name as a plain JS string, as {@link Call.of} takes it, and
  * {@link #keywords} gives the keywords as plain JS strings likewise.
  */
-export class Call extends FabricInstance {
+export class Call extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -233,7 +233,7 @@ export class Call extends FabricInstance {
   static #EXPRESSION_TYPES = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {FlanExpression} target The target.
    * @param {string} name The name of the method.

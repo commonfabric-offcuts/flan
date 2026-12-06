@@ -69,7 +69,7 @@ describe('IsVoid', () => {
       expect(node.span).toEqual({ start: 0, length: 2 });
     });
 
-    test('is the instance `core.flan.ast.IsVoid@1`', () => {
+    test('is the pickle `core.flan.ast.IsVoid@1`', () => {
       const node    = IsVoid.of(Literal.of(new FabricInt(1n)));
       const payload = /** @type {*} */ (node.payload);
 

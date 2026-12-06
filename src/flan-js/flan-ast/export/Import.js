@@ -1,4 +1,4 @@
-import { FabricInstance, FabricRecord } from '@this/data-model';
+import { FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -30,7 +30,7 @@ import { AstPayload } from '#p/AstPayload';
  * alone, such as `cap:`, names the root of its namespace): `core:base`,
  * `core:dataFormats`, `cap:`, and so on.
  *
- * As a value, it is the instance
+ * As a value, it is the pickle
  * `core.flan.ast.Import@1 { source, namespace?, bindings? }` (see the
  * manual's page on Flan AST types), whose `source` is a `string`, whose
  * `namespace` (a namespace import's alone) is a `symbol`, and whose
@@ -38,7 +38,7 @@ import { AstPayload } from '#p/AstPayload';
  * `name` twice: at least one, except for a namespace import, which has the
  * field only if it has some.
  */
-export class Import extends FabricInstance {
+export class Import extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -186,7 +186,7 @@ export class Import extends FabricInstance {
   }
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {string} source The source, `<scheme>:<path>`.
    * @param {Array<ImportBinding>} bindings The bindings, in order, at least

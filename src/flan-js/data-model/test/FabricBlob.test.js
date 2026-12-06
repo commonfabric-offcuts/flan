@@ -1,5 +1,5 @@
 import {
-  FabricBlob, FabricFunction, FabricHash, FabricInstance, FabricInt,
+  FabricBlob, FabricFunction, FabricHash, FabricPickle, FabricInt,
   FabricIota, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -176,7 +176,7 @@ describe('tag-taking constructors', () => {
     const tag   = new FabricSymbol('Abc@1');
     const blob  = new FabricBlob(new Uint8Array([1]));
 
-    expect(new FabricInstance(tag, FabricString.from('x')).tag).toBe(tag);
+    expect(new FabricPickle(tag, FabricString.from('x')).tag).toBe(tag);
     expect(new FabricHash(tag, blob).tag).toBe(tag);
   });
 
@@ -185,7 +185,7 @@ describe('tag-taking constructors', () => {
 
     for (const tag of [null, undefined, 'Abc@1', new FabricString('Abc@1')]) {
       // @ts-expect-error: tags which are not symbols, on purpose
-      expect(() => new FabricInstance(tag, FabricString.from('x')))
+      expect(() => new FabricPickle(tag, FabricString.from('x')))
         .toThrow(FlanArgError);
       // @ts-expect-error: tags which are not symbols, on purpose
       expect(() => new FabricHash(tag, blob)).toThrow(FlanArgError);

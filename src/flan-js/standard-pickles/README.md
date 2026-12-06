@@ -1,16 +1,16 @@
-@this/standard-instances
+@this/standard-pickles
 ========================
 
 The standard tags of the `labs` data model that FVJ1 and `fid1` treat in ways
 of their own, each described in one place:
 
-* `StandardInstanceTag`: each of the two standard instance tags,
-  `KeyPair@1` and `Unavailable@1`, whose values are plain `instance`s here,
-  as the manual's `data-model/standard-instance-tags.md` specifies. A
+* `StandardPickleTag`: each of the two standard pickle tags,
+  `KeyPair@1` and `Unavailable@1`, whose values are plain `pickle`s here,
+  as the manual's `data-model/standard-pickle-tags.md` specifies. A
   description states the record payload its tag requires (the
-  `StandardInstanceField`s it lists, with any rules on their values), and
+  `StandardPickleField`s it lists, with any rules on their values), and
   checks a payload against it, for FVJ1, which recognizes both
-  (`StandardInstanceTag.forFvj1()`).
+  (`StandardPickleTag.forFvj1()`).
 * `StandardQuantUnit`: each of the four standard quant units, `epochNsec`,
   `epochDay`, `durationNsec`, and `durationDay`, the units of the `labs`
   temporal values, which are `quant`s here, as the manual's
@@ -28,9 +28,9 @@ package, and to it these tags and units are tags and units like any other.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md`, sections 1.4.7,
   1.4.8, and 1.4.11 through 1.4.14: the six types these tags and units stand
-  for, the payload of each instance, and the vocabularies of
+  for, the payload of each pickle, and the vocabularies of
   `Unavailable@1`; `3-json-encoding.md`, section 3: the state of each, and
   the states a reader takes; and `2-hash-byte-format.md`, sections 2, 4.9,
   4.10, 4.20, and 4.21: the tag bytes and the stream of the four temporal
   values, and sections 4.17 and 4.18: `KeyPair@1` and `Unavailable@1` hashed
-  as instances.
+  as pickles.

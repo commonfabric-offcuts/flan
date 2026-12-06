@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricArray, FabricFunction, FabricInstance, FabricInt, FabricIota,
+  FabricArray, FabricFunction, FabricPickle, FabricInt, FabricIota,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
@@ -78,7 +78,7 @@ describe('FlanHash', () => {
     const value = new FabricArray([
       new FabricInt(1n), iota(0n),
       new FabricRecord([['a', func(-1n)]]),
-      new FabricInstance(new FabricSymbol('T@1'), iota(2n))
+      new FabricPickle(new FabricSymbol('T@1'), iota(2n))
     ]);
 
     expect(stream(value)).toBe([

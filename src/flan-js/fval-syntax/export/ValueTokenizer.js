@@ -28,7 +28,7 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  *
  * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
  * `.` after a word is its own token. A tag's place is the token right after
- * an instance opener `#`, which the tokenizer notes itself, and the token
+ * a pickle opener `#`, which the tokenizer notes itself, and the token
  * after a call to {@link #expectTag}, which is how the parser marks a record
  * key's place.
  *
@@ -56,7 +56,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {?number} The position of the token in a tag's place (right after
-   * an instance opener `#`, or after {@link #expectTag}), once that token has
+   * a pickle opener `#`, or after {@link #expectTag}), once that token has
    * been scanned,
    * or `null` when the token scanned last was neither in a tag's place nor
    * one that puts the next token there. A word scanned at this position is
@@ -69,7 +69,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {boolean} Whether the next token scanned is in a tag's place: the
-   * token scanned last was an instance opener `#`, or {@link #expectTag} was
+   * token scanned last was a pickle opener `#`, or {@link #expectTag} was
    * called since.
    */
   #afterTagOpen = false;
@@ -110,7 +110,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * Puts the next token scanned in a tag's place, so that a word there may
-   * be hierarchical (see the class header), as after an instance opener.
+   * be hierarchical (see the class header), as after a pickle opener.
    * The parser calls this right before reading a record key, whose unquoted
    * form is the tag syntax. Like the place an opener makes, it is keyed by
    * the position of that token, so peeking at the token and then reading it

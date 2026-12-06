@@ -94,7 +94,7 @@ describe('Function', () => {
       expect(node.span).toBeNull();
     });
 
-    test('is the instance `core.flan.ast.Function@1`', () => {
+    test('is the pickle `core.flan.ast.Function@1`', () => {
       const node = Function.of(null, [{ name: 'r', kind: 'rest' }],
         Literal.of(new FabricInt(1n)));
       const payload = /** @type {*} */ (node.payload);

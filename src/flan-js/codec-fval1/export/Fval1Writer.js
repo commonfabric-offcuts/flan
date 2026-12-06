@@ -12,7 +12,7 @@ import {
 /**
  * @typedef {(tag: string, kind: string, spaced: boolean) => string}
  *   TypeTagText Function that makes the output text of a tag of the given
- *   kind: `instance` for an instance type tag, `hash` for a hash algorithm
+ *   kind: `pickle` for a pickle type tag, `hash` for a hash algorithm
  *   tag, or `quantUnit` for a quant's unit; `spaced` says whether the output
  *   is indented (and so a `\u{...}` escape of more than one code point
  *   in it is written with `, ` between them, and otherwise with `,`).
@@ -59,14 +59,14 @@ export class Fval1Writer {
    *
    * @param {IntfOutputSink} out Where to write.
    * @param {number} [maxDepth] The most levels of nesting to write, counted as
-   *   FVAL1's reader counts them: each array, record, and instance is a
+   *   FVAL1's reader counts them: each array, record, and pickle is a
    *   level. A value nested deeper is a runtime error. Default
    *   `FormatLimits.MAX_DEPTH`, what FVAL1 reads; `Infinity` for no limit, for
    *   a form that is never read back.
    * @param {TypeTagText} [tagText] Function that makes the output text of
-   *   a tag (an instance type tag, a hash algorithm tag, or a quant's unit),
+   *   a tag (a pickle type tag, a hash algorithm tag, or a quant's unit),
    *   the only difference in writing that the layout allows. Default FVAL1's,
-   *   which writes an instance tag only if it fits the type tag syntax, and a
+   *   which writes a pickle tag only if it fits the type tag syntax, and a
    *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
    *   `TagSyntax`), as itself, and throws a runtime error for any other.
    * @param {boolean} [writesIdentity] Whether to write a value FVAL1 has no
@@ -182,9 +182,9 @@ export class Fval1Writer {
         break;
       }
 
-      case 'instance': {
+      case 'pickle': {
         Fval1Writer.#checkLevels(levels);
-        this.#compactInstance(value, levels - 1);
+        this.#compactPickle(value, levels - 1);
         break;
       }
 
@@ -269,9 +269,9 @@ export class Fval1Writer {
         break;
       }
 
-      case 'instance': {
+      case 'pickle': {
         Fval1Writer.#checkLevels(levels);
-        this.#indentedInstance(value, indent, levels - 1);
+        this.#indentedPickle(value, indent, levels - 1);
         break;
       }
 
@@ -410,32 +410,32 @@ export class Fval1Writer {
   }
 
   /**
-   * Makes the text an instance begins with: the `#` marker and the tag, one
+   * Makes the text a pickle begins with: the `#` marker and the tag, one
    * piece (as a symbol's `@` is part of its piece).
    *
-   * @param {BaseFabricValue} instance The instance.
+   * @param {BaseFabricValue} pickle The pickle.
    * @param {boolean} spaced Whether the output is indented.
    * @returns {string} The text.
    * @throws {FlanRuntimeError} Thrown if the tag cannot be written.
    */
-  #instanceTagText(instance, spaced) {
-    return `#${this.#tagText(instance.tag.string, 'instance', spaced)}`;
+  #pickleTagText(pickle, spaced) {
+    return `#${this.#tagText(pickle.tag.string, 'pickle', spaced)}`;
   }
 
   /**
-   * Writes an instance in compact form: the tag text (`#<tag>`), then the
+   * Writes a pickle in compact form: the tag text (`#<tag>`), then the
    * payload, directly if it is an array or a record and in parentheses
    * otherwise.
    *
-   * @param {BaseFabricValue} instance The instance.
+   * @param {BaseFabricValue} pickle The pickle.
    * @param {number} levels How many more levels of nesting may open in the
    *   payload's place.
    */
-  #compactInstance(instance, levels) {
+  #compactPickle(pickle, levels) {
     const out     = this.#out;
-    const payload = instance.payload;
+    const payload = pickle.payload;
 
-    out.emit(SpanKind.TYPE, this.#instanceTagText(instance, false));
+    out.emit(SpanKind.TYPE, this.#pickleTagText(pickle, false));
 
     if (Fval1Writer.#isBracketed(payload)) {
       this.#compact(payload, levels);
@@ -447,20 +447,20 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes an instance in indented form: as {@link #compactInstance},
+   * Writes a pickle in indented form: as {@link #compactPickle},
    * with a space between the tag text and an array or record payload, and
    * the payload at the value's own level.
    *
-   * @param {BaseFabricValue} instance The instance.
+   * @param {BaseFabricValue} pickle The pickle.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {number} levels How many more levels of nesting may open in the
    *   payload's place.
    */
-  #indentedInstance(instance, indent, levels) {
+  #indentedPickle(pickle, indent, levels) {
     const out     = this.#out;
-    const payload = instance.payload;
+    const payload = pickle.payload;
 
-    out.emit(SpanKind.TYPE, this.#instanceTagText(instance, true));
+    out.emit(SpanKind.TYPE, this.#pickleTagText(pickle, true));
 
     if (Fval1Writer.#isBracketed(payload)) {
       out.emit(SpanKind.WHITESPACE, ' ');
@@ -724,21 +724,21 @@ export class Fval1Writer {
 
   /**
    * Makes FVAL1's output text of a tag: the tag itself, if it fits the type
-   * tag syntax (an instance tag) or the tag syntax (a hash tag or a unit).
+   * tag syntax (a pickle tag) or the tag syntax (a hash tag or a unit).
    *
    * @param {string} tag The tag's text, its symbol's string.
-   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   * @param {string} kind The kind of tag: `pickle`, `hash`, or
    *   `quantUnit`.
    * @returns {string} The text.
    * @throws {FlanRuntimeError} Thrown if the tag is outside the syntax.
    */
   static #fval1TagText(tag, kind) {
     switch (kind) {
-      case 'instance': {
+      case 'pickle': {
         if (TagSyntax.isTypeTag(tag)) {
           return tag;
         }
-        throw FlanRuntimeError.fval1InstanceTagNotWritable(tag);
+        throw FlanRuntimeError.fval1PickleTagNotWritable(tag);
       }
 
       case 'hash': {
@@ -810,7 +810,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Indicates whether an instance's payload is written directly after the
+   * Indicates whether a pickle's payload is written directly after the
    * tag, with its own brackets (an array or a record), rather than in
    * parentheses.
    *

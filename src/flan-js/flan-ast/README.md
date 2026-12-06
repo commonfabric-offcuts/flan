@@ -32,7 +32,7 @@ expression. An expression is one of:
   `args`, and its plain keyword arguments, if any, as `keywords` (pairs of a
   keyword and its expression, in the order written). Every getter call,
   method call, bracket form, and call, every prefix operator, and every
-  comparison, arithmetic, bitwise, and coercion (`as`) operator is one, and so are computed instance, array, and record
+  comparison, arithmetic, bitwise, and coercion (`as`) operator is one, and so are computed pickle, array, and record
   literals, which desugar to calls of the intrinsics object's methods and of
   arrays' `append` and `concat` and records' `with`, `without`, and
   `overlay`. The target of a call of the intrinsics object is an
@@ -62,13 +62,13 @@ evaluated in must bind: for a program, those a statement refers to with no
 declaration before it, scoping being lexical. `FreeVariables.occurrencesOf()`
 gives the first variable node of each, with its span.
 
-Each node is also a value of the data model: a `FabricInstance` tagged
+Each node is also a value of the data model: a `FabricPickle` tagged
 `core.flan.ast.<ClassName>@1` (each class's `TAG`) whose payload is a record
 of the node's fields, as the manual's page on Flan AST types specifies, with
 an optional `span` (each node's `span` getter), each of whose fields is
 optional too, a node without a `path` inheriting the nearest enclosing
 node's. The classes add getters over those fields and no `_model_` members,
-so a node is equal to, and does just what, a plain instance with its tag and
+so a node is equal to, and does just what, a plain pickle with its tag and
 payload does. No node keeps its source text; its span stands in for it.
 `FlanAst.withoutSpans()` gives a node with every span taken out,
 `FlanAst.withSpan()` one with another span of its own, and

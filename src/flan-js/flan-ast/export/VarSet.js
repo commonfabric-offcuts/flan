@@ -1,4 +1,4 @@
-import { FabricBoolean, FabricInstance } from '@this/data-model';
+import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -17,14 +17,14 @@ import { AstPayload } from '#p/AstPayload';
  * hold. It is a statement, not an expression: it has no value. Make one with
  * {@link VarSet.of}.
  *
- * As a value, it is the instance
+ * As a value, it is the pickle
  * `core.flan.ast.VarSet@1 { name, expr, optional? }` (see the manual's page
  * on Flan AST types), whose `name` is a `symbol`, and whose `optional`, the
  * `boolean` `true`, is there only for an optional assignment; the getter
  * {@link #name} gives the name as a plain JS string, as {@link VarSet.of}
  * takes it.
  */
-export class VarSet extends FabricInstance {
+export class VarSet extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -112,7 +112,7 @@ export class VarSet extends FabricInstance {
   static TAG = AstPayload.tag('VarSet');
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.

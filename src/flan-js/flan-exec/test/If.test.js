@@ -104,7 +104,7 @@ describe('If', () => {
       expect(two.else).toBe(v);
     });
 
-    test('is the instance `core.flan.ast.If@1` with the fields', () => {
+    test('is the pickle `core.flan.ast.If@1` with the fields', () => {
       const node = If.of(t, v, v);
 
       expect(node.tag.string).toBe('core.flan.ast.If@1');

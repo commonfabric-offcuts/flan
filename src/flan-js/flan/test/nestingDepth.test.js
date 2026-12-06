@@ -6,7 +6,7 @@
  */
 
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricInstance, FabricRecord,
+  FabricArray, FabricBlob, FabricFloat, FabricPickle, FabricRecord,
   FabricSymbol, FlanRuntimeError, FlanSyntaxError, FormatLimits,
   Fval1Parser, Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, JsonParser,
   JsonStringifier
@@ -48,8 +48,8 @@ const LEVELS = {
     fvj1:  ['[{"/hole":1},', ']'],
     json:  null
   },
-  instance: {
-    make:  (v) => new FabricInstance(new FabricSymbol('T@1'), v),
+  pickle: {
+    make:  (v) => new FabricPickle(new FabricSymbol('T@1'), v),
     fval1: ['#T@1(', ')'],
     fvj1:  ['{"/T@1":', '}'],
     json:  null

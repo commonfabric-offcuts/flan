@@ -16,7 +16,7 @@
  */
 export class ValueFrame {
   /**
-   * @type {string} What is open: `array`, `record`, or `instance`.
+   * @type {string} What is open: `array`, `record`, or `pickle`.
    */
   kind;
 
@@ -42,7 +42,7 @@ export class ValueFrame {
   /**
    * @type {number} The parser's count of parts, `void` record entries, and
    * spread entries when this container opened, for telling at its close
-   * whether it holds any, at any depth. For a record or an instance (an array
+   * whether it holds any, at any depth. For a record or a pickle (an array
    * keeps {@link #items} instead).
    */
   nonValues = 0;
@@ -81,12 +81,12 @@ export class ValueFrame {
   open = null;
 
   /**
-   * @type {?FabricSymbol|object} The tag (a symbol, or a part). For an
-   * instance.
+   * @type {?FabricSymbol|object} The tag (a symbol, or a part). For a
+   * pickle.
    */
   tag = null;
 
-  /** @type {boolean} Whether a `)` closes the payload. For an instance. */
+  /** @type {boolean} Whether a `)` closes the payload. For a pickle. */
   closeParen = false;
 
   /**

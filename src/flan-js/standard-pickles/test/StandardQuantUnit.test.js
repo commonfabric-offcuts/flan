@@ -1,4 +1,4 @@
-import { StandardQuantUnit } from '@this/standard-instances';
+import { StandardQuantUnit } from '@this/standard-pickles';
 
 describe('StandardQuantUnit', () => {
   test('describes the four units, each with its FVJ1 tag and tag byte', () => {

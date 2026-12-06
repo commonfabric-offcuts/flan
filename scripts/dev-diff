@@ -44,7 +44,7 @@
 # so on). A block with `rewrite` lines is a scoped rewrite rule; one without
 # them explains every run it applies to:
 #
-#     expect hash-is-plain-instance-hash
+#     expect hash-is-plain-pickle-hash
 #       modes: hash
 #       input: /KeyPair@1/
 #       stdout: /^#base64\[fid1:[-_A-Za-z0-9]{43}\]\n$/

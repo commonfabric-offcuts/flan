@@ -3,7 +3,7 @@ import { BlobGenerator } from './BlobGenerator.js';
 import { DocumentGenerator } from './DocumentGenerator.js';
 import { FloatGenerator } from './FloatGenerator.js';
 import { HashGenerator } from './HashGenerator.js';
-import { InstanceGenerator } from './InstanceGenerator.js';
+import { PickleGenerator } from './PickleGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { MalformedGenerator } from './MalformedGenerator.js';
 import { NestingGenerator } from './NestingGenerator.js';
@@ -34,7 +34,7 @@ export class Generators {
     new QuantGenerator(),
     new ArrayGenerator(),
     new RecordGenerator(),
-    new InstanceGenerator(),
+    new PickleGenerator(),
     new NestingGenerator(),
     new DocumentGenerator(),
     new MalformedGenerator()

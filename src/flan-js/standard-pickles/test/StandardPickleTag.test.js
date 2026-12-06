@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { StandardInstanceTag } from '@this/standard-instances';
+import { StandardPickleTag } from '@this/standard-pickles';
 
 /** @typedef {import('@this/error').StandardPayloadProblem} Problem */
 
@@ -9,23 +9,23 @@ const payloadOf = (text) => Fval1Parser.parseOne(text);
  * Finds the description of a tag which has one.
  *
  * @param {string} tag The tag.
- * @returns {StandardInstanceTag} The description.
+ * @returns {StandardPickleTag} The description.
  */
 const described = (tag) =>
-  /** @type {StandardInstanceTag} */ (StandardInstanceTag.forFvj1(tag));
+  /** @type {StandardPickleTag} */ (StandardPickleTag.forFvj1(tag));
 
-describe('StandardInstanceTag', () => {
+describe('StandardPickleTag', () => {
   test('describes the two tags, which FVJ1 recognizes, and only those', () => {
-    expect(StandardInstanceTag.ALL.map((d) => d.tag))
+    expect(StandardPickleTag.ALL.map((d) => d.tag))
       .toStrictEqual(['KeyPair@1', 'Unavailable@1']);
 
-    for (const d of StandardInstanceTag.ALL) {
-      expect(StandardInstanceTag.forFvj1(d.tag)).toBe(d);
+    for (const d of StandardPickleTag.ALL) {
+      expect(StandardPickleTag.forFvj1(d.tag)).toBe(d);
       expect(Object.isFrozen(d)).toBe(true);
     }
 
     for (const tag of ['KeyPair@2', 'x.KeyPair@1', 'EpochDay@1', 'Bytes@1', '']) {
-      expect(StandardInstanceTag.forFvj1(tag)).toBeNull();
+      expect(StandardPickleTag.forFvj1(tag)).toBeNull();
     }
   });
 

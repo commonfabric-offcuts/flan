@@ -204,7 +204,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `--map`), `Verdict.js` (identical, explained, or the class of the
     difference), and `Difference.js` (an unexplained one, in full).
   * `examples/`: example `--expect` files: for a change to two standard
-    instance tags, with the `--map` file it was run with, and for others,
+    pickle tags, with the `--map` file it was run with, and for others,
     one with the `--programs` file it was run with.
   * The output: `DiffReport.js` (the counts and the report's lines),
     `DifferenceFiles.js` (`--out`; Node), and `DiffOptions.js` (the

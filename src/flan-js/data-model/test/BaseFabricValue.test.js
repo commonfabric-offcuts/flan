@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricHash, FabricInstance, FabricInt, FabricNull,
+  FabricFunction, FabricHash, FabricPickle, FabricInt, FabricNull,
   FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -44,8 +44,8 @@ describe('BaseFabricValue', () => {
 
   test('knows all fifteen types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
-      'array', 'blob', 'boolean', 'float', 'hash', 'instance', 'int', 'iota',
-      'null', 'object', 'quant', 'record', 'string', 'symbol', 'undefined'
+      'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'null',
+      'object', 'pickle', 'quant', 'record', 'string', 'symbol', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FlanArgError);
@@ -380,9 +380,9 @@ describe('BaseFabricValue', () => {
       ${'an array'}            | ${(part) => new FabricArray([int(0), part])}
       ${'an array with holes'} | ${(part) => holey(part)}
       ${'a record'}            | ${(part) => new FabricRecord([['a', int(0)], ['b', part]])}
-      ${'an instance'}         | ${(part) => new FabricInstance(sym('T@1'), part)}
+      ${'a pickle'}         | ${(part) => new FabricPickle(sym('T@1'), part)}
       ${'a quant'}             | ${(part) => new FabricQuant(sym('u'), part)}
-      ${'containers in turn'}  | ${(part) => new FabricArray([new FabricRecord([['a', new FabricInstance(sym('T@1'), part)]])])}
+      ${'containers in turn'}  | ${(part) => new FabricArray([new FabricRecord([['a', new FabricPickle(sym('T@1'), part)]])])}
     `('$label calls the method of its own part, with the other\'s', ({ make }) => {
       const mine   = new RecorderInt(1n);
       const theirs = int(1);
@@ -409,7 +409,7 @@ describe('BaseFabricValue', () => {
 
     test.each`
       label            | make
-      ${'an instance'} | ${(tag) => new FabricInstance(tag, int(1))}
+      ${'a pickle'} | ${(tag) => new FabricPickle(tag, int(1))}
       ${'a quant'}     | ${(tag) => new FabricQuant(tag, int(1))}
       ${'a hash'}      | ${(tag) => new FabricHash(tag, BLOB)}
     `('$label calls the method of its own tag or unit', ({ make }) => {
@@ -534,13 +534,13 @@ describe('singletons and constructors', () => {
     // @ts-expect-error: a number for a symbol's name, on purpose
     expect(() => new FabricSymbol(1)).toThrow(FlanArgError);
     // @ts-expect-error: a bigint for a value, on purpose
-    expect(() => new FabricInstance(sym('T'), 1n)).toThrow(FlanArgError);
+    expect(() => new FabricPickle(sym('T'), 1n)).toThrow(FlanArgError);
     // @ts-expect-error: a number for a symbol, on purpose
-    expect(() => new FabricInstance(1, int(1))).toThrow(FlanArgError);
+    expect(() => new FabricPickle(1, int(1))).toThrow(FlanArgError);
     // @ts-expect-error: a string for a symbol, on purpose
-    expect(() => new FabricInstance('T', int(1))).toThrow('`tag` must be of type `FabricSymbol`.');
+    expect(() => new FabricPickle('T', int(1))).toThrow('`tag` must be of type `FabricSymbol`.');
     // @ts-expect-error: a `FabricString` for a symbol, on purpose
-    expect(() => new FabricInstance(str('T'), int(1))).toThrow(FlanArgError);
+    expect(() => new FabricPickle(str('T'), int(1))).toThrow(FlanArgError);
     // @ts-expect-error: a `Uint8Array` for a blob, on purpose
     expect(() => new FabricHash(sym('h'), new Uint8Array([1]))).toThrow(FlanArgError);
     // @ts-expect-error: a string for a symbol, on purpose
@@ -565,13 +565,13 @@ describe('singletons and constructors', () => {
   });
 
   test('model getters yield values; implementation getters yield JS', () => {
-    const instance = parse('#Donut@2 { filled: false }');
-    expect(instance['_model_get tag']()).toBeInstanceOf(FabricSymbol);
-    expect(instance['_model_get tag']().string).toBe('Donut@2');
-    expect(instance.tag).toBe(instance['_model_get tag']());
-    expect(instance.tag.equals(sym('Donut@2'))).toBe(true);
-    expect(instance['_model_get payload']()).toBeInstanceOf(FabricRecord);
-    expect(instance.payload).toBe(instance['_model_get payload']());
+    const pickle = parse('#Donut@2 { filled: false }');
+    expect(pickle['_model_get tag']()).toBeInstanceOf(FabricSymbol);
+    expect(pickle['_model_get tag']().string).toBe('Donut@2');
+    expect(pickle.tag).toBe(pickle['_model_get tag']());
+    expect(pickle.tag.equals(sym('Donut@2'))).toBe(true);
+    expect(pickle['_model_get payload']()).toBeInstanceOf(FabricRecord);
+    expect(pickle.payload).toBe(pickle['_model_get payload']());
 
     const hash = parse('#base64 [h: AAEC]');
     expect(hash['_model_get tag']()).toBeInstanceOf(FabricSymbol);
@@ -611,7 +611,7 @@ describe('methods', () => {
   });
 
   test('declaring a variadic method checks that the class has it', () => {
-    class NoSuch extends FabricInstance {
+    class NoSuch extends FabricPickle {
       static declare() { this._prot_variadic('noSuch'); }
     }
 
@@ -689,7 +689,7 @@ describe('equals() of deeply nested values', () => {
    * kinds, around a value at the bottom.
    *
    * @param {Array<string>} kinds The kinds of level, in the order they repeat:
-   *   `array`, `record`, `instance`, or `holes` (an array with a hole before
+   *   `array`, `record`, `pickle`, or `holes` (an array with a hole before
    *   its element).
    * @param {BaseFabricValue} inner The value at the bottom.
    * @param {number} [depth] The depth; by default the limit, `DEPTH`.
@@ -710,8 +710,8 @@ describe('equals() of deeply nested values', () => {
           break;
         }
 
-        case 'instance': {
-          value = new FabricInstance(TAG, value);
+        case 'pickle': {
+          value = new FabricPickle(TAG, value);
           break;
         }
 
@@ -735,8 +735,8 @@ describe('equals() of deeply nested values', () => {
     label          | kinds
     ${'arrays'}    | ${['array']}
     ${'records'}   | ${['record']}
-    ${'instances'} | ${['instance']}
-    ${'mixed'}     | ${['array', 'record', 'instance', 'holes']}
+    ${'pickles'} | ${['pickle']}
+    ${'mixed'}     | ${['array', 'record', 'pickle', 'holes']}
   `('throws for $label one level past the limit, and not at it', ({ kinds }) => {
     const MESSAGE =
       'Cannot compare the values: nesting too deep: more than 512 levels.';
@@ -784,8 +784,8 @@ describe('equals() of deeply nested values', () => {
       .equals(new FabricArray([int(2), deeper]))).toBe(false);
     expect(new FabricRecord([['a', deep]])
       .equals(new FabricRecord([['b', deeper]]))).toBe(false);
-    expect(new FabricInstance(TAG, deep)
-      .equals(new FabricInstance(sym('U@1'), deeper))).toBe(false);
+    expect(new FabricPickle(TAG, deep)
+      .equals(new FabricPickle(sym('U@1'), deeper))).toBe(false);
     expect(deep.equals(new FabricRecord([['a', deeper]]))).toBe(false);
 
     // A value is equal to itself, whatever is in it.
@@ -812,8 +812,8 @@ describe('equals() of deeply nested values', () => {
     label          | kinds
     ${'arrays'}    | ${['array']}
     ${'records'}   | ${['record']}
-    ${'instances'} | ${['instance']}
-    ${'mixed'}     | ${['array', 'record', 'instance', 'holes']}
+    ${'pickles'} | ${['pickle']}
+    ${'mixed'}     | ${['array', 'record', 'pickle', 'holes']}
   `('compares $label at the limit: equal, and differing only at the bottom, either way round', ({ kinds }) => {
     const one   = nest(kinds, int(1));
     const same  = nest(kinds, int(1));
@@ -849,14 +849,14 @@ describe('equals() of deeply nested values', () => {
       return value;
     };
 
-    const base = withMiddle((v) => new FabricInstance(TAG, v));
+    const base = withMiddle((v) => new FabricPickle(TAG, v));
     const pairs = [
-      withMiddle((v) => new FabricInstance(sym('U@1'), v)),
+      withMiddle((v) => new FabricPickle(sym('U@1'), v)),
       withMiddle((v) => new FabricRecord([['a', v]])),
       withMiddle((v) => new FabricArray([v]))
     ];
 
-    const same = withMiddle((v) => new FabricInstance(TAG, v));
+    const same = withMiddle((v) => new FabricPickle(TAG, v));
 
     expect(base.equals(same)).toBe(true);
 

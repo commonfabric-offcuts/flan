@@ -1,16 +1,16 @@
 import { BaseGenerator } from './BaseGenerator.js';
 
 /**
- * Generator of `instance`s: under each of the two standard instance tags
+ * Generator of `pickle`s: under each of the two standard pickle tags
  * with valid and malformed payloads, under tags of other types with each
- * payload form, and the malformed forms beside them. (The instances under the
+ * payload form, and the malformed forms beside them. (The pickles under the
  * FVJ1 tags of the standard quant units are `QuantGenerator`'s.)
  */
-export class InstanceGenerator extends BaseGenerator {
+export class PickleGenerator extends BaseGenerator {
   /** Constructs an instance. */
   constructor() {
-    super('instances',
-      '`instance`s of the two standard tags, with valid and malformed '
+    super('pickles',
+      '`pickle`s of the two standard tags, with valid and malformed '
       + 'payloads, and of other tags');
     Object.freeze(this);
   }
@@ -25,7 +25,7 @@ export class InstanceGenerator extends BaseGenerator {
       `{algorithm: "Ed25519", ${key}}`,
       '{algorithm: "RSA-PSS", privateKey: #0x[], publicKey: #0x[]}'
     ]) {
-      result.push(this._prot_item('instance', `#KeyPair@1 ${payload}`));
+      result.push(this._prot_item('pickle', `#KeyPair@1 ${payload}`));
     }
 
     for (const payload of [
@@ -41,7 +41,7 @@ export class InstanceGenerator extends BaseGenerator {
       '{reason: "error", errorKind: "network"}',
       '{reason: "error", errorKind: "decode", message: "Bad byte."}'
     ]) {
-      result.push(this._prot_item('instance', `#Unavailable@1 ${payload}`));
+      result.push(this._prot_item('pickle', `#Unavailable@1 ${payload}`));
     }
 
     for (const payload of [
@@ -59,7 +59,7 @@ export class InstanceGenerator extends BaseGenerator {
       '#Foo@4294967295(0)', '#a_b@1(1)', '#_@1(1)', '#_x.y_@2 [1]',
       '#A.b_c.D_@2 {a_b: @_}'
     ]) {
-      result.push(this._prot_item('instance', text));
+      result.push(this._prot_item('pickle', text));
     }
 
     for (const text of [
@@ -79,7 +79,7 @@ export class InstanceGenerator extends BaseGenerator {
       ['Foo@1', 'com.example.Thing@2', 'KeyPair@1', 'my_ns.Foo_@1']);
     const sign = random.pick(['', '-']);
 
-    return this._prot_item('instance',
+    return this._prot_item('pickle',
       `#${tag}(${sign}${random.digits(random.inRange(1, 30))})`);
   }
 }

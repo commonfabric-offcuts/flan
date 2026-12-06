@@ -294,7 +294,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * An unquoted instance or hash tag which does not fit the tag syntax, or
+   * An unquoted pickle or hash tag which does not fit the tag syntax, or
    * a `#` and a run beginning with a digit which is not the base `0x`.
    *
    * @param {string} word The tag as written.
@@ -673,7 +673,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * An instance tag whose `@<version>` is not a minimal whole number.
+   * A pickle tag whose `@<version>` is not a minimal whole number.
    *
    * @param {string} word The tag as written.
    * @param {object} location Where.
@@ -714,7 +714,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
+   * A pickle type tag which FVAL1 does not admit: quoted, or unquoted but
    * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
    * `widget` or `core.DataFormat`. Flan admits it, quoted or (with a prefix)
    * not.
@@ -723,25 +723,25 @@ export class FlanSyntaxError extends FlanError {
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
-  static fval1InstanceTagOutsideSyntax(text, location) {
+  static fval1PickleTagOutsideSyntax(text, location) {
     return new FlanSyntaxError(
-      `Cannot use the instance tag \`${text}\` in FVAL1: it is not a valid type tag.`,
+      `Cannot use the pickle tag \`${text}\` in FVAL1: it is not a valid type tag.`,
       location);
   }
 
   /**
    * In Flan, a `#` followed by an identifier other than the words that begin
    * forms of their own (`base64`, `quant`), an unquoted tag of one component
-   * with no version (`#widget`), which is not an instance: such an instance
+   * with no version (`#widget`), which is not a pickle: such a pickle
    * tag is written quoted.
    *
    * @param {string} text The identifier as written.
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
-  static identifierInstanceTag(text, location) {
+  static identifierPickleTag(text, location) {
     return new FlanSyntaxError(
-      `The instance tag \`${text}\` must be quoted: write \`#"${text}"\`.`,
+      `The pickle tag \`${text}\` must be quoted: write \`#"${text}"\`.`,
       location);
   }
 
@@ -1410,7 +1410,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * An integer state (a `BigInt@1`, or the count under a standard instance
+   * An integer state (a `BigInt@1`, or the count under a standard pickle
    * tag) with no bytes.
    *
    * @param {string} tag The type tag.

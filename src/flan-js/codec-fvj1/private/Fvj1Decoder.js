@@ -1,12 +1,12 @@
 import {
   FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
-  FabricInstance, FabricInt, FabricNull, FabricQuant, FabricRecord,
+  FabricPickle, FabricInt, FabricNull, FabricQuant, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  StandardInstanceTag, StandardQuantUnit
-} from '@this/standard-instances';
+  StandardPickleTag, StandardQuantUnit
+} from '@this/standard-pickles';
 import {
   Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
 } from '@this/util';
@@ -23,16 +23,16 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
  * types (a `quant` under a standard quant unit among them, from its tag's
- * description, `StandardQuantUnit`) or instances (one under a standard
- * instance tag made from its state, which is checked against the tag's
- * description, `StandardInstanceTag`), `/object` and `/quote` are unwrapped,
+ * description, `StandardQuantUnit`) or pickles (one under a standard
+ * pickle tag made from its state, which is checked against the tag's
+ * description, `StandardPickleTag`), `/object` and `/quote` are unwrapped,
  * `/hole` runs
  * become array holes, and everything else is itself. Use the static method
  * {@link Fvj1Decoder.decode}; an instance is the state of one decode.
  */
 export class Fvj1Decoder {
   /**
-   * @type {Array<Fvj1DecodeFrame>} The arrays, records, and instances open,
+   * @type {Array<Fvj1DecodeFrame>} The arrays, records, and pickles open,
    * innermost last.
    */
   #stack = [];
@@ -91,7 +91,7 @@ export class Fvj1Decoder {
   /**
    * Helper for {@link #valueFrom}, which begins decoding a node: decodes a
    * scalar, an escaped scalar, or a standard type whole, and opens an array,
-   * record, or instance, decoding it whole if it holds nothing to decode and
+   * record, or pickle, decoding it whole if it holds nothing to decode and
    * otherwise pushing it.
    *
    * @param {JsonNode} node The node.
@@ -125,11 +125,11 @@ export class Fvj1Decoder {
 
   /**
    * Begins decoding an object outside `/quote`: a record, an escape, a
-   * standard type, or an instance.
+   * standard type, or a pickle.
    *
    * @param {JsonNode} node The object node.
    * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
-   *   record or instance opened and the next step decodes one of its contents.
+   *   record or pickle opened and the next step decodes one of its contents.
    */
   #beginObject(node) {
     const reserved = Fvj1Decoder.#reservedEntryOf(node.entries);
@@ -177,10 +177,10 @@ export class Fvj1Decoder {
         Fvj1Decoder.#displayKey(key), reserved.keyLocation);
     }
 
-    const frame = this.#open('instance', node, false);
+    const frame = this.#open('pickle', node, false);
 
     frame.tag      = new FabricSymbol(tag);
-    frame.standard = StandardInstanceTag.forFvj1(tag);
+    frame.standard = StandardPickleTag.forFvj1(tag);
     frame.next     = value;
     return Fvj1Decoder.#DECODE_VALUE;
   }
@@ -235,17 +235,17 @@ export class Fvj1Decoder {
             frame.standard, /** @type {JsonNode} */ (frame.next), value);
         }
 
-        return new FabricInstance(
+        return new FabricPickle(
           /** @type {FabricSymbol} */ (frame.tag), value);
       }
     }
   }
 
   /**
-   * Opens an array, a record, or an instance, throwing a syntax error if it
+   * Opens an array, a record, or a pickle, throwing a syntax error if it
    * would be deeper than `FormatLimits.MAX_DEPTH`.
    *
-   * @param {string} kind What opens: `array`, `record`, or `instance`.
+   * @param {string} kind What opens: `array`, `record`, or `pickle`.
    * @param {JsonNode} node The node where its text starts, for the error.
    * @param {boolean} literal Whether its contents are decoded literally.
    * @returns {Fvj1DecodeFrame} Its frame, pushed.
@@ -356,10 +356,10 @@ export class Fvj1Decoder {
 
   /**
    * Decodes a node, with a new instance. We decode arrays, records, and
-   * instances in a loop over a stack of the open ones, so that the depth
+   * pickles in a loop over a stack of the open ones, so that the depth
    * decoded is bounded by memory, not by the engine's call stack. The loop
    * counts the value's levels as the format does, each array, record, and
-   * instance a level, `KeyPair@1` and `Unavailable@1` included (and an
+   * pickle a level, `KeyPair@1` and `Unavailable@1` included (and an
    * escape, `/hole` entry, or standard type's state none), and throws a syntax
    * error for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{`
    * where its text starts.
@@ -534,7 +534,7 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Checks the state of a standard instance tag, read as an instance's
+   * Checks the state of a standard pickle tag, read as a pickle's
    * payload is, against the tag, throwing a syntax
    * error if the tag does not take it. The error states the problem in the
    * state's own terms: a payload that is not a record is a state that is not
@@ -542,7 +542,7 @@ export class Fvj1Decoder {
    * or not a `Bytes@1`, located at its value; an extra property is located at
    * its key, an empty one at its value, and any other problem at the state.
    *
-   * @param {StandardInstanceTag} standard The tag's description.
+   * @param {StandardPickleTag} standard The tag's description.
    * @param {JsonNode} state The state node.
    * @param {BaseFabricValue} payload The payload read from it.
    * @throws {FlanSyntaxError} Thrown if the tag does not take the

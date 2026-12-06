@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -19,11 +19,11 @@ import { AstPayload } from '#p/AstPayload';
  * expressions side by side: the first to produce a value is the same either
  * way, and an error in `c` is reported as in one alternative, not in two.
  *
- * As a value, it is the instance
+ * As a value, it is the pickle
  * `core.flan.ast.VoidWrangler@1 { operands }` (see the manual's page on
  * Flan AST types).
  */
-export class VoidWrangler extends FabricInstance {
+export class VoidWrangler extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -85,7 +85,7 @@ export class VoidWrangler extends FabricInstance {
   static TAG = AstPayload.tag('VoidWrangler');
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {Array<FlanExpression>} operands The expressions, two or more.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.

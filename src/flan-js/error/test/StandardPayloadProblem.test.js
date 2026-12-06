@@ -16,7 +16,7 @@ describe('StandardPayloadProblem', () => {
     expect(FlanSyntaxError.fvj1StateProblem(problem, location).message)
       .toBe(`1:18: Bad state for \`Unavailable@1\`: ${detail}`);
     expect(FlanRuntimeError.fvj1BadPayload(problem).message)
-      .toBe(`Cannot write an instance tagged \`Unavailable@1\` as FVJ1: ${detail}`);
+      .toBe(`Cannot write a pickle tagged \`Unavailable@1\` as FVJ1: ${detail}`);
   });
 
   test.each`

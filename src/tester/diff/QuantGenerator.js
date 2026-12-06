@@ -5,14 +5,14 @@ import { BaseGenerator } from './BaseGenerator.js';
  * the edges and with `float`s, under other units (versioned, with a prefix,
  * in another case), with every literal form of a number and spacing and
  * comments inside, and the malformed forms beside them. Under an FVJ1 tag
- * of a standard unit, the instance beside the `quant`.
+ * of a standard unit, the pickle beside the `quant`.
  */
 export class QuantGenerator extends BaseGenerator {
   /** Constructs an instance. */
   constructor() {
     super('quants',
       '`quant`s of the standard units with `int`s and `float`s, of other '
-      + 'units, in every number form, and instances under the standard '
+      + 'units, in every number form, and pickles under the standard '
       + 'units\' FVJ1 tags');
     Object.freeze(this);
   }
@@ -33,7 +33,7 @@ export class QuantGenerator extends BaseGenerator {
       const tag = `${unit[0].toUpperCase()}${unit.slice(1)}@1`;
 
       for (const payload of ['0', '-1', '"x"', '1.5', '[1]']) {
-        result.push(this._prot_item('instance', `#${tag}(${payload})`));
+        result.push(this._prot_item('pickle', `#${tag}(${payload})`));
       }
     }
 
@@ -51,7 +51,7 @@ export class QuantGenerator extends BaseGenerator {
 
     result.push(this._prot_item('array',
       '[#quant[x: 1], #quant[x: 1.], {a: #quant[epochDay: 7]}]'));
-    result.push(this._prot_item('instance', '#T@1(#quant[epochNsec: 1])'));
+    result.push(this._prot_item('pickle', '#T@1(#quant[epochNsec: 1])'));
 
     for (const text of [
       '#quant', '#quant(1)', '#quant{x: 1}', '#quant[]', '#quant[x]',

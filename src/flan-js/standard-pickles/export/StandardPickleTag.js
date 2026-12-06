@@ -1,6 +1,6 @@
 import { StandardPayloadProblem } from '@this/error';
 
-import { StandardInstanceField } from '#x/StandardInstanceField';
+import { StandardPickleField } from '#x/StandardPickleField';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
@@ -12,28 +12,28 @@ import { StandardInstanceField } from '#x/StandardInstanceField';
  */
 
 /**
- * The description of one of the standard instance tags, per the manual's
- * `data-model/standard-instance-tags.md`: the two type tags of the `labs`
+ * The description of one of the standard pickle tags, per the manual's
+ * `data-model/standard-pickle-tags.md`: the two type tags of the `labs`
  * data model (`KeyPair@1`, `Unavailable@1`) whose values this implementation
- * holds as plain `instance`s, and which FVJ1 treats in a way of its own. Each
+ * holds as plain `pickle`s, and which FVJ1 treats in a way of its own. Each
  * description states the record payload its tag requires: the fields it
  * lists, with the rules on their values. The FVJ1 codec recognizes both, and
  * takes and writes only a payload the tag requires. Nothing else consults
  * these tags; to the data model, and to the `fid1` hasher, they are tags like
  * any other. The descriptions are fixed, and
- * {@link StandardInstanceTag.forFvj1} finds one. Instances are frozen.
+ * {@link StandardPickleTag.forFvj1} finds one. Instances are frozen.
  */
-export class StandardInstanceTag {
+export class StandardPickleTag {
   /** @type {string} The tag. */
   #tag;
 
   /**
-   * @type {ReadonlyArray<StandardInstanceField>} The fields of the record
+   * @type {ReadonlyArray<StandardPickleField>} The fields of the record
    * payload.
    */
   #fields;
 
-  /** @type {Map<string, StandardInstanceField>} The fields by key. */
+  /** @type {Map<string, StandardPickleField>} The fields by key. */
   #fieldsByKey;
 
   /**
@@ -52,7 +52,7 @@ export class StandardInstanceTag {
    * Constructs an instance.
    *
    * @param {string} tag The tag.
-   * @param {Array<StandardInstanceField>} fields The fields of the record
+   * @param {Array<StandardPickleField>} fields The fields of the record
    *   payload.
    * @param {?RuleCheck} [ruleCheck] Function that checks the rules on a
    *   record payload beyond each field's own.
@@ -73,7 +73,7 @@ export class StandardInstanceTag {
   //
 
   /**
-   * @returns {ReadonlyArray<StandardInstanceField>} The fields of the record
+   * @returns {ReadonlyArray<StandardPickleField>} The fields of the record
    * payload.
    */
   get fields() {
@@ -184,40 +184,40 @@ export class StandardInstanceTag {
   ]);
 
   /**
-   * @type {Map<string, StandardInstanceTag>} The descriptions of both tags,
+   * @type {Map<string, StandardPickleTag>} The descriptions of both tags,
    * which FVJ1 recognizes, by tag.
    */
   static #FVJ1_BY_TAG = new Map([
-    new StandardInstanceTag('KeyPair@1', [
-      new StandardInstanceField('algorithm', 'string', { nonEmpty: true }),
-      new StandardInstanceField('publicKey', 'blob'),
-      new StandardInstanceField('privateKey', 'blob')
+    new StandardPickleTag('KeyPair@1', [
+      new StandardPickleField('algorithm', 'string', { nonEmpty: true }),
+      new StandardPickleField('publicKey', 'blob'),
+      new StandardPickleField('privateKey', 'blob')
     ]),
-    new StandardInstanceTag('Unavailable@1', [
-      new StandardInstanceField('reason', 'string'),
-      new StandardInstanceField('errorKind', 'string', { opt: true }),
-      new StandardInstanceField('message', 'string', { opt: true })
-    ], (tag, values) => StandardInstanceTag.#unavailableProblemOf(tag, values))
+    new StandardPickleTag('Unavailable@1', [
+      new StandardPickleField('reason', 'string'),
+      new StandardPickleField('errorKind', 'string', { opt: true }),
+      new StandardPickleField('message', 'string', { opt: true })
+    ], (tag, values) => StandardPickleTag.#unavailableProblemOf(tag, values))
   ].map((d) => [d.tag, d]));
 
   /**
-   * @returns {Array<StandardInstanceTag>} All the descriptions: `KeyPair@1`
+   * @returns {Array<StandardPickleTag>} All the descriptions: `KeyPair@1`
    * and then `Unavailable@1`.
    */
   static get ALL() {
-    return [...StandardInstanceTag.#FVJ1_BY_TAG.values()];
+    return [...StandardPickleTag.#FVJ1_BY_TAG.values()];
   }
 
   /**
    * Finds the description of a tag, if FVJ1 recognizes it: either of the
-   * standard instance tags.
+   * standard pickle tags.
    *
    * @param {string} tag The tag.
-   * @returns {?StandardInstanceTag} The description, or `null` if the tag is
+   * @returns {?StandardPickleTag} The description, or `null` if the tag is
    *   not one of them.
    */
   static forFvj1(tag) {
-    return StandardInstanceTag.#FVJ1_BY_TAG.get(tag) ?? null;
+    return StandardPickleTag.#FVJ1_BY_TAG.get(tag) ?? null;
   }
 
   /**
@@ -234,12 +234,12 @@ export class StandardInstanceTag {
     const kind    = /** @type {*} */ (values[1])?.value;
     const message = values[2];
 
-    if (!StandardInstanceTag.#REASONS.has(reason)) {
+    if (!StandardPickleTag.#REASONS.has(reason)) {
       return StandardPayloadProblem.unavailableUnknownReason(tag, reason);
     } else if (reason === 'error') {
       if (kind === undefined) {
         return StandardPayloadProblem.unavailableErrorNeedsKind(tag);
-      } else if (!StandardInstanceTag.#ERROR_KINDS.has(kind)) {
+      } else if (!StandardPickleTag.#ERROR_KINDS.has(kind)) {
         return StandardPayloadProblem.unavailableUnknownErrorKind(tag, kind);
       }
     } else if (kind !== undefined) {

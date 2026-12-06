@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricBoolean, FabricInstance, FabricInt, FabricRecord,
+  FabricArray, FabricBoolean, FabricPickle, FabricInt, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
@@ -246,7 +246,7 @@ export class AstReader {
       for (const [key, v] of value.entries()) {
         AstReader.#checkLiteralValue(v, [...path, key]);
       }
-    } else if (value instanceof FabricInstance) {
+    } else if (value instanceof FabricPickle) {
       AstReader.#checkLiteralValue(value.payload, [...path, 'payload']);
     }
   }
@@ -421,7 +421,7 @@ export class AstReader {
   static #node(value, path, want) {
     const pathText = FlanAstErrors.pathText(path);
 
-    if (!(value instanceof FabricInstance)) {
+    if (!(value instanceof FabricPickle)) {
       throw FlanAstErrors.notANode(pathText, AstReader.#got(value));
     }
 
@@ -430,7 +430,7 @@ export class AstReader {
 
     if (match === null) {
       throw FlanAstErrors.notANode(pathText,
-        `an instance tagged \`${tag}\``);
+        `a pickle tagged \`${tag}\``);
     }
 
     const [, typeName, version] = match;
@@ -492,7 +492,7 @@ export class AstReader {
    * @param {Want} want What may stand there.
    * @param {string} kind The node's kind.
    * @param {string} typeName The node's type.
-   * @param {FabricInstance} value The node, as a value.
+   * @param {FabricPickle} value The node, as a value.
    * @param {string} pathText Where.
    */
   static #checkWant(want, kind, typeName, value, pathText) {

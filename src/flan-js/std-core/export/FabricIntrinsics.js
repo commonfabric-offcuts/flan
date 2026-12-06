@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass,
-  FabricFunction, FabricInstance, FabricInt, FabricIota, FabricObject,
+  FabricFunction, FabricPickle, FabricInt, FabricIota, FabricObject,
   FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -26,7 +26,7 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * `op <=>`, which every value has, this object included; an arithmetic or
  * bitwise one calls the first operand's method `op ` and the operator with
  * the second);
- * `instance`, which an instance with an expression in it parses to a call
+ * `pickle`, which a pickle with an expression in it parses to a call
  * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
  * records. A Flan AST's `Intrinsics` node evaluates to it, and the import
  * source `core:intrinsics` holds it, as `intrinsics`.
@@ -539,22 +539,22 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `instance`: makes an instance from a tag, which must be a
+   * The method `pickle`: makes a pickle from a tag, which must be a
    * `symbol`, and a payload of any type.
    *
    * @param {BaseFabricValue} tag The tag.
    * @param {BaseFabricValue} payload The payload.
-   * @returns {FabricInstance} The instance.
+   * @returns {FabricPickle} The pickle.
    * @throws {FlanRuntimeError} Thrown if the tag is not a `symbol`.
    */
-  _model_instance(tag, payload) {
+  _model_pickle(tag, payload) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(tag instanceof FabricSymbol)) {
       throw FlanRuntimeError.partWrongType(
-        'instance tag', ['symbol'], tag.typeName);
+        'pickle tag', ['symbol'], tag.typeName);
     }
 
-    return new FabricInstance(tag, payload);
+    return new FabricPickle(tag, payload);
   }
 
   /**

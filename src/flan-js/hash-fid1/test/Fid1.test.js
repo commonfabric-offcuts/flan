@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricHash, FabricInstance, FabricInt, FabricIota, FabricNull,
+  FabricFunction, FabricHash, FabricPickle, FabricInt, FabricIota, FabricNull,
   FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -30,19 +30,19 @@ const arr    = (...items) => {
   return builder.build();
 };
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
-const inst   = (tag, payload) => new FabricInstance(sym(tag), payload);
+const inst   = (tag, payload) => new FabricPickle(sym(tag), payload);
 const quant  = (unit, value) => new FabricQuant(sym(unit), value);
-const keyPairInstance = (algorithm, publicKey, privateKey) => inst('KeyPair@1',
+const keyPairPickle = (algorithm, publicKey, privateKey) => inst('KeyPair@1',
   rec({ algorithm: str(algorithm), privateKey, publicKey }));
 /**
- * Makes an instance tagged `Unavailable@1`.
+ * Makes a pickle tagged `Unavailable@1`.
  *
  * @param {string} reason The reason.
  * @param {?string} [errorKind] The error kind, if any.
  * @param {?string} [message] The message, if any.
- * @returns {FabricInstance} The instance.
+ * @returns {FabricPickle} The pickle.
  */
-const unavailableInstance = (reason, errorKind = null, message = null) => {
+const unavailablePickle = (reason, errorKind = null, message = null) => {
   const entries = { reason: str(reason) };
   if (errorKind !== null) {
     entries.errorKind = str(errorKind);
@@ -81,15 +81,15 @@ describe('Fid1', () => {
     ${'7.9'}  | ${quant('epochNsec', int(0n))}                                   | ${'27 01 00'}
     ${'7.10'} | ${quant('epochDay', int(42n))}                                   | ${'28 01 2a'}
     ${'7.11'} | ${new FabricHash(sym('fid1'), blob(0xde, 0xad, 0xbe, 0xef))}     | ${'29 24 04 66 69 64 31 04 de ad be ef'}
-    ${'7.13'} | ${keyPairInstance('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))} | ${'12 24 09 4b 65 79 50 61 69 72 40 31 11 24 09 61 6c 67 6f 72 69 74 68 6d 24 07 45 64 32 35 35 31 39 24 0a 70 72 69 76 61 74 65 4b 65 79 25 03 be ef 01 24 09 70 75 62 6c 69 63 4b 65 79 25 02 de ad 00'}
+    ${'7.13'} | ${keyPairPickle('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))} | ${'12 24 09 4b 65 79 50 61 69 72 40 31 11 24 09 61 6c 67 6f 72 69 74 68 6d 24 07 45 64 32 35 35 31 39 24 0a 70 72 69 76 61 74 65 4b 65 79 25 03 be ef 01 24 09 70 75 62 6c 69 63 4b 65 79 25 02 de ad 00'}
     ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
     ${'7.15'} | ${arr()}                                                         | ${'10 00'}
     ${'7.16'} | ${rec({ a: float(1), b: float(2) })}                             | ${'11 24 01 61 23 3f f0 00 00 00 00 00 00 24 01 62 23 40 00 00 00 00 00 00 00 00'}
     ${'7.17'} | ${rec({})}                                                       | ${'11 00'}
     ${'7.18'} | ${arr(float(1), FabricUndefined.INSTANCE, float(3))}             | ${'10 23 3f f0 00 00 00 00 00 00 21 23 40 08 00 00 00 00 00 00 00'}
     ${'7.18'} | ${arr(float(1), FabricNull.INSTANCE, float(3))}                  | ${'10 23 3f f0 00 00 00 00 00 00 20 23 40 08 00 00 00 00 00 00 00'}
-    ${'7.20'} | ${unavailableInstance('error', 'network', 'boom')}               | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 09 65 72 72 6f 72 4b 69 6e 64 24 07 6e 65 74 77 6f 72 6b 24 07 6d 65 73 73 61 67 65 24 04 62 6f 6f 6d 24 06 72 65 61 73 6f 6e 24 05 65 72 72 6f 72 00'}
-    ${'7.20'} | ${unavailableInstance('pending')}                                | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 06 72 65 61 73 6f 6e 24 07 70 65 6e 64 69 6e 67 00'}
+    ${'7.20'} | ${unavailablePickle('error', 'network', 'boom')}               | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 09 65 72 72 6f 72 4b 69 6e 64 24 07 6e 65 74 77 6f 72 6b 24 07 6d 65 73 73 61 67 65 24 04 62 6f 6f 6d 24 06 72 65 61 73 6f 6e 24 05 65 72 72 6f 72 00'}
+    ${'7.20'} | ${unavailablePickle('pending')}                                | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 06 72 65 61 73 6f 6e 24 07 70 65 6e 64 69 6e 67 00'}
     ${'7.22'} | ${quant('durationNsec', int(42n))}                               | ${'2e 01 2a'}
     ${'7.23'} | ${quant('durationDay', int(7n))}                                 | ${'2f 01 07'}
   `('produces the stream of example $section', ({ value, expected }) => {
@@ -110,7 +110,7 @@ describe('Fid1', () => {
     ${'blob'}                | ${blob(1, 2, 3)}                                          | ${'25 03 01 02 03'}
     ${'hash of no bytes'}    | ${new FabricHash(sym('fid1'), blob())}                    | ${'29 24 04 66 69 64 31 00'}
     ${'symbol'}              | ${new FabricSymbol('foo')}                                | ${'2a 24 03 66 6f 6f'}
-    ${'instance'}            | ${new FabricInstance(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
+    ${'pickle'}            | ${new FabricPickle(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
     ${'lone surrogate'}      | ${str('\ud800')}                                          | ${'24 03 ed a0 80'}
     ${'supplementary'}       | ${str('\u{1f600}')}                                       | ${'24 04 f0 9f 98 80'}
     ${'leading holes'}       | ${arr(hole(), hole(), int(1n))}                           | ${'10 01 02 26 01 01 00'}
@@ -145,7 +145,7 @@ describe('Fid1', () => {
     const want = hex(Sha256.digest(Utf8.encode(long)));
 
     expect(hex(Fid1.streamOf(rec({ [long]: int(1n) })))).toBe(`11f0${want}26010100`);
-    expect(hex(Fid1.streamOf(new FabricInstance(sym(long), int(1n))))).toBe(`12f0${want}260101`);
+    expect(hex(Fid1.streamOf(new FabricPickle(sym(long), int(1n))))).toBe(`12f0${want}260101`);
     expect(hex(Fid1.streamOf(new FabricSymbol(long)))).toBe(`2af0${want}`);
   });
 
@@ -233,7 +233,7 @@ describe('Fid1', () => {
     expect(valueStream(float(0))).toBe('230000000000000000');
   });
 
-  test('hashes an instance under any tag as an instance, the FVJ1 tags of the standard quant units included', () => {
+  test('hashes a pickle under any tag as a pickle, the FVJ1 tags of the standard quant units included', () => {
     expect(stream(inst('EpochDay@1', int(7n))))
       .toBe('12 24 0a 45 70 6f 63 68 44 61 79 40 31 26 01 07');
     expect(stream(inst('EpochDay@1', str('x'))))
@@ -244,7 +244,7 @@ describe('Fid1', () => {
       .toBe('12 24 07 42 79 74 65 73 40 31 26 01 01');
   });
 
-  test('hashes an instance under `KeyPair@1` or `Unavailable@1` as any instance, whatever its payload', () => {
+  test('hashes a pickle under `KeyPair@1` or `Unavailable@1` as any pickle, whatever its payload', () => {
     expect(stream(inst('KeyPair@1', int(1n))))
       .toBe('12 24 09 4b 65 79 50 61 69 72 40 31 26 01 01');
     expect(stream(inst('Unavailable@1', rec({ x: str('') }))))
@@ -437,7 +437,7 @@ function referenceStream(value) {
         break;
       }
 
-      case 'instance': {
+      case 'pickle': {
         out.push(0x12);
         text(v.tag.string);
         walk(v.payload);
@@ -649,14 +649,14 @@ function generatorsOf(random) {
       }
 
       case 14: {
-        return keyPairInstance(text(1 + below(10)), blobValue(below(40)),
+        return keyPairPickle(text(1 + below(10)), blobValue(below(40)),
           blobValue(below(70)));
       }
 
       case 15: {
         return (random() < 0.5)
-          ? unavailableInstance('pending')
-          : unavailableInstance('error', 'network',
+          ? unavailablePickle('pending')
+          : unavailablePickle('error', 'network',
             (random() < 0.5) ? null : text(below(80)));
       }
 
@@ -691,7 +691,7 @@ function generatorsOf(random) {
       }
 
       default: {
-        return new FabricInstance(sym(text(1 + below(12))), value(depth - 1));
+        return new FabricPickle(sym(text(1 + below(12))), value(depth - 1));
       }
     }
   };
@@ -752,7 +752,7 @@ describe('Fid1, against a reference built the plain way', () => {
       str(text(500)), int(integer(3)), int(integer(SIZE + 2)), blobValue(5),
       blobValue(SIZE + 3), arr(hole(300), int(-1n)),
       rec({ b: int(1n), a: str('x') }),
-      new FabricInstance(sym('Map@1'), arr()),
+      new FabricPickle(sym('Map@1'), arr()),
       new FabricHash(sym('fid1'), blobValue(32))
     ];
     const lebLength = (n) => Math.max(1, Math.ceil(Math.log2(n + 1) / 7));
@@ -832,8 +832,8 @@ describe('Fid1, against a reference built the plain way', () => {
         open:  [0x11, 0x24, 0x01, 0x6b],
         close: [0x00]
       },
-      instance: {
-        wrap:  (v) => new FabricInstance(sym('T@1'), v),
+      pickle: {
+        wrap:  (v) => new FabricPickle(sym('T@1'), v),
         open:  [0x12, 0x24, 0x03, 0x54, 0x40, 0x31],
         close: []
       }
@@ -873,7 +873,7 @@ describe('Fid1, against a reference built the plain way', () => {
       } else if ((i % 3) === 1) {
         value = rec({ [`k${i}`]: value });
       } else {
-        value = new FabricInstance(sym(`T${i}@1`), value);
+        value = new FabricPickle(sym(`T${i}@1`), value);
       }
     }
 
@@ -886,7 +886,7 @@ describe('Fid1, against a reference built the plain way', () => {
     ${'a function'}                     | ${() => new FabricFunction(new FabricIota(-1n, 'f'), 0, () => int(0n))} | ${'object'}
     ${'an array holding an `iota`'}     | ${() => arr(int(1n), new FabricIota(0n))}    | ${'iota'}
     ${'a record holding one, deep'}     | ${() => rec({ a: arr(rec({ b: new FabricIota(3n) })) })} | ${'iota'}
-    ${'an instance whose payload is one'} | ${() => new FabricInstance(sym('T@1'), new FabricIota(0n))} | ${'iota'}
+    ${'a pickle whose payload is one'} | ${() => new FabricPickle(sym('T@1'), new FabricIota(0n))} | ${'iota'}
   `('hashing $name is a runtime error', ({ make, type }) => {
     const message = `Cannot hash a value of type \`${type}\` with \`fid1\`.`;
 

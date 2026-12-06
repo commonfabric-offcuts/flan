@@ -1,7 +1,7 @@
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInstance,
+  FabricArray, FabricBlob, FabricFunction, FabricHash, FabricPickle,
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
@@ -143,10 +143,10 @@ describe('DebugStringifier', () => {
       .toBe('#core.DataFormat{"p.q":2,p.q@1:1}');
   });
 
-  test('writes an instance tag of any length or content', () => {
+  test('writes a pickle tag of any length or content', () => {
     const tag   = 'x'.repeat(300);
     const value =
-      new FabricInstance(new FabricSymbol(tag), new FabricInt(1n));
+      new FabricPickle(new FabricSymbol(tag), new FabricInt(1n));
     const hash  = new FabricHash(
       new FabricSymbol('a\u{1f600}'), new FabricBlob(new Uint8Array([1])));
 
@@ -156,7 +156,7 @@ describe('DebugStringifier', () => {
 
   test('quotes a tag past a size limit, and only then', () => {
     const write = (tag) => compact(
-      new FabricInstance(new FabricSymbol(tag), new FabricInt(1n)));
+      new FabricPickle(new FabricSymbol(tag), new FabricInt(1n)));
     const writeHash = (tag) => compact(
       new FabricHash(new FabricSymbol(tag), new FabricBlob(new Uint8Array())));
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
@@ -171,8 +171,8 @@ describe('DebugStringifier', () => {
     expect(write('a@12345678901')).toBe('#"a@12345678901"(1)');
   });
 
-  test('writes an instance with a prefixed, unversioned tag as the instance it is', () => {
-    const value  = new FabricInstance(new FabricSymbol('core.DataFormat'),
+  test('writes a pickle with a prefixed, unversioned tag as the pickle it is', () => {
+    const value  = new FabricPickle(new FabricSymbol('core.DataFormat'),
       new FabricRecord([['name', new FabricSymbol('json')]]));
     const inside = new FabricRecord([['g', new FabricArray([value])]]);
 

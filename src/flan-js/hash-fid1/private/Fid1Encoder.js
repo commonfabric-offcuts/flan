@@ -1,13 +1,13 @@
 import { FabricRecord } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
-import { StandardQuantUnit } from '@this/standard-instances';
+import { StandardQuantUnit } from '@this/standard-pickles';
 import { TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricInstance} FabricInstance */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
@@ -75,8 +75,8 @@ export class Fid1Encoder {
   /**
    * Feeds a value, as a complete tagged encoding, walking it with a stack of
    * the containers it is within: we feed an array's or record's opening tag
-   * as we reach it, then each of its items in turn, then its end tag; and an
-   * instance's tag, then its payload. No call recurses, so the depth of the
+   * as we reach it, then each of its items in turn, then its end tag; and a
+   * pickle's tag, then its payload. No call recurses, so the depth of the
    * value is bounded by memory alone.
    *
    * @param {BaseFabricValue} value The value.
@@ -102,7 +102,7 @@ export class Fid1Encoder {
       }
 
       // Feeds the innermost container's items, until one is a container
-      // (which `#feedValue()` has pushed) or an instance (whose payload is
+      // (which `#feedValue()` has pushed) or a pickle (whose payload is
       // `next`), or the items are used up.
       const top = open[depth - 1];
 
@@ -160,11 +160,11 @@ export class Fid1Encoder {
   /**
    * Feeds one value as a complete tagged encoding, except for a container:
    * of an array or record, feeds the opening tag and pushes it onto the
-   * walk's stack, for {@link #encode} to feed its items; of an instance, feeds
+   * walk's stack, for {@link #encode} to feed its items; of a pickle, feeds
    * the tag and returns the payload, for the walk to feed next.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {?BaseFabricValue} The value to feed next (an instance's
+   * @returns {?BaseFabricValue} The value to feed next (a pickle's
    *   payload), or `null` if the walk goes on from its stack.
    */
   #feedValue(value) {
@@ -207,8 +207,8 @@ export class Fid1Encoder {
         break;
       }
 
-      case 'instance': {
-        return this.#feedInstance(value);
+      case 'pickle': {
+        return this.#feedPickle(value);
       }
 
       case 'int': {
@@ -287,16 +287,16 @@ export class Fid1Encoder {
   }
 
   /**
-   * Feeds an instance: the tag byte and the tag, and then (by the walk) the
+   * Feeds a pickle: the tag byte and the tag, and then (by the walk) the
    * payload.
    *
-   * @param {FabricInstance} instance The instance.
+   * @param {FabricPickle} pickle The pickle.
    * @returns {BaseFabricValue} The payload, for the walk to feed next.
    */
-  #feedInstance(instance) {
-    this.#sink.appendByte(Fid1Encoder.#TAG_INSTANCE);
-    this.#feedString(instance.tag.string);
-    return instance.payload;
+  #feedPickle(pickle) {
+    this.#sink.appendByte(Fid1Encoder.#TAG_PICKLE);
+    this.#feedString(pickle.tag.string);
+    return pickle.payload;
   }
 
   /**
@@ -379,7 +379,7 @@ export class Fid1Encoder {
   static #TAG_HOLE        = 0x01;
   static #TAG_ARRAY       = 0x10;
   static #TAG_RECORD      = 0x11;
-  static #TAG_INSTANCE    = 0x12;
+  static #TAG_PICKLE    = 0x12;
   static #TAG_NULL        = 0x20;
   static #TAG_UNDEFINED   = 0x21;
   static #TAG_BOOLEAN     = 0x22;

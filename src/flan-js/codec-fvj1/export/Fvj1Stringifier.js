@@ -17,7 +17,7 @@ import { Fvj1Writer } from '#p/Fvj1Writer';
  * path builds no spans at all.
  *
  * A value nested deeper than FVJ1 is read (`FormatLimits.MAX_DEPTH` levels,
- * counted as the reader counts them: each array, record, and instance a level,
+ * counted as the reader counts them: each array, record, and pickle a level,
  * and an escape or a standard type's state none) is a runtime error, so that
  * what is written reads back.
  */
@@ -31,8 +31,8 @@ export class Fvj1Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @returns {string} The encoded text, with no trailing newline.
-   * @throws {FlanRuntimeError} Thrown if the value cannot be encoded: an
-   *   instance whose tag the format cannot carry.
+   * @throws {FlanRuntimeError} Thrown if the value cannot be encoded: a
+   *   pickle whose tag the format cannot carry.
    */
   static stringify(value) {
     const out = new TextSink();

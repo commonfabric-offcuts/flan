@@ -1,9 +1,9 @@
 /**
- * One property of the record payload that a standard instance tag requires
- * (see `StandardInstanceTag`): its key, the type of its value, and
+ * One property of the record payload that a standard pickle tag requires
+ * (see `StandardPickleTag`): its key, the type of its value, and
  * whether it may be absent or empty. Instances are frozen.
  */
-export class StandardInstanceField {
+export class StandardPickleField {
   /** @type {string} The key. */
   #key;
 

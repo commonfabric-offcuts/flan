@@ -1,6 +1,6 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricInstance, FabricInt,
+  BaseFabricValue, FabricArray, FabricBoolean, FabricPickle, FabricInt,
   FabricNull, FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
@@ -8,16 +8,16 @@ import { FlanAst } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
 /**
- * Makes an AST node as a plain value: an instance of a tag in the Flan AST
+ * Makes an AST node as a plain value: a pickle of a tag in the Flan AST
  * namespace, whose payload is a record of the given fields.
  *
  * @param {string} type The type's name.
  * @param {object} fields The fields, plain JS values converted as
  *   {@link v} converts them.
- * @returns {FabricInstance} The node.
+ * @returns {FabricPickle} The node.
  */
 function node(type, fields) {
-  return new FabricInstance(new FabricSymbol(`core.flan.ast.${type}@1`),
+  return new FabricPickle(new FabricSymbol(`core.flan.ast.${type}@1`),
     v(fields));
 }
 
@@ -49,7 +49,7 @@ function v(x) {
 
 const lit   = (value) => node('Literal', { value: v(value) });
 const ref   = (name) => node('VarRef', { name: `@${name}` });
-const intr  = () => new FabricInstance(
+const intr  = () => new FabricPickle(
   new FabricSymbol('core.flan.ast.Intrinsics@1'), FabricNull.INSTANCE);
 
 /**
@@ -165,11 +165,11 @@ describe('FlanAst.fromValue()', () => {
   });
 
   test.each([
-    ['not an instance', lit(1), (x) => x.payload, 'At the root: Expected a Flan AST node; got a value of type `record`.'],
-    ['an instance of another namespace', node('Literal', { value: 1 }), () => new FabricInstance(new FabricSymbol('foo.Bar@1'), FabricNull.INSTANCE), 'At the root: Expected a Flan AST node; got an instance tagged `foo.Bar@1`.'],
+    ['not a pickle', lit(1), (x) => x.payload, 'At the root: Expected a Flan AST node; got a value of type `record`.'],
+    ['a pickle of another namespace', node('Literal', { value: 1 }), () => new FabricPickle(new FabricSymbol('foo.Bar@1'), FabricNull.INSTANCE), 'At the root: Expected a Flan AST node; got a pickle tagged `foo.Bar@1`.'],
     ['an unknown type', null, () => node('Nope', {}), 'At the root: Unknown Flan AST type `core.flan.ast.Nope@1`.'],
-    ['an unknown version', null, () => new FabricInstance(new FabricSymbol('core.flan.ast.Literal@2'), v({ value: 1 })), 'At the root: Unknown Flan AST type `core.flan.ast.Literal@2`.'],
-    ['a payload that is not a record', null, () => new FabricInstance(new FabricSymbol('core.flan.ast.VarRef@1'), v([1])), 'At the root: Expected the payload of a `VarRef` to be a `record`; got a value of type `array`.'],
+    ['an unknown version', null, () => new FabricPickle(new FabricSymbol('core.flan.ast.Literal@2'), v({ value: 1 })), 'At the root: Unknown Flan AST type `core.flan.ast.Literal@2`.'],
+    ['a payload that is not a record', null, () => new FabricPickle(new FabricSymbol('core.flan.ast.VarRef@1'), v([1])), 'At the root: Expected the payload of a `VarRef` to be a `record`; got a value of type `array`.'],
     ['an `Intrinsics` payload that is not `null`', null, () => node('Intrinsics', {}), 'At the root: Expected the payload of an `Intrinsics` to be `null`; got a value of type `record`.'],
     ['a missing field', null, () => node('VarRef', {}), 'At the root: Missing field `name` of a `VarRef`.'],
     ['an unexpected field', null, () => node('VarRef', { name: '@x', nope: 1 }), 'At the root: Unexpected field `nope` in a `VarRef`.'],

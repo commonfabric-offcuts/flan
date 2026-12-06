@@ -37,7 +37,7 @@
  * describes a value this language does not have (a symbol with no registry key)
  * and is skipped; so is one with `reencode`, whose value has no text. A
  * `refused` entry that `fvi` reads without an error is skipped only if its
- * top-level tag is a `labs` instance type, an unknown tag here; any other such
+ * top-level tag is a `labs` pickle type, an unknown tag here; any other such
  * entry is reported as a finding and fails the run, except one on the
  * ahead-of-spec allowance (`AHEAD_OF_SPEC` below): a `refused` entry, named
  * there with a reason, that `fvi` deliberately reads without an error because
@@ -47,9 +47,9 @@
  * error for after all, is a finding, so the allowance cannot go stale silently.
  * Likewise, the re-encode step of a probed entry is checked against the given
  * `fvi` at generation time: where the texts differ and the top-level tag is a
- * `labs` instance type (whose state the format normalizes, as it writes `null`
+ * `labs` pickle type (whose state the format normalizes, as it writes `null`
  * for an `Error@1` name the text omits), the conversion is skipped with a note;
- * any other difference is a finding. Within an `Error@1` instance, the `name`
+ * any other difference is a finding. Within an `Error@1` pickle, the `name`
  * probe is skipped where the wire holds `null` for the name or no name at all
  * (the fixture states the error's name even then, which this project does not
  * synthesize for an unknown tag). Every skip is listed on stderr.
@@ -63,19 +63,19 @@ import { argv, exit } from 'node:process';
 import { CaseWriter } from './CaseWriter.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
-/** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
-const LABS_INSTANCE_TAGS = new Set(
+/** @type {Set<string>} Tags of `labs` pickle types; unknown tags here. */
+const LABS_PICKLE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 /**
- * @type {ReadonlyArray<string>} The named fields of an `Error@1` instance,
+ * @type {ReadonlyArray<string>} The named fields of an `Error@1` pickle,
  * which the fixture probes by name; everything else under it is an extra.
  */
 const ERROR_FIELDS = Object.freeze(['type', 'name', 'message', 'stack', 'cause']);
 
 /**
  * @type {ReadonlyMap<string, ReadonlyArray<string>>} The fields of the
- * `labs` instance types whose fields are exactly properties of the payload
+ * `labs` pickle types whose fields are exactly properties of the payload
  * record, by tag, as `value-probes.md` lists them.
  */
 const PAYLOAD_FIELDS = new Map([
@@ -210,8 +210,8 @@ function keyOf(step) {
 
 /**
  * Looks up the JSON value at a wire path within a decoded JSON body, for the
- * few places where the converter needs the wire's shape (the key count of an
- * instance's payload, and whether an `Error@1` name is written).
+ * few places where the converter needs the wire's shape (the key count of a
+ * pickle's payload, and whether an `Error@1` name is written).
  *
  * @param {*} json The JSON body.
  * @param {Array<*>} wirePath The steps, as JSON keys or indices.
@@ -228,29 +228,29 @@ function wireAt(json, wirePath) {
 }
 
 /**
- * Translates one fixture path into an expression, given the instance
- * tags encountered along the way (which decide how the steps under an instance
+ * Translates one fixture path into an expression, given the pickle
+ * tags encountered along the way (which decide how the steps under a pickle
  * map onto its payload).
  *
  * @param {Array<*>} path The fixture path.
- * @param {Map<string, string>} instanceTags Map from the JSON text of a path
- *   prefix to the instance tag found there.
+ * @param {Map<string, string>} pickleTags Map from the JSON text of a path
+ *   prefix to the pickle tag found there.
  * @returns {{ expr: string, wirePath: Array<*>, skip: ?string }} The
  *   expression, the corresponding wire path, and a reason to skip the probe
  *   (or `null`).
  */
-function translatePath(path, instanceTags) {
+function translatePath(path, pickleTags) {
   let expr       = 'it';
   const wirePath = [];
-  let   tag      = null; // The tag of the instance the path is inside, if any.
-  let   fieldAt  = -1;   // Index of the step naming the instance's field.
+  let   tag      = null; // The tag of the pickle the path is inside, if any.
+  let   fieldAt  = -1;   // Index of the step naming the pickle's field.
 
   for (let i = 0; i < path.length; i++) {
     const step   = path[i];
     const prefix = JSON.stringify(path.slice(0, i));
 
-    if (instanceTags.has(prefix)) {
-      tag     = instanceTags.get(prefix);
+    if (pickleTags.has(prefix)) {
+      tag     = pickleTags.get(prefix);
       fieldAt = i;
     }
 
@@ -329,7 +329,7 @@ function translatePath(path, instanceTags) {
 function probeChecksOf(entry, notes) {
   const json         = JSON.parse(entry.text.slice('fvj1:'.length));
   const lines        = [];
-  const instanceTags = new Map(); // Path prefix (JSON) -> tag.
+  const pickleTags = new Map(); // Path prefix (JSON) -> tag.
   const holeTotals   = new Map(); // Array expression -> total holes.
   const arrayLengths = new Map(); // Array expression -> length.
 
@@ -337,21 +337,21 @@ function probeChecksOf(entry, notes) {
     if ((typeof expected === 'object') && expected
         && (('instance' in expected) || ('unknown' in expected))) {
       const tag = expected.instance ?? expected.unknown;
-      instanceTags.set(JSON.stringify(path), tag);
+      pickleTags.set(JSON.stringify(path), tag);
     }
   }
 
   for (const [path, expected] of entry.probes) {
-    const { expr } = translatePath(path, instanceTags);
+    const { expr } = translatePath(path, pickleTags);
 
     if (typeof expected === 'string') {
       const last      = path[path.length - 1];
       const parentKey = JSON.stringify(path.slice(0, -1));
       const inError   = (path.length >= 1)
-        && (instanceTags.get(parentKey) === 'Error@1');
+        && (pickleTags.get(parentKey) === 'Error@1');
 
       if (inError && (typeof last !== 'number') && (keyOf(last) === 'name')) {
-        const payloadPath = tagPrefixWire(parentKey, instanceTags);
+        const payloadPath = tagPrefixWire(parentKey, pickleTags);
         const wireName    = wireAt(json, [...payloadPath, 'name']);
 
         if ((wireName === null) || (wireName === undefined)) {
@@ -382,14 +382,14 @@ function probeChecksOf(entry, notes) {
           : keyOf(last);
         const tagOwner = (path.length === 0)
           ? null
-          : instanceTags.get(JSON.stringify(path.slice(0, -1))) ?? null;
+          : pickleTags.get(JSON.stringify(path.slice(0, -1))) ?? null;
         lines.push({ expr: `${expr}.type.string`, value: '"record"' });
 
         if ((tagOwner === 'Error@1') && (field === 'extras')) {
           // The payload record holds the named fields as written on the wire
           // plus the extras; count its keys from the wire.
           const payloadPath = tagPrefixWire(
-            JSON.stringify(path.slice(0, -1)), instanceTags);
+            JSON.stringify(path.slice(0, -1)), pickleTags);
           const payload     = wireAt(json, payloadPath);
           lines.push(
             { expr: `${expr}.size`, value: `${Object.keys(payload).length}` });
@@ -415,9 +415,9 @@ function probeChecksOf(entry, notes) {
         break;
       }
 
-      case 'instance':
+      case 'instance': // The fixture's own name for a pickle.
       case 'unknown': {
-        lines.push({ expr: `${expr}.type.string`, value: '"instance"' });
+        lines.push({ expr: `${expr}.type.string`, value: '"pickle"' });
         lines.push({ expr: `${expr}.tag.string`, value: stringLiteral(n) });
         break;
       }
@@ -440,17 +440,17 @@ function probeChecksOf(entry, notes) {
 }
 
 /**
- * Gets the wire path of the payload of the instance at the given probe path
+ * Gets the wire path of the payload of the pickle at the given probe path
  * prefix: the steps to the tagged object, then its one tag key.
  *
  * @param {string} prefixJson The probe path prefix, as JSON.
- * @param {Map<string, string>} instanceTags The instance tags by prefix.
+ * @param {Map<string, string>} pickleTags The pickle tags by prefix.
  * @returns {Array<*>} The wire path to the payload.
  */
-function tagPrefixWire(prefixJson, instanceTags) {
+function tagPrefixWire(prefixJson, pickleTags) {
   const prefix = JSON.parse(prefixJson);
-  const tag    = instanceTags.get(prefixJson);
-  const inner  = translatePath(prefix, instanceTags).wirePath;
+  const tag    = pickleTags.get(prefixJson);
+  const inner  = translatePath(prefix, pickleTags).wirePath;
 
   return [...inner, `/${tag}`];
 }
@@ -680,7 +680,7 @@ function main() {
 
         if (actual !== expected) {
           const tag = topLevelTag(c.text);
-          if (tag && LABS_INSTANCE_TAGS.has(tag)) {
+          if (tag && LABS_PICKLE_TAGS.has(tag)) {
             notes.push(`${c.name}: skipped the re-encode (the format normalizes \`${tag}\` state, an unknown tag here).`);
             reencoded = null;
           } else {
@@ -706,7 +706,7 @@ function main() {
           continue;
         } else if (stderr === null) {
           const tag = topLevelTag(c.text);
-          if (tag && LABS_INSTANCE_TAGS.has(tag)) {
+          if (tag && LABS_PICKLE_TAGS.has(tag)) {
             throw new Skip(`an error in labs for \`${tag}\`, an unknown tag here`);
           }
           findings.push(`${c.name}: the fixture marks this text \`refused\` but fvi reads it without an error: ${c.text}`);

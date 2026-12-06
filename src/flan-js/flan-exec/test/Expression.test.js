@@ -297,8 +297,8 @@ describe('literals', () => {
     ${'@sym'}                          | ${'symbol'}    | ${0}
     ${'[1, 2]'}                        | ${'array'}     | ${0}
     ${'{ a: 1 }'}                      | ${'record'}    | ${0}
-    ${'#T@1(2)'}                       | ${'instance'}  | ${0}
-    ${'#EpochDay@1(7)'}                | ${'instance'}  | ${0}
+    ${'#T@1(2)'}                       | ${'pickle'}  | ${0}
+    ${'#EpochDay@1(7)'}                | ${'pickle'}  | ${0}
     ${'#0x [0102]'}                 | ${'blob'}      | ${0}
     ${'#base64 [x: AAEC]'}          | ${'hash'}      | ${0}
     ${'[1, 2].length'}                 | ${'int'}       | ${1}
@@ -623,19 +623,19 @@ describe('variables', () => {
     ${'#ident("x"'}        | ${'1:11: Expected `)`.'}
     ${'[#ident(1)]'}       | ${'1:9: Unexpected token `1`; expected a string.'}
     ${'# ident("x")'}      | ${'1:2: Expected a tag.'}
-    ${'#idents("x")'}      | ${'1:2: The instance tag `idents` must be quoted: write `#"idents"`.'}
-    ${'#Ident("x")'}       | ${'1:2: The instance tag `Ident` must be quoted: write `#"Ident"`.'}
+    ${'#idents("x")'}      | ${'1:2: The pickle tag `idents` must be quoted: write `#"idents"`.'}
+    ${'#Ident("x")'}       | ${'1:2: The pickle tag `Ident` must be quoted: write `#"Ident"`.'}
   `('a malformed `#ident` is a syntax error: $text', ({ text, message }) => {
     expect(() => FlanParser.parseExpression(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
-  test('`#ident` with more of a tag after it is an instance, as before', () => {
+  test('`#ident` with more of a tag after it is a pickle, as before', () => {
     const value = prepare('#ident@1("x")').evaluate(Environment.EMPTY);
 
-    expect(value.typeName).toBe('instance');
+    expect(value.typeName).toBe('pickle');
     expect(prepare('#ident.x@1("x")').evaluate(Environment.EMPTY)
-      .typeName).toBe('instance');
+      .typeName).toBe('pickle');
   });
 
   test('an unbound variable is a runtime error, with no context', () => {
@@ -1030,7 +1030,7 @@ describe('calls', () => {
     ${'value()'}            | ${'`value()`: Cannot call a value of type `array`.'}
     ${'value[0](1)'}        | ${'`value[0](1)`: Cannot call a value of type `int`.'}
     ${'pair(1, 2)(3)'}      | ${'`pair(1, 2)(3)`: Cannot call a value of type `array`.'}
-    ${'#T@1(1)(2)'}         | ${'`#T@1(1)(2)`: Cannot call a value of type `instance`.'}
+    ${'#T@1(1)(2)'}         | ${'`#T@1(1)(2)`: Cannot call a value of type `pickle`.'}
     ${'value."op ()"()'}    | ${'`value."op ()"()`: Cannot call a value of type `array`.'}
     ${'pair()'}             | ${'`pair()`: Function `pair` takes 2 arguments; got 0.'}
     ${'pair(1)'}            | ${'`pair(1)`: Function `pair` takes 2 arguments; got 1.'}

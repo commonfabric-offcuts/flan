@@ -98,7 +98,7 @@ describe('Loop', () => {
       expect(node.span).toBeNull();
     });
 
-    test('is the instance `core.flan.ast.Loop@1` with the field', () => {
+    test('is the pickle `core.flan.ast.Loop@1` with the field', () => {
       const node = Loop.of(Literal.of(new FabricInt(1n)));
 
       expect(node.tag.string).toBe('core.flan.ast.Loop@1');

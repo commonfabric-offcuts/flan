@@ -1,7 +1,7 @@
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInstance, FabricInt,
+  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricPickle, FabricInt,
   FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -273,7 +273,7 @@ describe('stringify()', () => {
           value, new FabricArray([value]),
           new FabricArray([new FabricArray([value, value])]),
           new FabricRecord([['k', value]]),
-          new FabricInstance(new FabricSymbol('T@1'), value)
+          new FabricPickle(new FabricSymbol('T@1'), value)
         ]) {
           for (const format of Fval1Stringifier.FORMATS) {
             const text = Fval1Stringifier.stringify(wrapped, format);
@@ -444,7 +444,7 @@ describe('stringify()', () => {
       .toBe('[\n  #0x[01]\n]');
   });
 
-  test('nests indentation through an instance', () => {
+  test('nests indentation through a pickle', () => {
     const value = Fval1Parser.parseOne('#Donut@2 { filled: false, coated: [1, #0x[]] }');
     expect(Fval1Stringifier.stringify(value)).toBe(
       '#Donut@2 {\n  coated: [\n    1,\n    #0x[]\n  ],\n  filled: false\n}');
@@ -527,14 +527,14 @@ describe('stringify()', () => {
 
   test.each`
     text                          | message
-    ${'#core.DataFormat {}'}         | ${'Cannot write the instance tag `core.DataFormat` as FVAL1.'}
-    ${'#"widget"(1)'}             | ${'Cannot write the instance tag `widget` as FVAL1.'}
-    ${'#"fid1"(1)'}               | ${'Cannot write the instance tag `fid1` as FVAL1.'}
-    ${'#"a.b"(1)'}                | ${'Cannot write the instance tag `a.b` as FVAL1.'}
-    ${'#"a..b"(1)'}               | ${'Cannot write the instance tag `a..b` as FVAL1.'}
-    ${'#"Odd Tag"(1)'}            | ${'Cannot write the instance tag `Odd Tag` as FVAL1.'}
-    ${'#""(1)'}                   | ${'Cannot write the instance tag `` as FVAL1.'}
-    ${'[#"x y"(1)]'}              | ${'Cannot write the instance tag `x y` as FVAL1.'}
+    ${'#core.DataFormat {}'}         | ${'Cannot write the pickle tag `core.DataFormat` as FVAL1.'}
+    ${'#"widget"(1)'}             | ${'Cannot write the pickle tag `widget` as FVAL1.'}
+    ${'#"fid1"(1)'}               | ${'Cannot write the pickle tag `fid1` as FVAL1.'}
+    ${'#"a.b"(1)'}                | ${'Cannot write the pickle tag `a.b` as FVAL1.'}
+    ${'#"a..b"(1)'}               | ${'Cannot write the pickle tag `a..b` as FVAL1.'}
+    ${'#"Odd Tag"(1)'}            | ${'Cannot write the pickle tag `Odd Tag` as FVAL1.'}
+    ${'#""(1)'}                   | ${'Cannot write the pickle tag `` as FVAL1.'}
+    ${'[#"x y"(1)]'}              | ${'Cannot write the pickle tag `x y` as FVAL1.'}
     ${'#base64["x-y": AQ]'}       | ${'Cannot write the hash tag `x-y` as FVAL1.'}
     ${'#base64[a.b: AQ]'}         | ${'Cannot write the hash tag `a.b` as FVAL1.'}
     ${'#0x["": ]'}               | ${'Cannot write the hash tag `` as FVAL1.'}
@@ -553,10 +553,10 @@ describe('stringify()', () => {
   });
 
   test('throws a runtime error for a prefixed, unversioned tag, alone or inside a value', () => {
-    const globals = new FabricInstance(new FabricSymbol('core.DataFormat'),
+    const globals = new FabricPickle(new FabricSymbol('core.DataFormat'),
       new FabricRecord([['name', new FabricSymbol('json')]]));
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
-    const message = 'Cannot write the instance tag `core.DataFormat` as FVAL1.';
+    const message = 'Cannot write the pickle tag `core.DataFormat` as FVAL1.';
 
     expect(() => Fval1Stringifier.stringify(globals)).toThrow(message);
     expect(() => Fval1Stringifier.stringify(inside, Fval1Stringifier.COMPACT))
@@ -806,11 +806,11 @@ describe('the tag size limits, on output', () => {
     ${'eleven components'}        | ${`${parts(11)}@1`}
     ${'a 101-character name'}     | ${`${name(101)}@1`}
     ${'an eleven-digit version'}  | ${'a@12345678901'}
-  `('throws a runtime error writing an instance tag of $label', ({ text }) => {
+  `('throws a runtime error writing a pickle tag of $label', ({ text }) => {
     const value = program(`#"${text}"(1)`);
 
     expect(() => Fval1Stringifier.stringify(value))
-      .toThrow(`Cannot write the instance tag \`${text}\` as FVAL1.`);
+      .toThrow(`Cannot write the pickle tag \`${text}\` as FVAL1.`);
   });
 
   test('throws a runtime error writing a hash tag past a limit', () => {
@@ -851,16 +851,16 @@ describe('nesting depth', () => {
   const QUANT    = new FabricQuant(new FabricSymbol('x'), ONE);
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
-  const instance = (v) => new FabricInstance(TAG, v);
+  const pickle = (v) => new FabricPickle(TAG, v);
 
   // Each row's `make` is `levels` levels.
   test.each`
     label                                | make                                | levels
     ${'arrays'}                          | ${array}                            | ${1}
     ${'records'}                         | ${record}                           | ${1}
-    ${'instances, scalar payload'}       | ${instance}                         | ${1}
-    ${'instances, array payload'}        | ${(v) => instance(array(v))}        | ${2}
-    ${'mixed'}                           | ${(v) => array(record(instance(v)))} | ${3}
+    ${'pickles, scalar payload'}       | ${pickle}                         | ${1}
+    ${'pickles, array payload'}        | ${(v) => pickle(array(v))}        | ${2}
+    ${'mixed'}                           | ${(v) => array(record(pickle(v)))} | ${3}
   `('$label: written at the limit, in every format, and a runtime error one level past it', ({ make, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, ONE, count);

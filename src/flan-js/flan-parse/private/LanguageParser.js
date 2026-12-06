@@ -3086,7 +3086,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     // This grammar's value parser yields values and (boxed) nodes: the calls
-    // that arrays, records, and instances with expressions in them desugar
+    // that arrays, records, and pickles with expressions in them desugar
     // to (or a literal, for one whose expressions are all literals); a value
     // is a literal.
     const value = /** @type {BaseFabricValue|NodeBox} */ (

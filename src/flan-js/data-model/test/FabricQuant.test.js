@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricFloat, FabricInstance, FabricInt, FabricQuant, FabricString,
+  FabricFloat, FabricPickle, FabricInt, FabricQuant, FabricString,
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
@@ -84,7 +84,7 @@ describe('FabricQuant', () => {
 
   test('is not a container', () => {
     expect(FabricQuant.IS_CONTAINER).toBe(false);
-    expect(new FabricInstance(sym('T@1'), quant('x', int(1)))
-      .equals(new FabricInstance(sym('T@1'), quant('x', int(1))))).toBe(true);
+    expect(new FabricPickle(sym('T@1'), quant('x', int(1)))
+      .equals(new FabricPickle(sym('T@1'), quant('x', int(1))))).toBe(true);
   });
 });

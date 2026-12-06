@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -17,10 +17,10 @@ import { AstPayload } from '#p/AstPayload';
  * `else`, for `else if`), but either branch may be any expression. Make one
  * with {@link If.of}.
  *
- * As a value, it is the instance `core.flan.ast.If@1 { test, then, else }`,
+ * As a value, it is the pickle `core.flan.ast.If@1 { test, then, else }`,
  * `else` only if there is one (see the manual's page on Flan AST types).
  */
-export class If extends FabricInstance {
+export class If extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -118,7 +118,7 @@ export class If extends FabricInstance {
   static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {FlanExpression} test The test.
    * @param {FlanExpression} thenBranch The branch for a `true` test.

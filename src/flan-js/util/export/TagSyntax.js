@@ -14,7 +14,7 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  *
  * A **type tag** is a tag that always has a version, whatever its prefixes
  * and case: `(<prefix>.)*<name>@<version>` (`Bytes@1`, `quote@1`,
- * `Sys.Boop@1`, but not `widget` or `fid1`). An instance's tag is a type tag.
+ * `Sys.Boop@1`, but not `widget` or `fid1`). A pickle's tag is a type tag.
  * An initial capital on the name is a convention for type tags, not part of
  * the syntax.
  *
@@ -24,11 +24,11 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * what Flan reads as an unquoted hash tag, and what every grammar reads as an
  * unquoted symbol (`@core.DataFormat`), and so what the writers write unquoted.
  *
- * An unquoted instance tag in Flan is the unquoted form less a single
+ * An unquoted pickle tag in Flan is the unquoted form less a single
  * identifier with no version (`widget`), which is left out so that `#`
- * followed by an identifier is not an instance. That is the one predicate both
- * for what Flan's reader takes as an unquoted instance tag and for what the
- * `debug` writer leaves unquoted ({@link #isUnquotedInstanceTag}).
+ * followed by an identifier is not a pickle. That is the one predicate both
+ * for what Flan's reader takes as an unquoted pickle tag and for what the
+ * `debug` writer leaves unquoted ({@link #isUnquotedPickleTag}).
  *
  * Each of these syntaxes is bounded: a text has at most
  * {@link TagSyntax.MAX_COMPONENTS} (ten) components, the prefixes and the
@@ -250,15 +250,15 @@ export class TagSyntax {
   }
 
   /**
-   * Indicates whether a text may be written unquoted as an instance tag in
+   * Indicates whether a text may be written unquoted as a pickle tag in
    * Flan, and so in the `debug` form: a text in the unquoted form with a
    * version or with prefixes (`Tag@1`, `core.DataFormat`), that is, any but a
    * single identifier with no version (`widget`), which is written quoted.
    *
    * @param {string} text The text.
-   * @returns {boolean} `true` iff it may be an unquoted instance tag.
+   * @returns {boolean} `true` iff it may be an unquoted pickle tag.
    */
-  static isUnquotedInstanceTag(text) {
+  static isUnquotedPickleTag(text) {
     return TagSyntax.isUnquoted(text) && !IdentifierUtil.isIdentifier(text);
   }
 

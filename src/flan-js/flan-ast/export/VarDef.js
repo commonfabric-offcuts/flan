@@ -1,4 +1,4 @@
-import { FabricBoolean, FabricInstance } from '@this/data-model';
+import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -20,14 +20,14 @@ import { AstPayload } from '#p/AstPayload';
  * is optional, `void`); any other declaration's binding never changes. Make
  * one with {@link VarDef.of}.
  *
- * As a value, it is the instance
+ * As a value, it is the pickle
  * `core.flan.ast.VarDef@1 { name, expr, optional?, mutable? }` (see the
  * manual's page on Flan AST types), whose `name` is a `symbol`, and whose
  * `optional` and `mutable`, each the `boolean` `true`, are there only for an
  * optional declaration and a mutable one; the getter {@link #name} gives the
  * name as a plain JS string, as {@link VarDef.of} takes it.
  */
-export class VarDef extends FabricInstance {
+export class VarDef extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -141,7 +141,7 @@ export class VarDef extends FabricInstance {
   static TAG = AstPayload.tag('VarDef');
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {string} name The name.
    * @param {FlanExpression} expr The expression.

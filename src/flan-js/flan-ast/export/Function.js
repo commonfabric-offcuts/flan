@@ -1,4 +1,4 @@
-import { FabricInstance, FabricRecord } from '@this/data-model';
+import { FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -41,7 +41,7 @@ import { AstPayload } from '#p/AstPayload';
  * <name>?(<params>) <block>`, or with `=> <expression>` in place of the
  * block. Make one with {@link Function.of}.
  *
- * As a value, it is the instance `core.flan.ast.Function@1 { name?, params,
+ * As a value, it is the pickle `core.flan.ast.Function@1 { name?, params,
  * expr }`, whose `name` is a `symbol` and whose `params` is an array of
  * records `{ name, kind, key? }`, each `name` a `symbol`, each `kind` the
  * symbol `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
@@ -49,7 +49,7 @@ import { AstPayload } from '#p/AstPayload';
  * (see the manual's page on Flan AST types); the getters give the names as
  * strings.
  */
-export class Function extends FabricInstance {
+export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -180,7 +180,7 @@ export class Function extends FabricInstance {
   ]);
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order.

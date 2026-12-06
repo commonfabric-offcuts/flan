@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, StringUtil } from '@this/util';
@@ -21,12 +21,12 @@ import { VarDef } from '#x/VarDef';
  * `#ident("<name>")` for any name; the two mean the same. Make one with
  * {@link VarRef.of}.
  *
- * As a value, it is the instance `core.flan.ast.VarRef@1 { name }` (see the
+ * As a value, it is the pickle `core.flan.ast.VarRef@1 { name }` (see the
  * manual's page on Flan AST types), whose `name` is a `symbol`; the getter
  * {@link #name} gives it as a plain JS string, as {@link VarRef.of} takes
  * it.
  */
-export class VarRef extends FabricInstance {
+export class VarRef extends FabricPickle {
   /** @type {string} The name. */
   #name;
 
@@ -87,7 +87,7 @@ export class VarRef extends FabricInstance {
   static TAG = AstPayload.tag('VarRef');
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {string} name The name.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.

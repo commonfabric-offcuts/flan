@@ -200,7 +200,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * An instance tagged in the Flan AST types' namespace whose tag names no
+   * A pickle tagged in the Flan AST types' namespace whose tag names no
    * type of theirs (or another version of one).
    *
    * @param {string} path Where.

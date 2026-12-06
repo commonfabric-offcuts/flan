@@ -18,7 +18,7 @@ the built-in classes, each the static `CLASS` of its object class (a
 (`@this/std-core`'s `FabricTty.RECORD`); `core:intrinsics`; and the naked
 `core:`, which holds those.
 `FabricDataFormats.RECORD` is `core:dataFormats`, the data formats by name,
-each a `FabricDataFormat`, an `instance` tagged `core.DataFormat` whose
+each a `FabricDataFormat`, a `pickle` tagged `core.DataFormat` whose
 `read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments
 through the codecs' parsers; `string`, text split into strings; and
 `flanCode`, the rest of the input as a Flan program, read as its AST through

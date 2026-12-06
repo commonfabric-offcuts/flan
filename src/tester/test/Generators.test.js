@@ -117,15 +117,15 @@ describe('the edge cases', () => {
     expect(texts).toContain(`fval1 error ${'['.repeat(513)}${']'.repeat(513)}`);
   });
 
-  test('`instances` has each standard instance tag', () => {
-    const texts = textsNamed('instances').join('\n');
+  test('`pickles` has each standard pickle tag', () => {
+    const texts = textsNamed('pickles').join('\n');
 
     for (const tag of ['KeyPair@1', 'Unavailable@1']) {
       expect(texts).toContain(`#${tag}`);
     }
   });
 
-  test('`quants` has each standard unit, and an instance under its FVJ1 tag', () => {
+  test('`quants` has each standard unit, and a pickle under its FVJ1 tag', () => {
     const texts = textsNamed('quants').join('\n');
 
     for (const [unit, tag] of [

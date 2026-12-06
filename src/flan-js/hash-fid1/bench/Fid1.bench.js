@@ -12,8 +12,8 @@
  * (`hash-fid1-strings`: short and long, of ASCII, of other characters, and
  * with unpaired surrogates) and values of a few shapes
  * (`hash-fid1-values`: the shapes of `labs`' own hashing bench, a float, a
- * record holding a value of every type JSON has no form for and instances
- * under the standard instance tags, and an array of the FVJ1 temporal values,
+ * record holding a value of every type JSON has no form for and pickles
+ * under the standard pickle tags, and an array of the FVJ1 temporal values,
  * read from FVJ1 text). Long runs of holes are hashed by
  * `array-holes-hash`, in `data-model`. No value caches
  * its hash, so each call hashes the value afresh. `scripts/dev-bench` runs
@@ -22,7 +22,7 @@
 
 import {
   Base64Url, BaseFabricValue, Flan, FabricArray, FabricBlob, FabricBoolean,
-  FabricFloat, FabricHash, FabricInstance, FabricInt, FabricNull,
+  FabricFloat, FabricHash, FabricPickle, FabricInt, FabricNull,
   FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined,
   Fval1Parser, Fval1Stringifier, Fvj1Parser, TwosComplement
 } from '@this/flan';
@@ -363,7 +363,7 @@ function fvj1TemporalText() {
 /**
  * Makes a record holding a value of each type that JSON has no form for (two
  * `quant`s, under standard quant units, which `fid1` hashes in forms of their
- * own), and an instance under each of the standard instance tags, `KeyPair@1`
+ * own), and a pickle under each of the standard pickle tags, `KeyPair@1`
  * and `Unavailable@1`.
  *
  * @returns {BaseFabricValue} The value.
@@ -372,8 +372,8 @@ function mixedValue() {
   const blob =
     new FabricBlob(Uint8Array.from({ length: 32 }, (_unused, i) => i));
   const holes    = new FabricArray.Builder();
-  const instance = (tag, payload) =>
-    new FabricInstance(new FabricSymbol(tag), payload);
+  const pickle = (tag, payload) =>
+    new FabricPickle(new FabricSymbol(tag), payload);
 
   holes.addElement(new FabricInt(1n));
   holes.addHoles(1000);
@@ -387,15 +387,15 @@ function mixedValue() {
       new FabricInt(1_700_000_000_000_000_000n))],
     ['hash', new FabricHash(new FabricSymbol('fid1'), blob)],
     ['holes', holes.build()],
-    ['instance', instance('Point@1', valueOf({ x: 1, y: 2 }))],
+    ['pickle', pickle('Point@1', valueOf({ x: 1, y: 2 }))],
     ['int', new FabricInt(2n ** 100n)],
-    ['KeyPair@1', instance('KeyPair@1', new FabricRecord([
+    ['KeyPair@1', pickle('KeyPair@1', new FabricRecord([
       ['algorithm', new FabricString('Ed25519')],
       ['privateKey', blob],
       ['publicKey', blob]
     ]))],
     ['symbol', new FabricSymbol('com.example.Thing@2')],
-    ['Unavailable@1', instance('Unavailable@1', new FabricRecord([
+    ['Unavailable@1', pickle('Unavailable@1', new FabricRecord([
       ['errorKind', new FabricString('network')],
       ['message', new FabricString('timed out')],
       ['reason', new FabricString('error')]

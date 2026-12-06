@@ -80,9 +80,9 @@ order, each depending only on those before it:
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;
   `JsonNode` and `JsonEntry` are the read structure, and `JsonText` the
   shared escaping.
-* `standard-instances/` (`@this/standard-instances`): `StandardInstanceTag`,
-  the one description of each of the two standard instance tags
-  (`KeyPair@1` and `Unavailable@1`), whose values are plain instances but
+* `standard-pickles/` (`@this/standard-pickles`): `StandardPickleTag`,
+  the one description of each of the two standard pickle tags
+  (`KeyPair@1` and `Unavailable@1`), whose values are plain pickles but
   which FVJ1 gives forms of its own, with the payload each tag takes; and
   `StandardQuantUnit`, the one description of each of the four standard
   quant units (`epochNsec` and the rest), with its FVJ1 tag and the tag byte
@@ -112,7 +112,7 @@ order, each depending only on those before it:
 * `std-core/` (`@this/std-core`): the runtime library's object classes,
   streams, the intrinsics object, and the run's inputs: `FabricIntrinsics`, the intrinsics
   object, whose methods the comparison, arithmetic, and bitwise operators
-  and the computed instance, array, and record literals call;
+  and the computed pickle, array, and record literals call;
   `FabricOutputStream`, the output stream object, a place to print to (such
   as the standard output) which hands what a program prints to its print
   sink; `FabricInputStream`, the input stream object, a place to read
@@ -128,7 +128,7 @@ order, each depending only on those before it:
   and `FabricDataFormats`, the data formats (`core:dataFormats`), each a
   `FabricDataFormat`.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
-  does nothing, each node a value (an instance tagged
+  does nothing, each node a value (a pickle tagged
   `core.flan.ast.<ClassName>@1`). `Block` (whose `vars` are declarations,
   `const` and `let`, each a `VarDef`; whose `funcs` are function statements;
   whose statements are expressions and assignments, each a `VarSet`; and

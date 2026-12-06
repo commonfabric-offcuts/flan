@@ -3,8 +3,8 @@ import { BaseFabricValue } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import {
-  StandardInstanceTag, StandardQuantUnit
-} from '@this/standard-instances';
+  StandardPickleTag, StandardQuantUnit
+} from '@this/standard-pickles';
 import {
   Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
 } from '@this/util';
@@ -42,9 +42,9 @@ export class Fvj1Writer {
    * Writes a value's encoding, prefix and all.
    *
    * @param {BaseFabricValue} value The value.
-   * @throws {FlanRuntimeError} Thrown if the value cannot be encoded: an
-   *   instance whose tag the format cannot carry, one under a standard
-   *   instance tag whose payload the tag does not take, a `quant` other than
+   * @throws {FlanRuntimeError} Thrown if the value cannot be encoded: a
+   *   pickle whose tag the format cannot carry, one under a standard
+   *   pickle tag whose payload the tag does not take, a `quant` other than
    *   one under a standard quant unit with an `int` value, or a value nested
    *   too deep.
    */
@@ -173,8 +173,8 @@ export class Fvj1Writer {
         return;
       }
 
-      case 'instance': {
-        this.#instance(value, levels);
+      case 'pickle': {
+        this.#pickle(value, levels);
         return;
       }
 
@@ -223,21 +223,21 @@ export class Fvj1Writer {
   }
 
   /**
-   * Encodes an instance as a tagged object, if its tag can be written: under
-   * a standard instance tag, only if the tag takes its payload; never under
+   * Encodes a pickle as a tagged object, if its tag can be written: under
+   * a standard pickle tag, only if the tag takes its payload; never under
    * the tag of a standard quant unit or of another of the standard types; and
    * under any other type tag, with the payload encoded.
    *
-   * @param {BaseFabricValue} instance The instance.
+   * @param {BaseFabricValue} pickle The pickle.
    * @param {number} levels How many more levels of nesting may open here.
    * @throws {FlanRuntimeError} Thrown if the tag cannot be written, or is
-   *   a standard instance tag which does not take the payload.
+   *   a standard pickle tag which does not take the payload.
    */
-  #instance(instance, levels) {
+  #pickle(pickle, levels) {
     const out = this.#out;
 
-    const tag     = instance.tag.string;
-    const payload = instance.payload;
+    const tag     = pickle.tag.string;
+    const payload = pickle.payload;
 
     if (!TagSyntax.isTypeTag(tag)) {
       throw FlanRuntimeError.fvj1TagNotEncodable(tag);
@@ -249,7 +249,7 @@ export class Fvj1Writer {
       throw FlanRuntimeError.fvj1TagIsStandardType(tag);
     } else if (standard instanceof StandardQuantUnit) {
       throw FlanRuntimeError.fvj1TagIsQuantForm(tag, standard.unit);
-    } else if (standard instanceof StandardInstanceTag) {
+    } else if (standard instanceof StandardPickleTag) {
       const problem = standard.payloadProblemOf(payload);
 
       if (problem !== null) {

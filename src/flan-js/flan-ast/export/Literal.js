@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricInstance } from '@this/data-model';
+import { BaseFabricValue, FabricPickle } from '@this/data-model';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -13,11 +13,11 @@ import { AstPayload } from '#p/AstPayload';
  * held in one of these, so that a node is never a bare value. Make one with
  * {@link Literal.of}.
  *
- * As a value, it is the instance `core.flan.ast.Literal@1 { value }` (see the
+ * As a value, it is the pickle `core.flan.ast.Literal@1 { value }` (see the
  * manual's page on Flan AST types). The value is held as it is, whatever it
  * is, a Flan AST node included: nothing looks inside it.
  */
-export class Literal extends FabricInstance {
+export class Literal extends FabricPickle {
   /** @type {BaseFabricValue} The value. */
   #value;
 
@@ -68,7 +68,7 @@ export class Literal extends FabricInstance {
   static TAG = AstPayload.tag('Literal');
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {BaseFabricValue} value The value.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.

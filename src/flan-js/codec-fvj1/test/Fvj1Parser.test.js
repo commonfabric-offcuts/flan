@@ -306,8 +306,8 @@ describe('Fvj1Parser nesting depth', () => {
     ${'arrays'}                             | ${'['}                 | ${''}          | ${']'}  | ${1}   | ${(n) => nest('[', '', ']', n)}
     ${'records'}                            | ${'{"a":'}             | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('{a:', '1.0', '}', n)}
     ${'records escaped with `/object`'}     | ${'{"/object":{"/a":'} | ${'1'}         | ${'}}'} | ${1}   | ${(n) => nest('{"/a":', '1.0', '}', n)}
-    ${'instances, scalar state'}            | ${'{"/T@1":'}          | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('#T@1(', '1.0', ')', n)}
-    ${'instances, array state'}             | ${'{"/T@1":['}         | ${''}          | ${']}'} | ${2}   | ${(n) => nest('#T@1[', '', ']', n)}
+    ${'pickles, scalar state'}            | ${'{"/T@1":'}          | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('#T@1(', '1.0', ')', n)}
+    ${'pickles, array state'}             | ${'{"/T@1":['}         | ${''}          | ${']}'} | ${2}   | ${(n) => nest('#T@1[', '', ']', n)}
     ${'arrays with a hole'}                 | ${'[{"/hole":1},'}     | ${'1'}         | ${']'}  | ${1}   | ${(n) => nest('[void,', '1.0', ']', n)}
   `('$label: read at the limit, and a syntax error one level past it where its text starts, whole or in chunks', ({ open, inner, close, levels, fval1 }) => {
     const count   = MAX / levels;
@@ -352,7 +352,7 @@ describe('Fvj1Parser nesting depth', () => {
       .toThrow(tooDeepAt(5 + MAX + 1));
   });
 
-  test('reads a key pair as two levels, the instance and its record, and its keys as none', () => {
+  test('reads a key pair as two levels, the pickle and its record, and its keys as none', () => {
     const keyPair = '{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}';
     const text    = `fvj1:${nest('[', keyPair, ']', MAX - 2)}`;
 

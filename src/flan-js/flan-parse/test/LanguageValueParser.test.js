@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricBlob, FabricHash, FabricInstance, FabricInt,
+  FabricArray, FabricBlob, FabricHash, FabricPickle, FabricInt,
   FabricQuant, FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
@@ -87,9 +87,9 @@ describe('LanguageValueParser', () => {
     expect(parse('[1]').typeName).toBe('array');
   });
 
-  test('leaves the expression in an instance payload\'s parentheses to a subclass', () => {
+  test('leaves the expression in a pickle payload\'s parentheses to a subclass', () => {
     expect(() => parse('#Abc@1(1)')).toThrow(FlanInternalError);
-    expect(parse('#Abc@1 [1]').typeName).toBe('instance');
+    expect(parse('#Abc@1 [1]').typeName).toBe('pickle');
   });
 
   test.each`
@@ -102,8 +102,8 @@ describe('LanguageValueParser', () => {
     ${'#"widget" [1]'}         | ${'widget'}
     ${'#core.DataFormat [1]'}     | ${'core.DataFormat'}
     ${'#a.b.c [1]'}            | ${'a.b.c'}
-  `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
-    const expected = new FabricInstance(
+  `('reads the pickle tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
+    const expected = new FabricPickle(
       new FabricSymbol(tag), new FabricArray([new FabricInt(1n)]));
 
     expect(parse(text).equals(expected)).toBe(true);
@@ -168,9 +168,9 @@ describe('LanguageValueParser', () => {
     ${'#quant_[x: 1]'}        | ${'quant_'}
     ${`#${'a'.repeat(100)}`}  | ${'a'.repeat(100)}
     ${`#_${'_'.repeat(99)}`}  | ${'_'.repeat(100)}
-  `('throws a syntax error for an unquoted instance tag that is an identifier: $text', ({ text, tag }) => {
+  `('throws a syntax error for an unquoted pickle tag that is an identifier: $text', ({ text, tag }) => {
     const message =
-      `1:2: The instance tag \`${tag}\` must be quoted: write \`#"${tag}"\`.`;
+      `1:2: The pickle tag \`${tag}\` must be quoted: write \`#"${tag}"\`.`;
 
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FlanSyntaxError);

@@ -14,10 +14,10 @@ import { TagSyntax } from '@this/util';
  *
  * The value productions are {@link BaseValueParser}'s. This class adds the
  * document level (a series of values, or exactly one, each optionally preceded
- * by the format prefix `fval1:`) and the FVAL1 tag rule: an instance tag must
+ * by the format prefix `fval1:`) and the FVAL1 tag rule: a pickle tag must
  * fit the type tag syntax and a hash tag the tag syntax (both `@this/util`'s
  * `TagSyntax`), written unquoted. A quoted tag, or an unquoted one beyond its
- * syntax (`widget` for an instance, `core.DataFormat` for either), is a syntax
+ * syntax (`widget` for a pickle, `core.DataFormat` for either), is a syntax
  * error here; such tags are Flan's, which reads them in an expression. FVAL1
  * admits no parts inside a compound literal (it leaves
  * {@link BaseValueParser#_impl_parsePart} unimplemented), so a `(` is the
@@ -135,18 +135,18 @@ export class Fval1Parser extends BaseValueParser {
 
   /**
    * Throws a syntax error for a tag outside the FVAL1 tag rule: quoted, or
-   * unquoted but not in its syntax (the type tag syntax for an instance tag,
+   * unquoted but not in its syntax (the type tag syntax for a pickle tag,
    * the tag syntax for a hash tag or a quant's unit).
    *
    * @override
    * @param {string} tag The tag.
    * @param {Token} token The tag's token, as written.
-   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   * @param {string} kind The kind of tag: `pickle`, `hash`, or
    *   `quantUnit`.
    */
   _impl_checkTag(tag, token, kind) {
-    const isInstance = (kind === 'instance');
-    const fits       = isInstance
+    const isPickle = (kind === 'pickle');
+    const fits     = isPickle
       ? TagSyntax.isTypeTag(tag)
       : TagSyntax.isTag(tag);
 
@@ -155,8 +155,8 @@ export class Fval1Parser extends BaseValueParser {
     }
 
     switch (kind) {
-      case 'instance': {
-        throw FlanSyntaxError.fval1InstanceTagOutsideSyntax(
+      case 'pickle': {
+        throw FlanSyntaxError.fval1PickleTagOutsideSyntax(
           token.text, token.location);
       }
 

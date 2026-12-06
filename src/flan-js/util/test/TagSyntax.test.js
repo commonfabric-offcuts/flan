@@ -131,7 +131,7 @@ describe('isUnquoted() and unquotedFlaw()', () => {
   });
 });
 
-describe('isUnquotedInstanceTag()', () => {
+describe('isUnquotedPickleTag()', () => {
   test.each`
     text                      | expected
     ${'Tag@1'}                | ${true}
@@ -151,7 +151,7 @@ describe('isUnquotedInstanceTag()', () => {
     ${'Odd Tag'}              | ${false}
     ${''}                     | ${false}
   `('returns $expected for $text', ({ text, expected }) => {
-    expect(TagSyntax.isUnquotedInstanceTag(text)).toBe(expected);
+    expect(TagSyntax.isUnquotedPickleTag(text)).toBe(expected);
   });
 });
 

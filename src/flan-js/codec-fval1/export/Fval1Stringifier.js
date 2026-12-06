@@ -16,7 +16,7 @@ import { Fval1Writer } from '#x/Fval1Writer';
  * {@link IntfOutputSink}; they differ only in the sink they give it, so the
  * plain path builds no spans at all.
  *
- * FVAL1 is strict: a value with a tag outside its syntax (an instance tagged
+ * FVAL1 is strict: a value with a tag outside its syntax (a pickle tagged
  * `widget`, `core.DataFormat`, or `"Odd Tag"`, none a type tag; a hash tagged
  * `"x-y"`, not a tag) is a runtime error, not quoted. A value nested deeper
  * than FVAL1 is read (`FormatLimits.MAX_DEPTH` levels, counted as the reader

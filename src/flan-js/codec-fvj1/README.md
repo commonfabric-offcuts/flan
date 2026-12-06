@@ -6,9 +6,9 @@ format): `Fvj1Parser` reads it into values and `Fvj1Stringifier` writes values
 in its canonical form. The JSON layer (the tokenizer, reader, and the node
 structure the decoder works from, and the string escaping the stringifier
 uses) is `@this/codec-json`'s; what is FVJ1's own is the private `Fvj1Decoder`
-over that structure and the format's reserved forms. An instance under one of
-the standard instance tags is read from, and written as, the state that its
-tag's description (`@this/standard-instances`'s `StandardInstanceTag`)
+over that structure and the format's reserved forms. A pickle under one of
+the standard pickle tags is read from, and written as, the state that its
+tag's description (`@this/standard-pickles`'s `StandardPickleTag`)
 defines, which is checked on reading and on writing; and a `quant` under one
 of the standard quant units with an `int` value is read from, and written as,
 its unit's tagged state, by the unit's description (`StandardQuantUnit`

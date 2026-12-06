@@ -1,6 +1,6 @@
 import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricHash, FabricInstance, FabricInt,
+  FabricArray, FabricBlob, FabricHash, FabricPickle, FabricInt,
   FabricQuant, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
@@ -8,7 +8,7 @@ import { TextSink } from '@this/output';
 
 describe('`Fval1Writer`', () => {
   const one      = new FabricInt(1n);
-  const instance = new FabricInstance(new FabricSymbol('Odd Tag'), one);
+  const pickle = new FabricPickle(new FabricSymbol('Odd Tag'), one);
 
   test('writes as FVAL1 does, given only a sink', () => {
     const value = new FabricRecord([['a', new FabricArray([one])]]);
@@ -16,7 +16,7 @@ describe('`Fval1Writer`', () => {
 
     new Fval1Writer(out).writeIndented(value);
     expect(out.text).toBe(Fval1Stringifier.stringify(value));
-    expect(() => new Fval1Writer(new TextSink()).writeCompact(instance))
+    expect(() => new Fval1Writer(new TextSink()).writeCompact(pickle))
       .toThrow(FlanRuntimeError);
   });
 
@@ -26,13 +26,13 @@ describe('`Fval1Writer`', () => {
     const sym     = (s) => new FabricSymbol(s);
 
     new Fval1Writer(out, 2, tagText).writeCompact(new FabricArray([
-      instance,
+      pickle,
       new FabricHash(sym('a b'), new FabricBlob(new Uint8Array([1]))),
       new FabricQuant(sym('c d'), one)
     ]));
-    expect(out.text).toBe('[#<Odd Tag:instance>(1),#base64[<a b:hash>:AQ],#quant[<c d:quantUnit>:1]]');
+    expect(out.text).toBe('[#<Odd Tag:pickle>(1),#base64[<a b:hash>:AQ],#quant[<c d:quantUnit>:1]]');
     expect(() => new Fval1Writer(new TextSink(), 1, tagText)
-      .writeCompact(new FabricArray([instance])))
+      .writeCompact(new FabricArray([pickle])))
       .toThrow(FlanRuntimeError);
   });
 });

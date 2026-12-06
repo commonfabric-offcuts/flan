@@ -22,7 +22,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /**
  * Operations on Flan AST nodes as the values they are, per the manual's page
- * on Flan AST types: each node is an instance whose tag is in the
+ * on Flan AST types: each node is a pickle whose tag is in the
  * {@link FlanAst.NAMESPACE} namespace.
  */
 export class FlanAst {
@@ -72,7 +72,7 @@ export class FlanAst {
 
   /**
    * Reads a value as a Flan AST, per the manual's page on Flan AST types:
-   * checks the value tree (instances tagged in {@link FlanAst.NAMESPACE},
+   * checks the value tree (pickles tagged in {@link FlanAst.NAMESPACE},
    * whose payloads are records of the types' fields) and rebuilds it as
    * typed nodes, equal to it as values. The first problem found, depth
    * first in each node's field order, is reported as a `FlanAstError`

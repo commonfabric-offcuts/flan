@@ -7,12 +7,12 @@
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /**
- * @typedef {import('@this/standard-instances').StandardInstanceTag}
- *   StandardInstanceTag
+ * @typedef {import('@this/standard-pickles').StandardPickleTag}
+ *   StandardPickleTag
  */
 
 /**
- * One array, record, or instance being decoded in `Fvj1Decoder`'s decoding
+ * One array, record, or pickle being decoded in `Fvj1Decoder`'s decoding
  * loop, which keeps a stack of these, so that the depth of what it decodes
  * is bounded by memory, not by the engine's call stack. A frame is the
  * loop's own working state, made and changed only by that loop and never
@@ -21,7 +21,7 @@
  * initial values.
  */
 export class Fvj1DecodeFrame {
-  /** @type {string} What is open: `array`, `record`, or `instance`. */
+  /** @type {string} What is open: `array`, `record`, or `pickle`. */
   kind;
 
   /**
@@ -67,13 +67,13 @@ export class Fvj1DecodeFrame {
    */
   properties = null;
 
-  /** @type {?FabricSymbol} The tag. For an instance. */
+  /** @type {?FabricSymbol} The tag. For a pickle. */
   tag = null;
 
   /**
-   * @type {?StandardInstanceTag} The description of the tag, if it is a
-   * standard instance tag, whose state the decoder checks once it is read.
-   * For an instance.
+   * @type {?StandardPickleTag} The description of the tag, if it is a
+   * standard pickle tag, whose state the decoder checks once it is read.
+   * For a pickle.
    */
   standard = null;
 

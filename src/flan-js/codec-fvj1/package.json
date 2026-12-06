@@ -18,7 +18,7 @@
     "@this/error": "*",
     "@this/lexer": "*",
     "@this/output": "*",
-    "@this/standard-instances": "*",
+    "@this/standard-pickles": "*",
     "@this/util": "*"
   }
 }

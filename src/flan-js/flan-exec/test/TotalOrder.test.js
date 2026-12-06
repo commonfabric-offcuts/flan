@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricHash, FabricInstance,
+  BaseFabricValue, FabricArray, FabricBlob, FabricHash, FabricPickle,
   FabricInt, FabricIota, FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
@@ -105,8 +105,6 @@ const IN_ORDER = [
   ['nan'],
   // hash
   ['#0x[g: 02]'], ['#0x[h: 01]'], ['#0x[h: 0100]'], ['#0x[h: 02]'],
-  // instance
-  ['#A@1(2)'], ['#B@1(1)'], ['#B@1(2)'], ['#B@1("a")'], ['#B@2(0)'],
   // int
   ['-1180591620717411303424'], ['-5'], ['0', '-0'], ['1'], ['2'],
   ['1180591620717411303424'],
@@ -116,6 +114,8 @@ const IN_ORDER = [
   ['null'],
   // object
   ['intrinsics'], ['stderr'], ['stdout'], ['iota'],
+  // pickle
+  ['#A@1(2)'], ['#B@1(1)'], ['#B@1(2)'], ['#B@1("a")'], ['#B@2(0)'],
   // quant
   ['#quant[m: nan]'], ['#quant[m: 1]'], ['#quant[m: 2]'], ['#quant[s: -1.]'],
   ['#quant[s: 0]'],
@@ -166,8 +166,8 @@ describe('the total order', () => {
     }
 
     expect(types).toStrictEqual([
-      'array', 'blob', 'boolean', 'float', 'hash', 'instance', 'int', 'iota',
-      'null', 'object', 'quant', 'record', 'string', 'symbol', 'undefined'
+      'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'null',
+      'object', 'pickle', 'quant', 'record', 'string', 'symbol', 'undefined'
     ]);
   });
 
@@ -407,9 +407,9 @@ describe('a value with parts orders each pair of them by the left one\'s method 
     label                   | make
     ${'an array'}           | ${(part) => new FabricArray([int(0), part])}
     ${'a record'}           | ${(part) => new FabricRecord([['a', int(0)], ['b', part]])}
-    ${'an instance'}        | ${(part) => new FabricInstance(sym('T@1'), part)}
+    ${'a pickle'}        | ${(part) => new FabricPickle(sym('T@1'), part)}
     ${'a quant'}            | ${(part) => new FabricQuant(sym('u'), part)}
-    ${'containers in turn'} | ${(part) => new FabricArray([new FabricRecord([['a', new FabricInstance(sym('T@1'), part)]])])}
+    ${'containers in turn'} | ${(part) => new FabricArray([new FabricRecord([['a', new FabricPickle(sym('T@1'), part)]])])}
   `('$label calls the method of its own part, with the other\'s', ({ make }) => {
     const mine   = new RecorderInt(1n);
     const theirs = int(1);
@@ -435,7 +435,7 @@ describe('a value with parts orders each pair of them by the left one\'s method 
 
   test.each`
     label            | make
-    ${'an instance'} | ${(tag) => new FabricInstance(tag, int(1))}
+    ${'a pickle'} | ${(tag) => new FabricPickle(tag, int(1))}
     ${'a quant'}     | ${(tag) => new FabricQuant(tag, int(1))}
     ${'a hash'}      | ${(tag) => new FabricHash(tag, new FabricBlob(new Uint8Array([1])))}
   `('$label calls the method of its own tag or unit', ({ make }) => {
@@ -474,7 +474,7 @@ describe('the total order of deeply nested values', () => {
    * Makes a value nested to a depth around an `int`.
    *
    * @param {string} kind The kind of every level: `array`, `record`, or
-   *   `instance`.
+   *   `pickle`.
    * @param {number} inner The `int` at the bottom.
    * @param {number} depth The depth.
    * @returns {BaseFabricValue} The value.
@@ -495,7 +495,7 @@ describe('the total order of deeply nested values', () => {
         }
 
         default: {
-          value = new FabricInstance(TAG, value);
+          value = new FabricPickle(TAG, value);
         }
       }
     }
@@ -503,7 +503,7 @@ describe('the total order of deeply nested values', () => {
     return value;
   };
 
-  test.each([['array'], ['record'], ['instance']])(
+  test.each([['array'], ['record'], ['pickle']])(
     'compares %ss at the limit, and throws one level past it', (kind) => {
       const vat = newVat();
       const lt  = intrinsic(vat, ':<:');

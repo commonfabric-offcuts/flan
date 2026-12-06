@@ -56,7 +56,7 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('scans a `[` before an instance as a token of its own', () => {
+  test('scans a `[` before a pickle as a token of its own', () => {
     expect(summarize(tokensOf('[#T@1(1)]'))).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:#@1:2', 'word:T@1@1:3', 'punctuation:(@1:6',
       'number:1@1:7', 'punctuation:)@1:8', 'punctuation:]@1:9', 'end:@1:10'
@@ -183,7 +183,7 @@ describe('ValueTokenizer', () => {
     expect(() => tokensOf('"abc')).toThrow('1:5: Unterminated string.');
   });
 
-  test('reads words, with an instance tag version as part of the word', () => {
+  test('reads words, with a pickle tag version as part of the word', () => {
     expect(summarize(tokensOf('true Abc@2 x_1'))).toStrictEqual([
       'word:true@1:1', 'word:Abc@2@1:6', 'word:x_1@1:12', 'end:@1:15'
     ]);

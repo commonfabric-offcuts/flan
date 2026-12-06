@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
-  FabricInstance, FabricInt, FabricNull, FabricQuant, FabricRecord,
+  FabricPickle, FabricInt, FabricNull, FabricQuant, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
@@ -158,22 +158,22 @@ describe('parseOne()', () => {
 
   test.each`
     text                         | message
-    ${'#"0x"(1)'}                | ${'1:2: Cannot use the instance tag `"0x"` in FVAL1: it is not a valid type tag.'}
-    ${'#"Abc"(1)'}               | ${'1:2: Cannot use the instance tag `"Abc"` in FVAL1: it is not a valid type tag.'}
-    ${'#"Odd Tag"(1)'}           | ${'1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.'}
-    ${'#""(1)'}                  | ${'1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.'}
-    ${'#core.DataFormat(1)'}        | ${'1:2: Cannot use the instance tag `core.DataFormat` in FVAL1: it is not a valid type tag.'}
-    ${'#Abc(1)'}                 | ${'1:2: Cannot use the instance tag `Abc` in FVAL1: it is not a valid type tag.'}
-    ${'#widget(1)'}              | ${'1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.'}
-    ${'#fid1(1)'}                | ${'1:2: Cannot use the instance tag `fid1` in FVAL1: it is not a valid type tag.'}
+    ${'#"0x"(1)'}                | ${'1:2: Cannot use the pickle tag `"0x"` in FVAL1: it is not a valid type tag.'}
+    ${'#"Abc"(1)'}               | ${'1:2: Cannot use the pickle tag `"Abc"` in FVAL1: it is not a valid type tag.'}
+    ${'#"Odd Tag"(1)'}           | ${'1:2: Cannot use the pickle tag `"Odd Tag"` in FVAL1: it is not a valid type tag.'}
+    ${'#""(1)'}                  | ${'1:2: Cannot use the pickle tag `""` in FVAL1: it is not a valid type tag.'}
+    ${'#core.DataFormat(1)'}        | ${'1:2: Cannot use the pickle tag `core.DataFormat` in FVAL1: it is not a valid type tag.'}
+    ${'#Abc(1)'}                 | ${'1:2: Cannot use the pickle tag `Abc` in FVAL1: it is not a valid type tag.'}
+    ${'#widget(1)'}              | ${'1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.'}
+    ${'#fid1(1)'}                | ${'1:2: Cannot use the pickle tag `fid1` in FVAL1: it is not a valid type tag.'}
     ${'#base64 ["x-y": AA]'}     | ${'1:10: Cannot use the hash tag `"x-y"` in FVAL1: it is not a valid tag.'}
     ${'#base64 ["fid1": AA]'}    | ${'1:10: Cannot use the hash tag `"fid1"` in FVAL1: it is not a valid tag.'}
     ${'#0x ["fid1": 01]'}        | ${'1:6: Cannot use the hash tag `"fid1"` in FVAL1: it is not a valid tag.'}
     ${'#base64 [a.b: AA]'}       | ${'1:10: Cannot use the hash tag `a.b` in FVAL1: it is not a valid tag.'}
-    ${'[#x.y(1)]'}               | ${'1:3: Cannot use the instance tag `x.y` in FVAL1: it is not a valid type tag.'}
-    ${'#_x(1)'}                  | ${'1:2: Cannot use the instance tag `_x` in FVAL1: it is not a valid type tag.'}
-    ${'#base64_x[AA]'}           | ${'1:2: Cannot use the instance tag `base64_x` in FVAL1: it is not a valid type tag.'}
-    ${'#quant_[x: 1]'}           | ${'1:2: Cannot use the instance tag `quant_` in FVAL1: it is not a valid type tag.'}
+    ${'[#x.y(1)]'}               | ${'1:3: Cannot use the pickle tag `x.y` in FVAL1: it is not a valid type tag.'}
+    ${'#_x(1)'}                  | ${'1:2: Cannot use the pickle tag `_x` in FVAL1: it is not a valid type tag.'}
+    ${'#base64_x[AA]'}           | ${'1:2: Cannot use the pickle tag `base64_x` in FVAL1: it is not a valid type tag.'}
+    ${'#quant_[x: 1]'}           | ${'1:2: Cannot use the pickle tag `quant_` in FVAL1: it is not a valid type tag.'}
     ${'#base64 [_x.y: AA]'}      | ${'1:10: Cannot use the hash tag `_x.y` in FVAL1: it is not a valid tag.'}
   `('throws a syntax error for $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -415,8 +415,8 @@ describe('`blob` and `hash` values', () => {
     ${'#0[00]'}                 | ${'1:2: Invalid tag: `0`.'}
     ${'#0b[00]'}                | ${'1:2: Invalid tag: `0b`.'}
     ${'#0x1[]'}                 | ${'1:2: Invalid tag: `0x1`.'}
-    ${'#base64x[]'}             | ${'1:2: Cannot use the instance tag `base64x` in FVAL1: it is not a valid type tag.'}
-    ${'#Base64[AA]'}            | ${'1:2: Cannot use the instance tag `Base64` in FVAL1: it is not a valid type tag.'}
+    ${'#base64x[]'}             | ${'1:2: Cannot use the pickle tag `base64x` in FVAL1: it is not a valid type tag.'}
+    ${'#Base64[AA]'}            | ${'1:2: Cannot use the pickle tag `Base64` in FVAL1: it is not a valid type tag.'}
     ${'#base64(AA)'}            | ${'1:8: Unexpected token `(`; expected `[`.'}
     ${'#base64'}                | ${'1:8: Expected `[`.'}
     ${'# base64[AA]'}           | ${'1:2: Expected a tag.'}
@@ -491,14 +491,14 @@ describe('`quant` values', () => {
       .equals(quant(unit, value))).toBe(true);
   });
 
-  test('reads `#quant@1` and `#quant.x@1` as instances', () => {
-    expect(Fval1Parser.parseOne('#quant@1(1)').typeName).toBe('instance');
-    expect(Fval1Parser.parseOne('#quant.x@1(1)').typeName).toBe('instance');
+  test('reads `#quant@1` and `#quant.x@1` as pickles', () => {
+    expect(Fval1Parser.parseOne('#quant@1(1)').typeName).toBe('pickle');
+    expect(Fval1Parser.parseOne('#quant.x@1(1)').typeName).toBe('pickle');
   });
 
-  test('reads `#base64@1` and `#base64.x@1` as instances', () => {
-    expect(Fval1Parser.parseOne('#base64@1(1)').typeName).toBe('instance');
-    expect(Fval1Parser.parseOne('#base64.x@1(1)').typeName).toBe('instance');
+  test('reads `#base64@1` and `#base64.x@1` as pickles', () => {
+    expect(Fval1Parser.parseOne('#base64@1(1)').typeName).toBe('pickle');
+    expect(Fval1Parser.parseOne('#base64.x@1(1)').typeName).toBe('pickle');
   });
 
   test('reads a `quant` as no level of nesting', () => {
@@ -526,7 +526,7 @@ describe('`quant` values', () => {
     ${'#quant[x: 007]'}          | ${'1:11: Invalid number: `007`.'}
     ${'#quant[x: 1e400]'}        | ${'1:11: Number out of range: `1e400`.'}
     ${'# quant[x: 1]'}           | ${'1:2: Expected a tag.'}
-    ${'#Quant[x: 1]'}            | ${'1:2: Cannot use the instance tag `Quant` in FVAL1: it is not a valid type tag.'}
+    ${'#Quant[x: 1]'}            | ${'1:2: Cannot use the pickle tag `Quant` in FVAL1: it is not a valid type tag.'}
   `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FlanSyntaxError);
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -874,9 +874,9 @@ describe('the tag size limits', () => {
     ${'a type tag of 100 characters'}      | ${`${name(100)}@1`}
     ${'a type tag with a ten-digit version'} | ${'a@1234567890'}
     ${'a type tag at every limit at once'} | ${max}
-  `('reads an instance tag that is $label', ({ text }) => {
+  `('reads a pickle tag that is $label', ({ text }) => {
     const value =
-      new FabricInstance(new FabricSymbol(text), new FabricInt(1n));
+      new FabricPickle(new FabricSymbol(text), new FabricInt(1n));
 
     expect(Fval1Parser.parseOne(`#${text}(1)`).equals(value)).toBe(true);
     expect(compact(`#${text}(1)`)).toBe(`#${text}(1)`);
@@ -888,14 +888,14 @@ describe('the tag size limits', () => {
     ${'a 101-character component'}         | ${`${name(101)}@1`}   | ${'Invalid tag'}
     ${'a 101-character prefix'}            | ${`${name(101)}.b@1`} | ${'Invalid tag'}
     ${'an eleven-digit version'}           | ${'a@12345678901'}    | ${'Invalid tag version'}
-  `('throws a syntax error for an instance tag with $label', ({ text, message }) => {
+  `('throws a syntax error for a pickle tag with $label', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(`#${text}(1)`))
       .toThrow(`1:2: ${message}: \`${text}\`.`);
   });
 
-  test('throws a syntax error for an instance tag of ten components with no version, as not a type tag', () => {
+  test('throws a syntax error for a pickle tag of ten components with no version, as not a type tag', () => {
     expect(() => Fval1Parser.parseOne(`#${parts(10)}(1)`)).toThrow(
-      `1:2: Cannot use the instance tag \`${parts(10)}\` in FVAL1: it is not a valid type tag.`);
+      `1:2: Cannot use the pickle tag \`${parts(10)}\` in FVAL1: it is not a valid type tag.`);
   });
 
   test.each`
@@ -1065,9 +1065,9 @@ describe('nesting depth', () => {
     label                                  | open          | inner   | close   | levels
     ${'arrays'}                            | ${'['}        | ${''}   | ${']'}  | ${1}
     ${'records'}                           | ${'{a:'}      | ${'1'}  | ${'}'}  | ${1}
-    ${'instances, payload in parentheses'} | ${'#T@1('}    | ${'1'}  | ${')'}  | ${1}
-    ${'instances, array payload'}          | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
-    ${'instances, record payload'}         | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
+    ${'pickles, payload in parentheses'} | ${'#T@1('}    | ${'1'}  | ${')'}  | ${1}
+    ${'pickles, array payload'}          | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
+    ${'pickles, record payload'}         | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
     ${'arrays with holes'}                 | ${'[void,'}   | ${'1'}  | ${']'}  | ${1}
   `('$label: read at the limit, and a syntax error one level past it at its opening token, whole or in chunks', ({ open, inner, close, levels }) => {
     const atLimit = nest(open, inner, close, MAX / levels);
@@ -1100,8 +1100,8 @@ describe('nesting depth', () => {
   });
 
   test('counts every kind of container as a level, mixed', () => {
-    // Five levels: an array, a record, an instance with its payload in
-    // parentheses, and an instance with an array payload (two).
+    // Five levels: an array, a record, a pickle with its payload in
+    // parentheses, and a pickle with an array payload (two).
     const open  = '[{a:#T@1(#T@1[void,';
     const close = '])}]';
     const units = Math.floor(MAX / 5);

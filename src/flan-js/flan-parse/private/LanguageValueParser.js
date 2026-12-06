@@ -43,17 +43,17 @@ import { VoidItem } from '#p/VoidItem';
  * Parser for Flan's value grammar, the literals of an expression, per the
  * manual's Flan page: FVAL1's value grammar ({@link BaseValueParser}'s
  * productions) with three extensions. The broad tag forms, which are syntax
- * errors in FVAL1, are admitted: an instance or hash tag may be any string
+ * errors in FVAL1, are admitted: a pickle or hash tag may be any string
  * literal (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
  * optional version of at least 1, including those the tag syntax leaves out
- * (`core.DataFormat`, `a.b`), except that an unquoted instance tag that is a
+ * (`core.DataFormat`, `a.b`), except that an unquoted pickle tag that is a
  * single identifier with no version (`#widget`) is a syntax error
- * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And an expression
+ * (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an expression
  * is admitted at each value position of a compound literal: written as it
  * stands at an array element, a record value, or a hole count, wherever it is
  * anything other than a literal value by itself; and in parentheses at a
- * record key or an instance tag, where a word is a literal key or tag. The
- * parentheses of the payload of an instance, `#<tag>(...)`, hold an
+ * record key or a pickle tag, where a word is a literal key or tag. The
+ * parentheses of the payload of a pickle, `#<tag>(...)`, hold an
  * expression rather than a value: one which is a plain literal is that value,
  * and any other is the expression. Parentheses are syntax only: an
  * expression in them is the expression's own node, with its own span. And a
@@ -259,31 +259,31 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Admits every tag the base class reads, except an unquoted instance tag
-   * outside what `TagSyntax.isUnquotedInstanceTag()` admits (a single
+   * Admits every tag the base class reads, except an unquoted pickle tag
+   * outside what `TagSyntax.isUnquotedPickleTag()` admits (a single
    * identifier with no version), for which it throws a syntax error.
    *
    * @override
    * @param {string} tag The tag.
    * @param {Token} token The tag's token, as written.
-   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   * @param {string} kind The kind of tag: `pickle`, `hash`, or
    *   `quantUnit`.
    */
   _impl_checkTag(tag, token, kind) {
-    if ((kind !== 'instance') || (token.kind === 'string')) {
+    if ((kind !== 'pickle') || (token.kind === 'string')) {
       return;
     }
 
-    if (!TagSyntax.isUnquotedInstanceTag(tag)) {
-      throw FlanSyntaxError.identifierInstanceTag(tag, token.location);
+    if (!TagSyntax.isUnquotedPickleTag(tag)) {
+      throw FlanSyntaxError.identifierPickleTag(tag, token.location);
     }
   }
 
   /**
    * Makes the node for a compound literal from the parts the base class hands
    * over, with a span for it and for each node in it which the base class's
-   * positions give one to. An instance is a call of the intrinsics object's
-   * method `instance` with its tag and payload. An array and a record are
+   * positions give one to. A pickle is a call of the intrinsics object's
+   * method `pickle` with its tag and payload. An array and a record are
    * the calls they desugar to (see {@link #_prot_arrayNodeOf} and
    * {@link #recordNodeOf}).
    *
@@ -332,12 +332,12 @@ export class LanguageValueParser extends BaseValueParser {
       }
 
       default: {
-        // An `instance`, the one other type.
+        // A `pickle`, the one other type.
         const nodes = parts.map((part) =>
           LanguageValueParser.#nodeOf(part, nextSpan()));
 
         return new NodeBox(Call.of(
-          Intrinsics.of(), LanguageValueParser.#INSTANCE_METHOD, nodes, span));
+          Intrinsics.of(), LanguageValueParser.#PICKLE_METHOD, nodes, span));
       }
     }
   }
@@ -528,7 +528,7 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses the payload in parentheses of an instance, after the `(`: an
+   * Parses the payload in parentheses of a pickle, after the `(`: an
    * expression, then the `)`. An expression which is a literal by itself is
    * the value it denotes; any other is the expression. The `)` turns the
    * tokenizer's line mode back on as a part's does (see
@@ -547,7 +547,7 @@ export class LanguageValueParser extends BaseValueParser {
     this.#statementTokenizer?.resumeAtLineBreaks(start);
 
     if (expression.kind === 'literal') {
-      // The base class takes the literal's value, and builds an instance
+      // The base class takes the literal's value, and builds a pickle
       // that is a value, if the tag is one too.
       return expression.value;
     }
@@ -1312,10 +1312,10 @@ export class LanguageValueParser extends BaseValueParser {
   static #EMPTY_ARRAY_METHOD = 'emptyArray';
 
   /**
-   * @type {string} The name of the intrinsics object's method an instance
+   * @type {string} The name of the intrinsics object's method a pickle
    * which is not a literal desugars to a call of.
    */
-  static #INSTANCE_METHOD = 'instance';
+  static #PICKLE_METHOD = 'pickle';
 
   /**
    * @type {string} The name of records' method which overlays the records

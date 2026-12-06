@@ -6,7 +6,7 @@ export { FabricClass } from '#x/FabricClass';
 export { FabricFloat } from '#x/FabricFloat';
 export { FabricFunction } from '#x/FabricFunction';
 export { FabricHash } from '#x/FabricHash';
-export { FabricInstance } from '#x/FabricInstance';
+export { FabricPickle } from '#x/FabricPickle';
 export { FabricInt } from '#x/FabricInt';
 export { FabricIota } from '#x/FabricIota';
 export { FabricNull } from '#x/FabricNull';

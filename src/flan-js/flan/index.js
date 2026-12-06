@@ -16,7 +16,7 @@ export * from '@this/hash-flan';
 export * from '@this/hash-sha256';
 export * from '@this/output';
 export * from '@this/sha256';
-export * from '@this/standard-instances';
+export * from '@this/standard-pickles';
 export * from '@this/std-builtins';
 export * from '@this/std-core';
 export * from '@this/std-print';

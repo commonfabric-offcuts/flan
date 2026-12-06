@@ -4,11 +4,11 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
- * A `FabricValue` of type `instance`: a type tag paired with a payload, which
+ * A `FabricValue` of type `pickle`: a type tag paired with a payload, which
  * can be any value. The tag is a `symbol` whose string is the full tag,
  * version included, so `Donut@2` has the tag `@Donut@2`.
  */
-export class FabricInstance extends BaseFabricValue {
+export class FabricPickle extends BaseFabricValue {
   /** @type {FabricSymbol} The type tag. */
   #tag;
 
@@ -60,7 +60,7 @@ export class FabricInstance extends BaseFabricValue {
    * @override
    */
   _impl_compare(other) {
-    const { payload, tag } = /** @type {FabricInstance} */ (other);
+    const { payload, tag } = /** @type {FabricPickle} */ (other);
 
     return this.#tag.compare(tag) || this.#payload.compare(payload);
   }
@@ -80,7 +80,7 @@ export class FabricInstance extends BaseFabricValue {
   //
 
   /** @override */
-  static TYPE_NAME = 'instance';
+  static TYPE_NAME = 'pickle';
 
   /** @override */
   static IS_CONTAINER = true;

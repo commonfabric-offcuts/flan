@@ -1,13 +1,13 @@
 /**
- * What is wrong with the payload of an instance under one of the standard
- * instance tags (`@this/standard-instances`'s `StandardInstanceTag`), as a
+ * What is wrong with the payload of a pickle under one of the standard
+ * pickle tags (`@this/standard-pickles`'s `StandardPickleTag`), as a
  * piece of data: the tag, the property at fault if the problem is with one,
  * and the problem, which make the text of the error that reports it. One
  * problem is reported two ways, by the same words: as a syntax error when an
  * FVJ1 state is read (`FlanSyntaxError.fvj1StateProblem()`), and as a
- * runtime error when such an instance is written as FVJ1
+ * runtime error when such a pickle is written as FVJ1
  * (`FlanRuntimeError.fvj1BadPayload()`). The check itself is
- * `StandardInstanceTag`'s, which makes a problem with the static factory for
+ * `StandardPickleTag`'s, which makes a problem with the static factory for
  * its situation and never writes message text. Instances are frozen.
  */
 export class StandardPayloadProblem {

@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricBlob, FabricInstance, FabricObject, FabricRecord,
+  BaseFabricValue, FabricBlob, FabricPickle, FabricObject, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -20,13 +20,13 @@ import { Utf8Decoder } from '@this/util';
  * streams know no format: a format reads and writes through their internal
  * interfaces.
  *
- * Like `core`, a format is a runtime value, not a type of its own: an
- * `instance` tagged {@link FabricDataFormat.TAG}, whose payload is the
+ * Like `core`, a format is a runtime value, not a type of its own: a
+ * `pickle` tagged {@link FabricDataFormat.TAG}, whose payload is the
  * record `{ name: <its name> }`, with no `iota`. This class is the base of
- * the formats' classes, which `FabricDataFormats` makes one instance of
+ * the formats' classes, which `FabricDataFormats` makes one pickle of
  * each of, shared by every vat.
  */
-export class FabricDataFormat extends FabricInstance {
+export class FabricDataFormat extends FabricPickle {
   /** @type {string} The format's name. */
   #name;
 
@@ -254,7 +254,7 @@ export class FabricDataFormat extends FabricInstance {
   }
 
   static {
-    // Deliberately not registered: this is an `instance`, not a type.
+    // Deliberately not registered: this is a `pickle`, not a type.
     Object.freeze(this);
   }
 }

@@ -14,7 +14,7 @@ import { FlanArgError } from '@this/error';
 
 /**
  * Helpers for making the payloads of the Flan AST types, per the manual's
- * page on them: each node is an instance whose tag is in the
+ * page on them: each node is a pickle whose tag is in the
  * `core.flan.ast` namespace and whose payload is a record of its fields,
  * with an optional `span`.
  */

@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricInstance, FabricInt, FabricNull, FabricQuant,
+  FabricHash, FabricPickle, FabricInt, FabricNull, FabricQuant,
   FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
@@ -32,7 +32,7 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * `Fval1Parser`, which adds the document level (a series of values, or exactly
  * one, each optionally prefixed `fval1:`); Flan's value grammar, a superset of
  * FVAL1's, is `@this/flan-parse`'s, which reads the literals of an expression.
- * The one production they differ in is the tag of an instance or a hash: this
+ * The one production they differ in is the tag of a pickle or a hash: this
  * class reads the broad tag forms (a quoted string, or an unquoted `.`-joined
  * run of identifiers with an optional whole-number version) and leaves it to a
  * subclass's {@link #_impl_checkTag} to throw a syntax error for what its
@@ -45,7 +45,7 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * Just after a `#`, the parser looks at the stream itself: for a digit, which
  * begins the hex base `0x`, and otherwise for one of the words that begin a
  * form of their own (`base64`, `quant`; see {@link #WORD_FORMS}). Anything
- * else after a `#` begins an instance.
+ * else after a `#` begins a pickle.
  *
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
@@ -144,7 +144,7 @@ export class BaseValueParser extends BaseParser {
   //
 
   /**
-   * Checks a tag this grammar has read, for an instance, a hash, or a quant,
+   * Checks a tag this grammar has read, for a pickle, a hash, or a quant,
    * throwing a syntax error if the grammar does not admit it. The base class
    * has already read the tag in one of the broad forms (a string literal, or
    * an unquoted tag whose name is a `.`-joined run of identifiers and whose
@@ -155,7 +155,7 @@ export class BaseValueParser extends BaseParser {
    * @param {string} tag_unused The tag.
    * @param {Token} token_unused The tag's token, as written: a `string`
    *   token for a quoted tag, else a `word` or `number` token.
-   * @param {string} kind_unused The kind of tag: `instance` for an instance
+   * @param {string} kind_unused The kind of tag: `pickle` for a pickle
    *   type tag, `hash` for a hash algorithm tag, or `quantUnit` for a quant's
    *   unit.
    * @throws {FlanSyntaxError} Thrown if the grammar does not admit the tag.
@@ -180,19 +180,19 @@ export class BaseValueParser extends BaseParser {
    *   `[key, value]` pair, each key a string or a part, each value a value,
    *   a part, a construction, or what {@link #_impl_voidEntry} gives for
    *   `void`.
-   * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
+   * * `pickle`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a construction.
    *
    * If the grammar asks for item positions (see
    * {@link #_impl_wantsItemPositions}), this class gives the positions too,
    * as the stream counts them: the construction's own, from its opening
-   * token (the `[`, the `{`, or the instance's `#`) through its closing one,
+   * token (the `[`, the `{`, or the pickle's `#`) through its closing one,
    * and a start and an end (exclusive) for each item, flattened into one
    * array, in order: for an array, one pair per item, a run of holes
    * included (from its `void` through its count), with each run written as
    * its own item, never merged with the next; for a record, one per
-   * `[key, value]` pair, for its value (none for a spread entry); and for an
-   * instance, one for the tag and one for the payload. Each item's range
+   * `[key, value]` pair, for its value (none for a spread entry); and for a
+   * pickle, one for the tag and one for the payload. Each item's range
    * runs from its first token through its last. For an array, also a start
    * and an end for the count of each run of holes whose count is a number,
    * flattened in the same way (`counts`): the count's own token, or `-1`
@@ -203,7 +203,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @abstract
    * @param {string} type_unused The type: `array`, `record`, or
-   *   `instance`.
+   *   `pickle`.
    * @param {Array<*>} parts_unused The parts, as above.
    * @param {?{ start: number, end: number, items: Array<number>,
    *   counts: Array<number>, keys: Array<number> }} positions_unused The
@@ -295,14 +295,14 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Parses what the grammar admits, beyond FVAL1, between the parentheses
-   * of the payload of an instance, `#<tag>(...)`, after the `(`, which has
+   * of the payload of a pickle, `#<tag>(...)`, after the `(`, which has
    * just been read, through the `)`. A grammar which admits nothing more
    * leaves this unimplemented: this default returns `null`, and the
    * parentheses then hold a value, as in FVAL1.
    *
    * @returns {?BaseFabricValue|object} The payload: a value, if what was
    *   read denotes one as it stands; else a part (see
-   *   {@link #_impl_parsePart}), which makes the instance a construction. Or
+   *   {@link #_impl_parsePart}), which makes the pickle a construction. Or
    *   `null` if the grammar admits nothing more, with nothing more consumed.
    */
   _impl_parseParenthesizedPayload() {
@@ -312,9 +312,9 @@ export class BaseValueParser extends BaseParser {
   /**
    * Parses a part: what the grammar admits, beyond FVAL1, at a key position
    * of a compound literal where the next token is a `(`, which has just been
-   * read. The positions: `recordKey` and `instanceTag`. (The value positions
+   * read. The positions: `recordKey` and `pickleTag`. (The value positions
    * have a hook of their own, {@link #_impl_parseAtValuePosition}, and so does
-   * the payload in parentheses of an instance,
+   * the payload in parentheses of a pickle,
    * {@link #_impl_parseParenthesizedPayload}.) Nothing in a `blob` or `hash`
    * value is such a position. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
@@ -465,7 +465,7 @@ export class BaseValueParser extends BaseParser {
    * is there, and is the whole of the tag that would be read there (so
    * neither a word character, nor a `@`, nor a `.` and a word character
    * follows it). Consumes nothing. We look at the stream itself rather than
-   * at the next token, which a form other than an instance would never use.
+   * at the next token, which a form other than a pickle would never use.
    *
    * @param {string} word The word.
    * @returns {boolean} `true` iff it is next.
@@ -589,7 +589,7 @@ export class BaseValueParser extends BaseParser {
           const parseRest = this.#wordFormHere();
 
           return (parseRest === null)
-            ? this.#beginInstance(token, stack)
+            ? this.#beginPickle(token, stack)
             : parseRest(this);
         }
 
@@ -667,7 +667,7 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gets the depth of a container (an array, a record, or an instance) about to
+   * Gets the depth of a container (an array, a record, or a pickle) about to
    * open inside the innermost open one, if any, throwing a syntax error if it
    * would be deeper than `FormatLimits.MAX_DEPTH`. It is one level deeper than
    * the container it is in.
@@ -1477,7 +1477,7 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Begins an instance, after its `#`: the tag (or a part in its place),
+   * Begins a pickle, after its `#`: the tag (or a part in its place),
    * which must immediately follow the `#`, and then the payload, which is
    * either in parentheses, `#<tag>(<payload>)` (a value, or what the grammar
    * admits there instead; see {@link #_impl_parseParenthesizedPayload}), or
@@ -1486,19 +1486,19 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {Token} hash The `#` token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The instance, finished, or {@link #PARSE_VALUE}.
+   * @returns {*} The pickle, finished, or {@link #PARSE_VALUE}.
    */
-  #beginInstance(hash, stack) {
+  #beginPickle(hash, stack) {
     const depth = this.#depthOf(hash, stack);
 
     this.#expectAdjacent(hash, 'a tag');
 
-    const frame = this.#newFrame('instance', depth, hash);
+    const frame = this.#newFrame('pickle', depth, hash);
 
     const tagToken = this._prot_next();
 
     frame.nonValues = this.#nonValueCount;
-    frame.tag       = this.#tagFrom(tagToken, 'instance');
+    frame.tag       = this.#tagFrom(tagToken, 'pickle');
 
     if (this.#itemPositions) {
       this.#notePosition(frame, tagToken.position);
@@ -1510,12 +1510,12 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Finds the form other than an instance that a `#` begins, if any, with the
+   * Finds the form other than a pickle that a `#` begins, if any, with the
    * stream right after the `#`: one of {@link #WORD_FORMS}, whose word is
    * there, and is the whole of the tag that would be read there (so neither
    * a word character, nor a `@`, nor a `.` and a word character follows it).
    * If so, consumes the word. We look at the stream itself rather than at the
-   * next token, which a form other than an instance would never use.
+   * next token, which a form other than a pickle would never use.
    *
    * @returns {?WordFormParser} Function that parses the rest of the form,
    *   or `null` if the `#` begins no such form.
@@ -1532,7 +1532,7 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Checks that the token after a marker (an instance's `#`) begins right
+   * Checks that the token after a marker (a pickle's `#`) begins right
    * after it, with no whitespace or comment between, or throws the `Expected`
    * error for what must follow, located just past the marker.
    *
@@ -1549,15 +1549,15 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Reads the start of an instance's payload, after the tag: either in
+   * Reads the start of a pickle's payload, after the tag: either in
    * parentheses, `(<payload>)` (a value, or what the grammar admits there
    * instead; see {@link #_impl_parseParenthesizedPayload}), or an array or
    * record literal written directly, with whitespace optional before the
    * `(`, `[`, or `{`.
    *
-   * @param {ValueFrame} frame The instance.
+   * @param {ValueFrame} frame The pickle.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The instance, finished (when the grammar admitted what is in
+   * @returns {*} The pickle, finished (when the grammar admitted what is in
    *   the parentheses), or {@link #PARSE_VALUE}.
    */
   #payloadAt(frame, stack) {
@@ -1590,9 +1590,9 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Finishes an instance, given its payload, closing it.
+   * Finishes a pickle, given its payload, closing it.
    *
-   * @param {ValueFrame} frame The instance.
+   * @param {ValueFrame} frame The pickle.
    * @param {*} payload The payload: a value, a part, or a construction.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {BaseFabricValue|object} The value, or the construction.
@@ -1601,18 +1601,18 @@ export class BaseValueParser extends BaseParser {
     stack.pop();
 
     return (this.#nonValueCount === frame.nonValues)
-      ? new FabricInstance(
+      ? new FabricPickle(
         /** @type {FabricSymbol} */ (frame.tag),
         /** @type {BaseFabricValue} */ (payload))
       : this._impl_construct(
-        'instance', [frame.tag, payload], this.#positionsOf(frame));
+        'pickle', [frame.tag, payload], this.#positionsOf(frame));
   }
 
   /**
-   * Gives an open instance the payload just parsed for it, after which only
+   * Gives an open pickle the payload just parsed for it, after which only
    * the `)` of a payload in parentheses remains.
    *
-   * @param {ValueFrame} frame The instance.
+   * @param {ValueFrame} frame The pickle.
    * @param {*} payload The payload: a value, a part, or a construction.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {BaseFabricValue|object} The value, or the construction.
@@ -1883,19 +1883,19 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Interprets a token as a tag, for an instance, a hash, or a quant's unit,
+   * Interprets a token as a tag, for a pickle, a hash, or a quant's unit,
    * in one of the broad forms: a string literal, or an unquoted tag, one or
    * more identifiers joined by `.` (`a.b.c`) with an optional `@<version>`
    * (at least 1), or anything else the interchange tag syntax (`@this/util`'s
    * `TagSyntax`) admits. Then the concrete grammar checks it
-   * ({@link #_impl_checkTag}). Or, for an instance, a `(`, which begins a
+   * ({@link #_impl_checkTag}). Or, for a pickle, a `(`, which begins a
    * part in the tag's place if the grammar admits one. A hash's unquoted tag
    * is a run of the base's tokenizer (`hexRun`, `base64url`, or `tagRun`),
    * since the first token of a digits form's content is read before it is
    * known to be a tag, and is taken as a `word` would be.
    *
    * @param {Token} token The token.
-   * @param {string} kind The kind of tag: `instance` for an instance type
+   * @param {string} kind The kind of tag: `pickle` for a pickle type
    *   tag, `hash` for a hash algorithm tag, or `quantUnit` for a quant's
    *   unit.
    * @returns {FabricSymbol|object} The tag, or the part.
@@ -1920,8 +1920,8 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'punctuation': {
-        if (kind === 'instance') {
-          return this.#partOrMismatch('instanceTag', token, what);
+        if (kind === 'pickle') {
+          return this.#partOrMismatch('pickleTag', token, what);
         }
         throw this._prot_mismatch(token, what);
       }
@@ -2036,10 +2036,10 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * @type {Map<string, WordFormParser>} The words which, right after a `#`,
-   * begin a form other than an instance, each with the function that parses
+   * begin a form other than a pickle, each with the function that parses
    * the rest of its form, after the word: `base64` begins a `blob` or
    * `hash` value in base64, and `quant` a `quant` value. Any other word after
-   * a `#` is an instance's tag.
+   * a `#` is a pickle's tag.
    */
   static #WORD_FORMS = new Map(
     /** @type {Array<[string, WordFormParser]>} */ ([

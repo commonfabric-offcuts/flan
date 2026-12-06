@@ -1,4 +1,4 @@
-import { FabricInstance } from '@this/data-model';
+import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -21,11 +21,11 @@ import { AstPayload } from '#p/AstPayload';
  * have is an error then, before anything is evaluated. A program is not an
  * expression: nothing evaluates to one. Make one with {@link Program.of}.
  *
- * As a value, it is the instance `core.flan.ast.Program@1 { imports, body
+ * As a value, it is the pickle `core.flan.ast.Program@1 { imports, body
  * }`, `imports` only if not empty (see the manual's page on Flan AST
  * types).
  */
-export class Program extends FabricInstance {
+export class Program extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -136,7 +136,7 @@ export class Program extends FabricInstance {
   }
 
   /**
-   * Makes an instance.
+   * Makes a pickle.
    *
    * @param {Array<Import>} imports The imports, in order, possibly none.
    * @param {FlanExpression} body The body, an expression.

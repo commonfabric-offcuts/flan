@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { JsonParser, JsonStringifier } from '@this/codec-json';
 import {
-  FabricArray, FabricFloat, FabricInstance, FabricRecord, FabricString,
+  FabricArray, FabricFloat, FabricPickle, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -81,8 +81,8 @@ describe('JsonStringifier.stringify()', () => {
     expect(write(literal)).toBe(text);
   });
 
-  test('throws a runtime error for a prefixed, unversioned tag, as the instance it is, alone or inside a value', () => {
-    const globals = new FabricInstance(new FabricSymbol('core.DataFormat'),
+  test('throws a runtime error for a prefixed, unversioned tag, as the pickle it is, alone or inside a value', () => {
+    const globals = new FabricPickle(new FabricSymbol('core.DataFormat'),
       new FabricRecord([['name', new FabricSymbol('json')]]));
 
     for (const value of [globals, new FabricArray([globals])]) {
@@ -90,7 +90,7 @@ describe('JsonStringifier.stringify()', () => {
         expect(() => JsonStringifier.stringify(value, form))
           .toThrow(FlanRuntimeError);
         expect(() => JsonStringifier.stringify(value, form))
-          .toThrow('Cannot write a value of type `instance` as JSON.');
+          .toThrow('Cannot write a value of type `pickle` as JSON.');
       }
     }
   });
@@ -103,8 +103,8 @@ describe('JsonStringifier.stringify()', () => {
     ${'@sym'}                    | ${'Cannot write a value of type `symbol` as JSON.'}
     ${'#0x [01]'}                | ${'Cannot write a value of type `blob` as JSON.'}
     ${'#base64 [fid1: AQID]'}    | ${'Cannot write a value of type `hash` as JSON.'}
-    ${'#T@1(null)'}              | ${'Cannot write a value of type `instance` as JSON.'}
-    ${'#EpochDay@1(7)'}          | ${'Cannot write a value of type `instance` as JSON.'}
+    ${'#T@1(null)'}              | ${'Cannot write a value of type `pickle` as JSON.'}
+    ${'#EpochDay@1(7)'}          | ${'Cannot write a value of type `pickle` as JSON.'}
     ${'nan'}                     | ${'Cannot write the float `nan` as JSON.'}
     ${'infinity'}                | ${'Cannot write the float `infinity` as JSON.'}
     ${'-infinity'}               | ${'Cannot write the float `-infinity` as JSON.'}

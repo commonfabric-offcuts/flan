@@ -9,7 +9,7 @@ import { ValueFrame } from '#p/ValueFrame';
 export class PositionedFrame extends ValueFrame {
   /**
    * @type {number} The position of the container's opening token (the `[`,
-   * the `{`, or an instance's `#`).
+   * the `{`, or a pickle's `#`).
    */
   start = 0;
 
