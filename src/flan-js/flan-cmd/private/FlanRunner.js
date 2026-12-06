@@ -5,7 +5,7 @@ import {
 import {
   FabricFileSystem, FabricGlobals, FabricString, FlanAstError,
   FlanError, FlanRuntimeError, FlanSyntaxError, FlanAst,
-  FlanParser, Fval1Parser, PrintFormat, TextPrintSink,
+  FlanParser, Fval1Parser, FreeVariables, PrintFormat, TextPrintSink,
   ValuePrinter, Vat
 } from '@this/flan';
 
@@ -349,7 +349,7 @@ failed as it ran; 2 for a usage error.`;
     }
 
     const env = prelude
-      ? CommandLinePrelude.environmentOf(vat)
+      ? CommandLinePrelude.environmentOf(vat, FreeVariables.of(program))
       : vat.globalEnvironment;
 
     // The program is translated with the vat's intrinsics and import sources;

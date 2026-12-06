@@ -1,5 +1,7 @@
 import { CommandLinePrelude, ProgramChecks } from '@this/cli-common';
-import { FabricGlobals, ValuePrinter, Vat } from '@this/flan';
+import {
+  FabricGlobals, FreeVariables, ValuePrinter, Vat
+} from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan').Environment} Environment */
@@ -24,8 +26,9 @@ export class RunEnvironment {
 
   /**
    * @type {Environment} The environment each evaluation starts from: the
-   * global environment of the run's one vat, with the command-line prelude
-   * if the program has it.
+   * global environment of the run's one vat, with the command-line
+   * prelude's bindings of the names the program uses if it has the
+   * prelude.
    */
   #base;
 
@@ -47,8 +50,8 @@ export class RunEnvironment {
 
   /**
    * @returns {Environment} The environment each evaluation starts from: the
-   * vat's global environment, with the command-line prelude if the program
-   * has it.
+   * vat's global environment, with the command-line prelude's bindings of
+   * the names the program uses if it has the prelude.
    */
   get base() {
     return this.#base;
@@ -182,18 +185,19 @@ export class RunEnvironment {
 
   /**
    * Makes the environment of a run: the vat's global environment, with the
-   * command-line prelude around it if the program has it.
+   * command-line prelude's bindings of the names the program uses if it has
+   * the prelude.
    *
    * @param {Vat} vat The run's one vat.
-   * @param {boolean} [withPrelude] Whether the program has the command-line
-   *   prelude: `true` for one given on the command line, `false` (the
-   *   default) for one loaded with `--load-from`.
+   * @param {?Program} [preludeFor] The program, if it has the command-line
+   *   prelude (given on the command line), whose free names are bound from
+   *   it; `null` (the default) if not (loaded with `--load-from`).
    * @returns {RunEnvironment} The environment.
    */
-  static of(vat, withPrelude = false) {
-    return new RunEnvironment(vat, withPrelude
-      ? CommandLinePrelude.environmentOf(vat)
-      : vat.globalEnvironment);
+  static of(vat, preludeFor = null) {
+    return new RunEnvironment(vat, (preludeFor === null)
+      ? vat.globalEnvironment
+      : CommandLinePrelude.environmentOf(vat, FreeVariables.of(preludeFor)));
   }
 
   static {

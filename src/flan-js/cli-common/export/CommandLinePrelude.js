@@ -62,16 +62,29 @@ export class CommandLinePrelude {
 
   /**
    * Makes the environment a command-line program runs in: the vat's global
-   * environment, with the prelude's bindings.
+   * environment, with the prelude's bindings, or just those of them a
+   * program uses. A binding a program does not use makes no difference to
+   * what it does, but costs each binding the program's evaluation makes
+   * (binding a name copies an environment's bindings), so a runner binds
+   * only the names the program mentions free.
    *
    * @param {Vat} vat The vat.
+   * @param {?Iterable<string>} [names] The names to bind, of those the
+   *   prelude has (others are ignored), such as `FreeVariables.of(program)`;
+   *   `null` (the default) for all of them.
    * @returns {Environment} The environment.
    */
-  static environmentOf(vat) {
-    let env = vat.globalEnvironment;
+  static environmentOf(vat, names = null) {
+    const bindings = CommandLinePrelude.bindingsOf(vat);
+    const wanted   = (names === null) ? bindings.keys() : names;
+    let   env      = vat.globalEnvironment;
 
-    for (const [name, value] of CommandLinePrelude.bindingsOf(vat)) {
-      env = env.with(name, value);
+    for (const name of wanted) {
+      const value = bindings.get(name);
+
+      if (value !== undefined) {
+        env = env.with(name, value);
+      }
     }
 
     return env;

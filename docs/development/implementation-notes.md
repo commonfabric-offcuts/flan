@@ -142,11 +142,15 @@ options, and a `Vat` holds its own (`Vat#prepareExpression()`,
 The command-line prelude (the names a program given on a command line has
 without importing them) is neither a parameter of evaluation nor in the
 AST: it is an environment. `@this/cli-common`'s `CommandLinePrelude` makes
-it from a vat, the vat's global environment with each binding of its `cap:`
-and each `core:` namespace bound by name; `fvi` and `flan` evaluate a
-command-line program in it (`RunEnvironment.of(vat, true)`, and
-`FlanRunner`'s `--eval` path), and give its names to `ProgramChecks` as
-bound. A program's imports are bound in environments made from it, and its
+it from a vat, the vat's global environment with its bindings (each of the
+vat's `cap:` and each `core:` namespace, by name) of just the names the
+program mentions free (`FreeVariables.of()`): an unused binding would change
+nothing the program does, but binding a name copies an environment's
+bindings, so every binding around the program costs each one evaluation
+makes (`fvi`'s `it`, once per value read). `fvi` and `flan` evaluate a
+command-line program in it (`RunEnvironment.of(vat, program)`, and
+`FlanRunner`'s `--eval` path), and give all of the prelude's names to
+`ProgramChecks` as bound. A program's imports are bound in environments made from it, and its
 declarations in its blocks' environments, so either shadows a prelude name
 (`Environment#with` replaces a binding), and nothing static checks a
 program's names against the prelude's: it cannot make "declared twice".

@@ -309,7 +309,7 @@ export class FviRunner {
       throw e;
     }
 
-    const runEnv = RunEnvironment.of(vat, prelude);
+    const runEnv = RunEnvironment.of(vat, prelude ? program : null);
 
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.

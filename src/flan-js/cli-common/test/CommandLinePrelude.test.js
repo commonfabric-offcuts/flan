@@ -102,3 +102,20 @@ describe('environmentOf()', () => {
     expect(vat.globalEnvironment.names).toStrictEqual([]);
   });
 });
+
+describe('environmentOf(vat, names)', () => {
+  test('binds just the given names the prelude has', () => {
+    const vat = fullVat();
+    const env = CommandLinePrelude.environmentOf(vat,
+      ['stdout', 'nope', 'tty', 'it']);
+
+    expect(env.names).toStrictEqual(['stdout', 'tty']);
+    expect(env.lookup('stdout'))
+      .toBe(CommandLinePrelude.bindingsOf(vat).get('stdout'));
+  });
+
+  test('binds nothing given no names', () => {
+    expect(CommandLinePrelude.environmentOf(fullVat(), []).names)
+      .toStrictEqual([]);
+  });
+});
