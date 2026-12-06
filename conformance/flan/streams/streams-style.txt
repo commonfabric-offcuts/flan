@@ -472,84 +472,84 @@ $ fvi --write-format=compact 'import { stdout } from cap:; import { debug } from
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, color: @ansi16, palette: {})'
 --
 stderr:
-program:1:1-68: Method `.write()` takes no keyword argument `color`.
+program:1:70-120: Method `.write()` takes no keyword argument `color`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, color: @none)'
 --
 stderr:
-program:1:1-53: Method `.write()` takes no keyword argument `color`.
+program:1:70-105: Method `.write()` takes no keyword argument `color`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, colorMode: @dark)'
 --
 stderr:
-program:1:1-70: Method `.write()` takes no keyword argument `colorMode`.
+program:1:70-122: Method `.write()` takes no keyword argument `colorMode`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, colorPalette: {})'
 --
 stderr:
-program:1:1-57: Method `.write()` takes no keyword argument `colorPalette`.
+program:1:70-109: Method `.write()` takes no keyword argument `colorPalette`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: "{}")'
 --
 stderr:
-program:1:1-54: Keyword argument `palette` must be a value of type `record`; got `string`.
+program:1:70-106: Keyword argument `palette` must be a value of type `record`; got `string`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: null)'
 --
 stderr:
-program:1:1-54: Keyword argument `palette` must be a value of type `record`; got `null`.
+program:1:70-106: Keyword argument `palette` must be a value of type `record`; got `null`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { florp: {} })'
 --
 stderr:
-program:1:1-63: Print option `palette` must be a palette record: Unknown span kind: `florp`.
+program:1:70-115: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: { color: "reddish" } })'
 --
 stderr:
-program:1:1-82: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:70-134: Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: { color: "xterm256" } })'
 --
 stderr:
-program:1:1-83: Print option `palette` must be a palette record: Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:70-135: Print option `palette` must be a palette record: Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: { background: "#a6e2" } })'
 --
 stderr:
-program:1:1-85: Print option `palette` must be a palette record: Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:70-137: Print option `palette` must be a palette record: Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: 1 })'
 --
 stderr:
-program:1:1-63: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
+program:1:70-115: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
 --
 exit 1
 
 $ fvi 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: it)' < palette-per-mode.fval
 --
 stderr:
-stdin: program:1:1-52: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
+stdin: program:1:70-104: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
 --
 exit 1
 
@@ -561,105 +561,105 @@ exit 1
 $ fvi 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, "x", palette: it)' < palette-per-depth.fval
 --
 stderr:
-stdin: program:1:1-54: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+stdin: program:1:70-106: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, "x", palette: { string: { background: { rgb: "#5454b4" } } })'
 --
 stderr:
-program:1:1-98: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:70-150: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, "x", palette: { string: { color: 28 } })'
 --
 stderr:
-program:1:1-77: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
+program:1:70-129: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, width: 49)'
 --
 stderr:
-program:1:1-50: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+program:1:70-102: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: 10001)'
 --
 stderr:
-program:1:1-66: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+program:1:70-118: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, width: @wide)'
 --
 stderr:
-program:1:1-53: Unknown width: `wide`.
+program:1:70-105: Unknown width: `wide`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: "80")'
 --
 stderr:
-program:1:1-65: Keyword argument `width` must be a value of type `int` or `symbol`; got `string`.
+program:1:70-117: Keyword argument `width` must be a value of type `int` or `symbol`; got `string`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: 80.)'
 --
 stderr:
-program:1:1-64: Keyword argument `width` must be a value of type `int` or `symbol`; got `float`.
+program:1:70-116: Keyword argument `width` must be a value of type `int` or `symbol`; got `float`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: @wide)'
 --
 stderr:
-program:1:1-66: Unknown width: `wide`.
+program:1:70-118: Unknown width: `wide`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: 49)'
 --
 stderr:
-program:1:1-63: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
+program:1:70-115: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: 10001)'
 --
 stderr:
-program:1:1-66: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
+program:1:70-118: Print option `width` must be an integer from 50 through 10000, or `@none`; got 10001.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: 0)'
 --
 stderr:
-program:1:1-62: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
+program:1:70-114: Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: -80)'
 --
 stderr:
-program:1:1-64: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
+program:1:70-116: Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.
 --
 exit 1
 
 $ fvi 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: it)' < palette-border.fval
 --
 stderr:
-stdin: program:1:1-52: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+stdin: program:1:70-104: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
 $ fvi 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: it, width: @none)' < palette-border.fval
 --
 stderr:
-stdin: program:1:1-66: Cannot use a `border` palette entry without a print option `width` of a number of columns.
+stdin: program:1:70-118: Cannot use a `border` palette entry without a print option `width` of a number of columns.
 --
 exit 1
 
@@ -672,13 +672,13 @@ $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFor
 before
 --
 stderr:
-program:1:30-92: Print option `palette` must be a palette record: Unknown span kind: `florp`.
+program:1:99-144: Print option `palette` must be a palette record: Unknown span kind: `florp`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota, stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, iota, palette: {})'
 --
 stderr:
-program:1:1-55: Cannot write a value of type `object` as FVAL1.
+program:1:76-113: Cannot write a value of type `object` as FVAL1.
 --
 exit 1

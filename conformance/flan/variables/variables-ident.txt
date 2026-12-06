@@ -139,7 +139,7 @@ exit 2
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("not printed"); #ident("two words")(1, 2)'
 --
 stderr:
-program:1:33-51: Unbound variable: `#ident("two words")`.
+program:1:62-80: Unbound variable: `#ident("two words")`.
 --
 exit 2
 

@@ -1,0 +1,40 @@
+#
+# Runtime values in the `debug` form: a data format is written as the
+# instance it is, tagged `core.DataFormat`, where writing it as FVAL1 is an
+# error. A parsed twin is written the same.
+#
+
+$ fvi --no-read --write-format=debug:compact \
+  'import { json } from core:dataFormats; json'
+#core.DataFormat{name:@json}
+--
+
+$ fvi --no-read --write-format=debug \
+  'import { json } from core:dataFormats; json'
+#core.DataFormat {
+  name: @json
+}
+--
+
+$ fvi --no-read --write-format=debug:compact '#core.DataFormat { name: @json }'
+#core.DataFormat{name:@json}
+--
+
+#
+# Writing either as FVAL1 is an error (exit status 1), the real one and its
+# twin, by the tag, after the results before it.
+#
+$ fvi --no-read 'import { json } from core:dataFormats; 1; json'
+1
+--
+stderr:
+Cannot write the instance tag `core.DataFormat` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#core.DataFormat { name: @json }'
+--
+stderr:
+Cannot write the instance tag `core.DataFormat` as FVAL1.
+--
+exit 1

@@ -41,7 +41,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; iota(k: 1)'
 --
 stderr:
-program:1:1-10: Function `iota` takes no keyword argument `k`.
+program:1:28-37: Function `iota` takes no keyword argument `k`.
 --
 exit 1
 

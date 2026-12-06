@@ -32,24 +32,24 @@ $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFor
 # A value which cannot be written: an `int` has no form in JSON.
 #
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
-program:1:1-63: Cannot write a value of type `int` as JSON.
+program:1:69-114: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: false)' 2>&1
-program:1:1-89: Cannot write a value of type `int` as JSON.
+program:1:69-140: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:1-88: Cannot write a value of type `int` as JSON.
+[1.5,program:1:69-139: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], incrementalWrites: true)' 2>&1
 [
   1.5,
-  program:1:1-70: Cannot write a value of type `int` as JSON.
+  program:1:69-121: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -57,12 +57,12 @@ exit 1
 # `--incremental-writes` has no part in it, either way.
 #
 $ fvi --no-read --incremental-writes=on 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
-program:1:1-63: Cannot write a value of type `int` as JSON.
+program:1:69-114: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read --incremental-writes=off 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:1-88: Cannot write a value of type `int` as JSON.
+[1.5,program:1:69-139: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -71,17 +71,17 @@ exit 1
 # file.
 #
 $ fvi --no-read 'import { stderr } from cap:; import { json } from core:dataFormats; json.write(stderr, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:1-88: Cannot write a value of type `int` as JSON.
+[1.5,program:1:69-139: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'import { stderr } from cap:; import { json } from core:dataFormats; json.write(stderr, [1.5, 2], layout: @compact)' 2>&1
-program:1:1-63: Cannot write a value of type `int` as JSON.
+program:1:69-114: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --no-read --write-to=out.txt 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:1-88: Cannot write a value of type `int` as JSON.
+[1.5,program:1:69-139: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -101,7 +101,7 @@ $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataForm
 """
 [
   \e[31m1.5\e[0m,
-program:1:1-119: Cannot write a value of type `int` as JSON.
+program:1:69-170: Cannot write a value of type `int` as JSON.
 """
 --
 exit 1
@@ -112,27 +112,27 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, incrementalWrites: 1)'
 --
 stderr:
-program:1:1-61: Keyword argument `incrementalWrites` must be a value of type `boolean`; got `int`.
+program:1:70-113: Keyword argument `incrementalWrites` must be a value of type `boolean`; got `int`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, incrementalWrites: @on)'
 --
 stderr:
-program:1:1-63: Keyword argument `incrementalWrites` must be a value of type `boolean`; got `symbol`.
+program:1:70-115: Keyword argument `incrementalWrites` must be a value of type `boolean`; got `symbol`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, incremental: true)'
 --
 stderr:
-program:1:1-58: Method `.write()` takes no keyword argument `incremental`.
+program:1:70-110: Method `.write()` takes no keyword argument `incremental`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", incrementalWrites: true)'
 --
 stderr:
-program:1:1-45: Method `.printStr()` takes no keyword argument `incrementalWrites`.
+program:1:30-74: Method `.printStr()` takes no keyword argument `incrementalWrites`.
 --
 exit 1

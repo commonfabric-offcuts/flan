@@ -30,6 +30,12 @@ zz + 1
 
 hand.fval1:
 fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
   body: #core.flan.ast.Call@1 {
     target: #core.flan.ast.VarRef@1 { name: @stdout },
     name: @printStr,

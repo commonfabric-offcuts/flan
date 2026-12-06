@@ -72,14 +72,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read 'import { iota } from cap:; [iota().name ?? iota().name]'
 --
 stderr:
-program:1:2-27: Cannot use an expression which produces `void` as a method argument.
+program:1:29-54: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; (iota().name ?? iota().name).type'
 --
 stderr:
-program:1:1-33: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:28-60: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -192,7 +192,7 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; stdout.x ?? 2'
 --
 stderr:
-program:1:1-8: Cannot get `.x` of `stdout`: it has no such getter.
+program:1:30-37: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
@@ -204,21 +204,21 @@ exit 1
 $ fvi --no-read 'import { iota, stdout } from cap:; iota().name ?? stdout.x'
 --
 stderr:
-program:1:16-23: Cannot get `.x` of `stdout`: it has no such getter.
+program:1:51-58: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota().name ?? iota().name ?? [1][5]'
 --
 stderr:
-program:1:31-36: Index 5 out of range (length 1).
+program:1:58-63: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota().name ?? (1).x ?? 2'
 --
 stderr:
-program:1:16-20: Cannot get `.x` of a value of type `int`.
+program:1:43-47: Cannot get `.x` of a value of type `int`.
 --
 exit 1
 
@@ -230,7 +230,7 @@ $ fvi --no-read --write-format=compact 'import { stdout } from cap:; 1 ?? [1][5]
 $ fvi --no-read 'import { iota } from cap:; [iota().name ?? { a: [1][5] }]'
 --
 stderr:
-program:1:22-27: Index 5 out of range (length 1).
+program:1:49-54: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -242,7 +242,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; iota().name ??   /* why */   [1][5]   '
 --
 stderr:
-program:1:30-35: Index 5 out of range (length 1).
+program:1:57-62: Index 5 out of range (length 1).
 --
 exit 1
 

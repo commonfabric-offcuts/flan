@@ -130,7 +130,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; 1 + iota().name'
 --
 stderr:
-program:1:5-15: Cannot use an expression which produces `void` as a method argument.
+program:1:32-42: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

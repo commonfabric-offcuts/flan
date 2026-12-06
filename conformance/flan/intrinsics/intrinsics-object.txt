@@ -65,27 +65,27 @@ $ fvi --no-read --write-format=compact 'const intrinsics = 5; [intrinsics, 1 :<:
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
 --
 stderr:
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+program:1:45-68: Method `."infix =="()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.instance(@T@1, 1, 2)'
 --
 stderr:
-program:1:1-31: Method `.instance()` takes 2 arguments; got 3.
+program:1:45-75: Method `.instance()` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."op =="(1, 2)'
 --
 stderr:
-program:1:1-24: Method `."op =="()` takes 1 argument; got 2.
+program:1:45-68: Method `."op =="()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.nope()'
 --
 stderr:
-program:1:1-17: Cannot call `.nope()` on `intrinsics`: it has no such method.
+program:1:45-61: Cannot call `.nope()` on `intrinsics`: it has no such method.
 --
 exit 1

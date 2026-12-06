@@ -106,7 +106,7 @@ $ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"
 # source is, and nothing else.
 #
 
-$ flan --eval 'import { base, dataFormats, intrinsics: ns, tty } from core:; => [base[@Function], dataFormats[@json] :==: core.dataFormats.json, ns[@intrinsics], tty[@modeOf]("#fff")]'
+$ flan --eval 'import { base, dataFormats, intrinsics: ns, tty } from core:; import { json } from core:dataFormats; => [base[@Function], dataFormats[@json] :==: json, ns[@intrinsics], tty[@modeOf]("#fff")]'
 [
   #object(Function),
   true,

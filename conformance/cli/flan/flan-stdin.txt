@@ -106,21 +106,21 @@ $ flan - < prog.flan
 $ flan --eval 'import { stdin } from cap:; stdin.readBytes("x")' < hey.txt
 --
 stderr:
-program:1:17-19: Argument 1 of `.readBytes()` must be a value of type `int`; got `string`.
+program:1:45-47: Argument 1 of `.readBytes()` must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; stdin.readBytes(-1)' < hey.txt
 --
 stderr:
-program:1:17-18: Argument 1 of `.readBytes()` must not be negative; got `-1`.
+program:1:45-46: Argument 1 of `.readBytes()` must not be negative; got `-1`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; stdin.readByte(1)' < hey.txt
 --
 stderr:
-program:1:1-17: Method `.readByte()` takes 0 arguments; got 1.
+program:1:29-45: Method `.readByte()` takes 0 arguments; got 1.
 --
 exit 1
 
@@ -485,49 +485,49 @@ exit 1
 $ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, 1)' < empty.txt
 --
 stderr:
-program:1:1-37: Method `.read()` takes 1 argument; got 2.
+program:1:69-88: Method `.read()` takes 1 argument; got 2.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; import { xml } from core:dataFormats; xml.read(stdin)' < empty.txt
 --
 stderr:
-program:1:1-20: Cannot get `.xml` of a value of type `instance`.
+program:1:29-64: Cannot import `xml` from `core:dataFormats`: it has no `xml`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, format: "json")' < empty.txt
 --
 stderr:
-program:1:1-50: Method `.read()` takes no keyword argument `format`.
+program:1:69-101: Method `.read()` takes no keyword argument `format`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, split: @nullSeparated)' < empty.txt
 --
 stderr:
-program:1:1-57: Method `.read()` takes no keyword argument `split`.
+program:1:69-108: Method `.read()` takes no keyword argument `split`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; import { string } from core:dataFormats; string.read(stdin, split: @comma)' < empty.txt
 --
 stderr:
-program:1:1-50: Unknown read split: `comma`.
+program:1:70-102: Unknown read split: `comma`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: @yes)' < empty.txt
 --
 stderr:
-program:1:1-47: Keyword argument `toEnd` must be a value of type `boolean`; got `symbol`.
+program:1:69-98: Keyword argument `toEnd` must be a value of type `boolean`; got `symbol`.
 --
 exit 1
 
 $ flan --eval 'import { stdin } from cap:; import { string } from core:dataFormats; string.read(stdin, split: @nullSeparated, toEnd: true)' < empty.txt
 --
 stderr:
-program:1:1-71: Cannot use the keyword argument `split` with `toEnd: true`.
+program:1:70-123: Cannot use the keyword argument `split` with `toEnd: true`.
 --
 exit 1
 
@@ -538,7 +538,7 @@ $ flan --eval 'import { stdin } from cap:; import { string } from core:dataForma
 $ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, formats: @json)' < empty.txt
 --
 stderr:
-program:1:1-50: Method `.read()` takes no keyword argument `formats`.
+program:1:69-101: Method `.read()` takes no keyword argument `formats`.
 --
 exit 1
 
@@ -561,6 +561,6 @@ $ flan --eval 'import { stdin, stdout } from cap:; [stdin.isTerminal, stdout.isT
 $ flan --eval 'import { stdin } from cap:; stdin.columns' < empty.txt
 --
 stderr:
-program:1:1-13: Cannot get `.columns` of `stdin`: it has no such getter.
+program:1:29-41: Cannot get `.columns` of `stdin`: it has no such getter.
 --
 exit 1

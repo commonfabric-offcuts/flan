@@ -93,9 +93,9 @@ $ fvi --write-format=compact 'import { iota } from cap:; const size = it.size; c
 --
 
 #
-# Shadowing: a declaration may give a name which the environment binds. Its
-# own expression sees the environment's binding; the statements after it,
-# the declaration's.
+# Shadowing: a declaration may give a name which the environment binds (`it`,
+# or an import, in an inner block). Its own expression sees the
+# environment's binding; the statements after it, the declaration's.
 #
 
 $ fvi --write-format=compact 'it; const it = it[@a]; it; it.length' < record.fval
@@ -105,11 +105,10 @@ $ fvi --write-format=compact 'it; const it = it[@a]; it; it.length' < record.fva
 --
 
 $ fvi --no-read --write-format=debug:compact \
-  'iota; const iota = 3; iota; stdout; const stdout = stderr; stdout'
-#object(iota)
-3
+  'import { stderr, stdout } from cap:; stdout; { const stdout = stderr; => stdout }; stdout'
 #object(stdout)
 #object(stderr)
+#object(stdout)
 --
 
 $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < record.fval

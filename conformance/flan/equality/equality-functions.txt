@@ -49,35 +49,35 @@ true
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"()'
 --
 stderr:
-program:1:1-25: Method `."infix :==:"()` takes 2 arguments; got 0.
+program:1:45-69: Method `."infix :==:"()` takes 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1)'
 --
 stderr:
-program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
+program:1:45-70: Method `."infix :==:"()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1, 2, 3)'
 --
 stderr:
-program:1:1-32: Method `."infix :==:"()` takes 2 arguments; got 3.
+program:1:45-76: Method `."infix :==:"()` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(1)'
 --
 stderr:
-program:1:1-26: Method `."infix :!=:"()` takes 2 arguments; got 1.
+program:1:45-70: Method `."infix :!=:"()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(...[1, 2, 3, 4])'
 --
 stderr:
-program:1:1-40: Method `."infix :!=:"()` takes 2 arguments; got 4.
+program:1:45-84: Method `."infix :!=:"()` takes 2 arguments; got 4.
 --
 exit 1
 
@@ -88,14 +88,14 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(iota().name, 1)'
 --
 stderr:
-program:1:25-35: Cannot use an expression which produces `void` as a method argument.
+program:1:96-106: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(1, stdout.printStr(""))'
 --
 stderr:
-program:1:28-46: Cannot use an expression which produces `void` as a method argument.
+program:1:101-119: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -167,7 +167,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; "a"."op :==:"(iota().name)'
 --
 stderr:
-program:1:15-25: Cannot use an expression which produces `void` as a method argument.
+program:1:42-52: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -185,7 +185,7 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; stdout."op :!=:"(stdout)'
 --
 stderr:
-program:1:1-24: Cannot call `."op :!=:"()` on `stdout`: it has no such method.
+program:1:30-53: Cannot call `."op :!=:"()` on `stdout`: it has no such method.
 --
 exit 1
 

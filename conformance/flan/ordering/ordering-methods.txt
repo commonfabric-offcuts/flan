@@ -98,14 +98,14 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; iota."op :<=>:"(iota.iota)'
 --
 stderr:
-program:1:1-26: Cannot compare values of different types: `object`, `iota`.
+program:1:28-53: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota.iota."op :<=>:"(iota)'
 --
 stderr:
-program:1:1-26: Cannot compare values of different types: `iota`, `object`.
+program:1:28-53: Cannot compare values of different types: `iota`, `object`.
 --
 exit 1
 
@@ -176,6 +176,6 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; (1)."op :<=>:"(iota().name)'
 --
 stderr:
-program:1:16-26: Cannot use an expression which produces `void` as a method argument.
+program:1:43-53: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

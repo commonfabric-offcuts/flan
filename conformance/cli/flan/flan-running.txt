@@ -1,15 +1,18 @@
 #
-# `flan <program-path> <arg> ...`: the program runs once, against the standard
-# global environment and `globals`; what it prints is the output, and the
-# values of its expression statements are discarded.
+# `flan <program-path> <arg> ...`: the program runs once, importing what it
+# uses (here, `args` and the streams from `cap:`); what it prints is the
+# output, and the values of its expression statements are discarded.
 #
 
 prog.flan:
 // Prints its arguments, and how many there are.
-const args = globals.args
-core.dataFormats.debug.write(stdout, args, layout: @compact)
+
+import { args, stdout } from cap:
+import { debug } from core:dataFormats
+
+debug.write(stdout, args, layout: @compact)
 stdout.printStr("count: ")
-core.dataFormats.debug.write(stdout, args.length)
+debug.write(stdout, args.length)
 args.length
 --
 

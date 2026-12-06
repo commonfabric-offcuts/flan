@@ -11,7 +11,7 @@ Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read iota
+$ fvi --no-read 'import { iota } from cap:; iota'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
@@ -63,34 +63,34 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; iota().hash(@fid1)'
 --
 stderr:
-program:1:1-18: Cannot hash a value of type `iota` with `fid1`.
+program:1:28-45: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota.hash(@fid1)'
 --
 stderr:
-program:1:1-16: Cannot hash a value of type `object` with `fid1`.
+program:1:28-43: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; [1, { a: [iota()] }].hash(@fid1)'
 --
 stderr:
-program:1:1-32: Cannot hash a value of type `iota` with `fid1`.
+program:1:28-59: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; #T@1(iota).hash(@fid1)'
 --
 stderr:
-program:1:1-22: Cannot hash a value of type `object` with `fid1`.
+program:1:28-49: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota().hash(@sha256)'
 --
 stderr:
-program:1:1-20: Cannot hash a value of type `iota` with `sha256`.
+program:1:28-47: Cannot hash a value of type `iota` with `sha256`.
 --
 exit 1

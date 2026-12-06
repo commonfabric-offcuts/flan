@@ -297,7 +297,7 @@ exit 2
 $ fvi 'import { stdout } from cap:; stdout.printStr("not printed\n"); late; const late = 1' < record.fval
 --
 stderr:
-program:1:35-38: Unbound variable: `late`.
+program:1:64-67: Unbound variable: `late`.
 --
 exit 2
 
@@ -311,14 +311,14 @@ $ fvi --no-read 'import { stdout } from cap:; const a = stdout.printStr("printed
 printed
 --
 stderr:
-program:1:11-38: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:40-67: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; const a = iota().name; 1'
 --
 stderr:
-program:1:11-21: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:38-48: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 

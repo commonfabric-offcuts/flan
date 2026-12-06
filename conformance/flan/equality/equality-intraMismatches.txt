@@ -12,7 +12,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-44: Cannot compare values of different types: `string`, `symbol`.
+program:1:55-88: Cannot compare values of different types: `string`, `symbol`.
 --
 exit 1
 
@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-44: Cannot compare values of different types: `symbol`, `string`.
+program:1:55-88: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `string`, `int`.
+program:1:55-83: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-48: Cannot compare values of different types: `null`, `undefined`.
+program:1:55-92: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-44: Cannot compare values of different types: `null`, `boolean`.
+program:1:55-88: Cannot compare values of different types: `null`, `boolean`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-41: Cannot compare values of different types: `int`, `boolean`.
+program:1:55-85: Cannot compare values of different types: `int`, `boolean`.
 --
 exit 1
 
@@ -60,7 +60,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `string`, `array`.
+program:1:55-83: Cannot compare values of different types: `string`, `array`.
 --
 exit 1
 
@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `array`, `record`.
+program:1:55-83: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-56: Cannot compare values of different types: `record`, `instance`.
+program:1:55-100: Cannot compare values of different types: `record`, `instance`.
 --
 exit 1
 
@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-48: Cannot compare values of different types: `quant`, `int`.
+program:1:55-92: Cannot compare values of different types: `quant`, `int`.
 --
 exit 1
 
@@ -92,7 +92,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-57: Cannot compare values of different types: `blob`, `hash`.
+program:1:55-101: Cannot compare values of different types: `blob`, `hash`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-68: Cannot compare values of different types: `quant`, `instance`.
+program:1:55-112: Cannot compare values of different types: `quant`, `instance`.
 --
 exit 1
 
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intr
 "before"
 --
 stderr:
-program:1:11-42: Cannot compare values of different types: `iota`, `int`.
+program:1:82-113: Cannot compare values of different types: `iota`, `int`.
 --
 exit 1
 
@@ -116,7 +116,7 @@ $ fvi --no-read --write-format=compact 'import { stdout } from cap:; import { in
 "before"
 --
 stderr:
-program:1:11-49: Cannot compare values of different types: `object`, `string`.
+program:1:84-122: Cannot compare values of different types: `object`, `string`.
 --
 exit 1
 
@@ -124,7 +124,7 @@ $ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intr
 "before"
 --
 stderr:
-program:1:11-48: Cannot compare values of different types: `object`, `iota`.
+program:1:82-119: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 

@@ -299,7 +299,7 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; -stdout'
 --
 stderr:
-program:1:1-7: Cannot call `."op -"()` on `stdout`: it has no such method.
+program:1:30-36: Cannot call `."op -"()` on `stdout`: it has no such method.
 --
 exit 1
 
@@ -334,7 +334,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; -iota().name'
 --
 stderr:
-program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:28-39: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 

@@ -5,7 +5,7 @@
 # argument `path` gives (`text` without it).
 #
 
-$ flan --eval 'const f = core.dataFormats; => [f.fval1.parse("[1, @a]"), f.json.parse("{\"a\": [true]}"), f.jsonc.parse("// c\n[1]"), f.fvj1.parse("fvj1:[\"x\"]")]'
+$ flan --eval 'import { fval1, fvj1, json, jsonc } from core:dataFormats; => [fval1.parse("[1, @a]"), json.parse("{\"a\": [true]}"), jsonc.parse("// c\n[1]"), fvj1.parse("fvj1:[\"x\"]")]'
 [
   [
     1,
@@ -123,34 +123,34 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(5)'
 --
 stderr:
-program:1:30: Argument 1 of `.parse()` must be a value of type `string` or `blob`; got `int`.
+program:1:53: Argument 1 of `.parse()` must be a value of type `string` or `blob`; got `int`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("1", path: @p)'
 --
 stderr:
-program:1:1-43: Keyword argument `path` must be a value of type `string`; got `symbol`.
+program:1:41-66: Keyword argument `path` must be a value of type `string`; got `symbol`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("1", toEnd: true)'
 --
 stderr:
-program:1:1-46: Method `.parse()` takes no keyword argument `toEnd`.
+program:1:41-69: Method `.parse()` takes no keyword argument `toEnd`.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.parse("1", split: @nullTerminated)'
 --
 stderr:
-program:1:1-58: Method `.parse()` takes no keyword argument `split`.
+program:1:42-82: Method `.parse()` takes no keyword argument `split`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.parse("1")'
 --
 stderr:
-program:1:1-33: Cannot call `.parse()` on a value of type `instance`.
+program:1:41-56: Cannot call `.parse()` on a value of type `instance`.
 --
 exit 1

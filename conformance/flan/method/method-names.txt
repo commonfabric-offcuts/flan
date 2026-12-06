@@ -174,7 +174,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; iota."op ()"(1, 2)'
 --
 stderr:
-program:1:1-18: Function `iota` takes 0 arguments; got 2.
+program:1:28-45: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 

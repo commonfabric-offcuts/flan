@@ -44,14 +44,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read 'import { iota } from cap:; iota().name.type'
 --
 stderr:
-program:1:1-16: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:28-43: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; [iota().name]'
 --
 stderr:
-program:1:2-12: Cannot use an expression which produces `void` as a method argument.
+program:1:29-39: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -109,59 +109,59 @@ $ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().sequen
 $ fvi --no-read 'import { iota } from cap:; iota().iota'
 --
 stderr:
-program:1:1-11: Cannot get `.iota` of a value of type `iota`.
+program:1:28-38: Cannot get `.iota` of a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota().name()'
 --
 stderr:
-program:1:1-13: Cannot call `.name()` on a value of type `iota`.
+program:1:28-40: Cannot call `.name()` on a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota()[0]'
 --
 stderr:
-program:1:1-9: Cannot index a value of type `iota`.
+program:1:28-36: Cannot index a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota.sequence'
 --
 stderr:
-program:1:1-13: Cannot get `.sequence` of `iota`: it has no such getter.
+program:1:28-40: Cannot get `.sequence` of `iota`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota.length'
 --
 stderr:
-program:1:1-11: Cannot get `.length` of `iota`: it has no such getter.
+program:1:28-38: Cannot get `.length` of `iota`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota[0]'
 --
 stderr:
-program:1:1-7: Cannot index `iota`: it has no method `op []`.
+program:1:28-34: Cannot index `iota`: it has no method `op []`.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; iota.name()'
 --
 stderr:
-program:1:1-11: Cannot call `.name()` on `iota`: it has no such method.
+program:1:28-38: Cannot call `.name()` on `iota`: it has no such method.
 --
 exit 1
 
 #
-# `iota` is bound with and without input, and `it` and `globals` beside
-# it.
+# `iota` is imported with and without input, and `args` beside it, with `it`
+# bound to each value.
 #
 
-$ fvi --write-format=compact '[it, iota.iota.name, globals.type]' < series.fval
-["a","iota",@instance]
-["b","iota",@instance]
-["c","iota",@instance]
+$ fvi --write-format=compact 'import { args, iota } from cap:; [it, iota.iota.name, args.type]' < series.fval
+["a","iota",@array]
+["b","iota",@array]
+["c","iota",@array]
 --

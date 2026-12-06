@@ -50,35 +50,35 @@ true
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="()'
 --
 stderr:
-program:1:1-23: Method `."infix =="()` takes 2 arguments; got 0.
+program:1:45-67: Method `."infix =="()` takes 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
 --
 stderr:
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+program:1:45-68: Method `."infix =="()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1, 2, 3)'
 --
 stderr:
-program:1:1-30: Method `."infix =="()` takes 2 arguments; got 3.
+program:1:45-74: Method `."infix =="()` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(1)'
 --
 stderr:
-program:1:1-24: Method `."infix !="()` takes 2 arguments; got 1.
+program:1:45-68: Method `."infix !="()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(...[1, 2, 3, 4])'
 --
 stderr:
-program:1:1-38: Method `."infix !="()` takes 2 arguments; got 4.
+program:1:45-82: Method `."infix !="()` takes 2 arguments; got 4.
 --
 exit 1
 
@@ -89,14 +89,14 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota().name, 1)'
 --
 stderr:
-program:1:23-33: Cannot use an expression which produces `void` as a method argument.
+program:1:94-104: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix !="(1, iota().name)'
 --
 stderr:
-program:1:26-36: Cannot use an expression which produces `void` as a method argument.
+program:1:97-107: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -155,7 +155,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; iota."op =="(iota.iota)'
 --
 stderr:
-program:1:1-23: Cannot compare values of different types: `object`, `iota`.
+program:1:28-50: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
@@ -180,7 +180,7 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; (1)."op =="(iota().name)'
 --
 stderr:
-program:1:13-23: Cannot use an expression which produces `void` as a method argument.
+program:1:40-50: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

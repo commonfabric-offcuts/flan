@@ -129,21 +129,21 @@ left open
 $ flan --eval 'import { fileSystem } from cap:; fileSystem.openRead("absent.txt")'
 --
 stderr:
-program:1:1-33: Cannot open file: ENOENT.
+program:1:34-66: Cannot open file: ENOENT.
 --
 exit 1
 
 $ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("no-such-dir/x.txt")'
 --
 stderr:
-program:1:1-41: Cannot open file: ENOENT.
+program:1:34-74: Cannot open file: ENOENT.
 --
 exit 1
 
 $ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite(".")'
 --
 stderr:
-program:1:1-25: Cannot open file: EISDIR.
+program:1:34-58: Cannot open file: EISDIR.
 --
 exit 1
 
@@ -155,21 +155,21 @@ exit 1
 $ flan --eval 'import { fileSystem } from cap:; fileSystem.openRead(@notes)'
 --
 stderr:
-program:1:21-26: Argument 1 of `.openRead()` must be a value of type `string`; got `symbol`.
+program:1:54-59: Argument 1 of `.openRead()` must be a value of type `string`; got `symbol`.
 --
 exit 1
 
 $ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("w.txt", append: 1)'
 --
 stderr:
-program:1:1-40: Keyword argument `append` must be a value of type `boolean`; got `int`.
+program:1:34-73: Keyword argument `append` must be a value of type `boolean`; got `int`.
 --
 exit 1
 
 $ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("w.txt", truncate: true)'
 --
 stderr:
-program:1:1-45: Method `.openWrite()` takes no keyword argument `truncate`.
+program:1:34-78: Method `.openWrite()` takes no keyword argument `truncate`.
 --
 exit 1
 
@@ -181,7 +181,7 @@ exit 1
 $ flan --eval 'import { fileSystem } from cap:; const s = fileSystem.openRead("notes.txt"); s.close(); s.close(); s.readByte()'
 --
 stderr:
-program:1:67-78: Cannot read from `notes.txt`: it is closed.
+program:1:100-111: Cannot read from `notes.txt`: it is closed.
 --
 exit 1
 
@@ -189,7 +189,7 @@ $ flan --eval 'import { stdout } from cap:; stdout.printStr("before\n"); stdout.
 before
 --
 stderr:
-program:1:46-71: Cannot write to `stdout`: it is closed.
+program:1:75-100: Cannot write to `stdout`: it is closed.
 --
 exit 1
 

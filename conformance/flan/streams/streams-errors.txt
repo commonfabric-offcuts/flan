@@ -10,70 +10,70 @@
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr(1)'
 --
 stderr:
-program:1:17: Argument 1 of `.printStr()` must be a value of type `string`; got `int`.
+program:1:46: Argument 1 of `.printStr()` must be a value of type `string`; got `int`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr()'
 --
 stderr:
-program:1:1-17: Method `.printStr()` takes 1 argument; got 0.
+program:1:30-46: Method `.printStr()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a", "b")'
 --
 stderr:
-program:1:1-25: Method `.printStr()` takes 1 argument; got 2.
+program:1:30-54: Method `.printStr()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a", {}, "c")'
 --
 stderr:
-program:1:1-29: Method `.printStr()` takes 1 argument; got 3.
+program:1:30-58: Method `.printStr()` takes 1 argument; got 3.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a\u{d800}b")'
 --
 stderr:
-program:1:1-29: Cannot print a string with an unpaired surrogate.
+program:1:30-58: Cannot print a string with an unpaired surrogate.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout)'
 --
 stderr:
-program:1:1-36: Method `.write()` takes 2 arguments; got 1.
+program:1:70-88: Method `.write()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, {}, 3)'
 --
 stderr:
-program:1:1-46: Method `.write()` takes 2 arguments; got 4.
+program:1:70-98: Method `.write()` takes 2 arguments; got 4.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, ...[1, {}, 3, 4])'
 --
 stderr:
-program:1:1-54: Method `.write()` takes 2 arguments; got 5.
+program:1:70-106: Method `.write()` takes 2 arguments; got 5.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, @json)'
 --
 stderr:
-program:1:1-46: Method `.write()` takes 2 arguments; got 3.
+program:1:70-98: Method `.write()` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, "json")'
 --
 stderr:
-program:1:1-47: Method `.write()` takes 2 arguments; got 3.
+program:1:70-99: Method `.write()` takes 2 arguments; got 3.
 --
 exit 1
 
@@ -84,98 +84,98 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, florp: true)'
 --
 stderr:
-program:1:1-52: Method `.write()` takes no keyword argument `florp`.
+program:1:70-104: Method `.write()` takes no keyword argument `florp`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, format: "json")'
 --
 stderr:
-program:1:1-55: Method `.write()` takes no keyword argument `format`.
+program:1:70-107: Method `.write()` takes no keyword argument `format`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { yaml } from core:dataFormats; yaml.write(stdout, 1)'
 --
 stderr:
-program:1:1-21: Cannot get `.yaml` of a value of type `instance`.
+program:1:30-66: Cannot import `yaml` from `core:dataFormats`: it has no `yaml`.
 --
-exit 1
+exit 2
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, layout: "compact")'
 --
 stderr:
-program:1:1-58: Keyword argument `layout` must be a value of type `symbol`; got `string`.
+program:1:70-110: Keyword argument `layout` must be a value of type `symbol`; got `string`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, layout: @pretty)'
 --
 stderr:
-program:1:1-56: Unknown print layout: `pretty`.
+program:1:70-108: Unknown print layout: `pretty`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, layout: @"simple-indented")'
 --
 stderr:
-program:1:1-67: Unknown print layout: `simple-indented`.
+program:1:70-119: Unknown print layout: `simple-indented`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, prefixed: 1)'
 --
 stderr:
-program:1:1-52: Keyword argument `prefixed` must be a value of type `boolean`; got `int`.
+program:1:70-104: Keyword argument `prefixed` must be a value of type `boolean`; got `int`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, layout: @compact)'
 --
 stderr:
-program:1:1-56: Cannot use the keyword argument `layout` with the format `fvj1`.
+program:1:69-107: Cannot use the keyword argument `layout` with the format `fvj1`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, prefixed: true)'
 --
 stderr:
-program:1:1-54: Cannot use the keyword argument `prefixed` with the format `fvj1`.
+program:1:69-105: Cannot use the keyword argument `prefixed` with the format `fvj1`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, 1, prefixed: true)'
 --
 stderr:
-program:1:1-54: Cannot use the keyword argument `prefixed` with the format `json`.
+program:1:69-105: Cannot use the keyword argument `prefixed` with the format `json`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, prefixed: true)'
 --
 stderr:
-program:1:1-55: Cannot use the keyword argument `prefixed` with the format `debug`.
+program:1:70-107: Cannot use the keyword argument `prefixed` with the format `debug`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, prefixed: false)'
 --
 stderr:
-program:1:1-56: Cannot use the keyword argument `prefixed` with the format `debug`.
+program:1:70-108: Cannot use the keyword argument `prefixed` with the format `debug`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, prefixed: false)'
 --
 stderr:
-program:1:1-55: Cannot use the keyword argument `prefixed` with the format `fvj1`.
+program:1:69-106: Cannot use the keyword argument `prefixed` with the format `fvj1`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, 1.5, prefixed: false)'
 --
 stderr:
-program:1:1-57: Cannot use the keyword argument `prefixed` with the format `json`.
+program:1:69-108: Cannot use the keyword argument `prefixed` with the format `json`.
 --
 exit 1
 
@@ -185,14 +185,14 @@ exit 1
 
 $ fvi --no-read 'import { iota, stdout } from cap:; import { fval1 } from core:dataFormats; stdout.printStr("before\n"); fval1.write(stdout, [1, iota])' 2>&1
 before
-program:1:30-76: Cannot write a value of type `object` as FVAL1.
+program:1:105-134: Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, 1)'
 --
 stderr:
-program:1:1-38: Cannot write a value of type `int` as JSON.
+program:1:69-89: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -203,28 +203,28 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; stdout.name'
 --
 stderr:
-program:1:1-11: Cannot get `.name` of `stdout`: it has no such getter.
+program:1:30-40: Cannot get `.name` of `stdout`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout.print("a")'
 --
 stderr:
-program:1:1-17: Cannot call `.print()` on `stdout`: it has no such method.
+program:1:30-46: Cannot call `.print()` on `stdout`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout()'
 --
 stderr:
-program:1:1-8: Cannot call `stdout`: it has no method `op ()`.
+program:1:30-37: Cannot call `stdout`: it has no method `op ()`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout[0]'
 --
 stderr:
-program:1:1-9: Cannot index `stdout`: it has no method `op []`.
+program:1:30-38: Cannot index `stdout`: it has no method `op []`.
 --
 exit 1
 
@@ -256,6 +256,6 @@ exit 1
 $ fvi --no-read 'import { stdout } from cap:; stdout.hash(@fid1)'
 --
 stderr:
-program:1:1-18: Cannot hash a value of type `object` with `fid1`.
+program:1:30-47: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1

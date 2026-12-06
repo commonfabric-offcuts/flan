@@ -134,13 +134,13 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 $ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota, iota.iota)'
 --
 stderr:
-program:1:1-38: Cannot compare values of different types: `object`, `iota`.
+program:1:72-109: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix !="(stdout.iota, stdout)'
 --
 stderr:
-program:1:1-42: Cannot compare values of different types: `iota`, `object`.
+program:1:74-115: Cannot compare values of different types: `iota`, `object`.
 --
 exit 1

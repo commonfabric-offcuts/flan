@@ -171,6 +171,6 @@ exit 1
 $ fvi --no-read 'import { iota } from cap:; `a $json{iota()} b`'
 --
 stderr:
-program:1:4-16: Cannot write a value of type `iota` as JSON.
+program:1:31-43: Cannot write a value of type `iota` as JSON.
 --
 exit 1

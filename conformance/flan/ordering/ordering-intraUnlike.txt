@@ -12,7 +12,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-37: Cannot compare values of different types: `int`, `float`.
+program:1:55-81: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-38: Cannot compare values of different types: `string`, `int`.
+program:1:55-82: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-47: Cannot compare values of different types: `null`, `undefined`.
+program:1:55-91: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-45: Cannot compare values of different types: `array`, `record`.
+program:1:55-89: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `symbol`, `string`.
+program:1:55-83: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intr
 "before"
 --
 stderr:
-program:1:11-47: Cannot compare values of different types: `object`, `iota`.
+program:1:82-118: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-60: Cannot compare quants of different units: `m`, `s`.
+program:1:55-104: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
@@ -116,7 +116,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 "before"
 --
 stderr:
-program:1:11-59: Cannot compare values of different types: `int`, `float`.
+program:1:55-103: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
@@ -135,28 +135,28 @@ false
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <="(1, 1.)'
 --
 stderr:
-program:1:1-28: Cannot compare values of different types: `int`, `float`.
+program:1:45-72: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix >"(1, 1.)'
 --
 stderr:
-program:1:1-27: Cannot compare values of different types: `int`, `float`.
+program:1:45-71: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix >="(1, 1.)'
 --
 stderr:
-program:1:1-28: Cannot compare values of different types: `int`, `float`.
+program:1:45-72: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(1, 1.)'
 --
 stderr:
-program:1:1-29: Cannot compare values of different types: `int`, `float`.
+program:1:45-73: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
@@ -170,7 +170,7 @@ exit 1
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(1., 1) ?? @unordered'
 --
 stderr:
-program:1:1-29: Cannot compare values of different types: `float`, `int`.
+program:1:45-73: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
@@ -249,28 +249,28 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <="(#quant[m: 1.], #quant[s: 1.])'
 --
 stderr:
-program:1:1-51: Cannot compare quants of different units: `m`, `s`.
+program:1:45-95: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix >"(#quant[m: 1.], #quant[s: 1.])'
 --
 stderr:
-program:1:1-50: Cannot compare quants of different units: `m`, `s`.
+program:1:45-94: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix >="(#quant[m: 1.], #quant[s: 1.])'
 --
 stderr:
-program:1:1-51: Cannot compare quants of different units: `m`, `s`.
+program:1:45-95: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(#quant[m: 1.], #quant[s: 1.])'
 --
 stderr:
-program:1:1-52: Cannot compare quants of different units: `m`, `s`.
+program:1:45-96: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
@@ -284,7 +284,7 @@ exit 1
 $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(#quant[s: 1.], #quant[m: 1.]) ?? @unordered'
 --
 stderr:
-program:1:1-52: Cannot compare quants of different units: `s`, `m`.
+program:1:45-96: Cannot compare quants of different units: `s`, `m`.
 --
 exit 1
 

@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-arrays.flan:10:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
+arrays.flan:12:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -75,7 +75,7 @@ intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same], a: 1 })
 $ fvi --no-read --write-format=compact --load-from=arraysNe.flan
 --
 stderr:
-arraysNe.flan:3:1-38: Cannot compare the values: nesting too deep: more than 512 levels.
+arraysNe.flan:5:1-38: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -90,7 +90,7 @@ $ fvi --no-read --write-format=compact --load-from=arraysInside.flan
 true
 --
 stderr:
-arraysInside.flan:4:1-70: Cannot compare the values: nesting too deep: more than 512 levels.
+arraysInside.flan:6:1-70: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -122,7 +122,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-records.flan:10:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
+records.flan:12:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -157,7 +157,7 @@ intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same], a: 1 })
 $ fvi --no-read --write-format=compact --load-from=recordsNe.flan
 --
 stderr:
-recordsNe.flan:3:1-48: Cannot compare the values: nesting too deep: more than 512 levels.
+recordsNe.flan:5:1-48: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -172,7 +172,7 @@ $ fvi --no-read --write-format=compact --load-from=recordsInside.flan
 true
 --
 stderr:
-recordsInside.flan:4:1-70: Cannot compare the values: nesting too deep: more than 512 levels.
+recordsInside.flan:6:1-70: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -212,7 +212,7 @@ $ flan instances.flan < instances.fval
 "before"
 --
 stderr:
-instances.flan:10:38-76: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:14:21-59: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -269,14 +269,14 @@ debug.write(stdout, intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same
 $ flan instancesNe.flan < instancesNe.fval
 --
 stderr:
-instancesNe.flan:3:38-83: Cannot compare the values: nesting too deep: more than 512 levels.
+instancesNe.flan:7:21-66: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ flan instancesMethod.flan < instancesMethod.fval
 --
 stderr:
-instancesMethod.flan:3:38-67: Cannot compare the values: nesting too deep: more than 512 levels.
+instancesMethod.flan:6:21-50: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -284,7 +284,7 @@ $ flan instancesInside.flan < instancesInside.fval
 true
 --
 stderr:
-instancesInside.flan:4:38-107: Cannot compare the values: nesting too deep: more than 512 levels.
+instancesInside.flan:8:21-90: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -306,6 +306,6 @@ $ fvi --no-read --write-format=compact --load-from=mixed.flan
 true
 --
 stderr:
-mixed.flan:4:1-38: Cannot compare the values: nesting too deep: more than 512 levels.
+mixed.flan:6:1-38: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1

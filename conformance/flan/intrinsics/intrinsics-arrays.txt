@@ -31,7 +31,7 @@ true
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.array(...[1, void])'
 --
 stderr:
-program:1:21-29: Arguments must not have holes; index 1 is a hole.
+program:1:65-73: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
@@ -62,34 +62,34 @@ $ fvi --no-read --write-format=compact --load-from=empty.flan
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray("3")'
 --
 stderr:
-program:1:23-25: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
+program:1:67-69: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray(-1)'
 --
 stderr:
-program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+program:1:67-68: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray(4294967296)'
 --
 stderr:
-program:1:1-33: Array too long: more than 4294967295 elements.
+program:1:45-77: Array too long: more than 4294967295 elements.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray()'
 --
 stderr:
-program:1:1-23: Method `.emptyArray()` takes 1 argument; got 0.
+program:1:45-67: Method `.emptyArray()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray(1, 2)'
 --
 stderr:
-program:1:1-27: Method `.emptyArray()` takes 1 argument; got 2.
+program:1:45-71: Method `.emptyArray()` takes 1 argument; got 2.
 --
 exit 1

@@ -1,0 +1,166 @@
+#
+# The run's arguments and environment, which `cap:` holds beside the
+# capabilities: `env` (the environment variables), `argv` (the raw
+# arguments, the program first), and `args` (the arguments after the
+# expression, translated per `--arg-format`). A program imports them, in
+# every mode. `argv[0]` is the program as the host names it, and `env` holds
+# whatever the runner's environment holds, so no case pins either whole; the
+# cases write pieces.
+#
+
+value.fval:
+{ a: 1 }
+--
+
+#
+# Imported in every mode.
+#
+$ fvi --write-format=compact 'import { args, argv, env } from cap:; [args.type, argv.type, env.type]' < value.fval
+[@array,@array,@record]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact 'import { args } from cap:; args.type' < value.fval
+@array
+--
+
+$ fvi --read-value=1 --write-format=compact 'import { args } from cap:; args.type'
+@array
+--
+
+$ fvi --no-read --write-format=compact 'import { args } from cap:; args.type'
+@array
+--
+
+#
+# Without the import, the name is not bound.
+#
+$ fvi --no-read 'args'
+--
+stderr:
+program:1:1-4: Unbound variable: `args`; import it with `import { args } from cap:`.
+--
+exit 2
+
+$ fvi --no-read 'globals'
+--
+stderr:
+program:1:1-7: Unbound variable: `globals`; import `args`, `argv`, or `env` from `cap:`.
+--
+exit 2
+
+#
+# `argv`: the raw arguments, the program first; the rest as given.
+#
+$ fvi --no-read --write-format=compact 'import { argv } from cap:; argv.length; argv[1]; argv[3]' a
+5
+"--no-read"
+"import { argv } from cap:; argv.length; argv[1]; argv[3]"
+--
+
+#
+# `env`: a record of the environment variables, string to string.
+#
+$ fvi --no-read 'import { env } from cap:; env.type'
+@record
+--
+
+$ FOO=bar fvi --no-read 'import { env } from cap:; env["FOO"]'
+"bar"
+--
+
+$ FOO='[1, 2]' fvi --no-read 'import { env } from cap:; env["FOO"]'
+"[1, 2]"
+--
+
+#
+# `args`: everything after the expression argument, options included, each
+# a string by default.
+#
+$ fvi --no-read --write-format=compact 'import { args } from cap:; args'
+[]
+--
+
+$ fvi --no-read --write-format=compact 'import { args } from cap:; args' a '--no-read' '' '[1]'
+["a","--no-read","","[1]"]
+--
+
+$ fvi --write-format=compact 'import { args } from cap:; args; it' a b < value.fval
+["a","b"]
+{a:1}
+--
+
+$ fvi --no-read --write-format=compact -- 'import { args } from cap:; args' --write-format=json
+["--write-format=json"]
+--
+
+#
+# `--arg-format`: how each argument becomes a value.
+#
+$ fvi --no-read --arg-format=string --write-format=compact 'import { args } from cap:; args' 1 '[2]'
+["1","[2]"]
+--
+
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'import { args } from cap:; args' 1 '[2]' 'fval1: @x'
+[1,[2],@x]
+--
+
+$ fvi --no-read --arg-format=json --write-format=compact 'import { args } from cap:; args' 1 '[2]' '"x"'
+[1.,[2.],"x"]
+--
+
+$ fvi --no-read --arg-format=jsonc --write-format=compact 'import { args } from cap:; args' '1 // one'
+[1.]
+--
+
+$ fvi --no-read --arg-format=fvj1 --write-format=compact 'import { args } from cap:; args' 'fvj1:{"/BigInt@1":"AQ"}'
+[1]
+--
+
+#
+# An argument that does not parse is a usage error naming its position,
+# found before any input is read.
+#
+$ fvi --arg-format=fval1 'import { args } from cap:; args' 1 x < value.fval
+--
+stderr:
+argument #2:1:1: Unexpected word: `x`.
+--
+exit 2
+
+$ fvi --no-read --arg-format=json 'import { args } from cap:; args' '[1,]'
+--
+stderr:
+argument #1:1:4: Unexpected token `]`; expected a value.
+--
+exit 2
+
+#
+# `--arg-format` takes no variants, and is accepted with no arguments.
+#
+$ fvi --no-read --arg-format=fval1:compact 'import { args } from cap:; args' 1
+--
+stderr:
+fvi: `--arg-format` takes no variants: `fval1:compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --arg-format=string:multi 'import { args } from cap:; args' 1
+--
+stderr:
+fvi: `--arg-format` takes no variants: `string:multi`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --arg-format=bogus 'import { args } from cap:; args' 1
+--
+stderr:
+fvi: Unknown arg format: `bogus`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --arg-format=json --write-format=compact 'import { args } from cap:; args'
+[]
+--
