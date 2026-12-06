@@ -34,6 +34,7 @@ Contents:
     the formats and Flan alike, and the exact text of each.
   * [Flan AST types](./flan/ast.md): what parsing a program produces, as
     values of the data model.
+  * [Code style](./flan/style.md): how to lay out and name Flan code.
 * [Runtime library](./runtime/README.md): what an evaluating context provides
   beyond Flan itself, such as `fvi`'s `globals`.
 * [`fvi` CLI tool](./fvi/README.md)

@@ -1,0 +1,269 @@
+Flan code style
+===============
+
+How to write Flan so that it reads alike wherever it is written: in a
+program, in a one-liner on a command line, and in the system's own Flan
+(the modules in `src/flan-system/`). Where the language settles a point,
+this page follows it and says so; where the language leaves a choice, this
+page makes one. Consistency is most of the point: a reader who knows these
+conventions reads every Flan file the same way.
+
+These are conventions, not rules of the language. No tool checks them yet,
+and a program that departs from them means the same as one that follows
+them.
+
+## Statements and semicolons
+
+* **One statement per line, and no `;` at the end of a line.** A line break
+  outside every delimiter ends a statement (see
+  [top-level programs](./README.md#top-level-programs)), so a `;` there adds
+  nothing. Avoiding semicolons unless necessary is the rule that goes with
+  that design of Flan's.
+* **A `;` is for statements that share a line,** and it is necessary only
+  there: a one-liner on a command line (`fvi`, `flan --eval`), or a short
+  block written on one line, `{ found = xs[i]; break }`.
+* **No `;` before a `}`,** and none ending a program: the language allows
+  them, and they add nothing.
+
+```
+$ flan --eval 'const xs = [3, 8, 5]
+let total = 0
+let i = 0
+while (i < xs.length) {
+  total += xs[i]
+  i += 1
+}
+=> total'
+16
+
+$ fvi --no-read 'const n = 3; n * n'
+9
+```
+
+## Layout
+
+* **Indent by two spaces** for each level of braces, brackets, or
+  parentheses which spans lines, and never with tabs.
+* **A `{` is on the line of what it belongs to,** as the language requires
+  of the [keyword forms](./README.md#keyword-forms): `if (c) {`,
+  `while (c) {`, `fn f(x) {`. The matching `}` is on a line of its own, at
+  the indentation of the line which opened it, and `} else {` is one line
+  (an `else` at the start of a line is a syntax error).
+* **A short block may be one line,** with a space inside each brace:
+  `{ => x }`, `if (n < 0) { return @negative }`.
+* **Lines are at most 80 columns,** comments included.
+* **Spaces:** one around each binary operator (`a + b`, `x ?? 0`), after
+  each comma, and after the `:` of a record entry or a keyword argument
+  (`{ a: 1 }`, `f(unit: @cm)`); none after a prefix operator (`!done`,
+  `-n`), none between a function's name and its `(`, and none inside the
+  brackets of an array (`[1, 2]`). A word and its parenthesis are apart:
+  `if (`, `while (`, and `fn (` for a function with no name.
+
+## Long expressions
+
+A line break outside every delimiter ends the statement, so an expression
+continues onto another line only inside a delimiter: in parentheses, or in
+the brackets or braces it already has.
+
+* **Break before an operator** (or a `.`), which then leads the next line,
+  indented two spaces more than the line it continues.
+* **A list that does not fit** (arguments, elements, entries) has one item
+  per line, and its closing delimiter on a line of its own.
+
+```
+$ flan --eval 'const width = 120
+const isWide = ((width > 100)
+  && (width <= 10000))
+=> isWide'
+true
+
+$ flan --eval 'const totals = [
+  [1, 2, 3].length,
+  { a: 1, b: 2 }.keys().length
+]
+=> totals[0] + totals[1]'
+5
+```
+
+## Names
+
+* **camelCase** for variables, constants, functions, parameters, keywords,
+  record keys, and symbols: `columnCount`, `@notTerminal`.
+* **A tag** is a dotted, lowercase prefix and a capitalized name, with a
+  version: `my.app.Problem@1`. The `core.` prefix is the system's own.
+* **Whole words,** but for two abbreviations: `opt` for "optional" and
+  `arg` for "argument" (`optKeyword`, `keywordArgs`).
+* **A `boolean` reads as a yes or no:** `isTerminal`, `hasColor`. A boolean
+  option, keyword argument, or options-record key is named so that leaving
+  it out means `false`: `incrementalWrites`, which is `false` by default.
+* **A fallback is named with `else`** and what it gives:
+  `nameElseNone`, not `nameOrNone`.
+* **A function that makes a value is named for the value**
+  (`palette(...)`); `...Of` names one that gets something of its argument
+  (`widthOf(facts)`).
+* **Units are singular** in a name: `sec`, not `secs`.
+
+## `const` and `let`
+
+* **`const` unless the variable is assigned later.** A `let` tells the
+  reader to look for the assignments.
+* **`let ?<name>` with no value** only for a variable which an assignment
+  gives one later, such as a search's result.
+
+```
+$ flan --eval 'let ?found
+const xs = [3, 8, 5]
+let i = 0
+while (i < xs.length) {
+  if (xs[i] > 4) { found = xs[i]; break }
+  i += 1
+}
+=> found ?? @none'
+8
+```
+
+## Functions
+
+* **A named function is a function statement,** `fn <name>(...) ...`,
+  rather than `const <name> = fn (...) ...`.
+* **A body which is one expression is written with `=>`,** even when the
+  expression spans lines: `fn half(n) => n / 2`.
+* **A keyword argument passing a variable of its own name** uses the
+  shorthand: `:unit`, not `unit: unit`.
+
+```
+$ flan --eval 'fn half(n) => n / 2
+fn sizeOf(w, unit: u) => [w, u]
+const unit = @cm
+=> [half(10), sizeOf(2, :unit)]'
+[
+  5,
+  [
+    2,
+    @cm
+  ]
+]
+```
+
+## Results and early exits
+
+* **A block's value is its `=>` statement,** last in the block. The
+  statements before it are not the value: `{ 1 }` produces `void`.
+* **Choosing a value is one expression:** when every branch gives the value
+  and nothing else is done, write a single [`if`](./README.md#if) with a
+  `=>` in each block, or a [conditional](./README.md#the-conditional-operator)
+  when the choice fits on a line (`(n > 0) ? n : 0`).
+* **`return` is for leaving early,** ahead of more statements, not for the
+  last value of a function: that is `=>`.
+* **A `return` or a `break` has its value on the same line as the
+  word:** a line break right after the word means no value, as in JS.
+
+```
+$ flan --eval 'fn clamp(n) => if (n < 50) {
+  => 50
+} else if (n > 100) {
+  => 100
+} else {
+  => n
+}
+=> [clamp(7), clamp(70), clamp(700)]'
+[
+  50,
+  70,
+  100
+]
+
+$ flan --eval 'fn sizeOf(xs) {
+  if (xs.length == 0) {
+    return @empty
+  }
+
+  const n = xs.length
+
+  => (n > 2) ? @many : @few
+}
+=> [sizeOf([]), sizeOf([1]), sizeOf([1, 2, 3])]'
+[
+  @empty,
+  @few,
+  @many
+]
+```
+
+## Operators and comparisons
+
+* **`==` and the other intra-type comparisons by default.** Comparing two
+  values of different types with them is an error, which catches a mistake;
+  [`:==:`](../runtime/comparison.md) and the other inter-type comparisons
+  are for values whose types may differ on purpose, such as an `int` or a
+  symbol (`width :!=: @auto`).
+* **Parentheses around a comparison** which is the operand of `&&` or `||`,
+  or a conditional's test: `(n > 0) && (n < 10)`, `(n > 0) ? n : 0`. The
+  language does not need them there; they show the parts at a glance.
+  Operators of two [clusters](./README.md#operator-clusters) need them
+  anyway.
+
+## `void` and `?`
+
+* **Accept `void` only where it is meant,** and give a default where it is
+  read: `tty[@width] ?? @auto`.
+* **`x?` asks whether there is a value;** `x ?? <default>` gives one in
+  its place.
+* **Pass a maybe-`void` value on with `?`** (`f(?x)`, `label: ?l`) rather
+  than testing it and calling twice.
+* **`const ?<name>` and `let ?<name>`** mark a variable which may hold
+  `void`; a plain `const` is the default.
+
+## Records and arrays
+
+* **A record's property is read with a symbol key,** `r[@name]`: a record's
+  keys are symbols, and the string form (`r["name"]`) is there for
+  familiarity.
+* **Keys are written unquoted** where the syntax allows: `{ name: 1 }`.
+* **A literal which fits stays on one line,** with a space inside each
+  brace of a record (`{ a: 1, b: 2 }`) and none inside an array's brackets
+  (`[1, 2]`). One which does not has an entry per line.
+* **Entries are in key order** where order carries no meaning, as a record
+  is written out; one entry per line may line up its values in a column.
+* **No trailing comma:** it is a syntax error.
+
+```
+$ fvi --no-read --write-format=compact 'const r = { b: 2, a: 1 }
+r[@a] + r[@b]; r'
+3
+{a:1,b:2}
+```
+
+## Strings and templates
+
+* **Strings are in double quotes,** the only way to write them.
+* **A [template](./README.md#templates)** builds a string from parts,
+  rather than a chain of concatenations.
+
+```
+$ flan --eval 'const name = "Flan"
+=> `hello, ${name}`'
+"hello, Flan"
+```
+
+## Comments
+
+* **`//` comments,** on lines of their own, above what they are about;
+  `/* ... */` only inside a line.
+* **A definition in a file has a comment above it** saying what it is or
+  does: each function, and each constant whose meaning its name does not
+  carry.
+* **Full sentences, dry and literal:** what the code is and does, not its
+  history and not a story about it.
+
+## File layout
+
+* **A comment at the top** says what the file is for.
+* **Imports first** (when Flan has `import`), one per source.
+* **Then constants, then functions,** each with a blank line before it, and
+  then the statements the program runs; in a module, its result, last.
+* **One blank line** separates the parts of a function body that do
+  different things; never two in a row.
+
+The system's [tty policy module](../../../src/flan-system/ttyPolicy.flan) is
+written this way.

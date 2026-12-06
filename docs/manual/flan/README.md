@@ -36,7 +36,8 @@ more than one type has and the
 works with, and the standard global environment. How `fvi` evaluates a
 program against each value read is described in the
 [`fvi` manual](../fvi/README.md#expressions), and how `flan` runs one in
-the [`flan` manual](../flan-cmd/README.md).
+the [`flan` manual](../flan-cmd/README.md). How to write Flan code, its
+layout and naming, is on the [code style](./style.md) page.
 
 ## Programs
 
