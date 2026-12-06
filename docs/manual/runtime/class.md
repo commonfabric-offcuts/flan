@@ -45,7 +45,7 @@ A class has what every object has, and:
   A value which is not an object is an instance of no class.
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Base, Class, Function } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Base'
+$ fvi --no-read --write-format=compact 'import { Base, Class, Function } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Base'
 true
 @Function
 true
@@ -53,7 +53,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; import { Base, Class, Function } from core:base; Base.isInstance(stdout); Function.isInstance(stdout); Class.isInstance(Function); Base.isInstance(1)'
+$ fvi --no-read --write-format=compact 'import { Base, Class, Function } from core:base; Base.isInstance(stdout); Function.isInstance(stdout); Class.isInstance(Function); Base.isInstance(1)'
 true
 false
 true
@@ -71,6 +71,6 @@ class as it writes any object, by its name. The interchange formats do not
 write one.
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { stdout } from cap:; import { Base } from core:base; [stdout.class, Base]'
+$ fvi --no-read --write-format=debug:compact 'import { Base } from core:base; [stdout.class, Base]'
 [#object(OutputStream),#object(Base)]
 ```

@@ -299,6 +299,12 @@ $ flan --eval 'const name = "Flan"
 * **A comment at the top** says what the file is for.
 * **[Imports](./README.md#imports) first,** as the language requires,
   one per source.
+* **A one-liner relies on the
+  [command-line prelude](../runtime/imports.md#the-command-line-prelude);
+  a file imports what it uses.** A program given on a command line
+  (`fvi '...'`, `flan --eval '...'`) does not import a name the prelude
+  has; a program in a file, which has no prelude, imports every name it
+  uses.
 * **Then constants, then functions,** each with a blank line before it, and
   then the statements the program runs; in a module, its result, last.
 * **One blank line** separates the parts of a function body that do

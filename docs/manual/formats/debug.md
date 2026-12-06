@@ -50,7 +50,7 @@ its type's name, and in parentheses what tells it from others of its type:
   written this way, like any other object.
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; [iota, iota(), { a: iota() }, iota.iota]'
+$ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }, iota.iota]'
 [#object(iota),#iota(0),{a:#iota(1)},#iota(iota)]
 ```
 

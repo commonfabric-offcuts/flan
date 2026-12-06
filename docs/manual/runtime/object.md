@@ -64,7 +64,7 @@ messages.
   name.
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout.type; iota.type; stdout.iota.sequence < 0; stdout.iota.name'
+$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence < 0; stdout.iota.name'
 @object
 @object
 true
@@ -72,7 +72,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota, stderr, stdout } from cap:; import { Function } from core:base; iota.class == Function; stdout.class == stderr.class; stdout.class.name'
+$ fvi --no-read --write-format=compact 'import { Function } from core:base; iota.class == Function; stdout.class == stderr.class; stdout.class.name'
 true
 true
 @OutputStream
@@ -86,6 +86,6 @@ do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { iota, stdout } from cap:; [iota, stdout, stdout.iota]'
+$ fvi --no-read --write-format=debug:compact '[iota, stdout, stdout.iota]'
 [#object(iota),#object(stdout),#iota(stdout)]
 ```

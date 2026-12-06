@@ -31,7 +31,7 @@ which `modeOf` judges, is the [terminal object](./terminal.md)'s
 `queryBackground()`:
 
 ```
-$ fvi --no-read 'import { terminal } from cap:; import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
+$ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
 @light
 ```
 
@@ -43,7 +43,7 @@ $ fvi --no-read 'import { terminal } from cap:; import { modeOf } from core:tty;
 vat.
 
 ```
-$ fvi --no-read --write-format=compact 'import { tty } from core:; [tty.type, tty.keys(), tty[@defaultPalettes].keys()]'
+$ fvi --no-read --write-format=compact '[tty.type, tty.keys(), tty[@defaultPalettes].keys()]'
 [@record,[@defaultPalettes,@modeOf,@overlayPalette,@resolvePalette],[@dark,@light]]
 ```
 

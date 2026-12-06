@@ -29,14 +29,14 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
   which has none, it [produces `void`](../flan/README.md#producing-void).
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout.iota.name; iota.iota.name; iota().name'
+$ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
 "stdout"
 "iota"
 
-$ fvi --no-read 'import { iota } from cap:; [iota().name]'
-program:1:29-39: Cannot use an expression which produces `void` as a method argument.
+$ fvi --no-read '[iota().name]'
+program:1:2-12: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; [iota().name ?? "(unnamed)"]'
+$ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
 ["(unnamed)"]
 ```
 
@@ -46,9 +46,7 @@ alternative, as in the last of those. With a
 kept and used more than once:
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:
-
-const mine = iota()
+$ fvi --no-read --write-format=compact 'const mine = iota()
 [mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
 [0,"(unnamed)",0]
 ```
@@ -62,12 +60,12 @@ An `iota` has no `.iota`: it is its own identity.
 arguments, which a program imports from [`cap:`](./imports.md#cap).
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().type; [iota().sequence, iota().sequence]'
+$ fvi --no-read --write-format=compact 'iota().type; [iota().sequence, iota().sequence]'
 @iota
 [1,2]
 
-$ fvi --no-read 'import { iota } from cap:; iota(1)'
-program:1:28-34: Function `iota` takes 0 arguments; got 1.
+$ fvi --no-read 'iota(1)'
+program:1:1-7: Function `iota` takes 0 arguments; got 1.
 ```
 
 ## Output forms
@@ -78,6 +76,6 @@ interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { iota, stdout } from cap:; [iota(), iota(), stdout.iota]'
+$ fvi --no-read --write-format=debug:compact '[iota(), iota(), stdout.iota]'
 [#iota(0),#iota(1),#iota(stdout)]
 ```

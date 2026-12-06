@@ -100,22 +100,66 @@ at all.
 * A program prepared by a program embedding the library has the `core:`
   sources and whatever sources the embedder gives, such as a vat's `cap:`.
 
-A context may offer more later: sources of more schemes (files, packages),
-and a list of names a program on a command line gets without importing
-them.
+A context may offer more later: sources of more schemes (files, packages).
 
 ## Nothing without an import
 
 A program's global environment binds no names: a program which uses
-`stdout`, a data format, or a class imports it. A name a program uses
-without importing or declaring it is an unbound variable, and for a name
-which a source binds (`stdout`, `iota`, `intrinsics`, and so on), the error
-says how to import it:
+`stdout`, a data format, or a class imports it, except for the names of the
+[command-line prelude](#the-command-line-prelude) in a program given on a
+command line. A name a program uses without importing or declaring it (or
+having it from the prelude) is an unbound variable, and for a name which a
+source binds (`stdout`, `iota`, `intrinsics`, and so on), the error says how
+to import it. Here the program is read from stdin (`flan -`), so it is a
+program from a file, and has no prelude:
 
 ```
-$ fvi --no-read 'stdout'
-program:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+$ echo 'stdout' | flan -
+stdin:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
 ```
+
+## The command-line prelude
+
+A program given on a command line, `fvi '<program>'` or
+`flan --eval '<program>'`, has the **command-line prelude**: names it uses
+without importing them, so that a one-liner stays short. They are:
+
+* every name `cap:` binds: `stdin`, `stdout`, `stderr`, `fileSystem`, `exit`,
+  `iota`, `terminal`, `args`, `argv`, and `env` (those of them the context
+  has; `fvi` has no `stdin`, say);
+* the `core:` namespaces, each under its name, as the naked `core:` binds
+  them: `base`, `dataFormats`, `intrinsics`, and `tty`, each the record its
+  own source is. A record's properties are read with brackets, so a
+  one-liner writes `dataFormats[@json]`, not `json`, and
+  `intrinsics[@intrinsics]` for the intrinsics object itself.
+
+```
+$ fvi --no-read --write-format=compact '[args.type, iota.class.name, dataFormats.keys().length]'
+[@array,@Function,7]
+
+$ flan --eval 'dataFormats[@json].write(stdout, { a: "x" }, layout: @compact)'
+{"a":"x"}
+```
+
+The prelude is **an environment around the program**, not imports of the
+program's own:
+
+* **A program's own names shadow it.** The program's declarations and
+  imports bind names in scopes inside the prelude's, so binding a prelude
+  name is never "declared twice": `const stdout = 1` makes `stdout` the
+  program's, and an `import { stdout } from cap:` is allowed, and changes
+  nothing but where the name is bound.
+* **It is not in the program's AST.** The AST (`--debug-ast`) holds only
+  what the program wrote, its own imports included.
+
+```
+$ fvi --no-read --write-format=compact 'const stdout = 1; const iota = @mine; [stdout, iota]'
+[1,@mine]
+```
+
+A program from a file (`flan <path>`, or `-` for stdin; `fvi --load-from`)
+or given as an AST (`flan --eval` with `fval1:` text, or a file of it) has
+no prelude: a program written to keep imports what it uses.
 
 ## Errors
 

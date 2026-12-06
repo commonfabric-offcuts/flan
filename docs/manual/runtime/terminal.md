@@ -43,8 +43,7 @@ Besides [an object's](./object.md#methods):
   [`core:tty`'s `modeOf()`](./tty.md#what-it-holds)'s to judge, not this method's.
 
 ```
-$ fvi --no-read --write-format=compact 'import { terminal } from cap:
-import { modeOf } from core:tty
+$ fvi --no-read --write-format=compact 'import { modeOf } from core:tty
 
 const color = terminal.queryBackground() ?? "#ffffff"
 [terminal.isPresent, color, modeOf(color)]'
@@ -78,6 +77,6 @@ called with too many. Nothing about the terminal itself is an error: no
 terminal, or one which does not answer, is `void`.
 
 ```
-$ fvi --no-read 'import { terminal } from cap:; terminal.queryBackground(1)'
-program:1:32-58: Method `.queryBackground()` takes 0 arguments; got 1.
+$ fvi --no-read 'terminal.queryBackground(1)'
+program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
 ```

@@ -35,18 +35,18 @@ Each is data, written and hashed as any value of its type is.
 From `fvi`:
 
 ```
-$ fvi --no-read --write-format=compact 'import { args } from cap:; args' one '[2]'
+$ fvi --no-read --write-format=compact 'args' one '[2]'
 ["one","[2]"]
 
-$ fvi --no-read --arg-format=fval1 --write-format=compact 'import { args } from cap:; args' '"one"' '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'args' '"one"' '[2]'
 ["one",[2]]
 
-$ FOO=bar fvi --no-read 'import { env } from cap:; env[@FOO]'
+$ FOO=bar fvi --no-read 'env[@FOO]'
 "bar"
 
-$ fvi --no-read 'import { argv } from cap:; argv[1]'
+$ fvi --no-read 'argv[1]'
 "--no-read"
 
-$ fvi --no-read --write-format=compact 'import { args, argv, env } from cap:; [args.type, argv.type, env.type]'
+$ fvi --no-read --write-format=compact '[args.type, argv.type, env.type]'
 [@array,@array,@record]
 ```

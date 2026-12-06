@@ -47,8 +47,7 @@ stream with its `.close()`; the evaluating context closes the ones still
 open when the program ends.
 
 ```
-$ flan --eval 'import { fileSystem } from cap:
-import { fval1, string } from core:dataFormats
+$ flan --eval 'import { fval1, string } from core:dataFormats
 
 const out = fileSystem.openWrite("notes.txt")
 out.printStr("one\n")

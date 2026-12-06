@@ -96,7 +96,10 @@ A program's **global environment** binds no names: a program
 [imports](../flan/README.md#imports) what it uses from the
 [import sources](./imports.md), the vat's capabilities from `cap:` and the
 system's namespaces from `core:`, and an evaluating context binds its own
-names beside the imports, as `fvi` binds `it`. A program binds names of its
+names beside the imports, as `fvi` binds `it`. A program given on a command
+line has the
+[command-line prelude](./imports.md#the-command-line-prelude) around it: the
+names of `cap:` and the `core:` namespaces, which its own names shadow. A program binds names of its
 own with [`const` declarations](../flan/README.md#const-declarations).
 
 Every vat has its **built-in objects**, which its `cap:` holds, each under
@@ -127,7 +130,7 @@ parsing generates), are the [`core:` import sources](./imports.md#core):
 the [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Function } from core:base; iota.class == Function'
+$ fvi --no-read --write-format=compact 'import { Function } from core:base; iota.class == Function'
 true
 ```
 
@@ -158,7 +161,7 @@ none has the number of an `iota` a program makes. Within a vat, no two
 `iota`s have the same number.
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().sequence; iota().sequence; iota.iota.sequence < 0'
+$ fvi --no-read --write-format=compact 'iota().sequence; iota().sequence; iota.iota.sequence < 0'
 0
 1
 true

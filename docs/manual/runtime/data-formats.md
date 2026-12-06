@@ -28,10 +28,10 @@ input and writes its results with the same formats. A format a direction does no
 calling it is the usual error of a missing method.
 
 ```
-$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
+$ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
-$ printf '[1, 2] {"a": 3}' | flan --eval 'import { stdin } from cap:; import { fval1, json } from core:dataFormats; [fval1.read(stdin), json.read(stdin)]'
+$ printf '[1, 2] {"a": 3}' | flan --eval 'import { fval1, json } from core:dataFormats; [fval1.read(stdin), json.read(stdin)]'
 [
   [
     1,
@@ -82,7 +82,7 @@ reads of bytes and of values (see
 [mixing reads](./streams.md#mixing-reads)).
 
 ```
-$ printf '[1, 2] "x"\nrest' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
 [
   [
     1,
@@ -149,7 +149,7 @@ source of the bytes fails, such as with an I/O error, reported by the host's
 error code alone: `` Cannot read from `stdin`: EIO. ``
 
 ```
-$ printf 'one\ntwo\n' | flan --eval 'import { stdin } from cap:; import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, split: @newlineTerminated)]'
+$ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, split: @newlineTerminated)]'
 [
   "one",
   """
@@ -157,15 +157,15 @@ $ printf 'one\ntwo\n' | flan --eval 'import { stdin } from cap:; import { string
     """
 ]
 
-$ printf '1\n2 ]' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), fval1.read(stdin)]'
+$ printf '1\n2 ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), fval1.read(stdin)]'
 stdin:2:3: Unmatched `]`.
 
-$ printf '// config\n{ port: 8080 }\n' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
+$ printf '// config\n{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
 {
   port: 8080
 }
 
-$ printf 'one\ntwo\n' | flan --eval 'import { stdin } from cap:; import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, toEnd: true)]'
+$ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, toEnd: true)]'
 [
   "one",
   """
@@ -173,11 +173,11 @@ $ printf 'one\ntwo\n' | flan --eval 'import { stdin } from cap:; import { string
     """
 ]
 
-$ printf '1 2' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
+$ printf '1 2' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
 stdin:1:3: Unexpected token `2` after the value.
 
-$ flan --eval 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdout)'
-program:1:81-86: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdout)'
+program:1:52-57: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
 ```
 
 A program reads the values of an input to its end with a loop, stopping at
@@ -185,8 +185,7 @@ the `void` that says there are none left; an input which is exactly one
 value is read with `toEnd`, in one read.
 
 ```
-$ printf '1 [2] @three' | flan --eval 'import { stdin } from cap:
-import { fval1 } from core:dataFormats
+$ printf '1 [2] @three' | flan --eval 'import { fval1 } from core:dataFormats
 
 let all = []
 while (true) {
@@ -218,11 +217,11 @@ well-formed program is a [syntax error](../flan/errors.md#syntax-errors),
 located in the input as a whole, as a value format's is.
 
 ```
-$ printf '=> [1, 2]' | flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin).tag'
+$ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin).tag'
 @core.flan.ast.Program@1
 
 $ printf 'const x = 1
-x + ]' | flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin)'
+x + ]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)'
 stdin:2:5: Unmatched `]`.
 ```
 
@@ -324,18 +323,18 @@ of the option is the symbol of the same name: `compact` is `@compact`.
 | `debug:compact`              | `debug`  | `layout: @compact`                   |
 
 ```
-$ fvi --no-read 'import { stdout } from cap:; import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
+$ fvi --no-read 'import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
 // -*- jsonc -*-
 [1.5,"x"]
 
-$ fvi --no-read 'import { stdout } from cap:; import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, layout: @compact)'
-program:1:69-107: Cannot use the keyword argument `layout` with the format `fvj1`.
+$ fvi --no-read 'import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, layout: @compact)'
+program:1:40-78: Cannot use the keyword argument `layout` with the format `fvj1`.
 
-$ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
-program:1:69-114: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
+program:1:40-85: Cannot write a value of type `int` as JSON.
 
-$ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:69-139: Cannot write a value of type `int` as JSON.
+$ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
+[1.5,program:1:40-110: Cannot write a value of type `int` as JSON.
 ```
 
 ### The style keyword arguments
@@ -425,25 +424,25 @@ ends reset, so that what is printed does not change the style of what
 follows it.
 
 ```
-$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
 {^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
 
-$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: "xterm28" }, key: { color: "red" }, string: { background: "brightBlack", color: "#a6e22e" } })' | cat -v
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: "xterm28" }, key: { color: "red" }, string: { background: "brightBlack", color: "#a6e22e" } })' | cat -v
 {^[[31ma^[[0m:[^[[38;5;28m1^[[0m,^[[38;2;166;226;46;100m"x"^[[0m]}
 
-$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, { a: 1 }, width: 50, palette: { border: { background: "white" }, key: { color: "red" } })' | cat -v
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, { a: 1 }, width: 50, palette: { border: { background: "white" }, key: { color: "red" } })' | cat -v
 ^[[47m                                                  ^[[0m
 ^[[47m ^[[0m{                                               ^[[47m ^[[0m
 ^[[47m ^[[0m  ^[[31ma^[[0m: 1                                          ^[[47m ^[[0m
 ^[[47m ^[[0m}                                               ^[[47m ^[[0m
 ^[[47m                                                  ^[[0m
 
-$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], layout: @compact, width: 50)'
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], layout: @compact, width: 50)'
 [1000000,2000000,3000000,4000000,5000000,6000000,\
 7000000,8000000]
 
-$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
-program:1:70-156: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
+program:1:41-127: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
 ```
 
 A style keyword argument of the wrong type, a symbol which names no width,

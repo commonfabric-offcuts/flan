@@ -844,7 +844,9 @@ unbound variable:
   no [declaration](./README.md#const-declarations) of the name in a statement
   before the one it is in (or [function
   statement](./README.md#function-statements) in the run it is in), and none
-  in the environment. (`fvi` finds this
+  in the environment, nor the
+  [command-line prelude](../runtime/imports.md#the-command-line-prelude) if
+  the program has it. (`fvi` finds this
   before evaluating anything and reports it as a usage error instead, located
   where the variable first appears.)
   `<reference>` is the variable as a program writes it: the name, or

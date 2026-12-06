@@ -49,13 +49,13 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota.type; iota.iota.name; iota.iota.sequence < 0'
+$ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'
 @object
 "iota"
 true
 ```
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(...[])'
+$ fvi --no-read --write-format=debug:compact 'iota(...[])'
 #iota(0)
 ```

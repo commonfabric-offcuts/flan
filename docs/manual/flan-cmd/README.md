@@ -53,9 +53,17 @@ prefix, so the two never clash.
 
 ## Running
 
+A program given with `--eval` (as text, not an AST) has the
+[command-line prelude](../runtime/imports.md#the-command-line-prelude): every
+name `cap:` binds, and the `core:` namespaces under their names (`base`,
+`dataFormats`, `intrinsics`, and `tty`), without importing them, in an
+environment around the program, which the program's own declarations and
+imports shadow. A program from a file (or `-`, stdin), or given as an AST,
+has no prelude.
+
 The program runs once, binding only what it [imports](../flan/README.md#imports)
 (the [global environment](../runtime/README.md#the-global-environment) binds
-nothing, and there is no `it`), from every
+nothing, and there is no `it`), beside the prelude if it has it, from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
 `exit`, `iota`, and `terminal`) and the run's
@@ -111,27 +119,27 @@ program wrote before stays written, its open files are closed, and with
 `--eval` no value is printed.
 
 ```
-$ flan --eval 'import { exit, stdout } from cap:; stdout.printStr("partial\n"); exit.break(3); stdout.printStr("never\n")'; echo "status $?"
+$ flan --eval 'stdout.printStr("partial\n"); exit.break(3); stdout.printStr("never\n")'; echo "status $?"
 partial
 status 3
 ```
 
 ```
-$ printf 'abc' | flan --eval 'import { stdin } from cap:; stdin.readAll().length'
+$ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { stdin, stdout } from cap:\nimport { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
 @none
-$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
+$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
 [
   2,
   3
 ]
-$ printf '{ port: 8080 }\n' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)[@port]'
+$ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)[@port]'
 8080
 ```
 
 ```
-$ flan --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
+$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
 2
 $ flan --eval '[1, 2].length'
 2
@@ -143,7 +151,7 @@ $ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 $ flan --eval 'const n = [1, 2, 3].length; [n, n]'
 $ flan --eval '{ const n = 2; => n }'
 2
-$ flan --eval 'import { args, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)' a --b
+$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)' a --b
 ["a","--b"]
 ```
 
@@ -181,7 +189,7 @@ input, as `fvi` locates one, `stdin` and the line and column in stdin as a
 whole, whatever the program read before it:
 
 ```
-$ printf '1\n[2, ]' | flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
+$ printf '1\n[2, ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
 stdin:2:5: Unexpected token `]`; expected a value.
 ```
 

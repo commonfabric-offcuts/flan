@@ -354,16 +354,16 @@ found before any input is read, and located in the argument's text:
 argument is a whole item, and is accepted with no arguments to describe.
 
 ```
-$ fvi --no-read --write-format=compact 'import { args } from cap:; args' one '[2]'
+$ fvi --no-read --write-format=compact 'args' one '[2]'
 ["one","[2]"]
 
-$ fvi --no-read --arg-format=fval1 --write-format=compact 'import { args } from cap:; args' one '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'args' one '[2]'
 argument #1:1:1: Unexpected word: `one`.
 
-$ fvi --no-read --arg-format=fval1 --write-format=compact 'import { args } from cap:; args' '"one"' '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'args' '"one"' '[2]'
 ["one",[2]]
 
-$ fvi 'import { args } from cap:; it[args[0]]' port <<<'{ host: "localhost", port: 8080 }'
+$ fvi 'it[args[0]]' port <<<'{ host: "localhost", port: 8080 }'
 8080
 ```
 
@@ -470,6 +470,13 @@ with `--no-read`, where the program has no such parameter; see
 [Reading nothing](#reading-nothing)). One run of `fvi` is one
 [vat](../runtime/README.md#vats), whatever it reads.
 
+A program given on the command line (not loaded with `--load-from`) has
+the [command-line prelude](../runtime/imports.md#the-command-line-prelude):
+every name `cap:` binds, and the `core:` namespaces under their names
+(`base`, `dataFormats`, `intrinsics`, and `tty`), without importing them,
+in an environment around the program, which the program's own declarations
+and imports shadow. A program loaded with `--load-from` has no prelude.
+
 The program [imports](../flan/README.md#imports), before its other
 statements, what else it uses, from every
 [import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
@@ -486,7 +493,8 @@ or a name which is not there is a usage error, located at the import and
 found before any input is read, as an unbound variable is.
 
 A variable in the program which is not `it`, and which no declaration before
-it in the list declares (nor import binds), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
+it in the list declares (nor import binds, nor the prelude, if the program
+has it), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
 variable: `<name>`.``, naming the first such variable in the order written
 (and, for a name an import source binds, how to import it; see the
 [error catalog](../flan/errors.md#runtime-error-catalog)), located where it
@@ -858,7 +866,7 @@ results themselves are printed as a data format's `write` prints, with the
 options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
 
 ```
-$ fvi --write-format=compact 'import { stdout } from cap:; import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
+$ fvi --write-format=compact 'import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
 before
 [1,2]
 2
@@ -904,7 +912,7 @@ Since the program chooses the status, `1` and `2` from it mean whatever the
 program means by them, as the program likes; no message is written for it.
 
 ```
-$ printf '1 2 3 4' | fvi 'import { exit } from cap:; it == 3 ? exit.break(5) : it'; echo "status $?"
+$ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
 1
 2
 status 5

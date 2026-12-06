@@ -192,7 +192,10 @@ and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
 that are the same everywhere; and `cap:`, the program's capabilities
 (`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
 context does not offer, or of a name its source does not bind, is an error
-when the program is prepared, before any of it is evaluated.
+when the program is prepared, before any of it is evaluated. A program
+given on a command line (`fvi '...'`, `flan --eval '...'`) has the
+[command-line prelude](../runtime/imports.md#the-command-line-prelude): the
+names of `cap:`, and the `core:` namespaces, without importing them.
 
 ```
 $ flan --eval 'import { json } from core:dataFormats
@@ -271,9 +274,7 @@ only on where the name is written.
 A value of any type can be bound, an object included:
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota } from cap:
-
-const n = [1, 2, 3].length
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 [n, n]
 const make = iota
 const first = make()
@@ -453,9 +454,7 @@ A reserved word is not an identifier, so `{ void }` and `{ true }` are
 blocks.
 
 ```
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:
-
-{ const n = [1, 2, 3].length; => [n, n] }
+$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
 const n = 5
 { const n = 1; => n }
 n
@@ -691,16 +690,13 @@ outer `while` from an inner one, name a `block` around it: there is no
 other syntax for it.
 
 ```
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:
-
-while (false) { stdout.printStr("never\n") }
+$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
 block done { while (true) { while (true) { break done => @outer } } }
 [while (true) { break @value }]'
 @outer
 [@value]
 
-$ printf '3 1 4' | flan --eval 'import { stdin, stdout } from cap:
-import { debug, fval1 } from core:dataFormats
+$ printf '3 1 4' | flan --eval 'import { debug, fval1 } from core:dataFormats
 
 while (true) {
   const v = fval1.read(stdin) ?? (break)
@@ -1501,20 +1497,20 @@ expression after the `??` is the **alternative**.
   an operand that may produce `void` goes in parentheses.
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
+$ fvi --no-read --write-format=compact 'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
 "stdout"
 "(unnamed)"
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; null ?? 1; iota().name ?? iota().name ?? 3; (iota().name ?? [1, 2]).length'
+$ fvi --no-read --write-format=compact 'null ?? 1; iota().name ?? iota().name ?? 3; (iota().name ?? [1, 2]).length'
 null
 3
 2
 
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; "a" ?? stdout.printStr("not printed\n")'
+$ fvi --no-read --write-format=compact '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
-$ fvi --no-read 'import { iota } from cap:; iota().name ?? [1][5]'
-program:1:43-48: Index 5 out of range (length 1).
+$ fvi --no-read 'iota().name ?? [1][5]'
+program:1:16-21: Index 5 out of range (length 1).
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -1528,9 +1524,7 @@ then asks whether the result is equal to it, with the
 [comparison operator](#comparison-operators) `:==:`.
 
 ```
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:
-
-const none = iota()
+$ fvi --no-read --write-format=compact 'const none = iota()
 const found = iota().name ?? none
 found :==: none
 const other = stdout.iota.name ?? none
@@ -1582,9 +1576,7 @@ about; a `?` *before* a name marks one that may be `void`, as an
   test of `void` there is written `(void)?`: `[(void)?]` is `[false]`.
 
 ```
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:
-
-[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
+$ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
 fn f(?x) { if (x?) { return x }; return @none }
 [f(1), f()]'
 printed
@@ -2165,7 +2157,7 @@ $ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1
 $ fvi '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; !true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
+$ fvi --no-read --write-format=compact '!true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
 true
 -3
 true
@@ -2174,8 +2166,8 @@ true
 $ fvi --no-read '!1'
 program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
 
-$ fvi --no-read 'import { iota } from cap:; !iota().name'
-program:1:28-39: Cannot use an expression which produces `void` as the receiver of a method call.
+$ fvi --no-read '!iota().name'
+program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
 
 $ fvi --no-read '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
@@ -2395,9 +2387,7 @@ A getter call, a bracket form, and a call are each the method call they stand
 for:
 
 ```
-$ fvi --write-format=compact 'import { iota } from cap:
-
-it.length
+$ fvi --write-format=compact 'it.length
 it."get length"()
 it[1]
 it."op []"(1)
@@ -2472,7 +2462,7 @@ $ fvi --write-format=compact '[...it[@a], 3, ...it[@a]]' <<<'{ a: [1, void] }'
 $ fvi --write-format=compact '{ ...it, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
 {a:1,b:3}
 
-$ fvi --write-format=compact 'import { args } from cap:; #Pair@1 [...it, ...args]' <<<'[1, 2]'
+$ fvi --write-format=compact '#Pair@1 [...it, ...args]' <<<'[1, 2]'
 #Pair@1[1,2]
 ```
 
@@ -2792,15 +2782,15 @@ by their own `?`: whether `void` is accepted where the function is called,
 or by the context which runs the program, cannot be known from the text.
 
 ```
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
+$ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
 a
 1
 b
 
-$ fvi --no-read 'import { stdout } from cap:; [1, stdout.printStr("")]'
-program:1:34-52: Cannot use an expression which produces `void` as a method argument.
+$ fvi --no-read '[1, stdout.printStr("")]'
+program:1:5-23: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; [1, iota().name ?? "(unnamed)"]'
+$ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
 [1,"(unnamed)"]
 
 $ fvi --no-read --write-format=compact '[{ a: 1 }[@b] ?? 5, [1, void, 3][1] ?? @hole]'
