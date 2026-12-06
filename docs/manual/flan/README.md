@@ -150,10 +150,12 @@ it[@b]
 
 ### Imports
 
-An **import** binds names to what a **source** binds them to:
+An **import** binds names to what a **source** binds them to, or imports a
+source as a **namespace**:
 
 ```
 import { <name>, <key>: <name>, ... } from <scheme>:<path>
+import <namespace> from <scheme>:<path>
 ```
 
 Each `<name>` alone binds that name to the source's binding of it; each
@@ -165,9 +167,22 @@ statement after it on, for the rest of the program, functions included, and
 they cannot be assigned to. No name may be bound twice: by two imports, or by
 an import and a declaration of the program's top; nor, in a top-level
 program which runs against a value, may an import bind that value's name
-(`fvi`'s `it`), which would hide it. A name an import binds hides a global
-of the same name, as a `const` does. (In the [AST](./ast.md#program), the
+(`fvi`'s `it`), which would hide it. (In the [AST](./ast.md#program), the
 imports are the program's `Program` node's, around its body.)
+
+A **namespace import** declares its `<namespace>`, an identifier which is
+not a reserved word, as an import declares a name, and from then on
+`<namespace>.<name>` is a reference to the source's binding of `<name>` (an
+identifier, or a string literal for any other name): the same as a name
+imported by itself would be, found when the program is prepared. The `.` is
+part of the reference, not a property or a method call, so
+`formats.json.write(...)` calls the method `write` of the source's `json`.
+The namespace's name is written only before a `.` and a name; anywhere else
+it is no value, and a syntax error. A declaration of the same name in a
+scope inside the program's (a function's parameter, say) hides the
+namespace there, as it would any import. (In the AST, the namespace import
+binds each name the program refers to under the name `<namespace>.<name>`,
+which is what each reference is: see [`Import`](./ast.md#import).)
 
 Imports come only at the **top of a program** (a
 [top-level program](#top-level-programs), or the statements of a block
@@ -177,7 +192,8 @@ ended as a statement is, by a `;` or a line break. An import anywhere else
 a lone expression) is a syntax error. So every import is known before
 anything is evaluated, written where a reader sees it, with no hoisting.
 `import` is no reserved word: only at the start of a statement, followed by
-a `{`, does it begin an import; anywhere else it is a name like any other.
+a `{` or a word, does it begin an import; anywhere else it is a name like
+any other.
 
 A source is `<scheme>:<path>`: the scheme, an identifier; a `:`; and the
 path, an identifier, or nothing at all for the scheme's root (`cap:`,
@@ -194,21 +210,28 @@ that are the same everywhere; and `cap:`, the program's capabilities
 context does not offer, or of a name its source does not bind, is an error
 when the program is prepared, before any of it is evaluated. A program
 given on a command line (`fvi '...'`, `flan --eval '...'`) has the
-[command-line prelude](../runtime/imports.md#the-command-line-prelude): the
-names of `cap:`, and the `core:` namespaces, without importing them.
+[command-line prelude](../runtime/imports.md#the-command-line-prelude):
+imports it has without writing them, the first of its imports, of the names
+of `cap:`, of `intrinsics`, and of the namespaces `base`, `dataFormats`, and
+`tty`; their names are declared as any import's are.
 
 ```
 $ flan --eval 'import { json } from core:dataFormats
-import { stdout } from cap:
 json.write(stdout, { a: [1.5] }, layout: @compact)'
 {"a":[1.5]}
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Function: F } from core:base; [iota.class == F]'
+$ flan --eval 'import formats from core:dataFormats
+formats.json.write(stdout, { a: [1.5] }, layout: @compact)'
+{"a":[1.5]}
+
+$ flan --eval 'import formats from core:dataFormats; => formats'
+program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+
+$ fvi --no-read --write-format=compact 'import { Function: F } from core:base; [iota.class == F]'
 [true]
 
-$ flan --eval 'import { stdout } from cap:
-stdout = 1'
-program:2:1: Cannot assign to import `stdout`.
+$ flan --eval 'stdout = 1'
+program:1:1: Cannot assign to import `stdout`.
 ```
 
 ### `const` declarations
@@ -989,8 +1012,8 @@ depth](../limits.md#recursion-depth).
 $ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1)
 fn isOdd(n) => (n == 0) ? false : isEven(n - 1)
 [isEven(10), isOdd(10)]
-const base = 100
-{ fn add(x) => base + x; => add(1) }'
+const start = 100
+{ fn add(x) => start + x; => add(1) }'
 [true,false]
 101
 
@@ -2877,6 +2900,7 @@ parentheses.
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
 import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source
+                 | "import" identifier "from" source
 binding        ::= identifier (":" identifier)?
 source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | expression
@@ -2934,7 +2958,8 @@ postfixed      ::= primary
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" arguments? ")"
-primary        ::= variable | literal | template | "(" expression ")" | block
+primary        ::= variable | namespaceRef | literal | template
+                 | "(" expression ")" | block
                  | "breaker" identifier
 template       ::= "`" (templateText | templateHole)* "`"
                  | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
@@ -2942,6 +2967,7 @@ templateHole   ::= marker identifier? "{" (expression | "?" operand)
                    ("," keywordArg)* "}"
 block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
+namespaceRef   ::= variable "." name
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)* ("," keywordArg)*
@@ -3064,9 +3090,14 @@ delimiter and every comment ends the statement it follows and stands for a
 whitespace. An `import` comes only at the top of a program: first in a
 `topLevelProgram`, or first in a block without braces, as `flan` runs one
 (see [imports](#imports)), never in a `block`; `import` begins one only
-directly followed by a `{`, and is not a reserved word. In a `binding`, the
-`identifier` after the `:`, or the only one, is the name bound, which is not
-a reserved word. A `source`'s `identifier`s and its `:` are written with
+directly followed by a `{` or a word, and is not a reserved word. In a
+`binding`, the `identifier` after the `:`, or the only one, is the name
+bound, which is not a reserved word; so is a namespace import's
+`identifier`, the namespace's name. A `namespaceRef` is a `variable` which
+names a namespace import (one no declaration in a scope inside the
+program's hides), and such a `variable` is only ever the start of a
+`namespaceRef`: its `.` and `name` are part of the reference, and not a
+`postfixed` form. A `source`'s `identifier`s and its `:` are written with
 nothing between them, so that a `source` with no path ends at its `:`. A `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](#blocks) section states,
 except in the [keyword forms](#keyword-forms) (an `ifExpr`, a

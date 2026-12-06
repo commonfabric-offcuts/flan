@@ -54,16 +54,16 @@ prefix, so the two never clash.
 ## Running
 
 A program given with `--eval` (as text, not an AST) has the
-[command-line prelude](../runtime/imports.md#the-command-line-prelude): every
-name `cap:` binds, and the `core:` namespaces under their names (`base`,
-`dataFormats`, `intrinsics`, and `tty`), without importing them, in an
-environment around the program, which the program's own declarations and
-imports shadow. A program from a file (or `-`, stdin), or given as an AST,
-has no prelude.
+[command-line prelude](../runtime/imports.md#the-command-line-prelude):
+imports it has without writing them, the first of its imports, of every
+name `cap:` binds, of `intrinsics`, and of the namespaces `base`,
+`dataFormats`, and `tty` (so `dataFormats.json`); their names are declared
+as any import's are. A program from a file (or `-`, stdin), or given as an
+AST, has no prelude.
 
 The program runs once, binding only what it [imports](../flan/README.md#imports)
 (the [global environment](../runtime/README.md#the-global-environment) binds
-nothing, and there is no `it`), beside the prelude if it has it, from every
+nothing, and there is no `it`), the prelude's imports included, from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
 `exit`, `iota`, and `terminal`) and the run's

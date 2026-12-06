@@ -3,11 +3,14 @@ Runtime library: import sources
 
 A program [imports](../flan/README.md#imports) names from **sources**, each
 written `<scheme>:<path>`: `import { json } from core:dataFormats` binds
-`json` to what the source `core:dataFormats` binds under that name. What
-sources there are, and what each binds, is up to the context which prepares
-the program for evaluation; each source is a `record` of its bindings, by
-name, and an import is `const <name> = <source>[@<key>]` for each name it
-imports, bound around the program's body (in the AST, the imports are the
+`json` to what the source `core:dataFormats` binds under that name, and the
+namespace import `import formats from core:dataFormats` makes
+`formats.json` a reference to the same binding (see
+[Namespace imports](#namespace-imports)). What sources there are, and what
+each binds, is up to the context which prepares the program for evaluation;
+each source is a `record` of its bindings, by name, and an import is
+`const <name> = <source>[@<key>]` for each name it imports, bound around
+the program's body (in the AST, the imports are the
 [`Program`](../flan/ast.md#program) node's). A source, or a name, which the
 context does not have is an error when the program is prepared, before
 anything is evaluated (see [Errors](#errors)).
@@ -40,8 +43,7 @@ The naked scheme, `core:`, binds those namespaces, each under its name
 source is, and nothing else. It may later be split up.
 
 ```
-$ flan --eval 'import { iota, stdout } from cap:
-import { Function } from core:base
+$ flan --eval 'import { Function } from core:base
 import { json } from core:dataFormats
 
 json.write(stdout, ["a", true], layout: @compact)
@@ -49,15 +51,44 @@ json.write(stdout, ["a", true], layout: @compact)
 ["a",true]
 true
 
-$ flan --eval 'import { dataFormats, tty } from core:
+$ flan --eval 'import { dataFormats: d, tty: t } from core:
 import { fval1 } from core:dataFormats
 
-=> [dataFormats[@fval1] :==: fval1, tty[@modeOf]("#ffffff")]'
+=> [d[@fval1] :==: fval1, t[@modeOf]("#ffffff")]'
 [
   true,
   @light
 ]
 ```
+
+(These programs are given on the command line, so they have the
+[command-line prelude](#the-command-line-prelude), whose imports include
+`stdout` and `iota`, and the namespaces `dataFormats` and `tty`; the second
+binds the records under other names.)
+
+## Namespace imports
+
+A **namespace import**, `import <namespace> from <source>`, imports a source
+as a namespace: `<namespace>.<name>` is then a reference to the source's
+binding of `<name>`, as if the program had imported that name by itself,
+found when the program is prepared, as an import's names are. The
+namespace's name is written only that way, before a `.` and a name: alone,
+it is no value, and an error, as is a reference to a name the source does
+not bind. A nearer declaration of the name hides the namespace, as it would
+any name.
+
+```
+$ flan --eval 'import formats from core:dataFormats
+formats.json.write(stdout, [1.5], layout: @compact)'
+[1.5]
+
+$ flan --eval 'import formats from core:dataFormats; => formats'
+program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+```
+
+A `.` after a namespace's name is part of the reference, so it is neither a
+record's property nor a method call: `formats.json.write(...)` calls the
+method `write` of the binding `formats.json`.
 
 The functions of `core:tty` are [built-in objects](./README.md#vats) of
 their own, shared by every vat, as the classes are.
@@ -73,8 +104,7 @@ sequence, and `terminal` though it answers as "no terminal" where there is
 none); and the run's [`args`, `argv`, and `env`](./args.md).
 
 ```
-$ fvi --no-read --arg-format=fval1 'import { args, iota } from cap:
-args
+$ fvi --no-read --arg-format=fval1 'args
 iota.class.name' '[1, 2]'
 [
   [
@@ -124,40 +154,44 @@ stdin:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from 
 ## The command-line prelude
 
 A program given on a command line, `fvi '<program>'` or
-`flan --eval '<program>'`, has the **command-line prelude**: names it uses
-without importing them, so that a one-liner stays short. They are:
+`flan --eval '<program>'`, has the **command-line prelude**: imports it has
+without writing them, so that a one-liner stays short. They are:
 
-* every name `cap:` binds: `stdin`, `stdout`, `stderr`, `fileSystem`, `exit`,
-  `iota`, `terminal`, `args`, `argv`, and `env` (those of them the context
-  has; `fvi` has no `stdin`, say);
-* the `core:` namespaces, each under its name, as the naked `core:` binds
-  them: `base`, `dataFormats`, `intrinsics`, and `tty`, each the record its
-  own source is. A record's properties are read with brackets, so a
-  one-liner writes `dataFormats[@json]`, not `json`, and
-  `intrinsics[@intrinsics]` for the intrinsics object itself.
+* `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
+  `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, `args`, `argv`, and
+  `env` (those of them the context has; `fvi` has no `stdin`, say);
+* `import { intrinsics } from core:intrinsics`, the intrinsics object
+  itself;
+* the namespace imports `base`, `dataFormats`, and `tty`, of `core:base`,
+  `core:dataFormats`, and `core:tty`: so a one-liner writes
+  `dataFormats.json`, and not `json`, which it imports if it wants it so.
 
 ```
-$ fvi --no-read --write-format=compact '[args.type, iota.class.name, dataFormats.keys().length]'
-[@array,@Function,7]
+$ fvi --no-read --write-format=compact '[args.type, iota.class.name, intrinsics.class.name]'
+[@array,@Function,@Intrinsics]
 
-$ flan --eval 'dataFormats[@json].write(stdout, { a: "x" }, layout: @compact)'
+$ flan --eval 'dataFormats.json.write(stdout, { a: "x" }, layout: @compact)'
 {"a":"x"}
 ```
 
-The prelude is **an environment around the program**, not imports of the
-program's own:
+The prelude's imports are **imports of the program's**, the first of them,
+before those it writes:
 
-* **A program's own names shadow it.** The program's declarations and
-  imports bind names in scopes inside the prelude's, so binding a prelude
-  name is never "declared twice": `const stdout = 1` makes `stdout` the
-  program's, and an `import { stdout } from cap:` is allowed, and changes
-  nothing but where the name is bound.
-* **It is not in the program's AST.** The AST (`--debug-ast`) holds only
-  what the program wrote, its own imports included.
+* **Their names are declared as an import's are.** The program may not
+  declare one again, or import one again (by name, or renamed from
+  something else); a scope inside the program's, such as a function's, may
+  bind one, as it may any import's name.
+* **They are in the program's AST,** with no span (the program does not
+  write them): those of them the program refers to, which are the ones it
+  has. An import of a name the program never refers to would bind nothing
+  it sees, so the AST (`--debug-ast`) leaves it out.
 
 ```
-$ fvi --no-read --write-format=compact 'const stdout = 1; const iota = @mine; [stdout, iota]'
-[1,@mine]
+$ fvi --no-read 'const stdout = 1; stdout'
+program:1:7: Cannot declare `stdout` twice.
+
+$ fvi --no-read --write-format=compact 'fn f(stdout) => stdout + 1; f(1)'
+2
 ```
 
 A program from a file (`flan <path>`, or `-` for stdin; `fvi --load-from`)
@@ -168,21 +202,25 @@ no prelude: a program written to keep imports what it uses.
 
 An import is checked when the program is prepared, before any of it is
 evaluated, and an import of a source the context does not have, or of a name
-the source does not bind, is an error then, located at the import:
+the source does not bind, is an error then, located at the import (or, for
+a namespace import, at the reference which names it):
 
 * ``Cannot import from `<source>`: no such source.``
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.``
+* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.``
 
 ```
-$ flan --eval 'import { stdout } from cap:
-stdout.printStr("not printed\n")
+$ flan --eval 'stdout.printStr("not printed\n")
 import { nope } from core:base'
-program:3:1: Cannot use `import` except at the top of a program, before its other statements.
+program:2:1: Cannot use `import` except at the top of a program, before its other statements.
 
-$ flan --eval 'import { stdout } from cap:
-import { nope } from core:base
+$ flan --eval 'import { nope } from core:base
 stdout.printStr("not printed\n")'
-program:2:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+
+$ flan --eval 'stdout.printStr("not printed\n")
+=> dataFormats.yaml'
+program:2:4-19: Cannot import `dataFormats.yaml`: `core:dataFormats` has no `yaml`.
 ```
 
 `fvi` and `flan` report them as they report an unbound variable: located in

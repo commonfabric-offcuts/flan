@@ -472,10 +472,11 @@ with `--no-read`, where the program has no such parameter; see
 
 A program given on the command line (not loaded with `--load-from`) has
 the [command-line prelude](../runtime/imports.md#the-command-line-prelude):
-every name `cap:` binds, and the `core:` namespaces under their names
-(`base`, `dataFormats`, `intrinsics`, and `tty`), without importing them,
-in an environment around the program, which the program's own declarations
-and imports shadow. A program loaded with `--load-from` has no prelude.
+imports it has without writing them, the first of its imports, of every
+name `cap:` binds, of `intrinsics`, and of the namespaces `base`,
+`dataFormats`, and `tty` (so `dataFormats.json`); their names are declared
+as any import's are, so the program may not declare them again. A program
+loaded with `--load-from` has no prelude.
 
 The program [imports](../flan/README.md#imports), before its other
 statements, what else it uses, from every
@@ -493,8 +494,8 @@ or a name which is not there is a usage error, located at the import and
 found before any input is read, as an unbound variable is.
 
 A variable in the program which is not `it`, and which no declaration before
-it in the list declares (nor import binds, nor the prelude, if the program
-has it), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
+it in the list declares (nor import binds, the prelude's included, if the
+program has it), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
 variable: `<name>`.``, naming the first such variable in the order written
 (and, for a name an import source binds, how to import it; see the
 [error catalog](../flan/errors.md#runtime-error-catalog)), located where it

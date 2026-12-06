@@ -163,21 +163,31 @@ fixed negative sequence number or none, so it depends on no vat, and one
 host resolution can serve any number of vats, each with its own sequence.
 A host's `cap:` cannot hold `iota` or `fileSystem` itself.
 
-The command-line prelude (the names a program given on a command line has
-without importing them) is neither a parameter of evaluation nor in the
-AST: it is an environment. `@this/cli-common`'s `CommandLinePrelude` makes
-it from a vat, the vat's global environment with its bindings (each of the
-vat's `cap:` and each `core:` namespace, by name) of just the names the
-program mentions free (`FreeVariables.of()`): an unused binding would change
-nothing the program does, but binding a name copies an environment's
-bindings, so every binding around the program costs each one evaluation
-makes (`fvi`'s `it`, once per value read). `fvi` and `flan` evaluate a
-command-line program in it (`RunEnvironment.of(vat, program)`, and
-`FlanRunner`'s `--eval` path), and give all of the prelude's names to
-`ProgramChecks` as bound. A program's imports are bound in environments made from it, and its
-declarations in its blocks' environments, so either shadows a prelude name
-(`Environment#with` replaces a binding), and nothing static checks a
-program's names against the prelude's: it cannot make "declared twice".
+The command-line prelude (the imports a program given on a command line
+has without writing them) is imports of the program's, in its AST.
+`@this/cli-common`'s `CommandLinePrelude.importsOf()` makes them from the
+host's import resolution, before any vat: an import of each name a vat's
+`cap:` would bind (`Vat.capNamesOf()`), of `intrinsics`, and the namespace
+imports `base`, `dataFormats`, and `tty`, with no spans. `fvi` and `flan`
+make their resolution first, then parse a command-line program with them
+as its `prelude` (`FlanParser.parseTopLevelProgram()`,
+`parseEvalProgram()`), then make the vat from the same resolution. The
+parser declares the prelude's names at the program's top before anything
+the program writes, so "declared twice" applies to them as to any import's;
+it resolves `<namespace>.<name>` (a prelude namespace's or the program's
+own) as it parses, which is why it needs the namespaces before the body.
+The `Program` keeps the prelude's imports the program refers to (by
+`FreeVariables.of(body)`), and each namespace import's bindings are those
+its references made: an import the program never refers to binds nothing it
+sees, and so is left out of the AST and binds nothing as it runs.
+
+A namespace import's reference `<namespace>.<name>` is a `VarRef` of the
+name `<namespace>.<name>`, which the import binds (once per name), so the
+translator, `FreeVariables`, `IgnoredResults`, and `ProgramChecks` treat it
+as any import's name; the parser resolves it by scope (`#declarationOf()`),
+so a nearer declaration of the namespace's name hides the namespace. The
+translator locates a namespace binding's missing name at the first
+reference to it.
 
 The JS packages are layered for this: `@this/std-core` holds the object
 classes (streams, the intrinsics, and so on); `@this/std-builtins`, above

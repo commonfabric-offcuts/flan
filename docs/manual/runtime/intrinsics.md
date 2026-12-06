@@ -39,7 +39,7 @@ object's is), is [equal](../data-model/README.md#equality) only to itself,
 and has the [universal methods](../data-model/README.md#universal-methods).
 
 ```
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
+$ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
 [@object,@Intrinsics,"intrinsics",true]
 ```
 
@@ -128,25 +128,25 @@ of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
 ```
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'
 true
 true
 #Pair@1[1,2]
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
-program:1:45-68: Method `."infix =="()` takes 2 arguments; got 1.
+$ fvi --no-read 'intrinsics."infix =="(1)'
+program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
+$ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
 [1,2,3]
 [void*2]
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.emptyArray(-1)'
-program:1:67-68: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+$ fvi --no-read 'intrinsics.emptyArray(-1)'
+program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.record(@a, 1, "b", 2, @a, 3)'
+$ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
 {a:3,b:2}
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
+$ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
 "a1bx  c"
 ```
 
@@ -161,7 +161,7 @@ on what the operator does. In a program's
 `Intrinsics` node, which stands for the object itself.
 
 ```
-$ fvi --no-read --write-format=compact 'const intrinsics = 5; [intrinsics, 1 :<: 2, 1 == 1]'
+$ fvi --no-read --write-format=compact '{ const intrinsics = 5; => [intrinsics, 1 :<: 2, 1 == 1] }'
 [5,true,true]
 ```
 

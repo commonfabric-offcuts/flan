@@ -299,12 +299,18 @@ $ flan --eval 'const name = "Flan"
 * **A comment at the top** says what the file is for.
 * **[Imports](./README.md#imports) first,** as the language requires,
   one per source.
+* **Import names, or a namespace, by how they read.** Import a source's
+  names (`import { json } from core:dataFormats`) when the program uses a
+  few of them, often; import the source as a namespace
+  (`import formats from core:dataFormats`) when it uses several, or when
+  the source's name helps the reader (`formats.json` says where `json` is
+  from). (Provisional.)
 * **A one-liner relies on the
   [command-line prelude](../runtime/imports.md#the-command-line-prelude);
   a file imports what it uses.** A program given on a command line
-  (`fvi '...'`, `flan --eval '...'`) does not import a name the prelude
-  has; a program in a file, which has no prelude, imports every name it
-  uses.
+  (`fvi '...'`, `flan --eval '...'`) has the prelude's imports, and may not
+  import their names again; a program in a file, which has no prelude,
+  imports every name it uses.
 * **Then constants, then functions,** each with a blank line before it, and
   then the statements the program runs; in a module, its result, last.
 * **One blank line** separates the parts of a function body that do

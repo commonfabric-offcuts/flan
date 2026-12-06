@@ -323,9 +323,22 @@ is evaluated. It stands only in a [`Program`](#program)'s `imports`.
 
 * `source`: a `string`, the source, `<scheme>:<path>`: the scheme, an
   identifier; a `:`; and the path, an identifier or nothing.
-* `bindings`: an `array` of `record`s, at least one, each with `key`, a
-  `symbol`, the name of the source's binding; and `name`, a `symbol`, the
-  name it is bound to, which may be any name. No two have the same `name`.
+* `namespace`: a `symbol`, the namespace's name, for a namespace import
+  (`import <namespace> from <source>`). Not present for an import of names.
+* `bindings`: an `array` of `record`s, each with `key`, a `symbol`, the name
+  of the source's binding; and `name`, a `symbol`, the name it is bound to,
+  which may be any name. No two have the same `name`. There is at least one,
+  except in a namespace import, which has the field only if it has some.
+
+A namespace import's bindings are its references': for each name of the
+source a program refers to as `<namespace>.<name>`, one binding, of the
+name, under the name `<namespace>.<name>`, which is what each such reference
+parses to (a [`VarRef`](#varref) of that name), however many references
+there are to it. Nothing binds the namespace's name itself, which is no
+value: a `Program` whose body refers to it is an error (see
+[ASTs from data](#asts-from-data)). An import of a name the source does not
+have is an error when the program is prepared, located, for a namespace
+import's binding, at the first reference to it.
 
 ### Intrinsics
 
@@ -472,13 +485,16 @@ above and read as their nodes:
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
   `mutable`, a `VarSet`'s `opt`) is absent or `true`, never `false`; and one
   which is "not present if there are none" (a program's `imports`, a
-  block's `vars` and `funcs`, a `Call`'s `keywords`) is absent or
-  non-empty. So a valid AST has one way to be written, the way a parse
+  block's `vars` and `funcs`, a `Call`'s `keywords`, a namespace import's
+  `bindings`) is absent or non-empty. So a valid AST has one way to be written, the way a parse
   writes it.
 * The rules which span fields hold: no name defined twice in a block's
-  `vars` and `funcs`, nor in a program's `imports`; an `Import`'s
-  `source` of the form `<scheme>:<path>`, and its `bindings` with no `name`
-  twice; a function's parameters in their order, no name or
+  `vars` and `funcs`, nor in a program's `imports` (a namespace's name
+  among them); an `Import`'s `source` of the form `<scheme>:<path>`, and
+  its `bindings` with no `name` twice, and at least one unless it has a
+  `namespace`; no reference, in a `Program`'s `body`, to one of its
+  namespace imports' names, which are no values (``At `body`: Cannot use
+  namespace `<name>` as a value; ...``); a function's parameters in their order, no name or
   keyword twice; a `Call`'s `keywords` in pairs, no keyword twice; a
   `VoidWrangler`'s two or more operands; and no `object` or `iota` in a
   `Literal`'s value, at any depth, since those have identity and are never
@@ -544,7 +560,16 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   from <scheme>:<path>` gives one whose `source` is the string
   `"<scheme>:<path>"` and whose `bindings` are `{ key: @<name>, name:
   @<name> }` and `{ key: @<key>, name: @<name> }`. Its span covers it from
-  `import` through its source.
+  `import` through its source. A namespace import, `import <namespace> from
+  <scheme>:<path>`, gives one whose `namespace` is `@<namespace>`, and whose
+  `bindings` are, in order of the first reference to each,
+  `{ key: @<name>, name: @"<namespace>.<name>" }` for each name the program
+  refers to as `<namespace>.<name>`, each such reference parsing to the
+  `VarRef` of `<namespace>.<name>` (spanning the reference). A
+  command-line program's prelude imports (see
+  [import sources](../runtime/imports.md#the-command-line-prelude)) are the
+  first of the `imports`, with no span: those of them the program refers
+  to.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function statements right after
   those, whose `statements` are the statements after those (expressions

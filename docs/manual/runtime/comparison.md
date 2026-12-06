@@ -53,7 +53,7 @@ true
 false
 true
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"([1, "a"], [1, "a"]); intrinsics."infix :!=:"(1, 2)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1, "a"], [1, "a"]); intrinsics."infix :!=:"(1, 2)'
 true
 true
 ```
@@ -460,11 +460,11 @@ of one of the methods with any number of arguments but two:
 $ fvi --no-read '1 :!=: iota().name'
 program:1:8-18: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1)'
-program:1:45-70: Method `."infix :==:"()` takes 2 arguments; got 1.
+$ fvi --no-read 'intrinsics."infix :==:"(1)'
+program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
-program:1:45-68: Method `."infix =="()` takes 2 arguments; got 1.
+$ fvi --no-read 'intrinsics."infix =="(1)'
+program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and

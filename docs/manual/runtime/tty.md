@@ -43,7 +43,7 @@ $ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackgroun
 vat.
 
 ```
-$ fvi --no-read --write-format=compact '[tty.type, tty.keys(), tty[@defaultPalettes].keys()]'
+$ fvi --no-read --write-format=compact 'import { tty: t } from core:; [t.type, t.keys(), tty.defaultPalettes.keys()]'
 [@record,[@defaultPalettes,@modeOf,@overlayPalette,@resolvePalette],[@dark,@light]]
 ```
 

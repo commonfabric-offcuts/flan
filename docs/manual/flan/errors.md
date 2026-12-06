@@ -496,10 +496,12 @@ Each of these is located at the start of the offending token.
   [`const` declaration](./README.md#const-declarations), a
   [`let` declaration](./README.md#let-declarations-and-assignments), a
   [function statement](./README.md#function-statements), or an
-  [import](./README.md#imports)'s name, of a name which an earlier
-  statement of the same list or block declares (by any of them), in a run
-  of function statements or not, or which the same import binds already.
-  Located at the second declaration's name.
+  [import](./README.md#imports)'s name (a namespace import's included), of a
+  name which an earlier statement of the same list or block declares (by
+  any of them, the imports of a command-line program's
+  [prelude](../runtime/imports.md#the-command-line-prelude) included), in a
+  run of function statements or not, or which the same import binds
+  already. Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
   name is `const`, `let`, `if`, `else`, `block`, `breaker`, `while`,
   `break`, `continue`, `fn`, `return`, `as`, `void`, or a keyword value. Located at
@@ -549,6 +551,11 @@ Each of these is located at the start of the offending token.
   whose value is not used.`` -- A `break` with a value whose `while` or
   named `block` is a statement, whose value is not used. Located at the
   `break`.
+* ``Cannot use namespace `<name>` as a value; name one of its bindings,
+  `<name>.<name>`.`` -- The name of a
+  [namespace import](./README.md#imports) anywhere but before a `.` and the
+  name of one of its source's bindings: alone, as a keyword argument's
+  shorthand, or assigned to. Located at the name.
 * ``Cannot use `import` except at the top of a program, before its other
   statements.`` -- An [import](./README.md#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
@@ -680,13 +687,18 @@ keyword:
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
   a parameter record, and one of the kinds of parameter for its `kind`; a
   `string` source, `<scheme>:<path>`, for an `Import`'s `source`, and a
-  non-empty array of binding records `{ key, name }` for its `bindings`; a
-  span record,
+  non-empty array of binding records `{ key, name }` for its `bindings`
+  (which a namespace import, one with a `symbol` `namespace`, may leave
+  out); a span record,
   a `string` for its `path`, and a non-negative `int` for its `start` and
   `length`.
-* ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names,
-  `vars`, and `funcs` with one name, two of an `Import`'s `bindings` with one
-  `name`, or two of a function's parameters; located at the second.
+* ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
+  (a namespace import's name among them), `vars`, and `funcs` with one
+  name, two of an `Import`'s `bindings` with one `name`, or two of a
+  function's parameters; located at the second.
+* ``Cannot use namespace `<name>` as a value; name one of its bindings,
+  `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
+  one of its namespace imports, which nothing binds; located at the body.
 * ``Cannot declare the keyword parameter `<key>` twice.`` -- two keyword
   parameters of one keyword.
 * ``Cannot put a parameter of kind `@<kind>` after one of kind `@<kind>`.``
@@ -844,9 +856,9 @@ unbound variable:
   no [declaration](./README.md#const-declarations) of the name in a statement
   before the one it is in (or [function
   statement](./README.md#function-statements) in the run it is in), and none
-  in the environment, nor the
-  [command-line prelude](../runtime/imports.md#the-command-line-prelude) if
-  the program has it. (`fvi` finds this
+  in the environment, nor an import (the
+  [command-line prelude](../runtime/imports.md#the-command-line-prelude)'s
+  included, if the program has it). (`fvi` finds this
   before evaluating anything and reports it as a usage error instead, located
   where the variable first appears.)
   `<reference>` is the variable as a program writes it: the name, or
@@ -861,10 +873,11 @@ unbound variable:
   core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
   `env` from `cap:` ``.
 
-Two runtime errors are found when a program is prepared, before any of it is
-evaluated: an [import](./README.md#imports) of what is not there. Each is
-located at the import, and `fvi` and `flan` report them as they report an
-unbound variable, before reading any input:
+Three runtime errors are found when a program is prepared, before any of it
+is evaluated: an [import](./README.md#imports) of what is not there. Each is
+located at the import (or at the reference, for a namespace import's
+binding), and `fvi` and `flan` report them as they report an unbound
+variable, before reading any input:
 
 * ``Cannot import from `<source>`: no such source.`` -- An import from a
   source which the context the program is prepared in does not offer (see
@@ -873,6 +886,9 @@ unbound variable, before reading any input:
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. `<name>` is the source's
   binding's name, as the import writes it before any renaming.
+* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
+  reference to a namespace import's binding of a name its source does not
+  bind. Located at the first such reference.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast.md)) may
 hold an assignment the parser would reject, which fails when it is

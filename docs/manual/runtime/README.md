@@ -98,9 +98,11 @@ A program's **global environment** binds no names: a program
 system's namespaces from `core:`, and an evaluating context binds its own
 names beside the imports, as `fvi` binds `it`. A program given on a command
 line has the
-[command-line prelude](./imports.md#the-command-line-prelude) around it: the
-names of `cap:` and the `core:` namespaces, which its own names shadow. A program binds names of its
-own with [`const` declarations](../flan/README.md#const-declarations).
+[command-line prelude](./imports.md#the-command-line-prelude): imports of
+the names of `cap:`, of `intrinsics`, and of the `core:` namespaces `base`,
+`dataFormats`, and `tty`, which it has without writing them. A program
+binds names of its own with
+[`const` declarations](../flan/README.md#const-declarations).
 
 Every vat has its **built-in objects**, which its `cap:` holds, each under
 its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
