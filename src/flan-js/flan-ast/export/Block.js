@@ -8,6 +8,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 /** @typedef {import('#x/Call').FlanStatement} FlanStatement */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/Import').Import} Import */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 
 /**
@@ -18,8 +19,11 @@ import { AstPayload } from '#p/AstPayload';
  * statements' own values are not used. Make one directly with {@link
  * Block.of}.
  *
- * A block's bindings are stated up front, in two sections evaluated before its
- * statements: `vars`, its `VarDef`s (`const` and `let` declarations),
+ * A block's bindings are stated up front, in sections evaluated before its
+ * statements: first `imports`, its `Import`s, which only the block of a
+ * program's top has (and which a parse gives only it), binding each name to
+ * a source's binding, as a `const` would; then `vars`, its `VarDef`s (`const`
+ * and `let` declarations),
  * evaluated in order, each seeing only those before it; then `funcs`, its
  * named `Function`s, made all together (`letrec`), each seeing all of the
  * block's `vars` and `funcs`, itself included. Then the statements (each an
@@ -40,10 +44,11 @@ import { AstPayload } from '#p/AstPayload';
  * <name>` refer to); the node itself binds whatever name it holds.
  *
  * As a value, it is the instance
- * `core.flan.ast.Block@1 { breaker, vars, funcs, statements, result }`,
- * `breaker` and `result` only if there are such and `vars` and `funcs` only if
- * not empty (see the manual's page on Flan AST types); `breaker` is a
- * `symbol`, which the getter {@link #breaker} gives as a string.
+ * `core.flan.ast.Block@1 { breaker, imports, vars, funcs, statements,
+ * result }`, `breaker` and `result` only if there are such and `imports`,
+ * `vars`, and `funcs` only if not empty (see the manual's page on Flan AST
+ * types); `breaker` is a `symbol`, which the getter {@link #breaker} gives
+ * as a string.
  */
 export class Block extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -51,6 +56,9 @@ export class Block extends FabricInstance {
 
   /** @type {?string} The name the breaker is bound to, or `null` for none. */
   #breaker;
+
+  /** @type {ReadonlyArray<Import>} The imports, in order. */
+  #imports;
 
   /** @type {ReadonlyArray<VarDef>} The variable definitions, in order. */
   #vars;
@@ -82,9 +90,12 @@ export class Block extends FabricInstance {
    * @param {Array<FlanFunction>} [funcs] The functions, in order, each with
    *   a name, possibly none (the default). No name may be both a variable's
    *   and a function's, nor any one's twice.
+   * @param {Array<Import>} [imports] The imports, in order, possibly none
+   *   (the default). No name an import binds may be bound by another import,
+   *   a variable, or a function.
    */
   constructor(statements, result = null, span = null, breaker = null,
-      vars = [], funcs = []) {
+      vars = [], funcs = [], imports = []) {
     if (!Array.isArray(statements)
         || !statements.every((s) => AstPayload.isStatement(s))) {
       throw FlanArgError.mustBe('statements', Block.#STATEMENTS);
@@ -94,6 +105,9 @@ export class Block extends FabricInstance {
     } else if (!Array.isArray(funcs)
         || !funcs.every((f) => (f?.kind === 'function') && (f.name !== null))) {
       throw FlanArgError.mustBe('funcs', 'Array<Function>, each named');
+    } else if (!Array.isArray(imports)
+        || !imports.every((i) => i?.kind === 'import')) {
+      throw FlanArgError.mustBe('imports', 'Array<Import>');
     } else if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FlanArgError.mustBe('result', Block.#RESULT);
     } else if ((breaker !== null) && (typeof breaker !== 'string')) {
@@ -101,15 +115,21 @@ export class Block extends FabricInstance {
     }
 
     const declared = new Set();
+    const names    = [
+      ...imports.flatMap((i) => i.bindings.map((b) => b.name)),
+      ...vars.map((v) => v.name),
+      ...funcs.map((f) => f.name)
+    ];
 
-    for (const { name } of [...vars, ...funcs]) {
+    for (const name of names) {
       if (declared.has(name)) {
         throw FlanArgError.mustBe(
-          'vars and funcs', 'without two definitions of one name');
+          'imports, vars, and funcs', 'without two definitions of one name');
       }
       declared.add(name);
     }
 
+    const theImports    = Object.freeze([...imports]);
     const theVars       = Object.freeze([...vars]);
     const theFuncs      = Object.freeze([...funcs]);
     const theStatements = Object.freeze([...statements]);
@@ -120,6 +140,10 @@ export class Block extends FabricInstance {
 
     if (breaker !== null) {
       fields.push(['breaker', AstPayload.symbol(breaker)]);
+    }
+
+    if (theImports.length !== 0) {
+      fields.push(['imports', AstPayload.array(theImports)]);
     }
 
     if (theVars.length !== 0) {
@@ -138,6 +162,7 @@ export class Block extends FabricInstance {
 
     super(Block.TAG, AstPayload.payload(fields, theSpan));
 
+    this.#imports    = theImports;
     this.#vars       = theVars;
     this.#funcs      = theFuncs;
     this.#statements = theStatements;
@@ -164,6 +189,11 @@ export class Block extends FabricInstance {
    */
   get funcs() {
     return this.#funcs;
+  }
+
+  /** @returns {ReadonlyArray<Import>} The imports, in order. */
+  get imports() {
+    return this.#imports;
   }
 
   /** @returns {'block'} The kind of node this is. */
@@ -253,11 +283,13 @@ export class Block extends FabricInstance {
    *   possibly none (the default).
    * @param {Array<FlanFunction>} [funcs] The functions, in order, each with
    *   a name, possibly none (the default).
+   * @param {Array<Import>} [imports] The imports, in order, possibly none
+   *   (the default).
    * @returns {Block} The instance.
    */
   static of(statements, result = null, span = null, breaker = null,
-      vars = [], funcs = []) {
-    return new Block(statements, result, span, breaker, vars, funcs);
+      vars = [], funcs = [], imports = []) {
+    return new Block(statements, result, span, breaker, vars, funcs, imports);
   }
 
   static {

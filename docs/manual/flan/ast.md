@@ -100,7 +100,8 @@ one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
 `VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for
-some, to `void`).
+some, to `void`). The others are a `VarDef`, a `VarSet`, and an `Import`,
+each of which stands only in a block.
 
 ### Apply
 
@@ -174,9 +175,11 @@ definitions and statements, evaluated in a scope of its own, which produces
 its result's value, or `void` if it has none. A program that `flan` runs is
 one, without its braces.
 
-A block states its bindings up front, in two sections evaluated before its
-statements: first its `vars`, in order, each seeing only those before it;
-then its `funcs`, made all together, each closing over the block's scope
+A block states its bindings up front, in sections evaluated before its
+statements: first its `imports`, which only the block at the top of a
+program has, each name bound to what its source binds (see
+[`Import`](#import)); then its `vars`, in order, each seeing only those before
+it; then its `funcs`, made all together, each closing over the block's scope
 with all of the block's names bound, so that each can call any of them,
 itself included (`letrec`). Then its statements are evaluated in order, and
 then its result, with all of the block's names bound. Making a function from
@@ -198,10 +201,13 @@ caught. A block with no breaker makes none.
 * `breaker`: a `symbol`, the name the block's breaker is bound to, any
   name. Not present if the block has no breaker. The syntax binds it under
   the name `break <name>`; the node itself binds whatever name it holds.
+* `imports`: an `array` of `Import`s, in order. Not present if there are
+  none, and present only on the block at the top of a program: the root, or
+  the `expr` of a root `Function` (a top-level program's).
 * `vars`: an `array` of `VarDef`s, in order. Not present if there are none.
 * `funcs`: an `array` of `Function`s, in order, each with a `name`. Not
-  present if there are none. No name is both a `VarDef`'s and a
-  `Function`'s, nor any one's twice.
+  present if there are none. No name is bound twice among the `Import`s,
+  `VarDef`s, and `Function`s.
 * `statements`: an `array` of expressions and `VarSet`s, in order, possibly
   none.
 * `result`: an expression, the expression of the block's `=>` statement. Not
@@ -308,6 +314,22 @@ produces what that branch produces; with no `else`, a `false` test produces
 
 The syntax gives a `Block` as each branch, or an `If` as the `else` (for
 `else if`), but either may be any expression.
+
+### Import
+
+`core.flan.ast.Import@1`: an [import](./README.md#imports), which binds
+each of its names, as a `const` would, to the value its source binds the
+name's key to. Which sources there are, and what each binds, is up to the
+context which prepares the program for evaluation (see
+[import sources](../runtime/imports.md)); an `Import` of a source or a key
+which is not there is an error when the program is prepared, before anything
+is evaluated. It stands only in a `Block`'s `imports`.
+
+* `source`: a `string`, the source, `<scheme>:<path>`: the scheme, an
+  identifier; a `:`; and the path, an identifier or nothing.
+* `bindings`: an `array` of `record`s, at least one, each with `key`, a
+  `symbol`, the name of the source's binding; and `name`, a `symbol`, the
+  name it is bound to, which may be any name. No two have the same `name`.
 
 ### Intrinsics
 
@@ -428,14 +450,18 @@ above and read as their nodes:
 * Each field holds what its type says: a `symbol` for a name, an `array`
   (with no holes) of the nodes it lists, a node of a kind which may stand
   there (an expression where an expression must be, a `VarDef` in a block's
-  `vars`, a `Function` with a `name` in its `funcs`), and so on.
+  `vars`, a `Function` with a `name` in its `funcs`, an `Import` in its
+  `imports`), and so on.
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
   `mutable`, a `VarSet`'s `opt`) is absent or `true`, never `false`; and one
-  which is "not present if there are none" (a block's `vars` and `funcs`, a
-  `Call`'s `keywords`) is absent or non-empty. So a valid AST has one way to
+  which is "not present if there are none" (a block's `imports`, `vars`, and
+  `funcs`, a `Call`'s `keywords`) is absent or non-empty. So a valid AST has one way to
   be written, the way a parse writes it.
 * The rules which span fields hold: no name defined twice in a block's
-  `vars` and `funcs`; a function's parameters in their order, no name or
+  `imports`, `vars`, and `funcs`; `imports` only on the block at the top of
+  a program (the root, or a root `Function`'s `expr`); an `Import`'s
+  `source` of the form `<scheme>:<path>`, and its `bindings` with no `name`
+  twice; a function's parameters in their order, no name or
   keyword twice; a `Call`'s `keywords` in pairs, no keyword twice; a
   `VoidWrangler`'s two or more operands; and no `object` or `iota` in a
   `Literal`'s value, at any depth, since those have identity and are never
@@ -476,6 +502,14 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   statement's span; the `Function` and its `Block` have the program's. An
   expression parsed by itself, not as a statement, is that expression's
   node.
+* A program's [imports](./README.md#imports) are the `imports` of its top
+  `Block` (a top-level program's, or the `Block` a program `flan` runs is),
+  in order, each an `Import`: `import { <name>, <key>: <name> } from
+  <scheme>:<path>` gives one whose `source` is the string
+  `"<scheme>:<path>"` and whose `bindings` are `{ key: @<name>, name:
+  @<name> }` and `{ key: @<key>, name: @<name> }`. Its span covers it from
+  `import` through its source. The top `Block`'s span covers the imports
+  too.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function statements right after
   those, whose `statements` are the statements after those (expressions
@@ -740,8 +774,10 @@ to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
 node. That node stands for the intrinsics object itself: it is evaluated to it
 without any lookup, so what an environment binds, the name `intrinsics`
-included, has no bearing on what those forms do. The methods the forms call are
-the AST's **intrinsics**:
+included, has no bearing on what those forms do. Which intrinsics object it is
+is a parameter of evaluation, which whatever prepares the program gives (the
+standard set, for `fvi` and `flan`), bound once when the program is prepared.
+The methods the forms call are the AST's **intrinsics**:
 
 * `infix :==:`, `infix :!=:`: the
   [inter-type equality comparisons](../runtime/comparison.md#the-inter-type-equality-comparisons).

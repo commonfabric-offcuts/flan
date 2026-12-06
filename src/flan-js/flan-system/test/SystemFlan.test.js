@@ -94,6 +94,8 @@ describe('SystemFlan._testing_loadText()', () => {
     ${'a record not of functions'}    | ${'=> { a: 1 }\n'}
     ${'no result'}                    | ${'const a = 1;\n'}
     ${'a failure as it runs'}         | ${'const a = 1 / 0;\n=> {}\n'}
+    ${'an import from `cap:`'}        | ${'import { stdout } from cap:\n=> {}\n'}
+    ${'an import of nothing there'}   | ${'import { nope } from core:base\n=> {}\n'}
   `('reports $what as a bug', ({ text }) => {
     expect(() => SystemFlan._testing_loadText('bad', text))
       .toThrow(FlanInternalError);
@@ -104,6 +106,16 @@ describe('SystemFlan._testing_loadText()', () => {
       'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { add: add }\n');
 
     expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
+  });
+
+  test('allows imports from `core:`', () => {
+    const module = SystemFlan._testing_loadText('ok',
+      'import { modeOf } from core:tty\n'
+      + 'fn mode(c) => modeOf(c);\n=> { mode: mode }\n');
+    const mode   = /** @type {FabricFunction} */ (module.getElseNull('mode'));
+
+    expect(mode.call([new FabricString('#ffffff')]))
+      .toStrictEqual(new FabricSymbol('light'));
   });
 
   test('names the module in its message', () => {

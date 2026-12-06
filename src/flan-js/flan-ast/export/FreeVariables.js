@@ -7,6 +7,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
 /** @typedef {import('#x/If').If} If */
+/** @typedef {import('#x/Import').Import} Import */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
@@ -16,8 +17,8 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|FlanFunction|If|Intrinsics|IsVoid|Literal|Loop
- *   |VarDef|VarRef|VarSet|VoidWrangler}
+ * @typedef {Apply|Block|Call|FlanFunction|If|Import|Intrinsics|IsVoid|Literal
+ *   |Loop|VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -148,8 +149,11 @@ export class FreeVariables {
         break;
       }
 
+      case 'import':
       case 'intrinsics':
       case 'literal': {
+        // An import refers to no variable: it binds names, which its
+        // block's other parts see.
         break;
       }
 
@@ -208,6 +212,12 @@ export class FreeVariables {
         }
       }
     };
+
+    for (const i of node.imports) {
+      for (const { name } of i.bindings) {
+        declared.add(name);
+      }
+    }
 
     for (const v of node.vars) {
       addPart(v.expr);

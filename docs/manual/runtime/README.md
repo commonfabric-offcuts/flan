@@ -12,6 +12,8 @@ and how such values behave.
 
 Contents:
 
+* [Import sources](./imports.md): what a program imports names from: the
+  `core:` namespaces, and `cap:`, the vat's capabilities.
 * [`globals`](./globals.md): the environment variables, the raw arguments of
   the invocation, and the arguments handed to the evaluation.
 * [`iota`](./iota.md): the type of the least thing that has identity, and the
@@ -116,6 +118,11 @@ object's methods without looking `intrinsics` up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
 binding of the name does not change what they do.
 
+A program can also [import](../flan/README.md#imports) these, from the
+[import sources](./imports.md): the capabilities from `cap:`, and `core`'s
+namespaces from `core:`. The global environment is slated to shrink to
+nothing, the imports replacing it; until then, both are there.
+
 ## `core`
 
 `core` is the system's namespace for general use: what a program reaches
@@ -127,7 +134,9 @@ by name: `core.Function`, `core.Class`, and so on; and the
 
 It is a [runtime value](#runtime-values), an instance tagged `core.Core`
 whose payload is a record of those by name, with a getter for each; being
-data, it has no `iota`. It is the same in every vat.
+data, it has no `iota`. It is the same in every vat. The same namespaces,
+as records, are the [`core:` import sources](./imports.md#core): what
+`core.dataFormats` holds, `core:dataFormats` binds, and so on.
 
 ```
 $ fvi --no-read --write-format=compact 'iota.class == core.Function; core.type'

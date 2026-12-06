@@ -993,13 +993,13 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An assignment to a name which is no variable where the assignment is:
-   * a `const`, a parameter, a function's name, or a name which no `let`
-   * visible there declares (one never declared, one a later `let` declares,
-   * and one the environment binds, such as `stdout`).
+   * a `const`, a parameter, a function's name, an import's name, or a name
+   * which no `let` visible there declares (one never declared, one a later
+   * `let` declares, and one the environment binds, such as `stdout`).
    *
    * @param {string} name The name, as a program writes a reference to it.
    * @param {string} kind What the name is: `const`, `parameter`,
-   *   `function`, or `undeclared`.
+   *   `function`, `import`, or `undeclared`.
    * @param {object} location Where the name is.
    * @returns {FlanSyntaxError} The error.
    */
@@ -1009,6 +1009,21 @@ export class FlanSyntaxError extends FlanError {
       : `${(kind === 'undeclared') ? 'undeclared variable' : kind} \`${name}\``;
 
     return new FlanSyntaxError(`Cannot assign to ${subject}.`, location);
+  }
+
+  /**
+   * An `import` anywhere but at the top of a program, before its other
+   * statements: after one, inside a block, or in text which is not a
+   * program (an expression).
+   *
+   * @param {object} location Where the `import` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static importNotAtTop(location) {
+    return new FlanSyntaxError(
+      'Cannot use `import` except at the top of a program, before its other '
+        + 'statements.',
+      location);
   }
 
   /**

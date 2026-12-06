@@ -3,7 +3,7 @@ import {
   FabricFunction, FabricInstance, FabricInt, FabricIota, FabricObject,
   FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Coercion } from '#p/Coercion';
@@ -31,8 +31,15 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * records. A Flan AST's `Intrinsics` node evaluates to it, and the standard
  * global environment binds it as `intrinsics`.
  *
- * Its methods use no state of a vat, so there is one instance, shared by
- * every vat ({@link FabricIntrinsics.INSTANCE}). Its `iota` has the sequence
+ * The intrinsics are a parameter of evaluation, which whatever prepares a
+ * program for evaluation gives (a vat, by default the standard set): the
+ * standard set is {@link FabricIntrinsics.STANDARD}, and
+ * {@link #withOverrides} derives another from it, with some methods
+ * replaced.
+ *
+ * The standard set's methods use no state of a vat, so there is one
+ * instance, shared by every vat ({@link FabricIntrinsics.INSTANCE}). Its
+ * `iota` has the sequence
  * number of its place among the built-in objects (see `BuiltIns`), the same
  * in every vat, as every built-in object's is; and since nothing tells the
  * objects of two vats apart, sharing the one instance is indistinguishable
@@ -44,6 +51,107 @@ export class FabricIntrinsics extends FabricObject {
   //
   // Instance members
   //
+
+  /**
+   * @returns {boolean} Whether this is the standard set of intrinsics,
+   * {@link FabricIntrinsics.STANDARD}, which a translation may assume the
+   * behavior of (rather than a set derived from it with
+   * {@link #withOverrides}).
+   */
+  get isStandard() {
+    return this === FabricIntrinsics.INSTANCE;
+  }
+
+  /**
+   * Makes a set of intrinsics like this one, with some of its methods
+   * replaced: an evaluation prepared with it calls the replacements where the
+   * forms parsing generates (operators, literals, spreads, templates) call
+   * the methods. Each replacement is a JS function, called as the method it
+   * replaces would be: with the same arguments (each a value, and keyword
+   * arguments as that method takes them), checked as that method's are, and
+   * `this` the new set. It may replace only a method this set has. The new
+   * set's `iota` has the standard set's sequence number and name, as it
+   * stands in its place.
+   *
+   * @param {ReadonlyMap<string, Function>|{ [name: string]: Function }}
+   *   overrides The replacements, by method name (`infix +`, `array`, and
+   *   so on).
+   * @returns {FabricIntrinsics} The new set.
+   */
+  withOverrides(overrides) {
+    /** @type {Array<[string, *]>} */
+    let entries;
+
+    if (overrides instanceof Map) {
+      entries = [...overrides];
+    } else if ((overrides !== null) && (typeof overrides === 'object')) {
+      entries = Object.entries(overrides);
+    } else {
+      throw FlanArgError.mustBe('overrides', 'Map|object');
+    }
+
+    /**
+     * @type {Array<{ name: string, member: string, replacement: Function,
+     *   original: Function }>}
+     */
+    const replaced = [];
+
+    for (const [name, fn] of entries) {
+      const member   = `_model_${name}`;
+      const original = (/** @type {*} */ (this))[member];
+
+      if (typeof original !== 'function') {
+        throw FlanArgError.mustBe('overrides',
+          'replacements of methods the intrinsics have');
+      } else if (typeof fn !== 'function') {
+        throw FlanArgError.mustBe(`overrides[${name}]`, 'function');
+      }
+
+      const replacement = function (/** @type {Array<*>} */ ...args) {
+        return fn.apply(this, args);
+      };
+
+      // Its count of arguments is the replaced method's, as the runtime
+      // checks a call's count against it.
+      Object.defineProperty(replacement, 'length', { value: original.length });
+      replaced.push({ name, member, replacement, original });
+    }
+
+    // The replacements are members of a class of the new set's own, below
+    // this set's class, since a value takes no members of its own; each is
+    // declared as the method it replaces is (taking optional arguments, any
+    // number of them, or keyword arguments).
+    const Derived = class extends /** @type {typeof FabricIntrinsics} */ (
+      this.constructor) {
+      static {
+        for (const { name, member, replacement, original } of replaced) {
+          Object.defineProperty(this.prototype, member, { value: replacement });
+
+          const optCount = BaseFabricValue.optArgsOf(original);
+          const keywords = BaseFabricValue.keywordArgsOf(original);
+
+          if (BaseFabricValue.isVariadic(original)) {
+            this._prot_variadic(name);
+          } else if (optCount !== 0) {
+            this._prot_optArgs(name, optCount);
+          }
+
+          if (keywords !== undefined) {
+            this._prot_keywordArgs(name, keywords);
+          }
+        }
+
+        Object.freeze(this.prototype);
+      }
+
+      static {
+        Object.freeze(this);
+      }
+    };
+
+    return new Derived(new FabricIota(
+      FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+  }
 
   /**
    * The method `infix :==:`: whether two values are equal, by the inter-type
@@ -545,9 +653,16 @@ export class FabricIntrinsics extends FabricObject {
    */
   static SEQUENCE = -4n;
 
-  /** @type {FabricIntrinsics} The intrinsics object. */
+  /** @type {FabricIntrinsics} The intrinsics object, the standard set. */
   static INSTANCE = new FabricIntrinsics(
     new FabricIota(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+
+  /**
+   * @type {FabricIntrinsics} The standard set of intrinsics: the one
+   * intrinsics object, {@link FabricIntrinsics.INSTANCE}, by the name an
+   * evaluation's parameter is given.
+   */
+  static STANDARD = FabricIntrinsics.INSTANCE;
 
   /** @type {FabricRecord} An empty record, which `record()` builds on. */
   static #EMPTY_RECORD = new FabricRecord([]);

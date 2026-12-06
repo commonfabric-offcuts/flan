@@ -484,9 +484,16 @@ reads. The two are:
   writing it as FVAL1 is an error, for its tag, and `--write-format=debug`
   writes it as the instance it is.
 
+The program may also [import](../flan/README.md#imports), before its other
+statements, from every [import source](../runtime/imports.md) `fvi` offers:
+the `core:` sources, and `cap:`, which holds the vat's capabilities and
+`globals`' `args`, `argv`, and `env`. An import of a source or a name which
+is not there is a usage error, located at the import and found before any
+input is read, as an unbound variable is.
+
 A variable in the program which neither of those nor the standard
 global environment binds, and which no declaration before it in the list
-declares, is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
+declares (nor import binds), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
 variable: `<name>`.``, naming the first such variable in the order written,
 located where it first appears, and found before any input is read. (A declaration may give a name which is bound
 already, `it` included, for the statements after it.) Passing no expression argument is the same as just

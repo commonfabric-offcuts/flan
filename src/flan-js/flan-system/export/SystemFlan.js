@@ -15,8 +15,10 @@ import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
  * the same for every implementation (`src/flan-system/`, whose `README.md`
  * gives the module format), which the build embeds in this package. A
  * module is loaded the first time it is asked for, once per process: its
- * text parsed, checked to name nothing but the intrinsics, and evaluated in
- * the system modules' own vat, which has no capabilities, giving the record
+ * text parsed, checked to name nothing but the intrinsics and what it
+ * imports (from the `core:` sources only, the default when preparing outside
+ * a vat, so no `cap:`), and evaluated in the system modules' own vat, which
+ * has no capabilities, giving the record
  * of its functions. {@link SystemFlan.call} calls one of them from
  * JavaScript, with plain JS values in and out.
  *
@@ -253,8 +255,9 @@ export class SystemFlan {
 
   /**
    * Loads a module from its text: parses it, checks that it names nothing
-   * but the intrinsics, evaluates it, and checks that its result is a
-   * record of functions.
+   * but the intrinsics and what it imports, prepares it (with the `core:`
+   * import sources alone, so that an import from any other is an error),
+   * evaluates it, and checks that its result is a record of functions.
    *
    * @param {string} name The module's name.
    * @param {string} text The module's text.
@@ -277,7 +280,8 @@ export class SystemFlan {
     if (others.length !== 0) {
       throw FlanInternalError.systemFlan(name,
         `It names \`${others[0]}\`; a module may name nothing from outside`
-        + ` itself but \`${SystemFlan.#INTRINSICS_NAME}\`.`);
+        + ` itself but \`${SystemFlan.#INTRINSICS_NAME}\` and what it`
+        + ' imports.');
     }
 
     let result;

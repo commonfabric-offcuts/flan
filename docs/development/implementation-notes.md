@@ -87,15 +87,60 @@ arithmetic, bitwise, and coercion operators, and the instance, array, and record
 literals with expressions in them) are calls of the intrinsics object's
 methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
-up no name. The intrinsics object uses no state of a vat, so in JS there is
-one (`FabricIntrinsics.INSTANCE`, in `@this/std-core`), which every vat's
-standard global environment also binds as `intrinsics`; since nothing tells
-the objects of two vats apart, that is indistinguishable from one per vat.
+up no name. The standard intrinsics object uses no state of a vat, so in JS
+there is one (`FabricIntrinsics.STANDARD`, also `.INSTANCE`, in
+`@this/std-core`), which every vat's standard global environment also binds
+as `intrinsics`; since nothing tells the objects of two vats apart, that is
+indistinguishable from one per vat.
 
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,
 that sees it (`FlanRuntimeError.withSpan()`, which an outer one does not
 override); a host that has the source turns the span into a line and column.
+
+### The parameters of evaluation
+
+What a program means depends on two things besides its AST, which whatever
+prepares it for evaluation gives, as **parameters of evaluation**:
+`FlanRuntime.prepareExpression()` and `prepareTopLevelProgram()` take them as
+options, and a `Vat` holds its own (`Vat#prepareExpression()`,
+`prepareTopLevelProgram()`), which `fvi` and `flan` prepare with.
+
+* **The intrinsics** (`intrinsics`, by default `FabricIntrinsics.STANDARD`).
+  The translation (a `Translator`, made per preparation with the parameters)
+  binds them once: every `Intrinsics` node becomes a constant of the set
+  given, never a lookup, so the language's meaning is not tied to scoping
+  (they are not an unwritable binding in the environment, as the breakers
+  are, which would put every operator behind a lookup). A set derived from
+  the standard one with some methods replaced
+  (`FabricIntrinsics#withOverrides()`) is used the same way. The
+  translation's shortcuts which do directly what the standard set's methods
+  would (the arguments and keyword arguments a call makes with `?`, which
+  start from `intrinsics.array` and `intrinsics.record`; see
+  `ArgListExec` and `KeywordListExec`) apply only when the set is the
+  standard one (`FabricIntrinsics#isStandard`), checked once per
+  translation; otherwise the forms call the set's methods as written.
+  Spreads and templates already go through the `Intrinsics` node, so they
+  follow the parameter with no shortcut to gate. A vat binds its set as
+  `intrinsics`, and `core:intrinsics` serves it to an import.
+* **The import sources** (`sources`, an `ImportSources`, by default
+  `ImportSources.CORE`, the `core:` sources alone). The translation binds
+  each of a program's imports once, to the value its source binds (each a
+  `VarDefExec` of a constant, before the block's other definitions), and an
+  import of a source or a name which is not there throws then, located at
+  the import, before anything is evaluated. The `core:` sources are
+  `@this/std-builtins`' `CoreSources`, the same records for every vat (but
+  for those holding the intrinsics, made per set); a vat's `cap:` is a record
+  of its capabilities, made once with the vat (or given by its maker, in
+  place of that). So a prepared program is tied to the vat whose sources it
+  was prepared with, as a program which uses that vat's objects is anyway; a
+  program prepared outside any vat has only the `core:` sources.
+
+The JS packages are layered for this: `@this/std-core` holds the object
+classes (streams, the intrinsics, and so on); `@this/std-builtins`, above
+the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
+`core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
+`Vat` uses both.
 
 ## Built-in objects' sequence numbers
 
@@ -121,11 +166,15 @@ changes no existing number or case:
   `emit result`, not in the global environment.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
+* Then the functions of the import source `core:tty`, shared by every vat
+  as the classes are: `modeOf` (`-19`), `overlayPalette` (`-20`), and
+  `resolvePalette` (`-21`).
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
 the built-in objects' numbers are `@this/std-builtins`' `BuiltIns` table, in
-the order of `BuiltIns.NAMES`; each class's is fixed where it is made:
+the order of `BuiltIns.NAMES`, and the `core:tty` functions' are fixed in
+`CoreSources`; each class's is fixed where it is made:
 `FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`, and each
 object class's static `CLASS`, from `FabricClass.define()`. The standard
 global `core` is data and has no number.
@@ -137,17 +186,18 @@ implementation: **system Flan**, in `src/flan-system/`, beside
 `flan-js` and `flan-rust` rather than in either. Each file is a
 module, `<name>.flan`: a Flan program as `flan` runs one, whose result is the
 record of its functions, and which names nothing from outside itself but the
-intrinsics (no globals, so no capabilities). Its functions are pure functions
-of their arguments. The directory's `README.md` states the format. The first
+intrinsics and what it imports, from the `core:` sources only (no globals,
+and no `cap:`, so no capabilities). Its functions are pure functions of their
+arguments. The directory's `README.md` states the format. The first
 module is `ttyPolicy`, the tools' decisions about an output from the tty
 options and the facts about it (whether it is treated as a terminal, its
 width, and what `--incremental-writes=auto` comes to), which `TtyOptions`
 in `@this/cli-common` calls.
 
-The format, and the loading below, are interim: when Flan has `import` (the
-backlog's BL-102), the modules' exports are to be what an `import` binds, for
-programs as for the tools; their form may change then (an `export` syntax,
-say), and only how a module is loaded is meant to.
+The format, and the loading below, are interim: a module may now `import`
+from `core:`, but its own exports are not yet what an `import` binds (no
+scheme serves the modules yet); when one does, their form may change (an
+`export` syntax, say), and only how a module is loaded is meant to.
 
 In JS:
 

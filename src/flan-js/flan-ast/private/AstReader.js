@@ -11,6 +11,7 @@ import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
+import { Import } from '#x/Import';
 import { Intrinsics } from '#x/Intrinsics';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
@@ -26,10 +27,11 @@ import { VoidWrangler } from '#x/VoidWrangler';
 /** @typedef {import('#x/Function').FunctionParam} FunctionParam */
 
 /**
- * @typedef {'any'|'expression'|'statement'|'varDef'|'namedFunction'} Want
+ * @typedef {'any'|'expression'|'statement'|'varDef'|'namedFunction'
+ *   |'import'} Want
  * What may stand at a place in a tree: any node; an expression; an
- * expression or a `VarSet` (a block's statement); a `VarDef`; or a
- * `Function` with a `name` (a block's `funcs`).
+ * expression or a `VarSet` (a block's statement); a `VarDef`; a `Function`
+ * with a `name` (a block's `funcs`); or an `Import` (a block's `imports`).
  */
 
 /**
@@ -55,10 +57,11 @@ export class AstReader {
   static #TYPES = new Map([
     ['Apply',        AstReader.#type('apply', 'target name args keywords?')],
     ['Block',        AstReader.#type('block',
-      'breaker? vars? funcs? statements result?')],
+      'breaker? imports? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Function',     AstReader.#type('function', 'name? params expr')],
     ['If',           AstReader.#type('if', 'test then else?')],
+    ['Import',       AstReader.#type('import', 'source bindings')],
     ['Intrinsics',   AstReader.#type('intrinsics', '')],
     ['IsVoid',       AstReader.#type('isVoid', 'expr')],
     ['Literal',      AstReader.#type('literal', 'value')],
@@ -100,7 +103,7 @@ export class AstReader {
    *   not a Flan AST.
    */
   static read(value) {
-    return AstReader.#node(value, [], 'any');
+    return AstReader.#node(value, [], 'any', true);
   }
 
   /**
@@ -112,7 +115,7 @@ export class AstReader {
    *   not a Flan AST, or its root is not an expression.
    */
   static readExpression(value) {
-    return AstReader.#node(value, [], 'expression');
+    return AstReader.#node(value, [], 'expression', true);
   }
 
   /**
@@ -208,6 +211,61 @@ export class AstReader {
     } else if (value instanceof FabricInstance) {
       AstReader.#checkLiteralValue(value.payload, [...path, 'payload']);
     }
+  }
+
+  /**
+   * Reads an `Import`'s `bindings`.
+   *
+   * @param {BaseFabricValue} value The field's value.
+   * @param {Array<string|number>} path Where.
+   * @returns {Array<{ key: string, name: string }>} The bindings.
+   */
+  static #bindings(value, path) {
+    const expected = 'a non-empty `array` of binding records';
+    const elements = AstReader.#elements(value, path, expected);
+    /** @type {Array<{ key: string, name: string }>} */
+    const result   = [];
+    const names    = new Set();
+
+    if (elements.length === 0) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), expected,
+        'an empty `array`');
+    }
+
+    for (let i = 0; i < elements.length; i++) {
+      const here    = [...path, i];
+      const element = elements[i];
+
+      if (!(element instanceof FabricRecord)) {
+        throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
+          'a binding record `{ key, name }`', AstReader.#got(element));
+      }
+
+      for (const field of element.keys()) {
+        if (!['key', 'name'].includes(field)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText([...here, field]),
+            'no such field (a binding has `key` and `name`)',
+            AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
+        }
+      }
+
+      const key  = AstReader.#symbol(
+        AstReader.#required(element, 'key', here, 'binding'),
+        [...here, 'key']);
+      const name = AstReader.#symbol(
+        AstReader.#required(element, 'name', here, 'binding'),
+        [...here, 'name']);
+
+      if (names.has(name)) {
+        throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here), name);
+      }
+
+      names.add(name);
+      result.push({ key, name });
+    }
+
+    return result;
   }
 
   /**
@@ -320,9 +378,12 @@ export class AstReader {
    * @param {BaseFabricValue} value The value.
    * @param {Array<string|number>} path Where.
    * @param {Want} want What may stand there.
+   * @param {boolean} [atTop] Whether the node is at the top of a program,
+   *   where a `Block` may have `imports`: the root, or the root `Function`'s
+   *   `expr` (`false` by default).
    * @returns {FlanNode} The node.
    */
-  static #node(value, path, want) {
+  static #node(value, path, want, atTop = false) {
     const pathText = FlanAstErrors.pathText(path);
 
     if (!(value instanceof FabricInstance)) {
@@ -378,7 +439,7 @@ export class AstReader {
     const span   = AstReader.#span(get('span'), at('span'));
 
     try {
-      return AstReader.#build(typeName, get, at, span, path);
+      return AstReader.#build(typeName, get, at, span, path, atTop);
     } catch (e) {
       // A rule the reading above did not check, which the node's own
       // constructor did: reported at the node, with the constructor's words.
@@ -425,6 +486,13 @@ export class AstReader {
         break;
       }
 
+      case 'import': {
+        if (kind !== 'import') {
+          throw FlanAstErrors.wrongKind(pathText, 'an `Import`', typeName);
+        }
+        break;
+      }
+
       case 'namedFunction': {
         const payload = value.payload;
 
@@ -453,9 +521,11 @@ export class AstReader {
    * @param {(name: string) => Array<string|number>} at Gets a field's path.
    * @param {?FlanSpan} span The span.
    * @param {Array<string|number>} path Where the node is.
+   * @param {boolean} atTop Whether the node is at the top of a program (see
+   *   {@link #node}).
    * @returns {FlanNode} The node.
    */
-  static #build(typeName, get, at, span, path) {
+  static #build(typeName, get, at, span, path, atTop) {
     const req = (/** @type {string} */ name) =>
       /** @type {BaseFabricValue} */ (get(name));
     const expr = (/** @type {string} */ name) =>
@@ -479,6 +549,15 @@ export class AstReader {
 
       case 'Block': {
         const breaker    = (get('breaker') === null) ? null : symbol('breaker');
+        const imports    = AstReader.#nodes(get('imports'), at('imports'),
+          'import', 'a non-empty `array` of `Import`s (or no such field)',
+          true);
+
+        if ((imports.length !== 0) && !atTop) {
+          throw FlanAstErrors.importsNotAtTop(
+            FlanAstErrors.pathText(at('imports')));
+        }
+
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
@@ -486,6 +565,8 @@ export class AstReader {
           'a non-empty `array` of named `Function`s (or no such field)', true);
         const names      = new Set();
         const defs       = [
+          ...imports.flatMap((n, i) => n.bindings.map((b) =>
+            [b.name, [...at('imports'), i]])),
           ...vars.map((n, i) => [n.name, [...at('vars'), i]]),
           ...funcs.map((n, i) => [n.name, [...at('funcs'), i]])
         ];
@@ -503,7 +584,8 @@ export class AstReader {
           'an `array` of expressions and `VarSet`s', false);
         const result     = optExpr('result');
 
-        return Block.of(statements, result, span, breaker, vars, funcs);
+        return Block.of(statements, result, span, breaker, vars, funcs,
+          imports);
       }
 
       case 'Call': {
@@ -522,7 +604,9 @@ export class AstReader {
       case 'Function': {
         const name   = (get('name') === null) ? null : symbol('name');
         const params = AstReader.#params(req('params'), at('params'));
-        const body   = expr('expr');
+        // A program's top-level function's block is the program's top.
+        const body   = /** @type {*} */ (AstReader.#node(
+          req('expr'), at('expr'), 'expression', atTop && (path.length === 0)));
 
         return Function.of(name, params, body, span);
       }
@@ -533,6 +617,21 @@ export class AstReader {
         const elseBranch = optExpr('else');
 
         return If.of(test, thenBranch, elseBranch, span);
+      }
+
+      case 'Import': {
+        const sourceValue = req('source');
+
+        if (!(sourceValue instanceof FabricString)
+            || !Import.isSource(sourceValue.value)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(at('source')),
+            'a `string` source, `<scheme>:<path>`',
+            AstReader.#got(sourceValue));
+        }
+
+        return Import.of(sourceValue.value,
+          AstReader.#bindings(req('bindings'), at('bindings')), span);
       }
 
       case 'IsVoid': {

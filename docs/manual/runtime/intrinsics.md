@@ -20,6 +20,17 @@ parsing generates, not for general use, though a program can call its
 methods directly. What is for general use is in
 [`core`](./README.md#core).
 
+The intrinsics are a **parameter of evaluation**: whatever prepares a
+program for evaluation gives them, and every form above calls the ones it
+gives, bound when the program is prepared, never looked up by name. A vat
+which `fvi` or `flan` makes has the **standard set**, the one this page
+describes; a program embedding the `flan` library may prepare with another,
+derived from the standard set with some methods replaced. A program gets the
+ones it is prepared with as a value from the
+[import source](./imports.md) `core:intrinsics`
+(`import { intrinsics } from core:intrinsics`), as well as from the global
+`intrinsics`, which a vat binds to its own.
+
 ## The value
 
 The intrinsics object is an `object` of class `Intrinsics`: `.type` yields

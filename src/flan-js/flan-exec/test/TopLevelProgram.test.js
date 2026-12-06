@@ -5,12 +5,19 @@ import {
 import {
   Apply, FlanAst, FreeVariables, Function as FunctionNode, VarDef
 } from '@this/flan-ast';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import {
+  Environment, FlanRuntime, ImportSources, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { FabricIntrinsics } from '@this/std-core';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
 import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
+
+/** @type {Translator} A translator with the standard parameters. */
+const TRANSLATOR =
+  new Translator(FabricIntrinsics.STANDARD, ImportSources.CORE);
 
 /**
  * Parses the text of a top-level program with no item, from a source named
@@ -54,7 +61,7 @@ const resultsOf = (prepared, environment, item = null) => {
  */
 const evaluateDeclaration = (declaration, env) =>
   new VarDefExec(declaration.name,
-    Translator.translateExpression(declaration.expr),
+    TRANSLATOR.translateExpression(declaration.expr),
     declaration.span).evaluate(env);
 
 /**

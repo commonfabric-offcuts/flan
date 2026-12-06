@@ -5,7 +5,7 @@ import {
 import {
   FabricFileSystem, FabricGlobals, FabricString, FlanAstError,
   FlanError, FlanRuntimeError, FlanSyntaxError, FlanAst,
-  FlanParser, FlanRuntime, Fval1Parser, PrintFormat, TextPrintSink,
+  FlanParser, Fval1Parser, PrintFormat, TextPrintSink,
   ValuePrinter, Vat
 } from '@this/flan';
 
@@ -328,13 +328,19 @@ failed as it ran; 2 for a usage error.`;
 
     const styles    = /** @type {StreamStyles} */ (streamStyles);
     const stdout    = FlanRunner.#sinkFor(1, io, styles);
+    const globals   = FabricGlobals.from({
+      env:  io.env ?? {},
+      argv: io.argv,
+      args: rest.slice(1).map((a) => new FabricString(a))
+    });
     const vat       = new Vat({
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
       stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
       fileSystem: FlanRunner.#fileOpenerOf(io),
       exit:       true,
-      terminal:   io.terminal ?? null
+      terminal:   io.terminal ?? null,
+      globals
     });
     const globalEnv = vat.globalEnvironment;
     const unbound   =
@@ -350,13 +356,22 @@ failed as it ran; 2 for a usage error.`;
         : `${location}: ${unbound.message}`);
     }
 
-    const env = globalEnv.with('globals', FabricGlobals.from({
-      env:  io.env ?? {},
-      argv: io.argv,
-      args: rest.slice(1).map((a) => new FabricString(a))
-    }));
+    const env = globalEnv.with('globals', globals);
 
-    const prepared = FlanRuntime.prepareExpression(program);
+    // The program is translated with the vat's intrinsics and import sources;
+    // an import of a source or a name which is not there is located in the
+    // program, as an unbound variable is.
+    let prepared;
+
+    try {
+      prepared = vat.prepareExpression(program);
+    } catch (e) {
+      if (e instanceof FlanRuntimeError) {
+        return FlanRunner.#fail(io,
+          SpanLocations.messageOf(e, sourceText, sourcePath));
+      }
+      throw e;
+    }
 
     // With `--eval`, the program's value, if it produces one, is printed to
     // `stdout` as the program's own `core.dataFormats.debug.write(stdout, v)`

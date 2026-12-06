@@ -1,0 +1,286 @@
+import {
+  FabricFunction, FabricInt, FabricIota, FabricRecord, FabricString
+} from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
+import {
+  Environment, FlanRuntime, ImportSources, Vat
+} from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { CoreSources, FabricDataFormats } from '@this/std-builtins';
+import {
+  FabricGlobals, FabricIntrinsics, FabricOutputStream
+} from '@this/std-core';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
+/**
+ * Parses a block without braces, from a source named `test`.
+ *
+ * @param {string} text The text.
+ * @returns {*} The block.
+ */
+const parse = (text) => FlanParser.parseBlock(text, 'test');
+
+/**
+ * Makes a print sink which collects what is printed to it.
+ *
+ * @returns {{ sink: *, out: Array<string> }} The sink, and what it got.
+ */
+const collector = () => {
+  /** @type {Array<string>} */
+  const out = [];
+
+  return {
+    out,
+    sink: Object.freeze({
+      printStr:   (/** @type {string} */ text) => { out.push(text); },
+      printValue: () => { out.push('<value>'); },
+      writeBytes: () => { out.push('<bytes>'); }
+    })
+  };
+};
+
+describe('preparing imports', () => {
+  test('binds a `core:` source\'s values, outside any vat', () => {
+    const result = FlanRuntime.prepareExpression(
+      parse('import { json: j } from core:dataFormats\n=> j'))
+      .evaluate(Environment.EMPTY);
+
+    expect(result).toBe(FabricDataFormats.forNameElseNull('json'));
+  });
+
+  test('has only the `core:` sources outside a vat', () => {
+    expect(() => FlanRuntime.prepareExpression(
+      parse('import { stdout } from cap:\n=> stdout')))
+      .toThrow('test@0+27: Cannot import from `cap:`: no such source.');
+  });
+
+  test('reports a name a source has not, at the import', () => {
+    let thrown = null;
+
+    try {
+      FlanRuntime.prepareExpression(parse('import { x } from core:base\n=> x'));
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(thrown).toBeInstanceOf(FlanRuntimeError);
+    expect(/** @type {*} */ (thrown).catalogMessage).toBe(
+      'Cannot import `x` from `core:base`: it has no `x`.');
+    expect(/** @type {*} */ (thrown).span).toStrictEqual(
+      { path: 'test', start: 0, length: 27 });
+  });
+
+  test('reports before evaluating anything', () => {
+    const { sink, out } = collector();
+    const vat = new Vat({ stdout: sink });
+
+    expect(() => vat.prepareExpression(parse(
+      'import { stdout } from cap:\nimport { x } from core:\n'
+      + 'stdout.printStr("hi")')))
+      .toThrow(FlanRuntimeError);
+    expect(out).toStrictEqual([]);
+  });
+
+  test('takes given sources, besides the `core:` ones', () => {
+    const sources = ImportSources.CORE.with('my:thing',
+      new FabricRecord([['n', new FabricInt(7n)]]));
+    const result  = FlanRuntime.prepareExpression(
+      parse('import { n } from my:thing\nimport { Base } from core:base\n'
+        + '=> [n, Base]'),
+      { sources })
+      .evaluate(Environment.EMPTY);
+
+    expect(/** @type {*} */ (result).length).toBe(2);
+  });
+
+  test.each`
+    what                       | options
+    ${'an unknown option'}     | ${{ nope: 1 }}
+    ${'intrinsics not so'}     | ${{ intrinsics: 1 }}
+    ${'sources not so'}        | ${{ sources: new Map() }}
+    ${'options not an object'} | ${null}
+  `('rejects $what', ({ options }) => {
+    expect(() => FlanRuntime.prepareExpression(parse('=> 1'), options))
+      .toThrow(FlanArgError);
+  });
+});
+
+describe('ImportSources', () => {
+  test('has the `core:` sources', () => {
+    const std = FabricIntrinsics.STANDARD;
+
+    expect(ImportSources.CORE.recordElseNull('core:base', std))
+      .toBe(CoreSources.recordElseNull('base', std));
+    expect(ImportSources.CORE.recordElseNull('cap:', std)).toBeNull();
+  });
+
+  test('rejects a `core:` source given', () => {
+    expect(() => ImportSources.CORE.with('core:mine', new FabricRecord([])))
+      .toThrow(FlanArgError);
+  });
+
+  test.each`
+    what               | source        | record
+    ${'a bad source'}  | ${'nope'}     | ${new FabricRecord([])}
+    ${'not a record'}  | ${'my:'}      | ${new Map()}
+  `('rejects $what', ({ source, record }) => {
+    expect(() => ImportSources.CORE.with(source, record))
+      .toThrow(FlanArgError);
+  });
+
+  test('is immutable', () => {
+    const sources = ImportSources.CORE.with('my:', new FabricRecord([]));
+    const std     = FabricIntrinsics.STANDARD;
+
+    expect(sources.recordElseNull('my:', std)).not.toBeNull();
+    expect(ImportSources.CORE.recordElseNull('my:', std)).toBeNull();
+    expect(Object.isFrozen(sources)).toBe(true);
+  });
+});
+
+describe('a vat\'s `cap:`', () => {
+  test('holds the built-in objects it has', () => {
+    const { sink } = collector();
+    const vat      = new Vat({ stdout: sink, exit: true });
+    const cap      = /** @type {FabricRecord} */ (vat.importSources
+      .recordElseNull(Vat.CAP_SOURCE, vat.intrinsics));
+
+    expect([...cap.keys()].sort()).toStrictEqual(
+      ['exit', 'iota', 'stdout', 'terminal']);
+    expect(cap.getElseNull('stdout'))
+      .toBe(vat.globalEnvironment.lookup('stdout'));
+  });
+
+  test('holds `args`, `argv`, and `env`, given `globals`', () => {
+    const globals = FabricGlobals.from(
+      { env: { A: 'b' }, argv: ['x'], args: [new FabricInt(1n)] });
+    const vat     = new Vat({ globals });
+    const result  = vat.prepareExpression(parse(
+      'import { args, argv, env } from cap:\n'
+      + '=> [args, argv, env] :==: [[1], ["x"], { A: "b" }]'))
+      .evaluate(vat.globalEnvironment);
+
+    expect(/** @type {*} */ (result).value).toBe(true);
+  });
+
+  test('is what the vat\'s maker gives, in place of its own', () => {
+    const fake   = new FabricOutputStream(new FabricIota(-99n, 'fake'),
+      collector().sink);
+    const vat    = new Vat({ cap: { stdout: fake } });
+    const result = vat.prepareExpression(
+      parse('import { stdout } from cap:\n=> stdout'))
+      .evaluate(vat.globalEnvironment);
+
+    expect(result).toBe(fake);
+    expect(() => vat.prepareExpression(
+      parse('import { iota } from cap:\n=> iota')))
+      .toThrow('Cannot import `iota` from `cap:`: it has no `iota`.');
+  });
+
+  test('a mock stream gets what a program prints to it', () => {
+    const { sink, out } = collector();
+    const mock = new FabricOutputStream(new FabricIota(-99n, 'mock'), sink);
+    const vat  = new Vat({ cap: new Map([['stdout', mock]]) });
+
+    vat.prepareExpression(parse(
+      'import { stdout } from cap:\nstdout.printStr("hello\\n")'))
+      .evaluateElseNull(vat.globalEnvironment);
+
+    expect(out).toStrictEqual(['hello\n']);
+  });
+
+  test.each`
+    what                     | options
+    ${'a cap not of values'} | ${{ cap: { a: 1 } }}
+    ${'a cap not an object'} | ${{ cap: 'x' }}
+    ${'globals not so'}      | ${{ globals: {} }}
+  `('rejects $what', ({ options }) => {
+    expect(() => new Vat(options)).toThrow(FlanArgError);
+  });
+});
+
+describe('the intrinsics, as a parameter', () => {
+  /** @type {FabricIntrinsics} A set whose `+` subtracts. */
+  const MINUS = FabricIntrinsics.STANDARD.withOverrides({
+    'infix +': (/** @type {*} */ a, /** @type {*} */ b) =>
+      new FabricInt(a.value - b.value)
+  });
+
+  test('a derived set is not the standard one', () => {
+    expect(FabricIntrinsics.STANDARD.isStandard).toBe(true);
+    expect(MINUS.isStandard).toBe(false);
+    expect(MINUS.iota.sequence).toBe(FabricIntrinsics.SEQUENCE);
+  });
+
+  test('the translation uses the set it is given', () => {
+    const block = parse('=> 10 + 3');
+
+    expect(FlanRuntime.prepareExpression(block)
+      .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(13n));
+    expect(FlanRuntime.prepareExpression(block, { intrinsics: MINUS })
+      .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
+  });
+
+  test('a vat prepares with its own, and binds it as `intrinsics`', () => {
+    const vat = new Vat({ intrinsics: MINUS });
+
+    expect(vat.intrinsics).toBe(MINUS);
+    expect(vat.globalEnvironment.lookup('intrinsics')).toBe(MINUS);
+    expect(vat.prepareExpression(parse('=> 10 + 3'))
+      .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(7n));
+  });
+
+  test('`core:intrinsics` holds the set prepared with', () => {
+    const block = parse('import { intrinsics: i } from core:intrinsics\n=> i');
+
+    expect(FlanRuntime.prepareExpression(block, { intrinsics: MINUS })
+      .evaluate(Environment.EMPTY)).toBe(MINUS);
+    expect(FlanRuntime.prepareExpression(block)
+      .evaluate(Environment.EMPTY)).toBe(FabricIntrinsics.STANDARD);
+  });
+
+  test('the forms with `?` call the set\'s methods, not shortcuts', () => {
+    /** @type {Array<number>} */
+    const seen  = [];
+    const std   = /** @type {*} */ (FabricIntrinsics.STANDARD);
+    const SPY   = FabricIntrinsics.STANDARD.withOverrides({
+      array: (/** @type {Array<BaseFabricValue>} */ ...items) => {
+        seen.push(items.length);
+        return std._model_array(...items);
+      }
+    });
+    const block = parse('const ?v = 1\n=> [?v, 2].length');
+    const fn    = new FabricFunction(new FabricIota(-98n, 'f'), 0,
+      (/** @type {Array<BaseFabricValue>} */ ...args) =>
+        new FabricInt(BigInt(args.length)), true);
+    const env   = Environment.EMPTY.with('f', fn);
+    const call  = parse('const ?v = 1\n=> f(?v, 2)');
+
+    expect(FlanRuntime.prepareExpression(block, { intrinsics: SPY })
+      .evaluate(env)).toStrictEqual(new FabricInt(2n));
+    expect(FlanRuntime.prepareExpression(call, { intrinsics: SPY })
+      .evaluate(env)).toStrictEqual(new FabricInt(2n));
+    expect(seen.length).toBeGreaterThan(0);
+  });
+
+  test.each`
+    what                       | overrides
+    ${'a method it has not'}   | ${{ nope: () => null }}
+    ${'a replacement not fn'}  | ${{ 'infix +': 1 }}
+    ${'not a map or object'}   | ${'x'}
+  `('`withOverrides()` rejects $what', ({ overrides }) => {
+    expect(() => FabricIntrinsics.STANDARD.withOverrides(overrides))
+      .toThrow(FlanArgError);
+  });
+
+  test('`withOverrides()` takes a map', () => {
+    const set = FabricIntrinsics.STANDARD.withOverrides(
+      new Map([['infix -', () => new FabricString('x')]]));
+
+    expect(FlanRuntime.prepareExpression(parse('=> 1 - 2'),
+      { intrinsics: set }).evaluate(Environment.EMPTY))
+      .toStrictEqual(new FabricString('x'));
+    expect(Object.isFrozen(set)).toBe(true);
+  });
+});

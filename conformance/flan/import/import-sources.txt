@@ -1,0 +1,287 @@
+#
+# `import { <name>, <key>: <name>, ... } from <source>` binds each name to
+# the source's binding of its key, as a `const` would. The sources a program
+# run by `fvi` or `flan` may import from are the `core:` ones, which hold
+# only values that are the same in every vat, and `cap:`, the vat's
+# capabilities.
+#
+
+pair.fval:
+[1, 2]
+--
+
+#
+# `core:base`: the built-in classes.
+#
+
+$ flan --eval 'import { Function, OutputStream } from core:base; => [Function, OutputStream]'
+[
+  #object(Function),
+  #object(OutputStream)
+]
+--
+
+$ flan --eval 'import { Base, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal } from core:base; => [Base, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal]'
+[
+  #object(Base),
+  #object(Breaker),
+  #object(Class),
+  #object(FileSystem),
+  #object(InputStream),
+  #object(Intrinsics),
+  #object(Terminal)
+]
+--
+
+#
+# `core:dataFormats`: the data formats.
+#
+
+$ flan --eval 'import { json, fval1 } from core:dataFormats; import { stdout } from cap:; json.write(stdout, { a: [true, null] }); fval1.write(stdout, @x)'
+{
+  "a": [
+    true,
+    null
+  ]
+}
+@x
+--
+
+$ flan --eval 'import { debug, flanCode, fvj1, jsonc, string } from core:dataFormats; => [debug, flanCode, fvj1, jsonc, string]'
+[
+  #core.DataFormat {
+    name: @debug
+  },
+  #core.DataFormat {
+    name: @flanCode
+  },
+  #core.DataFormat {
+    name: @fvj1
+  },
+  #core.DataFormat {
+    name: @jsonc
+  },
+  #core.DataFormat {
+    name: @string
+  }
+]
+--
+
+#
+# `core:tty`: the default palettes, and the functions on palettes.
+#
+
+$ flan --eval 'import { defaultPalettes, modeOf } from core:tty; => [defaultPalettes[@light][@int], modeOf("#ffffff"), modeOf("#000000")]'
+[
+  {
+    color: "blue"
+  },
+  @light,
+  @dark
+]
+--
+
+$ flan --eval 'import { overlayPalette, resolvePalette } from core:tty; => resolvePalette(overlayPalette({ int: { color: "red" } }, { int: { bold: true } }), @rgb)'
+{
+  int: {
+    bold: true,
+    color: "#cd0000"
+  }
+}
+--
+
+#
+# `core:intrinsics`: the intrinsics the program is prepared with.
+#
+
+$ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"(1, 2)]'
+[
+  #object(intrinsics),
+  3
+]
+--
+
+#
+# The naked scheme, `core:`, holds the namespaces, each the record its own
+# source is, and nothing else.
+#
+
+$ flan --eval 'import { base, dataFormats, intrinsics: ns, tty } from core:; => [base[@Function], dataFormats[@json] :==: core.dataFormats.json, ns[@intrinsics], tty[@modeOf]("#fff")]'
+[
+  #object(Function),
+  true,
+  #object(intrinsics),
+  @light
+]
+--
+
+$ flan --eval 'import { dataFormats } from core:; import { json } from core:dataFormats; => dataFormats[@json] :==: json'
+true
+--
+
+$ flan --eval 'import { core } from core:; => 1'
+--
+stderr:
+program:1:1-26: Cannot import `core` from `core:`: it has no `core`.
+--
+exit 1
+
+#
+# `cap:`: the vat's capabilities.
+#
+
+$ flan --eval 'import { stdout, stderr, iota, terminal, exit, fileSystem } from cap:; stdout.printStr("out\n"); stderr.printStr("err\n"); => [iota.class, terminal.isPresent, exit.class, fileSystem.class]'
+out
+[
+  #object(Function),
+  false,
+  #object(Breaker),
+  #object(FileSystem)
+]
+--
+stderr:
+err
+--
+
+$ fvi --no-read --write-format=compact 'import { args, argv, env } from cap:; [args, argv.length > 0, env.keys().length >= 0]' 1 '"a"'
+[["1","\"a\""],true,true]
+--
+
+$ flan --eval 'import { args } from cap:; => args' x y
+[
+  "x",
+  "y"
+]
+--
+
+$ flan --eval 'import { stdin } from cap:; => stdin.class' < pair.fval
+#object(InputStream)
+--
+
+#
+# Renaming, as destructuring writes it: `<key>: <name>`.
+#
+
+$ flan --eval 'import { stdout: out } from cap:; import { json: j } from core:dataFormats; j.write(out, ["a", true])'
+[
+  "a",
+  true
+]
+--
+
+$ flan --eval 'import { stdout: out, json: j } from cap:; => 1'
+--
+stderr:
+program:1:1-41: Cannot import `json` from `cap:`: it has no `json`.
+--
+exit 1
+
+#
+# The names an import binds are bound from the statement after it on, for the
+# rest of the program, functions included; they are constants, and no name
+# may be bound twice.
+#
+
+$ flan --eval 'import { json } from core:dataFormats; import { stdout } from cap:; fn show(x) { json.write(stdout, x) }; show(["x", false])'
+[
+  "x",
+  false
+]
+--
+
+$ flan --eval 'import { stdout } from cap:; stdout = 1'
+--
+stderr:
+program:1:30: Cannot assign to import `stdout`.
+--
+exit 1
+
+$ flan --eval 'import { stdout } from cap:; const stdout = 1'
+--
+stderr:
+program:1:36: Cannot declare `stdout` twice.
+--
+exit 1
+
+$ flan --eval 'import { stdout, stdout } from cap:; => 1'
+--
+stderr:
+program:1:18: Cannot declare `stdout` twice.
+--
+exit 1
+
+$ flan --eval 'import { stdout } from cap:; import { stderr: stdout } from cap:; => 1'
+--
+stderr:
+program:1:47: Cannot declare `stdout` twice.
+--
+exit 1
+
+#
+# An import's binding hides a global of the same name, as a `const` does.
+#
+
+$ flan --eval 'import { Function: stdout } from core:base; => stdout'
+#object(Function)
+--
+
+#
+# `fvi` programs import as `flan` programs do, before their other
+# statements.
+#
+
+$ fvi --no-read 'import { Function } from core:base; Function.name'
+@Function
+--
+
+$ fvi 'import { fval1 } from core:dataFormats; import { stdout } from cap:; fval1.write(stdout, it, layout: @compact)' < pair.fval
+[1,2]
+--
+
+#
+# A source or a name which is not there is an error when the program is
+# prepared, before anything is evaluated (nothing is printed, and no input
+# is read), located at the import.
+#
+
+$ flan --eval 'import { stdout } from cap:; import { nope } from core:base; stdout.printStr("never\n")'
+--
+stderr:
+program:1:30-59: Cannot import `nope` from `core:base`: it has no `nope`.
+--
+exit 1
+
+$ flan --eval 'import { x } from core:nope; => 1'
+--
+stderr:
+program:1:1-27: Cannot import from `core:nope`: no such source.
+--
+exit 1
+
+$ flan --eval 'import { x } from web:; => 1'
+--
+stderr:
+program:1:1-22: Cannot import from `web:`: no such source.
+--
+exit 1
+
+$ flan --eval 'import { x } from cap:stuff; => 1'
+--
+stderr:
+program:1:1-27: Cannot import from `cap:stuff`: no such source.
+--
+exit 1
+
+$ fvi --no-read 'import { nope } from cap:; 1'
+--
+stderr:
+program:1:1-25: Cannot import `nope` from `cap:`: it has no `nope`.
+--
+exit 2
+
+$ fvi 'import { nope } from cap:; it' < pair.fval
+--
+stderr:
+program:1:1-25: Cannot import `nope` from `cap:`: it has no `nope`.
+--
+exit 2

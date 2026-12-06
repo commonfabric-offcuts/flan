@@ -95,9 +95,12 @@ export class RunEnvironment {
    *   and for `terminal`, the facility the vat's terminal object reaches the
    *   controlling terminal through (see `@this/std-core`'s
    *   `FabricTerminal`), none if absent.
+   * @param {?FabricGlobals} [globals] The run's `globals`, whose `args`,
+   *   `argv`, and `env` the vat's `cap:` holds, or `null` (the default) for
+   *   none.
    * @returns {Vat} The vat.
    */
-  static makeVat(outputOf, io = {}) {
+  static makeVat(outputOf, io = {}, globals = null) {
     const factsOf = (/** @type {number} */ fd) => {
       const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
       const columns    = (fd === 1) ? io.columns : io.stderrColumns;
@@ -127,7 +130,8 @@ export class RunEnvironment {
       stdout:   sinkFor(1),
       stderr:   sinkFor(2),
       exit:     true,
-      terminal: io.terminal ?? null
+      terminal: io.terminal ?? null,
+      globals
     });
   }
 
@@ -156,19 +160,27 @@ export class RunEnvironment {
   }
 
   /**
+   * Makes the `globals` of a run.
+   *
+   * @param {object} io The I/O environment, for its environment variables
+   *   and arguments.
+   * @param {Array<BaseFabricValue>} args The values of `globals.args`.
+   * @returns {FabricGlobals} The `globals`.
+   */
+  static globalsOf(io, args) {
+    return FabricGlobals.from({ env: io.env ?? {}, argv: io.argv, args });
+  }
+
+  /**
    * Makes the environment of a run: the vat's standard global environment
    * with `globals` bound.
    *
    * @param {Vat} vat The run's one vat.
-   * @param {object} io The I/O environment, for its environment variables
-   *   and arguments.
-   * @param {Array<BaseFabricValue>} args The values of `globals.args`.
+   * @param {FabricGlobals} globals The run's `globals` (see
+   *   {@link RunEnvironment.globalsOf}).
    * @returns {RunEnvironment} The environment.
    */
-  static withGlobals(vat, io, args) {
-    const globals =
-      FabricGlobals.from({ env: io.env ?? {}, argv: io.argv, args });
-
+  static withGlobals(vat, globals) {
     return new RunEnvironment(vat,
       vat.globalEnvironment.with('globals', globals));
   }

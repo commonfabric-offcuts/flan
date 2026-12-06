@@ -15,15 +15,17 @@ rather than in either. Each file is one **module**, `<name>.flan`.
 A module is a Flan program as `flan` runs one (a block without its braces),
 whose result, its `=>` statement, is a record of functions: the module's
 exports, by name. A module names nothing from outside itself but the
-intrinsics: it uses none of the global environment (no `stdout`, `core`,
-`env`, `terminal`, or the like), so its functions are pure functions of their
-arguments, and a module needs no capabilities. Loading a module which names
-anything else is an error.
+intrinsics and what it imports: it uses none of the global environment (no
+`stdout`, `core`, `env`, `terminal`, or the like), and may import only from
+the `core:` sources (`import { tty } from core:`, say), never from `cap:`, so
+its functions are pure functions of their arguments, and a module needs no
+capabilities. Loading a module which names anything else, or imports from
+another source, is an error.
 
-This format is a stepping stone. When Flan has `import` (the backlog's
-BL-102), a module's exports will be what an `import` binds, and its form may
-change (an `export` syntax, say); its functions are written so that only how
-they are loaded changes.
+This format is a stepping stone. Programs can `import`, but no source serves
+these modules yet; when one does, a module's exports will be what an `import`
+binds, and its form may change (an `export` syntax, say); its functions are
+written so that only how they are loaded changes.
 
 ## How an implementation uses them
 

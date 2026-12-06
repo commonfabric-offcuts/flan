@@ -2,7 +2,6 @@ import { FabricFunction, FabricIota } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Function as FunctionNode } from '@this/flan-ast';
 
-import { Translator } from '#p/Translator';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -10,6 +9,7 @@ import { Environment } from '#x/Environment';
  * @typedef {import('@this/error').FlanRuntimeError} FlanRuntimeError
  */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Translator').Translator} Translator */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 
 /**
@@ -70,8 +70,10 @@ export class PreparedTopLevelProgram {
    * @param {FlanFunction} program The program: a `Function` whose parameters
    *   are one or two `required` ones, the first named
    *   `Function.EMIT_NAME`.
+   * @param {Translator} translator What translates it, with the parameters
+   *   of evaluation it is prepared with.
    */
-  constructor(program) {
+  constructor(program, translator) {
     const params = (program?.kind === 'function') ? program.params : [];
 
     if ((params.length < 1) || (params.length > 2)
@@ -83,7 +85,7 @@ export class PreparedTopLevelProgram {
     }
 
     this.#item = (params.length === 2) ? params[1].name : null;
-    this.#body = Translator.translateExpression(
+    this.#body = translator.translateExpression(
       program.expr, program.span?.path ?? null);
     Object.freeze(this);
   }

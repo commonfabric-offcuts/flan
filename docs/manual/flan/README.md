@@ -46,7 +46,8 @@ line, or the statements of a [block](#blocks) without its braces, as `flan`
 runs from a file. A statement is an [expression](#expressions), a
 [`const` declaration](#const-declarations), a
 [`let` declaration or an assignment](#let-declarations-and-assignments), or
-a [function statement](#function-statements). The expressions which direct
+a [function statement](#function-statements); and a program may begin with
+[imports](#imports), before its other statements. The expressions which direct
 what is evaluated (blocks, [`if`](#if),
 [named blocks](#named-blocks-and-break), [`while`](#while), and
 [functions](#functions)) are expressions like any other, which this section
@@ -143,6 +144,63 @@ it["a"]; it["b"]
   "c"
 ]
 @int
+```
+
+### Imports
+
+An **import** binds names to what a **source** binds them to:
+
+```
+import { <name>, <key>: <name>, ... } from <scheme>:<path>
+```
+
+Each `<name>` alone binds that name to the source's binding of it; each
+`<key>: <name>` binds `<name>` to the source's binding of `<key>`, renaming
+it, as destructuring writes it. There is at least one, separated by commas,
+with a comma after the last allowed; each name is an identifier which is not
+a reserved word. An import binds its names as a `const` would: from the
+statement after it on, for the rest of the program, functions included, and
+they cannot be assigned to. No name may be bound twice: by two imports, or by
+an import and a declaration of the program's top. A name an import binds
+hides a global of the same name, as a `const` does.
+
+Imports come only at the **top of a program** (a
+[top-level program](#top-level-programs), or the statements of a block
+without its braces, as `flan` runs them), before any other statement, each
+ended as a statement is, by a `;` or a line break. An import anywhere else
+(after another statement, inside a block or a function, or in text which is
+a lone expression) is a syntax error. So every import is known before
+anything is evaluated, written where a reader sees it, with no hoisting.
+`import` is no reserved word: only at the start of a statement, followed by
+a `{`, does it begin an import; anywhere else it is a name like any other.
+
+A source is `<scheme>:<path>`: the scheme, an identifier; a `:`; and the
+path, an identifier, or nothing at all for the scheme's root (`cap:`,
+`core:`). The three are written with nothing between them, so that a source
+with no path ends at its `:`: `import { stdout } from cap:` at the end of a
+line is a whole import, and the next line a statement of its own.
+
+Which sources there are, and what each binds, is up to the context which
+prepares the program (see [import sources](../runtime/imports.md)): `fvi`
+and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
+`core:tty`, `core:intrinsics`, and `core:` itself, which hold only values
+that are the same everywhere; and `cap:`, the program's capabilities
+(`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
+context does not offer, or of a name its source does not bind, is an error
+when the program is prepared, before any of it is evaluated.
+
+```
+$ flan --eval 'import { json } from core:dataFormats
+import { stdout } from cap:
+json.write(stdout, { a: [1.5] }, layout: @compact)'
+{"a":[1.5]}
+
+$ fvi --no-read --write-format=compact 'import { Function: F } from core:base; [iota.class == F]'
+[true]
+
+$ flan --eval 'import { stdout } from cap:
+stdout = 1'
+program:2:1: Cannot assign to import `stdout`.
 ```
 
 ### `const` declarations
@@ -2741,7 +2799,10 @@ parenthesized expression; `property` also takes `"void"` as its value, a
 parentheses.
 
 ```
-topLevelProgram ::= statement (";" statement)* ";"?
+topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
+import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source
+binding        ::= identifier (":" identifier)?
+source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | expression
                  | "?" operand
 declaration    ::= ("const" | "let") "?"? variable "=" expression
@@ -2924,7 +2985,13 @@ with its line break; and `indentation` is spaces and tabs. In a
 In a `topLevelProgram` and in a `block`, a line break outside every unclosed
 delimiter and every comment ends the statement it follows and stands for a
 `;` (see [top-level programs](#top-level-programs)); every other line break is
-whitespace. A `block`'s last statement may omit its `;`. Whether a `{`
+whitespace. An `import` comes only at the top of a program: first in a
+`topLevelProgram`, or first in a block without braces, as `flan` runs one
+(see [imports](#imports)), never in a `block`; `import` begins one only
+directly followed by a `{`, and is not a reserved word. In a `binding`, the
+`identifier` after the `:`, or the only one, is the name bound, which is not
+a reserved word. A `source`'s `identifier`s and its `:` are written with
+nothing between them, so that a `source` with no path ends at its `:`. A `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](#blocks) section states,
 except in the [keyword forms](#keyword-forms) (an `ifExpr`, a
 `namedBlock`, a `whileExpr`, a `functionExpr`), where each `{` begins a

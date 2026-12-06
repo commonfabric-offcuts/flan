@@ -40,6 +40,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * A `Block` with `imports` which is not at the top of a program: neither
+   * the root nor the root `Function`'s `expr`.
+   *
+   * @param {string} path Where: the field.
+   * @returns {FlanAstError} The error.
+   */
+  static importsNotAtTop(path) {
+    return FlanAstErrors.#error(path,
+      'Cannot have `imports` except in the block at the top of a program.');
+  }
+
+  /**
    * A `Call` whose `keywords` gives one keyword twice.
    *
    * @param {string} path Where: the second.

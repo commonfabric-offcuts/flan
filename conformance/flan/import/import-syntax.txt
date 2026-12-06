@@ -1,0 +1,173 @@
+#
+# An import's syntax: `import`, then the names in braces, each `<name>` or
+# `<key>: <name>`, separated by commas, then `from` and the source,
+# `<scheme>:<path>`, the path possibly empty. Imports come at the top of a
+# program, before its other statements, each ended as a statement is.
+#
+
+lines.flan:
+import {
+  Function,
+  Class: C,
+} from core:base
+import { stdout } from cap:
+stdout.printStr("hi\n")
+=> [Function, C]
+--
+
+$ flan --eval 'import { Function, Class, } from core:base; => [Function, Class]'
+[
+  #object(Function),
+  #object(Class)
+]
+--
+
+#
+# Line breaks inside the braces are whitespace; a source with no path at the
+# end of a line is whole (its `:` ends it), and the next line is a statement
+# of its own.
+#
+
+$ flan lines.flan
+hi
+--
+
+#
+# The source is three tokens with nothing between them: the scheme, the `:`,
+# and the path, if any.
+#
+
+$ flan --eval 'import { Function } from core :base; => 1'
+--
+stderr:
+program:1:31: Unexpected token `:`; expected `:` right after the scheme.
+--
+exit 1
+
+$ flan --eval 'import { Function } from core: base; => 1'
+--
+stderr:
+program:1:32: Unexpected token `base`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'import { Function } from "core:base"; => 1'
+--
+stderr:
+program:1:26: Unexpected token `"core:base"`; expected an import source, `<scheme>:<path>`.
+--
+exit 1
+
+$ flan --eval 'import { Function } core:base; => 1'
+--
+stderr:
+program:1:21: Unexpected token `core`; expected `from`.
+--
+exit 1
+
+$ flan --eval 'import { } from core:base; => 1'
+--
+stderr:
+program:1:10: Unexpected token `}`; expected an identifier.
+--
+exit 1
+
+$ flan --eval 'import { a b } from core:base; => 1'
+--
+stderr:
+program:1:12: Unexpected token `b`; expected `,` or `}`.
+--
+exit 1
+
+$ flan --eval 'import { if } from core:base; => 1'
+--
+stderr:
+program:1:10: Cannot declare `if`: it is a reserved word.
+--
+exit 1
+
+#
+# Imports only at the top of a program: not after another statement, not in
+# a block or a function, and not in a program which is a lone expression.
+#
+
+$ flan --eval '1; import { Function } from core:base'
+--
+stderr:
+program:1:4: Cannot use `import` except at the top of a program, before its other statements.
+--
+exit 1
+
+$ flan --eval '{ import { Function } from core:base; => Function }'
+--
+stderr:
+program:1:3: Cannot use `import` except at the top of a program, before its other statements.
+--
+exit 1
+
+$ fvi --no-read 'fn f() { import { Function } from core:base }; 1'
+--
+stderr:
+program:1:10: Cannot use `import` except at the top of a program, before its other statements.
+--
+exit 2
+
+#
+# `import` is no reserved word: it is a variable's name anywhere else.
+#
+
+$ flan --eval 'const import = 5; => import + 1'
+6
+--
+
+#
+# A program which only imports lacks a statement, as an empty one does.
+#
+
+$ fvi --no-read 'import { Function } from core:base'
+--
+stderr:
+program:1:35: Expected an expression.
+--
+exit 2
+
+#
+# `--debug-ast` shows the imports, on the program's top block.
+#
+
+$ flan --debug-ast --eval 'import { stdout, json: j } from cap:; => 1'
+#core.flan.ast.Block@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @stdout,
+          name: @stdout
+        },
+        {
+          key: @json,
+          name: @j
+        }
+      ],
+      source: "cap:",
+      span: {
+        length: 36,
+        start: 0
+      }
+    }
+  ],
+  result: #core.flan.ast.Literal@1 {
+    span: {
+      length: 1,
+      start: 41
+    },
+    value: 1
+  },
+  span: {
+    length: 42,
+    path: "program",
+    start: 0
+  },
+  statements: []
+}
+--

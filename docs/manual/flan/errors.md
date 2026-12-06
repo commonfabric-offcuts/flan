@@ -474,13 +474,15 @@ Each of these is located at the start of the offending token.
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
 * ``Cannot assign to `const <name>`.``, ``Cannot assign to parameter
-  `<name>`.``, ``Cannot assign to function `<name>`.``, and ``Cannot assign
-  to undeclared variable `<name>`.`` -- An
+  `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
+  import `<name>`.``, and ``Cannot assign to undeclared variable
+  `<name>`.`` -- An
   [assignment](./README.md#let-declarations-and-assignments) to a name which
   is no `let`'s variable where the assignment is: a `const`, a parameter, a
-  function's name, or a name which no `let` visible there declares (one
-  never declared, one a later `let` declares, and one the environment binds,
-  such as `stdout`). Located at the name.
+  function's name, an [import](./README.md#imports)'s name, or a name which
+  no `let` visible there declares (one never declared, one a later `let`
+  declares, and one the environment binds, such as `stdout`). Located at the
+  name.
 * `Cannot assign to an expression; only to a variable.` -- An `=`, or a
   compound assignment operator such as `+=`, after an expression
   statement's whole expression when that expression is no variable's name
@@ -492,10 +494,12 @@ Each of these is located at the start of the offending token.
   the `?`.
 * ``Cannot declare `<name>` twice.`` -- A
   [`const` declaration](./README.md#const-declarations), a
-  [`let` declaration](./README.md#let-declarations-and-assignments), or a
-  [function statement](./README.md#function-statements) of a name which an
-  earlier statement of the same list or block declares (by either), in a run
-  of function statements or not. Located at the second declaration's name.
+  [`let` declaration](./README.md#let-declarations-and-assignments), a
+  [function statement](./README.md#function-statements), or an
+  [import](./README.md#imports)'s name, of a name which an earlier
+  statement of the same list or block declares (by any of them), in a run
+  of function statements or not, or which the same import binds already.
+  Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
   name is `const`, `let`, `if`, `else`, `block`, `breaker`, `while`,
   `break`, `continue`, `fn`, `return`, `as`, `void`, or a keyword value. Located at
@@ -528,6 +532,10 @@ Each of these is located at the start of the offending token.
   for a block without braces). Located at what follows.
 * ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
   top-level program, which has no result. Located at the `=>`.
+* ``Cannot use `import` except at the top of a program, before its other
+  statements.`` -- An [import](./README.md#imports) after another statement
+  of a program, inside a block or a function, or in text which is not a
+  program (a lone expression). Located at the `import`.
 * ``Cannot use `else` except after the `}` of an `if`, on the same line.``
   -- The word `else` anywhere but directly after the `}` of an
   [`if`](./README.md#if)'s block on the same line: in particular, one which
@@ -637,6 +645,9 @@ keyword:
   ``Expected a `VarDef`; ...`` for one of its `vars`.
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
   block's `funcs` with no `name`.
+* ``Cannot have `imports` except in the block at the top of a program.`` --
+  a `Block` with `imports` which is neither the root nor a root
+  `Function`'s `expr`; located at its `imports`.
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent;
@@ -648,13 +659,16 @@ keyword:
   form, located at the field: `` a `symbol` ``; `` `true` (or no such
   field) `` for a flag such as `opt`; an `array` of the nodes it holds;
   `an element (no hole); got a hole.` for a hole in one; a non-empty array
-  for a block's `vars` or `funcs`, which are absent when empty; a parameter
-  record, and one of the kinds of parameter for its `kind`; a span record,
+  for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
+  a parameter record, and one of the kinds of parameter for its `kind`; a
+  `string` source, `<scheme>:<path>`, for an `Import`'s `source`, and a
+  non-empty array of binding records `{ key, name }` for its `bindings`; a
+  span record,
   a `string` for its `path`, and a non-negative `int` for its `start` and
   `length`.
-* ``Cannot declare `<name>` twice.`` -- two of a block's `vars` and
-  `funcs` with one name, or two of a function's parameters; located at the
-  second.
+* ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names,
+  `vars`, and `funcs` with one name, two of an `Import`'s `bindings` with one
+  `name`, or two of a function's parameters; located at the second.
 * ``Cannot declare the keyword parameter `<key>` twice.`` -- two keyword
   parameters of one keyword.
 * ``Cannot put a parameter of kind `@<kind>` after one of kind `@<kind>`.``
@@ -813,6 +827,19 @@ unbound variable:
   `<reference>` is the variable as a program writes it: the name, or
   `#ident("<name>")` for a name which is not an identifier or which is a
   reserved word.
+
+Two runtime errors are found when a program is prepared, before any of it is
+evaluated: an [import](./README.md#imports) of what is not there. Each is
+located at the import, and `fvi` and `flan` report them as they report an
+unbound variable, before reading any input:
+
+* ``Cannot import from `<source>`: no such source.`` -- An import from a
+  source which the context the program is prepared in does not offer (see
+  [import sources](../runtime/imports.md)): one no context has, or one this
+  one leaves out, such as `cap:` in a system Flan module.
+* ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
+  import of a name its source does not bind. `<name>` is the source's
+  binding's name, as the import writes it before any renaming.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast.md)) may
 hold an assignment the parser would reject, which fails when it is

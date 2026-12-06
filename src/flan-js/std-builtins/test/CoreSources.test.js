@@ -1,0 +1,79 @@
+import {
+  FabricClass, FabricFunction, FabricRecord, FabricString, FabricSymbol
+} from '@this/data-model';
+import { CoreSources, FabricDataFormats } from '@this/std-builtins';
+import { FabricIntrinsics, FabricTty } from '@this/std-core';
+
+const STD = FabricIntrinsics.STANDARD;
+
+/**
+ * Gets a `core:` source's record, which must exist.
+ *
+ * @param {string} path The path.
+ * @param {FabricIntrinsics} [intrinsics] The intrinsics.
+ * @returns {FabricRecord} The record.
+ */
+const recordOf = (path, intrinsics = STD) =>
+  /** @type {FabricRecord} */ (CoreSources.recordElseNull(path, intrinsics));
+
+describe('CoreSources.recordElseNull()', () => {
+  test('`core:base` holds the built-in classes', () => {
+    const record = recordOf('base');
+
+    expect([...record.keys()].sort()).toStrictEqual([
+      'Base', 'Breaker', 'Class', 'FileSystem', 'Function', 'InputStream',
+      'Intrinsics', 'OutputStream', 'Terminal'
+    ]);
+    expect([...record.values()].every((v) => v instanceof FabricClass))
+      .toBe(true);
+    expect(record.getElseNull('Base')).toBe(FabricClass.BASE);
+  });
+
+  test('`core:dataFormats` holds the data formats', () => {
+    const record = recordOf('dataFormats');
+
+    expect(record.getElseNull('json'))
+      .toBe(FabricDataFormats.forNameElseNull('json'));
+    expect([...record.keys()]).toContain('flanCode');
+  });
+
+  test('`core:tty` holds the default palettes and functions', () => {
+    const record = recordOf('tty');
+    const modeOf = /** @type {FabricFunction} */ (record.getElseNull('modeOf'));
+
+    expect([...record.keys()].sort()).toStrictEqual(
+      ['defaultPalettes', 'modeOf', 'overlayPalette', 'resolvePalette']);
+    expect(record.getElseNull('defaultPalettes')).toStrictEqual(
+      /** @type {FabricRecord} */ (FabricTty.INSTANCE.payload)
+        .getElseNull('defaultPalettes'));
+    expect(modeOf).toBeInstanceOf(FabricFunction);
+    expect(modeOf.iota.sequence).toBe(-19n);
+    expect(modeOf.call([new FabricString('#000000')]))
+      .toStrictEqual(new FabricSymbol('dark'));
+  });
+
+  test('`core:intrinsics` holds the intrinsics given', () => {
+    const other = STD.withOverrides({});
+
+    expect(recordOf('intrinsics').getElseNull('intrinsics')).toBe(STD);
+    expect(recordOf('intrinsics', other).getElseNull('intrinsics'))
+      .toBe(other);
+    expect(recordOf('intrinsics')).toBe(recordOf('intrinsics'));
+  });
+
+  test('the naked scheme holds the namespaces, each its own record', () => {
+    const record = recordOf('');
+
+    expect([...record.keys()].sort()).toStrictEqual(
+      ['base', 'dataFormats', 'intrinsics', 'tty']);
+
+    for (const name of record.keys()) {
+      expect(record.getElseNull(name)).toBe(recordOf(name));
+    }
+  });
+
+  test('has no other sources', () => {
+    expect(CoreSources.recordElseNull('nope', STD)).toBeNull();
+    expect(CoreSources.recordElseNull('Base', STD)).toBeNull();
+  });
+});

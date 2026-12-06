@@ -7,6 +7,7 @@ import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
+import { Import } from '#x/Import';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
@@ -154,7 +155,8 @@ export class FlanAst {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
           span, node.breaker, /** @type {*} */ (mapAll(node.vars)),
-          /** @type {*} */ (mapAll(node.funcs)));
+          /** @type {*} */ (mapAll(node.funcs)),
+          /** @type {*} */ (mapAll(node.imports)));
       }
 
       case 'call': {
@@ -197,6 +199,10 @@ export class FlanAst {
       case 'varSet': {
         return VarSet.of(node.name, /** @type {*} */ (map(node.expr)),
           span, node.opt);
+      }
+
+      case 'import': {
+        return Import.of(node.source, [...node.bindings], span);
       }
 
       case 'intrinsics': {

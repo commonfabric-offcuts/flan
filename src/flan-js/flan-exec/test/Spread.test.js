@@ -1,10 +1,15 @@
 import { FabricArray, FabricInt, FabricRecord } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
-import { Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { FabricIntrinsics } from '@this/std-core';
 
 import { Translator } from '#p/Translator';
+
+/** @type {Translator} A translator with the standard parameters. */
+const TRANSLATOR =
+  new Translator(FabricIntrinsics.STANDARD, ImportSources.CORE);
 
 /**
  * Makes a function which evaluates the text of an expression, for a check
@@ -15,7 +20,7 @@ import { Translator } from '#p/Translator';
  * @returns {() => *} The function.
  */
 const runner = (text, env) => () =>
-  Translator.translateExpression(FlanParser.parseExpression(text))
+  TRANSLATOR.translateExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(env);
 
 /**
@@ -126,7 +131,7 @@ describe('spreads', () => {
     // There, a spread's array is an argument of the `concat` call the
     // literal desugars to, which keeps holes.
     const result = /** @type {FabricArray} */ (
-      Translator.translateExpression(FlanParser.parseExpression('[...[void]]'))
+      TRANSLATOR.translateExpression(FlanParser.parseExpression('[...[void]]'))
         .evaluateElseNull(new Vat().globalEnvironment));
 
     expect(result).toBeInstanceOf(FabricArray);

@@ -2,7 +2,6 @@ import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
 import { Evaluation } from '#p/Evaluation';
-import { Translator } from '#p/Translator';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -10,6 +9,7 @@ import { Environment } from '#x/Environment';
  * @typedef {import('@this/error').FlanRuntimeError} FlanRuntimeError
  */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Translator').Translator} Translator */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
@@ -40,8 +40,10 @@ export class PreparedExpression {
    * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
    *   |Loop|FlanFunction|IsVoid}
    *   expression The expression, an expression node.
+   * @param {Translator} translator What translates it, with the parameters
+   *   of evaluation it is prepared with.
    */
-  constructor(expression) {
+  constructor(expression, translator) {
     if (!FlanAst.isExpression(expression)) {
       throw FlanArgError.mustBe(
         'expression',
@@ -49,7 +51,7 @@ export class PreparedExpression {
         + '|Function|IsVoid');
     }
 
-    this.#exec = Translator.translateExpression(expression);
+    this.#exec = translator.translateExpression(expression);
     Object.freeze(this);
   }
 

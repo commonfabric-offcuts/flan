@@ -2,8 +2,8 @@ import {
   Exit, OutputBuffer, SpanLocations, StreamStyles
 } from '@this/cli-common';
 import {
-  FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser,
-  FlanRuntime, PrintFormat, Utf8, ValuePrinter
+  FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser, PrintFormat,
+  Utf8, ValuePrinter
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -252,17 +252,23 @@ export class FviRunner {
       throw e;
     }
 
+    // We make the arguments after the expression into values before reading
+    // any input; one that does not parse is a usage error. They are part of
+    // `globals`, which the vat's `cap:` holds the fields of.
+    const globals = RunEnvironment.globalsOf(
+      io, CommandLine.argValues(options, io));
+
     // The whole run is one vat. The environment is its standard global
     // environment, in which we always bind `globals`; the program binds
     // `it` to each value read, as its parameter, or not at all with
     // `--no-read`. Every variable the program mentions must be one of
-    // those, which we check before reading any input.
+    // those (or one it imports), which we check before reading any input.
     //
     // The vat's streams print through the run's output, which does not exist
     // until the output is open, so their print sinks reach it through `late`.
     const late      = { results: /** @type {?ResultsOutput} */ (null) };
     const vat       = RunEnvironment.makeVat(
-      () => /** @type {ResultsOutput} */ (late.results), io);
+      () => /** @type {ResultsOutput} */ (late.results), io, globals);
     const globalEnv = vat.globalEnvironment;
     const unbound   =
       RunEnvironment.unboundOf(program, globalEnv, options.noRead);
@@ -281,10 +287,27 @@ export class FviRunner {
       }
     }
 
-    // We make the arguments after the expression into values before reading
-    // any input; one that does not parse is a usage error.
-    const runEnv = RunEnvironment.withGlobals(
-      vat, io, CommandLine.argValues(options, io));
+    // The program is translated once, here, for every input it runs over,
+    // with the vat's intrinsics and import sources; an import of a source or
+    // a name which is not there is located in the program, as an unbound
+    // variable is.
+    let prepared;
+
+    try {
+      prepared = vat.prepareTopLevelProgram(program);
+    } catch (e) {
+      if ((e instanceof FlanRuntimeError) && (e.span !== null)) {
+        const location = FviRunner.#locationOf(options, e.span);
+
+        if (location !== null) {
+          CommandLine.TOOL.locatedError(io,
+            `${location}: ${e.catalogMessage}`);
+        }
+      }
+      throw e;
+    }
+
+    const runEnv = RunEnvironment.withGlobals(vat, globals);
 
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.
@@ -312,9 +335,8 @@ export class FviRunner {
 
     late.results = results;
 
-    // The program is translated once, here, for every input it runs over.
     return new FviRunner(bufferedIo, output, buffer, options,
-      FlanRuntime.prepareTopLevelProgram(program), printer, runEnv, results);
+      prepared, printer, runEnv, results);
   }
 
   /**

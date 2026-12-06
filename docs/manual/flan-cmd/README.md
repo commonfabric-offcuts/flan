@@ -62,6 +62,11 @@ with `globals` bound as well (there is no `it`):
   first, then every argument as given, options and all.
 * `globals.env` is the environment variables.
 
+The program may also [import](../flan/README.md#imports) from every
+[import source](../runtime/imports.md) `flan` offers: the `core:` sources,
+and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
+`exit`, `iota`, and `terminal`) and `globals`' `args`, `argv`, and `env`.
+
 The program runs as a block does: its statements in order, their values
 discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see

@@ -109,6 +109,34 @@ export class FlanRuntimeError extends FlanError {
   static #INTERPOLATE = 'interpolate';
 
   /**
+   * An import whose source has no binding of the name it imports. Found
+   * when the program is prepared, before anything is evaluated.
+   *
+   * @param {string} name The name, as the import writes it (the source's
+   *   binding's, before any renaming).
+   * @param {string} source The source, `<scheme>:<path>`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static importNoName(name, source) {
+    return new FlanRuntimeError(
+      `Cannot import \`${name}\` from \`${source}\`: it has no \`${name}\`.`);
+  }
+
+  /**
+   * An import from a source which the context the program is prepared in
+   * does not offer: one no context has, or one this one leaves out (`cap:`
+   * in a system Flan module, say). Found when the program is prepared,
+   * before anything is evaluated.
+   *
+   * @param {string} source The source, `<scheme>:<path>`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static importNoSource(source) {
+    return new FlanRuntimeError(
+      `Cannot import from \`${source}\`: no such source.`);
+  }
+
+  /**
    * An array index that lands on a hole.
    *
    * @param {bigint|number} index The index.

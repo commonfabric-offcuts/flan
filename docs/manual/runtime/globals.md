@@ -7,7 +7,9 @@ handed to the evaluation itself. `fvi` binds exactly one, as the variable
 `globals`, in every mode, and the [`fvi` manual](../fvi/README.md#expressions)
 states what it puts there; so does `flan`, for the program it runs (see the
 [`flan` command](../flan-cmd/README.md#running)). A program embedding the
-library builds its own.
+library builds its own. A program may also
+[import](../flan/README.md#imports) its three fields from the
+[import source](./imports.md#cap) `cap:`, as `args`, `argv`, and `env`.
 
 ## The value
 

@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, Function as FunctionNode, If,
+  Apply, Block, Call, FlanAst, Function as FunctionNode, If, Import,
   Intrinsics, IsVoid, Literal, Loop, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
@@ -41,10 +41,11 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
  */
 
 /**
- * @typedef {{ statements: Array<FlanStatement>,
+ * @typedef {{ imports: Array<Import>, statements: Array<FlanStatement>,
  * result: ?FlanExpression, separated: boolean }} ParsedBody
- * What {@link LanguageParser#parseBlockBody} parses: a block's statements,
- * its result (`null` if it has none), and whether a `;` ended any of them.
+ * What {@link LanguageParser#parseBlockBody} parses: a block's imports (only
+ * a program's top block has any), its statements, its result (`null` if it
+ * has none), and whether a `;` ended any of them.
  */
 
 /**
@@ -90,6 +91,15 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #declarationOf}).
    */
   #outerScopes = [];
+
+  /**
+   * Whether an `import` may come next: from {@link #openImports} (which
+   * the parse of a program calls first) until the program's first
+   * statement which is not an import.
+   *
+   * @type {boolean}
+   */
+  #importsOpen = false;
 
   /**
    * @type {WeakMap<Call, string>} The prefix operators' forms this parser
@@ -202,8 +212,10 @@ export class LanguageParser extends LanguageValueParser {
    * expression which is a named `fn` and nothing else is a function
    * statement, which defines its name (see {@link #statementOf}); {@link
    * #blockOf} and {@link #topLevelProgramOf} give each statement its place.
+   * An `import` is one too, at a program's top before its other statements
+   * (see {@link #openImports}), which a program's parse sets apart.
    *
-   * @returns {FlanStatement} The statement.
+   * @returns {FlanStatement|Import} The statement.
    */
   parseStatement() {
     this._prot_endAtLineBreaks();
@@ -212,6 +224,16 @@ export class LanguageParser extends LanguageValueParser {
     // `primary` on, so that telling a declaration from an expression
     // costs an expression nothing.
     const first = this._prot_next();
+
+    if (this.#isImportStart(first)) {
+      if (!this.#importsOpen || (this.#outerScopes.length !== 0)) {
+        throw FlanSyntaxError.importNotAtTop(first.location);
+      }
+
+      return this.#parseImportRest(first);
+    }
+
+    this.#importsOpen = false;
 
     if (LanguageParser.#isDeclarationWord(first)) {
       return this.#parseDeclaration(first, null);
@@ -243,9 +265,11 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?TextSpan} span The whole block's span, or `null` for none.
    * @param {?string} [breaker] The name the whole block's breaker is bound
    *   to, or `null` (the default) for none.
+   * @param {Array<Import>} [imports] The imports, which the whole block has
+   *   (and no block nested in it), possibly none (the default).
    * @returns {Block} The block.
    */
-  blockOf(statements, result, span, breaker = null) {
+  blockOf(statements, result, span, breaker = null, imports = []) {
     /** @type {Array<VarDef>} */
     const vars  = [];
     /** @type {Array<FlanFunction>} */
@@ -267,7 +291,7 @@ export class LanguageParser extends LanguageValueParser {
 
         this.#transparentForms.add(inner);
 
-        return Block.of(body, inner, span, breaker, vars, funcs);
+        return Block.of(body, inner, span, breaker, vars, funcs, imports);
       } else if (isVar) {
         vars.push(/** @type {VarDef} */ (statement));
       } else if (isFunc) {
@@ -277,7 +301,16 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    return Block.of(body, result, span, breaker, vars, funcs);
+    return Block.of(body, result, span, breaker, vars, funcs, imports);
+  }
+
+  /**
+   * Notes that the text is a program, whose top may begin with imports: the
+   * parse of a program (`FlanParser`'s) calls this first. Without it, an
+   * `import` anywhere is a syntax error.
+   */
+  openImports() {
+    this.#importsOpen = true;
   }
 
   /**
@@ -312,9 +345,11 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?TextSpan} span The program's span, or `null` for none.
    * @param {?string} item The name of the parameter for the value the
    *   program runs against, or `null` for none.
+   * @param {Array<Import>} [imports] The program's imports, which its block
+   *   has, possibly none (the default).
    * @returns {FlanFunction} The function.
    */
-  topLevelProgramOf(statements, span, item) {
+  topLevelProgramOf(statements, span, item, imports = []) {
     const emit = FunctionNode.EMIT_NAME;
     const body = statements.map((statement) => {
       if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
@@ -337,7 +372,8 @@ export class LanguageParser extends LanguageValueParser {
       params.push({ name: item, kind: 'required' });
     }
 
-    return FunctionNode.of(null, params, this.blockOf(body, null, span),
+    return FunctionNode.of(null, params,
+      this.blockOf(body, null, span, null, imports),
       span);
   }
 
@@ -449,7 +485,12 @@ export class LanguageParser extends LanguageValueParser {
     this.#declared = new Map();
     this.#nesting++;
 
+    // A program's top: a block without braces, around which there is none.
+    const atTop = (closer === null) && (this.#outerScopes.length === 1);
+
     try {
+      /** @type {Array<Import>} */
+      const imports    = [];
       /** @type {Array<FlanStatement>} */
       const statements = [];
       let   result     = null;
@@ -474,6 +515,19 @@ export class LanguageParser extends LanguageValueParser {
         this._prot_endAtLineBreaks();
 
         const first = this._prot_next();
+
+        if (this.#isImportStart(first)) {
+          if (!(atTop && this.#importsOpen)) {
+            throw FlanSyntaxError.importNotAtTop(first.location);
+          }
+
+          imports.push(this.#parseImportRest(first));
+          separated =
+            (this._prot_consumePunctuation(';') !== null) || separated;
+          continue;
+        } else if (atTop) {
+          this.#importsOpen = false;
+        }
 
         if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
           this._prot_endAtLineBreaks();
@@ -511,7 +565,7 @@ export class LanguageParser extends LanguageValueParser {
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
       }
 
-      return { statements, result, separated };
+      return { imports, statements, result, separated };
     } finally {
       this.#nesting--;
       this.#declared = /** @type {Map<string, string>} */ (
@@ -751,6 +805,143 @@ export class LanguageParser extends LanguageValueParser {
     this.#functionStatements.add(node);
 
     return node;
+  }
+
+  /**
+   * Parses an import, after its `import`: `{ <name>, <key>: <name>, ... }
+   * from <scheme>:<path>`, through its source, at the top of a program (see
+   * {@link #openImports}). Each name is declared, as a `const` would declare
+   * it, from the statement after the import on. The source is three tokens
+   * with nothing between them: the scheme, an identifier; the `:`; and the
+   * path, an identifier, or nothing (so that `cap:` at the end of a line is
+   * a source with no path, and the line after it a statement of its own).
+   * What follows the source must end the statement: a `;`, a line break, or
+   * the end of the text.
+   *
+   * @param {Token} keyword The `import`.
+   * @returns {Import} The import.
+   */
+  #parseImportRest(keyword) {
+    const open     = this._prot_expectPunctuation('{');
+    const lineMode = this._prot_saveLineMode();
+    /** @type {Array<{ key: string, name: string }>} */
+    const bindings = [];
+    /** @type {Array<[string, Token]>} */
+    const declared = [];
+
+    for (;;) {
+      const keyToken = this._prot_next();
+
+      if (keyToken.isPunctuation('}') && (bindings.length !== 0)) {
+        break;
+      } else if ((keyToken.kind !== 'word')
+          || !LanguageParser.#isIdentifier(keyToken)) {
+        throw this._prot_mismatch(keyToken, 'an identifier');
+      }
+
+      let nameToken = keyToken;
+
+      if (this._prot_consumePunctuation(':') !== null) {
+        nameToken = this._prot_next();
+
+        if ((nameToken.kind !== 'word')
+            || !LanguageParser.#isIdentifier(nameToken)) {
+          throw this._prot_mismatch(nameToken, 'an identifier');
+        }
+      }
+
+      const name = nameToken.text;
+
+      if (LanguageParser.#isReservedWord(name)) {
+        throw FlanSyntaxError.reservedName(name, nameToken.location);
+      } else if (this.#declared.has(name)
+          || declared.some(([n]) => n === name)) {
+        throw FlanSyntaxError.redeclaration(
+          VarRef.referenceTextOf(name), nameToken.location);
+      }
+
+      bindings.push({ key: keyToken.text, name });
+      declared.push([name, nameToken]);
+
+      const after = this._prot_next();
+
+      if (after.isPunctuation('}')) {
+        break;
+      } else if (!after.isPunctuation(',')) {
+        throw this._prot_mismatch(after, '`,` or `}`');
+      }
+    }
+
+    this._prot_restoreLineMode(lineMode, open.position);
+
+    const from = this._prot_next();
+
+    if ((from.kind !== 'word') || (from.text !== Import.FROM_KEYWORD)) {
+      throw this._prot_mismatch(from, `\`${Import.FROM_KEYWORD}\``);
+    }
+
+    const source = this.#parseImportSource();
+    const end    = this._prot_peek();
+
+    if ((end.kind !== 'end') && !end.isPunctuation(';')) {
+      throw this._prot_mismatch(end, 'end of statement');
+    }
+
+    // The names are in scope from the statement after this one.
+    for (const [name] of declared) {
+      this.#declared.set(name, LanguageParser.#IMPORT_DECLARATION);
+    }
+
+    return Import.of(source, bindings, this.#spanOf(keyword.position));
+  }
+
+  /**
+   * Parses an import's source, after its `from`: `<scheme>:<path>`, three
+   * tokens with nothing between them (see {@link #parseImportRest}).
+   *
+   * @returns {string} The source.
+   */
+  #parseImportSource() {
+    const what   = 'an import source, `<scheme>:<path>`';
+    const scheme = this._prot_next();
+
+    if ((scheme.kind !== 'word') || !LanguageParser.#isIdentifier(scheme)) {
+      throw this._prot_mismatch(scheme, what);
+    }
+
+    const colon = this._prot_peek();
+
+    if (!colon.isPunctuation(':')
+        || (colon.position !== (scheme.position + scheme.text.length))) {
+      throw this._prot_mismatch(colon, '`:` right after the scheme');
+    }
+
+    this._prot_next();
+
+    const path = this._prot_peek();
+
+    if ((path.kind !== 'word') || (path.position !== (colon.position + 1))) {
+      return `${scheme.text}:`;
+    } else if (!LanguageParser.#isIdentifier(path)) {
+      throw this._prot_mismatch(path, what);
+    }
+
+    this._prot_next();
+
+    return `${scheme.text}:${path.text}`;
+  }
+
+  /**
+   * Tells whether a statement's first token, just read, begins an import:
+   * the word `import` followed by a `{`. (`import` is no reserved word; it
+   * is a variable's name elsewhere.)
+   *
+   * @param {Token} first The token.
+   * @returns {boolean} Whether it begins an import.
+   */
+  #isImportStart(first) {
+    return (first.kind === 'word') && (first.text === Import.KEYWORD)
+      && this._prot_peek().isPunctuation('{');
   }
 
   /**
@@ -3294,7 +3485,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (blockResult !== node.result) {
         result = Block.of([...node.statements], blockResult, node.span,
-          node.breaker, [...node.vars], [...node.funcs]);
+          node.breaker, [...node.vars], [...node.funcs], [...node.imports]);
       }
     }
 
@@ -3612,6 +3803,12 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
+   * an import's binding.
+   */
+  static #IMPORT_DECLARATION = 'import';
+
+  /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
    * a function's parameter.
    */
   static #PARAMETER_DECLARATION = 'parameter';
@@ -3624,6 +3821,7 @@ export class LanguageParser extends LanguageValueParser {
   static #NOT_ASSIGNABLE = new Map([
     [VarDef.KEYWORD,                          'const'],
     [LanguageParser.#FUNCTION_DECLARATION,    'function'],
+    [LanguageParser.#IMPORT_DECLARATION,      'import'],
     [LanguageParser.#PARAMETER_DECLARATION,   'parameter'],
     [null,                                    'undeclared']
   ]);

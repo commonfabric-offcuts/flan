@@ -7,6 +7,7 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').If} If */
+/** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
@@ -81,20 +82,37 @@ export class FlanParser {
    */
   static parseTopLevelProgram(source, path = null, item = null) {
     const parser     = new LanguageParser(source, path);
+    /** @type {Array<Import>} */
+    const imports    = [];
     const statements = [];
 
+    parser.openImports();
     parser.skipToStatement();
 
     for (;;) {
-      statements.push(parser.parseStatement());
+      const statement = parser.parseStatement();
+
+      if (statement.kind === 'import') {
+        imports.push(/** @type {Import} */ (statement));
+      } else {
+        statements.push(statement);
+      }
 
       if (!parser.consumeSeparator()) {
-        return FlanParser.#rooted(
-          parser.topLevelProgramOf(statements,
-            FlanParser.#spanCovering(statements), item),
-          path);
+        break;
       }
     }
+
+    if (statements.length === 0) {
+      // Imports and nothing else: the program lacks its statement, as an
+      // empty one does, and the parse of one reports it.
+      parser.parseStatement();
+    }
+
+    return FlanParser.#rooted(
+      parser.topLevelProgramOf(/** @type {*} */ (statements),
+        FlanParser.#spanCovering([...imports, ...statements]), item, imports),
+      path);
   }
 
   /**
@@ -119,6 +137,8 @@ export class FlanParser {
   static parseBlock(source, path = null, options = {}) {
     const parser = new LanguageParser(source, path, options);
 
+    parser.openImports();
+
     return FlanParser.#rooted(
       FlanParser.#blockOf(parser, parser.parseBlockBody(null)), path);
   }
@@ -141,10 +161,14 @@ export class FlanParser {
    */
   static parseExpressionOrBlock(source, path = null) {
     const parser = new LanguageParser(source, path);
+
+    parser.openImports();
+
     const body   = parser.parseBlockBody(null);
-    const { statements, result, separated } = body;
+    const { imports, statements, result, separated } = body;
 
     const root = ((result === null) && !separated && (statements.length === 1)
+        && (imports.length === 0)
         && FlanAst.isExpression(statements[0])
         && !parser.isFunctionStatement(statements[0]))
       ? /** @type {FlanExpression} */ (statements[0])
@@ -158,15 +182,21 @@ export class FlanParser {
    * statements and result.
    *
    * @param {LanguageParser} parser The parser which parsed it.
-   * @param {{ statements: Array<*>, result: ?FlanExpression }} body The
-   *   parsed statements and result.
+   * @param {{ imports: Array<Import>, statements: Array<*>,
+   *   result: ?FlanExpression }} body The parsed imports, statements, and
+   *   result.
    * @returns {Block} The block.
    */
-  static #blockOf(parser, { statements, result }) {
-    const parts = (result === null) ? statements : [...statements, result];
+  static #blockOf(parser, { imports, statements, result }) {
+    const parts = [...imports, ...statements];
+
+    if (result !== null) {
+      parts.push(result);
+    }
 
     return parser.blockOf(statements, result,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), null,
+      imports);
   }
 
   /**

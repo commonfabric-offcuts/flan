@@ -1,5 +1,4 @@
-import { FlanInternalError } from '@this/error';
-import { FabricIntrinsics } from '@this/std-core';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
@@ -24,10 +23,12 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
+/** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').If} If */
+/** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
@@ -42,6 +43,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ArgListExec').ArgPiece} ArgPiece */
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
+/** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
@@ -66,16 +68,46 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * particular to this implementation, and the AST is not: it is what parsing a
  * program produces, whatever runs it.
  *
- * Translation depends on nothing but the AST, so the same translation serves
- * any number of evaluations, in any environments. A node's span may leave its
+ * Translation depends on the AST and on two parameters of evaluation, which
+ * an instance holds: the intrinsics, which every `Intrinsics` node becomes
+ * (bound once, here, never looked up); and the import sources, which each of
+ * a program's imports is bound from, here too, so that an import of a source
+ * or a name there is not is an error before anything is evaluated. The same
+ * translation serves any number of evaluations, in any environments. Some
+ * forms are translated to do directly what the standard intrinsics' methods
+ * would (the arguments and keyword arguments a call makes with `?`), and
+ * only when the intrinsics are the standard set. A node's span may leave its
  * `path` to be inherited from the nearest enclosing node's; translation
  * fills each one in, so that what an error reports names its source.
  */
 export class Translator {
-  // @defaultConstructor
+  /** @type {FabricIntrinsics} The intrinsics. */
+  #intrinsics;
+
+  /**
+   * @type {boolean} Whether the intrinsics are the standard set, whose
+   * behavior a translation may assume.
+   */
+  #standard;
+
+  /** @type {ImportSources} The import sources. */
+  #sources;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {FabricIntrinsics} intrinsics The intrinsics.
+   * @param {ImportSources} sources The import sources.
+   */
+  constructor(intrinsics, sources) {
+    this.#intrinsics = intrinsics;
+    this.#standard   = intrinsics.isStandard;
+    this.#sources    = sources;
+    Object.freeze(this);
+  }
 
   //
-  // Static members
+  // Instance members
   //
 
   /**
@@ -86,36 +118,38 @@ export class Translator {
    *   none.
    * @returns {ExpressionExec} Its translation.
    */
-  static translateExpression(node, path = null) {
+  translateExpression(node, path = null) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
     switch (node.kind) {
       case 'apply': {
         return new ApplyExec(
-          Translator.translateExpression(node.target, inner),
+          this.translateExpression(node.target, inner),
           node.name,
-          Translator.#argListOf(node.args, inner)
-            ?? Translator.translateExpression(node.args, inner),
+          this.#argListOf(node.args, inner)
+            ?? this.translateExpression(node.args, inner),
           span,
           (node.keywords === null)
             ? null
-            : (Translator.#keywordListOf(node.keywords, inner)
-              ?? Translator.translateExpression(node.keywords, inner)));
+            : (this.#keywordListOf(node.keywords, inner)
+              ?? this.translateExpression(node.keywords, inner)));
       }
 
       case 'block': {
-        const result = (node.result === null)
+        const imports = this.#translateImports(node.imports, inner);
+        const result  = (node.result === null)
           ? null
-          : Translator.translateExpression(node.result, inner);
-        const onlyResult = (node.vars.length === 0)
+          : this.translateExpression(node.result, inner);
+        const onlyResult = (imports.length === 0) && (node.vars.length === 0)
           && (node.funcs.length === 0) && (node.statements.length === 0)
           && (result !== null);
+        const vars    = [...imports, ...this.#translateVars(node.vars, inner)];
 
         if (node.breaker === null) {
-          return new BlockExec(Translator.#translateVars(node.vars, inner),
-            Translator.#translateFuncs(node.funcs, span, inner),
-            Translator.#blockStatements(node.statements, inner),
+          return new BlockExec(vars,
+            this.#translateFuncs(node.funcs, span, inner),
+            this.#blockStatements(node.statements, inner),
             result, span);
         }
 
@@ -124,9 +158,9 @@ export class Translator {
         // give).
         const body = onlyResult
           ? /** @type {ExpressionExec} */ (result)
-          : new BlockExec(Translator.#translateVars(node.vars, inner),
-            Translator.#translateFuncs(node.funcs, span, inner),
-            Translator.#blockStatements(node.statements, inner),
+          : new BlockExec(vars,
+            this.#translateFuncs(node.funcs, span, inner),
+            this.#blockStatements(node.statements, inner),
             result, span);
 
         return new BreakerExec(node.breaker, body, span);
@@ -136,36 +170,36 @@ export class Translator {
         const { keywords } = node;
 
         return new CallExec(
-          Translator.translateExpression(node.target, inner),
+          this.translateExpression(node.target, inner),
           node.name,
-          node.args.map((arg) => Translator.translateExpression(arg, inner)),
+          node.args.map((arg) => this.translateExpression(arg, inner)),
           span,
           (keywords === null)
             ? null
             : keywords.map((k, i) => ((i % 2) === 0)
               ? /** @type {string} */ (k)
-              : Translator.translateExpression(/** @type {*} */ (k), inner)));
+              : this.translateExpression(/** @type {*} */ (k), inner)));
       }
 
       case 'function': {
         return new FunctionExec(node.name, node.params,
-          Translator.translateExpression(node.expr, inner), span);
+          this.translateExpression(node.expr, inner), span);
       }
 
       case 'if': {
         return new IfExec(
-          Translator.translateExpression(node.test, inner),
-          Translator.translateExpression(node.then, inner),
+          this.translateExpression(node.test, inner),
+          this.translateExpression(node.then, inner),
           (node.else === null)
             ? null
-            : Translator.translateExpression(node.else, inner),
+            : this.translateExpression(node.else, inner),
           span);
       }
 
       case 'intrinsics': {
         // The intrinsics object itself, as a value: an `Intrinsics` node
         // never consults the environment.
-        return new LiteralExec(FabricIntrinsics.INSTANCE, null);
+        return new LiteralExec(this.#intrinsics, null);
       }
 
       case 'literal': {
@@ -174,12 +208,12 @@ export class Translator {
 
       case 'isVoid': {
         return new IsVoidExec(
-          Translator.translateExpression(node.expr, inner), span);
+          this.translateExpression(node.expr, inner), span);
       }
 
       case 'loop': {
         return new LoopExec(
-          Translator.translateExpression(node.expr, inner), span);
+          this.translateExpression(node.expr, inner), span);
       }
 
       case 'varRef': {
@@ -189,7 +223,7 @@ export class Translator {
       case 'voidWrangler': {
         return new VoidWranglerExec(
           node.operands.map((operand) =>
-            Translator.translateExpression(operand, inner)),
+            this.translateExpression(operand, inner)),
           span);
       }
 
@@ -215,13 +249,14 @@ export class Translator {
    * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {?ArgListExec} The arguments, or `null` if the expression is not
    *   of that shape, or has no optional argument (which the parser does not
-   *   make an `Apply` of in the first place).
+   *   make an `Apply` of in the first place), or the intrinsics are not the
+   *   standard set (whose `array` the shape starts from).
    */
-  static #argListOf(node, path) {
+  #argListOf(node, path) {
     /** @type {Array<ArgPiece>} */
     const pieces = [];
 
-    if (!Translator.#addArgPieces(node, path, pieces)
+    if (!this.#standard || !this.#addArgPieces(node, path, pieces)
         || !pieces.some((p) => p.opt)) {
       return null;
     }
@@ -239,7 +274,7 @@ export class Translator {
    * @returns {boolean} Whether the expression was of that shape. If not, the
    *   list may have had some arguments added.
    */
-  static #addArgPieces(node, path, pieces) {
+  #addArgPieces(node, path, pieces) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
@@ -282,7 +317,7 @@ export class Translator {
         }
 
         pieces.push({
-          exec: Translator.translateExpression(operand, inner),
+          exec: this.translateExpression(operand, inner),
           opt:  true,
           use:  null,
           span
@@ -300,20 +335,20 @@ export class Translator {
           // The start of the chain.
         } else if ((name !== 'append') && (name !== 'concat')) {
           return false;
-        } else if (!Translator.#addArgPieces(target, inner, pieces)) {
+        } else if (!this.#addArgPieces(target, inner, pieces)) {
           return false;
         }
 
         if (name === 'concat') {
           return args.every((arg) =>
-            Translator.#addArgPieces(arg, inner, pieces));
+            this.#addArgPieces(arg, inner, pieces));
         }
 
         const use = Translator.#argUseOf(name);
 
         for (const arg of args) {
           pieces.push({
-            exec: Translator.translateExpression(arg, inner),
+            exec: this.translateExpression(arg, inner),
             opt:  false,
             use,
             span
@@ -345,13 +380,14 @@ export class Translator {
    * @param {FlanExpression} node The keywords' expression.
    * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {?KeywordListExec} The keyword arguments, or `null` if the
-   *   expression is not of that shape.
+   *   expression is not of that shape, or the intrinsics are not the
+   *   standard set (whose `record` the shape starts from).
    */
-  static #keywordListOf(node, path) {
+  #keywordListOf(node, path) {
     /** @type {Array<KeywordPiece>} */
     const pieces = [];
 
-    return Translator.#addKeywordPieces(node, path, pieces)
+    return (this.#standard && this.#addKeywordPieces(node, path, pieces))
       ? new KeywordListExec(pieces, Translator.#spanOf(node, path))
       : null;
   }
@@ -367,7 +403,7 @@ export class Translator {
    * @returns {boolean} Whether the expression was of that shape. If not, the
    *   list may have had some keyword arguments added.
    */
-  static #addKeywordPieces(node, path, pieces) {
+  #addKeywordPieces(node, path, pieces) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
@@ -385,7 +421,7 @@ export class Translator {
           // The start of the chain.
         } else if ((name !== 'with') && (name !== 'overlay')) {
           return false;
-        } else if (!Translator.#addKeywordPieces(target, inner, pieces)) {
+        } else if (!this.#addKeywordPieces(target, inner, pieces)) {
           return false;
         }
 
@@ -410,7 +446,7 @@ export class Translator {
 
           pieces.push({
             key,
-            exec: Translator.translateExpression(args[i + 1], inner),
+            exec: this.translateExpression(args[i + 1], inner),
             opt:  false,
             use,
             span
@@ -423,14 +459,14 @@ export class Translator {
       case 'apply': {
         // An optional keyword: `<record>.with(...[@k].concat(<optional>))`.
         if ((node.name !== 'with') || (node.keywords !== null)
-            || !Translator.#addKeywordPieces(node.target, inner, pieces)) {
+            || !this.#addKeywordPieces(node.target, inner, pieces)) {
           return false;
         }
 
         /** @type {Array<ArgPiece>} */
         const args = [];
 
-        if (!Translator.#addArgPieces(node.args, inner, args)
+        if (!this.#addArgPieces(node.args, inner, args)
             || (args.length !== 2) || args[0].opt || !args[1].opt
             || !(args[0].exec instanceof LiteralExec)
             || (args[0].exec.value.typeName !== 'symbol')) {
@@ -455,6 +491,106 @@ export class Translator {
       }
     }
   }
+
+  /**
+   * Translates a block's `funcs`.
+   *
+   * @param {ReadonlyArray<FlanFunction>} funcs The functions.
+   * @param {?FlanSpan} span The block's span, to report errors with.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {?FuncsExec} Their translation, or `null` if there are none.
+   */
+  #translateFuncs(funcs, span, path) {
+    return (funcs.length === 0)
+      ? null
+      : new FuncsExec(funcs.map((f) =>
+        /** @type {FunctionExec} */ (this.translateExpression(f, path))),
+      span);
+  }
+
+  /**
+   * Translates a block's `imports`: each name each binds is bound to the
+   * value its source binds its key to, as a `const` of that value would bind
+   * it, found here, once.
+   *
+   * @param {ReadonlyArray<Import>} imports The imports.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {Array<VarDefExec>} Their translations.
+   * @throws {FlanRuntimeError} Thrown if a source is not one of the import
+   *   sources, or does not bind a key.
+   */
+  #translateImports(imports, path) {
+    /** @type {Array<VarDefExec>} */
+    const result = [];
+
+    for (const node of imports) {
+      const span   = Translator.#spanOf(node, path);
+      const source = node.source;
+      const record = this.#sources.recordElseNull(source, this.#intrinsics);
+
+      if (record === null) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.importNoSource(source), span);
+      }
+
+      for (const { key, name } of node.bindings) {
+        const value = record.getElseNull(key);
+
+        if (value === null) {
+          throw FlanRuntimeError.withSpan(
+            FlanRuntimeError.importNoName(key, source), span);
+        }
+
+        result.push(new VarDefExec(name, new LiteralExec(value, span), span,
+          false, false));
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Translates a block's `vars`.
+   *
+   * @param {ReadonlyArray<VarDef>} vars The variable definitions.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {Array<VarDefExec>} Their translations.
+   */
+  #translateVars(vars, path) {
+    return vars.map((v) => {
+      const defSpan = Translator.#spanOf(v, path);
+
+      return new VarDefExec(v.name,
+        this.translateExpression(v.expr, defSpan?.path ?? path),
+        defSpan, v.opt, v.mutable);
+    });
+  }
+
+  /**
+   * Translates the statements of a block: expressions and assignments.
+   *
+   * @param {ReadonlyArray<FlanStatement>} statements The statements.
+   * @param {?string} path The path their spans inherit, or `null` for none.
+   * @returns {Array<BlockStatementExec>} Their translations.
+   */
+  #blockStatements(statements, path) {
+    return statements.map((statement) => {
+      if (statement.kind === 'varSet') {
+        const setSpan = Translator.#spanOf(statement, path);
+
+        return new VarSetExec(statement.name,
+          this.translateExpression(
+            statement.expr, setSpan?.path ?? path),
+          setSpan, statement.opt);
+      }
+
+      return this.translateExpression(statement, path);
+    });
+  }
+
+  //
+  // Static members
+  //
 
   /**
    * Adds the entries of a record literal, as plain keyword arguments of
@@ -522,7 +658,8 @@ export class Translator {
   static #optOperandOf(block) {
     const { result, vars } = block;
 
-    if ((block.breaker !== null) || (block.funcs.length !== 0)
+    if ((block.breaker !== null) || (block.imports.length !== 0)
+        || (block.funcs.length !== 0)
         || (block.statements.length !== 0) || (vars.length !== 1)
         || (result === null) || (result.kind !== 'if')) {
       return null;
@@ -547,61 +684,6 @@ export class Translator {
     }
 
     return def.expr;
-  }
-
-  /**
-   * Translates a block's `funcs`.
-   *
-   * @param {ReadonlyArray<FlanFunction>} funcs The functions.
-   * @param {?FlanSpan} span The block's span, to report errors with.
-   * @param {?string} path The path their spans inherit, or `null` for none.
-   * @returns {?FuncsExec} Their translation, or `null` if there are none.
-   */
-  static #translateFuncs(funcs, span, path) {
-    return (funcs.length === 0)
-      ? null
-      : new FuncsExec(funcs.map((f) =>
-        /** @type {FunctionExec} */ (Translator.translateExpression(f, path))),
-      span);
-  }
-
-  /**
-   * Translates a block's `vars`.
-   *
-   * @param {ReadonlyArray<VarDef>} vars The variable definitions.
-   * @param {?string} path The path their spans inherit, or `null` for none.
-   * @returns {Array<VarDefExec>} Their translations.
-   */
-  static #translateVars(vars, path) {
-    return vars.map((v) => {
-      const defSpan = Translator.#spanOf(v, path);
-
-      return new VarDefExec(v.name,
-        Translator.translateExpression(v.expr, defSpan?.path ?? path),
-        defSpan, v.opt, v.mutable);
-    });
-  }
-
-  /**
-   * Translates the statements of a block: expressions and assignments.
-   *
-   * @param {ReadonlyArray<FlanStatement>} statements The statements.
-   * @param {?string} path The path their spans inherit, or `null` for none.
-   * @returns {Array<BlockStatementExec>} Their translations.
-   */
-  static #blockStatements(statements, path) {
-    return statements.map((statement) => {
-      if (statement.kind === 'varSet') {
-        const setSpan = Translator.#spanOf(statement, path);
-
-        return new VarSetExec(statement.name,
-          Translator.translateExpression(
-            statement.expr, setSpan?.path ?? path),
-          setSpan, statement.opt);
-      }
-
-      return Translator.translateExpression(statement, path);
-    });
   }
 
   /**
