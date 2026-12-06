@@ -1,6 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
+import { Frames } from '#p/Frames';
 import { LiteralExec } from '#p/LiteralExec';
 import { MethodCaller } from '#p/MethodCaller';
 
@@ -157,11 +158,15 @@ export class CallExec {
       }
 
       if (this.#keywordExecs !== null) {
-        return caller.invoke(receiver, args, this.#keywordsMap(env));
+        const keywords = this.#keywordsMap(env);
+
+        Frames.state.callSite = this.#span;
+        return caller.invoke(receiver, args, keywords);
       }
 
       const method = caller.methodFor(receiver, args.length);
 
+      Frames.state.callSite = this.#span;
       return method.apply(receiver, args);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#spanFor(e));

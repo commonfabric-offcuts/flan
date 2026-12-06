@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/flan';
+import { FlanRuntimeError, SpanText } from '@this/flan';
 
 /**
  * The locations a command-line tool gives for a span of a program's text, as
@@ -33,34 +33,9 @@ export class SpanLocations {
    *   program.
    */
   static locationOf(text, path, span) {
-    const startIndex = span.start ?? null;
-    const length     = span.length ?? 0;
-
-    if (text === null) {
-      const where = span.path ?? path;
-
-      return (startIndex === null)
-        ? where
-        : `${where}@${startIndex}${(length > 0) ? `+${length}` : ''}`;
-    } else if ((span.path ?? path) !== path) {
-      return null;
-    } else if (startIndex === null) {
-      return path;
-    }
-
-    const start = SpanLocations.positionOf(text, startIndex);
-    const where = `${path}:${start.line}:${start.column}`;
-
-    if (length <= 1) {
-      return where;
-    }
-
-    const end = SpanLocations.positionOf(text, startIndex + length - 1);
-
-    return (end.line === start.line)
-      ? `${where}-${end.column}`
-      : `${where}-${end.line}:${end.column}`;
+    return SpanText.locationOf(text, path, span);
   }
+
 
   /**
    * Gets the message line for an error a program raised as it ran: a runtime
@@ -96,31 +71,9 @@ export class SpanLocations {
    * @returns {{ line: number, column: number }} The line and column.
    */
   static positionOf(text, index) {
-    let line   = 1;
-    let column = 1;
-    let count  = 0;
-    let prev   = '';
-
-    for (const char of text) {
-      if (count === index) {
-        break;
-      }
-
-      if ((char === '\n') && (prev === '\r')) {
-        // The second of a `\r\n`, which with the first is one line break.
-      } else if ((char === '\n') || (char === '\r')) {
-        line++;
-        column = 1;
-      } else {
-        column++;
-      }
-
-      prev = char;
-      count++;
-    }
-
-    return { line, column };
+    return SpanText.positionOf(text, index);
   }
+
 
   static {
     Object.freeze(this);

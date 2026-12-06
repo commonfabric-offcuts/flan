@@ -1,4 +1,6 @@
 export { FabricBreaker } from '#x/FabricBreaker';
+export { FabricError } from '#x/FabricError';
+export { FabricErrors } from '#x/FabricErrors';
 export { FabricFileSystem } from '#x/FabricFileSystem';
 export { FabricInputStream } from '#x/FabricInputStream';
 export { FabricIntrinsics } from '#x/FabricIntrinsics';

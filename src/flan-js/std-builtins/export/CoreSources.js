@@ -1,7 +1,8 @@
 import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
-  FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal, FabricTty
+  FabricBreaker, FabricError, FabricErrors, FabricFileSystem,
+  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
+  FabricTty
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
@@ -39,6 +40,7 @@ export class CoreSources {
     ['Base',         FabricClass.BASE],
     ['Breaker',      FabricBreaker.CLASS],
     ['Class',        FabricClass.CLASS],
+    ['Error',        FabricError.CLASS],
     ['FileSystem',   FabricFileSystem.CLASS],
     ['Function',     FabricFunction.CLASS],
     ['InputStream',  FabricInputStream.CLASS],
@@ -54,6 +56,8 @@ export class CoreSources {
    * @type {FabricRecord} `core:tty`: the default palettes, and the functions
    * on palettes.
    */
+  static #ERRORS = FabricErrors.RECORD;
+
   static #TTY = FabricTty.RECORD;
 
   /**
@@ -81,6 +85,10 @@ export class CoreSources {
 
       case 'dataFormats': {
         return CoreSources.#DATA_FORMATS;
+      }
+
+      case 'errors': {
+        return CoreSources.#ERRORS;
       }
 
       case 'tty': {
@@ -116,6 +124,7 @@ export class CoreSources {
         ['', new FabricRecord([
           ['base',        CoreSources.#BASE],
           ['dataFormats', CoreSources.#DATA_FORMATS],
+          ['errors',      CoreSources.#ERRORS],
           ['intrinsics',  ofIntrinsics],
           ['tty',         CoreSources.#TTY]
         ])]

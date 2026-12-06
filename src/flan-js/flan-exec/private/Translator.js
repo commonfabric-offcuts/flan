@@ -14,6 +14,8 @@ import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
+import { ThrowExec } from '#p/ThrowExec';
+import { TryExec } from '#p/TryExec';
 import { MethodCaller } from '#p/MethodCaller';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
@@ -215,6 +217,24 @@ export class Translator {
       case 'loop': {
         return new LoopExec(
           this.translateExpression(node.expr, inner), span);
+      }
+
+      case 'throw': {
+        return new ThrowExec(
+          this.translateExpression(node.problem, inner),
+          (node.keywords === null)
+            ? null
+            : this.translateExpression(node.keywords, inner),
+          span);
+      }
+
+      case 'try': {
+        const optional = (/** @type {*} */ n) =>
+          (n === null) ? null : this.translateExpression(n, inner);
+
+        return new TryExec(
+          this.translateExpression(node.body, inner), node.catchName,
+          optional(node.handler), optional(node.finally), span);
       }
 
       case 'varRef': {

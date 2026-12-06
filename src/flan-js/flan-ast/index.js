@@ -12,6 +12,8 @@ export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { Program } from '#x/Program';
+export { Throw } from '#x/Throw';
+export { Try } from '#x/Try';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';

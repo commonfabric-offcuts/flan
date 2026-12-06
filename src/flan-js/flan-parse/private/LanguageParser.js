@@ -1,11 +1,12 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, FlanAst, Function as FunctionNode, If, Import,
-  Intrinsics, IsVoid, Literal, Loop, VarDef, VarRef, VarSet, VoidWrangler
+  Intrinsics, IsVoid, Literal, Loop, Throw, Try, VarDef, VarRef, VarSet,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/util';
 
@@ -2896,6 +2897,184 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the rest of a `throw`, after the word, per the manual's Flan
+   * page. After `throw`, a `{` always begins the braced form, `throw {
+   * <problem>, cause: <c>, stack: <s> }`: its problem first, an
+   * expression, and then the keyword arguments `cause` and `stack`, each at
+   * most once, in either order and in any form a call's keyword arguments
+   * take. Otherwise, the value which follows, a whole expression, is what
+   * is thrown. The braced form's keyword arguments are the node's
+   * `keywords`, the expression a record literal of them is (empty if there
+   * are none, so that the node says it is the braced form). The `throw` is
+   * marked as standing bare (see {@link #bareForms}).
+   *
+   * @param {Token} keyword The word `throw`, just read.
+   * @param {boolean} inList Whether the form is in a list, where a line
+   *   break ends it.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {Throw} The `throw`.
+   */
+  #parseThrowRest(keyword, inList, closer, commaEnds) {
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+    let   node;
+
+    if (next.isPunctuation('{')) {
+      this._prot_next();
+
+      const lineMode = this._prot_suspendLineMode();
+      const { args } = this.#parseArgs('}');
+
+      this._prot_unsuspendLineMode(lineMode);
+
+      const problem = args[0];
+
+      if ((problem === undefined) || (problem instanceof KeywordItem)
+          || (problem instanceof SpreadItem) || (problem instanceof OptItem)) {
+        throw FlanSyntaxError.throwNoProblem(keyword.location);
+      }
+
+      const keywords = [];
+      const seen     = new Set();
+
+      for (let i = 1; i < args.length; i++) {
+        const arg = args[i];
+
+        if (!(arg instanceof KeywordItem)) {
+          throw FlanSyntaxError.throwOneProblem(keyword.location);
+        }
+
+        const key = arg.key;
+
+        if ((key === null) || !Throw.KEYWORD_NAMES.includes(key)
+            || seen.has(key)) {
+          throw FlanSyntaxError.throwKeyword(key ?? '...:',
+            this._prot_stream.locationAt(arg.positions.keyStart));
+        }
+
+        seen.add(key);
+        keywords.push(arg);
+      }
+
+      const span = this.#spanOf(keyword.position);
+
+      node = Throw.of(/** @type {*} */ (problem),
+        (keywords.length === 0)
+          ? Literal.of(new FabricRecord([]), span)
+          : this.#keywordsNodeOf(keywords, span),
+        span);
+    } else {
+      if (LanguageParser.#endsEscapeForm(next) || this.#voidAhead()) {
+        throw FlanSyntaxError.throwNoValue(keyword.location);
+      }
+
+      this.#nesting++;
+
+      const value =
+        this.expressionOf(this.parseExpression(inList, closer, commaEnds));
+
+      this.#nesting--;
+
+      node = Throw.of(value, null, this.#spanOf(keyword.position));
+    }
+
+    this.#bareForms.set(node,
+      { word: Throw.KEYWORD, location: keyword.location });
+
+    return node;
+  }
+
+  /**
+   * Parses the rest of a `try`, after the word, per the manual's Flan page:
+   * a block, then, if the word `catch` follows on the same line, the
+   * handler (the catch name in parentheses, if any, then a block, in which
+   * the name is in scope, as a parameter is in a function's body), then, if
+   * the word `finally` follows on the same line, the `finally` block. At
+   * least one of the two must follow. As after `if`, a `{` there begins a
+   * block, never a record. The `try` is marked as standing bare (see
+   * {@link #bareForms}) and as passing its result through, as an `if` is.
+   *
+   * @param {Token} keyword The word `try`, just read.
+   * @param {boolean} inList Whether the `try` is in a list, where a line
+   *   break ends it.
+   * @returns {Try} The `try`.
+   */
+  #parseTryRest(keyword, inList) {
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const body = this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
+    let   catchName   = null;
+    let   handler     = null;
+    let   finallyExpr = null;
+    const wordAhead   = (/** @type {string} */ word) => {
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
+
+      const next = this._prot_peek();
+
+      return (next.kind === 'word') && (next.text === word);
+    };
+
+    if (wordAhead(Try.CATCH_KEYWORD)) {
+      this._prot_next();
+
+      if (this._prot_consumePunctuation('(') !== null) {
+        catchName = this.#parameterNameOf(this._prot_next());
+        this._prot_expectPunctuation(')');
+
+        if (inList) {
+          // The block's `{` must be on the line of the `)`.
+          this._prot_endAtLineBreaks();
+        }
+      }
+
+      const open = this._prot_expectPunctuation('{');
+
+      if (catchName === null) {
+        handler = this._impl_parseBlockRest(open);
+      } else {
+        // The catch name is in scope in the handler (and is no variable an
+        // assignment may change).
+        this.#outerScopes.push(this.#declared);
+        this.#declared = new Map(
+          [[catchName, LanguageParser.#PARAMETER_DECLARATION]]);
+
+        try {
+          handler = this._impl_parseBlockRest(open);
+        } finally {
+          this.#declared = /** @type {Map<string, string>} */ (
+            this.#outerScopes.pop());
+        }
+      }
+    }
+
+    if (wordAhead(Try.FINALLY_KEYWORD)) {
+      this._prot_next();
+      finallyExpr =
+        this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
+    }
+
+    if ((handler === null) && (finallyExpr === null)) {
+      throw FlanSyntaxError.tryWithoutCatch(keyword.location);
+    }
+
+    const node = Try.of(body, catchName, handler, finallyExpr,
+      this.#spanOf(keyword.position));
+
+    this.#bareForms.set(node, { word: Try.KEYWORD, location: keyword.location });
+    this.#transparentForms.add(node);
+
+    return node;
+  }
+
+  /**
    * Parses the name after a `.`: an identifier, or a string literal
    * (the usual escape hatch for a name that is not an identifier, as with
    * quoted record keys, tags, and symbols), whose text is the name.
@@ -3046,6 +3225,13 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseLoopBreakRest(token, inList, closer, commaEnds);
         } else if (token.text === FunctionNode.RETURN_KEYWORD) {
           return this.#parseReturnRest(token, inList, closer, commaEnds);
+        } else if (token.text === Try.KEYWORD) {
+          return this.#parseTryRest(token, inList);
+        } else if ((token.text === Try.CATCH_KEYWORD)
+            || (token.text === Try.FINALLY_KEYWORD)) {
+          throw FlanSyntaxError.catchWithoutTry(token.text, token.location);
+        } else if (token.text === Throw.KEYWORD) {
+          return this.#parseThrowRest(token, inList, closer, commaEnds);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces `void`: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -4282,6 +4468,8 @@ export class LanguageParser extends LanguageValueParser {
       || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
       || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
       || (word === FunctionNode.RETURN_KEYWORD)
+      || (word === Try.KEYWORD) || (word === Try.CATCH_KEYWORD)
+      || (word === Try.FINALLY_KEYWORD) || (word === Throw.KEYWORD)
       || (word === Intrinsics.AS_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }

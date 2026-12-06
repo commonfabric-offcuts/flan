@@ -8,10 +8,11 @@ import { Loop } from '#x/Loop';
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /**
- * @typedef {'if'|'while'|'block'|'namedBlock'} IgnoredConstruct
+ * @typedef {'if'|'try'|'finally'|'while'|'block'|'namedBlock'}
+ *   IgnoredConstruct
  * The construct whose value a stated result would give, as an error message
- * names it: an `if`; the block of a `while`; a block written bare; or a named
- * `block`.
+ * names it: an `if`; a `try`; the `finally` of a `try`; the block of a
+ * `while`; a block written bare; or a named `block`.
  */
 
 /**
@@ -124,6 +125,18 @@ export class IgnoredResults {
         case 'if': {
           text = 'Cannot use a `=>` statement in an `if` whose value is not '
             + 'used';
+          break;
+        }
+
+        case 'try': {
+          text = 'Cannot use a `=>` statement in a `try` whose value is not '
+            + 'used';
+          break;
+        }
+
+        case 'finally': {
+          text = 'Cannot use a `=>` statement in the `finally` of a `try`, '
+            + 'whose value is never used';
           break;
         }
 
@@ -337,6 +350,38 @@ export class IgnoredResults {
       case 'varDef':
       case 'varSet': {
         return visit(node.expr, null, ['expr']);
+      }
+
+      case 'throw': {
+        return visit(node.problem, null, ['problem'])
+          ?? ((node.keywords === null)
+            ? null
+            : visit(node.keywords, null, ['keywords']));
+      }
+
+      case 'try': {
+        // A `try` whose value is discarded discards its body's and handler's
+        // values, as an `if` does its blocks'; its `finally`'s value goes
+        // nowhere always. The catch name hides a breaker of its name in the
+        // handler.
+        const branch = (discard === null)
+          ? null
+          : {
+            construct:      discard.construct ?? 'try',
+            lastInFunction: discard.lastInFunction
+          };
+        const inner = (node.catchName === null)
+          ? scope
+          : { name: node.catchName, entry: null, parent: scope };
+
+        return visit(node.body, branch, ['body'])
+          ?? ((node.handler === null)
+            ? null
+            : visit(node.handler, branch, ['handler'], inner))
+          ?? ((node.finally === null)
+            ? null
+            : visit(node.finally,
+              { construct: 'finally', lastInFunction: false }, ['finally']));
       }
 
       case 'loop': {

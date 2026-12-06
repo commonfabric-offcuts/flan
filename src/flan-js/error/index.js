@@ -4,4 +4,6 @@ export { FlanError } from '#x/FlanError';
 export { FlanInternalError } from '#x/FlanInternalError';
 export { FlanRuntimeError } from '#x/FlanRuntimeError';
 export { FlanSyntaxError } from '#x/FlanSyntaxError';
+export { ProblemCatalog } from '#x/ProblemCatalog';
+export { SpanText } from '#x/SpanText';
 export { StandardPayloadProblem } from '#x/StandardPayloadProblem';

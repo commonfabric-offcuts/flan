@@ -2,6 +2,7 @@ import { FabricFunction, FabricIota } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Function as FunctionNode } from '@this/flan-ast';
 
+import { Frames } from '#p/Frames';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -213,10 +214,22 @@ export class PreparedTopLevelProgram {
         inner = inner.with(itemName, /** @type {BaseFabricValue} */ (item));
       }
 
+      // The run starts at the top of the program, as far as stack traces
+      // go (see `Frames`), and leaves the state as it found it.
+      const state    = Frames.state;
+      const top      = state.top;
+      const callSite = state.callSite;
+
+      state.top      = null;
+      state.callSite = null;
+
       try {
         body.evaluateElseNull(inner);
       } catch (e) {
         throw (e instanceof EmitSignal) ? e.thrown : e;
+      } finally {
+        state.top      = top;
+        state.callSite = callSite;
       }
     };
   }

@@ -1,6 +1,9 @@
 import { FabricArray, FabricFunction, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
+import { ErrorValues } from '#p/ErrorValues';
+import { Frames } from '#p/Frames';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
  * @typedef {{ name: string,
@@ -159,6 +162,7 @@ export class FunctionExec {
     const keywords    = this.#keywords;
     const keywordRest = this.#keywordRest;
     const expr        = this.#expr;
+    const name        = this.#name;
 
     const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
@@ -190,7 +194,25 @@ export class FunctionExec {
           new FabricArray(args.slice(required.length + opt.length)));
       }
 
-      return expr.evaluateElseNull(callEnv);
+      // The activation, for stack traces (see `Frames`): pushed here, with
+      // the call site the caller recorded, and popped on the way out, which
+      // restores the call site too, for a native method which calls this
+      // again. An error which is a catalogued problem becomes an `Error`
+      // on its way out, its stack captured with this activation innermost.
+      const state    = Frames.state;
+      const caller   = state.top;
+      const callSite = state.callSite;
+
+      state.top = { name, callSite, caller };
+
+      try {
+        return expr.evaluateElseNull(callEnv);
+      } catch (e) {
+        throw ErrorValues.carrierOf(e, iotaFactory);
+      } finally {
+        state.top      = caller;
+        state.callSite = callSite;
+      }
     };
 
     return new FabricFunction(iotaFactory.makeIota(this.#name), required.length,

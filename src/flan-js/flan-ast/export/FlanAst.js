@@ -12,6 +12,8 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
+import { Throw } from '#x/Throw';
+import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -200,6 +202,21 @@ export class FlanAst {
 
       case 'isVoid': {
         return IsVoid.of(/** @type {*} */ (map(node.expr)), span);
+      }
+
+      case 'throw': {
+        return Throw.of(/** @type {*} */ (map(node.problem)),
+          (node.keywords === null)
+            ? null
+            : /** @type {*} */ (map(node.keywords)),
+          span);
+      }
+
+      case 'try': {
+        return Try.of(/** @type {*} */ (map(node.body)), node.catchName,
+          (node.handler === null) ? null : /** @type {*} */ (map(node.handler)),
+          (node.finally === null) ? null : /** @type {*} */ (map(node.finally)),
+          span);
       }
 
       case 'loop': {

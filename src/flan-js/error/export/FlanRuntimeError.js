@@ -1,4 +1,7 @@
 import { FlanError } from '#x/FlanError';
+import { ProblemCatalog } from '#x/ProblemCatalog';
+
+/** @typedef {import('#x/ProblemCatalog').Problem} Problem */
 
 /**
  * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
@@ -47,17 +50,34 @@ export class FlanRuntimeError extends FlanError {
   #arg;
 
   /**
+   * @type {?Problem} The problem, if the error is one the catalog of
+   * problems has (see {@link ProblemCatalog}), else `null`.
+   */
+  #problem;
+
+  /**
+   * @type {*} The Flan `Error` this carries, if it is one thrown in a
+   * program (or a problem caught as one), else `null`.
+   */
+  #value;
+
+  /**
    * Constructs an instance. Use the static factories rather than calling
    * this directly.
    *
    * @param {string} message The message, without any location.
-   * @param {{ cause?: *, span?: ?ErrorSpan, arg?: ?ErrorArg }} [options]
+   * @param {{ cause?: *, span?: ?ErrorSpan, arg?: ?ErrorArg,
+   *   problem?: ?Problem, value?: * }} [options]
    *   Options: the error's `cause`, if any; its `span`, or `null` (the
-   *   default) for none; and the method `argument` it is about, or `null`
-   *   (the default) for none.
+   *   default) for none; the method `argument` it is about, or `null` (the
+   *   default) for none; its `problem`, if it is a catalogued one, or `null`
+   *   (the default); and the Flan `Error` `value` it carries, or `null` (the
+   *   default) for none.
    */
   constructor(message, options = {}) {
-    const { span = null, arg = null, ...rest } = options;
+    const {
+      span = null, arg = null, problem = null, value = null, ...rest
+    } = options;
     const location = (span === null)
       ? null
       : FlanRuntimeError.#locationOf(span);
@@ -68,6 +88,8 @@ export class FlanRuntimeError extends FlanError {
     this.#span           = (span === null) ? null : Object.freeze({ ...span });
     this.#arg            =
       (arg === null) ? null : Object.freeze({ ...arg });
+    this.#problem        = problem;
+    this.#value          = value;
   }
 
   //
@@ -80,6 +102,22 @@ export class FlanRuntimeError extends FlanError {
    */
   get arg() {
     return this.#arg;
+  }
+
+  /**
+   * @returns {?Problem} The problem, if the error is one the catalog of
+   * problems has, else `null`.
+   */
+  get problem() {
+    return this.#problem;
+  }
+
+  /**
+   * @returns {*} The Flan `Error` this carries, if it is one thrown in a
+   * program (or a problem caught as one), else `null`.
+   */
+  get value() {
+    return this.#value;
   }
 
   /**
@@ -180,7 +218,99 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static indexOutOfRange(index, length) {
-    return new FlanRuntimeError(`Index ${index} out of range (length ${length}).`);
+    return FlanRuntimeError.ofProblem('IndexOutOfRange', { index, length });
+  }
+
+  /**
+   * An error which is a catalogued problem (see {@link ProblemCatalog}),
+   * whose message the catalog renders from its facts. It becomes a Flan
+   * `Error` where a program can catch it (see the manual's errors as
+   * values).
+   *
+   * @param {string} name The problem's name.
+   * @param {Readonly<Record<string, *>>} facts Its facts.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static ofProblem(name, facts) {
+    const message = /** @type {string} */
+      (ProblemCatalog.messageOf(name, facts));
+
+    return new FlanRuntimeError(message,
+      { problem: Object.freeze({ name, facts: Object.freeze({ ...facts }) }) });
+  }
+
+  /**
+   * A `throw` whose `cause` is not an `Error`.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static throwCauseNotError(typeName, className) {
+    return new FlanRuntimeError(
+      'The `cause` of a `throw` must be an `Error`; got '
+      + `${FlanRuntimeError.#describeValue(typeName, className)}.`);
+  }
+
+  /**
+   * A `throw` with a keyword argument it does not take (only `cause` and
+   * `stack`), which only an AST built by other means than parsing can have.
+   *
+   * @param {string} key The keyword.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static throwKeyword(key) {
+    return new FlanRuntimeError(
+      `Cannot use keyword \`${key}\` in a \`throw\`: it takes only `
+      + '`cause` and `stack`.');
+  }
+
+  /**
+   * A `throw` whose `stack` is not an `array`.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static throwStackNotArray(typeName, className) {
+    return new FlanRuntimeError(
+      'The `stack` of a `throw` must be an `array`; got '
+      + `${FlanRuntimeError.#describeValue(typeName, className)}.`);
+  }
+
+  /**
+   * A `throw` of a value which is neither an `Error` nor a pickle, or a
+   * braced `throw` (`throw { <problem>, ... }`) whose problem is not a
+   * pickle.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @param {boolean} braced Whether the `throw` is the braced form.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static throwWrongValue(typeName, className, braced) {
+    const what = FlanRuntimeError.#describeValue(typeName, className);
+
+    return new FlanRuntimeError(braced
+      ? `Cannot throw ${what}: the problem of a braced \`throw\` must be a `
+        + 'pickle.'
+      : `Cannot throw ${what}: a \`throw\` takes an \`Error\` or a pickle.`);
+  }
+
+  /**
+   * The error which carries a Flan `Error` out of a program's evaluation,
+   * with the error's message and the span of the first frame of its stack.
+   *
+   * @param {string} message The message (from the error's problem).
+   * @param {?ErrorSpan} span The span, or `null` for none.
+   * @param {*} value The Flan `Error`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static carrying(message, span, value) {
+    return new FlanRuntimeError(message, { span, value });
   }
 
   /**
@@ -1637,12 +1767,14 @@ export class FlanRuntimeError extends FlanError {
    */
   static withSpan(error, span) {
     if ((span === null) || !(error instanceof FlanRuntimeError)
-        || (error.span !== null)) {
+        || (error.span !== null) || (error.value !== null)) {
+      // An error which carries a Flan `Error` has its location from the
+      // error's stack, or none if the stack is empty.
       return error;
     }
 
     return new FlanRuntimeError(error.catalogMessage,
-      { cause: error, span });
+      { cause: error, span, problem: error.problem, value: error.value });
   }
 
   /**

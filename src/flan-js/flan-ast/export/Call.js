@@ -15,12 +15,14 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
+/** @typedef {import('#x/Throw').Throw} Throw */
+/** @typedef {import('#x/Try').Try} Try */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop
- *   |FlanFunction|IsVoid}
+ *   |FlanFunction|IsVoid|Try|Throw}
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * `void`).

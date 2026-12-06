@@ -19,6 +19,8 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
+import { Throw } from '#x/Throw';
+import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -72,6 +74,9 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Program',      AstReader.#type('program', 'imports? body')],
+    ['Throw',        AstReader.#type('throw', 'problem keywords?')],
+    ['Try',          AstReader.#type('try',
+      'body catchName? handler? finally?')],
     ['VarDef',       AstReader.#type('varDef', 'name expr mutable? opt?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
     ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
@@ -673,6 +678,33 @@ export class AstReader {
 
       case 'IsVoid': {
         return IsVoid.of(expr('expr'), span);
+      }
+
+      case 'Throw': {
+        const problem  = expr('problem');
+        const keywords = optExpr('keywords');
+
+        return Throw.of(problem, keywords, span);
+      }
+
+      case 'Try': {
+        const body      = expr('body');
+        const catchName = (get('catchName') === null)
+          ? null
+          : symbol('catchName');
+        const handler   = optExpr('handler');
+        const finallyExpr = optExpr('finally');
+
+        if ((handler === null)
+            && ((finallyExpr === null) || (catchName !== null))) {
+          // A `try` needs a handler or a `finally`, and a catch name needs a
+          // handler to be bound in.
+          throw FlanAstErrors.missingField(
+            FlanAstErrors.pathText(at('handler').slice(0, -1)), 'Try',
+            'handler');
+        }
+
+        return Try.of(body, catchName, handler, finallyExpr, span);
       }
 
       case 'Program': {

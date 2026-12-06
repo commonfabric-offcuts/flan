@@ -2,6 +2,7 @@ import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
 import { Evaluation } from '#p/Evaluation';
+import { Frames } from '#p/Frames';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -74,8 +75,10 @@ export class PreparedExpression {
    *   produces `void`.
    */
   evaluate(env) {
-    return Evaluation.valueOf(
-      this.#exec, PreparedExpression.#checkEnv(env), 'a result');
+    const checked = PreparedExpression.#checkEnv(env);
+
+    return Frames.fromTop(() =>
+      Evaluation.valueOf(this.#exec, checked, 'a result'));
   }
 
   /**
@@ -89,7 +92,9 @@ export class PreparedExpression {
    * @throws {FlanRuntimeError} Thrown if the expression fails.
    */
   evaluateElseNull(env) {
-    return this.#exec.evaluateElseNull(PreparedExpression.#checkEnv(env));
+    const checked = PreparedExpression.#checkEnv(env);
+
+    return Frames.fromTop(() => this.#exec.evaluateElseNull(checked));
   }
 
   //

@@ -13,13 +13,15 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/Program').Program} Program */
+/** @typedef {import('#x/Throw').Throw} Throw */
+/** @typedef {import('#x/Try').Try} Try */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
  * @typedef {Apply|Block|Call|FlanFunction|If|Import|Intrinsics|IsVoid|Literal
- *   |Loop|Program|VarDef|VarRef|VarSet|VoidWrangler}
+ *   |Loop|Program|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -143,6 +145,37 @@ export class FreeVariables {
       case 'isVoid':
       case 'loop': {
         this.#add(node.expr);
+        break;
+      }
+
+      case 'throw': {
+        this.#add(node.problem);
+
+        if (node.keywords !== null) {
+          this.#add(node.keywords);
+        }
+        break;
+      }
+
+      case 'try': {
+        // The catch name is bound in the handler only.
+        this.#add(node.body);
+
+        if (node.handler !== null) {
+          const inner = new FreeVariables();
+
+          inner.#add(node.handler);
+
+          for (const [name, variable] of inner.#variables) {
+            if ((name !== node.catchName) && !this.#variables.has(name)) {
+              this.#variables.set(name, variable);
+            }
+          }
+        }
+
+        if (node.finally !== null) {
+          this.#add(node.finally);
+        }
         break;
       }
 

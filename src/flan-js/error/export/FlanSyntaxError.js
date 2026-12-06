@@ -522,6 +522,82 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `catch` or a `finally` with no `try` before it.
+   *
+   * @param {string} word The word, `catch` or `finally`.
+   * @param {object} location Where the word is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static catchWithoutTry(word, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${word}\` except after the \`}\` of a \`try\`'s block, `
+      + 'on the same line.',
+      location);
+  }
+
+  /**
+   * A braced `throw` (`throw { ... }`) whose first item is not its problem
+   * (a keyword argument, a spread, or a `?`-marked value), or which is empty.
+   *
+   * @param {object} location Where the `throw` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static throwNoProblem(location) {
+    return new FlanSyntaxError(
+      'A braced `throw` must begin with its problem.', location);
+  }
+
+  /**
+   * A braced `throw` with a keyword argument it does not take, a keyword
+   * spread, or one keyword given twice.
+   *
+   * @param {string} key The keyword, as written, or `...` for a spread.
+   * @param {object} location Where the keyword argument is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static throwKeyword(key, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${key}\` in a \`throw\`: it takes the keyword arguments `
+      + '`cause` and `stack`, each at most once.',
+      location);
+  }
+
+  /**
+   * A braced `throw` with more than one problem.
+   *
+   * @param {object} location Where the `throw` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static throwOneProblem(location) {
+    return new FlanSyntaxError(
+      'A braced `throw` holds one problem, then any keyword arguments.',
+      location);
+  }
+
+  /**
+   * A `throw` with no value after it.
+   *
+   * @param {object} location Where the `throw` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static throwNoValue(location) {
+    return new FlanSyntaxError(
+      'A `throw` must be followed by what it throws.', location);
+  }
+
+  /**
+   * A `try` with neither a `catch` nor a `finally` after its block.
+   *
+   * @param {object} location Where the `try` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static tryWithoutCatch(location) {
+    return new FlanSyntaxError(
+      'A `try` must be followed by a `catch`, a `finally`, or both.',
+      location);
+  }
+
+  /**
    * A `return` with no function around it: `return` escapes the innermost
    * function it is written in.
    *
